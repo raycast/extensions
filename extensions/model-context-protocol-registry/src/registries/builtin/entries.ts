@@ -8,6 +8,58 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "edvido-mcp",
+    title: "Edvido",
+    description:
+      "Search and compare digital agencies and software firms on Edvido, a B2B marketplace covering Turkey, the UAE and global markets, and search advertising awards. Project request and agency sign-up tools save only a draft, which the user confirms through a private link. Official Edvido server. Free hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no authentication is required for search.",
+    icon: "https://www.edvido.com/apple-touch-icon.png",
+    homepage: "https://www.edvido.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.edvido.com/mcp"],
+    },
+    remoteUrl: "https://mcp.edvido.com/mcp",
+  },
+  {
+    name: "dijitalajanslar-mcp",
+    title: "DAX (Dijital Ajanslar)",
+    description:
+      "Search and compare digital agencies listed on dijitalajanslar.com, a directory of digital agencies in Turkey, and search advertising awards. Project request and agency sign-up tools save only a draft, which the user confirms through a private link. Official DAX server. Free hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no authentication is required for search.",
+    icon: "https://www.dijitalajanslar.com/img/da-fav.png",
+    homepage: "https://www.dijitalajanslar.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.dijitalajanslar.com/mcp"],
+    },
+    remoteUrl: "https://mcp.dijitalajanslar.com/mcp",
+  },
+  {
+    name: "pilates-rehberi-mcp",
+    title: "Pilates Rehberi",
+    description:
+      "Search Pilates studios in Turkey, view studio details, areas, Pilates types and estimated price ranges, and prepare studio requests or studio sign-ups. No bookings or payments are made. Official Pilates Rehberi server. Free hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no authentication is required for search.",
+    icon: "https://www.pilatesrehberi.com/brand/icon-192.png",
+    homepage: "https://www.pilatesrehberi.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.pilatesrehberi.com/mcp"],
+    },
+    remoteUrl: "https://mcp.pilatesrehberi.com/mcp",
+  },
+  {
+    name: "pilates-studios-uk-mcp",
+    title: "Pilates Studios UK",
+    description:
+      "Search Pilates studios in the United Kingdom, view studio details, areas, Pilates types and estimated price ranges in GBP, and prepare studio requests or studio sign-ups. No bookings or payments are made. Official Pilates Studios UK server. Free hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no authentication is required for search.",
+    icon: "https://pilatesstudios.uk/brand/icon-192.png",
+    homepage: "https://pilatesstudios.uk/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.pilatesstudios.uk/mcp"],
+    },
+    remoteUrl: "https://mcp.pilatesstudios.uk/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
