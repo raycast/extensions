@@ -5,7 +5,7 @@ import { readApi } from "../connections";
 import { articleMarkdown, htmlToMarkdown, escapeMarkdown, laterTime, minutesText } from "../lib/format";
 import { errorMessage } from "../lib/http";
 import type { Article, Change } from "../lib/read";
-import { Empty, PreferencesAction, run } from "./common";
+import { Empty, PreferencesAction, run, shortcut, useSubmit } from "./common";
 
 type Reload = () => unknown;
 
@@ -67,7 +67,7 @@ async function change(article: Article, what: Change, done: string, reload: Relo
   if (undo) {
     outcome.toast.primaryAction = {
       title: "Undo",
-      shortcut: { modifiers: ["cmd"], key: "z" },
+      shortcut: shortcut("z"),
       onAction: async () => {
         await run("Undoing", undo, "Undone");
         reload();
@@ -98,12 +98,12 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
         <Action
           title={article.read ? "Mark as Unread" : "Mark as Read"}
           icon={article.read ? Icon.Circle : Icon.CheckCircle}
-          shortcut={{ modifiers: ["cmd"], key: "m" }}
+          shortcut={shortcut("m")}
           onAction={() =>
             change(article, { do: article.read ? "new" : "read" }, article.read ? "Unread" : "Read", reload)
           }
         />
-        <ActionPanel.Submenu title="Read Later" icon={Icon.Clock} shortcut={{ modifiers: ["cmd"], key: "l" }}>
+        <ActionPanel.Submenu title="Read Later" icon={Icon.Clock} shortcut={shortcut("l")}>
           {(["someday", "tomorrow", "weekend", "week"] as const).map((when) => (
             <Action
               key={when}
@@ -121,13 +121,13 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
         <Action
           title="Keep in Memory"
           icon={Icon.Bookmark}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
+          shortcut={shortcut("k", true)}
           onAction={() => change(article, { do: "keep" }, "Kept", reload)}
         />
         <Action
           title="Skip"
           icon={Icon.Forward}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+          shortcut={shortcut("x", true)}
           onAction={() => change(article, { do: "skip" }, "Skipped", reload)}
         />
         <LabelMenu article={article} reload={reload} />
@@ -150,7 +150,7 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
         <Action.Push
           title="Summarize"
           icon={Icon.Stars}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+          shortcut={shortcut("a", true)}
           target={<Generated article={article} kind="summary" />}
         />
         <Action.Push title="Translate" icon={Icon.Globe} target={<Generated article={article} kind="translation" />} />
@@ -204,16 +204,20 @@ function LabelMenu({ article, reload }: { article: Article; reload: Reload }) {
 
 function LabelForm({ article, reload }: { article: Article; reload: Reload }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Add Label"
-            onSubmit={async ({ label }: { label: string }) => {
-              if (!label.trim()) return;
-              if (await change(article, { do: "label", label: label.trim() }, "Label added", reload)) pop();
-            }}
+            onSubmit={({ label }: { label: string }) =>
+              submit(async () => {
+                if (!label.trim()) return;
+                if (await change(article, { do: "label", label: label.trim() }, "Label added", reload)) pop();
+              })
+            }
           />
         </ActionPanel>
       }
@@ -260,7 +264,7 @@ export function ArticleDetail({ id }: { id: number }) {
               <Action
                 title="Load Full Page"
                 icon={Icon.Download}
-                shortcut={{ modifiers: ["cmd"], key: "f" }}
+                shortcut={shortcut("f")}
                 onAction={async () => {
                   const outcome = await run("Loading the full page", () => readApi().fullPage(id), "Loaded");
                   if (outcome.ok) await mutate(undefined, { optimisticUpdate: () => outcome.result });

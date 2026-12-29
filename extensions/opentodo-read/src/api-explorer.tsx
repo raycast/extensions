@@ -73,6 +73,7 @@ function RequestForm({ api, operation }: { api: OpenApi; operation: Operation })
   const [busy, setBusy] = useState(false);
 
   async function send(values: Record<string, string | string[]>) {
+    if (busy) return;
     const http = readApi().http;
     let request: { path: string; body?: unknown };
     try {

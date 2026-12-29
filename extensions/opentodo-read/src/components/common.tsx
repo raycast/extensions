@@ -4,12 +4,13 @@ import {
   Alert,
   confirmAlert,
   Icon,
+  Keyboard,
   List,
   openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { errorMessage } from "../lib/http";
 
 /** Runs an action with a toast for its progress, its success and its failure. */
@@ -27,6 +28,30 @@ export async function run<T>(title: string, action: () => Promise<T>, done?: str
     return { ok: false as const, toast };
   }
 }
+
+/** Runs one submit at a time, so that pressing Enter twice does not create something twice. */
+export function useSubmit(): [boolean, (action: () => Promise<unknown>) => Promise<void>] {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  async function submit(action: () => Promise<unknown>) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+  return [busy, submit];
+}
+
+/** A shortcut with ⌘ on macOS and Ctrl on Windows. */
+export const shortcut = (key: Keyboard.KeyEquivalent, shift = false): Keyboard.Shortcut => ({
+  macOS: { modifiers: shift ? ["cmd", "shift"] : ["cmd"], key },
+  Windows: { modifiers: shift ? ["ctrl", "shift"] : ["ctrl"], key },
+});
 
 export const confirm = (title: string, message: string, actionTitle: string) =>
   confirmAlert({

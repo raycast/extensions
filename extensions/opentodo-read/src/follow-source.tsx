@@ -28,7 +28,7 @@ export default function FollowSource(props: Partial<LaunchProps<{ arguments: Arg
   }, []);
 
   async function follow(values: { list?: string }) {
-    if (!preview) return;
+    if (!preview || busy) return;
     setBusy(true);
     const source = { url: preview.url || address.trim(), folder: folder.trim(), list: values.list || undefined };
     const outcome = await run(

@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
-import { confirm, Empty, PreferencesAction, run } from "./components/common";
+import { useEffect, useState } from "react";
+import { confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
 import { readApi } from "./connections";
 import { keptMarkdown } from "./lib/format";
 import { errorMessage } from "./lib/http";
@@ -16,6 +16,10 @@ export default function SearchMemory() {
   );
   const { data: categories, revalidate: reloadCategories } = usePromise(() => readApi().categories());
   const reload = () => Promise.all([revalidate(), reloadCategories()]);
+  useEffect(() => {
+    // Its last article is gone, and so is its entry in the dropdown: show everything again.
+    if (category && categories && !categories.some(({ path }) => path === category)) setCategory("");
+  }, [categories]);
   return (
     <List
       isLoading={isLoading}
@@ -23,7 +27,7 @@ export default function SearchMemory() {
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search what you kept"
       searchBarAccessory={
-        <List.Dropdown tooltip="Category" onChange={setCategory}>
+        <List.Dropdown tooltip="Category" value={category} onChange={setCategory}>
           <List.Dropdown.Item value="" title="All Categories" />
           {categories?.map(({ path, n }) => (
             <List.Dropdown.Item key={path} value={path} title={`${path} (${n})`} />
@@ -134,18 +138,22 @@ function KeptActions({ kept, reload, onForgotten }: { kept: Kept; reload: () => 
 
 function HighlightForm({ kept, reload }: { kept: Kept; reload: () => unknown }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Add Highlight"
-            onSubmit={async ({ quote, note }: { quote: string; note: string }) => {
-              const save = () => readApi().highlight(kept.id, quote.trim(), note.trim() || undefined);
-              if (!(await run("Saving", save, "Highlight added")).ok) return;
-              reload();
-              pop();
-            }}
+            onSubmit={({ quote, note }: { quote: string; note: string }) =>
+              submit(async () => {
+                const save = () => readApi().highlight(kept.id, quote.trim(), note.trim() || undefined);
+                if (!(await run("Saving", save, "Highlight added")).ok) return;
+                reload();
+                pop();
+              })
+            }
           />
         </ActionPanel>
       }
@@ -163,17 +171,21 @@ function HighlightForm({ kept, reload }: { kept: Kept; reload: () => unknown }) 
 
 function KeptForm({ kept, reload }: { kept: Kept; reload: () => unknown }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Save"
-            onSubmit={async (values: { note: string; category: string }) => {
-              if (!(await run("Saving", () => readApi().changeKept(kept.id, values), "Saved")).ok) return;
-              reload();
-              pop();
-            }}
+            onSubmit={(values: { note: string; category: string }) =>
+              submit(async () => {
+                if (!(await run("Saving", () => readApi().changeKept(kept.id, values), "Saved")).ok) return;
+                reload();
+                pop();
+              })
+            }
           />
         </ActionPanel>
       }

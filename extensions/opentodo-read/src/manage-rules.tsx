@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import BrowseArticles from "./browse-articles";
-import { confirm, Empty, PreferencesAction, run } from "./components/common";
+import { confirm, Empty, PreferencesAction, run, shortcut, useSubmit } from "./components/common";
 import { readApi } from "./connections";
 import type { Rule } from "./lib/read";
 
@@ -25,7 +25,7 @@ export default function ManageRules() {
       <Action.Push
         title="Mute Subject"
         icon={Icon.SpeakerOff}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+        shortcut={shortcut("m", true)}
         target={<MuteForm reload={revalidate} />}
       />
       <Action.Push
@@ -133,22 +133,26 @@ export default function ManageRules() {
 
 function MuteForm({ reload }: { reload: () => unknown }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Mute"
-            onSubmit={async ({ words, length }: { words: string; length: string }) => {
-              const outcome = await run(
-                "Muting",
-                () => readApi().mute(words.trim(), length),
-                (r) => `${r.mute.hidden} hidden`,
-              );
-              if (!outcome.ok) return;
-              reload();
-              pop();
-            }}
+            onSubmit={({ words, length }: { words: string; length: string }) =>
+              submit(async () => {
+                const outcome = await run(
+                  "Muting",
+                  () => readApi().mute(words.trim(), length),
+                  (r) => `${r.mute.hidden} hidden`,
+                );
+                if (!outcome.ok) return;
+                reload();
+                pop();
+              })
+            }
           />
         </ActionPanel>
       }
@@ -166,18 +170,22 @@ function MuteForm({ reload }: { reload: () => unknown }) {
 
 function WatcherForm({ reload }: { reload: () => unknown }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Add Watcher"
-            onSubmit={async ({ words, name }: { words: string; name: string }) => {
-              const outcome = await run("Adding", () => readApi().watch(words.trim(), name.trim()), "Watcher added");
-              if (!outcome.ok) return;
-              reload();
-              pop();
-            }}
+            onSubmit={({ words, name }: { words: string; name: string }) =>
+              submit(async () => {
+                const outcome = await run("Adding", () => readApi().watch(words.trim(), name.trim()), "Watcher added");
+                if (!outcome.ok) return;
+                reload();
+                pop();
+              })
+            }
           />
         </ActionPanel>
       }

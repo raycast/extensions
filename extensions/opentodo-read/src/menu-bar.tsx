@@ -6,11 +6,21 @@ import {
   MenuBarExtra,
   open,
   openExtensionPreferences,
+  showHUD,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { readApi } from "./connections";
 import { errorMessage } from "./lib/http";
 import type { Article } from "./lib/read";
+
+/** A menu closes on a click, so a failure is shown over the screen. */
+const act = (action: () => Promise<unknown>) => async () => {
+  try {
+    await action();
+  } catch (error) {
+    await showHUD(`OpenTodo Read: ${errorMessage(error)}`);
+  }
+};
 
 export default function MenuBar() {
   const { serverUrl } = getPreferenceValues<Preferences>();
@@ -44,7 +54,7 @@ export default function MenuBar() {
             title={article.title}
             subtitle={article.source}
             tooltip={article.why}
-            onAction={() => openArticle(article)}
+            onAction={act(() => openArticle(article))}
           />
         ))}
       </MenuBarExtra.Section>
@@ -52,9 +62,13 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           title="Show in Raycast"
           icon={Icon.List}
-          onAction={() => launchCommand({ name: "todays-five", type: LaunchType.UserInitiated })}
+          onAction={act(() => launchCommand({ name: "todays-five", type: LaunchType.UserInitiated }))}
         />
-        <MenuBarExtra.Item title="Open OpenTodo Read" icon={Icon.Globe} onAction={() => open(readApi().http.baseUrl)} />
+        <MenuBarExtra.Item
+          title="Open OpenTodo Read"
+          icon={Icon.Globe}
+          onAction={act(() => open(readApi().http.baseUrl))}
+        />
         <MenuBarExtra.Item title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
       </MenuBarExtra.Section>
     </MenuBarExtra>

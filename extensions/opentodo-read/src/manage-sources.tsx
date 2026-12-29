@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import BrowseArticles from "./browse-articles";
-import { confirm, Empty, PreferencesAction, run } from "./components/common";
+import { confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
 import { readApi } from "./connections";
 import FollowSource from "./follow-source";
 import type { Source } from "./lib/read";
@@ -144,17 +144,21 @@ export default function ManageSources() {
 
 function SourceForm({ source, reload }: { source: Source; reload: () => unknown }) {
   const { pop } = useNavigation();
+  const [busy, submit] = useSubmit();
   return (
     <Form
+      isLoading={busy}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Save"
-            onSubmit={async (values: { name: string; folder: string }) => {
-              if (!(await run("Saving", () => readApi().changeSource(source.id, values), "Saved")).ok) return;
-              reload();
-              pop();
-            }}
+            onSubmit={(values: { name: string; folder: string }) =>
+              submit(async () => {
+                if (!(await run("Saving", () => readApi().changeSource(source.id, values), "Saved")).ok) return;
+                reload();
+                pop();
+              })
+            }
           />
         </ActionPanel>
       }
