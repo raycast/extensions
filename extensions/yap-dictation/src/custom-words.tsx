@@ -61,13 +61,12 @@ export default function Command() {
     );
   }
 
-  const navigationTitle = `Yap Words (${folder.label})`;
   if (state.error) {
     return (
-      <List navigationTitle={navigationTitle}>
+      <List>
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title="Could not read Yap Words"
+          title={`Could not read Yap Words (${folder.label})`}
           description={state.error}
           actions={
             <ActionPanel>
@@ -84,11 +83,11 @@ export default function Command() {
   const addWord = () => push(<AddWordCommand folder={folder} onAdded={reload} />);
 
   return (
-    <List navigationTitle={navigationTitle} searchBarPlaceholder="Filter your local Yap Words">
+    <List searchBarPlaceholder="Filter your local Yap Words">
       <List.EmptyView
         icon={Icon.Book}
         title="No custom words yet"
-        description="Add names, codebase symbols, or acronyms so Yap spells them right offline."
+        description={`Add names, codebase symbols, or acronyms to your ${folder.label} word list so Yap spells them right offline.`}
         actions={
           <ActionPanel>
             <Action title="Add Custom Word" icon={Icon.Plus} onAction={addWord} />
@@ -96,41 +95,45 @@ export default function Command() {
           </ActionPanel>
         }
       />
-      {words.map((item) => (
-        <List.Item
-          key={item.word}
-          icon={Icon.Tag}
-          title={item.word}
-          subtitle={item.heard.length > 0 ? `Heard as: ${item.heard.join(", ")}` : undefined}
-          keywords={[item.word, ...item.heard]}
-          actions={
-            <ActionPanel>
-              <Action.CopyToClipboard content={item.word} />
-              <Action.Paste content={item.word} />
-              <Action
-                title="Add Custom Word"
-                icon={Icon.Plus}
-                shortcut={Keyboard.Shortcut.Common.New}
-                onAction={addWord}
-              />
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={reload}
-              />
-              <Action
-                title="Remove Word"
-                icon={Icon.Trash}
-                style={Action.Style.Destructive}
-                shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                onAction={() => handleRemove(item)}
-              />
-              <GetYapAction />
-            </ActionPanel>
-          }
-        />
-      ))}
+      {words.length > 0 ? (
+        <List.Section title={folder.label} subtitle={`${words.length} ${words.length === 1 ? "word" : "words"}`}>
+          {words.map((item) => (
+            <List.Item
+              key={item.word}
+              icon={Icon.Tag}
+              title={item.word}
+              subtitle={item.heard.length > 0 ? `Heard as: ${item.heard.join(", ")}` : undefined}
+              keywords={[item.word, ...item.heard]}
+              actions={
+                <ActionPanel>
+                  <Action.CopyToClipboard content={item.word} />
+                  <Action.Paste content={item.word} />
+                  <Action
+                    title="Add Custom Word"
+                    icon={Icon.Plus}
+                    shortcut={Keyboard.Shortcut.Common.New}
+                    onAction={addWord}
+                  />
+                  <Action
+                    title="Refresh"
+                    icon={Icon.ArrowClockwise}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    onAction={reload}
+                  />
+                  <Action
+                    title="Remove Word"
+                    icon={Icon.Trash}
+                    style={Action.Style.Destructive}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
+                    onAction={() => handleRemove(item)}
+                  />
+                  <GetYapAction />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ) : null}
     </List>
   );
 }

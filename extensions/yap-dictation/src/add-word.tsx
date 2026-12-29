@@ -69,7 +69,7 @@ export default function Command(props?: Props) {
 
   return (
     <Form
-      navigationTitle={folder ? `Add Custom Word (${folder.label})` : "Add Custom Word"}
+      navigationTitle={onAdded && folder ? `Add Custom Word (${folder.label})` : undefined}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add to Yap Words" icon={Icon.Plus} onSubmit={handleSubmit} />
@@ -82,6 +82,8 @@ export default function Command(props?: Props) {
           title="Yap Required"
           text="Install Yap for Mac (Direct, Mac App Store, or Setapp) first so Words can be saved locally."
         />
+      ) : !onAdded ? (
+        <Form.Description title="Edition" text={folder.label} />
       ) : null}
       <Form.TextField
         id="word"
