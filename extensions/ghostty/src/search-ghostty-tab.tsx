@@ -359,7 +359,7 @@ export default function SearchGhosttyTabs() {
               />
               <Action.CopyToClipboard
                 title="Copy Working Directory"
-                content={toTildePath(surface.cwd)}
+                content={surface.cwd}
                 shortcut={{ modifiers: ["cmd"], key: "." }}
               />
             </ActionPanel>
