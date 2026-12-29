@@ -1,6 +1,6 @@
 # Reassign Changelog
 
-## [One Word for Activities, Plan Screen and Link Fixes] - {PR_MERGE_DATE}
+## [One Word for Activities, Plan Screen and Link Fixes] - 2026-12-29
 
 - The extension uses the words of the Reassign web app. A block and an Inbox
   idea are now an activity. "Add Block" is now "Add Activity", and "Search
