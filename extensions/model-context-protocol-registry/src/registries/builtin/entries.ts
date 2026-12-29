@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "supabird",
+    title: "SupaBird",
+    description:
+      "Social media growth agent: find viral posts, generate ideas and write posts in your own style, schedule and cross-post to X, LinkedIn, Threads, Bluesky, Instagram and TikTok, manage posting slots and read performance reports. Scheduling and publishing tools act on your connected accounts. Official server run by SupaBird. Hosted Streamable HTTP server at https://api.supabird.io/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), connected through `mcp-remote`; no API key to paste. SupaBird is a paid app with a free trial and no free plan; usage is paid from your SupaBird credit wallet.",
+    icon: "supabird.svg",
+    homepage: "https://supabird.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.supabird.io/mcp"],
+    },
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:

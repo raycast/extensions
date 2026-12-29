@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SupaBird MCP Server] - {PR_MERGE_DATE}
+
+- Add SupaBird to the official registry: a social media growth agent for ideas, writing, scheduling, cross-posting and performance reports. Hosted Streamable HTTP server at https://api.supabird.io/mcp with OAuth sign-in, connected through `mcp-remote`. SupaBird is a paid app with a free trial.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
