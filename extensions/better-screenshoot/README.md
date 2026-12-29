@@ -4,6 +4,8 @@ Take screenshots with [Better Screenshoot](https://github.com/sriverogalan/bette
 
 > **You need the Better Screenshoot app.** It is a free menu bar app, and it does all the work: these commands only tell it what to do. If it is not on your Mac, any command offers to open the install guide.
 
+![Capturing a region, marking it up in the editor and copying it](media/demo.gif)
+
 ## Install the app
 
 ```sh
@@ -27,6 +29,17 @@ To install without Homebrew, follow the [install guide](https://github.com/srive
 | Open Settings | Change the save folder, shortcuts and more |
 
 If you give Record GIF or Capture Scrolling Page a hotkey in Raycast, the same hotkey also stops the recording. Avoid opening Raycast while you record: its window can appear in the result.
+
+## What you get with the app
+
+![The Better Screenshoot editor, with a rectangle, an arrow and a text note on a capture](media/editor.png)
+
+- **An editor** with arrows, shapes, numbered steps, text, highlight, pixelate and crop.
+- **A history** you can search by name, date or tag.
+- **Pinned captures** that stay above your other windows.
+- **Text from a capture**, read on your Mac.
+
+See [everything it does](https://github.com/sriverogalan/better-screenshoot#features).
 
 ## If a command does nothing
 

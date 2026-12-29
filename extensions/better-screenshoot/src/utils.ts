@@ -1,4 +1,5 @@
-import { closeMainWindow, confirmAlert, getApplications, open, showToast, Toast } from "@raycast/api";
+import { Clipboard, closeMainWindow, confirmAlert, getApplications, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 const BUNDLE_ID = "com.betterscreenshoot.app";
 const INSTALL_URL = "https://github.com/sriverogalan/better-screenshoot#install";
@@ -22,6 +23,17 @@ async function isAppInstalled(): Promise<boolean> {
   }
 }
 
+async function openInstallGuide(): Promise<void> {
+  try {
+    await open(INSTALL_URL);
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could not open the install guide",
+      primaryAction: { title: "Copy Link", onAction: () => Clipboard.copy(INSTALL_URL) },
+    });
+  }
+}
+
 async function offerInstall(): Promise<void> {
   const accepted = await confirmAlert({
     title: "Install Better Screenshoot",
@@ -31,7 +43,7 @@ async function offerInstall(): Promise<void> {
     primaryAction: { title: "Open Install Guide" },
   });
   if (accepted) {
-    await open(INSTALL_URL);
+    await openInstallGuide();
   }
 }
 
@@ -46,12 +58,10 @@ export async function runInApp(action: Action): Promise<void> {
     // No message on success: it would end up in the capture, and only the app knows how it went.
     await closeMainWindow();
     await open(`betterscreenshoot://${action}`);
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+  } catch (error) {
+    await showFailureToast(error, {
       title: "Could not open Better Screenshoot",
-      message: "Open the app once, then try again.",
-      primaryAction: { title: "Open Install Guide", onAction: () => open(INSTALL_URL) },
+      primaryAction: { title: "Open Install Guide", onAction: openInstallGuide },
     });
   }
 }
