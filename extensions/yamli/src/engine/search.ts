@@ -14,14 +14,17 @@ import {
   NEGATION_GROUP,
   NEGATION_SUFFIX_GROUP,
   PREFIXES,
+  SPLIT_COST,
   STEM_WEIGHT,
   STEM_ZIPF_CAP,
   SUFFIXES,
+  SUFFIX_COST,
   VOCATIVE_CLITIC_COST,
   VOCATIVE_GROUP,
   assimilates,
 } from "./clitics.ts";
 import type { Lexicon, Range } from "./lexicon.ts";
+import { namesOf } from "./names.ts";
 import { MAX_CHUNK, consonantChunks, rulesAt } from "./rules.ts";
 import type { Dialect } from "./types.ts";
 
@@ -56,6 +59,8 @@ const REPEAT_COST = 1;
  * Charged in guessed words only: a lexicon stem with both letters is evidence enough.
  */
 const SPLIT_SOUND_COST = 1;
+/** The article's l assimilated in a stem that the lexicon has whole: ennaharda. */
+const WHOLE_ARTICLE_COST = 0.3;
 /** ما or م that no final ش closes. */
 const OPEN_NEGATION_COST = 1;
 /** A bare final a read as the pronoun ها, on top of the clitic. */
@@ -67,6 +72,23 @@ const GENERATED_MARGIN = 0.5;
 const MIN_STEM = 2;
 /** How far the ة reading is put behind its own plural. */
 const BEHIND_PLURAL = 0.01;
+/** ال put before a place that is written with it. */
+const ARTICLED_COST = 0.9;
+/** A word that is how a known name is spelled. */
+const NAME_BONUS = 0.4;
+/** How far above its zipf as a name the word's own zipf may count. */
+const NAME_REACH = 0.6;
+/**
+ * A name below this zipf is less known: it does not win on its key alone. Much higher,
+ * and names whose Latin leaves out ع or ء (soad, wael, eid) lose to rare words.
+ */
+const KNOWN_NAME_ZIPF = 3;
+/** The spelling cost that such a name has free, as a name leaves out its vowels. */
+const FREE_NAME_COST = 0.8;
+/** How far a less known name that the rules do not read stays behind the best word. */
+const BEHIND_BEST = 0.2;
+/** The highest spelling cost of a name typed with a 2, which may stand for ق or a hamza. */
+const MAX_COST_WITH_2 = 1.5;
 
 /*
  * Phases. Below STEM the value is the first prefix group still allowed.
@@ -141,6 +163,13 @@ function doubtfulEnding({ parent, latin, arabic }: Trace): boolean {
   if (!A_SOUNDS.has(latin)) return false;
   if (arabic.endsWith("ى")) return true;
   return (arabic === "ة" || arabic === "ه") && parent?.arabic === "ه" && parent.latin.startsWith("h");
+}
+
+/** An e or a at `i` that may be the article of a doubled consonant. */
+function assimilatedDouble(latin: string, i: number): boolean {
+  if (!ASSIMILATED_ARTICLE.has(latin[i]!)) return false;
+  const rest = latin.slice(i + 1);
+  return rest[0] === rest[1] && assimilates(rest);
 }
 
 const splitSoundCost = (previous: string, chunk: string): number =>
@@ -241,6 +270,21 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
         });
       }
     }
+    if (state.range.depth === 0 && assimilatedDouble(latin, i)) {
+      const range = walk(state.range, "ال");
+      if (range) {
+        push(i + 1, {
+          ...state,
+          parent: state,
+          latin: latin[i]!,
+          arabic: "ال",
+          cost: state.cost + WHOLE_ARTICLE_COST,
+          phase: STEM,
+          range,
+          stemStart: state.prefix ? true : undefined,
+        });
+      }
+    }
     if (latin[i] === "t" && state.range.depth >= MIN_STEM - 1) {
       const range = lexicon.child(state.range, "ة");
       if (range && lexicon.terminal(range) >= 0) {
@@ -265,7 +309,7 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
           latin: chunk,
           arabic,
           stemStart: undefined,
-          cost: state.cost + CLITIC_COST + lone + bare,
+          cost: state.cost + SUFFIX_COST + lone + bare,
           phase: AFTER + group + 1,
           suffix: state.suffix + arabic,
         });
@@ -307,15 +351,62 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
     const zipf = lexicon.zipf(index, dialect);
     // A frequent stem is easy to reach by a wrong split, so it counts for less.
     const frequency = split ? STEM_WEIGHT * Math.min(zipf, STEM_ZIPF_CAP) : zipf;
-    const cost = state.cost + (negated && !suffix.endsWith("ش") ? OPEN_NEGATION_COST : 0);
+    const cost = state.cost + (split ? SPLIT_COST : 0) + (negated && !suffix.endsWith("ش") ? OPEN_NEGATION_COST : 0);
     const score = frequency - COST_WEIGHT * cost;
     const old = found.get(text);
     if (old && old.score >= score) continue;
     const kind = split ? "clitic" : "lexicon";
     found.set(text, { text, score, cost, kind, trace: state });
   }
+  addArticled(found, lexicon, dialect);
+  addNames(found, lexicon, latin, dialect);
   if (latin.endsWith("at")) preferPlural(found);
   return found;
+}
+
+/** أردن is written الأردن: offers each such place with its article. */
+function addArticled(found: Map<string, Found>, lexicon: Lexicon, dialect: Dialect): void {
+  const zipf = (word: string): number => lexicon.zipf(lexicon.indexOf(word), dialect);
+  for (const hit of [...found.values()]) {
+    if (hit.kind !== "lexicon" || !lexicon.articled(hit.text)) continue;
+    const text = "ال" + hit.text;
+    const score = hit.score - zipf(hit.text) + zipf(text) - ARTICLED_COST;
+    const old = found.get(text);
+    if (old && old.score >= score) continue;
+    found.set(text, { ...hit, text, score, trace: withArticle(hit.trace) });
+  }
+}
+
+/** The trace with ال, which no Latin was typed for, before its first chunk. */
+function withArticle(trace: Trace): Trace {
+  if (trace.parent?.parent) return { ...trace, parent: withArticle(trace.parent) };
+  return { ...trace, parent: { parent: trace.parent, latin: "", arabic: "ال", cost: 0 } };
+}
+
+/**
+ * Ranks the words that `latin` is a known spelling of, whatever the rules make of it.
+ * The keys are loose (barra is also البارة), so a less known name pays for a poor fit.
+ */
+function addNames(found: Map<string, Found>, lexicon: Lexicon, latin: string, dialect: Dialect): void {
+  const best = Math.max(...[...found.values()].map((hit) => hit.score));
+  for (const name of namesOf(lexicon, latin)) {
+    const text = name.arabic;
+    const old = found.get(text);
+    const read = old?.kind === "lexicon" ? old.cost : undefined;
+    if (latin.includes("2") && (read === undefined || read > MAX_COST_WITH_2)) continue;
+    const zipf = lexicon.zipf(lexicon.indexOf(text), dialect);
+    let score = Math.min(zipf, name.zipf + NAME_REACH) + NAME_BONUS;
+    if (name.zipf < KNOWN_NAME_ZIPF) {
+      if (read !== undefined) score -= COST_WEIGHT * Math.max(0, read - FREE_NAME_COST);
+      else score = Math.min(score, best - BEHIND_BEST);
+    }
+    if (old) old.score = Math.max(old.score, score);
+    else {
+      const root: Trace = { parent: undefined, latin: "", arabic: "", cost: 0 };
+      const trace: Trace = { parent: root, latin, arabic: text, cost: 0 };
+      found.set(text, { text, score, cost: 0, kind: "lexicon", trace });
+    }
+  }
 }
 
 /**

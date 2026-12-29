@@ -7,6 +7,10 @@ export const CLITIC_COST = 0.7;
 export const COMMON_CLITIC_COST = 0.5;
 /** يا is mostly written apart, so joined it is less likely than a word starting with y. */
 export const VOCATIVE_CLITIC_COST = 1.3;
+/** A suffix is one more guess than a prefix: many endings are just the stem's own. */
+export const SUFFIX_COST = 0.9;
+/** Once for a word with any clitic, so a whole word wins over a split of it. */
+export const SPLIT_COST = 0.4;
 /** A split word counts for this share of its stem's zipf, taken up to the cap. */
 export const STEM_WEIGHT = 0.8;
 export const STEM_ZIPF_CAP = 5.5;

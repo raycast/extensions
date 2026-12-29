@@ -142,15 +142,67 @@ export const overrides: ReadonlyMap<string, readonly string[]> = new Map([
   ["3amla", ["عاملة", "عامله", "عملة"]],
   ["anna", ["أن"]],
   ["inna", ["إن"]],
+  // A preposition typed with its article: joined to the word after it.
+  ["fel", ["في ال", "فال"]],
+  ["fil", ["في ال", "فال"]],
+  ["bel", ["بال"]],
+  ["bil", ["بال"]],
+  ["lel", ["لل"]],
+  ["lil", ["لل"]],
+  ["wel", ["وال"]],
+  ["wil", ["وال"]],
+  ["2ana", ["أنا", "انا"]],
+  ["2alam", ["قلم", "ألم"]],
+  ["sadi2", ["صديق", "صادق"]],
+  ["rabby", ["ربي", "ربى"]],
+  ["rabbi", ["ربي", "ربى"]],
+  ["mama", ["ماما"]],
+  ["ma3a", ["مع", "معا"]],
+  ["amr", ["عمرو", "أمر"]],
+  ["hamdella", ["الحمد لله"]],
+  ["hamdulla", ["الحمد لله"]],
+  ["7amdella", ["الحمد لله"]],
+  ["7amdulla", ["الحمد لله"]],
+  ["elhamdulla", ["الحمد لله"]],
+  ["el7amdulla", ["الحمد لله"]],
+  ["delwaty", ["دلوقتي"]],
+  ["delwati", ["دلوقتي"]],
+  ["shokrn", ["شكرا"]],
+  ["shukrn", ["شكرا"]],
+  ["alaykum", ["عليكم"]],
+  ["7etta", ["حتة", "حته"]],
+  ["omal", ["أمال", "امال", "أومال"]],
+  ["gai", ["جاي"]],
+  ["a5oya", ["أخويا", "اخويا"]],
+  ["akhoya", ["أخويا", "اخويا"]],
+  ["albi", ["قلبي", "ألبي"]],
+  ["etfadal", ["اتفضل", "إتفضل"]],
+  ["itfadal", ["اتفضل", "إتفضل"]],
+  ["etfadaly", ["اتفضلي", "إتفضلي"]],
+  ["etfadali", ["اتفضلي", "إتفضلي"]],
+  ["mobile", ["موبايل"]],
+  ["elmobile", ["الموبايل"]],
+  ["2ol", ["قول"]],
+  ["2oly", ["قولي", "قوللي"]],
+  ["2oli", ["قولي", "قوللي"]],
+  ["2odam", ["قدام"]],
+  ["benesbaly", ["بالنسبالي", "بالنسبة لي"]],
+  ["benesbali", ["بالنسبالي", "بالنسبة لي"]],
+  ["belnesbaly", ["بالنسبالي", "بالنسبة لي"]],
+  ["belnesbali", ["بالنسبالي", "بالنسبة لي"]],
 ]);
 
 /** Override spellings that msa puts before the Egyptian ones of the same word. */
 const STANDARD: ReadonlySet<string> = new Set(["أنت", "أنتم", "لا", "يا رب"]);
 
+/** Read only as typed: fell, bill and will are other words. */
+const AS_TYPED: ReadonlySet<string> = new Set(["fel", "fil", "bel", "bil", "lel", "lil", "wel", "wil"]);
+
 /** The override spellings of a word as typed: as normalised, then with doubled letters made single. */
 export function lookupOverride(latin: string, dialect?: Dialect): readonly string[] | undefined {
   const word = normalizeLatin(latin);
-  const found = overrides.get(word) ?? overrides.get(collapseDoubles(word));
+  const single = collapseDoubles(word);
+  const found = overrides.get(word) ?? (AS_TYPED.has(single) ? undefined : overrides.get(single));
   if (dialect !== "msa") return found;
   return found && [...found].sort((a, b) => +STANDARD.has(b) - +STANDARD.has(a));
 }

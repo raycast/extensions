@@ -31,6 +31,11 @@ const PUNCTUATION: Record<string, string> = { ",": "،", ";": "؛", "?": "؟" };
 const MAX_WORD = 40;
 
 const ARTICLE = "ال";
+/** fel, bel, lel, wel as typed, and the readings of them that wait for a noun. */
+const LATIN_PREPOSITION = /^[fblw][ei]l$/i;
+const PREPOSITIONS: ReadonlySet<string> = new Set(["في ال", "فال", "بال", "لل", "وال"]);
+/** No l in the first sounds: the Latin did not type an ال. */
+const NO_LATIN_L = /^(?![aeiou2']*l)/i;
 const LATIN_ARTICLE = /^(?:el|al|il|ell)$/i;
 /** A word that starts with its own article, assimilated (essa3a) or not. */
 const OWN_ARTICLE = /^(?:el|al|il|[eai]([b-df-hj-np-tv-z3-9])\1)/i;
@@ -43,30 +48,75 @@ export interface JoinWord {
 }
 
 /**
- * The word with a standalone ال before it. التزام has ال among its own letters and
- * takes another; الباب (elbab) does not. `isWord` tells whether what follows a word's
- * ال is a word by itself.
+ * The word with its article. التزام has ال among its own letters and takes another;
+ * الباب (elbab) does not, and neither does a name that came with its ال (mansoura,
+ * luxor). `isWord` tells whether what follows a word's ال is a word by itself.
  */
 function withArticle({ latin, arabic }: JoinWord, isWord: (word: string) => boolean): string {
   const own =
     arabic.startsWith(ARTICLE) &&
-    OWN_ARTICLE.test(latin) &&
-    // Without the punctuation after it.
-    isWord(/^[\u0621-\u064A]*/.exec(arabic.slice(ARTICLE.length))![0]);
+    (NO_LATIN_L.test(latin) ||
+      ((OWN_ARTICLE.test(latin) || /^l/i.test(latin)) &&
+        // Without the punctuation after it.
+        isWord(/^[\u0621-\u064A]*/.exec(arabic.slice(ARTICLE.length))![0])));
   return own ? arabic : ARTICLE + arabic;
 }
 
-/** Joins words with single spaces, writing a standalone ال as part of the word after it. */
+const isPreposition = ({ latin, arabic }: JoinWord): boolean =>
+  LATIN_PREPOSITION.test(latin) && PREPOSITIONS.has(arabic);
+
+/** A bracket, quote, comma or anything else around a word; ʼ counts as an apostrophe. */
+const MARK = /^(?:ʼ|[^\p{L}\p{M}\p{N}])$/u;
+
+/** A word apart from the punctuation before and after it. */
+function bare(text: string): { lead: string; core: string; trail: string } {
+  let from = 0;
+  let to = text.length;
+  while (from < to && MARK.test(text[from]!)) from++;
+  while (to > from && MARK.test(text[to - 1]!)) to--;
+  return { lead: text.slice(0, from), core: text.slice(from, to), trail: text.slice(to) };
+}
+
+/**
+ * Whether the word is written as part of the one after it: a standalone ال, or a
+ * preposition typed with it, with no punctuation behind.
+ */
+export function waitsForNext({ latin, arabic }: JoinWord): boolean {
+  const typed = bare(latin);
+  const written = bare(arabic);
+  if (typed.trail || written.trail) return false;
+  return written.core === ARTICLE || isPreposition({ latin: typed.core, arabic: written.core });
+}
+
+/** A preposition written onto a noun that has its article. */
+function onto(preposition: string, noun: string): string {
+  // ل takes the alef of the article, and a third ل is not written.
+  if (preposition === "لل") return `ل${noun.slice(1)}`.replace(/^للل/, "لل");
+  return preposition.slice(0, -ARTICLE.length) + noun;
+}
+
+/**
+ * Joins words with single spaces, writing a standalone ال, or a preposition typed
+ * with it (fel, bel), as part of the word after it.
+ */
 export function joinArabic(words: readonly JoinWord[], isWord: (word: string) => boolean): string {
   let text = "";
   let next: JoinWord | undefined;
+  /** What `next` can follow: a noun, one that has its article by now, or nothing. */
+  let takes: "noun" | "articled" | "none" = "none";
   for (const word of [...words].reverse()) {
-    if (word.arabic === ARTICLE && next && ARABIC_LETTER.test(next.arabic)) {
-      next = { latin: word.latin + next.latin, arabic: withArticle(next, isWord) };
+    const { lead, core } = bare(word.arabic);
+    const preposition = isPreposition({ latin: bare(word.latin).core, arabic: core });
+    if (next && takes !== "none" && waitsForNext(word)) {
+      const noun: string = takes === "articled" ? next.arabic : withArticle(next, isWord);
+      next = { latin: next.latin, arabic: lead + (preposition ? onto(core, noun) : noun) };
+      // Nothing comes before an opening mark.
+      takes = preposition || lead ? "none" : "articled";
       continue;
     }
     if (next) text = ` ${next.arabic}${text}`;
     next = word;
+    takes = !preposition && core !== ARTICLE && ARABIC_LETTER.test(word.arabic) ? "noun" : "none";
   }
   return (next?.arabic ?? "") + text;
 }
@@ -95,8 +145,8 @@ function parseWord(token: string, quoted: boolean): Word {
 
 /**
  * Replaces each Arabizi word by `convert(word)` and , ; ? by ، ؛ ؟; all else
- * stays. An el or al read as ال joins the word after it. `isWord` tells whether
- * what follows a word's ال is a word by itself.
+ * stays. An el or al read as ال, and a fel or bel read with its ال, joins the word
+ * after it. `isWord` tells whether what follows a word's ال is a word by itself.
  */
 export function transliterateText(
   text: string,
@@ -107,14 +157,14 @@ export function transliterateText(
   let result = "";
   let end = 0;
   let quoted = false;
-  /** An article waits for the word after it. */
-  let article = false;
+  /** Articles and prepositions that wait for the word after them. */
+  let waiting: JoinWord[] = [];
   tokens.forEach((match, i) => {
     const [token, kept, raw] = match;
     const between = text.slice(end, match.index);
     end = match.index + token.length;
-    // The spaces between an article and its word go.
-    if (!article) result += between;
+    // The spaces between a waiting word and the next go.
+    if (!waiting.length) result += between;
     if (between.includes("\n")) quoted = false;
     if (raw === undefined) {
       result += kept ?? PUNCTUATION[token]!;
@@ -126,10 +176,15 @@ export function transliterateText(
     const converted = convertible ? convert(word) : word;
 
     const next = tokens[i + 1];
-    const joinsTo = (after: Word): boolean => after.convertible && ARABIC_LETTER.test(convert(after.word));
+    const written = { latin: word, arabic: converted };
+    const joinsTo = (after: Word): boolean => {
+      if (!after.convertible) return false;
+      const arabic = convert(after.word);
+      return ARABIC_LETTER.test(arabic) && !isPreposition({ latin: after.word, arabic });
+    };
     const joins =
-      converted === ARTICLE &&
-      LATIN_ARTICLE.test(word) &&
+      waitsForNext(written) &&
+      (converted !== ARTICLE || LATIN_ARTICLE.test(word)) &&
       !close &&
       next?.[2] !== undefined &&
       /^ +$/.test(text.slice(end, next.index)) &&
@@ -137,12 +192,11 @@ export function transliterateText(
       joinsTo(parseWord(next[2], quoted));
     if (joins) {
       result += open;
-      article = true;
+      waiting.push(written);
       return;
     }
-    const written = { latin: word, arabic: converted };
-    result += open + (article ? withArticle(written, isWord) : converted) + close;
-    article = false;
+    result += open + joinArabic([...waiting, written], isWord) + close;
+    waiting = [];
   });
   return result + text.slice(end);
 }

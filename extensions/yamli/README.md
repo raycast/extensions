@@ -62,5 +62,6 @@ The code is MIT. The word list is [CC BY-SA 4.0](https://creativecommons.org/lic
 - [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, CC BY-SA 4.0. It compiles data from sources including Wikipedia, OpenSubtitles (via OPUS), Google Books Ngrams and others listed in its NOTICE.md.
 - [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, CC BY-SA 4.0, built from the [OpenSubtitles](https://www.opensubtitles.org) 2018 corpus, via OPUS.
 - The [Egyptian Arabic Wikipedia](https://arz.wikipedia.org) by its contributors, CC BY-SA 4.0.
+- Names of people and places from [Wikidata](https://www.wikidata.org), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-Changes: harakat and tatweel removed, words filtered, counts converted to zipf values and capped, and the sources merged into one Egyptian and one MSA value per word.
+Changes: harakat and tatweel removed, words filtered, counts converted to zipf values and capped, and the sources merged into one Egyptian and one MSA value per word. Names and places were taken from English and Arabic labels, reduced to single words, filtered, and given zipf values.
