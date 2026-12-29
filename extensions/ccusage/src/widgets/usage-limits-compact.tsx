@@ -61,10 +61,12 @@ export default function UsageLimitsCompact() {
     claude: <Action.Open key="claude" title="Open Claude" icon={Icon.AppWindow} target="/Applications/Claude.app" />,
     refresh: <Action key="refresh" title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />,
   };
-  const order: RowAction[] = [
+  const preferred: RowAction[] = [
     rowAction,
     ...(["command", "app", "web", "claude", "refresh"] as const).filter((action) => action !== rowAction),
   ];
+  // "Open Claude" targets the macOS app bundle, so Windows does not offer it
+  const order = preferred.filter((action) => action !== "claude" || process.platform !== "win32");
   const actions = <ActionPanel>{order.map((action) => opens[action])}</ActionPanel>;
 
   return (
@@ -131,15 +133,19 @@ function ExtraUsageItem({
   const limit = extra.monthly_limit;
   const format = (minorUnits: number) =>
     formatCredits(minorUnits, extra.decimal_places ?? undefined, extra.currency ?? undefined);
-  // No spend reading yet: say so rather than show $0 used or the whole limit left
+  // No spend reading yet: show the percentage if the API sent one, rather than $0 used or the whole limit left
   if (used === null) {
+    const reported = extra.utilization ?? undefined;
+    const percent = reported === undefined ? 0 : remaining ? getRemainingPercent(reported) : reported;
+    const color = reported === undefined ? Color.SecondaryText : warningColor(reported);
+    const value = reported === undefined ? "Unavailable" : `${Math.round(percent)}%${remaining ? " left" : ""}`;
     const tooltip = "Extra usage spend isn't available yet";
     return (
       <Widget.List.Item
         id="extra-usage"
         title={title}
-        icon={{ value: getProgressIcon(0, Color.SecondaryText), tooltip }}
-        accessories={[{ text: { value: "Unavailable", color: Color.SecondaryText }, tooltip }]}
+        icon={{ value: getProgressIcon(Math.min(1, Math.max(0, percent / 100)), color), tooltip }}
+        accessories={[{ text: { value, color }, tooltip }]}
         actions={actions}
       />
     );

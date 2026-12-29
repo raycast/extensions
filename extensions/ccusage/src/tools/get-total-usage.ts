@@ -1,7 +1,6 @@
 import { TotalUsageResponseSchema } from "../types/usage-types";
 import { getCustomNpxPath } from "../preferences";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
+import { execCommand } from "../utils/exec-async";
 import { stringToJSON } from "../utils/string-to-json-schema";
 import { describeParseFailure } from "../utils/parse-diagnostics";
 import { captureCcusageVersion } from "../utils/ccusage-version";
@@ -28,9 +27,8 @@ export default async function getTotalUsage(): Promise<{
   }>;
 }> {
   const npxCommand = getCustomNpxPath() ?? "npx";
-  const execOptions = getExecOptions();
 
-  const { stdout } = await execAsync(`${npxCommand} ccusage@latest --json`, execOptions);
+  const { stdout } = await execCommand(npxCommand, ["ccusage@latest", "--json"]);
 
   if (!stdout) {
     throw new Error("No output received from ccusage command");

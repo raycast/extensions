@@ -64,6 +64,18 @@ describe("UsageLimitsCompact", () => {
     expect(renderedRows(UsageLimitsCompact()).map(([title]) => title)).toEqual(["5-Hour", "Extra Usage"]);
   });
 
+  it("shows the reported percentage when the spend is unknown", () => {
+    mockData = {
+      five_hour: null,
+      seven_day: null,
+      extra_usage: { ...extraUsage, used_credits: null, utilization: 20 },
+    };
+
+    expect(renderedRows(UsageLimitsCompact())).toEqual([["Usage Credits", "20%"]]);
+    mockRemaining = true;
+    expect(renderedRows(UsageLimitsCompact())).toEqual([["Usage Credits", "80% left"]]);
+  });
+
   it("stops the remaining percentage at 0% when a window is over its limit", () => {
     mockRemaining = true;
     mockData = { five_hour: { utilization: 107, resets_at: null }, seven_day: null };

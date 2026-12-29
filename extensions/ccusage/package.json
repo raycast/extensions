@@ -523,7 +523,7 @@
     {
       "name": "get-usage-limits",
       "title": "Get Usage Limits",
-      "description": "Get Claude API usage limits showing 5-hour and 7-day utilization percentages and reset times. A window the plan does not have is null."
+      "description": "Get Claude API usage limits showing 5-hour and 7-day utilization percentages and reset times. A window the plan does not have is null. Accounts billed on usage credits have no windows: their monthly spend is in scopedLimits as Usage Credits, with the amount in spent."
     }
   ],
   "ai": {

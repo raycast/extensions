@@ -1,5 +1,4 @@
-import { execAsync } from "./exec-async";
-import { getExecOptions } from "./exec-options";
+import { execCommand } from "./exec-async";
 import { getCustomNpxPath, preferences } from "../preferences";
 
 // The extension runs `ccusage@latest`, so the CLI version varies per machine and
@@ -10,16 +9,15 @@ import { getCustomNpxPath, preferences } from "../preferences";
 let cachedVersion: string | undefined;
 let captureStarted = false;
 
-const versionCommand = (): string => {
-  if (preferences.useDirectCcusageCommand) return "ccusage --version";
-  const npxCommand = getCustomNpxPath() ?? "npx";
-  return `${npxCommand} ccusage@latest --version`;
-};
+const runVersionCommand = () =>
+  preferences.useDirectCcusageCommand
+    ? execCommand("ccusage", ["--version"])
+    : execCommand(getCustomNpxPath() ?? "npx", ["ccusage@latest", "--version"]);
 
 export const captureCcusageVersion = async (): Promise<string | undefined> => {
   captureStarted = true;
   try {
-    const { stdout } = await execAsync(versionCommand(), getExecOptions());
+    const { stdout } = await runVersionCommand();
     const version = stdout.toString().trim();
     if (version) cachedVersion = version;
   } catch {

@@ -1,7 +1,6 @@
 import { DailyUsageCommandResponseSchema } from "../types/usage-types";
 import { getCustomNpxPath } from "../preferences";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
+import { execCommand } from "../utils/exec-async";
 import { stringToJSON } from "../utils/string-to-json-schema";
 import { describeParseFailure } from "../utils/parse-diagnostics";
 import { captureCcusageVersion } from "../utils/ccusage-version";
@@ -33,30 +32,29 @@ export default async function getDailyUsage(input?: Input): Promise<{
   date: string;
 }> {
   const npxCommand = getCustomNpxPath() ?? "npx";
-  const execOptions = getExecOptions();
 
-  // Build command with optional parameters
-  let command = `${npxCommand} ccusage@latest daily --json`;
+  // Build the arguments with optional parameters
+  const args = ["ccusage@latest", "daily", "--json"];
 
   if (input?.since) {
     validateDateFormat(input.since, "Since");
-    command += ` --since ${input.since}`;
+    args.push("--since", input.since);
   }
 
   if (input?.until) {
     validateDateFormat(input.until, "Until");
-    command += ` --until ${input.until}`;
+    args.push("--until", input.until);
   }
 
   if (input?.order) {
-    command += ` --order ${input.order}`;
+    args.push("--order", input.order);
   }
 
   if (input?.breakdown) {
-    command += ` --breakdown`;
+    args.push("--breakdown");
   }
 
-  const { stdout } = await execAsync(command, execOptions);
+  const { stdout } = await execCommand(npxCommand, args);
 
   if (!stdout) {
     throw new Error("No output received from ccusage daily command");

@@ -10,7 +10,9 @@
 
 ### Fixed
 
-- The Claude Usage command now works on Windows, including with a custom npx path.
+- Claude Usage, Claude Code Stats and the AI tools now work on Windows, including with a custom npx path.
+- A custom npx path that contains spaces now works in Claude Code Stats and the AI tools.
+- The Usage Limits (Compact) widget does not offer Open Claude on Windows.
 - The remaining percentage in the Usage Limits list, widget and menu bar stops at 0% when a limit is exceeded, instead of going negative.
 
 ### Changed
