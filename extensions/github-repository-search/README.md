@@ -65,6 +65,8 @@ Anything GitHub's [repository search](https://docs.github.com/en/search-github/s
 
 ### Actions
 
+On Windows, use Ctrl in place of ⌘ for the shortcuts below.
+
 | Action | Shortcut | Description |
 | --- | --- | --- |
 | Open in Browser | `⏎` | Open the repository on GitHub |

@@ -241,7 +241,7 @@ function Actions(props: {
           icon={octicon("git-pull-request")}
           title="Open Pull Requests"
           url={`${repository.url}/pulls`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+          shortcut={Keyboard.Shortcut.Common.OpenWith}
           onOpen={visit}
         />
         {repository.hasIssuesEnabled && (
@@ -249,7 +249,7 @@ function Actions(props: {
             icon={octicon("issue-opened")}
             title="Open Issues"
             url={`${repository.url}/issues`}
-            shortcut={{ modifiers: ["cmd"], key: "i" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "i" }, Windows: { modifiers: ["ctrl"], key: "i" } }}
             onOpen={visit}
           />
         )}
@@ -258,7 +258,10 @@ function Actions(props: {
             icon={octicon("book")}
             title="Open Wiki"
             url={`${repository.url}/wiki`}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "w" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "w" },
+            }}
             onOpen={visit}
           />
         )}
@@ -267,7 +270,10 @@ function Actions(props: {
             icon={octicon("project")}
             title="Open Projects"
             url={`${repository.url}/projects`}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "p" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+            }}
             onOpen={visit}
           />
         )}
@@ -275,7 +281,7 @@ function Actions(props: {
           <Action
             icon={octicon("tag")}
             title="Browse Releases"
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => push(<ReleaseView repository={repository} connection={connection} />)}
           />
         )}
@@ -285,7 +291,10 @@ function Actions(props: {
           icon={octicon("repo-clone")}
           title="Copy Clone Command"
           content={`git clone ${repository.url}`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "," },
+            Windows: { modifiers: ["ctrl", "shift"], key: "," },
+          }}
         />
         <Action.OpenInBrowser
           icon={editor === "cursor" ? octicon("repo-clone") : VSCODE_ICON}
@@ -393,7 +402,7 @@ function ReleaseView(props: { repository: Repository; connection: GitHubConnecti
                 {release.description && (
                   <Action.Push
                     title="View Release Detail"
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     icon={Icon.Eye}
                     target={
                       <Detail
