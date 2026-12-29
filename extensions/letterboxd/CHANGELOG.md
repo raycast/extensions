@@ -1,5 +1,9 @@
 # letterboxd Changelog
 
+## [Fix] - {PR_MERGE_DATE}
+
+- Fixed long reviews showing up as code blocks with a gray background
+
 ## [Enhancements] - 2026-08-23
 
 - Added paginated movie search with recent searches and clearer empty states

@@ -227,7 +227,10 @@ export function extractMovieDetails(
         selector: ".film-reviews .listitem article.production-viewing",
         value: {
           reviewerName: { selector: "a.avatar img", value: "alt" },
-          reviewBody: { selector: ".js-review-body" },
+          reviewBody: {
+            selector: ".js-review-body",
+            value: (el: Element) => load(el)(el).text().trim(),
+          },
           reviewUrl: {
             selector: ".attribution-detail .context",
             value: "href",

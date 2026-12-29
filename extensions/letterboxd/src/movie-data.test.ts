@@ -80,4 +80,18 @@ describe("Letterboxd movie details", () => {
       "USA",
     );
   });
+
+  it("trims the whitespace around collapsed reviews so they don't render as code blocks", () => {
+    const html = movieDetailsFixture.replace(
+      "Great movie.",
+      ' <div class="collapsed-text"> <p>Great movie.</p> </div> ',
+    );
+    const details = extractMovieDetails(
+      html,
+      "https://letterboxd.com/film/inception/",
+      "/film/inception/",
+    );
+
+    assert.equal(details.reviews?.[0]?.reviewBody, "Great movie.");
+  });
 });
