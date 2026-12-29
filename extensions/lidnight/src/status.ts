@@ -2,17 +2,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export type ProviderKey = "claude" | "codex" | "antigravity" | "kiro";
+export type ProviderKey = "claude" | "codex" | "antigravity";
 
 export const PROVIDER_FIELDS: readonly {
   key: ProviderKey;
-  field: "claudeLimits" | "codexLimits" | "antigravityLimits" | "kiroLimits";
+  field: "claudeLimits" | "codexLimits" | "antigravityLimits";
   label: string;
 }[] = [
   { key: "claude", field: "claudeLimits", label: "Claude" },
   { key: "codex", field: "codexLimits", label: "Codex" },
   { key: "antigravity", field: "antigravityLimits", label: "Antigravity" },
-  { key: "kiro", field: "kiroLimits", label: "Kiro" },
 ];
 
 export const STALE_THRESHOLD_MS = 20 * 60 * 1000;
@@ -21,7 +20,6 @@ export const STALE_THRESHOLD_MS_BY_PROVIDER: Record<ProviderKey, number> = {
   claude: 20 * 60 * 1000,
   codex: 20 * 60 * 1000,
   antigravity: 60 * 60 * 1000,
-  kiro: 120 * 60 * 1000,
 };
 
 export interface RawLimitWindow {

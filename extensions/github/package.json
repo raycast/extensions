@@ -1310,7 +1310,7 @@
   ],
   "dependencies": {
     "@octokit/rest": "^21.1.1",
-    "@raycast/api": "^2.16.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
     "date-fns": "^3.6.0",
     "graphql-request": "^6.1.0",

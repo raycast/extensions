@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Color, Icon, List, Alert, confirmAlert, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Alert, confirmAlert, Keyboard, closeMainWindow } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
+import { SendToDevice } from "./send-to-device";
 
 type Tab = {
   id: string;
@@ -63,6 +64,7 @@ export default function Command() {
                       await act("Activate tab", async () => {
                         await call("windows.focus", { window: t.window });
                         await ardia(["tabs", "activate", t.id]);
+                        await closeMainWindow();
                       });
                     }}
                   />
@@ -87,6 +89,7 @@ export default function Command() {
                   />
                   <Action title="Sleep" icon={Icon.Moon} onAction={() => run("Sleep", ["tabs", "sleep", t.id])} />
                   <Action title="Wake" icon={Icon.Sun} onAction={() => run("Wake", ["tabs", "wake", t.id])} />
+                  <SendToDevice tab={t.id} profile={t.profile} />
                   <Action
                     title="Close Tab"
                     icon={Icon.XMarkCircle}

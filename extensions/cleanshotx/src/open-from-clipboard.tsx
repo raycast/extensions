@@ -1,7 +1,5 @@
-import { closeMainWindow, open } from "@raycast/api";
+import { launchCleanShot } from "./utils";
 
 export default async function Command() {
-  const url = "cleanshot://open-from-clipboard";
-  await closeMainWindow();
-  open(url);
+  await launchCleanShot("open-from-clipboard");
 }

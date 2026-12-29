@@ -1,5 +1,12 @@
 # Klack Changelog
 
+## [Klack CLI Support] - 2026-12-28
+
+- Switched from AppleScript to Klack's built-in command-line tool, which requires Klack 2.3 or later
+- Added support for the new Aqua Pop switch set
+- Added Sleep Klack command and AI tool
+- Highlighted the current switch set and volume in green
+
 ## [Polish] - 2026-06-01
 
 - Revised wording in the Stats view

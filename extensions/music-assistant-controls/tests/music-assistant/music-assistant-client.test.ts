@@ -2,7 +2,7 @@ import MusicAssistantClient from "../../src/music-assistant/music-assistant-clie
 import executeApiCommand from "../../src/music-assistant/api-command";
 import { showHUD } from "@raycast/api";
 import { storeSelectedQueueID } from "../../src/player-selection/use-selected-player-id";
-import { PlayerQueue, PlayerState, RepeatMode } from "../../src/music-assistant/external-code/interfaces";
+import { PlayerQueue, PlayerState, PlayerType, RepeatMode } from "../../src/music-assistant/external-code/interfaces";
 import { StoredQueue } from "../../src/player-selection/use-selected-player-id";
 
 // Mock the dependencies
@@ -737,6 +737,11 @@ describe("MusicAssistantClient", () => {
       it("should return false when player is undefined", () => {
         expect(client.canFormGroup(undefined)).toBe(false);
       });
+
+      it("should return false when can_group_with is undefined", () => {
+        const player = { player_id: "test" } as any;
+        expect(client.canFormGroup(player)).toBe(false);
+      });
     });
 
     describe("isGroupLeader", () => {
@@ -752,6 +757,26 @@ describe("MusicAssistantClient", () => {
 
       it("should return false when player is undefined", () => {
         expect(client.isGroupLeader(undefined)).toBe(false);
+      });
+
+      it("should return true for syncgroup leader using group_members (Server 2.11+)", () => {
+        const player = { player_id: "leader-1", type: PlayerType.PLAYER, group_members: ["leader-1", "member-1"] } as any;
+        expect(client.isGroupLeader(player)).toBe(true);
+      });
+
+      it("should return false when non-group player group_members contains only itself", () => {
+        const player = { player_id: "player-1", type: PlayerType.PLAYER, group_members: ["player-1"] } as any;
+        expect(client.isGroupLeader(player)).toBe(false);
+      });
+
+      it("should return true for dedicated group player with group_members", () => {
+        const player = { player_id: "group-1", type: PlayerType.GROUP, group_members: ["member-1"] } as any;
+        expect(client.isGroupLeader(player)).toBe(true);
+      });
+
+      it("should return false without throwing when both group_members and group_childs are undefined", () => {
+        const player = { player_id: "test" } as any;
+        expect(client.isGroupLeader(player)).toBe(false);
       });
     });
 
@@ -778,6 +803,16 @@ describe("MusicAssistantClient", () => {
 
       it("should return Standalone when player is undefined", () => {
         expect(client.getGroupStatus(undefined)).toBe("Standalone");
+      });
+
+      it("should return Leader for group_members payload without group_childs", () => {
+        const player = { player_id: "leader-1", group_members: ["leader-1", "member-1"] } as any;
+        expect(client.getGroupStatus(player)).toBe("Leader");
+      });
+
+      it("should return Standalone without throwing when group arrays are undefined", () => {
+        const player = { player_id: "player-1" } as any;
+        expect(client.getGroupStatus(player)).toBe("Standalone");
       });
     });
 
@@ -1029,6 +1064,26 @@ describe("MusicAssistantClient", () => {
       } as any;
 
       expect(client.isDisplayablePlayer(groupMember)).toBe(false);
+    });
+
+    it("should return true for group leader using group_members (Server 2.11+)", () => {
+      const groupLeader = {
+        player_id: "leader-1",
+        type: PlayerType.PLAYER,
+        group_members: ["leader-1", "member-1"],
+        synced_to: undefined,
+      } as any;
+
+      expect(client.isDisplayablePlayer(groupLeader)).toBe(true);
+    });
+
+    it("should handle undefined group_members and group_childs without throwing", () => {
+      const player = {
+        player_id: "player-1",
+        synced_to: undefined,
+      } as any;
+
+      expect(client.isDisplayablePlayer(player)).toBe(true);
     });
   });
 
@@ -1460,6 +1515,54 @@ describe("MusicAssistantClient", () => {
       expect(members[0].player_id).toBe("member-3");
       expect(members[1].player_id).toBe("member-1");
       expect(members[2].player_id).toBe("member-2");
+    });
+
+    it("should read members from group_members when group_childs is absent", () => {
+      const groupLeader = {
+        player_id: "leader-1",
+        group_members: ["member-1", "member-2"],
+      } as any;
+
+      const allPlayers = [
+        { player_id: "leader-1", display_name: "Leader" },
+        { player_id: "member-1", display_name: "Member 1" },
+        { player_id: "member-2", display_name: "Member 2" },
+      ] as any[];
+
+      const members = client.getGroupMembers(groupLeader, allPlayers);
+
+      expect(members.map((m) => m.player_id)).toEqual(["member-1", "member-2"]);
+    });
+
+    it("should return empty array when both group_members and group_childs are undefined", () => {
+      const player = { player_id: "player-1" } as any;
+      expect(client.getGroupMembers(player, [])).toEqual([]);
+    });
+
+    it("should handle shouldUseGroupVolume and getCompatiblePlayers with Server 2.11+ and missing arrays", () => {
+      const leader = { player_id: "leader-1", group_members: ["leader-1", "member-1"] } as any;
+      expect(client.shouldUseGroupVolume(leader)).toBe(true);
+      expect(client.shouldUseGroupVolume({ player_id: "player-1" } as any)).toBe(false);
+
+      const noProviders = { player_id: "player-1" } as any;
+      const otherPlayers = [{ player_id: "player-2", available: true, enabled: true }] as any[];
+      expect(client.getCompatiblePlayers(noProviders, otherPlayers)).toEqual([]);
+    });
+
+    it("should sync members using group_members when group_childs is absent", async () => {
+      const leader = {
+        player_id: "leader-1",
+        volume_level: 65,
+        group_members: ["leader-1", "member-1"],
+      } as any;
+      const member = { player_id: "member-1", volume_level: 40 } as any;
+      const mockSetVolume = jest.spyOn(client, "setVolume").mockResolvedValue(undefined);
+
+      await client.syncMembersWithLeader(leader, [leader, member]);
+
+      expect(mockSetVolume).toHaveBeenCalledWith("member-1", 65);
+      expect(mockSetVolume).toHaveBeenCalledTimes(1);
+      mockSetVolume.mockRestore();
     });
   });
 

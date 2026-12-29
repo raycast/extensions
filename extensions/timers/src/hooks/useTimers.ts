@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { isDeepStrictEqual } from "node:util";
+import { useCallback, useState } from "react";
 import {
   checkForOverlyLoudAlert,
   createCustomTimer,
@@ -20,14 +21,14 @@ export default function useTimers() {
   const [customTimers, setCustomTimers] = useState<Record<string, CustomTimer>>({});
   const [isLoading, setIsLoading] = useState<boolean>(timers === undefined);
 
-  const refreshTimers = () => {
+  const refreshTimers = useCallback(() => {
     ensureCTFileExists();
     const setOfTimers: Timer[] = getTimers();
-    setTimers(setOfTimers);
+    setTimers((previous) => (isDeepStrictEqual(previous, setOfTimers) ? previous : setOfTimers));
     const setOfCustomTimers: Record<string, CustomTimer> = readCustomTimers();
-    setCustomTimers(setOfCustomTimers);
+    setCustomTimers((previous) => (isDeepStrictEqual(previous, setOfCustomTimers) ? previous : setOfCustomTimers));
     setIsLoading(false);
-  };
+  }, []);
 
   const handleStartTimer = (launchConf: TimerLaunchConfig) => {
     if (!checkForOverlyLoudAlert(launchConf.launchedFromMenuBar)) return;

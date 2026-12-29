@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { startDisplaySleepWatcher } from "./displaySleep";
 import { parseCaffeinateTimeout } from "./duration";
 import { startScreenSaverWatcher } from "./screenSaver";
 
@@ -540,7 +541,7 @@ export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<C
 export async function startMacCaffeinate(
   args: string[],
   reason?: CaffeinationReason,
-  options?: { allowScreenSaver?: boolean; onlyIfStopped?: boolean },
+  options?: { allowScreenSaver?: boolean; allowDisplaySleepWhenLocked?: boolean; onlyIfStopped?: boolean },
 ): Promise<CaffeinationState | undefined> {
   const timeout = parseCaffeinateTimeout(args);
   const end = timeout === null ? undefined : calendarEnd(reason);
@@ -590,6 +591,7 @@ export async function startMacCaffeinate(
       throw error;
     }
     if (options?.allowScreenSaver) startScreenSaverWatcher(session);
+    if (options?.allowDisplaySleepWhenLocked) startDisplaySleepWatcher(session);
     return stateAfter(readState, describeState(session, null));
   });
 }
