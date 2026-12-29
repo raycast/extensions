@@ -85,6 +85,9 @@ function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Ap
             transport.play_from_here(zone.zone_id, item.queue_item_id, (message) => {
               if (message?.name !== "Success") cb(message?.name ?? "NetworkError");
             });
+            // The first item starts again without a change in the queue, so a request that Roon answers confirms it.
+            if (index === 0) transport.control(zone.zone_id, "play", cb);
+            return;
           }
           if (index === 0) cb(false);
         });
