@@ -144,20 +144,20 @@ export default function TodayDateWidget() {
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (widgetFace !== "tiles") return;
-    let minuteInterval: ReturnType<typeof setInterval> | null = null;
-    const now = new Date();
-    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50;
-    const alignTimeout = setTimeout(() => {
-      setClockNow(new Date());
-      minuteInterval = setInterval(() => {
-        setClockNow(new Date());
-      }, 60_000);
-    }, msUntilNextMinute);
-    return () => {
-      clearTimeout(alignTimeout);
-      if (minuteInterval) clearInterval(minuteInterval);
-    };
+    let timer: ReturnType<typeof setTimeout>;
+    function refreshClock() {
+      const now = new Date();
+      setClockNow(now);
+      const next = new Date(now);
+      if (widgetFace === "tiles") {
+        next.setTime(now.getTime() + 60_000 - now.getSeconds() * 1000 - now.getMilliseconds());
+      } else {
+        next.setHours(24, 0, 0, 0);
+      }
+      timer = setTimeout(refreshClock, next.getTime() - now.getTime());
+    }
+    refreshClock();
+    return () => clearTimeout(timer);
   }, [widgetFace]);
 
   useEffect(() => {

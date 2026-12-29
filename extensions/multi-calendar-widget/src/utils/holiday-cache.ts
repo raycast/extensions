@@ -72,21 +72,21 @@ async function readYear(country: CountryCode, year: number): Promise<CachedYear 
 
 async function fetchYear(country: Exclude<CountryCode, "NONE">, year: number): Promise<HolidayMap> {
   const urls = [
-    `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`,
     `https://nagerholidays.com/api/v4/Holidays/${country}/${year}`,
+    `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`,
   ];
   let items: NagerHoliday[] | undefined;
   for (const url of urls) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
-      if (!response.ok) continue;
+      if (!response.ok || response.status === 204) continue;
       const body: unknown = await response.json();
-      if (Array.isArray(body)) {
+      if (Array.isArray(body) && body.length > 0) {
         items = body;
         break;
       }
     } catch {
-      // Try the current API endpoint if the legacy endpoint is unavailable.
+      // Try the legacy endpoint if the current API is unavailable.
     }
   }
   if (!items) throw new Error(`Holiday download unavailable: ${country} ${year}`);

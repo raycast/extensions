@@ -306,7 +306,6 @@ export function getUiStrings() {
     hideInfoPanel: "Hide Occasions Panel",
     settings: "Settings",
     syncOnlineHolidays: "Sync Holidays Online",
-    offlineHolidaysActive: "Offline Holidays Active",
     syncSuccess: "Holidays Synced",
     syncFailed: "Holiday Sync Failed",
     primaryCal: "Primary Calendar",

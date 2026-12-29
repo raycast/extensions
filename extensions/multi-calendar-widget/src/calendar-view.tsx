@@ -529,8 +529,9 @@ export default function CalendarViewCommand() {
     country: CountryCode;
     holidays: Record<string, HolidayEvent[]>;
   } | null>(null);
+  const canSyncHolidays = supportsHolidaySync(holidayCountry);
   const requestedYears = useMemo(() => {
-    if (!supportsHolidaySync(holidayCountry)) return EMPTY_YEARS;
+    if (!canSyncHolidays) return EMPTY_YEARS;
     const firstMonth = viewMode === "season" ? Math.floor((currentMonth - 1) / 3) * 3 + 1 : currentMonth;
     const lastMonth = viewMode === "season" ? firstMonth + 2 : currentMonth;
     const first = getCalendarMonthBounds(primaryCalendar, currentYear, firstMonth, hijriOffset);
@@ -538,7 +539,7 @@ export default function CalendarViewCommand() {
     const start = new Date(first.startDate.getTime() - 6 * 86400000);
     const end = new Date(last.startDate.getTime() + (last.totalDays + 12) * 86400000);
     return [...new Set([...rollingHolidayYears(), ...holidayYearsForWindow(start, end)])].sort();
-  }, [holidayCountry, primaryCalendar, currentYear, currentMonth, hijriOffset, viewMode]);
+  }, [canSyncHolidays, primaryCalendar, currentYear, currentMonth, hijriOffset, viewMode]);
   const { holidays: syncedHolidays } = useHolidaySync(holidayCountry, enableOnlineSync, requestedYears);
   const extraHolidays = useMemo(() => {
     if (manualHolidays?.country === holidayCountry && Object.keys(manualHolidays.holidays).length > 0) {
@@ -684,14 +685,6 @@ export default function CalendarViewCommand() {
   };
 
   const handleManualOnlineSync = async () => {
-    if (!supportsHolidaySync(holidayCountry)) {
-      await showToast({
-        style: Toast.Style.Animated,
-        title: copy.offlineHolidaysActive,
-        message: holidayCountry,
-      });
-      return;
-    }
     try {
       const { holidays, failedYears } = await syncHolidayYears(holidayCountry, requestedYears, true);
       setManualHolidays({ country: holidayCountry, holidays });
@@ -827,7 +820,9 @@ export default function CalendarViewCommand() {
         )}
       </ActionPanel.Section>
       <ActionPanel.Section title={copy.settings}>
-        <Action title={copy.syncOnlineHolidays} icon={Icon.Cloud} onAction={handleManualOnlineSync} />
+        {canSyncHolidays && (
+          <Action title={copy.syncOnlineHolidays} icon={Icon.Cloud} onAction={handleManualOnlineSync} />
+        )}
         <Action title={copy.extensionPrefs} icon={Icon.Gear} onAction={openExtensionPreferences} />
       </ActionPanel.Section>
     </>
