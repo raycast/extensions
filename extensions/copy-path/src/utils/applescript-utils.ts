@@ -492,16 +492,7 @@ export const getArcFocusedPageUrl = async () => getFocusedWebAreaUrl("company.th
 
 export const getCrestFocusedPageUrl = async () => getFocusedWebAreaUrl("com.pauldavis.crest");
 
-// Notion desktop app.
-// Notion is not scriptable and does not expose the page URL through the
-// accessibility tree, but its Edit menu has "Copy Link to Current Page" (⌘L).
-// Press that menu item and read the link from the clipboard. Menu items are
-// found by their shortcut rather than their title so this works in every
-// display language, and pressing a menu item (instead of sending the shortcut)
-// is not affected by modifier keys still held down from the Raycast hotkey.
-// The menus are read through the accessibility API directly: asking System Events
-// to search each menu took most of a second in Notion.
-export const scriptNotionPressMenuItem = (bundleId: string, shortcutKey: string) => `
+const menuAccessibility = `
 ObjC.import("Cocoa");
 ObjC.import("ApplicationServices");
 ObjC.bindFunction("AXUIElementCreateApplication", ["id", ["int"]]);
@@ -518,6 +509,81 @@ function children(el) {
   if (list) for (let i = 0; i < list.count; i++) out.push(list.objectAtIndex(i));
   return out;
 }
+`;
+
+// Radian's native Copy URL command follows the focused split pane. Invoke
+// the menu item directly. Sending its shortcut could trigger Raycast again.
+export const scriptRadianPageUrl = (bundleId: string) => `
+${menuAccessibility}
+function value(el, key) {
+  return ObjC.unwrap(attr(el, key));
+}
+function pause() {
+  $.NSThread.sleepForTimeInterval(0.01);
+}
+function copyURL() {
+  const bundleId = ${JSON.stringify(bundleId)};
+  let browser = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  // Raycast can still be active after closeMainWindow. Radian disables Copy URL
+  // in the background. Never pull focus back from an unrelated application.
+  if (browser && ObjC.unwrap(browser.bundleIdentifier) === "com.raycast.macos") {
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+    if (Number(apps.count) !== 1) return "";
+    browser = apps.objectAtIndex(0);
+    if (!browser.activateWithOptions(0)) return "";
+  }
+  if (!browser || ObjC.unwrap(browser.bundleIdentifier) !== bundleId) return "";
+  const app = $.AXUIElementCreateApplication(browser.processIdentifier);
+  for (let i = 0; i < 20 && !value(app, "AXFrontmost"); i++) pause();
+  const win = attr(app, "AXFocusedWindow");
+  if (!win || !value(app, "AXFrontmost") || value(win, "AXModal")) return "";
+  for (const menu of children(attr(app, "AXMenuBar"))) {
+    const item = children(children(menu)[0]).find(e => value(e, "AXTitle") === "Copy URL");
+    if (!item) continue;
+    if (!value(item, "AXEnabled") || !value(app, "AXFrontmost")) return "";
+    const board = $.NSPasteboard.generalPasteboard;
+    const before = Number(board.changeCount);
+    if ($.AXUIElementPerformAction(item, $("AXPress")) !== 0) return "";
+    // Native copy can finish asynchronously. Never read the old clipboard.
+    for (let i = 0; i < 30; i++) {
+      if (Number(board.changeCount) !== before) {
+        const text = ObjC.unwrap(board.stringForType($.NSPasteboardTypeString));
+        if (text) return text;
+      }
+      pause();
+    }
+    return "";
+  }
+  return "";
+}
+copyURL();
+`;
+
+export const getRadianPageUrl = async (bundleId: string) => {
+  try {
+    const url = (
+      await runAppleScript(scriptRadianPageUrl(bundleId), {
+        language: "JavaScript",
+        timeout: APPLESCRIPT_TIMEOUT_MS,
+      })
+    ).trim();
+    return /^https?:\/\/\S+$/i.test(url) && URL.canParse(url) ? url : "";
+  } catch {
+    return "";
+  }
+};
+
+// Notion desktop app.
+// Notion is not scriptable and does not expose the page URL through the
+// accessibility tree, but its Edit menu has "Copy Link to Current Page" (⌘L).
+// Press that menu item and read the link from the clipboard. Menu items are
+// found by their shortcut rather than their title so this works in every
+// display language, and pressing a menu item (instead of sending the shortcut)
+// is not affected by modifier keys still held down from the Raycast hotkey.
+// The menus are read through the accessibility API directly: asking System Events
+// to search each menu took most of a second in Notion.
+export const scriptNotionPressMenuItem = (bundleId: string, shortcutKey: string) => `
+${menuAccessibility}
 function hasShortcut(menuItem, key) {
   const char = attr(menuItem, "AXMenuItemCmdChar");
   const modifiers = attr(menuItem, "AXMenuItemCmdModifiers");

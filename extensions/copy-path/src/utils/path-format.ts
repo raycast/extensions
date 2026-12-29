@@ -19,13 +19,14 @@ const shorten = (text: string, budget: number) => {
 
 export const formatPathHUD = (paths: string[], singleEmoji: string, showEmoji = true) => {
   if (paths.length === 0) return "";
-  const prefix = showEmoji ? (paths.length > 1 ? "📑" : singleEmoji) + " " : "";
-  const count = paths.length > 1 ? ` (+${paths.length - 1})` : "";
-  const title = prefix + paths[0] + count;
+  const icon = showEmoji ? (paths.length > 1 ? "📑" : singleEmoji) + " " : "";
+  // A proportional font can still truncate the end of the HUD, even within the budget.
+  const prefix = paths.length > 1 ? `${icon}${paths.length} items · ` : icon;
+  const title = prefix + paths[0];
   // Short messages return immediately; only long display paths need slicing.
   if (title.length <= HUD_TEXT_LIMIT) return title;
 
-  const budget = HUD_TEXT_LIMIT - prefix.length - count.length;
+  const budget = HUD_TEXT_LIMIT - prefix.length;
   const slash = paths[0].lastIndexOf("/");
   const directory = paths[0].slice(0, slash + 1);
   const filename = paths[0].slice(slash + 1);
@@ -38,5 +39,5 @@ export const formatPathHUD = (paths: string[], singleEmoji: string, showEmoji = 
     const filenameBudget = Math.min(filename.length, Math.floor(budget * 0.6));
     display = shorten(directory.slice(0, -1), budget - filenameBudget - 1) + "/" + shorten(filename, filenameBudget);
   }
-  return prefix + display + count;
+  return prefix + display;
 };

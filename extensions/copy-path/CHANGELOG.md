@@ -1,5 +1,10 @@
 # Copy Path Changelog
 
+## [Support Radian and show the item count first] - {PR_MERGE_DATE}
+
+- Copy the active URL in Radian, including the focused pane in a split view.
+- Show the total number of copied items before the first path so a long filename cannot hide it.
+
 ## [Support Crest Browser] - 2026-12-18
 
 - Add support for copying the active tab URL in Crest Browser via the macOS Accessibility API.

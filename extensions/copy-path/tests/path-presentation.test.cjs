@@ -25,10 +25,10 @@ test("separator preferences preserve newlines, including previously saved values
     assert.equal(["/tmp/a", "/tmp/b"].join(preferences.multiPathSeparator), "/tmp/a" + expected + "/tmp/b");
   }
 });
-test("HUD indicates the additional count, including when emoji is hidden", () => {
+test("HUD leads with the total count, including when emoji is hidden", () => {
   assert.equal(formatting.formatPathHUD(["/tmp/a"], "📄"), "📄 /tmp/a");
-  assert.equal(formatting.formatPathHUD(["/tmp/a", "/tmp/b", "/tmp/c"], "📄"), "📑 /tmp/a (+2)");
-  assert.equal(formatting.formatPathHUD(["/tmp/a", "/tmp/b"], "📄", false), "/tmp/a (+1)");
+  assert.equal(formatting.formatPathHUD(["/tmp/a", "/tmp/b", "/tmp/c"], "📄"), "📑 3 items · /tmp/a");
+  assert.equal(formatting.formatPathHUD(["/tmp/a", "/tmp/b"], "📄", false), "2 items · /tmp/a");
 });
 test("tilde replacement respects home directory boundaries", () => {
   assert.equal(formatting.formatHomePath("/Users/test/a", true, "/Users/test"), "~/a");
@@ -37,7 +37,8 @@ test("tilde replacement respects home directory boundaries", () => {
 });
 function context({ tip = true, emoji = true, useTilde = true, urls = "", selected = [] } = {}) {
   const copies = [],
-    huds = [];
+    huds = [],
+    subtitles = [];
   const utils = load("src/utils/common-utils.ts", {
     "./path-format": formatting,
     "./picker-selection": { getSelectedPickerPaths: async () => selected },
@@ -50,19 +51,19 @@ function context({ tip = true, emoji = true, useTilde = true, urls = "", selecte
     "../types/preferences": {
       showHudEmoji: emoji,
       showCopyTip: tip,
-      showLastCopy: false,
+      showLastCopy: true,
       multiPathSeparator: ";",
       copyWhenUnSupported: "windowTitle",
     },
     "@raycast/api": {
       getPreferenceValues: () => ({ useTildeForHome: useTilde }),
-      updateCommandMetadata: async () => {},
+      updateCommandMetadata: async ({ subtitle }) => subtitles.push(subtitle),
       Clipboard: { copy: async (value) => copies.push(value) },
       getSelectedFinderItems: async () => selected.map((path) => ({ path })),
       showHUD: async (value) => huds.push(value),
     },
   });
-  return { utils, copies, huds };
+  return { utils, copies, huds, subtitles };
 }
 test("QSpace decodes each path and applies tilde to every copied item", async () => {
   const { pathToFileURL } = require("node:url");
@@ -70,7 +71,8 @@ test("QSpace decodes each path and applies tilde to every copied item", async ()
   const c = context({ urls: paths.map((p) => pathToFileURL(p).href).join("\n") });
   await c.utils.copyQSpacePath();
   assert.deepEqual(c.copies, ["~/one file.png;~/日.png"]);
-  assert.deepEqual(c.huds, ["📑 ~/one file.png (+1)"]);
+  assert.deepEqual(c.huds, ["📑 2 items · ~/one file.png"]);
+  assert.deepEqual(c.subtitles, ["2 items · ~/one file.png"]);
 });
 test("QSpace preserves remote URLs", async () => {
   const c = context({ urls: "sftp://example.com/folder/file.png", useTilde: false });
@@ -82,7 +84,8 @@ for (const handler of ["copyFinderPath", "copySelectedPickerPath"]) {
     const c = context({ selected: [os.homedir() + "/a", os.homedir() + "/b"], emoji: false });
     await c.utils[handler]({});
     assert.deepEqual(c.copies, ["~/a;~/b"]);
-    assert.deepEqual(c.huds, ["~/a (+1)"]);
+    assert.deepEqual(c.huds, ["2 items · ~/a"]);
+    assert.deepEqual(c.subtitles, ["2 items · ~/a"]);
   });
 }
 test("emoji preference applies to unsupported-app fallback too", async () => {
@@ -110,30 +113,30 @@ test(
   },
 );
 
-test("long display paths retain the filename ending and additional count", () => {
+test("long display paths retain the filename ending and total count", () => {
   const long = "/Users/test/Downloads/Pasted 2026-10-28 at 5.20.47 AM.textClipping";
   const hud = formatting.formatPathHUD([long, "/tmp/other"], "📄", false);
   assert.ok(hud.length <= 48);
   assert.ok(hud.includes("…"));
-  assert.ok(hud.endsWith(".textClipping (+1)"));
-  assert.ok(hud.startsWith("/Users/test/"));
+  assert.ok(hud.endsWith(".textClipping"));
+  assert.ok(hud.startsWith("2 items · /Users/test/"));
 });
 test("long-path display leaves the copied path intact", async () => {
   const long = "/tmp/" + "long-file-name-".repeat(12) + ".png";
   const c = context({ selected: [long, "/tmp/second.png"], useTilde: false });
   await c.utils.copySelectedPickerPath({});
   assert.deepEqual(c.copies, [long + ";/tmp/second.png"]);
-  assert.ok(c.huds[0].endsWith(".png (+1)"));
+  assert.ok(c.huds[0].endsWith(".png"));
 });
 test("single long paths retain the ending too", () => {
   const hud = formatting.formatPathHUD(["/tmp/" + "a".repeat(150) + ".png"], "📄");
   assert.ok(hud.endsWith(".png"));
   assert.ok(hud.includes("…"));
 });
-test("short path messages remain unchanged", () => {
+test("short paths keep the whole first filename", () => {
   assert.equal(
     formatting.formatPathHUD(["~/Downloads/IMG_0544.PNG", "/tmp/b"], "📄", false),
-    "~/Downloads/IMG_0544.PNG (+1)",
+    "2 items · ~/Downloads/IMG_0544.PNG",
   );
 });
 test("disabled copy tips suppress HUDs regardless of the emoji preference", async () => {
@@ -147,14 +150,14 @@ test("long filenames keep a normal directory intact", () => {
   const directory = "/Users/test/Downloads/";
   const long = directory + "Pasted 2026-10-28 at 5.20.47 AM.textClipping";
   const hud = formatting.formatPathHUD([long, "/tmp/second"], "📄", false);
-  assert.ok(hud.startsWith(directory + "Pasted"), hud);
-  assert.ok(hud.endsWith(".textClipping (+1)"), hud);
+  assert.ok(hud.startsWith("2 items · " + directory + "P"), hud);
+  assert.ok(hud.endsWith(".textClipping"), hud);
   assert.ok(hud.length <= 48);
 });
 test("very long directories leave room for the filename and count", () => {
   const long = "/Users/test/" + "long-directory/".repeat(20) + "report.pdf";
   const hud = formatting.formatPathHUD([long, "/tmp/other"], "📄", false);
-  assert.ok(hud.endsWith("/report.pdf (+1)"), hud);
+  assert.ok(hud.endsWith("/report.pdf"), hud);
   assert.ok(hud.includes("…"));
   assert.ok(hud.length <= 48);
 });
@@ -163,7 +166,7 @@ test("truncation stays within the budget with non-BMP characters", () => {
   const hud = formatting.formatPathHUD([long, "/tmp/other"], "📄");
   assert.ok(hud.length <= 48);
   assert.equal(hud.isWellFormed(), true);
-  assert.ok(hud.endsWith(".png (+1)"));
+  assert.ok(hud.endsWith(".png"));
 });
 
 test("external-drive paths leave display headroom for the filename ending and count", () => {
@@ -171,7 +174,33 @@ test("external-drive paths leave display headroom for the filename ending and co
   for (const emoji of [true, false]) {
     const hud = formatting.formatPathHUD([long, "/tmp/other"], "📄", emoji);
     assert.ok(hud.length <= 48, hud);
-    assert.ok(hud.endsWith(".tif (+1)"), hud);
+    assert.ok(hud.endsWith(".tif"), hud);
     assert.ok(!hud.includes("//"), hud);
   }
+});
+
+test("a wide filename cannot hide the number of copied items", async () => {
+  const first = "/tmp/" + "W".repeat(88) + ".png";
+  const selected = [first, "/tmp/b", "/tmp/c"];
+  const c = context({ selected });
+  await c.utils.copyFinderPath();
+  assert.deepEqual(c.copies, [selected.join(";")]);
+  assert.ok(c.huds[0].startsWith("📑 3 items · "));
+  assert.ok(c.subtitles[0].startsWith("3 items · "));
+  assert.ok(c.huds[0].endsWith(".png"));
+  assert.ok(c.huds[0].length <= 48);
+});
+
+test("the last-copy subtitle keeps a single path in full", async () => {
+  const first = "/tmp/" + "x".repeat(80) + ".pdf";
+  const c = context({ selected: [first] });
+  await c.utils.copyFinderPath();
+  assert.deepEqual(c.subtitles, [first]);
+});
+
+test("picker subtitles preserve the home directory preference", async () => {
+  const first = os.homedir() + "/first.pdf";
+  const c = context({ selected: [first], useTilde: false });
+  await c.utils.copySelectedPickerPath({});
+  assert.deepEqual(c.subtitles, [first]);
 });

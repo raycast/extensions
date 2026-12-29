@@ -10,11 +10,12 @@ function load(file, mocks) {
   const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(js, { exports, require: (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id)), console });
+  vm.runInNewContext(js, { exports, require: (id) => (Object.hasOwn(mocks, id) ? mocks[id] : require(id)), console, URL });
   return exports;
 }
 
 const CHROME = { name: "Google Chrome", bundleId: "com.google.Chrome", path: "/Applications/Google Chrome.app" };
+const RADIAN = { name: "Radian", bundleId: "studio.lustral.browser", path: "/Applications/Radian.app" };
 const TAB = "https://example.com/the-tab-in-use";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -23,6 +24,8 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 function context(answers = {}, preferences = {}) {
   const started = [];
   const copies = [];
+  const huds = [];
+  const subtitles = [];
   const read = (name, empty) => async () => {
     started.push(name);
     return (await answers[name]) ?? empty;
@@ -38,11 +41,13 @@ function context(answers = {}, preferences = {}) {
       getWebkitBrowserPath: read("webkit", ""),
       getFocusWindowTitle: read("windowTitle", ""),
       getVSCodeActiveFilePath: read("vsCodeKeystroke", ""),
+      getRadianPageUrl: read("copyURL", ""),
       getNotionPageUrl: read("notionMenuItem", ""),
     },
     "./constants": {
       arcBundleId: "company.thebrowser.Browser",
       crestBundleId: "com.pauldavis.crest",
+      radianBundleId: RADIAN.bundleId,
       notionBundleId: "notion.id",
       vsCodeBundleIds: ["com.microsoft.VSCode"],
       firefoxBrowsers: ["firefox"],
@@ -58,14 +63,15 @@ function context(answers = {}, preferences = {}) {
     },
     "@raycast/api": {
       getPreferenceValues: () => ({ useTildeForHome: false }),
-      updateCommandMetadata: async () => {},
+      updateCommandMetadata: async ({ subtitle }) => subtitles.push(subtitle),
+      showHUD: async (value) => huds.push(value),
       captureException: () => {},
       Clipboard: { copy: async (value) => copies.push(value) },
       Toast: { Style: {} },
     },
-    "parse-url": () => ({}),
+    "parse-url": { default: require("parse-url") },
   });
-  return { utils, started, copies };
+  return { utils, started, copies, huds, subtitles };
 }
 
 // Runs the part of the command that handles apps other than Finder and QSpace.
@@ -203,4 +209,129 @@ test("falls back to Chromium, WebKit, and window title for Crest when no AXWebAr
   await copyFrom(utils, crest);
   assert.deepEqual(copies, ["Start - Crest"]);
   assert.deepEqual([...started].sort(), ["chromium", "crest", "picker", "webkit", "windowPath", "windowTitle"]);
+});
+
+test("Radian waits for the picker and document before invoking Copy URL and leaves the original URL in place", async () => {
+  let resolvePath;
+  const { utils, started, copies } = context({
+    windowPath: new Promise((resolve) => (resolvePath = resolve)),
+    copyURL: TAB,
+  });
+  const done = copyFrom(utils, RADIAN);
+  await tick();
+  assert.deepEqual(started, ["picker", "windowPath"]);
+  resolvePath("");
+  await done;
+  assert.deepEqual(started, ["picker", "windowPath", "copyURL"]);
+  assert.deepEqual(copies, []);
+});
+
+test("Radian applies the tab title preference to the copied URL", async () => {
+  const { utils, copies } = context({ copyURL: TAB, windowTitle: "Example" }, { showTabTitle: true });
+  await copyFrom(utils, RADIAN);
+  assert.deepEqual(copies, [`Example\n${TAB}`]);
+});
+
+test("a picker selection in Radian never triggers Copy URL", async () => {
+  const { utils, started, copies } = context({ picker: ["/tmp/selected.png"] });
+  await copyFrom(utils, RADIAN);
+  assert.deepEqual(started, ["picker", "windowPath"]);
+  assert.deepEqual(copies, ["/tmp/selected.png"]);
+});
+
+test("Radian keeps the configured fallback when there is no URL", async () => {
+  const { utils, started, copies } = context({ windowTitle: "Start" });
+  await copyFrom(utils, RADIAN);
+  assert.deepEqual(started, ["picker", "windowPath", "copyURL", "windowTitle"]);
+  assert.deepEqual(copies, ["Start"]);
+});
+
+test("Radian replaces the original clipboard value when a URL format is requested", async () => {
+  const { utils, copies } = context({ copyURL: TAB }, { copyUrlContent: "Host" });
+  await copyFrom(utils, RADIAN);
+  assert.deepEqual(copies, ["example.com"]);
+});
+
+test("Radian accepts HTTP(S) addresses and rejects unrelated clipboard text or a failed menu action", async () => {
+  for (const [result, expected] of [
+    ["  " + TAB + "?a=1#b\n", TAB + "?a=1#b"],
+    ["http://example.org/", "http://example.org/"],
+    [TAB + "\r\n" + TAB, ""],
+    ["https://", ""],
+    ["https://example.org/\ntext", ""],
+    ["file:///tmp/a", ""],
+    ["", ""],
+    [new Error("access denied"), ""],
+  ]) {
+    const { getRadianPageUrl } = load("src/utils/applescript-utils.ts", {
+      "@raycast/api": {},
+      "@raycast/utils": {
+        runAppleScript: async (_, options) => {
+          assert.equal(options.language, "JavaScript");
+          if (result instanceof Error) throw result;
+          return result;
+        },
+      },
+    });
+    assert.equal(await getRadianPageUrl(RADIAN.bundleId), expected);
+  }
+});
+
+test("the native Radian copy shows the original URL and hostname without recopying", async () => {
+  const { utils, copies, huds, subtitles } = context(
+    { copyURL: TAB },
+    { showCopyTip: true, showHudEmoji: false, showLastCopy: true },
+  );
+  await copyFrom(utils, RADIAN);
+  assert.deepEqual(copies, []);
+  assert.deepEqual(huds, [TAB]);
+  assert.deepEqual(subtitles, ["example.com"]);
+});
+
+// Run the generated JXA with a native menu and a clipboard that changes after AXPress.
+function runRadianMenu({ front = true, modal = false, enabled = true, writes = true } = {}) {
+  const { scriptRadianPageUrl } = load("src/utils/applescript-utils.ts", { "@raycast/api": {}, "@raycast/utils": {} });
+  const events = [];
+  const copy = { AXTitle: "Copy URL", AXEnabled: enabled };
+  const edit = { AXChildren: [{ AXChildren: [{ AXTitle: "Copy" }, copy] }] };
+  const app = { AXFrontmost: front, AXFocusedWindow: { AXModal: modal }, AXMenuBar: { AXChildren: [edit] } };
+  const board = {
+    changeCount: 5,
+    stringForType() {
+      events.push("read");
+      return TAB;
+    },
+  };
+  const $ = (v) => v;
+  $.NSWorkspace = { sharedWorkspace: { frontmostApplication: { bundleIdentifier: RADIAN.bundleId } } };
+  $.NSPasteboard = { generalPasteboard: board };
+  $.NSThread = { sleepForTimeInterval() {
+    if (writes && events.length === 1) board.changeCount++;
+  } };
+  $.AXUIElementCreateApplication = () => app;
+  $.AXUIElementCopyAttributeValue = (node, key, ref) => {
+    if (!(key in node)) return -25212;
+    const v = node[key];
+    ref[0] = Array.isArray(v) ? { count: v.length, objectAtIndex: (i) => v[i] } : v;
+    return 0;
+  };
+  $.AXUIElementPerformAction = (node, action) => {
+    events.push(action + " " + node.AXTitle);
+    return 0;
+  };
+  const result = vm.runInNewContext(scriptRadianPageUrl(RADIAN.bundleId), {
+    $, Ref: () => [], ObjC: { import() {}, bindFunction() {}, unwrap: (v) => v },
+  });
+  return { result, events };
+}
+
+test("Radian presses only Copy URL and waits for a fresh clipboard change", () => {
+  assert.deepEqual(runRadianMenu(), { result: TAB, events: ["AXPress Copy URL", "read"] });
+  assert.deepEqual(runRadianMenu({ writes: false }), { result: "", events: ["AXPress Copy URL"] });
+});
+
+test("Radian skips disabled commands, background windows and modal sheets", () => {
+  for (const state of [{ front: false }, { modal: true }, { enabled: false }]) {
+    assert.deepEqual(runRadianMenu(state), { result: "", events: [] });
+  }
 });
