@@ -1,6 +1,6 @@
 # PurePT Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-29
 
 - Add **PurePT Status** (`status`) to view live speeds, PT Safe Mode status, Turtle Mode state, error counts, and H&R timers.
 - Add **PurePT Tracker Errors** (`errors`) to inspect diagnosed tracker and local torrent errors with passkeys redacted.
