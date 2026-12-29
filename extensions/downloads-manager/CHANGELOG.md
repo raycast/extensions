@@ -1,6 +1,6 @@
 # Downloads Manager Changelog
 
-## [Move and Mark Downloads] - {PR_MERGE_DATE}
+## [Move and Mark Downloads] - 2026-12-29
 
 - Move the latest download to a chosen folder. Mark multiple items to move or trash together, or cut items and paste them in another folder.
 
