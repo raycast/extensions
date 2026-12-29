@@ -1,6 +1,6 @@
 # cmux
 
-## [Bundled CLI support] - {PR_MERGE_DATE}
+## [Bundled CLI support] - 2026-12-29
 
 - Use the CLI bundled with cmux in Applications when the command is missing from PATH.
 
