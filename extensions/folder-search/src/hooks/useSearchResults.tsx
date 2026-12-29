@@ -1,9 +1,8 @@
 import { parseFolderQuery } from "../folder-query";
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { showFailureToast } from "@raycast/utils";
-import { getPreferenceValues } from "@raycast/api";
-import { SpotlightSearchResult, SpotlightSearchPreferences } from "../types";
-import { log, shouldShowPath, lastUsedSort, matchesSearchQuery } from "../utils";
+import { SpotlightSearchResult } from "../types";
+import { log, lastUsedSort, matchesSearchQuery } from "../utils";
 import { searchSpotlight } from "../search-spotlight";
 
 interface UseSearchResultsProps {
@@ -84,20 +83,9 @@ export function useSearchResults({
         resultCount: searchResults.length,
       });
 
-      // Get preferences for filtering
-      const { filterLibraryFolders } = getPreferenceValues<SpotlightSearchPreferences>();
-
-      // Filter results based on preferences
-      const filteredResults = searchResults.filter((result) => shouldShowPath(result.path, !filterLibraryFolders));
-
-      log("debug", "useSearchResults", "Processing search results", {
-        originalCount: searchResults.length,
-        filteredCount: filteredResults.length,
-        filterLibraryFolders,
-      });
-
-      // Update results state
-      setResults(filteredResults.sort(lastUsedSort));
+      // Update results state; scope and Library filtering happen before the
+      // result limit in searchSpotlight.
+      setResults(searchResults.sort(lastUsedSort));
       setIsQuerying(false);
       setHasSearched(true);
     } catch (error) {

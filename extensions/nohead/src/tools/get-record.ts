@@ -1,4 +1,4 @@
-import { listCollections, nohead, scheduleOf } from "../lib/nohead"
+import { listCollections, nohead } from "../lib/nohead"
 import { recordSummary, signIn } from "../lib/tools"
 
 type Input = {
@@ -21,21 +21,22 @@ export default async function tool(input: Input) {
     }),
     listCollections(input.projectId),
     // The record without it, if it can't be read, saying so.
-    scheduleOf(input.projectId, input.recordId).catch(() => "unknown" as const),
+    nohead(input.projectId)
+      .records.getSchedule(input.recordId)
+      .catch(() => null),
   ])
   const collection = collections.find((c) => c.id === record.collection_id)
   return {
     ...recordSummary(record, collection),
     revision: record.revision,
     published_at: record.published_at,
-    schedule:
-      schedule === "unknown"
-        ? "Couldn't be read"
-        : schedule && {
-            publish_at: schedule.publish_at,
-            unpublish_at: schedule.unpublish_at,
-            last_error: schedule.last_error,
-          },
+    schedule: schedule
+      ? {
+          publish_at: schedule.publish_at,
+          unpublish_at: schedule.unpublish_at,
+          last_error: schedule.last_error,
+        }
+      : "Couldn't be read",
     data: record.data,
   }
 }
