@@ -1,5 +1,9 @@
 # Google Chrome Changelog
 
+## [Update extension icon] - 2026-12-28
+
+- Update Chrome icon
+
 ## [Fix New Tab Search] - 2026-12-28
 
 - Searching from New Tab keeps special characters such as `&`, `#`, `+` and quotes instead of cutting the search short or failing.

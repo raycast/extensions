@@ -4,6 +4,22 @@
 
 - Add AutoGPT to the official registry: find, build, run and schedule AutoGPT agents, read their results, and manage triggers, folders and workspace files. Hosted Streamable HTTP server at https://mcp.agpt.co/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AutoGPT account with an active plan is required (7-day trial, card needed), and runs use credits.
 
+## [Add Nest MCP Server] - 2026-12-28
+
+- Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
+
+## [Add A1 Lane MCP Server] - 2026-12-28
+
+- Add A1 Lane to the official registry: draft, schedule, publish and verify social posts and video across 12 platforms and 5 community connectors, with delivery receipts and workspace approvals. Supports direct publishing, replies and post removal. Free supports 3 connected accounts; paid plans start at $12/month, and X posting has a spending cap. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PNL MCP Server] - 2026-12-28
+
+- Add PNL to the official registry: Hyperliquid and Solana traders by name, their open positions and leaderboards. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp, no account or API key for basic read tools; Hyperliquid copy feeds require a paid plan. Optional free and paid API keys raise limits. Supports preparing transactions and submitting swaps already signed by the user. Direct HTTP in Raycast with an `mcp-remote` fallback for other clients.
+
+## [Add AI/ML API MCP Server] - 2026-12-28
+
+- Add AI/ML API with direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Cloche MCP Server] - 2026-12-28
 
 - Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.

@@ -21,6 +21,57 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.agpt.co/mcp",
   },
   {
+    name: "nest-scales",
+    title: "Nest by SCALES",
+    description:
+      "Keep your week in Nest, a personal organizer: see weekly goals and what is due, add, update and complete tasks, run focus sessions, and keep track of promises you made to people. It can also look up your contact notes before a call. It never sends messages. Official server run by SCALES, the maker of Nest. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free Nest account is required. Nest is in beta. Contact tools are not available on encrypted accounts. Not related to Google Nest.",
+    icon: "https://nest.scales.baby/icon.png",
+    homepage: "https://nest.scales.baby/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nest.scales.baby/mcp"],
+    },
+  },
+  {
+    name: "a1lane",
+    title: "A1 Lane",
+    description:
+      "Draft, schedule, publish and check delivery of social posts and video across 12 platforms and 5 community connectors. Agents can schedule or repeat posts, publish immediately, read analytics, reply to comments, remove live posts where supported, and pause or disconnect accounts. The publish scope can send posts directly unless workspace approval is required; destructive actions and comment replies require confirmation. Delivery receipts distinguish verified live posts from send-only confirmations and uncertain outcomes. A1 Lane states that publishing uses the platforms' official APIs for connected accounts (https://a1lane.ai/legal/terms). Official server run by A1 Lane. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. An A1 Lane account is required. MCP is included on all plans: Free supports 3 connected accounts, 1 workspace and 50 queued posts, with a card-free 30-day trial of higher limits; paid plans start at $12/month. A1 Lane covers X per-post charges but requires cost acknowledgment and applies a spending cap (https://a1lane.ai/pricing).",
+    icon: "https://a1lane.ai/apple-touch-icon.png",
+    homepage: "https://a1lane.ai/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a1lane.ai/mcp/v1"],
+    },
+    remoteUrl: "https://a1lane.ai/mcp/v1",
+  },
+  {
+    name: "pnl",
+    title: "PNL",
+    description:
+      "Read crypto traders by name: who is long or short a Hyperliquid market, leaderboards for 24 hours, 7 days and 30 days, a ranked trader's open positions, 2 to 20 traders side by side, and the Solana coins being called right now. The server lists 20 read tools; public reads need no account or API key (30 requests a minute), but the `copy_feed` tool needs a paid plan for Hyperliquid accounts. An optional PNL key raises the limits, free for 500 calls a day, paid plans from $29 for 30 days. PNL reads blockchains, trading venues and other public sources. The same server lists 10 further tools that prepare swaps, orders and plan claims, and that submit a swap your own wallet has already signed; no tool signs or takes a private key. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/0motionguy/pnl-trader-kit/372df2d8432f0450acf828e10859a4d304bc9c3c/assets/logo-400.png",
+    homepage: "https://pnl.social/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pnl.meme/v1/mcp"],
+    },
+    remoteUrl: "https://pnl.meme/v1/mcp",
+  },
+  {
+    name: "aimlapi",
+    title: "AI/ML API",
+    description:
+      "Search 10,000+ AI tools and models, compare pricing, transcribe audio, and generate media. Sign in with an AI/ML API (aimlapi) account. Tool and model calls may incur charges. Raycast connects directly over HTTP with OAuth. Other clients use `mcp-remote` via Node.js.",
+    icon: getFavicon("https://aimlapi.com"),
+    homepage: "https://docs.aimlapi.com/quickstart/mcp",
+    remoteUrl: "https://mcp.aimlapi.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.aimlapi.com/mcp"],
+    },
+  },
+  {
     name: "contentstudio",
     title: "ContentStudio",
     description:
