@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "skilux",
   "contributors": [
-    "yoshiki_ozaki"
+    "yoshiki_ozaki",
+    "Hadi04"
   ],
   "categories": [
     "Developer Tools"
@@ -19,6 +20,13 @@
       "subtitle": "T3 Code",
       "description": "Start a new T3 Code session with a prompt.",
       "mode": "view"
+    },
+    {
+      "name": "open-in-t3",
+      "title": "Open in T3 Code",
+      "description": "Open a Finder folder in its latest active T3 Code thread or start a new one.",
+      "keywords": ["finder", "folder", "project"],
+      "mode": "no-view"
     },
     {
       "name": "waiting-threads",

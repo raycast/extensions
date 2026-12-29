@@ -202,6 +202,13 @@
       "mode": "view"
     },
     {
+      "name": "device-approval",
+      "title": "Device Approval",
+      "subtitle": "Tailscale (tscli)",
+      "description": "Approve devices awaiting tailnet access (when Device Approval is on)",
+      "mode": "view"
+    },
+    {
       "name": "subnet-routes",
       "title": "Subnet Routes",
       "subtitle": "Tailscale (tscli)",

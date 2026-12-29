@@ -25,6 +25,19 @@
   ],
   "preferences": [
     {
+      "name": "cloneEditor",
+      "type": "dropdown",
+      "title": "Clone Editor",
+      "description": "Choose the editor to use when cloning a repository.",
+      "required": false,
+      "default": "vscode",
+      "data": [
+        { "title": "VS Code", "value": "vscode" },
+        { "title": "VS Code Insiders", "value": "vscode-insiders" },
+        { "title": "Cursor", "value": "cursor" }
+      ]
+    },
+    {
       "name": "token",
       "type": "password",
       "required": false,

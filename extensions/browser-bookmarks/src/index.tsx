@@ -172,8 +172,15 @@ export default function Command() {
   const launchableBrowsers = availableBrowsers?.filter((browser) => browser.path) ?? [];
   const availableBrowserIdsKey = availableBrowsers?.map((browser) => browser.browserId).join("|") ?? "__pending__";
 
-  const { showDomain, openBookmarkBrowser, replaceCurrentTab, copyLinkShortcut, searchStrictness, secondaryBrowser } =
-    getPreferenceValues<Preferences>();
+  const {
+    showDomain,
+    openBookmarkBrowser,
+    replaceCurrentTab,
+    copyLinkShortcut,
+    searchStrictness,
+    secondaryBrowser,
+    faviconService,
+  } = getPreferenceValues<Preferences>();
 
   const {
     data: storedBrowsers,
@@ -756,7 +763,7 @@ export default function Command() {
         return (
           <List.Item
             key={item.id}
-            icon={getBookmarkIcon(item.url, item.favicon)}
+            icon={getBookmarkIcon(item.url, item.favicon, faviconService?.trim())}
             title={item.title}
             subtitle={showDomain ? item.domain : ""}
             accessories={item.folder ? [{ icon: Icon.Folder, tag: item.folder }] : []}

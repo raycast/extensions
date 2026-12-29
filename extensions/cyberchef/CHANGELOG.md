@@ -1,5 +1,9 @@
 # CyberChef Changelog
 
+## [Windows support] - 2026-12-29
+
+- Run CyberChef recipes on Windows using selected text or the clipboard.
+
 ## Add support for custom URL - 2025-08-19
 
 - You can now configure your own (private) Instance while keeping the default of `https://gchq.github.io/CyberChef`
