@@ -27,7 +27,7 @@ export type CaptureDTO = {
   creationDate: string;
   editDate?: string;
   startDate?: string;
-  isArchived: boolean;
+  isDeleted: boolean;
   listName?: string;
   attachmentCount: number;
   deepLinkURL: string;
@@ -78,7 +78,7 @@ export async function listCaptures(
   query: string,
   limit = 50,
   listName?: string,
-  includeArchived = false,
+  includeDeleted = false,
 ): Promise<CaptureDTO[]> {
   const args = ["list", "--limit", String(limit)];
   if (query.trim()) {
@@ -87,8 +87,8 @@ export async function listCaptures(
   if (listName) {
     args.push("--list", listName);
   }
-  if (includeArchived) {
-    args.push("--include-archived");
+  if (includeDeleted) {
+    args.push("--include-deleted");
   }
   return runCaptureCLI<CaptureDTO[]>(args);
 }
@@ -126,20 +126,16 @@ export async function updateCapture(
   return runCaptureCLI<CaptureDTO>(args);
 }
 
-export async function archiveCapture(
-  id: string,
-  unarchive = false,
-): Promise<CaptureDTO> {
-  const args = ["archive", "--id", id];
-  if (unarchive) {
-    args.push("--unarchive");
-  }
-  return runCaptureCLI<CaptureDTO>(args);
+export async function restoreCapture(id: string): Promise<CaptureDTO> {
+  return runCaptureCLI<CaptureDTO>(["restore", "--id", id]);
 }
 
 export async function deleteCapture(
   id: string,
 ): Promise<{ id: string; deleted: boolean }> {
+  if (typeof (await getCapture(id)).isDeleted !== "boolean") {
+    throw new Error("Update Capture to 3.11 or later first.");
+  }
   return runCaptureCLI<{ id: string; deleted: boolean }>([
     "delete",
     "--id",
@@ -151,14 +147,8 @@ export async function createList(name: string): Promise<CaptureListDTO> {
   return runCaptureCLI<CaptureListDTO>(["add-list", "--name", name]);
 }
 
-export async function listCaptureLists(
-  query?: string,
-): Promise<CaptureListDTO[]> {
-  const args = ["lists"];
-  if (query?.trim()) {
-    args.push("--query", query.trim());
-  }
-  return runCaptureCLI<CaptureListDTO[]>(args);
+export async function listCaptureLists(): Promise<CaptureListDTO[]> {
+  return runCaptureCLI<CaptureListDTO[]>(["lists"]);
 }
 
 export async function openCapture(id: string): Promise<void> {

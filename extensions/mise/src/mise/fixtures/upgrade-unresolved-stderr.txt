@@ -1,0 +1,6 @@
+mise by @jdx – resolving 2 tools
+mise ✓ cowsay                              0ms
+mise ✗ github:nope-nope-nope/nothing-here  290ms · failed: [~/.config/mise/config.toml] github:nope-nope-nope/nothing-here@1.0: GitHub repository nope-nope-nope/nothing-here not found (404 from mise-versions.jdx.dev, which mise asks before api.github.com). If the repository is private, set GITHUB_TOKEN; to ask GitHub directly, set use_versions_host = false.
+mise WARN  Failed to resolve tool version list for github:nope-nope-nope/nothing-here: [~/.config/mise/config.toml] github:nope-nope-nope/nothing-here@1.0: GitHub repository nope-nope-nope/nothing-here not found (404 from mise-versions.jdx.dev, which mise asks before api.github.com). If the repository is private, set GITHUB_TOKEN; to ask GitHub directly, set use_versions_host = false.
+mise ████████████████ 2/2 · resolved 1 tool · 1 failed in 290ms
+mise All tools are up to date

@@ -9,7 +9,8 @@
     "bromanko",
     "crisboarna",
     "xmok",
-    "CaffeineCat"
+    "CaffeineCat",
+    "rockschtar"
   ],
   "license": "MIT",
   "commands": [
@@ -114,16 +115,17 @@
     }
   ],
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "dependencies": {
-    "@raycast/api": "^1.101.1",
-    "@raycast/utils": "^2.2.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

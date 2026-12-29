@@ -4,6 +4,7 @@ import * as exec from "./exec";
 import { MiseOutputError } from "./exec";
 import fixture from "./fixtures/audit.json";
 import fixture2026125 from "./fixtures/audit-2026.12.5.json";
+import fixtureInactive from "./fixtures/audit-inactive-2026.12.21.json";
 
 describe("parseAudit", () => {
   const vulnerable = parseAudit(fixture);
@@ -28,6 +29,13 @@ describe("parseAudit", () => {
       fixed: [],
       url: "https://osv.dev/vulnerability/CVE-2026-0002",
     });
+  });
+
+  it("marks the installed versions mise 2026.12.19 adds with --inactive, which no config asks for", () => {
+    expect(parseAudit(fixtureInactive).map((v) => [v.version, v.inactive, v.sourcePath, v.advisories.length])).toEqual([
+      ["1.8.1", false, "/Users/me/.config/mise/config.toml", 1],
+      ["1.7.1", true, undefined, 2],
+    ]);
   });
 
   it("reads the CVSS score and config file mise 2026.12 adds, listing the highest-scored advisory first", () => {
@@ -105,5 +113,12 @@ describe("listVulnerabilities", () => {
       await listVulnerabilities({ path: "mise", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } }),
     ).toHaveLength(2);
     expect(miseJson).toHaveBeenCalledWith(expect.anything(), ["audit"], parseAudit, { okCodes: [1] });
+  });
+
+  it("adds --inactive when asked", async () => {
+    const miseJson = vi.spyOn(exec, "miseJson").mockImplementation(async (_l, _a, parse) => parse(fixtureInactive, ""));
+    const location = { path: "mise", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } } as const;
+    expect(await listVulnerabilities(location, { inactive: true })).toHaveLength(2);
+    expect(miseJson).toHaveBeenCalledWith(expect.anything(), ["audit", "--inactive"], parseAudit, { okCodes: [1] });
   });
 });

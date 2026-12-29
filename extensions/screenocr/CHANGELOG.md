@@ -1,5 +1,11 @@
 # ScreenOCR Changelog
 
+## [Fix Recognize Text Freezing or Failing Silently on macOS] - 2026-12-29
+
+- Added a "Recognizing…" progress notification after a screen capture. macOS can take up to a minute to prepare the accurate text model after an install or update, which previously looked like a freeze.
+- Fixed `TextRecognition.CRImageReaderError error 1`: when accurate recognition fails or gets stuck, the same image is now recognized with the fast model if it supports the selected languages.
+- Fixed failed screen captures being treated as cancelled, which showed no error.
+
 ## [New Preferences] - 2026-11-16
 
 - Added `Close Raycast before selection` preference for `Recognize Text` and `Detect Barcode/QR Code` commands: Disable if you want to select an area in the Raycast window. You can still use a keyboard shortcut to not see the Raycast window.

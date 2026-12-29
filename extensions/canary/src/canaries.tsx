@@ -1,9 +1,12 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   getPreferenceValues,
   Icon,
+  Image,
   Keyboard,
   List,
   closeMainWindow,
@@ -24,6 +27,8 @@ const github = OAuthService.github({
 
 const PR_PAGE_SIZE = 50;
 const MAX_PR_PAGES = 6;
+// GitHub works out the merge state of each PR on request, and answers 502 when asked for about 40 at once.
+const STATUS_BATCH_SIZE = 10;
 const URL_PATTERN = /https?:\/\/[^\s)>\]`]+/g;
 const VERSION_TIMEOUT_MS = 10_000;
 // index.html rather than build-info.json: a deploy invalidates index.html on the CDN, while build-info.json can be served
@@ -46,6 +51,9 @@ const JIRA_KEY = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]+-\d+)(?![A-Za-z0-9])/;
 type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
 type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
 type CheckState = "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED";
+type MergeStateStatus = "BEHIND" | "BLOCKED" | "CLEAN" | "DIRTY" | "HAS_HOOKS" | "UNKNOWN" | "UNSTABLE";
+type MergeMethod = "MERGE" | "REBASE" | "SQUASH";
+type QueueState = "AWAITING_CHECKS" | "LOCKED" | "MERGEABLE" | "QUEUED" | "UNMERGEABLE";
 
 interface Matchers {
   urlPrefix: string;
@@ -69,7 +77,25 @@ interface PrStatus {
   reviewDecision: ReviewDecision | null;
   mergeable: Mergeable;
   checkState: CheckState | null;
+  // Missing from a status cached by an older version of the extension.
+  merge?: MergeInfo;
 }
+
+interface GqlMergeInfo {
+  id: string;
+  mergeStateStatus: MergeStateStatus;
+  isMergeQueueEnabled: boolean;
+  mergeQueueEntry: { position: number; state: QueueState } | null;
+  autoMergeRequest: { enabledAt: string | null } | null;
+  viewerCanEnableAutoMerge: boolean;
+  viewerCanDisableAutoMerge: boolean;
+}
+
+interface MergeInfo extends GqlMergeInfo {
+  method: MergeMethod;
+}
+
+type MergeStep = "merge" | "enqueue" | "enableAutoMerge" | "disableAutoMerge";
 
 interface PrStatuses {
   statuses: Record<number, PrStatus>;
@@ -82,7 +108,7 @@ interface GqlError {
   path?: (string | number)[];
 }
 
-interface GqlStatus {
+interface GqlStatus extends GqlMergeInfo {
   reviewDecision: ReviewDecision | null;
   mergeable: Mergeable;
   commits: { nodes: { commit: { statusCheckRollup: { state: CheckState } | null } }[] };
@@ -146,14 +172,65 @@ function statusQuery(numbers: number[]): string {
   return `
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
+    viewerDefaultMergeMethod
     ${prs}
   }
 }
 fragment StatusFields on PullRequest {
-  reviewDecision mergeable
+  id reviewDecision mergeable mergeStateStatus isMergeQueueEnabled
+  mergeQueueEntry { position state }
+  autoMergeRequest { enabledAt }
+  viewerCanEnableAutoMerge viewerCanDisableAutoMerge
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
 }`;
 }
+
+// expectedHeadOid makes GitHub refuse when someone pushed since the list was loaded.
+const MERGE_MUTATIONS: Record<MergeStep, string> = {
+  merge: `
+mutation($id: ID!, $head: GitObjectID!, $method: PullRequestMergeMethod!) {
+  mergePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head, mergeMethod: $method }) { clientMutationId }
+}`,
+  enqueue: `
+mutation($id: ID!, $head: GitObjectID!) {
+  enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { clientMutationId }
+}`,
+  enableAutoMerge: `
+mutation($id: ID!, $head: GitObjectID!, $method: PullRequestMergeMethod!) {
+  enablePullRequestAutoMerge(input: { pullRequestId: $id, expectedHeadOid: $head, mergeMethod: $method }) {
+    clientMutationId
+  }
+}`,
+  disableAutoMerge: `
+mutation($id: ID!) {
+  disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId }
+}`,
+};
+
+// GitHub's own merge queue icon, from Octicons (MIT). It's black, so it always needs a tint.
+const QUEUE_ICON = "git-merge-queue.svg";
+
+const MERGE_STEPS: Record<MergeStep, { title: string; icon: Image.ImageLike; progress: string; done: string }> = {
+  merge: { title: "Merge Pull Request", icon: Icon.Checkmark, progress: "Merging…", done: "Merged" },
+  enqueue: {
+    title: "Add to Merge Queue",
+    icon: { source: QUEUE_ICON, tintColor: Color.PrimaryText },
+    progress: "Adding to the merge queue…",
+    done: "Added to the merge queue",
+  },
+  enableAutoMerge: {
+    title: "Turn on Auto-Merge",
+    icon: Icon.Bolt,
+    progress: "Turning on auto-merge…",
+    done: "Auto-merge is on",
+  },
+  disableAutoMerge: {
+    title: "Turn off Auto-Merge",
+    icon: Icon.BoltDisabled,
+    progress: "Turning off auto-merge…",
+    done: "Auto-merge is off",
+  },
+};
 
 export default withAccessToken(github)(Command);
 
@@ -167,7 +244,12 @@ function Command() {
     jiraUrl = "",
   } = getPreferenceValues<Preferences.Canaries>();
   const jiraBase = useMemo(() => toJiraBase(jiraUrl), [jiraUrl]);
-  const { data, isLoading, error } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
+  const {
+    data,
+    isLoading,
+    error,
+    mutate: mutatePrs,
+  } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
   // The list cached by an older version of the extension may lack newer fields; skip those entries until the fetch
   // that is already running replaces them.
   const prs = useMemo(() => (data ?? []).filter((pr) => typeof pr.headRefOid === "string"), [data]);
@@ -187,7 +269,11 @@ function Command() {
   });
 
   const numbers = useMemo(() => prs.map((pr) => pr.number), [prs]);
-  const { data: statusData, isLoading: statusesLoading } = useCachedPromise(fetchStatuses, [repo, numbers], {
+  const {
+    data: statusData,
+    isLoading: statusesLoading,
+    revalidate: revalidateStatuses,
+  } = useCachedPromise(fetchStatuses, [repo, numbers], {
     execute: numbers.length > 0,
     keepPreviousData: true,
   });
@@ -202,6 +288,23 @@ function Command() {
     });
   }, [statusError]);
 
+  async function onMergeStep(pr: PullRequest, shown: MergeStep) {
+    try {
+      const done = await runMergeStep(repo, pr, shown);
+      if (done === "merge") {
+        // Dropped from the list by hand: GitHub's search can still return the PR as open for a while after the merge.
+        await mutatePrs(undefined, {
+          optimisticUpdate: (list) => list?.filter((p) => p.number !== pr.number),
+          shouldRevalidateAfter: false,
+        });
+        return;
+      }
+    } catch (e) {
+      await showFailureToast(e, { title: `Couldn't ${MERGE_STEPS[shown].title.toLowerCase()}` });
+    }
+    revalidateStatuses();
+  }
+
   return (
     <List isLoading={isLoading || commitsLoading || statusesLoading} searchBarPlaceholder="Filter my PRs…">
       {error ? (
@@ -215,6 +318,7 @@ function Command() {
       )}
       {prs.map((pr) => {
         const commit = commitPath ? currentCommit(pr, commits) : undefined;
+        const mergeStep = nextMergeStep(pr, statusData?.statuses[pr.number]);
         return (
           <List.Item
             key={pr.number}
@@ -276,6 +380,19 @@ function Command() {
                   content={pr.url}
                   shortcut={Keyboard.Shortcut.Common.Copy}
                 />
+                {/* Last, so it's never the second action: ⌘↵ runs that one. */}
+                {mergeStep && (
+                  <ActionPanel.Section>
+                    <Action
+                      title={MERGE_STEPS[mergeStep].title}
+                      icon={MERGE_STEPS[mergeStep].icon}
+                      // Only a merge can't be undone; a queued PR can still be taken out of the queue.
+                      style={mergeStep === "merge" ? Action.Style.Destructive : Action.Style.Regular}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                      onAction={() => onMergeStep(pr, mergeStep)}
+                    />
+                  </ActionPanel.Section>
+                )}
               </ActionPanel>
             }
           />
@@ -307,11 +424,12 @@ async function fetchStatuses(repo: string, numbers: number[]): Promise<PrStatuse
   const [owner, name] = repo.split("/");
   const statuses: Record<number, PrStatus> = {};
   const errors: GqlError[] = [];
-  for (let i = 0; i < numbers.length; i += PR_PAGE_SIZE) {
-    const batch = numbers.slice(i, i + PR_PAGE_SIZE);
+  const batches: number[][] = [];
+  for (let i = 0; i < numbers.length; i += STATUS_BATCH_SIZE) batches.push(numbers.slice(i, i + STATUS_BATCH_SIZE));
+  const loadBatch = async (batch: number[]) => {
     try {
       const { data, errors: batchErrors } = await graphqlRaw<{
-        repository: Record<string, GqlStatus | null> | null;
+        repository: ({ viewerDefaultMergeMethod: MergeMethod } & Record<`pr${number}`, GqlStatus | null>) | null;
       }>(statusQuery(batch), { owner, name });
       errors.push(...batchErrors);
       for (const number of batch) {
@@ -321,18 +439,103 @@ async function fetchStatuses(repo: string, numbers: number[]): Promise<PrStatuse
           reviewDecision: pr.reviewDecision,
           mergeable: pr.mergeable,
           checkState: pr.commits?.nodes[0]?.commit.statusCheckRollup?.state ?? null,
+          merge: {
+            id: pr.id,
+            mergeStateStatus: pr.mergeStateStatus,
+            isMergeQueueEnabled: pr.isMergeQueueEnabled,
+            mergeQueueEntry: pr.mergeQueueEntry,
+            autoMergeRequest: pr.autoMergeRequest,
+            viewerCanEnableAutoMerge: pr.viewerCanEnableAutoMerge,
+            viewerCanDisableAutoMerge: pr.viewerCanDisableAutoMerge,
+            method: data.repository!.viewerDefaultMergeMethod,
+          },
         };
       }
     } catch (e) {
       errors.push({ message: e instanceof Error ? e.message : String(e) });
     }
-  }
+  };
+  await Promise.all(batches.map(loadBatch));
   return { statuses, error: errors.length ? describeErrors(errors) : undefined };
+}
+
+// What can be done to get the PR merged: GitHub refuses auto-merge on a PR that is ready, and merging one that isn't.
+function nextMergeStep(pr: PullRequest, status?: PrStatus): MergeStep | undefined {
+  const merge = status?.merge;
+  if (!merge || merge.mergeQueueEntry) return undefined;
+  if (merge.autoMergeRequest) return merge.viewerCanDisableAutoMerge ? "disableAutoMerge" : undefined;
+  if (pr.isDraft) return undefined;
+  if (["CLEAN", "HAS_HOOKS", "UNSTABLE"].includes(merge.mergeStateStatus)) {
+    return merge.isMergeQueueEnabled ? "enqueue" : "merge";
+  }
+  return merge.viewerCanEnableAutoMerge ? "enableAutoMerge" : undefined;
+}
+
+// Returns the step that was done, or undefined when there was nothing to do or it was cancelled.
+async function runMergeStep(repo: string, pr: PullRequest, shown: MergeStep): Promise<MergeStep | undefined> {
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Checking pull request…" });
+  // Read again: the list may be out of date, and GitHub often answers UNKNOWN the first time it is asked.
+  const { statuses, error } = await fetchStatuses(repo, [pr.number]);
+  const status = statuses[pr.number];
+  if (!status) throw new Error(error ?? "GitHub returned no status for this pull request");
+  const step = nextMergeStep(pr, status);
+  if (!step) {
+    toast.style = Toast.Style.Failure;
+    toast.title = status.merge?.mergeQueueEntry ? "Already in the merge queue" : "This can't be merged right now";
+    return undefined;
+  }
+  const { title, progress, done } = MERGE_STEPS[step];
+  if (step === "merge" || step === "enqueue" || step !== shown) {
+    const unstable = status.merge!.mergeStateStatus === "UNSTABLE" ? "\n\nSome optional checks haven't passed." : "";
+    const confirmed = await confirmAlert({
+      title: `${title}?`,
+      message: `#${pr.number} ${pr.title}${unstable}`,
+      icon: MERGE_STEPS[step].icon,
+      primaryAction: { title, style: step === "merge" ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default },
+    });
+    if (!confirmed) {
+      await toast.hide();
+      return undefined;
+    }
+  }
+  toast.title = progress;
+  const { id, method } = status.merge!;
+  const variables: Record<MergeStep, Record<string, string>> = {
+    merge: { id, head: pr.headRefOid, method },
+    enqueue: { id, head: pr.headRefOid },
+    enableAutoMerge: { id, head: pr.headRefOid, method },
+    disableAutoMerge: { id },
+  };
+  await graphql(MERGE_MUTATIONS[step], variables[step]);
+  toast.style = Toast.Style.Success;
+  toast.title = done;
+  toast.message = `#${pr.number}`;
+  return step;
+}
+
+function mergeAccessories(merge?: MergeInfo): List.Item.Accessory[] {
+  if (merge?.mergeQueueEntry) {
+    const { position, state } = merge.mergeQueueEntry;
+    const blocked = state === "UNMERGEABLE";
+    return [
+      {
+        icon: { source: QUEUE_ICON, tintColor: blocked ? Color.Red : Color.Yellow },
+        tooltip: `In merge queue, position ${position}${blocked ? ": can't be merged" : ""}`,
+      },
+    ];
+  }
+  if (merge?.autoMergeRequest) {
+    return [{ icon: { source: Icon.Bolt, tintColor: Color.Purple }, tooltip: "Auto-merge is on" }];
+  }
+  return [];
 }
 
 function statusAccessories(status?: PrStatus): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [];
   if (!status) return accessories;
+  accessories.push(...mergeAccessories(status.merge));
+  // A queued PR already passed review and CI, so the queue icon says it all.
+  if (status.merge?.mergeQueueEntry) return accessories;
   if (status.mergeable === "CONFLICTING") {
     accessories.push({
       tag: { value: "conflicts", color: Color.Red },

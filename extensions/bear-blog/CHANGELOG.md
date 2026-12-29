@@ -1,5 +1,9 @@
 # Bear Blog Changelog
 
+## [New Bear Blog Icon] - 2026-12-28
+
+- The extension now uses the Bear Blog website icon and switches between black and white to match your Raycast theme.
+
 ## [Blog Overview and Blog Drafts Widgets] - 2026-12-13
 
 - Add Blog Overview to see published, draft, and scheduled counts and open the corresponding list.

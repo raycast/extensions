@@ -1,0 +1,6 @@
+mise scanning tracked configs resolving tools for this directory
+mise scanning tracked configs listing installed versions
+mise scanning tracked configs checking running processes
+mise scanning tracked configs ✓ done
+mise jq@1.6 is kept: needed before by ~/src/other/mise.toml (not trusted)
+mise jq@1.7.1 is kept: still running as pid 38054 (jq)

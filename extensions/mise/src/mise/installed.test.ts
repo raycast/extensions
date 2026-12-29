@@ -42,6 +42,17 @@ describe("parseInstalled", () => {
     ]);
   });
 
+  it("marks a tool whose configured version is not installed", () => {
+    const source = { type: "mise.toml", path: "/c.toml" };
+    const [jq] = parseInstalled({
+      jq: [
+        { version: "1.6", install_path: "/x/jq/1.6", source, installed: false, active: false },
+        { version: "1.7.1", install_path: "/x/jq/1.7.1", installed: true, active: false },
+      ],
+    });
+    expect(jq).toMatchObject({ missing: true, versions: [{ version: "1.7.1" }] });
+  });
+
   it("throws MiseOutputError on a shape mismatch", () => {
     expect(() => parseInstalled([])).toThrow(MiseOutputError);
     expect(() => parseInstalled({ jq: "1.8.2" })).toThrow(/jq is not an array/);

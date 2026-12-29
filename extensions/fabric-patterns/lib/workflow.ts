@@ -29,6 +29,8 @@ export interface Workflow {
 export type Parsed = { ok: true; workflow: Workflow } | { ok: false; reason: string };
 
 const MAX_BYTES = 1024 * 1024;
+/** Whether these steps make a file too big to be saved or run. */
+export const chainTooBig = (steps: WorkflowStep[]) => Buffer.byteLength(chainJson({ steps }), "utf8") > MAX_BYTES;
 const MAX_STEPS = 50;
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9_.:/@-]*$/;
 const VENDOR = /^[A-Za-z0-9][A-Za-z0-9_ .-]*$/;

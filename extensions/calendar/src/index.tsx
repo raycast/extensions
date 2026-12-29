@@ -42,8 +42,8 @@ export default function main() {
           row += week
             .map((day) => {
               const dayString = day.getMonth() === date.getMonth() ? day.getDate().toString() : " ";
-              const todayMarker = day.toDateString() === today && dayString !== " " ? "**• " : " ";
-              return `${todayMarker}${dayString}${todayMarker !== " " ? "**" : ""} |`;
+              const isToday = day.toDateString() === today && dayString !== " ";
+              return isToday ? ` **[${dayString}]** |` : ` ${dayString} |`;
             })
             .join("");
 
@@ -75,7 +75,7 @@ export default function main() {
             .map((day) => {
               const dayString = day.getMonth() === date.getMonth() ? day.getDate().toString() : "";
               if (day.toDateString() === today && dayString !== "") {
-                return "`•" + " ".repeat(3 - dayString.length) + dayString + "` ";
+                return "`[" + dayString.padStart(2) + "]" + "` ";
               } else {
                 return "`" + " ".repeat(4 - dayString.length) + dayString + "` ";
               }

@@ -412,13 +412,17 @@ export async function loadLibrary(containerUuid?: string, signal?: AbortSignal, 
   return result;
 }
 
+export function publicationDatabasePath(publicationsPath: string, publication: Publication): string {
+  const file = publication.fileName ? `${parse(publication.fileName).name}.db` : `${publication.folderName}.db`;
+  return join(publicationsPath, publication.folderName, file);
+}
+
 export async function queryChapters(
   publicationsPath: string,
   publication: Publication,
   signal?: AbortSignal,
 ): Promise<Chapter[]> {
-  const file = publication.fileName ? `${parse(publication.fileName).name}.db` : `${publication.folderName}.db`;
-  const path = join(publicationsPath, publication.folderName, file);
+  const path = publicationDatabasePath(publicationsPath, publication);
   return queryDatabase<Chapter>(
     path,
     "SELECT DocumentId AS documentId, MepsDocumentId AS mepsDocumentId, ChapterNumber AS chapterNumber, Title AS title, Class AS class FROM Document ORDER BY DocumentId;",

@@ -1,10 +1,7 @@
-import { getPreferenceValues, type AI } from "@raycast/api";
+import type { AI } from "@raycast/api";
+import { gatewaySettings } from "./gateway-settings";
 import { createModelProvider } from "./model-provider";
 
-function getProvider() {
-  const preferences = getPreferenceValues<Preferences>();
-  return createModelProvider({ apiKey: preferences.AI_GATEWAY_API_KEY, tokenPassOnly: preferences.tokenPassOnly });
-}
-
-export const getModels: AI.GetModels = () => getProvider().getModels();
-export const streamCompletion: AI.StreamCompletion = (model, request) => getProvider().streamCompletion(model, request);
+export const getModels: AI.GetModels = () => createModelProvider(gatewaySettings()).getModels();
+export const streamCompletion: AI.StreamCompletion = (model, request) =>
+  createModelProvider(gatewaySettings()).streamCompletion(model, request);

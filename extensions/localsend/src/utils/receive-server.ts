@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { getPreferenceValues, LocalStorage, showToast, Toast } from "@raycast/api";
-import { getDeviceInfo } from "./localsend";
+import { getDeviceInfo, readRegisterRequest } from "./localsend";
+import { addDiscoveredDevice } from "./discovery-service";
 import { PrepareUploadRequest, PrepareUploadResponse, FileMetadata, PendingTransfer } from "../types";
 import { isFavoriteDevice } from "./favorites";
 
@@ -320,6 +321,19 @@ const handleInfo = (req: http.IncomingMessage, res: http.ServerResponse): void =
 };
 
 const handleRegister = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+  const device = await readRegisterRequest(req);
+  if (!device) {
+    res.writeHead(400);
+    res.end();
+    return;
+  }
+
+  try {
+    await addDiscoveredDevice(device.data, device.ip);
+  } catch (error) {
+    console.error("Error storing registered device:", error);
+  }
+
   const deviceInfo = getDeviceInfo();
   res.writeHead(200, { "Content-Type": "application/json" });
   res.end(JSON.stringify(deviceInfo));

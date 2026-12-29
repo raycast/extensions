@@ -129,7 +129,9 @@ export default function Today() {
       subtitle={t.area}
       icon={{ source: Icon.Circle, tintColor: tint(t.priority) }}
       accessories={[
-        t.due && t.due < (data?.today ?? "") ? { tag: { value: "Overdue", color: Color.Red } } : { text: "Due today" },
+        t.due && t.due < (data?.today ?? "")
+          ? { tag: { value: "Overdue", color: Color.Red } }
+          : { text: t.time ? `Due ${clock(`${t.due} ${t.time}`)}` : "Due today" },
       ]}
       actions={
         <ActionPanel>
