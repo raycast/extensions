@@ -8,7 +8,7 @@ import {
 	hasPartialProgress,
 	needsPulliHandoff,
 } from "./fetch-row-copy";
-import { formatDuration, formatSpeed } from "./format";
+import { formatSpeed } from "./format";
 import type { Scheduler } from "./generated/v1.generated";
 import { formatHaltReason, isStoppedHalt, isWaitingHalt } from "./halt-reason";
 import {
@@ -125,9 +125,6 @@ export function activeWidgetAccessories(item: DetailedFetch): Widget.Accessory[]
 		const accessories: Widget.Accessory[] = [];
 		if (detail.bytes_per_second !== null) {
 			accessories.push({ text: formatSpeed(detail.bytes_per_second) });
-		}
-		if (detail.remaining_seconds !== null) {
-			accessories.push({ text: `${formatDuration(detail.remaining_seconds)} left` });
 		}
 		accessories.push({ text: { value: `${progressPercent(item)}%`, color: Color.Blue } });
 		return accessories;
