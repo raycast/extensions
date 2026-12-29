@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/menu-icon.png" alt="Rain Sounds" width="96" />
+  <img src="./media/icon.png" alt="Rain Sounds" width="96" />
   <h1>Rain Sounds</h1>
   <p>Calm, loudness-balanced ambient sounds for focus, reading, and relaxation on macOS.</p>
 </div>

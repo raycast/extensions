@@ -1,13 +1,31 @@
-import { Color, getPreferenceValues, Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import {
+  Color,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  launchCommand,
+  LaunchType,
+  MenuBarExtra,
+  showHUD,
+} from "@raycast/api";
 import { useState } from "react";
 import { adjustVolume, getState, percent, setVolume, stopSound, toggleSound, VOLUMES } from "./audio-logic";
 import { getFavorites } from "./favorites";
 import { getSoundIcon } from "./sound-theme";
 import { findSound, FIRE_SOUND_ID, RAIN_SOUND_ID } from "./sounds";
 
-function open(name: string) {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
+function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return "Something went wrong";
+}
+
+async function open(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    console.error(`Failed to launch ${name}:`, error);
+    await showHUD(`Rain Sounds: ${errorMessage(error)}`);
+  }
 }
 
 export default function Command() {
@@ -27,8 +45,9 @@ export default function Command() {
     try {
       await fn();
       setTick((t) => t + 1);
-    } catch (e) {
-      await showFailureToast(e, { title: "Rain Sounds" });
+    } catch (error) {
+      console.error("Menu bar action failed:", error);
+      await showHUD(`Rain Sounds: ${errorMessage(error)}`);
       setTick((t) => t + 1);
     }
   }

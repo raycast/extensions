@@ -131,12 +131,12 @@ export default function Command() {
     );
   }
 
-  const navigationTitle = playingSound
-    ? `Volume — ${playingSound.label} · ${percent(volume)}`
-    : `Volume — ${percent(volume)}`;
+  const searchPlaceholder = playingSound
+    ? `Playing ${playingSound.label} (${percent(volume)}) — choose a level…`
+    : `Current volume: ${percent(volume)} — choose a level…`;
 
   return (
-    <List isLoading={isLoading} navigationTitle={navigationTitle} searchBarPlaceholder="Choose a volume level…">
+    <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
       <List.Section title={playingSound ? "Now Playing" : "Volume"} subtitle={volumeBar(volume)}>
         <List.Item
           title={playingSound ? playingSound.label : "Volume"}

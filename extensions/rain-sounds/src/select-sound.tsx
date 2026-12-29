@@ -58,9 +58,7 @@ function ToggleLayoutAction({ layout, onToggleLayout }: { layout: "detail" | "gr
 
 function soundDescription(sound: Sound, category: Category, cached: boolean, effectsOn: boolean): string {
   if (sound.id === RAIN_SOUND_ID) {
-    return effectsOn
-      ? "Built-in rain loop with soft distant thunder and swells."
-      : "Steady built-in rain loop.";
+    return effectsOn ? "Built-in rain loop with soft distant thunder and swells." : "Steady built-in rain loop.";
   }
   if (sound.id === FIRE_SOUND_ID) {
     return effectsOn
@@ -154,9 +152,9 @@ export default function Command() {
   const topSectionSounds: Sound[] = [...featuredCategory.sounds, ...pinnedSounds];
   const otherCategories = categories.filter((c) => c.id !== "featured");
 
-  const navigationTitle = playingSound
-    ? `Rain Sounds — ${playingSound.label} · ${percent(volume)}`
-    : `Rain Sounds — ${percent(volume)}`;
+  const searchPlaceholder = playingSound
+    ? `Playing ${playingSound.label} (${percent(volume)}) — search sounds…`
+    : `Volume ${percent(volume)} — search sounds…`;
 
   const stopAction = (
     <Action
@@ -344,8 +342,7 @@ export default function Command() {
         columns={5}
         inset={Grid.Inset.Large}
         isLoading={busy}
-        navigationTitle={navigationTitle}
-        searchBarPlaceholder="Search sounds…"
+        searchBarPlaceholder={searchPlaceholder}
         filtering
         actions={layoutActions}
         searchBarAccessory={
@@ -373,8 +370,7 @@ export default function Command() {
     <List
       isShowingDetail
       isLoading={busy}
-      navigationTitle={navigationTitle}
-      searchBarPlaceholder="Search sounds…"
+      searchBarPlaceholder={searchPlaceholder}
       filtering
       actions={layoutActions}
       searchBarAccessory={
