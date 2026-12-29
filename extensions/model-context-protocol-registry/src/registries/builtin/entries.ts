@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "aidrive",
+    title: "AIDrive",
+    description:
+      "Shared files, tasks and handoffs for people who use several AI assistants on one project. Read project files, save a new version, work on tasks and leave a handoff for the owner to review. A save based on an old version is refused, and earlier versions stay. You choose the projects and a permission for each at sign-in: read only, propose changes for your review, or save directly. Handoffs always wait for your decision. Official server run by AIDrive. Hosted Streamable HTTP server at https://account.driveforai.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign-in uses OAuth; there is no API key in the configuration. An AIDrive account is required. The free plan has 200 MB for images, .txt and .md files; Pro is $1 for the first month, then $19 per month before tax (https://driveforai.com/pricing).",
+    icon: "https://driveforai.com/media/apple-touch-icon.png",
+    homepage: "https://driveforai.com/raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://account.driveforai.com/mcp"],
+    },
+    remoteUrl: "https://account.driveforai.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
