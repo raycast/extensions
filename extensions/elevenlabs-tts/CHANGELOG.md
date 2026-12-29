@@ -1,6 +1,6 @@
 # Raycast ElevenLabs TTS Changelog
 
-## [Replace Expiring Voices] - {PR_MERGE_DATE}
+## [Replace Expiring Voices] - 2026-12-29
 
 ### Changed
 
