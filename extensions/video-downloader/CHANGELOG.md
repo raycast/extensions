@@ -1,5 +1,9 @@
 # Video Downloader Changelog
 
+## [Firefox Containers] - 2026-12-29
+
+- Optionally select a Firefox container for browser cookies. Leave it blank to keep the existing behavior.
+
 ## [Instagram and YouTube Fixes] - 2026-12-27
 
 - Instagram posts and reels now download as H.264 by default, so they play in QuickTime and get a Finder preview

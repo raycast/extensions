@@ -35,7 +35,7 @@ const getProfileName = (userDirectoryPath: string, browser: SupportedBrowsers) =
   let profiles;
   switch (browser) {
     case SupportedBrowsers.Firefox:
-      profiles = fs.readdirSync(userDirectoryPath);
+      profiles = fs.existsSync(userDirectoryPath) ? fs.readdirSync(userDirectoryPath) : [];
       return profiles.filter((profile) => profile.endsWith(".default-release"))[0];
     default:
       return "Default";
@@ -43,12 +43,15 @@ const getProfileName = (userDirectoryPath: string, browser: SupportedBrowsers) =
 };
 
 const readIniSections = (filePath: string): Record<string, string>[] => {
-  if (!fs.existsSync(filePath)) {
+  let content: string;
+  try {
+    content = fs.readFileSync(filePath, "utf-8");
+  } catch {
+    // A missing or unreadable ini file must not break the search in every browser.
     return [];
   }
 
-  return fs
-    .readFileSync(filePath, "utf-8")
+  return content
     .split(/^(?=\[)/m)
     .map((section) => Object.fromEntries(Array.from(section.matchAll(/^(\w+)=(.*?)\r?$/gm), (m) => [m[1], m[2]])));
 };
@@ -60,27 +63,43 @@ const getLastWriteTime = (profilePath: string) =>
     ),
   );
 
-// Zen does not use Firefox's ".default-release" folder suffix, so pick a default profile from its ini files (a heuristic: they do not say which one is open).
-const getZenProfilePath = (zenDirectory: string) => {
-  const installs = readIniSections(path.join(zenDirectory, "installs.ini"));
-  const profiles = readIniSections(path.join(zenDirectory, "profiles.ini"));
+const listMozillaProfileFolders = (directory: string) => {
+  const profilesDirectory = path.join(directory, "Profiles");
+  try {
+    return fs.readdirSync(profilesDirectory).map((folder) => path.join(profilesDirectory, folder));
+  } catch {
+    return [];
+  }
+};
+
+// Zen, and Firefox profiles without the ".default-release" folder suffix, need a default profile picked from the ini files (a heuristic: they do not say which one is open).
+const getMozillaProfilePath = (directory: string) => {
+  const installs = readIniSections(path.join(directory, "installs.ini"));
+  const profiles = readIniSections(path.join(directory, "profiles.ini"));
   const withHistory = (candidates: (string | undefined)[]) =>
     candidates
       .filter((candidate): candidate is string => Boolean(candidate))
-      .map((candidate) => resolve(zenDirectory, candidate))
+      .map((candidate) => resolve(directory, candidate))
       .filter((candidate) => fs.existsSync(path.join(candidate, "places.sqlite")));
+  const newestFirst = (candidates: string[]) => candidates.sort((a, b) => getLastWriteTime(b) - getLastWriteTime(a));
 
   // Install sections (in either file) hold a profile path, whereas profile sections only flag theirs with "Default=1".
   // Each install (release, Twilight...) has its own, so take the one written to most recently.
-  const installProfiles = withHistory(
-    [...installs, ...profiles].map((section) => section.Default).filter((value) => value !== "1"),
-  ).sort((a, b) => getLastWriteTime(b) - getLastWriteTime(a));
+  const installProfiles = newestFirst(
+    withHistory([...installs, ...profiles].map((section) => section.Default).filter((value) => value !== "1")),
+  );
   const flaggedProfiles = withHistory(
     profiles.filter((section) => section.Default === "1").map((section) => section.Path),
   );
 
   // With no usable profile, the resulting database path does not exist and the "not installed" view is shown.
-  return installProfiles[0] ?? flaggedProfiles[0] ?? zenDirectory;
+  return (
+    installProfiles[0] ??
+    flaggedProfiles[0] ??
+    // The ini files may be unreadable or outdated: fall back to the profile folders themselves.
+    newestFirst(withHistory(listMozillaProfileFolders(directory)))[0] ??
+    directory
+  );
 };
 
 export const getHistoryDbPath = (browser: SupportedBrowsers) => {
@@ -117,7 +136,11 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
       } else {
         profilePath = path.join(userDataDirectory, ...defaultProfilePathFirefox);
         profileName = getProfileName(profilePath, browser);
-        profilePath = path.join(profilePath, profileName);
+        // Older, refreshed, Beta, Nightly, ESR, Developer Edition and newly created profiles have no folder ending in
+        // ".default-release", so fall back to the ini files.
+        profilePath = profileName
+          ? path.join(profilePath, profileName)
+          : getMozillaProfilePath(path.dirname(profilePath));
       }
       return path.join(profilePath, "places.sqlite");
     case SupportedBrowsers.Safari:
@@ -191,7 +214,7 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
     }
     case SupportedBrowsers.Zen:
       return path.join(
-        profilePathZen || getZenProfilePath(path.join(userDataDirectory, ...defaultProfilePathZen)),
+        profilePathZen || getMozillaProfilePath(path.join(userDataDirectory, ...defaultProfilePathZen)),
         "places.sqlite",
       );
     case SupportedBrowsers.Roar:

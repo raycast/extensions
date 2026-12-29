@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "valorbrain",
+    title: "ValorBrain",
+    description:
+      "Shared memory for teams that run several AI agents. Save and search decisions and dated facts with who said them and the source, change a fact and keep its earlier values, and hand work from one session to the next, in Raycast AI, Claude Code, Codex, Cursor, Gemini CLI and any other MCP client. Official server run by Valor Digital, which makes ValorBrain. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. A ValorBrain account is required and can be created at sign-in. Free includes one person, one project and 2 GB of storage, without a card. Multiple projects and connectors require a paid plan (Solo from US$39/month); additional people require a team plan (Core from US$99/month). Memory writes and updates are stored in the hosted workspace and are available to authorized people and agents. See https://valorbrain.si/pricing/. A read-only demo with made-up data and no account is at https://valorbrain.si/demo/.",
+    icon: "https://raw.githubusercontent.com/ValorBrain/valorbrain-plugin/main/assets/icon.png",
+    homepage: "https://valorbrain.si/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcpbrain.valor.digital/mcp?profile=team"],
+    },
+    remoteUrl: "https://mcpbrain.valor.digital/mcp?profile=team",
+  },
+  {
+    name: "otobiz",
+    title: "Otobiz",
+    description:
+      "Manage social media across 15+ channels: draft, schedule and publish posts, send or reply to DMs and comments, and configure automations that run on their own. Read or write permissions are selected for each area at sign-in. Official server run by Otobiz. Hosted Streamable HTTP server at https://mcp.otobiz.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. An Otobiz account is required. New workspaces get a card-free 7-day trial for one channel with US$2 in sending credit. After the trial, connected accounts cost US$10 each per 30 days for up to 10 accounts (volume discounts apply), plus metered AI and other actions; X has separate rates. Charges use prepaid funds, and enabled auto top-ups can charge a saved card. See https://otobiz.ai/pricing.",
+    icon: "https://mcp.otobiz.ai/icon-512.png",
+    homepage: "https://otobiz.ai/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.otobiz.ai"],
+    },
+    remoteUrl: "https://mcp.otobiz.ai",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:

@@ -1,5 +1,15 @@
 # Browser History Changelog
 
+## [Fix Firefox profiles without .default-release] - 2026-12-29
+
+- Fixed the search failing with `TypeError: The "path" argument must be of type string` when the Firefox profile folder does not end in `.default-release` (older, refreshed, Beta, Nightly, ESR, Developer Edition or newly created profiles). The default profile from Firefox's `profiles.ini` / `installs.ini` is used instead.
+- With Firefox enabled but no Firefox profile folder, the search now shows the "not installed" message instead of failing.
+
+## [Fix Firefox and Zen history results] - 2026-12-29
+
+- Fixed never-visited bookmarks showing up in Firefox and Zen history results.
+- Fixed an unreadable Zen profile file breaking the history search.
+
 ## [Add Roar browser support] - 2026-12-27
 
 - Added Roar history search support, using its first space or a custom profile path.
