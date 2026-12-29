@@ -28,6 +28,7 @@ import {
 import { openInstagramLink, openLaunchTarget } from "./browser";
 import {
   addFavorite,
+  aliasMaxLength,
   clearRecents,
   contactSearchHaystack,
   Favorite,
@@ -36,6 +37,7 @@ import {
   removeFavorite,
   removeRecent,
   setFavoritePinned,
+  updateFavorite,
 } from "./contacts";
 import {
   dmUrl,
@@ -49,6 +51,8 @@ import {
   threadUrl,
   usernameHint,
 } from "./instagram";
+
+const searchPlaceholder = "Search nicknames, users, groups, tags…";
 
 export default function Command() {
   const { browser } = getPreferenceValues<Preferences>();
@@ -134,6 +138,7 @@ export default function Command() {
           )}
           <Action.CopyToClipboard
             title="Copy Chat Link"
+            icon={Icon.Clipboard}
             content={
               binding.kind === "user"
                 ? dmUrl(binding.target)
@@ -143,6 +148,7 @@ export default function Command() {
           />
           <Action.CopyToClipboard
             title="Copy Nickname"
+            icon={Icon.Clipboard}
             content={binding.nickname}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
@@ -223,6 +229,7 @@ export default function Command() {
           />
           <Action.CopyToClipboard
             title="Copy DM Link"
+            icon={Icon.Clipboard}
             content={dmUrl(favorite.username)}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
@@ -244,6 +251,12 @@ export default function Command() {
                 onSave={revalidate}
               />
             }
+          />
+          <Action.Push
+            title="Edit Favorite"
+            icon={Icon.Pencil}
+            shortcut={Keyboard.Shortcut.Common.Edit}
+            target={<FavoriteForm favorite={favorite} onSave={revalidate} />}
           />
           <Action
             title={favorite.pinned ? "Unpin Favorite" : "Pin Favorite"}
@@ -311,6 +324,7 @@ export default function Command() {
           )}
           <Action.CopyToClipboard
             title="Copy Chat Link"
+            icon={Icon.Clipboard}
             content={isUser ? dmUrl(recent.target) : threadUrl(recent.target)}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
@@ -372,7 +386,7 @@ export default function Command() {
 
   if (error) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Load Shortcuts"
@@ -392,10 +406,7 @@ export default function Command() {
   }
 
   return (
-    <List
-      isLoading={isLoading}
-      searchBarPlaceholder="Search nicknames, users, groups, tags…"
-    >
+    <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
       {!isLoading && (
         <List.EmptyView
           icon={hasItems ? Icon.MagnifyingGlass : Icon.Hashtag}
@@ -560,6 +571,66 @@ export default function Command() {
         </List.Section>
       )}
     </List>
+  );
+}
+
+function FavoriteForm({
+  favorite,
+  onSave,
+}: {
+  favorite: Favorite;
+  onSave: () => Promise<unknown>;
+}) {
+  const { pop } = useNavigation();
+  const { handleSubmit, itemProps } = useForm<{ alias: string; tag: string }>({
+    initialValues: { alias: favorite.alias ?? "", tag: favorite.tag ?? "" },
+    validation: {
+      alias: (value) =>
+        value && value.trim().length > aliasMaxLength
+          ? `Keep display names to ${aliasMaxLength} characters or fewer.`
+          : undefined,
+      tag: (value) =>
+        value && value.trim().length > tagMaxLength
+          ? `Keep tags to ${tagMaxLength} characters or fewer.`
+          : undefined,
+    },
+    async onSubmit({ alias, tag }) {
+      try {
+        await updateFavorite(favorite.username, { alias, tag });
+      } catch (error) {
+        await showFailureToast(error, { title: "Could Not Update Favorite" });
+        return false;
+      }
+      await onSave();
+      pop();
+    },
+  });
+
+  return (
+    <Form
+      navigationTitle="Edit Favorite"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Update Favorite"
+            icon={Icon.Check}
+            onSubmit={handleSubmit}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        title="Display Name"
+        placeholder={`@${favorite.username}`}
+        info="Use Save as Nickname to create a launcher shortcut."
+        {...itemProps.alias}
+      />
+      <Form.TextField
+        title="Tag"
+        placeholder="Optional label"
+        {...itemProps.tag}
+      />
+    </Form>
   );
 }
 

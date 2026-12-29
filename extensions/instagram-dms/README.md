@@ -25,7 +25,7 @@ Open Instagram DMs and group chats by nickname, pin favorites, and search recent
 
 Saved nicknames take priority. Letter case and extra spaces are ignored. A bare number with 5 to 32 digits opens a thread unless it matches a nickname. Use `#12345678901` to force a thread or `@12345678901` to force a numeric username. User links use `ig.me/m/`, so the browser and Instagram control the final redirect.
 
-From **Manage Instagram Shortcuts**, select a recent chat and open Actions to save a nickname, add a DM to favorites, remove an entry, or clear recents. Pins sort first within their sections.
+From **Manage Instagram Shortcuts**, select a recent chat and open Actions to save a nickname, add a DM to favorites, remove an entry, or clear recents. Choose **Edit Favorite** to set a display name and a searchable tag. Pins sort first within their sections.
 
 ![Search shortcuts by tag](media/search-tags.png)
 

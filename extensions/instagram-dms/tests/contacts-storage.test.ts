@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readContacts, recordRecent, removeRecent } from "../src/contacts";
+import {
+  addFavorite,
+  matchesContactQuery,
+  readContacts,
+  recordRecent,
+  removeRecent,
+  setFavoritePinned,
+  updateFavorite,
+} from "../src/contacts";
 
 const items = vi.hoisted(() => new Map<string, string | number | boolean>());
 
 vi.mock("@raycast/api", () => ({
   LocalStorage: {
     allItems: async () => Object.fromEntries(items),
-    setItem: async (key: string, value: number) => {
+    getItem: async (key: string) => items.get(key),
+    setItem: async (key: string, value: number | string) => {
       items.set(key, value);
     },
     removeItem: async (key: string) => {
@@ -15,11 +24,29 @@ vi.mock("@raycast/api", () => ({
   },
 }));
 
-describe("recent storage", () => {
-  beforeEach(() => {
-    items.clear();
-  });
+beforeEach(() => {
+  items.clear();
+});
 
+it("finds edited favorites by display name and tag and keeps pins when clearing labels", async () => {
+  await addFavorite("studio.notes");
+  await setFavoritePinned("studio.notes", true);
+  await updateFavorite("studio.notes", { alias: "Studio", tag: " work " });
+  const [favorite] = (await readContacts()).favorites;
+  expect(favorite).toEqual({
+    username: "studio.notes",
+    alias: "Studio",
+    tag: "work",
+    pinned: true,
+  });
+  expect(matchesContactQuery(favorite, "WORK")).toBe(true);
+  await updateFavorite("studio.notes", { alias: "", tag: "" });
+  expect((await readContacts()).favorites).toEqual([
+    { username: "studio.notes", pinned: true },
+  ]);
+});
+
+describe("recent storage", () => {
   it("evicts the actual legacy key so an older chat cannot resurface", async () => {
     items.set("favorite:oldest", true);
     items.set("recent:oldest", 1);
