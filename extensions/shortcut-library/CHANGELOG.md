@@ -1,6 +1,6 @@
 # Changelog
 
-## [App-first workflow and display options] - {PR_MERGE_DATE}
+## [App-first workflow and display options] - 2026-12-29
 
 - Show shortcuts for the frontmost app in an Active App section and send single chords to it
 - Add optional app metadata with app icons, display modes, placement options, and legacy category fallback
