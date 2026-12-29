@@ -7,6 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { useState } from "react";
 
 type Preferences = {
   apiToken: string;
@@ -15,6 +16,16 @@ type Preferences = {
 
 export default function QuickMemo() {
   const { apiToken, serverUrl } = getPreferences();
+  const [content, setContent] = useState("");
+  const [memoSaved, setMemoSaved] = useState(false);
+
+  const handleSubmit = async (values: { content: unknown }) => {
+    const saved = await saveMemo(values.content, serverUrl, apiToken);
+    if (saved) {
+      setContent("");
+      setMemoSaved(true);
+    }
+  };
 
   return (
     <Form
@@ -22,16 +33,24 @@ export default function QuickMemo() {
         <ActionPanel>
           <Action.SubmitForm
             icon={Icon.Pencil}
-            onSubmit={(values) => saveMemo(values.content, serverUrl, apiToken)}
+            onSubmit={handleSubmit}
             title="Save Memo"
           />
         </ActionPanel>
       }
     >
+      {memoSaved ? (
+        <Form.Description text="Memo added to Kiroku." title="Saved" />
+      ) : null}
       <Form.TextArea
         id="content"
+        onChange={(value) => {
+          setContent(value);
+          setMemoSaved(false);
+        }}
         placeholder="Write a memo... Use #tags if you like."
         title="Memo"
+        value={content}
       />
     </Form>
   );
@@ -49,14 +68,14 @@ async function saveMemo(
   rawContent: unknown,
   serverUrl: string,
   apiToken: string,
-): Promise<void> {
+): Promise<boolean> {
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
   if (!content) {
     await showToast({
       style: Toast.Style.Failure,
       title: "Memo is empty",
     });
-    return;
+    return false;
   }
 
   const toast = await showToast({
@@ -81,6 +100,7 @@ async function saveMemo(
 
     toast.style = Toast.Style.Success;
     toast.title = "Memo saved to Kiroku";
+    return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not save memo";
@@ -88,5 +108,6 @@ async function saveMemo(
       error instanceof Error
         ? error.message
         : "Check the server URL and API token.";
+    return false;
   }
 }
