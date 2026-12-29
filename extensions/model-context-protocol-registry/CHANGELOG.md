@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AIDrive MCP Server] - {PR_MERGE_DATE}
+
+- Add AIDrive to the official registry: shared files, tasks and handoffs for people who use several AI assistants on one project. Hosted Streamable HTTP server at https://account.driveforai.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. OAuth sign-in and an AIDrive account are required; there is a free plan.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
