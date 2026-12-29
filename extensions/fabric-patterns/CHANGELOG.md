@@ -1,6 +1,6 @@
 # Fabric Patterns Changelog
 
-## [Safer file runs and chain drafts] - {PR_MERGE_DATE}
+## [Safer file runs and chain drafts] - 2026-12-29
 
 - Run Again, Change Options… and the run form check an image or recording again before sending it. If it's gone, or is now a link to another file or a text file, it isn't sent. A text file named like an image or recording is also refused when you first choose it.
 - Fabric History, the Fabric Runs menu and the widget always show the answer the run gave, even if the saved file was edited or replaced since. Open Answer File still opens the saved file.
