@@ -7,7 +7,9 @@ import {
   Icon,
   Keyboard,
   List,
+  Toast,
   confirmAlert,
+  showToast,
 } from "@raycast/api";
 import {
   Download,
@@ -134,8 +136,14 @@ export default function Command() {
                   icon={Icon.XMarkCircle}
                   style={Action.Style.Destructive}
                   shortcut={Keyboard.Shortcut.Common.Remove}
-                  onAction={() => {
-                    cancelDownload(dir, download.key);
+                  onAction={async () => {
+                    if (!cancelDownload(dir, download.key)) {
+                      await showToast({
+                        style: Toast.Style.Failure,
+                        title: "Couldn't cancel",
+                        message: "The download process couldn't be checked.",
+                      });
+                    }
                     refresh();
                   }}
                 />
