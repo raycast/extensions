@@ -3,6 +3,9 @@ import { normalizeLocale } from "../lib/text";
 import { DEFAULT_SETTINGS, TransformSettings } from "../lib/types";
 
 export type DirectCommandAction = "preview" | "paste";
+export type BrowserLayout = "grid" | "list";
+export type GridColumns = 4 | 5 | 6;
+export type ResultViewMode = "output" | "diff";
 
 const MAX_LOREM_WORDS_PER_SENTENCE = 200;
 const MAX_LOREM_SENTENCES_PER_PARAGRAPH = 100;
@@ -22,6 +25,32 @@ function parseClampedPositiveInt(raw: string | undefined, fallback: number, max:
 export function getDirectCommandAction(): DirectCommandAction {
   const prefs = getPreferenceValues<Preferences>();
   return prefs.directCommandAction === "paste" ? "paste" : "preview";
+}
+
+export function getBrowserLayout(): BrowserLayout {
+  const prefs = getPreferenceValues<Preferences>();
+  return prefs.browserLayout === "list" ? "list" : "grid";
+}
+
+export function getGridColumns(): GridColumns {
+  const prefs = getPreferenceValues<Preferences>();
+  if (prefs.gridColumns === "4") {
+    return 4;
+  }
+  if (prefs.gridColumns === "6") {
+    return 6;
+  }
+  return 5;
+}
+
+export function getDefaultResultViewMode(): ResultViewMode {
+  const prefs = getPreferenceValues<Preferences>();
+  return prefs.defaultResultViewMode === "diff" ? "diff" : "output";
+}
+
+export function getRecordOutputHistory(): boolean {
+  const prefs = getPreferenceValues<Preferences>();
+  return prefs.recordOutputHistory !== false;
 }
 
 export function getTransformSettings(): TransformSettings {

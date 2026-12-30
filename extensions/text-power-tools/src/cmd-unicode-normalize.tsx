@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { unicodeNormalizeCommand } from "./lib/registry/case";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { unicodeNormalizeCommand } from "./lib/registry/sanitize/unicodeNormalize";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdUnicodeNormalize }>) {
-  return <DirectCommand command={unicodeNormalizeCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={unicodeNormalizeCommand} inlineArguments={props.arguments} />;
 }

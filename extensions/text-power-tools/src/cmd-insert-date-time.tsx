@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { insertDateTimeCommand } from "./lib/registry/generate";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { insertDateTimeCommand } from "./lib/registry/generate/insertDateTime";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdInsertDateTime }>) {
-  return <DirectCommand command={insertDateTimeCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={insertDateTimeCommand} inlineArguments={props.arguments} />;
 }

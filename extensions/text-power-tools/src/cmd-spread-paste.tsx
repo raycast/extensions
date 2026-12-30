@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { spreadPasteCommand } from "./lib/registry/generate";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { spreadPasteCommand } from "./lib/registry/slots/spreadPaste";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdSpreadPaste }>) {
-  return <DirectCommand command={spreadPasteCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={spreadPasteCommand} inlineArguments={props.arguments} />;
 }

@@ -3,6 +3,29 @@ import { ExecutionResult, TransformSettings, joinLines, splitLinesPreserveEmpty 
 export type FilterType = "include" | "exclude";
 export type FilterSourceType = "string" | "regex";
 export type FilterTarget = "replace" | "copy" | "cut";
+export type FilterMatchLogic = "all" | "any";
+
+function buildLineMatcher(
+  pattern: string,
+  sourceType: FilterSourceType,
+  caseSensitive: boolean,
+): (line: string) => boolean {
+  if (sourceType === "regex") {
+    let regexObject: RegExp;
+    try {
+      regexObject = new RegExp(pattern, caseSensitive ? undefined : "i");
+    } catch (err) {
+      throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return (line) => regexObject.test(line);
+  }
+
+  const normalized = caseSensitive ? pattern : pattern.toLocaleLowerCase();
+  return (line) => {
+    const hay = caseSensitive ? line : line.toLocaleLowerCase();
+    return hay.includes(normalized);
+  };
+}
 
 export function filterLines(
   input: string,
@@ -12,44 +35,104 @@ export function filterLines(
     sourceType: FilterSourceType;
     target: FilterTarget;
     settings: TransformSettings;
+    contextBefore?: number;
+    contextAfter?: number;
+    blockStart?: string;
+    blockEnd?: string;
+    extraPatterns?: string[];
+    matchLogic?: FilterMatchLogic;
   },
 ): ExecutionResult {
-  if (!filter) {
+  const blockStart = options.blockStart ?? "";
+  const blockEnd = options.blockEnd ?? "";
+  const hasBlockStart = blockStart.length > 0;
+  const hasBlockEnd = blockEnd.length > 0;
+
+  if (hasBlockStart !== hasBlockEnd) {
+    throw new Error("Both block start and block end markers are required for block exclusion.");
+  }
+
+  const useBlockExclude = options.filterType === "exclude" && hasBlockStart && hasBlockEnd;
+  if (!filter && !useBlockExclude) {
     throw new Error("Filter text cannot be empty.");
   }
 
-  const caseSensitive = options.settings.caseSensitiveFiltering;
-  let matchesLine: (line: string) => boolean;
-  if (options.sourceType === "regex") {
-    let regexObject: RegExp;
-    try {
-      regexObject = new RegExp(filter, caseSensitive ? undefined : "i");
-    } catch (err) {
-      throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    matchesLine = (line) => regexObject.test(line);
-  } else {
-    const normalizedFilter = caseSensitive ? filter : filter.toLocaleLowerCase();
-    matchesLine = (line) => {
-      const hay = caseSensitive ? line : line.toLocaleLowerCase();
-      return hay.includes(normalizedFilter);
-    };
+  const contextBefore = options.contextBefore ?? 0;
+  const contextAfter = options.contextAfter ?? 0;
+  if (!Number.isInteger(contextBefore) || contextBefore < 0) {
+    throw new Error("Context before must be a non-negative integer.");
+  }
+  if (!Number.isInteger(contextAfter) || contextAfter < 0) {
+    throw new Error("Context after must be a non-negative integer.");
   }
 
+  const caseSensitive = options.settings.caseSensitiveFiltering;
+  const extraPatterns = (options.extraPatterns ?? []).filter((p) => p.length > 0);
+  const matchLogic: FilterMatchLogic = options.matchLogic === "any" ? "any" : "all";
+  let matchesFilter: (line: string) => boolean;
+  if (filter) {
+    const primaryMatcher = buildLineMatcher(filter, options.sourceType, caseSensitive);
+    if (extraPatterns.length > 0 && options.filterType === "include") {
+      const matchers = [
+        primaryMatcher,
+        ...extraPatterns.map((p) => buildLineMatcher(p, options.sourceType, caseSensitive)),
+      ];
+      matchesFilter =
+        matchLogic === "any" ? (line) => matchers.some((m) => m(line)) : (line) => matchers.every((m) => m(line));
+    } else {
+      matchesFilter = primaryMatcher;
+    }
+  } else {
+    matchesFilter = () => false;
+  }
   const lines = splitLinesPreserveEmpty(input);
+  const selected = new Array<boolean>(lines.length).fill(false);
+
+  if (options.filterType === "include") {
+    for (let i = 0; i < lines.length; i += 1) {
+      if (matchesFilter(lines[i])) {
+        const start = Math.max(0, i - contextBefore);
+        const end = Math.min(lines.length - 1, i + contextAfter);
+        for (let j = start; j <= end; j += 1) {
+          selected[j] = true;
+        }
+      }
+    }
+  } else if (useBlockExclude) {
+    const matchesBlockStart = buildLineMatcher(blockStart, options.sourceType, caseSensitive);
+    const matchesBlockEnd = buildLineMatcher(blockEnd, options.sourceType, caseSensitive);
+    const sameMarker = blockStart === blockEnd;
+    let inBlock = false;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!inBlock) {
+        if (matchesBlockStart(line)) {
+          inBlock = sameMarker || !matchesBlockEnd(line);
+          selected[i] = false;
+          continue;
+        }
+        selected[i] = !matchesFilter(line);
+      } else {
+        selected[i] = false;
+        if (matchesBlockEnd(line)) {
+          inBlock = false;
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < lines.length; i += 1) {
+      selected[i] = !matchesFilter(lines[i]);
+    }
+  }
+
   const matchedLines: string[] = [];
   const unmatchedLines: string[] = [];
-
-  for (const line of lines) {
-    let matched = matchesLine(line);
-    if (options.filterType === "exclude") {
-      matched = !matched;
-    }
-
-    if (matched) {
-      matchedLines.push(line);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (selected[i]) {
+      matchedLines.push(lines[i]);
     } else {
-      unmatchedLines.push(line);
+      unmatchedLines.push(lines[i]);
     }
   }
 
@@ -76,129 +159,5 @@ export function filterLines(
   return {
     output: matchedText,
     message: `${matchedLines.length} of ${lines.length} line(s) matched`,
-  };
-}
-
-function applyMatchReplacement(match: RegExpExecArray, template: string): string {
-  return template.replace(
-    /\$([$&`']|<([^>]+)>|(\d\d?))/g,
-    (token, expr: string, groupName?: string, digits?: string) => {
-      if (expr === "$") {
-        return "$";
-      }
-      if (expr === "&") {
-        return match[0];
-      }
-      if (expr === "`") {
-        return match.input.slice(0, match.index);
-      }
-      if (expr === "'") {
-        return match.input.slice(match.index + match[0].length);
-      }
-      if (groupName !== undefined) {
-        if (match.groups === undefined) {
-          return token;
-        }
-        return match.groups[groupName] ?? "";
-      }
-      if (digits !== undefined) {
-        const num = Number.parseInt(digits, 10);
-        if (num >= 1 && num < match.length) {
-          return match[num] ?? "";
-        }
-        if (digits.length === 2) {
-          const first = Number.parseInt(digits[0], 10);
-          if (first >= 1 && first < match.length) {
-            return `${match[first] ?? ""}${digits[1]}`;
-          }
-        }
-        return token;
-      }
-      return token;
-    },
-  );
-}
-
-export function extractInformation(
-  input: string,
-  filter: string,
-  replacement: string,
-  settings: TransformSettings,
-): ExecutionResult {
-  if (!filter) {
-    throw new Error("Filter regular expression cannot be empty.");
-  }
-  if (!replacement) {
-    throw new Error("Replacement rule cannot be empty.");
-  }
-
-  let regexObject: RegExp;
-  try {
-    regexObject = new RegExp(filter, settings.caseSensitiveFiltering ? undefined : "i");
-  } catch (err) {
-    throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
-  }
-
-  const resolvedReplacement = replacement.replace(/\\(\\|n)/g, (_m, ch: string) => (ch === "n" ? "\n" : "\\"));
-  const lines = splitLinesPreserveEmpty(input);
-  const results: string[] = [];
-
-  for (const line of lines) {
-    const match = regexObject.exec(line);
-    if (match) {
-      results.push(applyMatchReplacement(match, resolvedReplacement));
-    }
-  }
-
-  return {
-    output: joinLines(results),
-    message: `Extracted ${results.length} item(s)`,
-  };
-}
-
-export function countOccurrences(input: string, options: { onlyAdjacent: boolean }): ExecutionResult {
-  if (input === "") {
-    return {
-      output: "",
-      message: "0 unique entry(ies)",
-    };
-  }
-  const lines = splitLinesPreserveEmpty(input);
-  const finalCounts: Array<{ content: string; count: number }> = [];
-  const currentCounter = new Map<string, number>();
-  let lastLine: string | null = null;
-
-  const flush = () => {
-    if (currentCounter.size === 0) {
-      return;
-    }
-    const sorted = Array.from(currentCounter.entries())
-      .map(([content, count]) => ({ content, count }))
-      .sort((a, b) => b.count - a.count);
-    finalCounts.push(...sorted);
-    currentCounter.clear();
-  };
-
-  for (const line of lines) {
-    if (options.onlyAdjacent && lastLine !== line) {
-      flush();
-    }
-    currentCounter.set(line, (currentCounter.get(line) ?? 0) + 1);
-    lastLine = line;
-  }
-  flush();
-
-  const maxNumberLength = finalCounts.reduce((max, item) => {
-    const len = item.count.toFixed().length;
-    return len > max ? len : max;
-  }, 0);
-
-  const outputLines = finalCounts.map(
-    (item) => `${item.count.toFixed().padStart(maxNumberLength, " ")}\t${item.content}`,
-  );
-
-  return {
-    output: joinLines(outputLines),
-    message: `${finalCounts.length} unique entry(ies)`,
   };
 }

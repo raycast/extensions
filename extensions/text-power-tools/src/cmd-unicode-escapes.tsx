@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { unicodeEscapesCommand } from "./lib/registry/encode";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { unicodeEscapesCommand } from "./lib/registry/encode/unicodeEscapes";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdUnicodeEscapes }>) {
-  return <DirectCommand command={unicodeEscapesCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={unicodeEscapesCommand} inlineArguments={props.arguments} />;
 }

@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { base64Command } from "./lib/registry/encode";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { base64Command } from "./lib/registry/encode/base64";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdBase64 }>) {
-  return <DirectCommand command={base64Command} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={base64Command} inlineArguments={props.arguments} />;
 }

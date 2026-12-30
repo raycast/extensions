@@ -1,23 +1,24 @@
 import { CommandCategoryId, CommandContext, CommandDefinition, ExecutionResult } from "./types";
 
-const LINE_BASED_CATEGORIES: ReadonlySet<CommandCategoryId> = new Set<CommandCategoryId>([
-  "FilterLines",
-  "ExtractInfo",
-  "Pad",
-  "SeparateWords",
-  "Trim",
-  "FormatContentAsTable",
-  "ChangeLetters",
-  "Join",
-  "Sort",
-  "InsertLineNumbers",
-  "Paste",
-  "Converter",
-  "IncreaseDecrease",
-]);
+function isLineBasedCategory(category: CommandCategoryId): boolean {
+  switch (category) {
+    case "Count":
+    case "Sort":
+    case "ChangeCase":
+    case "Sanitize":
+    case "Extract":
+    case "Filter":
+    case "Convert":
+    case "Format":
+    case "JoinSplit":
+      return true;
+    default:
+      return false;
+  }
+}
 
 export function isLineBased(definition: CommandDefinition): boolean {
-  return definition.lineBased ?? LINE_BASED_CATEGORIES.has(definition.category);
+  return definition.lineBased ?? isLineBasedCategory(definition.category);
 }
 
 /**
@@ -52,5 +53,9 @@ export function runDefinition(
     ...result,
     output: restore(result.output, true),
     clipboardText: result.clipboardText === undefined ? undefined : restore(result.clipboardText, false),
+    requiresManualConfirmation: result.requiresManualConfirmation,
+    confirmationReason: result.confirmationReason,
+    duplicateKeys: result.duplicateKeys,
+    approximateDiff: result.approximateDiff,
   };
 }

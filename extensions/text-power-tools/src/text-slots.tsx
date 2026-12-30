@@ -1,5 +1,5 @@
-import { CommandBrowser } from "./components/CommandBrowser";
+import { TextSlotsView } from "./components/TextSlotsView";
 
 export default function Command() {
-  return <CommandBrowser categories={["TextSlot", "Paste"]} />;
+  return <TextSlotsView />;
 }

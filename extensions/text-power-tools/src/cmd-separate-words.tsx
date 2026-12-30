@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { separateWordsCommand } from "./lib/registry/case";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { separateWordsCommand } from "./lib/registry/case/separateWords";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdSeparateWords }>) {
-  return <DirectCommand command={separateWordsCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={separateWordsCommand} inlineArguments={props.arguments} />;
 }

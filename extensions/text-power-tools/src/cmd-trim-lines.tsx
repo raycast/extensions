@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { trimLinesCommand } from "./lib/registry/format";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { trimLinesCommand } from "./lib/registry/sanitize/trimLines";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdTrimLines }>) {
-  return <DirectCommand command={trimLinesCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={trimLinesCommand} inlineArguments={props.arguments} />;
 }

@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { commaizeNumbersCommand } from "./lib/registry/numbers";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { commaizeNumbersCommand } from "./lib/registry/format/commaizeNumbers";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdCommaizeNumbers }>) {
-  return <DirectCommand command={commaizeNumbersCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={commaizeNumbersCommand} inlineArguments={props.arguments} />;
 }

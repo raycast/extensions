@@ -1,6 +1,6 @@
-import { runNoViewCommand } from "./components/executor";
-import { clearFilterHistoryCommand } from "./lib/registry/filter";
+import { DirectCommand } from "./components/DirectCommand";
+import { clearFilterHistoryCommand } from "./lib/registry/filter/clearFilterHistory";
 
-export default async function Command() {
-  await runNoViewCommand(clearFilterHistoryCommand);
+export default function Command() {
+  return <DirectCommand command={clearFilterHistoryCommand} />;
 }

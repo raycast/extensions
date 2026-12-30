@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { setTextSlotCommand } from "./lib/registry/slots";
+import { TextSlotsDirectCommand } from "./components/TextSlotsView";
+import { setTextSlotCommand } from "./lib/registry/slots/setTextSlot";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdSetTextSlot }>) {
-  return <DirectCommand command={setTextSlotCommand} inlineArguments={props.arguments} />;
+  return <TextSlotsDirectCommand command={setTextSlotCommand} inlineArguments={props.arguments} />;
 }

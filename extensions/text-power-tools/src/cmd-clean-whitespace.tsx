@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { cleanWhitespaceCommand } from "./lib/registry/remove";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { cleanWhitespaceCommand } from "./lib/registry/sanitize/cleanWhitespace";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdCleanWhitespace }>) {
-  return <DirectCommand command={cleanWhitespaceCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={cleanWhitespaceCommand} inlineArguments={props.arguments} />;
 }

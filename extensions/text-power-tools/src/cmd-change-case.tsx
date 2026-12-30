@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { DirectCommand } from "./components/DirectCommand";
-import { changeCaseCommand } from "./lib/registry/case";
+import { DirectOptionListCommand } from "./components/DirectOptionListCommand";
+import { changeCaseCommand } from "./lib/registry/case/changeCase";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CmdChangeCase }>) {
-  return <DirectCommand command={changeCaseCommand} inlineArguments={props.arguments} />;
+  return <DirectOptionListCommand command={changeCaseCommand} inlineArguments={props.arguments} />;
 }
