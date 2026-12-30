@@ -4,6 +4,18 @@
 
 - Add SuperMailOS to the official registry: business email for people with several domains, with every domain in one inbox and AI agent inboxes. Search, read, file, draft and send mail, manage agent inboxes and the emails they are waiting to send, and set up domains and addresses. Hosted Streamable HTTP server at https://supermailos.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`.
 
+## [Add battle.training MCP Server] - 2026-12-29
+
+- Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
+
+## [Add Air Radar MCP Server] - 2026-12-29
+
+- Add Air Radar to the official registry for free, read-only research from official public sources. The public endpoint requires no account or API key for research; optional account tools require OAuth-capable clients and sign-in, with free-plan limits and paid upgrades. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add whichprogram MCP Server] - 2026-12-29
+
+- Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
+
 ## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
 
 - Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

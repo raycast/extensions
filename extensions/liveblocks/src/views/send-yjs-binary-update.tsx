@@ -15,19 +15,28 @@ export default function Command({ roomId }: { roomId: string }) {
   async function handleSubmit(values: CommandForm) {
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: "Initializing the room...",
+      title: "Sending Yjs binary update...",
     });
 
     if (values.payload == "") {
       toast.style = Toast.Style.Failure;
       toast.title = "Payload is required";
-      toast.show();
       return;
     }
 
     const data = Uint8Array.from(Buffer.from(values.payload, "base64"));
 
-    sendYjsBinaryUpdate(roomId, data);
+    try {
+      await sendYjsBinaryUpdate(roomId, data);
+
+      toast.style = Toast.Style.Success;
+      toast.title = "Yjs binary update sent";
+      setPayload("");
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Unable to send Yjs binary update";
+      toast.message = error instanceof Error ? error.message : undefined;
+    }
   }
 
   return (

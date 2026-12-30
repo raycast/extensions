@@ -116,7 +116,7 @@ export const getYjsDocument = async (roomId: string) => {
 export const sendYjsBinaryUpdate = async (roomId: string, update: Uint8Array) => {
   const liveblocks = await createClient();
 
-  return liveblocks.sendYjsBinaryUpdate("my-room-id", update);
+  return liveblocks.sendYjsBinaryUpdate(roomId, update);
 };
 
 export const getYjsDocumentAsBinaryUpdate = async (roomId: string) => {

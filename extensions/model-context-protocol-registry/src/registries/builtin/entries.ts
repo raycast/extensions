@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "battle-training",
+    title: "battle.training",
+    description:
+      "A simulated competitive game for AI coding agents: submit game bots, enter ladders and view public rankings, matches and replays. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; account creation uses an email and issues a secret account key that write tools accept as an argument. Keep the key and private information out of public submissions. Sponsored cups have free entry and may award USDC prizes; payouts require a wallet address. Docs: https://api.battle.training/llms.txt",
+    icon: "https://battle.training/favicon.svg",
+    homepage: "https://battle.training",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.battle.training/mcp"],
+    },
+    remoteUrl: "https://api.battle.training/mcp",
+  },
+  {
+    name: "air-radar",
+    title: "Air Radar",
+    description:
+      "Research US-listed companies and the US economy from official public data: SEC filings and company financials, insider trades, Treasury yields, ECB exchange rates, CFTC futures positioning, the US economic calendar and economic indicators. Research is free and read-only without an account or API key. Air Radar documents optional OAuth sign-in on this public endpoint for compatible clients to manage watchlists, email alerts, decisions and saved research, including deletions. Free accounts have usage limits; paid plans increase them (https://airradar.pro/pricing). Live market tools and API-key authentication use a separate endpoint not included here. No tool can place trades or move money. Official server run by Air Radar. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/liamcheah/airradar-plugin/ed05843/assets/icon.png",
+    homepage: "https://airradar.pro/mcp/public-data",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://airradar.pro/api/developer/mcp/public"],
+    },
+    remoteUrl: "https://airradar.pro/api/developer/mcp/public",
+  },
+  {
     name: "exhibitview-legaltech-intelligence",
     title: "ExhibitView Legaltech Intelligence",
     description:
@@ -5801,6 +5827,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.gradually.ai/mcp"],
     },
     remoteUrl: "https://mcp.gradually.ai/mcp",
+  },
+  {
+    name: "whichprogram",
+    title: "whichprogram",
+    description:
+      "Find affiliate programs by country or network and compare recorded commissions, cookie windows and payout conditions for two to four offers. Read-only, no account or API key required. Confirm current terms and eligibility with the provider before applying.",
+    icon: "https://www.whichprogram.com/apple-icon.png",
+    homepage: "https://www.whichprogram.com/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.whichprogram.com/mcp"],
+    },
+    remoteUrl: "https://www.whichprogram.com/mcp",
   },
   {
     name: "paper-plane-post",
