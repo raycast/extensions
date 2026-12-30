@@ -1,6 +1,6 @@
 # Say - Text to Speech Changelog
 
-## [Speaking rate options] - {PR_MERGE_DATE}
+## [Speaking rate options] - 2026-12-30
 
 - Choose speaking rates in steps of 5 from 50 to 300. Existing rates and the system default remain available.
 
