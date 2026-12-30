@@ -1,5 +1,24 @@
 # Claude Usage (ccusage) Changelog
 
+## [Fix Usage Limits for credit-billed accounts and Windows] - {PR_MERGE_DATE}
+
+### Added
+
+- Usage Limits now shows the monthly usage-credit spend (for example "$346 of $1,500.00") for Enterprise and other credit-billed accounts that have no 5-hour or 7-day window, in the Usage Limits section, the widget, the menu bar and the AI tool. Accounts with windows are unchanged.
+- The Usage Limits widget shows the amount spent inside its ring and uses the Claude logo as its icon.
+- The Usage Limits (Compact) widget shows a credit-billed account's spend as a single `Usage Credits` line.
+
+### Fixed
+
+- Claude Usage, Claude Code Stats and the AI tools now work on Windows, including with a custom npx path.
+- A custom npx path that contains spaces now works in Claude Code Stats and the AI tools.
+- The Usage Limits (Compact) widget does not offer Open Claude on Windows.
+- The remaining percentage in the Usage Limits list, widget and menu bar stops at 0% when a limit is exceeded, instead of going negative.
+
+### Changed
+
+- The extension is now available on Windows. The menu bar view remains macOS only.
+
 ## [Add Usage Limits (Compact) widget] - 2026-12-21
 
 ### Added

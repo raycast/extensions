@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { useClaudeUsageLimits } from "../hooks/useClaudeUsageLimits";
 import { showRemainingUsage } from "../preferences";
 import type { UsageLimitData } from "../types/usage-types";
-import { getLimitRows } from "../utils/limit-rows";
+import { getLimitRows, getRemainingPercent } from "../utils/limit-rows";
 import {
   formatCredits,
   formatRelativeTime,
@@ -34,7 +34,9 @@ export default function UsageLimitsCompact() {
     useClaudeUsageLimits();
   const remaining = showRemainingUsage();
   const rowAction = (getPreferenceValues<Preferences.Widgets.UsageLimitsCompact>().rowAction ?? "command") as RowAction;
-  const rows = getLimitRows(data);
+  // A credit-billed account's only limit row is its credit spend, which the extra usage line below
+  // already shows with its amounts, so only the rate limit windows are listed here
+  const rows = getLimitRows(data).filter((row) => row.key !== "extra_usage");
   // Shown only while extra usage is on, as the last row in place of the title row
   const extra = data?.extra_usage?.is_enabled ? data.extra_usage : undefined;
 
@@ -59,10 +61,12 @@ export default function UsageLimitsCompact() {
     claude: <Action.Open key="claude" title="Open Claude" icon={Icon.AppWindow} target="/Applications/Claude.app" />,
     refresh: <Action key="refresh" title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />,
   };
-  const order: RowAction[] = [
+  const preferred: RowAction[] = [
     rowAction,
     ...(["command", "app", "web", "claude", "refresh"] as const).filter((action) => action !== rowAction),
   ];
+  // "Open Claude" targets the macOS app bundle, so Windows does not offer it
+  const order = preferred.filter((action) => action !== "claude" || process.platform !== "win32");
   const actions = <ActionPanel>{order.map((action) => opens[action])}</ActionPanel>;
 
   return (
@@ -76,7 +80,7 @@ export default function UsageLimitsCompact() {
         />
       )}
       {rows.map((row) => {
-        const percent = remaining ? 100 - row.utilization : row.utilization;
+        const percent = remaining ? getRemainingPercent(row.utilization) : row.utilization;
         const color = warningColor(row.utilization);
         const reset = row.resets_at ? formatTimeRemainingFixed(row.resets_at) : undefined;
         const tooltip = [
@@ -99,7 +103,14 @@ export default function UsageLimitsCompact() {
           />
         );
       })}
-      {rows.length > 0 && extra && <ExtraUsageItem extra={extra} remaining={remaining} actions={actions} />}
+      {extra && (
+        <ExtraUsageItem
+          title={rows.length > 0 ? "Extra Usage" : "Usage Credits"}
+          extra={extra}
+          remaining={remaining}
+          actions={actions}
+        />
+      )}
       <Widget.EmptyState {...emptyState} />
     </Widget.List>
   );
@@ -108,10 +119,12 @@ export default function UsageLimitsCompact() {
 type ExtraUsage = NonNullable<UsageLimitData["extra_usage"]>;
 
 function ExtraUsageItem({
+  title,
   extra,
   remaining,
   actions,
 }: {
+  title: string;
   extra: ExtraUsage;
   remaining: boolean;
   actions: ReactElement;
@@ -120,15 +133,19 @@ function ExtraUsageItem({
   const limit = extra.monthly_limit;
   const format = (minorUnits: number) =>
     formatCredits(minorUnits, extra.decimal_places ?? undefined, extra.currency ?? undefined);
-  // No spend reading yet: say so rather than show $0 used or the whole limit left
+  // No spend reading yet: show the percentage if the API sent one, rather than $0 used or the whole limit left
   if (used === null) {
+    const reported = extra.utilization ?? undefined;
+    const percent = reported === undefined ? 0 : remaining ? getRemainingPercent(reported) : reported;
+    const color = reported === undefined ? Color.SecondaryText : warningColor(reported);
+    const value = reported === undefined ? "Unavailable" : `${Math.round(percent)}%${remaining ? " left" : ""}`;
     const tooltip = "Extra usage spend isn't available yet";
     return (
       <Widget.List.Item
         id="extra-usage"
-        title="Extra Usage"
-        icon={{ value: getProgressIcon(0, Color.SecondaryText), tooltip }}
-        accessories={[{ text: { value: "Unavailable", color: Color.SecondaryText }, tooltip }]}
+        title={title}
+        icon={{ value: getProgressIcon(Math.min(1, Math.max(0, percent / 100)), color), tooltip }}
+        accessories={[{ text: { value, color }, tooltip }]}
         actions={actions}
       />
     );
@@ -146,7 +163,7 @@ function ExtraUsageItem({
   return (
     <Widget.List.Item
       id="extra-usage"
-      title="Extra Usage"
+      title={title}
       icon={{ value: getProgressIcon(Math.min(1, Math.max(0, fill)), color), tooltip }}
       accessories={[{ text: { value: text, color }, tooltip }]}
       actions={actions}
