@@ -155,7 +155,7 @@ function computeRecentKeyTarget(protocol: RemoteProtocol, target: ConnectionTarg
     case "rdp":
       return target.rdpFile ?? host ?? target.label;
     case "rustdesk":
-      return target.rustdeskId ?? target.host ?? target.label;
+      return rustdeskLaunchTarget(target) ?? target.label;
     case "anydesk":
       return target.anydeskId ?? target.label;
     case "ssh": {
