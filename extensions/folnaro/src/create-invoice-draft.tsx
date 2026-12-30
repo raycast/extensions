@@ -83,7 +83,7 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
   if (error) {
     return (
       <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
-        <LoadErrorView error={error} onRetry={revalidate} />
+        <LoadErrorView api={api} error={error} onRetry={revalidate} />
       </List>
     );
   }

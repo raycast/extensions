@@ -73,7 +73,7 @@ export default function SearchFolnaro() {
         </List.Dropdown>
       }
     >
-      {error ? <LoadErrorView error={error} onRetry={revalidate} /> : null}
+      {error ? <LoadErrorView api={api} error={error} onRetry={revalidate} /> : null}
       {!error && !isLoading && isEmpty(results) ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}

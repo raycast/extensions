@@ -96,6 +96,14 @@ export function describeError(error: unknown): ErrorPresentation {
   }
 }
 
+/** What Copy Error Details puts on the clipboard: the text on screen, the raw cause and the helper's last output. */
+export function errorDetails(error: unknown): string {
+  const { title, message } = describeError(error);
+  const cause = error instanceof Error ? error.message : String(error);
+  const output = isFolnaroError(error) ? error.stderr : undefined;
+  return [...new Set([title, message, cause, output].filter(Boolean))].join("\n");
+}
+
 /** Whether the title alone says what is wrong; tool, protocol and foreign errors have a generic one. */
 export function isKnownCause(error: unknown): boolean {
   return isFolnaroError(error) && error.kind !== "tool" && error.kind !== "protocol";

@@ -116,11 +116,12 @@ export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchCo
     }
   };
 
-  // "Start Timer for Project" in Search Folnaro launches this command with the project.
+  // "Start Timer for Project" in Search Folnaro launches this command with the project. While time tracking is
+  // off the launch stays open, so Try Again starts it. A start that fails is not repeated by the reload after it.
   useEffect(() => {
-    if (!launchedFor || !data || startedFromContext.current) return;
+    if (!launchedFor || !data?.canStart || startedFromContext.current) return;
     startedFromContext.current = true;
-    if (data.canStart && known.projects.has(launchedFor)) void run({ projectId: launchedFor });
+    if (known.projects.has(launchedFor)) void run({ projectId: launchedFor });
   }, [launchedFor, data]);
 
   if (error) {
@@ -131,7 +132,7 @@ export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchCo
         onSearchTextChange={setSearchText}
         filtering={false}
       >
-        <LoadErrorView error={error} onRetry={revalidate} />
+        <LoadErrorView api={api} error={error} onRetry={revalidate} />
       </List>
     );
   }

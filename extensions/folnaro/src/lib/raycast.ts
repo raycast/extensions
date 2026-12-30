@@ -40,7 +40,7 @@ function spotlightApps(): string[] {
 /**
  * A client for one command invocation. The helper is located and started on the first call, so a
  * command that only shows cached data never spawns it. A failure there rejects that call as a
- * `FolnaroError`, and the next call tries again.
+ * `FolnaroError`, and so do the next ones until the person tries again.
  */
 export function createFolnaro(): FolnaroApi {
   const client = new RestartingClient(() => {

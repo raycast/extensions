@@ -1,25 +1,35 @@
-import { FolnaroError, isFolnaroError, type FolnaroErrorKind } from "./errors";
+import { FolnaroError } from "./errors";
 import type { ToolClient, ToolResult } from "./mcp-client";
 
-/** After these the helper is gone or not trusted; the next call needs a new one. */
-const LOST: ReadonlySet<FolnaroErrorKind> = new Set(["appNotInstalled", "helperMissing", "helperExited", "timeout"]);
-
 /**
- * Keeps one client and replaces it after it was lost, so "Try Again" works once Folnaro is
- * installed, updated or answering again. A failed call is never repeated on its own.
+ * Keeps one client for all calls of a command and replaces it only once it is lost (its helper
+ * exited or never started). A request that times out fails alone; the calls next to it go on.
+ *
+ * A failed lookup is kept too, so one search looks for Folnaro once and not once per call. Try
+ * Again looks again (`retry`). A failed call is never repeated on its own.
  */
 export class RestartingClient implements ToolClient {
   private current?: ToolClient;
+  private lookupFailure?: { error: unknown };
   private closed = false;
 
   constructor(private readonly create: () => ToolClient) {}
 
-  listToolNames(): Promise<Set<string>> {
-    return this.run((client) => client.listToolNames());
+  get lost(): boolean {
+    return this.closed;
   }
 
-  callTool<T>(name: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<ToolResult<T>> {
-    return this.run((client) => client.callTool<T>(name, args, timeoutMs));
+  async listToolNames(): Promise<Set<string>> {
+    return this.client().listToolNames();
+  }
+
+  async callTool<T>(name: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<ToolResult<T>> {
+    return this.client().callTool<T>(name, args, timeoutMs);
+  }
+
+  /** The person asked to try again: Folnaro may be installed or chosen in the settings by now. */
+  retry(): void {
+    this.lookupFailure = undefined;
   }
 
   close(): void {
@@ -28,16 +38,17 @@ export class RestartingClient implements ToolClient {
     this.current = undefined;
   }
 
-  private async run<T>(body: (client: ToolClient) => Promise<T>): Promise<T> {
+  private client(): ToolClient {
     if (this.closed) throw new FolnaroError("helperExited", "The connection to Folnaro was closed.");
-    const client = (this.current ??= this.create());
+    if (this.lookupFailure) throw this.lookupFailure.error;
+    if (this.current?.lost) {
+      this.current.close();
+      this.current = undefined;
+    }
     try {
-      return await body(client);
+      return (this.current ??= this.create());
     } catch (error) {
-      if (this.current === client && isFolnaroError(error) && LOST.has(error.kind)) {
-        this.current = undefined;
-        client.close();
-      }
+      this.lookupFailure = { error };
       throw error;
     }
   }

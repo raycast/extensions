@@ -68,10 +68,14 @@ export interface ServerInfo {
 
 const STDERR_TAIL = 4000;
 
-/** What `FolnaroApi` needs from a client; tests and the "helper not found" case provide their own. */
+/** What `FolnaroApi` needs from a client; tests provide their own. */
 export interface ToolClient {
+  /** The helper is gone or never started: no later call can succeed. A timed-out request is not that. */
+  readonly lost: boolean;
   listToolNames(): Promise<Set<string>>;
   callTool<T>(name: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<ToolResult<T>>;
+  /** The person asked to try again; a client that looks for the helper forgets a failed lookup. */
+  retry?(): void;
   close(): void;
 }
 
@@ -94,6 +98,10 @@ export class McpClient implements ToolClient {
       requestTimeoutMs: 15000,
       ...options,
     };
+  }
+
+  get lost(): boolean {
+    return this.closed || this.exitError !== undefined;
   }
 
   /** Spawns the helper and runs the handshake once; later calls return the same promise. */

@@ -54,7 +54,7 @@ export default function CaptureReceipt() {
   if (error) {
     return (
       <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
-        <LoadErrorView error={error} onRetry={revalidate} />
+        <LoadErrorView api={api} error={error} onRetry={revalidate} />
       </List>
     );
   }
