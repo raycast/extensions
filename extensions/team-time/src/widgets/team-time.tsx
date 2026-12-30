@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, showToast, Toast, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
@@ -31,8 +31,13 @@ function useMinuteTick(onTick?: () => void) {
   }, [onTick]);
 }
 
-function openManageTimeZones() {
-  return launchCommand({ name: "manageTimeZones", type: LaunchType.UserInitiated });
+async function openManageTimeZones() {
+  try {
+    await launchCommand({ name: "manageTimeZones", type: LaunchType.UserInitiated });
+  } catch (error) {
+    console.error("Failed to launch command manageTimeZones:", error);
+    await showToast(Toast.Style.Failure, "Couldn't open Manage Time Zones");
+  }
 }
 
 function CityItem({ city }: { city: TimeEntry }) {

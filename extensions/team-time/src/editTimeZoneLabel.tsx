@@ -13,6 +13,31 @@ import { useEffect, useState, useCallback } from "react";
 import { computeTimeGroups, formatLocation, loadSavedCities } from "./utils";
 import { TimeEntry, TimeGroup } from "./types";
 
+function applyNicknameUpdates(cities: TimeEntry[], nicknames: Record<string, string>): TimeEntry[] {
+  return cities.map((city) => {
+    if (!(city.id in nicknames)) {
+      return city;
+    }
+
+    const nickname = nicknames[city.id]?.trim();
+    if (!nickname) {
+      const rest = { ...city };
+      delete rest.nickname;
+      return rest;
+    }
+
+    return { ...city, nickname };
+  });
+}
+
+function removeNicknames(cities: TimeEntry[]): TimeEntry[] {
+  return cities.map((city) => {
+    const rest = { ...city };
+    delete rest.nickname;
+    return rest;
+  });
+}
+
 /**
  * This form lets the user override city nicknames and the default flags for each group of cities.
  */
@@ -75,29 +100,23 @@ export default function EditTeamTimeFlags() {
     }
 
     try {
-      const updatedCities = cities.map((city) => {
-        const nickname = nicknames[city.id]?.trim();
-        if (!nickname) {
-          const rest = { ...city };
-          delete rest.nickname;
-          return rest;
-        }
-
-        return { ...city, nickname };
-      });
+      const latestCities = await loadSavedCities();
+      const updatedCities = applyNicknameUpdates(latestCities, nicknames);
 
       await Promise.all([
         LocalStorage.setItem("team_time_custom_mapping", JSON.stringify(customMapping)),
         LocalStorage.setItem("team_time_cities", JSON.stringify(updatedCities)),
       ]);
       setCities(updatedCities);
+      setNicknames(Object.fromEntries(updatedCities.map((city) => [city.id, city.nickname ?? ""])));
+      setGroups(await computeTimeGroups());
       await showToast(Toast.Style.Success, "Labels saved");
       await refreshTeamTime();
     } catch (error) {
       console.error("Error saving data:", error);
       await showToast(Toast.Style.Failure, "Failed to save labels");
     }
-  }, [cities, customMapping, loading, nicknames, refreshTeamTime]);
+  }, [customMapping, loading, nicknames, refreshTeamTime]);
 
   const handleResetToDefault = useCallback(async () => {
     if (loading) {
@@ -105,11 +124,8 @@ export default function EditTeamTimeFlags() {
     }
 
     try {
-      const resetCities = cities.map((city) => {
-        const rest = { ...city };
-        delete rest.nickname;
-        return rest;
-      });
+      const latestCities = await loadSavedCities();
+      const resetCities = removeNicknames(latestCities);
 
       await Promise.all([
         LocalStorage.removeItem("team_time_custom_mapping"),
@@ -118,13 +134,14 @@ export default function EditTeamTimeFlags() {
       setCustomMapping({});
       setCities(resetCities);
       setNicknames(Object.fromEntries(resetCities.map((city) => [city.id, ""])));
+      setGroups(await computeTimeGroups());
       await refreshTeamTime();
       await showToast(Toast.Style.Success, "Reset to default");
     } catch (error) {
       console.error("Error resetting data:", error);
       await showToast(Toast.Style.Failure, "Failed to reset labels");
     }
-  }, [cities, loading, refreshTeamTime]);
+  }, [loading, refreshTeamTime]);
 
   if (!loading && cities.length === 0) {
     return (
@@ -146,7 +163,10 @@ export default function EditTeamTimeFlags() {
         )
       }
     >
-      <Form.Description title="City Nicknames" text="Short names appear in the widget, menu bar, and labels." />
+      <Form.Description
+        title="City Nicknames"
+        text="Short names appear in the menu bar dropdown, the widget, and the saved cities list."
+      />
       {cities.map((city) => (
         <Form.TextField
           key={city.id}
