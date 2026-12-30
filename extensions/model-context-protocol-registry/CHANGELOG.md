@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Re:bots MCP Server] - {PR_MERGE_DATE}
+## [Add Re:bots MCP Server] - 2026-12-30
 
 - Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
