@@ -13,7 +13,7 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search doors...">
-      {error && !data ? (
+      {error && !data?.length ? (
         <LoadErrorView title="Failed to load access logs" error={error} onRetry={revalidate} />
       ) : (
         <List.Section title="Doors">
