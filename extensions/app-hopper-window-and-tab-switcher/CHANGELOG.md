@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [Browser companion updates] - {PR_MERGE_DATE}
+## [Browser companion updates] - 2026-12-30
 
 - Firefox and Zen setup now verify the signed download against the version and checksum shipped with App Hopper.
 - Search setup installs the bundled companion offline. Update App Hopper to get new companion versions.
