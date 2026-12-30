@@ -1,6 +1,6 @@
 # Samsung TV Remote Changelog
 
-## [Connection Fixes] - {PR_MERGE_DATE}
+## [Connection Fixes] - 2026-12-30
 
 - Keep the connection status accurate when the TV disconnects after a reconnect.
 - Cancel pairing when leaving the pairing form so a late approval cannot change the active TV.
