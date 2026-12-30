@@ -24,11 +24,9 @@ export default function Command() {
       }}
     />
   );
-  const provider = publicIps.provider;
   const settingsActions = (
     <ActionPanel.Section title="IP Settings">
-      <Action title={`Public IP Provider · ${provider}`} icon={Icon.Globe} onAction={openExtensionPreferences} />
-      <Action title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
+      <Action title="Configure Public IP Provider" icon={Icon.Globe} onAction={openExtensionPreferences} />
     </ActionPanel.Section>
   );
   const rowActions = (title: string, address?: string, isPublic = false) => (

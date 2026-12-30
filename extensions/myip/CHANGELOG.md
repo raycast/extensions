@@ -3,11 +3,11 @@
 ## [Configurable public IP providers and independent address caching] - {PR_MERGE_DATE}
 
 - Default to ipify globally, with IPIP and custom HTTPS endpoints as manual alternatives; show provider guidance if public IP lookup fails.
-- Respect configured HTTP/SOCKS proxies and expose provider settings in both command menus; use the configured network route.
-- Cache IPv4 and IPv6 separately across commands and refresh when the network changes; keep the selected menu-bar address family stable during refresh.
+- Use Raycast's native proxy support and expose provider settings in both command menus, without custom proxy routing.
+- Cache IPv4 and IPv6 separately for five minutes across commands and refresh when the network changes; keep the selected menu-bar address family stable during refresh, and show user-initiated refresh progress and completion feedback.
 - Handle IPv6-only connections while preserving existing command IDs and copy actions.
 - Remove unused provider options and use a supported one-minute background interval.
-- Restore the IP address list view and on-demand IP Lookup details for both public address families; simplify the menu bar with advanced interface diagnostics.
+- Restore the IP address list view and on-demand grouped IP Lookup details for both public address families, with target validation, a short cache and rate-limit handling; simplify the menu bar with advanced interface diagnostics.
 
 ## [Rewrite the IP view] - 2026-12-15
 

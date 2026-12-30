@@ -48,8 +48,10 @@ export function usePublicIps() {
   };
   const network = networkFingerprint();
   const fingerprint = queryFingerprint(network, publicIpProvider, custom);
+  const scope = JSON.stringify([publicIpProvider, fingerprint]);
   const [refresh, setRefresh] = useState(0);
   const refreshCounter = useRef(0);
+  const refreshScope = useRef<string | undefined>(undefined);
   const gate = useRef(createRefreshGate());
   const load = useCallback(
     (family: AddressFamily, provider: Provider, network: string, generation: number, ipv4?: string, ipv6?: string) => {
@@ -75,7 +77,7 @@ export function usePublicIps() {
   const ipv4Loading = ipv4.isLoading || (!currentIPv4 && !ipv4.error);
   const ipv6Loading = ipv6.isLoading || (!currentIPv6 && !ipv6.error);
   return {
-    provider: publicIpProvider,
+    manualRefreshId: refresh > 0 && refreshScope.current === scope ? refresh : undefined,
     menuIPv4: publicMenuAddress(ipv4.data, publicIpProvider, fingerprint, refresh, ipv4Loading),
     menuIPv6: publicMenuAddress(ipv6.data, publicIpProvider, fingerprint, refresh, ipv6Loading),
     ipv4Loading,
@@ -88,7 +90,8 @@ export function usePublicIps() {
     isLoading: ipv4Loading || ipv6Loading,
     refresh: () => {
       const generation = ++refreshCounter.current;
-      gate.current.issue(JSON.stringify([publicIpProvider, fingerprint]), generation);
+      refreshScope.current = scope;
+      gate.current.issue(scope, generation);
       setRefresh(generation);
     },
   };

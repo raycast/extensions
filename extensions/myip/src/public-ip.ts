@@ -3,10 +3,6 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import nodeFetch from "node-fetch";
-import { HttpsProxyAgent } from "https-proxy-agent";
-import { SocksProxyAgent } from "socks-proxy-agent";
-import { getProxyForUrl } from "proxy-from-env";
-import { Agent as HttpsAgent } from "node:https";
 
 export type AddressFamily = "ipv4" | "ipv6";
 export type Provider = "ipify" | "ipip" | "custom";
@@ -56,7 +52,8 @@ export function createRefreshGate() {
   };
 }
 
-export const SUCCESS_TTL_MS = 15 * 60 * 1000;
+export const SUCCESS_TTL_MS = 5 * 60 * 1000;
+export const IP_DETAILS_TTL_MS = 15 * 60 * 1000;
 export const FAILURE_TTL_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 5_000;
 
@@ -78,51 +75,15 @@ function readMacProxy(): string {
   try {
     value = execFileSync("/usr/sbin/scutil", ["--proxy"], { encoding: "utf8", timeout: 1000, maxBuffer: 16 * 1024 });
   } catch {
-    /* Raycast's standard proxy support remains available. */
+    /* An unavailable proxy snapshot must not block address lookup. */
   }
   macProxySnapshot = { at: Date.now(), value };
   return value;
 }
 
-/** Respect configured HTTPS proxy and explicit domain exceptions in macOS. */
-export function macProxyForUrl(url: string, config: string): string | undefined {
-  const setting = (key: string) => config.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, "m"))?.[1].trim();
-  if (setting("HTTPSEnable") !== "1") return undefined;
-  const host = setting("HTTPSProxy");
-  const port = Number(setting("HTTPSPort"));
-  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) return undefined;
-  const hostname = new URL(url).hostname.toLowerCase();
-  const exceptions = config.match(/ExceptionsList\s*:\s*<array>\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-  for (const line of exceptions.split("\n")) {
-    const pattern = line
-      .match(/^\s*\d+\s*:\s*(.+)$/)?.[1]
-      .trim()
-      .toLowerCase();
-    if (!pattern) continue;
-    if (pattern === "*" || hostname === pattern || (pattern.startsWith("*.") && hostname.endsWith(pattern.slice(1))))
-      return "";
-  }
-  return `http://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}`;
-}
-
-function agentForProxy(proxy: string | undefined) {
-  if (proxy === undefined) return undefined;
-  if (proxy === "") return new HttpsAgent();
-  const protocol = new URL(proxy).protocol;
-  if (protocol === "http:" || protocol === "https:") return new HttpsProxyAgent(proxy);
-  if (["socks:", "socks4:", "socks4a:", "socks5:", "socks5h:"].includes(protocol)) return new SocksProxyAgent(proxy);
-  throw new Error("Unsupported proxy protocol");
-}
-
+/** Let Raycast's supported networking library honor its own proxy preference. */
 function defaultFetch(url: string, options: RequestOptions) {
-  // Prefer explicit environment configuration, including NO_PROXY. If the app
-  // was opened from Finder, shell proxy variables may not be inherited.
-  const hasEnvironmentProxy = PROXY_ENV_KEYS.some(
-    (key) => !key.toLowerCase().includes("no_proxy") && Boolean(process.env[key]),
-  );
-  const proxy = hasEnvironmentProxy ? getProxyForUrl(url) : macProxyForUrl(url, readMacProxy());
-  // With no explicit route, node-fetch is supported by Raycast's system proxy integration.
-  return nodeFetch(url, { ...options, agent: agentForProxy(proxy), size: 16 * 1024 });
+  return nodeFetch(url, { ...options, size: 16 * 1024 });
 }
 
 export function networkFingerprint(): string {
@@ -165,7 +126,7 @@ type RequestOptions = { signal: AbortSignal; redirect: "error"; headers: Record<
 type Fetcher = (
   url: string,
   options: RequestOptions,
-) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+) => Promise<{ ok: boolean; status: number; headers?: { get(name: string): string | null }; text(): Promise<string> }>;
 /** One selected provider, no cross-provider fallback and no redirects. */
 export async function fetchPublicAddress(
   family: AddressFamily,
@@ -184,13 +145,107 @@ export async function fetchPublicAddress(
   return parseAddress(await response.text(), family, provider);
 }
 
+const IP_DETAIL_FIELDS = {
+  Network: {
+    ip: "IP Address",
+    version: "IP Version",
+    network: "Network",
+    asn: "ASN",
+    org: "Organization",
+    hostname: "Hostname",
+  },
+  Location: {
+    country_name: "Country",
+    country_code: "Country Code",
+    region: "Region",
+    city: "City",
+    timezone: "Time Zone",
+    utc_offset: "UTC Offset",
+  },
+  Additional: {
+    postal: "Postal Code",
+    latitude: "Latitude",
+    longitude: "Longitude",
+  },
+};
+
+export function ipDetailSections(details: Record<string, unknown>) {
+  return Object.entries(IP_DETAIL_FIELDS)
+    .map(([title, fields]) => ({
+      title,
+      items: Object.entries(fields).flatMap(([key, label]) => {
+        const value = details[key];
+        return (typeof value === "string" && value.trim() !== "") ||
+          typeof value === "number" ||
+          typeof value === "boolean"
+          ? [{ key, label, value: String(value) }]
+          : [];
+      }),
+    }))
+    .filter((section) => section.items.length);
+}
+
+function normalizeIp(ip: unknown): string | undefined {
+  if (typeof ip !== "string") return undefined;
+  const family = isIP(ip);
+  if (family === 4) return ip;
+  if (family !== 6) return undefined;
+  try {
+    return new URL(`https://[${ip}]/`).hostname.slice(1, -1);
+  } catch {
+    return undefined;
+  }
+}
+
+function validateDetails(data: unknown, target: string): Record<string, unknown> {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new Error("ipapi.co returned an invalid response. Try again later.");
+  }
+  const details = data as Record<string, unknown>;
+  if (details.error) {
+    if (details.reason === "Reserved IP Address")
+      throw new Error("IP details are unavailable for reserved IP addresses.");
+    if (details.reason === "Invalid IP Address") throw new Error("Invalid IP address.");
+    throw new Error("IP details from ipapi.co are unavailable. Try again later.");
+  }
+  if (normalizeIp(details.ip) !== target) throw new Error("ipapi.co response does not match the selected IP address.");
+  return details;
+}
+
+class IpDetailsRateLimitError extends Error {
+  readonly retryAt: number;
+
+  constructor(retryAt: number, now: number) {
+    const minutes = Math.max(1, Math.ceil((retryAt - now) / 60_000));
+    super(`ipapi.co rate limit reached. Retry in about ${minutes} minute${minutes === 1 ? "" : "s"}.`);
+    this.retryAt = retryAt;
+  }
+}
+
+function retryAtFor(header: string | null | undefined, now: number) {
+  const value = header?.trim();
+  if (value && /^\d+$/.test(value)) {
+    const at = now + Number(value) * 1000;
+    if (Number.isFinite(at)) return Math.max(now + 1000, at);
+  }
+  if (value) {
+    const at = Date.parse(value);
+    if (Number.isFinite(at) && at > now) return at;
+  }
+  return now + FAILURE_TTL_MS;
+}
+
 /** IP details are fetched only after the user explicitly opens IP Lookup. */
-export async function fetchIpDetails(ip: string, fetcher: Fetcher = defaultFetch): Promise<Record<string, unknown>> {
-  if (!isIP(ip)) throw new Error("Invalid IP address.");
-  const rateLimitMessage = "ipapi.co rate limit reached. Wait a while before retrying.";
+export async function fetchIpDetails(
+  ip: string,
+  fetcher: Fetcher = defaultFetch,
+  now = Date.now,
+): Promise<Record<string, unknown>> {
+  const target = normalizeIp(ip);
+  if (!target) throw new Error("Invalid IP address.");
   let response: Awaited<ReturnType<Fetcher>>;
   try {
-    response = await fetcher(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+    response = await fetcher(`https://ipapi.co/${encodeURIComponent(target)}/json/`, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       redirect: "error",
       headers: { "User-Agent": "raycast-myip/1.0" },
@@ -198,7 +253,11 @@ export async function fetchIpDetails(ip: string, fetcher: Fetcher = defaultFetch
   } catch {
     throw new Error("Could not connect to ipapi.co. Check your connection and try again.");
   }
-  if (response.status === 429) throw new Error(rateLimitMessage);
+  const limited = () => {
+    const time = now();
+    return new IpDetailsRateLimitError(retryAtFor(response.headers?.get("retry-after"), time), time);
+  };
+  if (response.status === 429) throw limited();
   if (!response.ok) throw new Error(`ipapi.co returned HTTP ${response.status}. Try again later.`);
   let data: unknown;
   try {
@@ -206,15 +265,107 @@ export async function fetchIpDetails(ip: string, fetcher: Fetcher = defaultFetch
   } catch {
     throw new Error("ipapi.co returned an invalid response. Try again later.");
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
-    throw new Error("ipapi.co returned an invalid response. Try again later.");
+  if (
+    data &&
+    typeof data === "object" &&
+    "error" in data &&
+    data.error &&
+    "reason" in data &&
+    data.reason === "RateLimited"
+  ) {
+    throw limited();
   }
-  const details = data as Record<string, unknown>;
-  if (details.error && details.reason === "RateLimited") throw new Error(rateLimitMessage);
-  if (details.error || typeof details.ip !== "string" || !isIP(details.ip)) {
-    throw new Error("IP details from ipapi.co are unavailable. Try again later.");
+  return validateDetails(data, target);
+}
+
+interface IpDetailsOptions {
+  storage: Storage;
+  force?: boolean;
+  now?: () => number;
+  query?: (ip: string) => Promise<Record<string, unknown>>;
+}
+
+interface CachedIpDetails {
+  target: string;
+  fetchedAt: number;
+  details: Record<string, unknown>;
+}
+
+const DETAILS_CACHE_KEY = "ip-details-v1/success";
+const DETAILS_RATE_LIMIT_KEY = "ip-details-v1/retry-at";
+
+/** Small local cache, only for explicit lookups; preserve no extra provider fields and respect Retry-After. */
+export async function readIpDetails(ip: string, options: IpDetailsOptions): Promise<Record<string, unknown>> {
+  const target = normalizeIp(ip);
+  if (!target) throw new Error("Invalid IP address.");
+  const { storage, force = false, now = Date.now, query } = options;
+  let entries: CachedIpDetails[] = [];
+  try {
+    const raw: unknown = JSON.parse((await storage.get(DETAILS_CACHE_KEY)) ?? "[]");
+    if (Array.isArray(raw)) {
+      entries = raw.filter((entry): entry is CachedIpDetails =>
+        Boolean(
+          entry &&
+          typeof entry.target === "string" &&
+          typeof entry.fetchedAt === "number" &&
+          entry.fetchedAt <= now() &&
+          now() - entry.fetchedAt < IP_DETAILS_TTL_MS &&
+          normalizeIp(entry.details?.ip) === entry.target,
+        ),
+      );
+    }
+  } catch {
+    // A corrupt or inaccessible cache does not block an explicit lookup.
   }
-  return details;
+  const cached = entries.find((entry) => entry.target === target);
+  if (!force && cached) return cached.details;
+
+  let retryAt = 0;
+  try {
+    retryAt = Number(await storage.get(DETAILS_RATE_LIMIT_KEY));
+  } catch {
+    // The rate limit response is still handled if storage is unavailable.
+  }
+  if (Number.isFinite(retryAt) && retryAt > now()) throw new IpDetailsRateLimitError(retryAt, now());
+
+  try {
+    const details = validateDetails(await (query ? query(target) : fetchIpDetails(target, undefined, now)), target);
+    const selected = Object.fromEntries(
+      Object.values(IP_DETAIL_FIELDS).flatMap((fields) =>
+        Object.keys(fields).flatMap((key) => {
+          const value = details[key];
+          return (typeof value === "string" && value.trim() !== "") ||
+            (typeof value === "number" && Number.isFinite(value)) ||
+            typeof value === "boolean"
+            ? [[key, value]]
+            : [];
+        }),
+      ),
+    );
+    try {
+      await storage.set(
+        DETAILS_CACHE_KEY,
+        JSON.stringify(
+          [
+            { target, fetchedAt: now(), details: selected },
+            ...entries.filter((entry) => entry.target !== target),
+          ].slice(0, 8),
+        ),
+      );
+    } catch {
+      // A storage failure does not hide a successful result.
+    }
+    return selected;
+  } catch (error) {
+    if (error instanceof IpDetailsRateLimitError) {
+      try {
+        await storage.set(DETAILS_RATE_LIMIT_KEY, String(error.retryAt));
+      } catch {
+        // Retain the real rate-limit error even if storage is unavailable.
+      }
+    }
+    throw error;
+  }
 }
 
 export interface Storage {
@@ -273,6 +424,27 @@ export function publicLookupFailed(
 export const PUBLIC_IP_FAILURE_MESSAGE =
   "Couldn't get your public IP. Try another IP service in the extension settings.";
 
+/** Feedback is shown for user-initiated refreshes only, never for background runs. */
+export function publicRefreshFeedback(
+  selected: string,
+  ipv4: { address?: string; status: string },
+  ipv6: { address?: string; status: string },
+): { success: boolean; message: string } {
+  const family = selected === "Public IPv4" ? ipv4 : selected === "Public IPv6" ? ipv6 : undefined;
+  if (family?.address || (!family && (ipv4.address || ipv6.address))) {
+    return { success: true, message: "Public IP refreshed" };
+  }
+  if (family && (family.status.startsWith("Not supported") || family.status.includes("not configured"))) {
+    return { success: false, message: `${selected}: ${family.status}` };
+  }
+  return {
+    success: false,
+    message: family
+      ? `Couldn't refresh ${selected}. Try another IP service in the extension settings.`
+      : PUBLIC_IP_FAILURE_MESSAGE,
+  };
+}
+
 interface ReadOptions {
   provider: Provider;
   fingerprint: string;
@@ -288,7 +460,7 @@ interface ReadOptions {
 export async function readPublicAddress(family: AddressFamily, options: ReadOptions): Promise<AddressResult> {
   const { provider, fingerprint: network, custom, storage, force = false, now = Date.now, query } = options;
   const fingerprint = queryFingerprint(network, provider, custom);
-  const key = `public-ip-v4/${provider}/${family}`;
+  const key = `public-ip-v5/${provider}/${family}`;
   const scope = { provider, fingerprint };
   if (!endpointFor(family, provider, custom)) return { ...scope, fetchedAt: now(), status: "unsupported" };
   if (!force) {
