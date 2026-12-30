@@ -74,6 +74,7 @@ export default function Command() {
               />
               <Action.CopyToClipboard
                 title="Copy URL"
+                icon={Icon.Clipboard}
                 content={suggestion.url}
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
@@ -90,7 +91,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
-              <Action.CopyToClipboard title="Copy Error" content={error.message} />
+              <Action.CopyToClipboard title="Copy Error" icon={Icon.Clipboard} content={error.message} />
             </ActionPanel>
           }
         />
