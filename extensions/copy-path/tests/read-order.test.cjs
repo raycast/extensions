@@ -294,6 +294,31 @@ test("Radian skips a stale title or format rewrite without reporting success", a
   }
 });
 
+test("Radian passes changing values as arguments to fixed scripts", async () => {
+  const calls = [];
+  const { getRadianPageUrl, rewriteRadianCopy } = load("src/utils/applescript-utils.ts", {
+    "@raycast/api": {},
+    "@raycast/utils": {
+      runAppleScript: async (source, args, options) => {
+        calls.push({ source, args: Array.from(args), options });
+        return args.length === 1 ? "" : "true";
+      },
+    },
+  });
+  const content = 'A "quoted" title 🗂️\n' + TAB + "?q=one&lang=en#page";
+  await getRadianPageUrl(RADIAN.bundleId);
+  await getRadianPageUrl("test.browser");
+  await rewriteRadianCopy({ url: TAB, changeCount: 42 }, content);
+  await rewriteRadianCopy({ url: TAB, changeCount: 43 }, "example.com");
+  assert.deepEqual(
+    calls.map((call) => call.args),
+    [[RADIAN.bundleId], ["test.browser"], ["42", content], ["43", "example.com"]],
+  );
+  assert.equal(calls[0].source, calls[1].source);
+  assert.equal(calls[2].source, calls[3].source);
+  for (const call of calls) assert.equal(call.options.language, "JavaScript");
+});
+
 test("Radian script errors abort the copy", async () => {
   const { getRadianPageUrl } = load("src/utils/applescript-utils.ts", {
     "@raycast/api": {},
@@ -348,7 +373,8 @@ function runRadianMenu({ front = true, modal = false, enabled = true, writes = t
     events.push(action + " " + node.AXTitle);
     return 0;
   };
-  const result = vm.runInNewContext(scriptRadianPageUrl(RADIAN.bundleId), {
+  const result = vm.runInNewContext(scriptRadianPageUrl + "\nrun(argv);", {
+    argv: [RADIAN.bundleId],
     $, Ref: () => [], ObjC: { import() {}, bindFunction() {}, unwrap: (v) => v },
   });
   return { result, events };
@@ -377,7 +403,7 @@ test("Radian restores every item and format after invalid native copies", { skip
   const { spawnSync } = require("node:child_process");
   const { scriptRadianPageUrl } = load("src/utils/applescript-utils.ts", { "@raycast/api": {}, "@raycast/utils": {} });
   // Exercise AppKit on a private pasteboard without invoking the browser.
-  const script = scriptRadianPageUrl(RADIAN.bundleId).replace(/copyURL\(\);\s*$/, "") + `
+  const script = scriptRadianPageUrl.split("function run(argv)")[0] + `
     function check() {
       const board = $.NSPasteboard.pasteboardWithUniqueName;
       const type = $.NSPasteboardTypeString;
@@ -423,6 +449,7 @@ test("Radian restores every item and format after invalid native copies", { skip
     }
     check();
   `;
+  assert.ok(!script.includes("generalPasteboard"));
   const r = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), "ok");
@@ -433,31 +460,34 @@ test("native Radian rewrites respect a second copy of the same URL", { skip: pro
   const { rewriteRadianCopy } = load("src/utils/applescript-utils.ts", {
     "@raycast/api": {},
     "@raycast/utils": {
-      runAppleScript: async (source) => {
-        const script = source.split("rewrite($.NSPasteboard.generalPasteboard)")[0] + `
-          function check() {
-            const board = $.NSPasteboard.pasteboardWithUniqueName;
+      runAppleScript: async (source, args) => {
+        const script = source
+          .replace("$.NSPasteboard.generalPasteboard", "testBoard")
+          .replace("function run(argv)", "function rewrite(argv)") + `
+          const testBoard = $.NSPasteboard.pasteboardWithUniqueName;
+          function run(argv) {
+            const board = testBoard;
             const type = $.NSPasteboardTypeString;
             try {
               for (let i = 0; i < 2; i++) {
                 board.clearContents;
                 board.setStringForType($("${TAB}"), type);
               }
-              const written = rewrite(board);
-              const expected = written ? "example.com" : "${TAB}";
+              const written = rewrite(argv);
+              const expected = written ? argv[1] : "${TAB}";
               if (ObjC.unwrap(board.stringForType(type)) !== expected) throw Error("wrong clipboard");
               return written;
             } finally {
               board.releaseGlobally;
             }
           }
-          check();
         `;
         assert.ok(!script.includes("generalPasteboard"));
-        return execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
+        return execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-", ...args], { input: script, encoding: "utf8" });
       },
     },
   });
   await assert.rejects(rewriteRadianCopy({ url: TAB, changeCount: 1 }, "example.com"), /clipboard changed/);
   await rewriteRadianCopy({ url: TAB, changeCount: 2 }, "example.com");
+  await rewriteRadianCopy({ url: TAB, changeCount: 2 }, '- "Quotes" & \\ paths 🗂️\n' + TAB + "?q=one&lang=en#page");
 });
