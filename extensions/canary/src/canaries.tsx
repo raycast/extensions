@@ -19,6 +19,7 @@ import { getAccessToken, OAuthService, showFailureToast, useCachedPromise, withA
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { useEffect, useMemo } from "react";
+import { postToSlack, toReviewMessage, toSlackChannel } from "./slack";
 
 const github = OAuthService.github({
   scope: "repo read:org",
@@ -242,6 +243,7 @@ function Command() {
     checkCanaryCommit = true,
     versionPath = "",
     jiraUrl = "",
+    slackChannel = "",
   } = getPreferenceValues<Preferences.Canaries>();
   const jiraBase = useMemo(() => toJiraBase(jiraUrl), [jiraUrl]);
   const {
@@ -380,9 +382,15 @@ function Command() {
                   content={pr.url}
                   shortcut={Keyboard.Shortcut.Common.Copy}
                 />
-                {/* Last, so it's never the second action: ⌘↵ runs that one. */}
-                {mergeStep && (
-                  <ActionPanel.Section>
+                {/* Last, so they're never the second action: ⌘↵ runs that one. */}
+                <ActionPanel.Section>
+                  <Action
+                    title="Request Review"
+                    icon={Icon.SpeechBubble}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                    onAction={() => requestReview(pr, slackChannel)}
+                  />
+                  {mergeStep && (
                     <Action
                       title={MERGE_STEPS[mergeStep].title}
                       icon={MERGE_STEPS[mergeStep].icon}
@@ -391,8 +399,8 @@ function Command() {
                       shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                       onAction={() => onMergeStep(pr, mergeStep)}
                     />
-                  </ActionPanel.Section>
-                )}
+                  )}
+                </ActionPanel.Section>
               </ActionPanel>
             }
           />
@@ -511,6 +519,34 @@ async function runMergeStep(repo: string, pr: PullRequest, shown: MergeStep): Pr
   toast.title = done;
   toast.message = `#${pr.number}`;
   return step;
+}
+
+// Pull requests being posted right now, so pressing the shortcut twice doesn't post twice.
+const postingReviews = new Set<number>();
+
+async function requestReview(pr: PullRequest, slackChannel: string) {
+  if (postingReviews.has(pr.number)) return;
+  const channel = toSlackChannel(slackChannel);
+  if (!channel) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Set the Slack Review Channel preference first",
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+    return;
+  }
+  postingReviews.add(pr.number);
+  try {
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Requesting review…" });
+    await postToSlack(channel, toReviewMessage(pr));
+    toast.style = Toast.Style.Success;
+    toast.title = "Review requested";
+    toast.message = `#${pr.number}`;
+  } catch (e) {
+    await showFailureToast(e, { title: "Couldn't request a review" });
+  } finally {
+    postingReviews.delete(pr.number);
+  }
 }
 
 function mergeAccessories(merge?: MergeInfo): List.Item.Accessory[] {

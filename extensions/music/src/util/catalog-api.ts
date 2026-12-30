@@ -1,8 +1,8 @@
-import { Cache, LocalStorage } from "@raycast/api";
+import { Cache, environment, LocalStorage } from "@raycast/api";
 import * as E from "fp-ts/Either";
 import * as TE from "fp-ts/TaskEither";
 
-import { appleMusicFetch, registerAccountCacheClearer } from "./apple-music-auth";
+import { appleMusicFetch, getAppleMusicSession, registerAccountCacheClearer } from "./apple-music-auth";
 import { CatalogAlbum, CatalogPlaylist, CatalogSong } from "./models";
 
 // Shared Apple Music catalog client: storefront resolution, 429 backoff
@@ -18,6 +18,7 @@ const RETRY_CEILING_MS = 60_000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // Recommendations rotate on Apple's side far faster than the catalog does.
 const RECOMMENDATIONS_TTL_MS = 60 * 60 * 1000;
+const RECENTLY_PLAYED_TTL_MS = 60_000;
 // Documented fetch limit for ids= on catalog resources is 100 for albums
 // (songs allow more); one conservative chunk size keeps both under it.
 const MEMBERSHIP_BATCH_SIZE = 100;
@@ -25,15 +26,8 @@ const MEMBERSHIP_BATCH_SIZE = 100;
 const cache = new Cache({ namespace: "catalog-api" });
 const STOREFRONT_KEY = "catalog-storefront";
 
-// The storefront and every cached /v1/me response are account-scoped: a new
-// sign-in must not inherit the previous account's regional catalog or
-// personalized feeds. Dropping the whole response cache also costs the
-// catalog day-cache, which is an acceptable price for an event this rare.
-//
-// The generation counter closes the race the clearer alone leaves open: a
-// lookup already in flight when the account changes would otherwise persist
-// the old account's response after the caches were wiped. Anything started
-// under an older generation may still return its result, but must not store it.
+// Prevent in-flight writes after a local sign-in or sign-out. Other commands
+// and widgets share the cache but have their own generation counters.
 let accountGeneration = 0;
 
 registerAccountCacheClearer(() => {
@@ -54,19 +48,29 @@ function parseRetryDelay(retryAfter: string | null, attempt: number): number {
   return Math.min(RETRY_CEILING_MS, Math.max(RETRY_FLOOR_MS, 1000 * 2 ** attempt));
 }
 
-async function fetchWithRetry(path: string, init?: RequestInit): Promise<Response> {
+async function fetchWithRetry(path: string, init?: RequestInit, request = appleMusicFetch): Promise<Response> {
   let attempt = 0;
   for (;;) {
-    const res = await appleMusicFetch(path, init);
+    const res = await request(path, init);
     if (res.status !== 429 || attempt >= MAX_RETRIES) return res;
     await sleep(parseRetryDelay(res.headers.get("Retry-After"), attempt));
     attempt++;
   }
 }
 
-/** TTL-cached GET returning parsed JSON. Cache key is the request path. */
+export class AppleMusicAuthorizationError extends Error {
+  constructor() {
+    super("Sign in to Apple Music");
+  }
+}
+
 async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
-  const hit = cache.get(path);
+  const personalized = path.startsWith("/v1/me/");
+  const session = personalized ? await getAppleMusicSession() : undefined;
+  if (personalized && !session) throw new AppleMusicAuthorizationError();
+
+  const key = session ? `${session.fingerprint}:${path}` : path;
+  const hit = cache.get(key);
   if (hit) {
     try {
       const { at, data } = JSON.parse(hit) as { at: number; data: T };
@@ -76,10 +80,20 @@ async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
     }
   }
   const generation = accountGeneration;
-  const res = await fetchWithRetry(path);
+  const request = session?.fetch ?? appleMusicFetch;
+  // A single Retry-After can exceed Raycast's 30-second widget lifetime.
+  const res =
+    environment.entryPointType === "widget"
+      ? await request(path, { signal: AbortSignal.timeout(12_000) })
+      : await fetchWithRetry(path, undefined, request);
+  if (res.status === 401 || res.status === 403) {
+    cache.remove(key);
+    throw new AppleMusicAuthorizationError();
+  }
   if (!res.ok) throw new Error(`Apple Music API ${res.status} for ${path.split("?")[0]}`);
   const data = (await res.json()) as T;
-  if (generation === accountGeneration) cache.set(path, JSON.stringify({ at: Date.now(), data }));
+  if (session && !(await session.isCurrent())) throw new AppleMusicAuthorizationError();
+  if (generation === accountGeneration) cache.set(key, JSON.stringify({ at: Date.now(), data }));
   return data;
 }
 
@@ -164,6 +178,8 @@ interface PlaylistData {
   attributes?: {
     name?: string;
     curatorName?: string;
+    playlistType?: string;
+    lastModifiedDate?: string;
     url?: string;
     artwork?: { url?: string };
   };
@@ -173,6 +189,8 @@ const parsePlaylist = (p: PlaylistData, fromLibrary = false): CatalogPlaylist =>
   id: p.id,
   title: p.attributes?.name ?? "",
   curator: p.attributes?.curatorName ?? (fromLibrary ? "Your Library" : ""),
+  playlistType: p.attributes?.playlistType,
+  lastModifiedDate: p.attributes?.lastModifiedDate,
   artwork: p.attributes?.artwork?.url ?? null,
   url: p.attributes?.url ?? null,
   fromLibrary,
@@ -346,9 +364,12 @@ interface RecommendationsResponse {
  * music videos) are dropped, and rooms left empty by that are omitted. The
  * user's own playlists can appear as `library-playlists` (e.g. in Recently
  * Played) and are kept, flagged so the UI skips Add to Library for them. */
-export const getRecommendations = (): TE.TaskEither<Error, RecommendationRoom[]> =>
+export const getRecommendations = (refresh = false): TE.TaskEither<Error, RecommendationRoom[]> =>
   TE.tryCatch(async () => {
-    const json = await cachedGet<RecommendationsResponse>("/v1/me/recommendations", RECOMMENDATIONS_TTL_MS);
+    const json = await cachedGet<RecommendationsResponse>(
+      "/v1/me/recommendations",
+      refresh ? 0 : RECOMMENDATIONS_TTL_MS,
+    );
     const rooms: RecommendationRoom[] = [];
     for (const rec of json.data ?? []) {
       const room: RecommendationRoom = {
@@ -367,4 +388,45 @@ export const getRecommendations = (): TE.TaskEither<Error, RecommendationRoom[]>
       if (room.albums.length + room.playlists.length + room.songs.length > 0) rooms.push(room);
     }
     return rooms;
+  }, E.toError);
+
+const RECENT_PATHS = {
+  albums: "/v1/me/recent/played?types=albums,library-albums,playlists,library-playlists&limit=10",
+  songs: "/v1/me/recent/played/tracks?types=songs,library-songs&limit=12",
+};
+
+type RecentResource =
+  | ({ type: "albums" | "library-albums" } & AlbumData)
+  | ({ type: "songs" | "library-songs" } & SongData)
+  | ({ type: "playlists" | "library-playlists" } & PlaylistData);
+
+export type RecentItem = CatalogAlbum | CatalogPlaylist | CatalogSong;
+
+export const getRecentlyPlayed = (
+  content: keyof typeof RECENT_PATHS,
+  refresh = false,
+): TE.TaskEither<Error, RecentItem[]> =>
+  TE.tryCatch(async () => {
+    const json = await cachedGet<{ data?: RecentResource[] }>(
+      RECENT_PATHS[content],
+      refresh ? 0 : RECENTLY_PLAYED_TTL_MS,
+    );
+    const items: RecentItem[] = [];
+    for (const item of json.data ?? []) {
+      switch (item.type) {
+        case "albums":
+        case "library-albums":
+          items.push(parseAlbum(item));
+          break;
+        case "songs":
+        case "library-songs":
+          items.push(parseSong(item));
+          break;
+        case "playlists":
+        case "library-playlists":
+          items.push(parsePlaylist(item, item.type === "library-playlists"));
+          break;
+      }
+    }
+    return items;
   }, E.toError);

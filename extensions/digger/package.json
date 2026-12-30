@@ -144,6 +144,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "@humanfs/node": "^0.16.8"
+    "@humanfs/node": "^0.16.8",
+    "parse5": "8.1.1"
   }
 }

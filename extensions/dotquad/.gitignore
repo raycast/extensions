@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+raycast-env.d.ts
+.raycast-swift-build
+*.log
+.DS_Store

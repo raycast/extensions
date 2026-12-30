@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   aliasNames,
+  airlinePageUrl,
+  alliancePageUrl,
   airlinesUrl,
+  businessModelLabel,
+  formerCodes,
+  iataCode,
+  markColors,
   countryName,
   earlierMarks,
   flagCarrierCountries,
@@ -28,7 +34,8 @@ import {
 const [major, minor] = DATA_LINE.split(".").map(Number);
 const release = (patch: number) => `${DATA_LINE}.${patch}`;
 const nextLine = `${major}.${minor + 1}.0`;
-const earlierLine = `${major}.${Math.max(minor - 1, 0)}.9`;
+// The line before 1.0 is of the previous major
+const earlierLine = minor > 0 ? `${major}.${minor - 1}.9` : `${major - 1}.9.9`;
 
 const airline = { name: "Vietnam Airlines", slug: "vietnam-airlines", assets: { logo: { color: true, mono: true } } };
 
@@ -341,6 +348,21 @@ describe("searchKeywords", () => {
     assert.ok(!searchKeywords(airline as never).includes("cargo"));
   });
 
+  it("finds an airline by its country, its hubs and as a flag carrier", () => {
+    const sas = {
+      ...airline,
+      country: "SE",
+      flag_carrier: true,
+      flag_carrier_countries: ["DK", "NO", "SE"],
+      hubs: ["CPH", "ARN"],
+    };
+    const keywords = searchKeywords(sas as never);
+    for (const word of ["Sweden", "Denmark", "Norway", "flag carrier", "CPH", "ARN"]) assert.ok(keywords.includes(word));
+    // The code would mix with the airlines' own
+    assert.ok(!keywords.includes("SE"));
+    assert.ok(!searchKeywords({ ...airline, country: "SE" } as never).includes("flag carrier"));
+  });
+
   it("finds an airline by its aliases", () => {
     const swiss = {
       ...airline,
@@ -351,6 +373,66 @@ describe("searchKeywords", () => {
     assert.ok(searchKeywords(swiss as never).includes("SWISS"));
     assert.deepEqual(aliasNames(swiss as never), ["SWISS"]);
     assert.deepEqual(aliasNames(airline as never), []);
+  });
+});
+
+describe("former codes, IATA duplicates and business models", () => {
+  const hawaiian = {
+    ...airline,
+    name: "Hawaiian Airlines",
+    iata: "AS",
+    former: [
+      { icao: "HAL", callsign: "HAWAIIAN", until: 2025 },
+      { iata: "HA", until: 2026 },
+    ],
+  };
+
+  it("lists the codes an airline flew under before, oldest first", () => {
+    assert.deepEqual(formerCodes(hawaiian as never), ["ICAO HAL, Callsign HAWAIIAN (until 2025)", "IATA HA (until 2026)"]);
+    assert.deepEqual(formerCodes({ ...airline, former: [{ name: "Old Name", until: 2000 }] } as never), []);
+  });
+
+  it("finds an airline by its former codes and its business model", () => {
+    const keywords = searchKeywords({ ...hawaiian, business_model: "full-service" } as never);
+    assert.ok(keywords.includes("HA"));
+    assert.ok(keywords.includes("HAWAIIAN"));
+    assert.ok(keywords.includes("full-service"));
+  });
+
+  it("stars a controlled duplicate IATA code", () => {
+    assert.equal(iataCode({ iata: "SL", iata_duplicate: true }), "SL*");
+    assert.equal(iataCode({ iata: "SL" }), "SL");
+  });
+
+  it("has none for an airline without an IATA code", () => {
+    assert.equal(iataCode({}), undefined);
+  });
+
+  it("labels business models as the website does", () => {
+    assert.equal(businessModelLabel("ultra-low-cost"), "Ultra-low-cost");
+    assert.equal(businessModelLabel("something-new"), "Something-new");
+  });
+});
+
+describe("markColors", () => {
+  it("takes the logo's colors, else the icon's", () => {
+    const logo = { color: true, mono: true, dark: false, colors: ["#002677", "#94aacb"] };
+    const icon = { color: true, mono: true, dark: false, colors: ["#e31837"] };
+    assert.deepEqual(markColors({ ...airline, assets: { logo, icon } } as never), { title: "Logo Colors", colors: logo.colors });
+    assert.deepEqual(markColors({ ...airline, assets: { icon } } as never), { title: "Icon Colors", colors: icon.colors });
+    assert.deepEqual(markColors({ ...airline, assets: {} } as never).colors, []);
+  });
+
+  it("leaves out a mark drawn with gradients", () => {
+    const colors = Array.from({ length: 20 }, (_, i) => `#0000${String(i).padStart(2, "0")}`);
+    assert.deepEqual(markColors({ ...airline, assets: { logo: { colors } } } as never).colors, []);
+  });
+});
+
+describe("website pages", () => {
+  it("links an airline's and an alliance's page by slug", () => {
+    assert.equal(airlinePageUrl(airline), "https://soaringsymbols.org/airlines/vietnam-airlines");
+    assert.equal(alliancePageUrl({ slug: "skyteam" }), "https://soaringsymbols.org/alliances/skyteam");
   });
 });
 
