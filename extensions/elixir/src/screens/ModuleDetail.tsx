@@ -7,7 +7,7 @@ import { TYPE_LABEL } from "../utils";
 
 export function ModuleDetail({ module }: { module: ModuleDoc }) {
   const [types, setTypes] = useState(Object.values(GenericType));
-  const [typeItems, setTypeItems] = useState<JSX.Element[]>([]);
+  const [typeItems, setTypeItems] = useState<React.JSX.Element[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {

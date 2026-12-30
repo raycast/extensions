@@ -5,12 +5,13 @@ import { htmlToMarkdown } from "./html-markdown.js";
 import { LinkLoadError } from "./link-context.js";
 import { imageExtension } from "./link-images.js";
 import { resolveMarkdownLinks } from "./markdown-text.js";
-import { safeFetch } from "./safe-fetch.js";
+import { type AsVisitor, safeFetch } from "./safe-fetch.js";
 import { webpageFilename } from "./monolith.js";
 import { AbortError } from "./run.js";
 import { loadArchivedArticle } from "./sources/archive.js";
 import { PageArticle, loadPageArticle, markdownFileTitle } from "./sources/page.js";
 import { uniqueFilePath } from "./unique-path.js";
+import type { Visitor } from "./visitor.js";
 import { safeDeviceName } from "./platform-paths.js";
 
 // The Markdown save mode for webpages: the article Reader View would show
@@ -104,10 +105,7 @@ export type PageMarkdown = {
   archive?: { viewUrl: string; savedOn: string };
 };
 
-/** What a toast adds for a page that came from the Internet Archive; empty for a live page. */
-export function archiveNote(archive: PageMarkdown["archive"]): string {
-  return archive ? `From the Internet Archive's copy saved ${archive.savedOn}.` : "";
-}
+export { archiveNote, imagesNote } from "./save-notes.js";
 
 /** The page's live error without its advice to try the archive, for when the archive was tried too. */
 function withoutArchiveAdvice(message: string): string {
@@ -121,9 +119,9 @@ function withoutArchiveAdvice(message: string): string {
  * of it. A login, a paywall or a legal block never falls back: page.ts offers
  * no archive for those, as that is the site's own decision.
  */
-async function loadArticle(url: string, signal?: AbortSignal): Promise<PageArticle> {
+async function loadArticle(url: string, signal?: AbortSignal, visitor?: AsVisitor): Promise<PageArticle> {
   try {
-    return await loadPageArticle(url, { signal });
+    return await loadPageArticle(url, { signal, visitor });
   } catch (error) {
     if (!(error instanceof LinkLoadError) || error.fix !== "archive") throw error;
     try {
@@ -141,10 +139,10 @@ async function loadArticle(url: string, signal?: AbortSignal): Promise<PageArtic
  * page has no readable text (a login, a JavaScript app): there's nothing to
  * convert, and the Complete mode keeps such a page as it is.
  */
-async function loadReadableArticle(url: string, signal?: AbortSignal): Promise<PageArticle> {
+async function loadReadableArticle(url: string, signal?: AbortSignal, visitor?: AsVisitor): Promise<PageArticle> {
   let page: PageArticle;
   try {
-    page = await loadArticle(url, signal);
+    page = await loadArticle(url, signal, visitor);
   } catch (error) {
     // Stop is a cancel, not a failure: the reader's own "request was stopped" would show as one.
     if (signal?.aborted) throw new AbortError();
@@ -158,11 +156,22 @@ async function loadReadableArticle(url: string, signal?: AbortSignal): Promise<P
   return page;
 }
 
-/** Fetch `url` and write its article as Markdown (see `loadReadableArticle`). Images stay links to the web. */
-export async function loadPageMarkdown(url: string, options: { signal?: AbortSignal } = {}): Promise<PageMarkdown> {
-  const page = await loadReadableArticle(url, options.signal);
+/**
+ * Fetch `url`, as `visitor` if there is one, and write its article as Markdown (see `loadReadableArticle`). Images stay
+ * links to the web.
+ */
+export async function loadPageMarkdown(
+  url: string,
+  options: { signal?: AbortSignal; visitor?: AsVisitor } = {},
+): Promise<PageMarkdown> {
+  const page = await loadReadableArticle(url, options.signal, options.visitor);
   return { markdown: pageMarkdown(page), title: page.ctx.title, url: page.ctx.url, archive: page.ctx.archive };
 }
+
+/** How safe-fetch's refusal of an answer that isn't a page begins. */
+const NOT_A_PAGE = "This link isn't a web page";
+/** What the Markdown mode adds to it. */
+export const SAVE_AS_FILE_HINT = "To save it as a file, choose File under Filetype in Download.";
 
 /** The folder, beside a note, that holds the images of the notes saved there: `assets/<note name>/`. */
 export const ASSETS_FOLDER = "assets";
@@ -190,8 +199,13 @@ export function assetLink(parts: string[]): string {
 export async function saveImages(
   urls: string[],
   dir: string,
-  /** `written` collects the files as they are saved, so a caller can take back exactly those. */
-  options: { signal?: AbortSignal; written?: string[] } = {},
+  /** `written` collects the files as they are saved, so a caller can take back exactly those; `onWritten` hears of each. */
+  options: {
+    signal?: AbortSignal;
+    visitor?: AsVisitor;
+    written?: string[];
+    onWritten?: (file: string) => void;
+  } = {},
 ): Promise<Map<string, string>> {
   const list = urls.slice(0, MAX_PAGE_IMAGES);
   const saved = new Map<string, string>();
@@ -203,6 +217,7 @@ export async function saveImages(
       try {
         const response = await safeFetch(list[index], {
           signal: options.signal,
+          visitor: options.visitor,
           accept: ["image/"],
           maxBytes: MAX_IMAGE_BYTES,
         });
@@ -215,6 +230,7 @@ export async function saveImages(
         // Exclusive: never over a file that is already there.
         fs.writeFileSync(path.join(dir, name), response.body, { flag: "wx" });
         options.written?.push(path.join(dir, name));
+        options.onWritten?.(path.resolve(dir, name));
         saved.set(list[index], name);
       } catch {
         /* this image stays a link to the web */
@@ -236,15 +252,6 @@ export type MarkdownSaveResult = {
   assets?: { dir: string; name: string; files: string[] };
 };
 
-/** What a toast adds about the saved images: `12 images saved`, `9 of 12 images saved`; empty when none were asked for. */
-export function imagesNote(images: MarkdownSaveResult["images"]): string {
-  if (!images || images.total === 0) return "";
-  const noun = `image${images.total === 1 ? "" : "s"}`;
-  return images.saved === images.total
-    ? `${images.total} ${noun} saved`
-    : `${images.saved} of ${images.total} ${noun} saved`;
-}
-
 /**
  * Fetch `url` and save its article as Markdown in `folder` (see
  * `loadPageMarkdown`). The file is named after the title, numbered when that
@@ -259,9 +266,25 @@ export function imagesNote(images: MarkdownSaveResult["images"]): string {
 export async function savePageAsMarkdown(
   url: string,
   folder: string,
-  options: { signal?: AbortSignal; localImages?: boolean } = {},
+  options: {
+    signal?: AbortSignal;
+    localImages?: boolean;
+    /** The person to read the page as, and its images that are on the page's own site. */
+    visitor?: Visitor;
+    /** Called with each file this save creates (the note, then each image), as it is created. */
+    onWritten?: (file: string) => void;
+  } = {},
 ): Promise<MarkdownSaveResult> {
-  const page = await loadReadableArticle(url, options.signal);
+  let page: Awaited<ReturnType<typeof loadReadableArticle>>;
+  try {
+    page = await loadReadableArticle(url, options.signal, options.visitor);
+  } catch (error) {
+    // A link that is a file, not a page (a PDF, an archive): the Download form saves those as they are.
+    if (error instanceof Error && error.message.startsWith(NOT_A_PAGE)) {
+      throw new Error(`${error.message} ${SAVE_AS_FILE_HINT}`);
+    }
+    throw error;
+  }
   const now = new Date();
   const urls: string[] = [];
   const markdown = pageMarkdown(page, now, (address) => {
@@ -277,6 +300,7 @@ export async function savePageAsMarkdown(
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
       fs.writeFileSync(filePath, markdown, { flag: "wx" });
+      options.onWritten?.(path.resolve(filePath));
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -298,7 +322,13 @@ export async function savePageAsMarkdown(
   try {
     const assets = reserveAssetsDir(folder, path.basename(filePath, ".md"));
     dir = assets.dir;
-    const saved = await saveImages(urls, dir, { signal: options.signal, written });
+    const visitor = await options.visitor?.partsOf(page.ctx.url, options.signal);
+    const saved = await saveImages(urls, dir, {
+      signal: options.signal,
+      visitor,
+      written,
+      onWritten: options.onWritten,
+    });
     if (saved.size > 0) {
       const local = (address: string) => {
         const file = saved.get(address);

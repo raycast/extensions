@@ -25,7 +25,7 @@ export default function AddDownload() {
       url: (value) =>
         value && validLink(value)
           ? undefined
-          : "Enter an HTTP, HTTPS or magnet link without embedded credentials.",
+          : "Enter a web URL without credentials or a magnet link with a valid info hash.",
     },
     onSubmit: async ({ url }) => {
       if (sending.current) return false;
