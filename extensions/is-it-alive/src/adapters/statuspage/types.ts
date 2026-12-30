@@ -8,6 +8,7 @@ export interface StatuspageSummary {
     name: string;
     status: string;
     group?: boolean;
+    group_id?: string | null;
   }>;
   incidents?: Array<{
     id: string;
@@ -16,7 +17,9 @@ export interface StatuspageSummary {
     impact: string;
     updated_at: string;
     incident_updates?: Array<{
+      status: string;
       body: string;
+      created_at: string;
       affected_components?: Array<{ code: string }>;
     }>;
     components?: Array<{ id: string }>;
@@ -32,7 +35,9 @@ export interface StatuspageIncident {
   created_at: string;
   resolved_at: string | null;
   incident_updates?: Array<{
+    status: string;
     body: string;
+    created_at: string;
     affected_components?: Array<{ code: string }>;
   }>;
   components?: Array<{ id: string }>;
@@ -63,6 +68,16 @@ export interface StatuspageUptimeShowcase {
     sixty: number;
     thirty: number;
   }>;
+}
+
+/** `/api/v3/status-timeline` (Cloudflare): 90 days of incidents per day. */
+export interface StatuspageStatusTimeline {
+  result: {
+    days: Array<{
+      date: string;
+      incidents: Array<{ id: string; impact: string; component_ids: string[] }>;
+    }>;
+  };
 }
 
 export interface StatuspageComponentUptime {

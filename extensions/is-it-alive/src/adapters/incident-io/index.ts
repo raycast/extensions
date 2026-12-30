@@ -20,6 +20,7 @@ import type {
   IncidentIoComponentImpact,
   IncidentIoComponentUptime,
   IncidentIoIncident,
+  IncidentIoPageResponse,
   ComponentImpactsResponse,
 } from "@/adapters/incident-io/types";
 
@@ -201,45 +202,34 @@ function componentImpactsUrl(proxy: string, days = 90): string {
   return `${proxy}/component_impacts?${params.toString()}`;
 }
 
-function parseComponentCatalog(html: string): Map<string, string> {
-  const catalog = new Map<string, string>();
-  const pattern =
-    /\\"id\\":\\"([A-Za-z0-9_-]+)\\",\\"name\\":\\"([^\\"]+)\\",\\"status_page_id\\"/g;
+/** Component id → name and group, in page order. */
+type ComponentCatalog = Map<string, { name: string; group?: string }>;
 
-  for (const match of html.matchAll(pattern)) {
-    catalog.set(match[1], match[2]);
+function buildCatalog(page: IncidentIoPageResponse): ComponentCatalog {
+  const catalog: ComponentCatalog = new Map();
+
+  for (const { component, group } of page.summary.structure.items) {
+    if (component) {
+      catalog.set(component.component_id, { name: component.name });
+    }
+    for (const member of group?.components ?? []) {
+      catalog.set(member.component_id, {
+        name: member.name,
+        group: group?.name,
+      });
+    }
   }
 
   return catalog;
 }
 
-function parsePageTitle(html: string, fallback: string): string {
-  const match = html.match(/<title>([^<]+)<\/title>/i);
-  if (!match) {
-    return fallback;
-  }
-
-  return match[1].replace(/\s*Status\s*$/i, "").trim() || fallback;
-}
-
 async function fetchPageMetadata(
-  siteUrl: string,
+  proxy: string,
   fallbackName: string,
-): Promise<{ catalog: Map<string, string>; pageName: string }> {
+): Promise<{ catalog: ComponentCatalog; pageName: string }> {
   try {
-    const response = await fetch(siteUrl, {
-      headers: { Accept: "text/html" },
-    });
-
-    if (!response.ok) {
-      return { catalog: new Map(), pageName: fallbackName };
-    }
-
-    const pageHtml = await response.text();
-    return {
-      catalog: parseComponentCatalog(pageHtml),
-      pageName: parsePageTitle(pageHtml, fallbackName),
-    };
+    const page = await fetchJson<IncidentIoPageResponse>(proxy);
+    return { catalog: buildCatalog(page), pageName: page.summary.name };
   } catch {
     return { catalog: new Map(), pageName: fallbackName };
   }
@@ -339,7 +329,7 @@ export const incidentIoAdapter: StatusAdapter = {
       input.includeHistory
         ? fetchJson<ComponentImpactsResponse>(componentImpactsUrl(proxy))
         : null,
-      input.includeHistory ? fetchPageMetadata(canonical, hostname) : null,
+      input.includeHistory ? fetchPageMetadata(proxy, hostname) : null,
     ]);
 
     const incidents = incidentsData.incidents ?? [];
@@ -371,9 +361,12 @@ export const incidentIoAdapter: StatusAdapter = {
       const status =
         liveStatuses.get(entry.component_id) ?? ("operational" as const);
 
+      const listed = catalog.get(entry.component_id);
+
       return {
         id: entry.component_id,
-        name: catalog.get(entry.component_id) ?? entry.component_id,
+        name: listed?.name ?? entry.component_id,
+        group: listed?.group,
         status: normalizeComponentStatus(status),
         uptimePercent: parseFloat(entry.uptime),
         historyDays: buildHistoryFromImpacts(
@@ -383,7 +376,10 @@ export const incidentIoAdapter: StatusAdapter = {
       };
     });
 
-    components.sort((a, b) => a.name.localeCompare(b.name));
+    const pageOrder = [...catalog.keys()];
+    components.sort(
+      (a, b) => pageOrder.indexOf(a.id) - pageOrder.indexOf(b.id),
+    );
 
     return {
       ...status,

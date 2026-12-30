@@ -14,7 +14,6 @@ import {
   cloudProviderFromSiteProvider,
   sanitizeMonitoredRegions,
 } from "@/lib/region-catalog";
-import { isCloudProvider } from "@/lib/regions";
 import { normalizeSiteUrl } from "@/lib/url";
 import type { SiteInput } from "@/hooks/use-sites";
 import { RegionFilterFields } from "@/components/region-filter-form";
@@ -152,7 +151,7 @@ export function SiteForm({ site, onSave }: SiteFormProps) {
         value={name}
         onChange={setName}
       />
-      {cloudProvider && isCloudProvider(activeProvider!) && (
+      {cloudProvider && (
         <RegionFilterFields
           provider={cloudProvider}
           monitoredRegions={site?.monitoredRegions}

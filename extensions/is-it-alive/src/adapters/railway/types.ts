@@ -1,4 +1,16 @@
-export type RailwayDayStatus = "operational" | "degraded" | "major" | "none";
+export type RailwayDayStatus =
+  | "operational"
+  | "degraded"
+  | "partial"
+  | "major"
+  | "maintenance"
+  | "none";
+
+export type RailwayImpact =
+  | "OPERATIONAL"
+  | "DEGRADED_PERFORMANCE"
+  | "PARTIAL_OUTAGE"
+  | "MAJOR_OUTAGE";
 
 export interface RailwayDay {
   date: string;
@@ -13,15 +25,29 @@ export interface RailwayComponent {
   months?: Array<{ days: RailwayDay[] }>;
 }
 
+export interface RailwayGroup {
+  id: string;
+  name: string;
+  components: RailwayComponent[];
+}
+
 export interface RailwayStatusResponse {
-  entries: Array<{ type: "component" | "group"; data: RailwayComponent }>;
+  entries: Array<
+    | { type: "component"; data: RailwayComponent }
+    | { type: "group"; data: RailwayGroup }
+  >;
   activeIncidents: Array<{
     id: string;
     title: string;
     status: string;
     createdAt: string;
-    updates?: Array<{ message: string }>;
-    components?: Array<{ id: string; name: string }>;
+    updates?: Array<{ status: string; message: string; createdAt: string }>;
+    components?: Array<{
+      id: string;
+      name: string;
+      groupName: string | null;
+      impact: RailwayImpact;
+    }>;
   }>;
   generatedAt: string;
 }

@@ -36,10 +36,16 @@ function formatLocalDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Last `days` local days, each at the worst level of any span covering it. */
+/**
+ * Last `days` local days, each at the worst level of any span covering it.
+ * Days without spans get `baseLevel`.
+ */
 export function buildDayHistory(
   spans: DaySpan[],
-  days = HISTORY_DAYS,
+  {
+    days = HISTORY_DAYS,
+    baseLevel = "operational",
+  }: { days?: number; baseLevel?: DayStatus["level"] } = {},
 ): DayStatus[] {
   const today = startOfLocalDay(new Date());
   const levels = new Map<string, DayStatus["level"]>();
@@ -47,7 +53,7 @@ export function buildDayHistory(
   for (let offset = days - 1; offset >= 0; offset--) {
     const day = new Date(today);
     day.setDate(day.getDate() - offset);
-    levels.set(formatLocalDate(day), "operational");
+    levels.set(formatLocalDate(day), baseLevel);
   }
 
   for (const span of spans) {

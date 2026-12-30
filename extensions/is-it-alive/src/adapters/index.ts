@@ -9,6 +9,7 @@ import { mapPool } from "@/lib/async-pool";
 import { applyRegionFilter } from "@/lib/regions";
 import { normalizeSiteUrl } from "@/lib/url";
 import { aiStudioAdapter } from "@/adapters/aistudio";
+import { appleAdapter } from "@/adapters/apple";
 import { awsAdapter } from "@/adapters/aws";
 import { betterstackAdapter } from "@/adapters/betterstack";
 import { checklyAdapter } from "@/adapters/checkly";
@@ -17,8 +18,10 @@ import { firehydrantAdapter } from "@/adapters/firehydrant";
 import { googleCloudAdapter } from "@/adapters/googlecloud";
 import { incidentIoAdapter } from "@/adapters/incident-io";
 import { instatusAdapter } from "@/adapters/instatus";
+import { midjourneyAdapter } from "@/adapters/midjourney";
 import { onlineornotAdapter } from "@/adapters/onlineornot";
 import { outagedeckAdapter } from "@/adapters/outagedeck";
+import { playstationAdapter } from "@/adapters/playstation";
 import { railwayAdapter } from "@/adapters/railway";
 import { rootlyAdapter } from "@/adapters/rootly";
 import { rssAdapter } from "@/adapters/rss";
@@ -46,6 +49,9 @@ const adapters: Record<SiteProvider, StatusAdapter> = {
   firehydrant: firehydrantAdapter,
   rootly: rootlyAdapter,
   datadog: datadogAdapter,
+  apple: appleAdapter,
+  playstation: playstationAdapter,
+  midjourney: midjourneyAdapter,
 };
 
 /**
@@ -60,6 +66,9 @@ const DETECTION_ORDER: SiteProvider[] = [
   "salesforce",
   "googlecloud",
   "aistudio",
+  "apple",
+  "playstation",
+  "midjourney",
   "incidentio",
   "betterstack",
   "instatus",

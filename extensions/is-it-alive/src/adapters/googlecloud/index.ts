@@ -20,10 +20,47 @@ import type {
   GoogleCloudProductsResponse,
 } from "@/adapters/googlecloud/types";
 
-const GOOGLE_CLOUD_HOST = "status.cloud.google.com";
-const GOOGLE_CLOUD_PAGE = "https://status.cloud.google.com";
-const INCIDENTS_URL = `${GOOGLE_CLOUD_PAGE}/incidents.json`;
-const PRODUCTS_URL = `${GOOGLE_CLOUD_PAGE}/products.json`;
+interface GoogleDashboard {
+  name: string;
+  baseUrl: string;
+  /** Lists products without recent incidents too. */
+  listsAllProducts: boolean;
+  /** `SERVICE_INFORMATION` entries are announcements, not problems. */
+  ignoresNotices: boolean;
+}
+
+const GOOGLE_CLOUD: GoogleDashboard = {
+  name: "Google Cloud",
+  baseUrl: "https://status.cloud.google.com",
+  listsAllProducts: false,
+  ignoresNotices: false,
+};
+
+/** Google runs the same dashboard, with the same JSON feeds, on each of these. */
+const DASHBOARDS: readonly GoogleDashboard[] = [
+  GOOGLE_CLOUD,
+  {
+    name: "Google Workspace",
+    baseUrl: "https://www.google.com/appsstatus/dashboard",
+    listsAllProducts: true,
+    ignoresNotices: false,
+  },
+  {
+    name: "Google Search",
+    baseUrl: "https://status.search.google.com",
+    listsAllProducts: true,
+    // Search posts its ranking updates as notices that last for weeks.
+    ignoresNotices: true,
+  },
+];
+
+function dashboardFor(siteUrl: string): GoogleDashboard | undefined {
+  const normalized = normalizeSiteUrl(siteUrl).replace(/^http:/, "https:");
+  return DASHBOARDS.find(
+    ({ baseUrl }) =>
+      normalized === baseUrl || normalized.startsWith(`${baseUrl}/`),
+  );
+}
 
 function slugify(value: string): string {
   return value
@@ -33,7 +70,7 @@ function slugify(value: string): string {
 }
 
 /**
- * The dashboard has no per-product URLs, so we support a path convention:
+ * The Cloud dashboard has no per-product URLs, so we support a path convention:
  * status.cloud.google.com/products/vertex-gemini-api (product title slug,
  * matched loosely against products.json). The bare domain covers all of
  * Google Cloud.
@@ -165,7 +202,7 @@ function componentStatusFor(
 function mapIncidents(incidents: GoogleCloudIncident[]): StatusIncident[] {
   return incidents.map((incident) => ({
     id: incident.id,
-    name: incident.external_desc ?? "Google Cloud incident",
+    name: incident.external_desc ?? "Google incident",
     status: "investigating",
     impact: impactToIncidentImpact(incident.status_impact),
     updatedAt:
@@ -179,26 +216,34 @@ function mapIncidents(incidents: GoogleCloudIncident[]): StatusIncident[] {
 
 export const googleCloudAdapter: StatusAdapter = {
   async detect(siteUrl: string): Promise<boolean> {
-    return new URL(normalizeSiteUrl(siteUrl)).hostname === GOOGLE_CLOUD_HOST;
+    return dashboardFor(siteUrl) !== undefined;
   },
 
   async fetchSnapshot(input: FetchSnapshotInput): Promise<StatusSnapshot> {
     const fetchedAt = new Date().toISOString();
     const pageUrl = normalizeSiteUrl(input.url);
 
-    const querySlug = productQueryFromUrl(input.url);
+    const dashboard = dashboardFor(input.url) ?? GOOGLE_CLOUD;
+    const querySlug =
+      dashboard === GOOGLE_CLOUD ? productQueryFromUrl(input.url) : null;
 
     const [incidents, productsResponse] = await Promise.all([
-      fetchJson<GoogleCloudIncident[]>(INCIDENTS_URL),
-      fetchJson<GoogleCloudProductsResponse>(PRODUCTS_URL),
+      fetchJson<GoogleCloudIncident[]>(`${dashboard.baseUrl}/incidents.json`),
+      fetchJson<GoogleCloudProductsResponse>(
+        `${dashboard.baseUrl}/products.json`,
+      ),
     ]);
 
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - HISTORY_DAYS);
     const recentIncidents = incidents.filter(
       (incident) =>
-        isActive(incident) ||
-        new Date(incident.end ?? incident.begin) >= cutoff,
+        !(
+          dashboard.ignoresNotices &&
+          incident.status_impact === "SERVICE_INFORMATION"
+        ) &&
+        (isActive(incident) ||
+          new Date(incident.end ?? incident.begin) >= cutoff),
     );
 
     let selectedProducts: GoogleCloudProduct[];
@@ -218,6 +263,9 @@ export const googleCloudAdapter: StatusAdapter = {
         selectedProducts.length === 1
           ? selectedProducts[0].title
           : `Google Cloud (${selectedProducts.length} products)`;
+    } else if (dashboard.listsAllProducts) {
+      selectedProducts = productsResponse.products ?? [];
+      pageName = dashboard.name;
     } else {
       // Whole-cloud view: only show products that had incidents recently,
       // since listing all ~200 products as operational adds no signal.
@@ -229,7 +277,7 @@ export const googleCloudAdapter: StatusAdapter = {
       selectedProducts = (productsResponse.products ?? []).filter((product) =>
         affectedIds.has(product.id),
       );
-      pageName = "Google Cloud";
+      pageName = dashboard.name;
     }
 
     const selectedIds = new Set(selectedProducts.map((product) => product.id));

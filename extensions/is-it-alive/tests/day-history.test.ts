@@ -11,7 +11,7 @@ function localDate(day: number, hours = 0): Date {
 }
 
 function affectedDays(spans: Parameters<typeof buildDayHistory>[0]) {
-  return buildDayHistory(spans, 10)
+  return buildDayHistory(spans, { days: 10 })
     .filter((day) => day.level !== "operational")
     .map((day) => day.date);
 }

@@ -10,6 +10,11 @@ const IMPACTS = {
   component_impacts: [],
   component_uptimes: [
     {
+      component_id: "comp-2",
+      data_available_since: "2021-04-22T08:02:00Z",
+      uptime: "99.50",
+    },
+    {
       component_id: "comp-1",
       data_available_since: "2021-04-22T08:02:00Z",
       uptime: "100.00",
@@ -18,6 +23,23 @@ const IMPACTS = {
 };
 
 const INCIDENTS = { incidents: [] };
+
+const PAGE = {
+  summary: {
+    name: "Linear",
+    structure: {
+      items: [
+        { component: { component_id: "comp-1", name: "Web app" } },
+        {
+          group: {
+            name: "Integrations",
+            components: [{ component_id: "comp-2", name: "GitHub" }],
+          },
+        },
+      ],
+    },
+  },
+};
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -58,10 +80,8 @@ describe("incidentIoAdapter", () => {
           return jsonResponse(INCIDENTS);
         }
 
-        if (url === "https://linearstatus.com") {
-          return new Response("<html><title>Linear Status</title></html>", {
-            headers: { "Content-Type": "text/html" },
-          });
+        if (url === "https://linearstatus.com/proxy/linearstatus.com") {
+          return jsonResponse(PAGE);
         }
 
         return new Response("missing", { status: 404 });
@@ -84,9 +104,17 @@ describe("incidentIoAdapter", () => {
     expect(snapshot.components).toEqual([
       {
         id: "comp-1",
-        name: "comp-1",
+        name: "Web app",
         status: "operational",
         uptimePercent: 100,
+        historyDays: expect.any(Array),
+      },
+      {
+        id: "comp-2",
+        name: "GitHub",
+        group: "Integrations",
+        status: "operational",
+        uptimePercent: 99.5,
         historyDays: expect.any(Array),
       },
     ]);

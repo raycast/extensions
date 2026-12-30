@@ -16,7 +16,10 @@ export type SiteProvider =
   | "onlineornot"
   | "firehydrant"
   | "rootly"
-  | "datadog";
+  | "datadog"
+  | "apple"
+  | "playstation"
+  | "midjourney";
 
 export type StatusIndicator = "none" | "minor" | "major" | "critical";
 
@@ -53,6 +56,10 @@ export interface ComponentStatus {
   id: string;
   name: string;
   status: ComponentStatusValue | string;
+  /** Set on region summary rows: the components the row stands for, worst first. */
+  members?: Array<{ name: string; status: ComponentStatusValue | string }>;
+  /** Status page group; the detail view lists each group as its own section. */
+  group?: string;
   regions?: string[];
   uptimePercent?: number;
   historyDays?: DayStatus[];
@@ -65,6 +72,8 @@ export interface StatusIncident {
   impact: string;
   updatedAt: string;
   body?: string;
+  /** Newest first. */
+  updates?: Array<{ status: string; body: string; createdAt: string }>;
   affectedComponentIds?: string[];
   regions?: string[];
 }
