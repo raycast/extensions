@@ -1,4 +1,4 @@
-import { GraphQLClient } from "graphql-request";
+import { ClientError, GraphQLClient } from "graphql-request";
 import { getPreferenceValues } from "@raycast/api";
 import { ResourceListItem } from "../types.js";
 import { DebugLogger } from "../utils/debug";
@@ -49,6 +49,29 @@ const RESOURCES_QUERY = `
     }
   }
 `;
+
+const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_PAGES_WITHOUT_NEW_RESOURCES = 3;
+
+// Twingate allows 60 reads per minute by default, so large networks get
+// throttled while loading. Returns how long to wait, or undefined for any
+// other error.
+function getRateLimitDelay(error: unknown): number | undefined {
+  if (!(error instanceof ClientError) || error.response.status !== 429) {
+    return undefined;
+  }
+  const headers = error.response.headers as Headers | undefined;
+  const retryAfter =
+    headers?.get("retry-after") ||
+    error.message.match(/available in (\d+) second/)?.[1];
+  // Retry-After is either a number of seconds or an HTTP date
+  let seconds = retryAfter ? Number(retryAfter) : NaN;
+  if (retryAfter && Number.isNaN(seconds)) {
+    seconds = (Date.parse(retryAfter) - Date.now()) / 1000;
+  }
+  if (!Number.isFinite(seconds)) seconds = 30;
+  return (Math.min(Math.max(seconds, 0), 60) + 1) * 1000;
+}
 
 export class TwingateApi {
   private client: GraphQLClient;
@@ -175,9 +198,12 @@ export class TwingateApi {
       }
 
       const allResources: ResourceListItem[] = [];
+      const seenResourceIds = new Set<string>();
+      const seenCursors = new Set<string>();
       let hasNextPage = true;
       let cursor: string | null = null;
       let pageCount = 0;
+      let pagesWithoutNewResources = 0;
 
       while (hasNextPage) {
         pageCount++;
@@ -188,10 +214,7 @@ export class TwingateApi {
           first: 100,
         });
 
-        const data = (await this.client.request(RESOURCES_QUERY, {
-          first: 100,
-          after: cursor,
-        })) as {
+        const data = (await this.requestResourcesPage(cursor)) as {
           resources: {
             edges: Array<{
               node: {
@@ -230,9 +253,39 @@ export class TwingateApi {
           };
         });
 
-        allResources.push(...resources);
-        hasNextPage = data.resources.pageInfo.hasNextPage;
-        cursor = data.resources.pageInfo.endCursor;
+        const previousCount = allResources.length;
+        for (const resource of resources) {
+          if (!seenResourceIds.has(resource.id)) {
+            seenResourceIds.add(resource.id);
+            allResources.push(resource);
+          }
+        }
+
+        const { hasNextPage: nextPage, endCursor } = data.resources.pageInfo;
+        pagesWithoutNewResources =
+          allResources.length === previousCount
+            ? pagesWithoutNewResources + 1
+            : 0;
+        // Don't trust hasNextPage alone: a missing or repeating cursor would
+        // keep this loop running forever. A single page without new resources
+        // is fine, as concurrent changes can shift page boundaries.
+        if (
+          !nextPage ||
+          !endCursor ||
+          seenCursors.has(endCursor) ||
+          pagesWithoutNewResources >= MAX_PAGES_WITHOUT_NEW_RESOURCES
+        ) {
+          if (nextPage) {
+            DebugLogger.error(
+              "Stopping resource pagination: pageInfo did not advance",
+              { pageCount, endCursor, resourceCount: resources.length },
+            );
+          }
+          hasNextPage = false;
+        } else {
+          seenCursors.add(endCursor);
+          cursor = endCursor;
+        }
 
         DebugLogger.debug(`Page ${pageCount} processed`, {
           newResourceCount: resources.length,
@@ -258,6 +311,24 @@ export class TwingateApi {
         originalError: error,
       });
       throw this.handleApiError(error);
+    }
+  }
+
+  private async requestResourcesPage(cursor: string | null): Promise<unknown> {
+    for (let retries = 0; ; retries++) {
+      try {
+        return await this.client.request(RESOURCES_QUERY, {
+          first: 100,
+          after: cursor,
+        });
+      } catch (error) {
+        const delay = getRateLimitDelay(error);
+        if (delay === undefined || retries >= MAX_RATE_LIMIT_RETRIES) {
+          throw error;
+        }
+        DebugLogger.info("Rate limited, waiting before retrying", { delay });
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
   }
 

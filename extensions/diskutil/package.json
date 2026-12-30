@@ -6,7 +6,11 @@
   "icon": "command-icon.png",
   "author": "stelo",
   "contributors": [
-    "srikirank"
+    "srikirank",
+    "0xdhrv"
+  ],
+  "platforms": [
+    "macOS"
   ],
   "categories": [
     "Developer Tools",

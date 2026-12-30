@@ -83,7 +83,7 @@ export function SessionProvider(props: SessionProviderProps) {
       dispatch({ type: "finishLoadingSavedState" });
     } catch (error) {
       if (error instanceof LockVaultError) {
-        pendingActionRef.current = bitwarden.lock({ reason: error.message, immediate: true, checkVaultStatus: true });
+        pendingActionRef.current = bitwarden.lock({ reason: error.message, immediate: true, skipIfLocked: true });
       } else if (error instanceof LogoutVaultError) {
         pendingActionRef.current = bitwarden.logout({ reason: error.message, immediate: true });
       } else {

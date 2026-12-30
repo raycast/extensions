@@ -1,10 +1,12 @@
 import path from "path";
 import { Color, Icon, Image, Keyboard, List } from "@raycast/api";
-import { getTaskSettings } from "../../api/taskSettings";
+import { getTaskSettings, TaskSettings } from "../../api/taskSettings";
+import { Area, groupByArea } from "../../api/areas";
+import { ensureArea, ensureNote, Project } from "../../api/captureTask.service";
 import { openTarget, OPENER_NAMES } from "../../api/opener";
 import { DateTime } from "luxon";
 import { TaskRoot } from "../../api/taskRoot";
-import { childNotes, TaskStatus, MarkdownTask, withoutWaitingTag } from "../../api/tasks.service";
+import { childNotes, TaskStatus, MarkdownTask, withoutStatusTags } from "../../api/tasks.service";
 import { Priority, PRIORITIES } from "../../api/priority";
 
 /** Things-style schedule options. */
@@ -45,9 +47,16 @@ export const PRIORITY_SHORTCUT: Keyboard.Shortcut = {
 
 export const waitingIcon: Image.ImageLike = { source: Icon.Hourglass, tintColor: Color.Orange };
 
-/** Row title: the #waiting tag is shown as the hourglass icon instead. */
-export function displayTitle(task: Pick<MarkdownTask, "title" | "waiting">): string {
-  return task.waiting ? withoutWaitingTag(task.title) : task.title;
+export const doingIcon: Image.ImageLike = { source: Icon.PlayFilled, tintColor: Color.Blue };
+
+export const DOING_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "n" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+};
+
+/** Row title: the #waiting and #doing tags are shown as icons instead. */
+export function displayTitle(task: Pick<MarkdownTask, "title">): string {
+  return withoutStatusTags(task.title);
 }
 
 export function relativeDay(offset: number): Date {
@@ -108,7 +117,74 @@ export function notesPreview(task: MarkdownTask): string | undefined {
 }
 
 export function projectTag(task: MarkdownTask): List.Item.Accessory {
-  return { tag: { value: task.note, color: Color.SecondaryText }, tooltip: task.relativePath };
+  return {
+    tag: { value: task.note, color: Color.SecondaryText },
+    tooltip: task.area ? `${task.area} · ${task.relativePath}` : task.relativePath,
+  };
+}
+
+/** Words that find a task by where it is, for list search. */
+export function placeKeywords(task: MarkdownTask): string[] {
+  return task.area ? [task.note, task.area] : [task.note];
+}
+
+/** The schedule option that clears the When date, named for the list the task lands in. */
+export function noDateItem(task: MarkdownTask, inbox: string) {
+  return task.relativePath === inbox
+    ? { item: { title: "No Date", icon: Icon.Tray }, success: "Moved to Inbox" }
+    : { item: scheduleItems.anytime, success: "Moved to Anytime" };
+}
+
+export const areaIcon = Icon.Box;
+
+/** A note a task can be moved to. */
+export interface Destination {
+  title: string;
+  relativePath: string;
+  icon: Image.ImageLike;
+  /** Fields a task takes on in this note, for updating a list before it reloads */
+  place: Pick<MarkdownTask, "note" | "inProject" | "area" | "areaNote">;
+  /** Creates the note if it can be missing (Inbox and areas) */
+  ensure: (rootPath: string) => Promise<void>;
+}
+
+/** Inbox and projects without an area, then a section per area: the area itself, then its projects, like Things' sidebar. */
+export function moveDestinations(
+  settings: TaskSettings,
+  projects: Project[],
+  areas: Area[],
+  current: string
+): { key: string; items: Destination[] }[] {
+  const inbox: Destination = {
+    title: "Inbox",
+    relativePath: settings.inboxNotePath,
+    icon: Icon.Tray,
+    place: { note: "Inbox", inProject: false, area: undefined, areaNote: undefined },
+    ensure: (rootPath) => ensureNote(rootPath, settings.inboxNotePath),
+  };
+  return groupByArea(projects, areas)
+    .map(({ area, items }) => {
+      const notes = items.map(
+        (p): Destination => ({
+          title: p.title,
+          relativePath: p.relativePath,
+          icon: Icon.List,
+          place: { note: p.title, inProject: true, area: p.area, areaNote: undefined },
+          ensure: async () => undefined,
+        })
+      );
+      if (!area) return { key: "", items: [inbox, ...notes] };
+      const own: Destination = {
+        title: area.name,
+        relativePath: area.relativePath,
+        icon: areaIcon,
+        place: { note: area.name, inProject: false, area: area.name, areaNote: true },
+        ensure: (rootPath) => ensureArea(rootPath, area, settings.query, settings.heading),
+      };
+      return { key: area.key, items: [own, ...notes] };
+    })
+    .map((section) => ({ ...section, items: section.items.filter((d) => d.relativePath !== current) }))
+    .filter((section) => section.items.length > 0);
 }
 
 /** Use a dedicated shortcut for Schedule; leave the standard Save shortcut alone. */

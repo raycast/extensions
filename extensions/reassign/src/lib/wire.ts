@@ -16,14 +16,19 @@ export const PLAN_URL = `${WEB_BASE}/settings/plan`;
 
 /**
  * Deep link to a day in the web app. Pass an event id to open that event —
- * the dial reads `?event=<id>` on load and opens the event editor.
+ * the dial reads `?event=<id>` on load and opens the event editor. The dial knows
+ * a repeating block by its series id, and `eventDate` names the day.
  */
 export function webDayUrl(dateISO: string, eventId?: string): string {
   const base = `${WEB_BASE}/${dateISO}`;
-  return eventId ? `${base}?event=${encodeURIComponent(eventId)}` : base;
+  if (!eventId) return base;
+  // `splitOccurrenceId` has the same pattern, but schedule-model.ts imports this file.
+  const occurrence = /^(.+)@(\d{4}-\d{2}-\d{2})$/.exec(eventId);
+  if (!occurrence) return `${base}?event=${encodeURIComponent(eventId)}`;
+  return `${base}?event=${encodeURIComponent(occurrence[1])}&eventDate=${occurrence[2]}`;
 }
 
-// Full refusal-code vocabulary. Only `permission` shows the subscription gate.
+// The refusal codes that the client uses. `toClientCode` reads `plan_required` as `permission`. Only `permission` shows the subscription gate.
 export type ErrorCode =
   | "unauthorized"
   | "permission"

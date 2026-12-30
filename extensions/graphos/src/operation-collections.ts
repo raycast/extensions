@@ -1,3 +1,4 @@
+import type { OperationHeader } from "./operation";
 import { queryPlatformApi } from "./platform-api";
 import { queryVariant } from "./variant";
 
@@ -13,11 +14,18 @@ const OPERATION_COLLECTIONS = /* GraphQL */ `
       }
       ... on GraphVariant {
         url
+        permissions {
+          canCreateCollectionInVariant
+          canShareCollectionInVariant
+        }
         operationCollections {
           id
           name
           isShared
+          description
+          isFavorite
           permissions {
+            canManage
             canReadOperations
             canEditOperations
           }
@@ -35,15 +43,20 @@ const SAVED_OPERATIONS = /* GraphQL */ `
     operationCollection(id: $collectionId) {
       __typename
       ... on OperationCollection {
+        id
         name
         isShared
+        description
+        isFavorite
         permissions {
+          canManage
           canReadOperations
           canEditOperations
         }
         operations {
           id
           name
+          lastUpdatedAt
         }
       }
       ... on NotFoundError {
@@ -56,16 +69,22 @@ const SAVED_OPERATIONS = /* GraphQL */ `
   }
 `;
 
-export type OperationCollection = {
+export type CollectionIdentity = {
   id: string;
   name: string;
   isShared: boolean;
-  permissions: { canReadOperations: boolean; canEditOperations: boolean };
+};
+export type OperationCollection = CollectionIdentity & {
+  description: string | null;
+  isFavorite: boolean;
+  permissions: { canReadOperations: boolean; canEditOperations: boolean; canManage: boolean };
 };
 
-type CollectionDetails = Omit<OperationCollection, "id"> & {
+export type OperationSummary = { id: string; name: string; lastUpdatedAt: string };
+
+type CollectionDetails = OperationCollection & {
   __typename: "OperationCollection";
-  operations: { id: string; name: string }[];
+  operations: OperationSummary[];
 };
 
 type OperationCollectionResult =
@@ -74,10 +93,11 @@ type OperationCollectionResult =
   | { __typename: "NotFoundError" | "ValidationError"; message: string };
 
 export function fetchOperationCollections(graphRef: string) {
-  return queryVariant<{ url: string | null; operationCollections: OperationCollection[] }>(
-    OPERATION_COLLECTIONS,
-    graphRef,
-  );
+  return queryVariant<{
+    url: string | null;
+    permissions: { canCreateCollectionInVariant: boolean; canShareCollectionInVariant: boolean };
+    operationCollections: OperationCollection[];
+  }>(OPERATION_COLLECTIONS, graphRef);
 }
 
 export async function fetchCollection(collection: OperationCollection) {
@@ -88,10 +108,103 @@ export async function fetchCollection(collection: OperationCollection) {
   );
   switch (operationCollection.__typename) {
     case "OperationCollection":
-      return operationCollection;
+      return operationCollection.permissions.canReadOperations ? operationCollection : null;
     case "PermissionError":
       return null;
     default:
       throw new Error(operationCollection.message);
   }
+}
+
+const SAVED_OPERATION = /* GraphQL */ `
+  query SavedOperation($collectionId: ID!, $operationId: ID!) {
+    me {
+      __typename
+    }
+    operationCollection(id: $collectionId) {
+      __typename
+      ... on OperationCollection {
+        id
+        name
+        isShared
+        permissions {
+          canReadOperations
+          canEditOperations
+        }
+        operation(id: $operationId) {
+          __typename
+          ... on OperationCollectionEntry {
+            id
+            name
+            lastUpdatedAt
+            currentOperationRevision {
+              body
+              variables
+              headers {
+                name
+                value
+              }
+            }
+          }
+          ... on NotFoundError {
+            message
+          }
+        }
+      }
+      ... on PermissionError {
+        message
+      }
+      ... on NotFoundError {
+        message
+      }
+      ... on ValidationError {
+        message
+      }
+    }
+  }
+`;
+
+type Entry = OperationSummary & {
+  __typename: "OperationCollectionEntry";
+  currentOperationRevision: {
+    body: string;
+    variables: string | null;
+    headers: OperationHeader[] | null;
+  };
+};
+
+type SavedOperationData = {
+  operationCollection:
+    | (CollectionIdentity & {
+        permissions: { canReadOperations: boolean; canEditOperations: boolean };
+        __typename: "OperationCollection";
+        operation: Entry | { __typename: "NotFoundError"; message: string } | null;
+      })
+    | { __typename: "NotFoundError" | "PermissionError" | "ValidationError"; message: string };
+};
+
+export type SavedOperation = Entry & { collection: CollectionIdentity; canEdit: boolean };
+
+export async function fetchSavedOperation(collectionId: string, operationId: string): Promise<SavedOperation> {
+  const { operationCollection } = await queryPlatformApi<SavedOperationData>(SAVED_OPERATION, {
+    collectionId,
+    operationId,
+  });
+  if (operationCollection.__typename !== "OperationCollection") {
+    throw new Error(operationCollection.message);
+  }
+  const { operation } = operationCollection;
+  if (!operation) {
+    throw new Error("This saved operation is no longer available.");
+  }
+  if (operation.__typename === "NotFoundError") {
+    throw new Error(operation.message);
+  }
+  const { id, name, isShared, permissions } = operationCollection;
+  if (!permissions.canReadOperations) throw new Error("You no longer have access to this operation.");
+  return { ...operation, collection: { id, name, isShared }, canEdit: permissions.canEditOperations };
+}
+
+export function collectionLabel(collection: CollectionIdentity) {
+  return `${collection.isShared ? "Shared" : "Personal"} · ${collection.name}`;
 }

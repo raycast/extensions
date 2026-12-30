@@ -4,10 +4,12 @@
   "title": "Uptime Kuma",
   "description": "View your Uptime Kuma monitors with their status (up, down, paused), uptime, response time and latest heartbeats.",
   "icon": "extension_icon.png",
+  "platforms": ["macOS", "Windows"],
   "author": "MarlburroW",
   "contributors": [
     "pernielsentikaer",
-    "xmok"
+    "xmok",
+    "0xdhrv"
   ],
   "categories": [
     "System"
