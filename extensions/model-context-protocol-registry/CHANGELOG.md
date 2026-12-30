@@ -4,6 +4,10 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add Vedika MCP Server] - 2026-12-30
+
+- Add Vedika to the official registry: astrology calculations, panchang, matching and Vastu checks through its hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth sign-in.
+
 ## [Add Re:bots MCP Server] - 2026-12-30
 
 - Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

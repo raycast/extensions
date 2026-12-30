@@ -1,5 +1,42 @@
 # The Downloader Changelog
 
+## [Background Downloads, Followed Channels and Search Library] - 2026-12-30
+
+**Changes to know about**
+
+- **Downloads keep running** — a download goes on after you leave the command or quit Raycast. Leaving the Download form no longer stops it; Stop Download does. Running downloads are listed first in Download History, and a notification says how one you left ended (turn it off with Advanced: Notify When Finished).
+- **Cookies from Browser covers more** — if you have a browser chosen there, pages you save or open in Chat About Link, their images and linked files are now read with its login too, not only galleries. Direct files and videos are asked for without your login first, and with it once the site keeps them from guests. Each site gets only its own cookies, and Raycast AI still reads pages and videos without them. On Windows this needs Firefox, Zen, Floorp or LibreWolf, and the error now says so.
+- **yt-dlp's configuration file is now ignored** — options in your own `yt-dlp.conf` no longer apply. If you relied on them, turn on Advanced: Use yt-dlp Config File. gallery-dl's configuration is still read.
+
+**New commands**
+
+- **Download Links** — queue several links at once from the clipboard, the selected text, the browser's open tabs or the search bar, up to 20 per batch. It shows what each link holds, and takes numbered ranges such as `file[001-025].zip`.
+- **Followed Channels** — follow a YouTube channel or playlist, a TikTok or SoundCloud profile, or a podcast, and what is new is downloaded by itself into a folder of its own. It can also download everything a channel has, one video at a time within the hourly YouTube limit. Run Check Followed Channels once to turn on its background checks.
+- **Search Library** — find any word said in the videos and recordings you downloaded, or written in the pages and notes you saved, and play the file from that moment. Ask AI About This answers a question from all of it, and Raycast AI has `search-library`. Turn it on with Library: Make Downloads Searchable. The text stays on your computer.
+- **Menu Bar Downloads** (macOS) — see, pause, resume and stop your downloads from the menu bar, and open your latest files.
+
+**Downloading**
+
+- **Queue** — up to three downloads run at once and the others wait their turn (Limits: Downloads at Once). When a site refuses a download, only that site's queue is held back.
+- **Pause and resume** — pause video, audio, playlist, gallery and file downloads, and go on later from where they stopped. A lost connection is resumed by itself, and a download survives the computer going to sleep.
+- **Live streams** — record a stream that is live now, or one that starts later, as video or audio. Stop and Save keeps what was recorded, also in numbered parts of 5 to 60 minutes. YouTube and Twitch can be recorded from the start. A recording is saved after 4 hours unless you change Live: Maximum Recording Length.
+- **Direct files** — a link straight to a file (a PDF, an archive, an installer, a picture…) is downloaded as that file, not saved as a webpage. Local and private addresses are refused.
+- **What a post really has** — a post on X, TikTok, Facebook, Bilibili, Bluesky and others is checked before Download offers its file types, so a post with only pictures offers Image and says how many it found. Fast Download, Download Links and Raycast AI save them too.
+- **Galleries** — Pick Items chooses files from a gallery by their previews, Gallery Media takes only its images or only its videos, and whole X profiles can be downloaded when you are signed in.
+- **More video sites** — a page that is a video or a track on a site yt-dlp knows (TED, Loom, Bandcamp, PeerTube…) now starts on Video or Audio instead of being saved as a webpage.
+- **Save as GIF** — turn a video, or a section picked with Clip, into a silent loop.
+- **Preferred Codec** — prefer H.264, HEVC, VP9 or AV1. By itself, a TikTok now downloads as H.264, which plays everywhere.
+- **Quality of vertical videos** — 1080p, 720p and 480p now count the shorter side, as sites do. When a site has nothing within the chosen quality, its smallest version is downloaded instead of failing.
+- **File names** — Video: File Name sets how videos and audio are named, with `{title}`, `{id}`, `{uploader}`, `{date}`, `{site}` and `{resolution}`. The default is as before.
+- **Copy Media URL** — copy the direct address of what Download would fetch.
+
+**Transcripts, chat and pages**
+
+- **Transcripts without captions** — with Transcript: Transcribe Locally Without Captions on, a video or reel without captions is transcribed on your computer, for Download, Chat About Link and Raycast AI. Windows uses Whisper, which downloads itself on first use (0.6 GB, or 1.3 GB with an NVIDIA graphics card). Macs with Apple Silicon use desertant, a third-party tool you install yourself.
+- **TED and Loom** — Chat About Link and Raycast AI read what is said in them, with timestamps.
+- **Pages** — more sites that refused The Downloader can be read and saved. Saved Markdown keeps headings, tables, nested lists and footnotes, and pages in older encodings have the right letters.
+- **Fixes** — Download no longer crashes when a needed tool is missing, and takes the next link while the first one still downloads. Files can be saved to exFAT and FAT32 drives on Windows. SoundCloud previews are named as such, and very long links are accepted.
+
 ## [Playable Instagram Videos] - 2026-12-22
 
 - **Instagram videos open in QuickTime**: with **Video: Container** set to MP4, Instagram posts and reels now download as H.264. Before, they came down as VP9 inside an MP4, which QuickTime can't play, and a reel failed when a quality of 1080p or lower was picked.

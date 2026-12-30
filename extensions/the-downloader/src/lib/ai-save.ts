@@ -25,15 +25,23 @@ const TOOL_FOR: Record<SourceType, string> = {
   video: "download-video (the video or its audio)",
   gallery: "download-images (a post's or gallery's images)",
   webpage: "save-webpage (a page or article)",
+  file: "the Download command",
 };
+
+/** What an AI tool that saves files says of a link straight to a file: no tool downloads one (they are the person's). */
+export const FILE_LINK_REFUSAL =
+  "This is a link straight to a file (an archive, a document, a program…). No AI tool downloads files: open the link in The Downloader's Download command to save it.";
 
 /**
  * Refuses a link that belongs to another tool, saying which: a tool handed the
  * wrong kind of link would give its program an address it can't use, and fail
- * with that program's raw output.
+ * with that program's raw output. `source`: what the link turned out to be, when a tool was asked about it.
  */
-export function assertSource(url: string, wanted: SourceType): void {
-  const source = detectSource(url);
+export function assertSource(url: string, wanted: SourceType, source: SourceType = detectSource(url)): void {
   if (source === wanted) return;
+  // A link with a file's extension may be a page about the file: save-webpage saves it as it did before files were
+  // taken. A tool that downloads (images) does not take it.
+  if (source === "file" && wanted === "webpage") return;
+  if (source === "file") throw new Error(FILE_LINK_REFUSAL);
   throw new Error(`This link is for ${TOOL_FOR[source]}, not ${TOOL_FOR[wanted].split(" ")[0]}.`);
 }
