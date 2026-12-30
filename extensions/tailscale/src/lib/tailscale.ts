@@ -150,6 +150,10 @@ export async function getServices(): Promise<Service[]> {
   }));
 }
 
+export async function pingPeer(address: string): Promise<string> {
+  return firstLine(await tailscale(["ping", "--c=1", "--timeout=5s", address], { timeout: 8_000 }));
+}
+
 export async function getNetcheck(): Promise<NetcheckResponse> {
   return JSON.parse(await tailscale(["netcheck", "--format", "json"])) as NetcheckResponse;
 }

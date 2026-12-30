@@ -1,5 +1,10 @@
 # Tailscale Changelog
 
+## [Ping Devices and Toggle Shields up] - {PR_MERGE_DATE}
+
+- Added a Ping action to devices that shows the reply path as a toast, or the ping error with a Copy Error action
+- Added Toggle Shields up to block or allow incoming connections to this device (`shields-up`)
+
 ## [Run Doctor] - 2026-12-14
 
 - Added Run Doctor, which finds the Tailscale CLI or installs Tailscale for you, then checks that it's running and connected
