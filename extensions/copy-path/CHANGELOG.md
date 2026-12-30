@@ -1,5 +1,9 @@
 # Copy Path Changelog
 
+## [Radian clipboard handling] - {PR_MERGE_DATE}
+
+- Pass Radian URLs and tab titles to the clipboard script as plain text arguments.
+
 ## [Support Radian and improve copy tips] - 2026-12-30
 
 - Copy the active URL in Radian, including the focused pane in a split view.
