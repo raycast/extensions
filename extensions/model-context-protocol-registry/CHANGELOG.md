@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add IPRwise and imzala.net MCP servers] - {PR_MERGE_DATE}
+## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
 
 - Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
 
