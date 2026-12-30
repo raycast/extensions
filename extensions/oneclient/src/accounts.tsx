@@ -37,7 +37,7 @@ export function LaunchAs({ onLaunch }: { onLaunch: (account: Account) => void })
       onOpen={load}
     >
       {failed && <Action title="Could Not Load Accounts" icon={Icon.Warning} />}
-      {accounts?.length === 0 && <Action title="No Accounts" />}
+      {accounts?.length === 0 && <Action title="No Accounts" icon={Icon.Person} />}
       {accounts?.map((account) => (
         <Action
           key={account.id}
