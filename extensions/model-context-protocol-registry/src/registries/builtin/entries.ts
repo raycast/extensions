@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "bookstorez",
+    title: "Bookstorez",
+    description:
+      "Turn your notes into a designed ebook and get it ready to sell. Your AI writes the chapters; Bookstorez lays them out, designs a cover and makes PDFs for US Letter, A4 and home printing. It can also draft product listings from files you already have and check your sales and payout status. Everything it makes is a draft: only you can publish. It can permanently delete drafts that were never published. Official server run by Bookstorez. Sign in with OAuth. A Bookstorez shop is required; it is free to open, and plan limits apply.",
+    icon: "https://bookstorez.io/apple-icon.png",
+    homepage: "https://bookstorez.io/connect-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://bookstorez.io/api/mcp"],
+    },
+    remoteUrl: "https://bookstorez.io/api/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:

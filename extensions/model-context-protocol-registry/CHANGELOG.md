@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Bookstorez MCP Server] - {PR_MERGE_DATE}
+
+- Add Bookstorez to the official registry: turn notes into a designed ebook with a cover, and draft the listing for your shop. Hosted Streamable HTTP server at https://bookstorez.io/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
