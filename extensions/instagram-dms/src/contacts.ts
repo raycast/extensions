@@ -8,6 +8,7 @@ import {
   normalizeAlias,
   normalizeTag,
   parseFavoriteValue,
+  parseRecentStorageKey,
   Recent,
   RecentKind,
   recentPrefix,
@@ -59,13 +60,7 @@ export async function updateFavorite(
   updates: { alias?: string; tag?: string; pinned?: boolean },
 ): Promise<void> {
   const existing = await readFavoriteRecord(username);
-  if (!existing) {
-    await addFavorite(username, updates);
-    if (updates.pinned !== undefined) {
-      await setFavoritePinned(username, updates.pinned);
-    }
-    return;
-  }
+  if (!existing) throw new Error("This favorite was removed. Save it again before editing.");
 
   const next: FavoriteRecord = {
     pinned: updates.pinned ?? existing.pinned,
@@ -89,33 +84,39 @@ export async function updateFavorite(
 }
 
 export async function setFavoritePinned(username: string, pinned: boolean): Promise<void> {
-  const existing = (await readFavoriteRecord(username)) ?? { pinned: false };
-  await writeFavoriteRecord(username, { ...existing, pinned });
+  await updateFavorite(username, { pinned });
 }
 
 export function removeFavorite(username: string): Promise<void> {
   return LocalStorage.removeItem(favoritePrefix + username);
 }
 
+async function removeRecentKeys(keys: string[]): Promise<void> {
+  // Wait for every deletion before the UI reloads, including on partial failure.
+  const results = await Promise.allSettled(keys.map((key) => LocalStorage.removeItem(key)));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
 export async function recordRecent(kind: RecentKind, target: string): Promise<void> {
-  await LocalStorage.setItem(recentStorageKey(kind, target), Date.now());
+  // A concurrent command may still be pruning the previous launch of this chat.
+  // Give each launch its own key so old snapshots can never delete a new visit.
+  await LocalStorage.setItem(`${recentStorageKey(kind, target)}:${crypto.randomUUID()}`, Date.now());
 
   const { staleKeys } = collectRecents(await LocalStorage.allItems());
-  await Promise.all(staleKeys.map((key) => LocalStorage.removeItem(key)));
+  await removeRecentKeys(staleKeys);
 }
 
 export async function clearRecents(): Promise<void> {
   const items = await LocalStorage.allItems();
-  await Promise.all(
-    Object.keys(items)
-      .filter((key) => key.startsWith(recentPrefix))
-      .map((key) => LocalStorage.removeItem(key)),
-  );
+  await removeRecentKeys(Object.keys(items).filter((key) => key.startsWith(recentPrefix)));
 }
 
 export async function removeRecent(kind: RecentKind, target: string): Promise<void> {
-  await LocalStorage.removeItem(recentStorageKey(kind, target));
-  if (kind === "user") {
-    await LocalStorage.removeItem(recentPrefix + target);
-  }
+  const items = await LocalStorage.allItems();
+  const keys = Object.keys(items).filter((key) => {
+    const recent = parseRecentStorageKey(key);
+    return recent?.kind === kind && recent.target === target;
+  });
+  await removeRecentKeys(keys);
 }

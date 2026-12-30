@@ -84,15 +84,12 @@ export function parseRecentStorageKey(key: string): { kind: RecentKind; target: 
   if (!key.startsWith(recentPrefix)) return undefined;
   const rest = key.slice(recentPrefix.length);
 
-  if (rest.startsWith("user:")) {
-    const target = rest.slice("user:".length);
-    if (normalizeUsername(target) === target) return { kind: "user", target };
-    return undefined;
-  }
-
-  if (rest.startsWith("group:")) {
-    const target = rest.slice("group:".length);
-    if (isValidThreadId(target)) return { kind: "group", target };
+  // Older typed keys have no per-launch suffix.
+  const typed = /^(user|group):([^:]+)(?::[0-9a-f-]{36})?$/.exec(rest);
+  if (typed) {
+    const [, kind, target] = typed;
+    if (kind === "user" && normalizeUsername(target) === target) return { kind, target };
+    if (kind === "group" && isValidThreadId(target)) return { kind, target };
     return undefined;
   }
 
@@ -134,14 +131,18 @@ export function collectRecents(
     const recent = parseRecentStorageKey(key);
     if (!recent) continue;
 
-    // Legacy and typed keys can refer to the same chat. Prefer the typed key on ties.
+    // Every command must keep the same key on a timestamp tie, regardless of
+    // snapshot order. Longer keys are newer formats (launch > typed > legacy).
     const id = recentStorageKey(recent.kind, recent.target);
     const previous = newest.get(id);
-    if (previous && (previous.openedAt > openedAt || (previous.openedAt === openedAt && previous.key === id))) {
-      staleKeys.push(key);
-      continue;
+    if (previous) {
+      const preferPrevious = previous.key.length === key.length ? previous.key > key : previous.key.length > key.length;
+      if (previous.openedAt > openedAt || (previous.openedAt === openedAt && preferPrevious)) {
+        staleKeys.push(key);
+        continue;
+      }
+      staleKeys.push(previous.key);
     }
-    if (previous) staleKeys.push(previous.key);
     newest.set(id, { ...recent, openedAt, key });
   }
 

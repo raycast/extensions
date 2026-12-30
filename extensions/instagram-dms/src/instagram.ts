@@ -10,7 +10,7 @@ export const threadHint =
 
 export const launchHint = "Enter a saved nickname, @username, profile URL, or group thread URL/ID.";
 
-const profilePathPattern = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/([^/?#]+)/i;
+const profilePathPattern = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/(?:_u\/)?([^/?#]+)/i;
 
 const dmPathPattern = /^(?:https?:\/\/)?(?:www\.)?ig\.me\/m\/([^/?#]+)\/?(?:[?#].*)?$/i;
 
@@ -18,6 +18,7 @@ const threadPathPattern = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/dire
 
 /** Paths that are Instagram product pages, not profile usernames. */
 const reservedFirstSegments = new Set([
+  "_u", // A missing username after /_u/ must never open a DM to the prefix itself.
   "about",
   "accounts",
   "acl",

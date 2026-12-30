@@ -54,6 +54,8 @@ import {
 
 const searchPlaceholder = "Search nicknames, users, groups, tags…";
 
+type RunUpdate = (update: () => Promise<unknown>, failureTitle: string) => Promise<boolean>;
+
 export default function Command() {
   const { browser } = getPreferenceValues<Preferences>();
   const bindingsState = usePromise(readBindings);
@@ -70,23 +72,25 @@ export default function Command() {
     await Promise.all([bindingsState.revalidate(), contactsState.revalidate()]);
   }
 
-  async function runUpdate(update: () => Promise<void>, failureTitle: string): Promise<boolean> {
+  const runUpdate: RunUpdate = async (update, failureTitle) => {
     try {
       await update();
+      return true;
     } catch (caught) {
       await showFailureToast(caught, { title: failureTitle });
       return false;
+    } finally {
+      // A rename or bulk removal may have changed storage even on failure.
+      await revalidate();
     }
-    await revalidate();
-    return true;
-  }
+  };
 
   const addNicknameAction = (
     <Action.Push
       title="Add Nickname"
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
-      target={<BindingForm mode="add" onSave={revalidate} />}
+      target={<BindingForm mode="add" runUpdate={runUpdate} />}
     />
   );
 
@@ -150,7 +154,7 @@ export default function Command() {
             title="Edit Nickname"
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
-            target={<BindingForm mode="edit" initial={binding} onSave={revalidate} />}
+            target={<BindingForm mode="edit" initial={binding} runUpdate={runUpdate} />}
           />
           <Action
             title={binding.pinned ? "Unpin Nickname" : "Pin Nickname"}
@@ -234,7 +238,7 @@ export default function Command() {
                   nickname: favorite.alias ?? favorite.username,
                   tag: favorite.tag,
                 }}
-                onSave={revalidate}
+                runUpdate={runUpdate}
               />
             }
           />
@@ -242,7 +246,7 @@ export default function Command() {
             title="Edit Favorite"
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
-            target={<FavoriteForm favorite={favorite} onSave={revalidate} />}
+            target={<FavoriteForm favorite={favorite} runUpdate={runUpdate} />}
           />
           <Action
             title={favorite.pinned ? "Unpin Favorite" : "Pin Favorite"}
@@ -324,7 +328,7 @@ export default function Command() {
                   target: recent.target,
                   nickname: isUser ? recent.target : `group-${recent.target.slice(-6)}`,
                 }}
-                onSave={revalidate}
+                runUpdate={runUpdate}
               />
             }
           />
@@ -515,7 +519,7 @@ export default function Command() {
   );
 }
 
-function FavoriteForm({ favorite, onSave }: { favorite: Favorite; onSave: () => Promise<unknown> }) {
+function FavoriteForm({ favorite, runUpdate }: { favorite: Favorite; runUpdate: RunUpdate }) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ alias: string; tag: string }>({
     initialValues: { alias: favorite.alias ?? "", tag: favorite.tag ?? "" },
@@ -528,13 +532,11 @@ function FavoriteForm({ favorite, onSave }: { favorite: Favorite; onSave: () => 
         value && value.trim().length > tagMaxLength ? `Keep tags to ${tagMaxLength} characters or fewer.` : undefined,
     },
     async onSubmit({ alias, tag }) {
-      try {
-        await updateFavorite(favorite.username, { alias, tag });
-      } catch (error) {
-        await showFailureToast(error, { title: "Could Not Update Favorite" });
-        return false;
-      }
-      await onSave();
+      const saved = await runUpdate(
+        () => updateFavorite(favorite.username, { alias, tag }),
+        "Could Not Update Favorite",
+      );
+      if (!saved) return false;
       pop();
     },
   });
@@ -570,7 +572,7 @@ function BindingForm({
   mode,
   initial,
   seed,
-  onSave,
+  runUpdate,
 }: {
   mode: "add" | "edit";
   initial?: Binding;
@@ -580,7 +582,7 @@ function BindingForm({
     target: string;
     tag?: string;
   };
-  onSave: () => Promise<unknown>;
+  runUpdate: RunUpdate;
 }) {
   const { pop } = useNavigation();
   const startingKind = initial?.kind ?? seed?.kind ?? "user";
@@ -617,23 +619,18 @@ function BindingForm({
           : `Keep tags to ${tagMaxLength} characters or fewer.`,
     },
     async onSubmit(formValues) {
-      try {
-        await upsertBinding({
-          nickname: formValues.nickname,
-          kind: formValues.kind === "group" ? "group" : "user",
-          target: formValues.target,
-          tag: formValues.tag,
-          previousNickname: mode === "edit" ? initial?.nickname : undefined,
-          pinned: initial?.pinned,
-        });
-      } catch (caught) {
-        await showFailureToast(caught, {
-          title: mode === "add" ? "Could Not Save Nickname" : "Could Not Update Nickname",
-        });
-        return false;
-      }
-
-      await onSave();
+      const saved = await runUpdate(
+        () =>
+          upsertBinding({
+            nickname: formValues.nickname,
+            kind: formValues.kind === "group" ? "group" : "user",
+            target: formValues.target,
+            tag: formValues.tag,
+            previousNickname: mode === "edit" ? initial?.nickname : undefined,
+          }),
+        mode === "add" ? "Could Not Save Nickname" : "Could Not Update Nickname",
+      );
+      if (!saved) return false;
       pop();
     },
   });
