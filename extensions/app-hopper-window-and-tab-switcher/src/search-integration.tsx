@@ -2,11 +2,7 @@ import { Action, ActionPanel, Alert, Detail, Icon, confirmAlert, environment, sh
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { disconnectSearch, getSearchCompanionVersions } from "./browsers/search-bridge";
-import {
-  bundledSearchCompanion,
-  downloadSearchCompanion,
-  getSearchCompanionRelease,
-} from "./browsers/search-companion";
+import { bundledSearchCompanion } from "./browsers/search-companion";
 import { searchSetup, type SearchSetupStatus } from "./search-setup";
 import { searchHostStatus, installSearchHost, removeSearchHost, SEARCH_COMPANION } from "./browsers/search-integration";
 
@@ -17,13 +13,12 @@ export function SearchIntegrationAction() {
 }
 
 async function status(): Promise<SearchSetupStatus> {
-  const bundled = await bundledSearchCompanion(environment.assetsPath);
-  const [host, versions, release] = await Promise.all([
+  const [host, versions, bundled] = await Promise.all([
     searchHostStatus(),
     getSearchCompanionVersions(),
-    getSearchCompanionRelease(bundled.version),
+    bundledSearchCompanion(environment.assetsPath),
   ]);
-  return { ...host, versions, bundled, release };
+  return { ...host, versions, bundled };
 }
 
 export default function SearchIntegration() {
@@ -34,7 +29,7 @@ export default function SearchIntegration() {
   const setup = data && searchSetup(data);
   const ready = !isLoading && !error;
 
-  async function change(action: "install" | "bundled" | "repair" | "remove") {
+  async function change(action: "install" | "repair" | "remove") {
     if (!data || isLoading || busy.current) return;
     busy.current = true;
     try {
@@ -52,16 +47,9 @@ export default function SearchIntegration() {
       if (action === "remove") {
         await removeSearchHost(disconnectSearch);
       } else if (action === "repair") {
-        // An intact download can repair its registration even when offline.
-        if (data.missingBackground && data.release && data.release.version === data.version) {
-          await installSearchHost(await downloadSearchCompanion(data.release));
-        } else {
-          await installSearchHost(data.version === data.bundled.version ? data.bundled : undefined);
-        }
+        await installSearchHost(data.version === data.bundled.version ? data.bundled : undefined);
       } else {
-        const companion =
-          action === "install" && data.release ? await downloadSearchCompanion(data.release) : data.bundled;
-        await installSearchHost(companion);
+        await installSearchHost(data.bundled);
         if (!data.version) await showInFinder(SEARCH_COMPANION);
       }
     } catch (error) {
@@ -97,9 +85,6 @@ export default function SearchIntegration() {
                 icon={Icon.Finder}
                 onAction={() => showInFinder(SEARCH_COMPANION)}
               />
-            )}
-            {ready && setup?.canUseBundle && (
-              <Action title="Use Bundled Search Companion" icon={Icon.Plug} onAction={() => change("bundled")} />
             )}
             {ready && data?.version && (
               <Action title="Repair Search Integration" icon={Icon.Plug} onAction={() => change("repair")} />
