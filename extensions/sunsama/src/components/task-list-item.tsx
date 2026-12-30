@@ -1,13 +1,22 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  List,
+} from "@raycast/api";
 import { ReactNode } from "react";
 import { DayTasks, subtasksWithPlannedTime } from "../lib/sunsama-client";
-import { addDays, nextMonday, todayString, toDayString } from "../lib/date";
+import { addDays, todayString, toDayString } from "../lib/date";
 import { openIntegration, serviceName } from "../lib/open-integration";
 import { PRIORITIES, PRIORITY_KEYS } from "../lib/priority";
 import { xShortcut } from "../lib/shortcuts";
 import { TaskActions } from "../lib/task-actions";
 import { formatDuration, formatElapsed, liveTrackedSeconds } from "../lib/time";
 import { taskUrl } from "../lib/urls";
+import { nextWeekStart, parseWeekStart } from "../lib/week";
 import { Objective, Task } from "../lib/types";
 import { AddSubtasksForm } from "./add-subtasks-form";
 import { EditTaskForm } from "./edit-task-form";
@@ -239,9 +248,14 @@ export function TaskListItem({
               <Action
                 title="Next Week"
                 icon={Icon.Calendar}
-                onAction={() =>
-                  actions.onSnooze(task, nextMonday(todayString()), "next week")
-                }
+                onAction={() => {
+                  const { weekStartsOn } = getPreferenceValues<Preferences>();
+                  const target = nextWeekStart(
+                    todayString(),
+                    parseWeekStart(weekStartsOn),
+                  );
+                  actions.onSnooze(task, target, "next week");
+                }}
               />
               <Action.PickDate
                 title="Pick a Day…"

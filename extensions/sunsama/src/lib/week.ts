@@ -12,6 +12,11 @@ export function weekStart(day: string, startsOn: number): string {
   return addDays(day, -((weekday - startsOn + 7) % 7));
 }
 
+/** The first day of the week after the one holding `day`. */
+export function nextWeekStart(day: string, startsOn: number): string {
+  return addDays(weekStart(day, startsOn), 7);
+}
+
 /** The seven days of the week beginning on `start`. */
 export function weekDays(start: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));

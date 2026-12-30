@@ -44,12 +44,6 @@ export function isAfterDay(day: string, reference: string): boolean {
   return day > reference;
 }
 
-/** The first Monday strictly after the given day (YYYY-MM-DD). */
-export function nextMonday(day: string): string {
-  const d = new Date(`${day}T00:00:00`);
-  return addDays(day, (8 - d.getDay()) % 7 || 7);
-}
-
 /** "Today", "Tomorrow", "Yesterday", or a short date like "Fri, Jan 1". */
 export function dayLabel(day: string, today: string): string {
   if (day === today) return "Today";

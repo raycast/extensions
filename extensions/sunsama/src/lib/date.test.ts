@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayLabel, isAfterDay, nextMonday, parseDay } from "./date";
+import { addDays, dayLabel, isAfterDay, parseDay } from "./date";
 
 describe("addDays", () => {
   it("advances within a month", () => {
@@ -40,16 +40,6 @@ describe("isAfterDay", () => {
     expect(isAfterDay("2026-09-01", "2026-08-31")).toBe(true);
     expect(isAfterDay("2027-01-01", "2026-12-31")).toBe(true);
     expect(isAfterDay("2026-08-31", "2026-09-01")).toBe(false);
-  });
-});
-
-describe("nextMonday", () => {
-  it("returns the following Monday, never the same day", () => {
-    // 2026-08-10 is a Monday.
-    expect(nextMonday("2026-08-10")).toBe("2026-08-17");
-    expect(nextMonday("2026-08-11")).toBe("2026-08-17"); // Tuesday
-    expect(nextMonday("2026-08-15")).toBe("2026-08-17"); // Saturday
-    expect(nextMonday("2026-08-16")).toBe("2026-08-17"); // Sunday
   });
 });
 

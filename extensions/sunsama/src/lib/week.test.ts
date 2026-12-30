@@ -4,6 +4,7 @@ import { Task } from "./types";
 import {
   dedupeWeek,
   moveToDay,
+  nextWeekStart,
   parseWeekStart,
   WIDGET_LIMIT,
   weekDays,
@@ -50,6 +51,18 @@ describe("weekStart", () => {
   it("falls back to Monday without a preference", () => {
     expect(parseWeekStart(undefined)).toBe(1);
     expect(parseWeekStart("0")).toBe(0);
+  });
+});
+
+describe("nextWeekStart", () => {
+  it("follows the week start, from its first day to its last", () => {
+    // 2026-08-16 is a Sunday.
+    expect(nextWeekStart("2026-08-16", 1)).toBe("2026-08-17");
+    expect(nextWeekStart("2026-08-17", 1)).toBe("2026-08-24");
+    expect(nextWeekStart("2026-08-16", 0)).toBe("2026-08-23");
+    expect(nextWeekStart("2026-08-15", 0)).toBe("2026-08-16");
+    expect(nextWeekStart("2026-08-15", 6)).toBe("2026-08-22");
+    expect(nextWeekStart("2026-08-14", 6)).toBe("2026-08-15");
   });
 });
 

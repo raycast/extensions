@@ -12,7 +12,7 @@
 - Set a task's priority, due date, and objective, add time you already worked,
   and mark a completed task as incomplete (⌘↩ on macOS, Ctrl+↩ on Windows).
 - Set "Week Starts On" in the extension preferences if your Sunsama week doesn't
-  start on Monday.
+  start on Monday. Snoozing a task to Next Week follows it too.
 - Delete a subtask, or convert it to a task of its own.
 - Ask `@sunsama` in Raycast AI to list, add, or complete weekly objectives, log
   time, or set a task's priority, due date, objective, or Parallel mode.
