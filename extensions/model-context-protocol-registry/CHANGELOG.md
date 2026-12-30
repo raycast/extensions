@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GSC PAP MCP Server] - {PR_MERGE_DATE}
+
+- Add GSC PAP to the official registry: the user's own Google Search Console, Google Analytics 4, Bing Webmaster Tools and PageSpeed Insights data, with live search data provided by Serper and read-only access to Google and Bing accounts. Hosted Streamable HTTP server at https://mcp.gscpap.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Bundle MCP Server] - 2026-12-30
 
 - Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.

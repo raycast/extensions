@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "gsc-pap",
+    title: "GSC PAP",
+    description:
+      "Analyze your sites using the official Google Search Console, Google Analytics Data, Bing Webmaster Tools and PageSpeed Insights APIs. GSC PAP stores a private archive of Search Console data beyond Google's 16-month window; revoking Google access stops new collection but does not delete the archive (https://gscpap.com/privacy). Live Google search results and weekly keyword rankings use Serper, a third-party search data provider, not Google's official APIs. Three tools write to your GSC PAP account only: weekly keyword tracking, feature requests and missing-capability notes. No tools modify Google or Bing data. Free public preview with rate limits (https://gscpap.com/pricing); sign in with Google, using an account with a Search Console property. Bing access is optional and separate. Official server run by GSC PAP. Hosted Streamable HTTP server at https://mcp.gscpap.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://gscpap.com/icon-512.png",
+    homepage: "https://gscpap.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gscpap.com/mcp"],
+    },
+    remoteUrl: "https://mcp.gscpap.com/mcp",
+  },
+  {
     name: "set-to-send",
     title: "Set to Send",
     description:
