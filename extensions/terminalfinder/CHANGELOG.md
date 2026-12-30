@@ -1,6 +1,6 @@
 # Terminal Finder Changelog
 
-## [cmux working directory] - {PR_MERGE_DATE}
+## [cmux working directory] - 2026-12-30
 
 - Open the focused cmux pane in Finder whether cmux returns plain text or JSON.
 
