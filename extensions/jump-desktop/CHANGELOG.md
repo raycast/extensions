@@ -1,6 +1,6 @@
 # Jump Desktop Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Search saved computers and connect to them
 - Quick Connect to an RDP or VNC host
