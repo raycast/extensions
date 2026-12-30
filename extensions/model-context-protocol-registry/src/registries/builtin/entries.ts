@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "finderworld",
+    title: "Finder World",
+    description:
+      "Public read-only MCP server for Finder World (finderworld.org), a Korean directory hub of 19 category portals: search 19,664 Korean dental clinics by name, station, district or conditions (Saturday, night, parking, specialist), read one clinic's public facts, list the 19 categories with live visit statistics, and get per-portal summaries. Six read-only tools, no account or API key. Official server run by Finder World. Hosted Streamable HTTP server at https://finderworld.org/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://finderworld.org/assets/anthe-org-logo-512.png",
+    homepage: "https://finderworld.org",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finderworld.org/mcp"],
+    },
+    remoteUrl: "https://finderworld.org/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
