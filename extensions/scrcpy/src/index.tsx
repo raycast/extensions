@@ -1,10 +1,13 @@
 import { Form, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { exec } from "child_process";
+import { execFile } from "child_process";
+import { parse } from "shell-quote";
+import { isIPv4 } from "net";
 import useDevices from "./use-devices";
 import { getAdbDir, getScrcpyDir } from "./utils";
 
 type Values = {
-  device: string;
+  device?: string;
+  address?: string;
   size: string;
   disableAudio: boolean;
   turnScreenOff: boolean;
@@ -16,24 +19,47 @@ type Values = {
   moreOptions: string;
 };
 
+function buildArgs(values: Values): string[] {
+  const args = ["--audio-codec=" + values.audioCodec, "-m", values.size];
+  const address = values.address?.trim();
+  if (address) {
+    const match = /^([\d.]+)(?::(\d{1,5}))?$/.exec(address);
+    if (!match || !isIPv4(match[1]) || (match[2] && (+match[2] < 1 || +match[2] > 65535))) {
+      throw new Error("Enter an IPv4 address and an optional port from 1 to 65535.");
+    }
+    args.push("--tcpip=" + address);
+  } else if (values.device) {
+    args.push("-s", values.device);
+  }
+  if (values.turnScreenOff) args.push("--turn-screen-off");
+  if (values.stayAwake) args.push("--stay-awake");
+  if (values.hidKeyboard) args.push("--keyboard=uhid");
+  if (values.hidMouse) args.push("--mouse=uhid");
+  if (values.disableAudio) args.push("--no-audio");
+  if (values.alwaysOnTop) args.push("--always-on-top");
+  for (const part of parse(values.moreOptions || "", (name) => "$" + name)) {
+    if (typeof part !== "string")
+      throw new Error("Use scrcpy arguments only. Quote values containing special characters.");
+    args.push(part);
+  }
+  return args;
+}
+
 export default function Command() {
   const [devices, handleDeviceChange] = useDevices();
 
   function handleSubmit(values: Values) {
-    const serial = values["device"];
-    handleDeviceChange({ serial });
-    exec(
-      `${getScrcpyDir()}/scrcpy \
-        ${values["turnScreenOff"] ? "--turn-screen-off" : ""} \
-        ${values["stayAwake"] ? "--stay-awake" : ""} \
-        ${values["hidKeyboard"] ? "--keyboard=uhid" : ""} \
-        ${values["hidMouse"] ? "--mouse=uhid" : ""} \
-        ${values["disableAudio"] ? "--no-audio" : ""} \
-        ${values["alwaysOnTop"] ? "--always-on-top" : ""} \
-        --audio-codec=${values["audioCodec"]} \
-        -m ${values["size"]} \
-        -s ${serial} \
-        ${values["moreOptions"]}`,
+    let args: string[];
+    try {
+      args = buildArgs(values);
+    } catch (error) {
+      showToast(Toast.Style.Failure, "Invalid Options", String(error));
+      return false;
+    }
+    if (!values.address?.trim() && values.device) handleDeviceChange({ serial: values.device });
+    execFile(
+      `${getScrcpyDir()}/scrcpy`,
+      args,
       {
         env: {
           ...process.env,
@@ -73,6 +99,12 @@ export default function Command() {
         })}
       </Form.Dropdown>
 
+      <Form.TextField
+        id="address"
+        title="TCP/IP Address"
+        placeholder="192.168.1.20:5555"
+        info="Optional. Overrides the selected serial. Omit the port to use the default."
+      />
       <Form.Dropdown id="size" title="Screen Size" storeValue>
         <Form.Dropdown.Item value="1024" title="1024" />
         <Form.Dropdown.Item value="0" title="Device size" />

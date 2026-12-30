@@ -63,6 +63,10 @@ function createHost(options = {}) {
         if (options.callbackError) throw options.callbackError;
       },
     },
+    "node:fs/promises": {
+      ...fs.promises,
+      rm: async (file) => calls.push(["rm", file]),
+    },
     "node:child_process": {
       execFile: (executable, args, settings, callback) => {
         calls.push(["process", executable, args, settings]);
@@ -75,7 +79,8 @@ function createHost(options = {}) {
     },
     "swift:../../swift": Object.fromEntries(
       [
-        "recognizeText",
+        "captureImage",
+        "recognizeCapture",
         "recognizeClipboard",
         "detectBarcode",
         "snapshotClipboard",
@@ -86,12 +91,18 @@ function createHost(options = {}) {
         async (...args) => {
           calls.push(["swift", name, args]);
           if (options.swiftError) throw options.swiftError;
+          if (options.swiftErrors?.[name]) throw options.swiftErrors[name];
           if (options.swiftDelayMs)
             await new Promise((resolve) =>
               setTimeout(resolve, options.swiftDelayMs),
             );
           if (options.swiftResults?.[name] !== undefined)
             return options.swiftResults[name];
+          if (name === "captureImage")
+            return JSON.stringify({
+              status: "captured",
+              id: "6F9619FF-8B86-4D01-B42D-00CF4FC964FF",
+            });
           if (name === "snapshotClipboard")
             return JSON.stringify({ status: "snapshot", id: "snapshot-id" });
           if (name === "restoreClipboard")

@@ -18,7 +18,8 @@
     "showbiz0",
     "RUSRUSHB",
     "LagaV",
-    "victorhugoguimaraes"
+    "victorhugoguimaraes",
+    "0xdhrv"
   ],
   "pastContributors": [
     "yusifaliyevpro"
@@ -202,6 +203,14 @@
       ]
     },
     {
+      "name": "firefoxContainer",
+      "type": "textfield",
+      "title": "Firefox Container",
+      "placeholder": "Work",
+      "required": false,
+      "description": "Optional container name when importing cookies from Firefox. Leave blank to use the default browser behavior."
+    },
+    {
       "name": "useYtdlpConfig",
       "type": "checkbox",
       "required": false,
@@ -304,7 +313,7 @@
     "leandro.maia/media-converter"
   ],
   "dependencies": {
-    "@chrismessina/raycast-downloader": "^0.5.0",
+    "@chrismessina/raycast-downloader": "^0.5.1",
     "@chrismessina/raycast-logger": "^2.0.0",
     "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3",

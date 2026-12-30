@@ -1,5 +1,5 @@
-import { openMacShot } from "./actions";
+import { stopMacShotRecording } from "./actions";
 
 export default async function Command() {
-  await openMacShot("stop-recording", "Stop Recording");
+  await stopMacShotRecording();
 }

@@ -32,9 +32,9 @@ export default async () => {
       return;
     }
 
-    // get browser web page url
+    // An empty string means unsupported. A null result means the copy was aborted.
     const url = await copyBrowserTabUrl(frontmostApp);
-    if (isEmpty(url)) {
+    if (url === "") {
       await copyUnSupportedAppContent(frontmostApp);
     }
   }

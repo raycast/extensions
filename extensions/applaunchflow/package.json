@@ -1,0 +1,53 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "applaunchflow",
+  "title": "AppLaunchFlow Project Search",
+  "description": "Search AppLaunchFlow projects and check App Store and Google Play keyword rankings (requires a paid Pro or Growth plan).",
+  "icon": "icon.png",
+  "author": "ynnickw20",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "projects",
+      "title": "Search App Projects",
+      "description": "Open an AppLaunchFlow project or inspect its tracked keywords",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "AppLaunchFlow API Key",
+      "type": "password",
+      "required": true,
+      "description": "Create a read-only key under Developer API on AppLaunchFlow Pro or Growth.",
+      "placeholder": "Read-only API key"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "latest",
+    "@types/node": "^22",
+    "@types/react": "^19.0.0",
+    "eslint": "^9",
+    "prettier": "^3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  }
+}

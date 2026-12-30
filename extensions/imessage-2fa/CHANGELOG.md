@@ -1,5 +1,16 @@
 # Messages 2FA Changelog
 
+## [Fix verification code detection] - 2026-12-28
+
+- Recognize codes following sign-in instructions before filtering out phone numbers.
+- Skip ZIP codes in US mailing addresses when looking for a code.
+
+## [Multiple Gmail accounts] - 2026-12-28
+
+- Connect multiple Gmail accounts with one client ID in **View 2FA Codes** → **Manage Gmail Accounts**. Your existing Gmail sign-in carries over.
+- See which inbox received each code or link and filter results by address. Reconnect or remove one account without signing out of the others.
+- Check inboxes independently, avoid downloading the same messages on every refresh, and skip overlapping iMessage checks.
+
 ## [Show the Full Disk Access screen] - 2026-11-21
 
 - When Raycast has no Full Disk Access, the command now shows the permission screen with a button to open System Settings, instead of the error `unable to open database ".../chat.db"` ([#30793](https://github.com/raycast/extensions/issues/30793))
