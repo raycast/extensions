@@ -1,6 +1,6 @@
 # Capture Fullpage of Website Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-30
 
 - Fix a false failure message after Chromium saves a full-page screenshot and disconnects.
 
