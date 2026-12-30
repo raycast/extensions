@@ -1066,7 +1066,7 @@
 /extensions/farrago                                                 @boradatti
 /extensions/fastly                                                  @JonathanSpeek @xmok @btsheehy
 /extensions/fastmail                                                @marckohlbrugge
-/extensions/fastmail-masked-email                                   @PhotonQuantum @klaaspieter @mike182uk @klaaspieter
+/extensions/fastmail-masked-email                                   @PhotonQuantum @klaaspieter @mike182uk @klaaspieter @0xdhrv
 /extensions/fathom                                                  @chrismessina
 /extensions/fathom-analytics                                        @DanielFerguson
 /extensions/fathom-analytics-stats                                  @yannglt @pernielsentikaer
@@ -3922,7 +3922,7 @@
 /extensions/yogurt                                                  @brownrout
 /extensions/yoink                                                   @koinzhang
 /extensions/yomicast                                                @matchai
-/extensions/yopass                                                  @ricoberger @xmok
+/extensions/yopass                                                  @ricoberger @xmok @0xdhrv
 /extensions/you-com-search                                          @smian1
 /extensions/you-up                                                  @frenzyfunky
 /extensions/youdao-translate                                        @tiancheng92
