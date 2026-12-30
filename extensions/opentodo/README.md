@@ -51,6 +51,8 @@ Run **Manage Widgets** in Raycast and add **Open Tasks**, **Focus**, and **Habit
 
 Use **Configure Widget** on each card to set independent filters. Leave **Workspace** blank to follow the active workspace, enter `*` for all accessible workspaces, or enter a workspace name or ID. **Project** takes a name or ID within that scope. If names repeat, use the ID. Opening a widget’s list keeps the filters for that view without changing your saved workspace.
 
+In **Open Tasks**, **Next 7 Days** covers the seven days starting tomorrow. It checks start dates, due dates and deadlines. A task that starts tomorrow with no due date appears in both **Tomorrow** and **Next 7 Days**.
+
 At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘⇧↑** to page through up to 12 items. Raycast refreshes the cards when shown and every five minutes in the background.
 
 ### Starting a focus block
@@ -60,6 +62,8 @@ Focus first looks for a task pinned with **Pin as Focus Task** in My Tasks. With
 Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. If a widget filter hides a paused task, change the filter to resume it or choose **Finish Paused Focus** before starting another block. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
 
 OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
+
+**Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, Raycast leaves the new timer running. Refresh **Time Tracking & Focus** to see the current task.
 
 ## Commands (15)
 
