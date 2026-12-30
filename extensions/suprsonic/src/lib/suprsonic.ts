@@ -1,4 +1,5 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,6 +40,7 @@ export interface PendingDeviceSession {
   verificationUrl: string;
   tokenEndpoint: string;
   intervalSeconds: number;
+  nextPollAtMs?: number;
   expiresAtMs: number;
 }
 
@@ -62,58 +64,45 @@ function readDiskKey(): string {
   }
 }
 
-function writeDiskKey(apiKey: string): void {
-  try {
-    const dest = diskKeyPath();
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    const tmp = `${dest}.${process.pid}`;
-    fs.writeFileSync(tmp, `${apiKey.trim()}\n`, { mode: 0o600 });
-    fs.renameSync(tmp, dest);
-  } catch {
-    // Disk mirror is best-effort for CLI/SDK interoperability.
-  }
+function fingerprint(key: string) {
+  return "sha256:" + createHash("sha256").update(key).digest("hex");
+}
+
+// Upgrade any previous development build's ignored credentials in place.
+async function ignoredFingerprint(name: string) {
+  const value = await LocalStorage.getItem<string>(name);
+  if (!value || value.startsWith("sha256:")) return value;
+  const digest = fingerprint(value);
+  await LocalStorage.setItem(name, digest);
+  return digest;
 }
 
 export async function resolveApiKey(): Promise<string> {
-  const prefs = getPreferenceValues<Preferences>();
-  const fromPref = prefs.apiKey?.trim();
-  const ignoredPref = (
-    await LocalStorage.getItem<string>(STORAGE_KEY_IGNORED_PREF)
-  )?.trim();
-  if (fromPref && fromPref !== ignoredPref) {
-    if (ignoredPref) {
-      await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
-      await LocalStorage.removeItem(STORAGE_KEY_API);
-    }
-    return fromPref;
+  const fromPref = getPreferenceValues<Preferences>().apiKey?.trim();
+  const [ignoredPref, ignoredDisk] = await Promise.all([
+    ignoredFingerprint(STORAGE_KEY_IGNORED_PREF),
+    ignoredFingerprint(STORAGE_KEY_IGNORED_DISK),
+  ]);
+  if (ignoredPref && (!fromPref || fingerprint(fromPref) !== ignoredPref)) {
+    await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
+    await LocalStorage.removeItem(STORAGE_KEY_API);
   }
-  const fromStorage = (
-    await LocalStorage.getItem<string>(STORAGE_KEY_API)
-  )?.trim();
-  if (fromStorage) return fromStorage;
-  const fromDisk = readDiskKey();
-  const ignoredDisk = (
-    await LocalStorage.getItem<string>(STORAGE_KEY_IGNORED_DISK)
-  )?.trim();
-  if (fromDisk && fromDisk !== ignoredDisk) {
-    return fromDisk;
-  }
-  return "";
+  if (fromPref && fingerprint(fromPref) !== ignoredPref) return fromPref;
+  const stored = await LocalStorage.getItem<string>(STORAGE_KEY_API);
+  if (stored) return stored;
+  const disk = readDiskKey();
+  return disk && fingerprint(disk) !== ignoredDisk ? disk : "";
 }
 
-export async function saveApiKey(apiKey: string): Promise<void> {
-  const clean = apiKey.trim();
-  await LocalStorage.setItem(STORAGE_KEY_API, clean);
-  await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
-  await LocalStorage.removeItem(STORAGE_KEY_IGNORED_DISK);
-  const prefs = getPreferenceValues<Preferences>();
-  const fromPref = prefs.apiKey?.trim();
-  if (fromPref && fromPref !== clean) {
-    await LocalStorage.setItem(STORAGE_KEY_IGNORED_PREF, fromPref);
+async function saveApiKey(apiKey: string): Promise<void> {
+  const pref = getPreferenceValues<Preferences>().apiKey?.trim();
+  if (pref && pref !== apiKey) {
+    await LocalStorage.setItem(STORAGE_KEY_IGNORED_PREF, fingerprint(pref));
   } else {
     await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
   }
-  writeDiskKey(clean);
+  await LocalStorage.setItem(STORAGE_KEY_API, apiKey);
+  await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
 }
 
 export async function clearStoredApiKey(): Promise<{
@@ -124,7 +113,7 @@ export async function clearStoredApiKey(): Promise<{
   await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
   const fromDisk = readDiskKey();
   if (fromDisk) {
-    await LocalStorage.setItem(STORAGE_KEY_IGNORED_DISK, fromDisk);
+    await LocalStorage.setItem(STORAGE_KEY_IGNORED_DISK, fingerprint(fromDisk));
   }
   const prefs = getPreferenceValues<Preferences>();
   return { hasPreferenceKey: Boolean(prefs.apiKey?.trim()) };
@@ -137,7 +126,7 @@ export async function getPendingDeviceSession(): Promise<PendingDeviceSession | 
     const parsed = JSON.parse(raw) as PendingDeviceSession;
     if (
       !parsed.deviceCode ||
-      !parsed.expiresAtMs ||
+      !Number.isFinite(parsed.expiresAtMs) ||
       Date.now() >= parsed.expiresAtMs
     ) {
       await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
@@ -240,8 +229,11 @@ async function parseJson(resp: Response): Promise<Record<string, unknown>> {
   }
 }
 
-export async function startDeviceSignIn(): Promise<PendingDeviceSession> {
+export async function startDeviceSignIn(
+  signal: AbortSignal,
+): Promise<PendingDeviceSession> {
   const resp = await fetch(`${BASE_URL}/v1/oauth/device`, {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -257,7 +249,10 @@ export async function startDeviceSignIn(): Promise<PendingDeviceSession> {
       resp.status,
     );
   }
-  const expiresIn = Number(body.expires_in) || 600;
+  signal.throwIfAborted();
+  const expiresIn = Number(body.expires_in);
+  if (!(expiresIn > 0)) throw new Error("Missing sign-in expiration");
+  const intervalSeconds = Number(body.interval) || 5;
   const session: PendingDeviceSession = {
     deviceCode: body.device_code,
     userCode: String(body.user_code || ""),
@@ -267,7 +262,8 @@ export async function startDeviceSignIn(): Promise<PendingDeviceSession> {
         `${BASE_URL}/app/api`,
     ),
     tokenEndpoint: String(body.token_endpoint || `${BASE_URL}/v1/oauth/token`),
-    intervalSeconds: Math.max(2, Number(body.interval) || 5),
+    intervalSeconds,
+    nextPollAtMs: Date.now() + intervalSeconds * 1000,
     expiresAtMs: Date.now() + expiresIn * 1000,
   };
   await LocalStorage.setItem(STORAGE_KEY_DEVICE, JSON.stringify(session));
@@ -276,8 +272,21 @@ export async function startDeviceSignIn(): Promise<PendingDeviceSession> {
 
 export async function checkDeviceSignInOnce(
   session: PendingDeviceSession,
-): Promise<string | null> {
-  const resp = await fetch(session.tokenEndpoint, {
+  signal: AbortSignal,
+): Promise<PendingDeviceSession | null> {
+  const assertCurrent = async () => {
+    signal.throwIfAborted();
+    const current = await getPendingDeviceSession();
+    signal.throwIfAborted();
+    if (current?.deviceCode !== session.deviceCode) {
+      throw new Error("Sign-in expired or replaced. Start a new sign-in.");
+    }
+    return current;
+  };
+  const current = await assertCurrent();
+  if (Date.now() < (current.nextPollAtMs ?? 0)) return current;
+  const resp = await fetch(current.tokenEndpoint, {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -286,27 +295,38 @@ export async function checkDeviceSignInOnce(
     },
     body: new URLSearchParams({
       grant_type: DEVICE_GRANT_TYPE,
-      device_code: session.deviceCode,
+      device_code: current.deviceCode,
     }).toString(),
   });
   const body = await parseJson(resp);
-  if (typeof body.access_token === "string" && body.access_token.trim()) {
-    await saveApiKey(body.access_token);
-    return body.access_token.trim();
-  }
-  const err = typeof body.error === "string" ? body.error : "";
+  await assertCurrent();
   if (
-    err === "access_denied" ||
-    err === "expired_token" ||
-    err === "invalid_grant"
+    resp.ok &&
+    typeof body.access_token === "string" &&
+    body.access_token.trim()
   ) {
+    await saveApiKey(body.access_token.trim());
+    return null;
+  }
+  if (body.error !== "authorization_pending" && body.error !== "slow_down") {
     await clearPendingDeviceSession();
     throw new SuprsonicApiError(
-      String(body.error_description || err),
+      String(
+        body.error_description || body.error || "Could not verify sign-in",
+      ),
       resp.status,
     );
   }
-  return null;
+  // RFC 8628 section 3.5 increases all subsequent intervals by five seconds.
+  const intervalSeconds =
+    current.intervalSeconds + (body.error === "slow_down" ? 5 : 0);
+  const updated = {
+    ...current,
+    intervalSeconds,
+    nextPollAtMs: Date.now() + intervalSeconds * 1000,
+  };
+  await LocalStorage.setItem(STORAGE_KEY_DEVICE, JSON.stringify(updated));
+  return updated;
 }
 
 export async function fetchAccount(

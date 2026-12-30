@@ -106,9 +106,12 @@ export default function VideoTranscriptCommand() {
             data.transcript ||
             "";
       if (!text.trim()) {
-        await showFailureToast("0 credits charged.", {
-          title: "No captions available for this video",
-        });
+        await showFailureToast(
+          "Try a video with captions in the selected language.",
+          {
+            title: "No captions available for this video",
+          },
+        );
         return;
       }
       toast.style = Toast.Style.Success;

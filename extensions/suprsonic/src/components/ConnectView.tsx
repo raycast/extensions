@@ -8,8 +8,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   checkDeviceSignInOnce,
   clearPendingDeviceSession,
@@ -28,96 +28,110 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
   const [session, setSession] = useState<PendingDeviceSession | null>(null);
   const [isWorking, setIsWorking] = useState(false);
 
-  const { isLoading: isRestoring } = usePromise(async () => {
-    const pending = await getPendingDeviceSession();
-    if (!pending) return null;
-    setSession(pending);
-    try {
-      const token = await checkDeviceSignInOnce(pending);
-      if (token) {
-        await showToast({
-          style: Toast.Style.Success,
-          title: "Connected to Suprsonic",
-        });
-        onConnected();
-      }
-    } catch {
-      setSession(null);
-    }
-    return pending;
-  }, []);
+  const [isRestoring, setRestoring] = useState(true);
+  const active = useRef<AbortController | null>(null);
+  const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
-    if (!session) return;
-    let active = true;
-    const timer = setInterval(async () => {
-      if (!active) return;
+    let live = true;
+    getPendingDeviceSession()
+      .then((pending) => {
+        if (live) setSession(pending);
+      })
+      .catch(() => {
+        if (live) setFailure("Could not restore sign-in.");
+      })
+      .finally(() => {
+        if (live) setRestoring(false);
+      });
+    return () => {
+      live = false;
+      active.current?.abort();
+    };
+  }, []);
+
+  const check = useCallback(
+    async (pending: PendingDeviceSession) => {
+      if (active.current) return;
+      const controller = new AbortController();
+      active.current = controller;
+      setIsWorking(true);
       try {
-        const token = await checkDeviceSignInOnce(session);
-        if (token && active) {
-          clearInterval(timer);
+        const next = await checkDeviceSignInOnce(pending, controller.signal);
+        if (controller.signal.aborted) return;
+        setSession(next);
+        setFailure(undefined);
+        if (!next) {
+          onConnected();
           await showToast({
             style: Toast.Style.Success,
             title: "Connected to Suprsonic",
           });
-          onConnected();
         }
-      } catch (err) {
-        clearInterval(timer);
-        if (active) {
-          setSession(null);
-          await showFailureToast(err, {
-            title: "Sign-in canceled or expired",
-          });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setFailure(
+          error instanceof Error ? error.message : "Could not verify sign-in.",
+        );
+        setSession(null);
+      } finally {
+        if (active.current === controller) {
+          active.current = null;
+          if (!controller.signal.aborted) setIsWorking(false);
         }
       }
-    }, session.intervalSeconds * 1000);
+    },
+    [onConnected],
+  );
+
+  useEffect(() => {
+    if (!session) return;
+    const delay = session.expiresAtMs - Date.now();
+    const expiry = setTimeout(
+      () => {
+        active.current?.abort();
+        active.current = null;
+        setIsWorking(false);
+        setSession(null);
+        setFailure("Sign-in expired. Start a new sign-in.");
+        void getPendingDeviceSession();
+      },
+      Math.max(0, delay),
+    );
+    const poll =
+      !isWorking && delay > 0
+        ? setTimeout(
+            () => void check(session),
+            Math.max(0, (session.nextPollAtMs ?? 0) - Date.now()),
+          )
+        : undefined;
     return () => {
-      active = false;
-      clearInterval(timer);
+      clearTimeout(poll);
+      clearTimeout(expiry);
     };
-  }, [session, onConnected]);
+  }, [session, check, isWorking]);
 
   async function handleStartSignIn() {
+    if (isRestoring || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
     setIsWorking(true);
+    setSession(null);
+    setFailure(undefined);
     try {
-      const started = await startDeviceSignIn();
+      await clearPendingDeviceSession();
+      const started = await startDeviceSignIn(controller.signal);
+      if (controller.signal.aborted) return;
       setSession(started);
       await open(started.verificationUrl);
-      await showToast({
-        style: Toast.Style.Animated,
-        title: `Browser opened (code ${started.userCode})`,
-        message: "Approve in your browser, then return here.",
-      });
     } catch (err) {
-      await showFailureToast(err, { title: "Could not start sign-in" });
+      if (!controller.signal.aborted)
+        await showFailureToast(err, { title: "Could not open sign-in" });
     } finally {
-      setIsWorking(false);
-    }
-  }
-
-  async function handleCheckNow() {
-    if (!session) return;
-    setIsWorking(true);
-    try {
-      const token = await checkDeviceSignInOnce(session);
-      if (token) {
-        await showToast({
-          style: Toast.Style.Success,
-          title: "Connected to Suprsonic",
-        });
-        onConnected();
-      } else {
-        await showToast({
-          style: Toast.Style.Animated,
-          title: "Still waiting for browser approval",
-        });
+      if (active.current === controller) {
+        active.current = null;
+        if (!controller.signal.aborted) setIsWorking(false);
       }
-    } catch (err) {
-      setSession(null);
-      await showFailureToast(err, { title: "Sign-in expired" });
-    } finally {
-      setIsWorking(false);
     }
   }
 
@@ -137,14 +151,14 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
         "Run **Scrape URL to Markdown**, **Video Transcript**, **Google Search (SERP)**, **Enrich Company**, and **Verify Email** directly from Raycast.",
         "",
         "- **25 free credits** on email confirmation (no credit card required).",
-        "- **1-click browser sign-in** shares your key cleanly with `~/.config/suprsonic/key` (CLI, Python SDK, Docker, VS Code).",
+        "- Browser sign-in saves your key in Raycast and leaves your CLI key file unchanged.",
         "- **Zero charge on failed calls.**",
       ].join("\n");
 
   return (
     <Detail
       isLoading={isRestoring || isWorking}
-      markdown={markdown}
+      markdown={failure ? failure + "\n\n" + markdown : markdown}
       actions={
         <ActionPanel>
           {session ? (
@@ -152,7 +166,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
               <Action
                 title="Check Connection Now"
                 icon={Icon.CheckCircle}
-                onAction={handleCheckNow}
+                onAction={() => check(session)}
               />
               <Action.OpenInBrowser
                 title="Open Verification Link Again"
@@ -161,11 +175,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
               <Action
                 title="Start New Sign-In Link"
                 icon={Icon.RotateClockwise}
-                onAction={async () => {
-                  await clearPendingDeviceSession();
-                  setSession(null);
-                  await handleStartSignIn();
-                }}
+                onAction={handleStartSignIn}
               />
             </>
           ) : (

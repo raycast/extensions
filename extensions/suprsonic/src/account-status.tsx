@@ -24,6 +24,7 @@ export default function AccountStatusCommand() {
   const {
     data: state,
     isLoading,
+    error,
     revalidate,
   } = usePromise(async () => {
     const key = await resolveApiKey();
@@ -33,20 +34,37 @@ export default function AccountStatusCommand() {
     return { connected: true as const, account };
   }, []);
 
-  if (!isLoading && (!state || !state.connected)) {
+  if (isLoading) return <Detail isLoading />;
+  if (error || !state) {
+    return (
+      <Detail
+        markdown="Could not load your Suprsonic account. Check your connection and try again."
+        actions={
+          <ActionPanel>
+            <Action
+              title="Retry"
+              icon={Icon.ArrowClockwise}
+              onAction={revalidate}
+            />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+  if (!state.connected) {
     return <ConnectView onConnected={revalidate} />;
   }
 
-  const acct = state?.connected ? state.account : undefined;
+  const acct = state.account;
   const credits =
     typeof acct?.credits === "number"
       ? acct.credits.toLocaleString("en-US")
-      : "0";
+      : "Unavailable";
   const markdown = [
     "# Suprsonic Account",
     "",
     `- **Account:** ${acct?.email || "Connected"}`,
-    `- **Plan:** ${acct?.plan || "free"}`,
+    `- **Plan:** ${acct?.plan || "Unavailable"}`,
     `- **Credits Remaining:** ${credits}`,
     "",
     "Failed API calls cost 0 credits. Your key also works in the Suprsonic Homebrew CLI, VS Code extension, and Hosted MCP server (`https://suprsonic.ai/v1/mcp`).",
@@ -71,7 +89,7 @@ export default function AccountStatusCommand() {
           style: Toast.Style.Animated,
           title: "Clear API Key in Preferences to finish signing out",
           message:
-            "Cleared browser and CLI keys; remove the key saved in Extension Preferences.",
+            "Raycast has disconnected browser sign-in. Your CLI file is unchanged.",
         });
         await openExtensionPreferences();
         revalidate();

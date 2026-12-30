@@ -2,6 +2,10 @@
 
 Run Suprsonic's web scraping, YouTube/TikTok transcript, Google SERP, company enrichment, and email verification APIs directly from Raycast on macOS and Windows.
 
+New accounts get 25 free credits after email confirmation. To keep using the commands after that, [buy a credit pack or choose a paid plan](https://suprsonic.ai/plans).
+
+Browser sign-in stores your key in Raycast. The extension can read an existing Suprsonic CLI key as a fallback and never changes the CLI file.
+
 ## Commands
 
 - **Scrape URL to Markdown**: Extract clean LLM-ready Markdown from any webpage (auto-reads a URL from your clipboard).
