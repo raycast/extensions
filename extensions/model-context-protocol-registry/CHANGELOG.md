@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Yambroz MCP Servers] - {PR_MERGE_DATE}
+## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 - Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
