@@ -4,8 +4,8 @@ import path from "node:path";
 import { execBinary, getRaycastPaths } from "../helpers/applescript";
 import { geckoConfig, type GeckoBrowserId } from "./gecko-config";
 import { FIREFOX_ADDON_ID, FIREFOX_DIRECTORY, ZEN_DIRECTORY } from "./firefox-integration";
-import { downloadCompanionArchive, httpsUrl, readCompanionFeed } from "./companion-download";
-import { hasFirefoxCompanionUpdate, isCompanionVersion, type FirefoxCompanionRelease } from "./companion-release";
+import { downloadCompanionArchive } from "./companion-download";
+import { isFirefoxAssetUrl, isCompanionVersion, type FirefoxCompanionRelease } from "./companion-release";
 
 const MAX_XPI_BYTES = 10 * 1024 * 1024;
 
@@ -16,37 +16,19 @@ function validateRelease(value: unknown): FirefoxCompanionRelease {
     !isCompanionVersion(release.version) ||
     typeof release.sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(release.sha256) ||
-    typeof release.xpiUrl !== "string" ||
-    !httpsUrl(release.xpiUrl).pathname.toLowerCase().endsWith(".xpi")
+    !isFirefoxAssetUrl(release.xpiUrl)
   ) {
-    throw new Error("Firefox companion release needs a version, HTTPS XPI URL, and SHA-256 checksum");
+    throw new Error("Firefox companion release needs a version, GitHub release asset ID, and SHA-256 checksum");
   }
   return release as FirefoxCompanionRelease;
 }
 
-export async function getFirefoxCompanionRelease(
-  fetcher: typeof fetch = fetch,
-): Promise<FirefoxCompanionRelease | null> {
+export async function getFirefoxCompanionRelease(): Promise<FirefoxCompanionRelease | null> {
   const assets = getRaycastPaths().assetsPath ?? path.resolve("assets");
   const config = JSON.parse(await readFile(path.join(assets, "companion-integration.json"), "utf8"));
   if (config.companion === null) return null;
-  const bundled = validateRelease(config.companion);
-  try {
-    const remote = await readCompanionFeed("companion-integration.json", fetcher);
-    if (!remote) return bundled;
-    const latest = validateRelease(remote);
-    const expectedUrl = `https://github.com/chenghsj/app-hopper/releases/download/companion-v${latest.version}/app-hopper-companion-${latest.version}.xpi`;
-    if (
-      latest.xpiUrl === expectedUrl &&
-      latest.version.split(".")[0] === bundled.version.split(".")[0] &&
-      hasFirefoxCompanionUpdate([bundled.version], latest)
-    ) {
-      return latest;
-    }
-  } catch {
-    // Offline or invalid feed: the bundled release is still independently verifiable.
-  }
-  return bundled;
+  // A replacement upload gets a different asset ID, even if it reuses the filename.
+  return validateRelease(config.companion);
 }
 
 async function validatePackage(
@@ -96,7 +78,14 @@ export async function downloadFirefoxCompanion(
     }
     const temp = `${file}.${randomUUID()}.tmp`;
     try {
-      await downloadCompanionArchive(release.xpiUrl, temp, MAX_XPI_BYTES, fetcher);
+      await downloadCompanionArchive(
+        release.xpiUrl,
+        temp,
+        MAX_XPI_BYTES,
+        fetcher,
+        ["api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"],
+        { Accept: "application/octet-stream" },
+      );
       await validatePackage(temp, release, browserId);
       await rename(temp, file);
       return file;

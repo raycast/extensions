@@ -1,7 +1,7 @@
 import { Action, Clipboard, Icon, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { Airline } from "soaring-symbols";
-import { countryName, previewUrl } from "./airlines";
+import { countryName, iataCode, previewUrl } from "./airlines";
 import { getSVGContent } from "./fetch";
 
 // What a widget can show: airlines still flying that have an icon
@@ -43,7 +43,9 @@ export const brandColor = (airline: Airline): string | undefined =>
 
 // "VN · HVN · Vietnam", leaving out what the airline lacks
 export const airlineCodes = (airline: Airline): string =>
-  [airline.iata, airline.icao, airline.country ? countryName(airline.country) : undefined].filter(Boolean).join(" · ");
+  [iataCode(airline), airline.icao, airline.country ? countryName(airline.country) : undefined]
+    .filter(Boolean)
+    .join(" · ");
 
 // Widgets can't push views, so this opens Airline Information searched to the airline
 export const OpenAirlineInfoAction = (props: { airline: Airline }) => (

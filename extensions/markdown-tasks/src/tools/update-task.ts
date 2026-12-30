@@ -1,5 +1,5 @@
 import { Tool } from "@raycast/api";
-import { findTaskById, toolContext, updateTask, withoutWaitingTag } from "../api/aiTools.service";
+import { describeMove, findTaskById, toolContext, updateTask, withoutStatusTags } from "../api/aiTools.service";
 import { childNotes } from "../api/tasks.service";
 
 type Input = {
@@ -17,15 +17,19 @@ type Input = {
   due?: string;
   /** True to mark as waiting on someone (#waiting), false to make it a normal task again. */
   waiting?: boolean;
+  /** True to make this the task the user is doing now (#doing; stops any other doing task), false to stop doing it. */
+  doing?: boolean;
   /** New priority, or "none" to clear it. Omit to keep it. */
   priority?: "highest" | "high" | "medium" | "low" | "lowest" | "none";
   /** "completed" to check it off, "cancelled" to cancel it, "open" to reopen it. */
   status?: "open" | "completed" | "cancelled";
   /** Move to this project (title, alias or path from get-projects), or "Inbox". */
   project?: string;
+  /** Move to this area (name from get-projects), with no project. Omit when moving to a project. */
+  area?: string;
 };
 
-function changes(input: Input, currentNotes: string) {
+function changes(input: Input, currentNotes: string, destination?: string) {
   const rows: { name: string; value?: string }[] = [];
   const set = (v?: string) => (v?.trim() ? v.trim() : undefined);
   if (set(input.title)) rows.push({ name: "Title", value: set(input.title) });
@@ -34,7 +38,8 @@ function changes(input: Input, currentNotes: string) {
   if (set(input.due)) rows.push({ name: "Due", value: set(input.due) });
   if (input.priority) rows.push({ name: "Priority", value: input.priority });
   if (input.waiting !== undefined) rows.push({ name: "Waiting", value: input.waiting ? "yes" : "no" });
-  if (set(input.project)) rows.push({ name: "Move to", value: set(input.project) });
+  if (input.doing !== undefined) rows.push({ name: "Doing", value: input.doing ? "yes, stops any other" : "no" });
+  if (destination) rows.push({ name: "Move to", value: destination });
   if (set(input.notes)) {
     // Show what is being replaced, so dropped notes or subtasks are visible before confirming.
     if (currentNotes) rows.push({ name: "Replaces notes", value: currentNotes });
@@ -45,14 +50,16 @@ function changes(input: Input, currentNotes: string) {
 }
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  const task = await findTaskById(await toolContext(), input.id);
+  const ctx = await toolContext();
+  const task = await findTaskById(ctx, input.id);
+  const destination = await describeMove(ctx, input);
   return {
-    message: `Update "${withoutWaitingTag(task.title)}"?`,
-    info: [{ name: "Project", value: task.note }, ...changes(input, childNotes(task).join("\n"))],
+    message: `Update "${withoutStatusTags(task.title)}"?`,
+    info: [{ name: "Project", value: task.note }, ...changes(input, childNotes(task).join("\n"), destination)],
   };
 };
 
-/** Edit a task: title, notes (add or replace), When and due dates, priority, waiting, status (complete, cancel, reopen), or move it to another project. Returns the task with its new id. */
+/** Edit a task: title, notes (add or replace), When and due dates, priority, waiting, doing, status (complete, cancel, reopen), or move it to another project or area. Returns the task with its new id. */
 export default async function tool(input: Input) {
   return updateTask(await toolContext(), input);
 }
