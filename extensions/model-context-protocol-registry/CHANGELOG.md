@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update pdata MCP Server] - 2026-12-30
+## [Update pdata MCP Server] - {PR_MERGE_DATE}
 
 - Update the pdata Prediction Markets entry in the official registry: the server now also reads order books and single trades of Polymarket and Kalshi. The description no longer gives a number of tools, because it changes.
 
