@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "glimpse",
+    title: "Glimpse",
+    description:
+      "Compare up to five keywords, analyze seasonal patterns, and track demand using five years of Google Trends data. Glimpse converts relative search interest into estimated absolute search volumes. Try sample searches without signing in. Other keywords require OAuth. Free usage is limited, and paid calls are disabled by default.",
+    icon: getFavicon("https://meetglimpse.com"),
+    homepage: "https://meetglimpse.com/google-trends-mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.meetglimpse.com/mcp"],
+    },
+    remoteUrl: "https://api.meetglimpse.com/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:

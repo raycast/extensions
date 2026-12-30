@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Glimpse MCP Server] - {PR_MERGE_DATE}
+
+- Add Glimpse for Google Trends keyword comparisons, seasonal patterns, and estimated search volumes.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
