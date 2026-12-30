@@ -1,9 +1,11 @@
+import { environment } from "@raycast/api";
+import { join } from "path";
 import { readFileSync } from "fs-extra";
 import { DictionaryItem } from "./types";
 import { Dispatch, SetStateAction } from "react";
 
 export const readDictionaryData = (path: string) => {
-  return readFileSync(__dirname + "/assets/data/" + path, "utf8");
+  return readFileSync(join(environment.assetsPath, "data", path), "utf8");
 };
 
 export const getTranslation = (
