@@ -380,3 +380,72 @@ test("fetchClaudeUsage identifies itself as Claude Code so the usage endpoint do
   const init = fetchMock.mock.calls[0].arguments[1] as RequestInit;
   assert.match((init.headers as Record<string, string>)["User-Agent"], /^claude-code\//);
 });
+
+test("readClaudeKeychainItem prefers the current user's item over an older one", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account === "me" ? "current" : "stale"),
+    () => "unknown",
+  );
+  assert.deepEqual(item, { password: "current", account: "me" });
+});
+
+test("readClaudeKeychainItem falls back to the account found for the service", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const passwords: Record<string, string> = { unknown: "other" };
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account ? (passwords[account] ?? null) : "first match"),
+    () => "unknown",
+  );
+  assert.deepEqual(item, { password: "other", account: "unknown" });
+});
+
+test("readClaudeKeychainItem skips a fallback item that disappears between lookups", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account ? null : "another account"),
+    () => "unknown",
+  );
+  assert.deepEqual(item, { password: null, account: null });
+});
+
+for (const [name, failure] of [
+  ["cancelled", { status: 128 }],
+  ["timed-out", { status: null, code: "ETIMEDOUT" }],
+] as const) {
+  test(`readClaudeKeychainItem stops after one password request when it is ${name}`, async (t) => {
+    const { readClaudeKeychainItem } = await import("./fetcher.ts");
+    const readPassword = t.mock.fn((): string | null => {
+      throw Object.assign(new Error(name), failure);
+    });
+    const readAccount = t.mock.fn(() => "unknown");
+    const item = readClaudeKeychainItem("Claude Code-credentials", "me", readPassword, readAccount);
+    assert.deepEqual(item, { password: null, account: null });
+    assert.equal(readPassword.mock.callCount(), 1);
+    assert.equal(readAccount.mock.callCount(), 0);
+  });
+}
+
+test("readClaudeKeychainItem keeps the fallback scoped to an empty account name", async (t) => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const readPassword = t.mock.fn((_service: string, account?: string) => (account === "" ? "login" : null));
+  const item = readClaudeKeychainItem("Claude Code-credentials", "me", readPassword, () => "");
+  assert.deepEqual(item, { password: "login", account: "" });
+});
+
+test("readClaudeKeychainItem still reads a login whose account name is unreadable", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account === undefined ? "login" : null),
+    () => null,
+  );
+  assert.deepEqual(item, { password: "login", account: null });
+});

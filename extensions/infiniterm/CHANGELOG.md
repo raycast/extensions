@@ -1,5 +1,9 @@
 # Infiniterm Changelog
 
+## [WarpDrive] - 2026-12-28
+
+- The Finder commands (Open in Infiniterm, Open in Current Workspace, Open File, Open Diff, New Terminal Card) also work with WarpDrive in front: they use its selection, or the folder of its active pane
+
 ## [Join Host] - 2026-12-10
 
 - New Join Host command: open a viewer window on another host's canvas, from the hosts you joined before or a new one

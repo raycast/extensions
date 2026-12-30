@@ -8,7 +8,8 @@
   "contributors": [
     "marckohlbrugge",
     "chrismessina",
-    "mattiacolombomc"
+    "mattiacolombomc",
+    "yanbing_hao"
   ],
   "categories": [
     "Developer Tools"
@@ -174,6 +175,46 @@
       "title": "Search Rex Session Output",
       "description": "Search what was typed and printed in every Rex terminal on this Mac, and go to the pane of a match.",
       "mode": "view"
+    },
+    {
+      "name": "quick-new-session",
+      "title": "Quick New Session",
+      "description": "Create a Rex session on this Mac immediately without opening the form.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "sessionName",
+          "placeholder": "Session Name",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-with-rex",
+      "title": "Open with Rex",
+      "description": "Open the selected Finder items, active Finder folder, or home directory in Rex.",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "openIn",
+          "title": "Open In",
+          "description": "Choose whether to open folders in a new tab or a new session.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tab",
+          "data": [
+            {
+              "title": "New Tab (Current Session)",
+              "value": "tab"
+            },
+            {
+              "title": "New Session",
+              "value": "session"
+            }
+          ]
+        }
+      ]
     }
   ],
   "widgets": [

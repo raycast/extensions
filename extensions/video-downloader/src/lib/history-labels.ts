@@ -9,6 +9,7 @@ import {
   type Download,
 } from "./download-status.js";
 import { isAudioFile } from "./thumbnail-files.js";
+import type { VideoVariant } from "./variant-suffix.js";
 
 // What Download History says about its rows. Nothing here touches Raycast or the disk.
 
@@ -25,6 +26,13 @@ export function formatTag(status: Download): string | undefined {
       .slice(1)
       .toUpperCase() || undefined
   );
+}
+
+// The sidebar's Format row: the file type, then the codec and height read
+// from the file, since a VP9 MP4 and an H.264 one look alike otherwise.
+export function formatText(tag: string | undefined, video: VideoVariant | undefined): string | undefined {
+  if (!tag) return undefined;
+  return [tag, video?.codec, video?.height && `${video.height}p`].filter(Boolean).join(" · ");
 }
 
 // Whether a download is audio: what was asked for, else its file type, as

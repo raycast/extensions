@@ -5,7 +5,7 @@ import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
-import { InvalidSessionTokenError } from "~/utils/errors";
+import { InvalidSessionTokenError, NotLoggedInError, getDisplayableErrorMessage } from "~/utils/errors";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
@@ -38,15 +38,13 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       await pendingAction;
 
       const toast = await showToast({
-        title: args?.retryInvalidSessionToken ? "Clearing session and retrying..." : "Validating...",
+        title: args?.retryInvalidSessionToken ? "Clearing session and retrying..." : "Unlocking vault...",
         message: "Please wait",
         style: Toast.Style.Animated,
       });
 
-      const { error, result: vaultState } = await bitwarden.status();
-      if (error) throw error;
-
-      if (vaultState.status === "unauthenticated") {
+      let { error: unlockError } = await bitwarden.unlock(password);
+      if (unlockError instanceof NotLoggedInError) {
         try {
           toast.title = "Logging in...";
           const { error: loginError } = await bitwarden.login();
@@ -57,10 +55,11 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
             fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
           });
         }
+
+        toast.title = "Unlocking vault...";
+        ({ error: unlockError } = await bitwarden.unlock(password));
       }
 
-      toast.title = "Unlocking vault...";
-      const { error: unlockError } = await bitwarden.unlock(password);
       if (unlockError) {
         if (unlockError instanceof InvalidSessionTokenError && !args?.retryInvalidSessionToken) {
           return await onSubmit({ retryInvalidSessionToken: true });
@@ -201,6 +200,8 @@ function getUsefulError(error: unknown, password: string) {
     displayableError = "Invalid master password";
   } else if (/Invalid API Key/i.test(treatedError)) {
     displayableError = "Invalid Client ID or Secret";
+  } else {
+    displayableError = getDisplayableErrorMessage(error);
   }
   return { displayableError, treatedError };
 }

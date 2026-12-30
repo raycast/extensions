@@ -1,5 +1,5 @@
 import { Action, Tool } from "@raycast/api";
-import { findTaskById, removeTask, toolContext, withoutWaitingTag } from "../api/aiTools.service";
+import { findTaskById, removeTask, toolContext, withoutStatusTags } from "../api/aiTools.service";
 
 type Input = {
   /** Task id from get-tasks. */
@@ -10,7 +10,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const task = await findTaskById(await toolContext(), input.id);
   return {
     style: Action.Style.Destructive,
-    message: `Delete "${withoutWaitingTag(task.title)}" and its notes from ${task.note}?`,
+    message: `Delete "${withoutStatusTags(task.title)}" and its notes from ${task.note}?`,
   };
 };
 

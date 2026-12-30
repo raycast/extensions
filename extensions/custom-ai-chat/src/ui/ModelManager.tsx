@@ -15,7 +15,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useMemo, useState } from "react";
-import { deleteModelFromProvidersYaml, resetProvidersConfig } from "../config/providers-writer";
+import { deleteModelFromProvidersYaml } from "../config/providers-writer";
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
 import { useModelTesting } from "../hooks/use-model-testing";
 import { groupModelsByProvider } from "../lib/model";
@@ -24,6 +24,7 @@ import type { CatalogResult, ModelRef } from "../types";
 import { AddModelForm } from "./AddModelForm";
 import { EditModelForm } from "./EditModelForm";
 import { RenameGroupsForm } from "./RenameGroupsForm";
+import { resetConfigWithConfirm } from "./reset-config";
 import { ModelActions } from "./ModelActions";
 import { ModelDetail } from "./ModelDetail";
 import { SetupView } from "./SetupView";
@@ -142,24 +143,7 @@ export function ModelManager({
     [push, pop, handleSaved, deleteModel, invalidate, models],
   );
 
-  const startOver = useCallback(async () => {
-    const confirmed = await confirmAlert({
-      title: "Reset Configuration?",
-      message:
-        "Your providers.yaml has an invalid structure. Reset restores the default empty config; existing models and API keys will be removed.",
-      primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
-    });
-    if (!confirmed) {
-      return;
-    }
-    try {
-      await resetProvidersConfig();
-      await showToast({ style: Toast.Style.Success, title: "Configuration reset" });
-      handleSaved();
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to reset config" });
-    }
-  }, [handleSaved]);
+  const startOver = useCallback(() => resetConfigWithConfirm(handleSaved), [handleSaved]);
 
   if (catalog.status !== "ready" && catalog.status !== "missing" && catalog.status !== "empty") {
     return <SetupView catalog={catalog} onRetry={handleSaved} onStartOver={startOver} />;

@@ -1,5 +1,19 @@
 import { LookBackUnitType } from "./types";
 
+// Allow specific sign-in instructions before a code, without matching unrelated clauses.
+const enterCode = /(?:enter|type|use)\s+(?:(?:this|the|your)\s+)?(?:verification\s+)?code/;
+const destination =
+  /on\s+the\s+(?:challenge|sign[-\s]?in|log[-\s]?in|verification)\s+(?:page|screen)(?:\s+to\s+continue)?/;
+const purpose = /to\s+(?:continue|sign\s+in|log\s+in|verify\s+your\s+(?:account|email))/;
+const promptedCode = new RegExp(
+  String.raw`\b(?:code\s+is\s+|${enterCode.source}(?:\s+(?:${destination.source}|${purpose.source})\s*[:：]\s*|\s+))([a-z0-9]{4,8})\b(?!-\d)`,
+  "gi"
+);
+
+// Only the word before the comma distinguishes "PIN, ID 12345" from "Login in Boise, ID 83702".
+const cityStateZip = /\b[A-Z][A-Za-z'-]+,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/g;
+const credentialLabel = /\b(?:login|pin|code|passcode|password|otp|token),/i;
+
 /**
  * try to extract iMessage 2FA Code, empty result if not found any code
  *
@@ -57,7 +71,15 @@ export function extractCode(original: string): string | null {
       /(code\s*[:：]|is\s*[:：]|码|use code|passcode\s*[:：]|autoriza(?:ca|çã)o\s*[:：]|c(?:o|ó)digo\s*[:：])\s*([A-Z0-9]{4,8})($|\s|\\R|\t|\b|\.|,)/i
     );
   } else {
-    // more generic, brute force patterns
+    // Check prompted codes before the phone filter removes seven-digit numbers.
+    for (const [, candidate] of message.matchAll(promptedCode)) {
+      // Only the prompt is case-insensitive. Don't prioritize durations over a later PIN.
+      if (/^\d+(?:SECS?|MINS?|HRS?)$/.test(candidate)) continue;
+      if (/^[A-Z0-9]+$/.test(candidate) && /\d/.test(candidate)) return candidate;
+    }
+
+    message = message.replace(cityStateZip, (address) => (credentialLabel.test(address) ? address : " "));
+
     const phoneRegex = new RegExp(
       /(?:(?:\+?1\s*(?:[.-]\s*)?)?(?:\(\s*([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9])\s*\)|([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9]))\s*(?:[.-]\s*)?)?([2-9]1[02-9]|[2-9][02-9]1|[2-9][02-9]{2})\s*(?:[.-]\s*)?([0-9]{4})(?:\s*(?:#|x\.?|ext\.?|extension)\s*(\d+))?/,
       "ig"

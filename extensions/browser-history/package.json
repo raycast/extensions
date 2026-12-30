@@ -95,6 +95,10 @@
             {
               "title": "Zen",
               "value": "Zen"
+            },
+            {
+              "title": "Roar",
+              "value": "Roar"
             }
           ]
         },
@@ -176,6 +180,10 @@
             {
               "title": "Zen",
               "value": "Zen"
+            },
+            {
+              "title": "Roar",
+              "value": "Roar"
             }
           ]
         },
@@ -319,6 +327,14 @@
           "label": "Zen"
         },
         {
+          "name": "enableRoar",
+          "type": "checkbox",
+          "required": false,
+          "description": "Enable Roar history to show up in results",
+          "default": false,
+          "label": "Roar"
+        },
+        {
           "name": "profilePathChrome",
           "type": "textfield",
           "required": false,
@@ -444,6 +460,13 @@
           "required": false,
           "title": "Zen Profile Path",
           "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles"
+        },
+        {
+          "name": "profilePathRoar",
+          "type": "directory",
+          "required": false,
+          "title": "Roar Profile Path",
+          "description": "Path to Roar profile folder. Leave empty to use the first space. Default at /Users/username/Library/Application Support/Roar/Default"
         }
       ]
     }
