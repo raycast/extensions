@@ -1,6 +1,6 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   networkFingerprint,
   readPublicAddress,
@@ -8,6 +8,7 @@ import {
   queryFingerprint,
   publicAddressStatus,
   publicLookupFailed,
+  createRefreshGate,
   type AddressFamily,
   type AddressResult,
   type Provider,
@@ -31,6 +32,7 @@ async function loadAddress(
   direct: boolean,
   fingerprint: string,
   refresh: number,
+  force: boolean,
   customIPv4?: string,
   customIPv6?: string,
 ) {
@@ -39,7 +41,7 @@ async function loadAddress(
     direct,
     fingerprint,
     storage,
-    force: refresh > 0,
+    force,
     custom: { ipv4: customIPv4, ipv6: customIPv6 },
   });
   return { ...result, generation: refresh };
@@ -58,16 +60,42 @@ export function usePublicIps() {
   const network = networkFingerprint();
   const fingerprint = queryFingerprint(network, publicIpProvider, custom);
   const [refresh, setRefresh] = useState(0);
+  const refreshCounter = useRef(0);
+  const gate = useRef(createRefreshGate());
+  const load = useCallback(
+    (
+      family: AddressFamily,
+      provider: Provider,
+      direct: boolean,
+      network: string,
+      generation: number,
+      ipv4?: string,
+      ipv6?: string,
+    ) => {
+      const scope = JSON.stringify([provider, direct, queryFingerprint(network, provider, { ipv4, ipv6 })]);
+      return loadAddress(
+        family,
+        provider,
+        direct,
+        network,
+        generation,
+        gate.current.consume(scope, generation, family),
+        ipv4,
+        ipv6,
+      );
+    },
+    [],
+  );
   const ready = settings.data !== undefined;
   const ipv4 = usePromise(
-    loadAddress,
+    load,
     ["ipv4", publicIpProvider, directConnection, network, refresh, custom.ipv4, custom.ipv6],
     {
       execute: ready,
     },
   );
   const ipv6 = usePromise(
-    loadAddress,
+    load,
     ["ipv6", publicIpProvider, directConnection, network, refresh, custom.ipv4, custom.ipv6],
     {
       execute: ready,
@@ -94,7 +122,11 @@ export function usePublicIps() {
       ipv4.isLoading ||
       ipv6.isLoading ||
       (ready && ((!currentIPv4 && !ipv4.error) || (!currentIPv6 && !ipv6.error))),
-    refresh: () => setRefresh((value) => value + 1),
+    refresh: () => {
+      const generation = ++refreshCounter.current;
+      gate.current.issue(JSON.stringify([publicIpProvider, directConnection, fingerprint]), generation);
+      setRefresh(generation);
+    },
     setDirect: async (direct: boolean) => {
       await LocalStorage.setItem(DIRECT_KEY, direct);
       setSelection((value) => ({ ...value, direct }));

@@ -45,7 +45,7 @@ export default function LookUp({ ip }: { ip: string }) {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't Get IP Details"
-          description="IP details from ipapi.co are unavailable. Try again later."
+          description={error?.message ?? "IP details from ipapi.co are unavailable. Try again later."}
           actions={<ActionPanel>{refresh}</ActionPanel>}
         />
       ) : null}

@@ -42,6 +42,21 @@ export function queryFingerprint(network: string, provider: Provider, custom?: C
     .digest("hex");
 }
 
+/** A refresh request may bypass cache once per family, only for the selected scope. */
+export function createRefreshGate() {
+  let request: { scope: string; generation: number; consumed: Set<AddressFamily> } | undefined;
+  return {
+    issue(scope: string, generation: number) {
+      request = { scope, generation, consumed: new Set() };
+    },
+    consume(scope: string, generation: number, family: AddressFamily): boolean {
+      if (request?.scope !== scope || request.generation !== generation || request.consumed.has(family)) return false;
+      request.consumed.add(family);
+      return true;
+    },
+  };
+}
+
 export const SUCCESS_TTL_MS = 15 * 60 * 1000;
 export const FAILURE_TTL_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -205,18 +220,33 @@ export async function fetchPublicAddress(
 
 /** IP details are fetched only after the user explicitly opens IP Lookup. */
 export async function fetchIpDetails(ip: string, fetcher: Fetcher = defaultFetch): Promise<Record<string, unknown>> {
-  if (!isIP(ip)) throw new Error("Invalid IP address");
-  const response = await fetcher(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    redirect: "error",
-    headers: { "User-Agent": "raycast-myip/1.0" },
-  });
-  if (!response.ok) throw new Error(`IP lookup failed (HTTP ${response.status})`);
-  const data: unknown = JSON.parse(await response.text());
-  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Error("Invalid IP details response");
+  if (!isIP(ip)) throw new Error("Invalid IP address.");
+  const rateLimitMessage = "ipapi.co rate limit reached. Wait a while before retrying.";
+  let response: Awaited<ReturnType<Fetcher>>;
+  try {
+    response = await fetcher(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      redirect: "error",
+      headers: { "User-Agent": "raycast-myip/1.0" },
+    });
+  } catch {
+    throw new Error("Could not connect to ipapi.co. Check your connection and try again.");
+  }
+  if (response.status === 429) throw new Error(rateLimitMessage);
+  if (!response.ok) throw new Error(`ipapi.co returned HTTP ${response.status}. Try again later.`);
+  let data: unknown;
+  try {
+    data = JSON.parse(await response.text());
+  } catch {
+    throw new Error("ipapi.co returned an invalid response. Try again later.");
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new Error("ipapi.co returned an invalid response. Try again later.");
+  }
   const details = data as Record<string, unknown>;
+  if (details.error && details.reason === "RateLimited") throw new Error(rateLimitMessage);
   if (details.error || typeof details.ip !== "string" || !isIP(details.ip)) {
-    throw new Error("IP details unavailable");
+    throw new Error("IP details from ipapi.co are unavailable. Try again later.");
   }
   return details;
 }
