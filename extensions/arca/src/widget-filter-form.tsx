@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Action, ActionPanel, Color, Form, getPreferenceValues, Icon, popToRoot, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import {
   fetchWorkspaceFolders,
   fetchWorkspaceLabels,
@@ -45,6 +45,61 @@ const PRIORITY_OPTIONS = [
   { value: "none", title: "No priority" },
 ];
 
+type FilterOptions = {
+  workspaces: Workspace[];
+  lists: ListOption[];
+  statuses: StatusOption[];
+  labels: LabelOption[];
+};
+
+async function loadFilterOptions(apiKey: string): Promise<FilterOptions> {
+  const workspaces = await fetchWorkspaces(apiKey);
+  const perWorkspace = await Promise.all(
+    workspaces.map(async (workspace) => {
+      const [workspaceLists, workspaceFolders, workspaceStatuses, workspaceLabels] = await Promise.all([
+        fetchWorkspaceLists(apiKey, workspace.id),
+        fetchWorkspaceFolders(apiKey, workspace.id),
+        fetchWorkspaceStatuses(apiKey, workspace.id),
+        fetchWorkspaceLabels(apiKey, workspace.id),
+      ]);
+      const folderNames = new Map(workspaceFolders.map((folder) => [Number(folder.id), folder.name]));
+      const workspaceListOptions: ListOption[] = workspaceLists.map((list) => {
+        const folderId = list.folder_id != null ? Number(list.folder_id) : null;
+        return {
+          id: list.id,
+          name: list.name,
+          workspaceId: workspace.id,
+          workspaceName: workspace.name,
+          folderName: folderId != null ? (folderNames.get(folderId) ?? null) : null,
+        };
+      });
+      const workspaceStatusOptions: StatusOption[] = workspaceStatuses.map((status) => ({
+        id: status.id,
+        name: status.name,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+      }));
+      const workspaceLabelOptions: LabelOption[] = workspaceLabels.map((label) => ({
+        id: label.id,
+        name: label.name,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+      }));
+      return {
+        lists: workspaceListOptions,
+        statuses: workspaceStatusOptions,
+        labels: workspaceLabelOptions,
+      };
+    }),
+  );
+  return {
+    workspaces,
+    lists: perWorkspace.flatMap((workspace) => workspace.lists),
+    statuses: perWorkspace.flatMap((workspace) => workspace.statuses),
+    labels: perWorkspace.flatMap((workspace) => workspace.labels),
+  };
+}
+
 export default function WidgetFilterForm({ widget }: { widget?: string }) {
   const { apiKey } = getPreferenceValues<Preferences>();
   const initialWidget = WIDGET_OPTIONS.some((option) => option.name === widget)
@@ -62,13 +117,15 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   const [selectedPriorityValues, setSelectedPriorityValues] = useState<string[]>([]);
   const [labelMode, setLabelMode] = useState<Mode>("all");
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [lists, setLists] = useState<ListOption[]>([]);
-  const [statuses, setStatuses] = useState<StatusOption[]>([]);
-  const [labels, setLabels] = useState<LabelOption[]>([]);
-  const [isDataLoading, setIsDataLoading] = useState(true);
+  const { isLoading: isDataLoading, data: optionsData } = usePromise(loadFilterOptions, [apiKey], {
+    failureToastOptions: { title: "Could not load filters" },
+  });
+  const workspaces = optionsData?.workspaces ?? [];
+  const lists = optionsData?.lists ?? [];
+  const statuses = optionsData?.statuses ?? [];
+  const labels = optionsData?.labels ?? [];
+  const optionsLoaded = Boolean(optionsData);
   const [isFilterLoading, setIsFilterLoading] = useState(true);
-  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const isLoading = isDataLoading || isFilterLoading;
 
   function applyFilter(filter: WidgetFilter) {
@@ -101,62 +158,6 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
       cancelled = true;
     };
   }, [initialWidget]);
-
-  useEffect(() => {
-    async function load() {
-      try {
-        const loadedWorkspaces = await fetchWorkspaces(apiKey);
-        setWorkspaces(loadedWorkspaces);
-        const perWorkspace = await Promise.all(
-          loadedWorkspaces.map(async (workspace) => {
-            const [workspaceLists, workspaceFolders, workspaceStatuses, workspaceLabels] = await Promise.all([
-              fetchWorkspaceLists(apiKey, workspace.id),
-              fetchWorkspaceFolders(apiKey, workspace.id),
-              fetchWorkspaceStatuses(apiKey, workspace.id),
-              fetchWorkspaceLabels(apiKey, workspace.id),
-            ]);
-            const folderNames = new Map(workspaceFolders.map((folder) => [Number(folder.id), folder.name]));
-            const workspaceListOptions: ListOption[] = workspaceLists.map((list) => {
-              const folderId = list.folder_id != null ? Number(list.folder_id) : null;
-              return {
-                id: list.id,
-                name: list.name,
-                workspaceId: workspace.id,
-                workspaceName: workspace.name,
-                folderName: folderId != null ? (folderNames.get(folderId) ?? null) : null,
-              };
-            });
-            const workspaceStatusOptions: StatusOption[] = workspaceStatuses.map((status) => ({
-              id: status.id,
-              name: status.name,
-              workspaceId: workspace.id,
-              workspaceName: workspace.name,
-            }));
-            const workspaceLabelOptions: LabelOption[] = workspaceLabels.map((label) => ({
-              id: label.id,
-              name: label.name,
-              workspaceId: workspace.id,
-              workspaceName: workspace.name,
-            }));
-            return {
-              lists: workspaceListOptions,
-              statuses: workspaceStatusOptions,
-              labels: workspaceLabelOptions,
-            };
-          }),
-        );
-        setLists(perWorkspace.flatMap((workspace) => workspace.lists));
-        setStatuses(perWorkspace.flatMap((workspace) => workspace.statuses));
-        setLabels(perWorkspace.flatMap((workspace) => workspace.labels));
-        setOptionsLoaded(true);
-      } catch (error) {
-        await showFailureToast(error, { title: "Could not load filters" });
-      } finally {
-        setIsDataLoading(false);
-      }
-    }
-    load();
-  }, [apiKey]);
 
   useEffect(() => {
     if (isLoading || !optionsLoaded) return;
