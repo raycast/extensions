@@ -72,6 +72,14 @@ interface Options {
   fetch?: typeof fetch;
 }
 
+function isFresh({ asOf, tokenPass }: Credits) {
+  const now = Date.now();
+  if (now - Date.parse(asOf) >= 5 * 60_000) return false;
+  if (!tokenPass) return true;
+  const windowReset = tokenPass.fiveHourWindow?.resetsAt;
+  return Date.parse(tokenPass.resetsAt) > now && (!windowReset || Date.parse(windowReset) > now);
+}
+
 export async function loadCredits(
   { apiKey, cache, fetch: fetcher = fetch }: Options,
   refresh = false,
@@ -81,7 +89,7 @@ export async function loadCredits(
   const key = "credits-v3-" + createHash("sha256").update(apiKey).digest("hex");
   const raw = cache.get(key);
   const saved: Credits | undefined = raw ? JSON.parse(raw) : undefined;
-  if (saved && !refresh && Date.now() - Date.parse(saved.asOf) < 5 * 60_000) return saved;
+  if (saved && !refresh && isFresh(saved)) return saved;
 
   const response = await fetcher("https://ai-gateway.vercel.sh/v1/credits", {
     headers: { Authorization: "Bearer " + apiKey },

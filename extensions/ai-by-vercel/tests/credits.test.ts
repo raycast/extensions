@@ -9,6 +9,7 @@ const pass = {
 const response = { balance: "95.50", total_used: "24.50", token_pass: pass };
 
 function setup() {
+  vi.useFakeTimers({ now: new Date("2026-12-29T12:00:00Z") });
   const store = new Map<string, string>();
   const cache = { get: store.get.bind(store), set: store.set.bind(store), remove: store.delete.bind(store) };
   const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json(response));
@@ -125,7 +126,6 @@ describe("AI Gateway credits", () => {
   });
 
   it("shares readings between entry points, scopes them by key and supports forced and timed refresh", async () => {
-    vi.useFakeTimers();
     const { options } = setup();
     const first = await loadCredits(options);
     expect(await loadCredits(options)).toEqual(first);
@@ -136,15 +136,46 @@ describe("AI Gateway credits", () => {
     await loadCredits(options, true);
     expect((await loadCredits(options)).gateway.balanceUSD).toBe(14);
     expect(options.fetch).toHaveBeenCalledTimes(3);
-    vi.advanceTimersByTime(15 * 60_000);
+    vi.advanceTimersByTime(5 * 60_000);
     await loadCredits(options);
     expect(options.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  const reset = "2026-12-29T12:01:00Z";
+  it.each([
+    ["monthly", { ...pass, resets_at: reset, window: null }],
+    ["five-hour", { ...pass, window: { ...pass.window, resets_at: reset } }],
+  ] as const)("refreshes at the %s reset even within the five-minute cache lifetime", async (_, token_pass) => {
+    const { options } = setup();
+    options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass }));
+    const saved = await loadCredits(options);
+
+    vi.advanceTimersByTime(59_999);
+    expect(await loadCredits(options)).toEqual(saved);
+    expect(options.fetch).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1);
+    expect((await loadCredits(options)).tokenPass).toMatchObject({
+      resetsAt: pass.resets_at, fiveHourWindow: { resetsAt: pass.window.resets_at },
+    });
+    expect(options.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks pre-reset usage stale when the automatic refresh fails", async () => {
+    const { options } = setup();
+    vi.setSystemTime(new Date("2026-12-29T12:47:00Z"));
+    const saved = await loadCredits(options);
+    vi.advanceTimersByTime(61_000);
+    options.fetch.mockRejectedValueOnce(new Error("offline"));
+    expect(await loadCredits(options)).toEqual({ ...saved, isStale: true });
   });
 
   it("distinguishes no subscription, unavailable balance, and zero credit", async () => {
     const { options } = setup();
     options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass: null }));
+    await loadCredits(options);
     expect((await loadCredits(options)).tokenPass).toBeNull();
+    expect(options.fetch).toHaveBeenCalledTimes(1);
     for (const remaining of [null, "0"]) {
       options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass: { ...pass, remaining, window: null } }));
       expect((await loadCredits(options, true)).tokenPass).toEqual({
@@ -161,7 +192,9 @@ describe("AI Gateway credits", () => {
     const { options } = setup();
     const window = { ...pass.window, used: "0", resets_at: null };
     options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass: { ...pass, window } }));
+    await loadCredits(options);
     expect((await loadCredits(options)).tokenPass?.fiveHourWindow).toMatchObject({ remainingPercent: 100, resetsAt: null });
+    expect(options.fetch).toHaveBeenCalledTimes(1);
     options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass: { ...pass, window: { ...pass.window, used: "1" } } }));
     expect((await loadCredits(options, true)).tokenPass?.fiveHourWindow?.remainingPercent).toBe(0);
   });
