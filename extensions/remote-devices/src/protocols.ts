@@ -370,7 +370,9 @@ export function detectDirectQuery(
   const raw = query?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
 
-  if (protocolOverride === "url") {
+  // Numeric phone links resemble host:port pairs when no protocol was selected.
+  const phoneLink = /^(?:tel|sms|callto|facetime|facetime-audio):\d+$/i.test(raw);
+  if (protocolOverride === "url" || (!protocolOverride && phoneLink)) {
     const customUrl = normalizeCustomUrl(raw);
     if (!customUrl) return undefined;
     return {
