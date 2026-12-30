@@ -1,6 +1,6 @@
 # IPA Tramslator Changelog
 
-## [Windows support] - {PR_MERGE_DATE}
+## [Windows support] - 2026-12-30
 
 - Translate and copy phonetic transcriptions on Windows.
 
