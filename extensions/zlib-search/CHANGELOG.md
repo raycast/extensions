@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Downloads View] - {PR_MERGE_DATE}
+## [Downloads View] - 2026-12-30
 
 ### Added
 
