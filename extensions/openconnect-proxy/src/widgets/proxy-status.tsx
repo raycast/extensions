@@ -21,7 +21,7 @@ export default function ProxyStatus() {
   );
 
   // The narrowest widget fits three single-line rows.
-  const signedOut = status?.state === "empty";
+  const needsLogin = status?.state === "empty";
   const row =
     !status || status.state === "error" || status.state === "empty"
       ? undefined
@@ -33,8 +33,10 @@ export default function ProxyStatus() {
   return (
     <Widget.List layout="rows" isLoading={!status || sampling} actions={actions}>
       <Widget.EmptyState
-        title={!status ? "Checking Status…" : signedOut ? "Signed Out" : "Status Unavailable"}
-        subtitle={!status ? undefined : signedOut ? "Sign in to OpenConnect" : "Refresh or open the manager"}
+        title={!status ? "Checking Status…" : needsLogin ? "Sign In Required" : "Status Unavailable"}
+        subtitle={
+          !status ? undefined : needsLogin ? "Connect with the current settings" : "Refresh or open the manager"
+        }
       />
       {row && (
         <>
