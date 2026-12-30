@@ -1,6 +1,6 @@
 # PR Canary Changelog
 
-## [Request Review in Slack] - {PR_MERGE_DATE}
+## [Request Review in Slack] - 2026-12-30
 
 - Request a review with ⌘⇧R: posts the pull request's title and link to a Slack channel as you (set the Slack Review Channel preference)
 
