@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Finder World MCP Server] - {PR_MERGE_DATE}
+
+- Add Finder World to the official registry: a public, read-only Korean directory hub of 19 category portals. Search 19,664 Korean dental clinics by name, station, district or conditions (Saturday, night, parking, specialist), read one clinic's public facts, list categories with live visit statistics, and get per-portal summaries. Six read-only tools. Hosted Streamable HTTP server at https://finderworld.org/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
