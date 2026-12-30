@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
-import { errorMessage } from "../lib/cli-errors";
+import { Action, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { useState } from "react";
 import { pingPeer } from "../lib/tailscale";
 import type { Device } from "../lib/types";
+import ErrorEmptyView from "./ErrorEmptyView";
 
 export default function PingAction({ device }: { device: Device }) {
   const { push } = useNavigation();
@@ -9,15 +10,10 @@ export default function PingAction({ device }: { device: Device }) {
   if (device.self || !address) return null;
 
   async function ping() {
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Pinging ${device.name}` });
     try {
-      const reply = await pingPeer(address);
-      toast.style = Toast.Style.Success;
-      toast.title = `Pong from ${device.name}`;
-      toast.message = reply;
+      await pingWithToast(device, address);
     } catch (error) {
-      await toast.hide();
-      push(<PingFailure device={device} message={errorMessage(error)} />);
+      push(<PingFailure device={device} address={address} initialError={error} />);
     }
   }
 
@@ -26,16 +22,35 @@ export default function PingAction({ device }: { device: Device }) {
   );
 }
 
-function PingFailure({ device, message }: { device: Device; message: string }) {
+async function pingWithToast(device: Device, address: string): Promise<void> {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Pinging ${device.name}` });
+  try {
+    const reply = await pingPeer(address);
+    toast.style = Toast.Style.Success;
+    toast.title = `Pong from ${device.name}`;
+    toast.message = reply;
+  } catch (error) {
+    await toast.hide();
+    throw error;
+  }
+}
+
+function PingFailure({ device, address, initialError }: { device: Device; address: string; initialError: unknown }) {
+  const [error, setError] = useState(initialError);
+  const { pop } = useNavigation();
+
+  async function retry() {
+    try {
+      await pingWithToast(device, address);
+      pop();
+    } catch (retryError) {
+      setError(retryError);
+    }
+  }
+
   return (
-    <Detail
-      navigationTitle={`Ping ${device.name}`}
-      markdown={`Couldn’t ping **${device.name}**.\n\n\`\`\`\n${message}\n\`\`\``}
-      actions={
-        <ActionPanel>
-          <Action.CopyToClipboard title="Copy Error" content={message} shortcut={Keyboard.Shortcut.Common.Copy} />
-        </ActionPanel>
-      }
-    />
+    <List navigationTitle={`Ping ${device.name}`}>
+      <ErrorEmptyView error={error} fallbackTitle={`Couldn’t ping ${device.name}`} onRetry={retry} />
+    </List>
   );
 }

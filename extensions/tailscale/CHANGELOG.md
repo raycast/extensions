@@ -2,7 +2,7 @@
 
 ## [Ping Devices and Toggle Shields up] - {PR_MERGE_DATE}
 
-- Added a Ping action to devices that shows the reply path as a toast, or the ping error with a Copy Error action
+- Added a Ping action to devices that shows the reply path as a toast, or a ping error with Try Again and Copy Error actions
 - Added Toggle Shields up to block or allow incoming connections to this device (`shields-up`)
 
 ## [Run Doctor] - 2026-12-14

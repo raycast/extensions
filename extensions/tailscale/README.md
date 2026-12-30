@@ -76,7 +76,7 @@
 | Copy IPv4 | `↵` | Copy a device's Tailscale IPv4 address |
 | Copy MagicDNS | | Copy a device's MagicDNS name |
 | Copy IPv6 | | Copy a device's Tailscale IPv6 address |
-| Ping | `⌘ ⇧ P` | Ping a device and show the reply path in a toast, or the error with Copy Error |
+| Ping | `⌘ ⇧ P` | Ping a device and show the reply path in a toast, or the error with Try Again and Copy Error |
 | Run Doctor | `↵` | When a list shows a setup error, open Run Doctor |
 | Try Again / Check Again | `⌘ R` | Reload after fixing a problem |
 | Copy Error | `⌘ ⇧ C` | Copy the full error message |
