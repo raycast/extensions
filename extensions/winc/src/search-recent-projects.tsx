@@ -8,9 +8,8 @@ import {
   LocalStorage,
   open,
   PopToRootType,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { readGitStatus, type GitStatus } from "./git";
 import { gitAccessories } from "./git-accessories";
@@ -48,49 +47,54 @@ async function openProject(path: string) {
   try {
     await open(path, "com.deeix.winc");
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could Not Open Project in Winc",
-      message: error instanceof Error ? error.message : "Check that Winc is installed and the folder is accessible.",
-    });
+    await showFailureToast(error, { title: "Could Not Open Project in Winc" });
     return;
   }
   await closeMainWindow({ clearRootSearch: true, popToRootType: PopToRootType.Immediate });
 }
 
-export default function SearchRecentProjects() {
-  const [projects, setProjects] = useState<string[]>();
-  const [error, setError] = useState<string>();
+async function loadProjects() {
+  const savedAliases = LocalStorage.allItems<Aliases>().catch((error: unknown) => {
+    void showFailureToast(error, { title: "Could Not Load Aliases" });
+    return {};
+  });
+  const [projects, aliases] = await Promise.all([readRecentProjects(), savedAliases]);
+  return { projects, aliases };
+}
 
+export default function SearchRecentProjects() {
   const [aliases, setAliases] = useState<Aliases>({});
+  const { data, error, isLoading, revalidate } = usePromise(loadProjects, [], {
+    onData: (result) => setAliases(result.aliases),
+    onError: () => {
+      // Show the error and retry action inline, without a duplicate toast.
+    },
+  });
+  const projects = data?.projects;
   const statuses = useGitStatuses(projects);
 
-  useEffect(() => {
-    const savedAliases = LocalStorage.allItems<Aliases>().catch(() => {
-      void showToast({ style: Toast.Style.Failure, title: "Could Not Load Aliases" });
-      return {};
-    });
-    Promise.all([readRecentProjects(), savedAliases]).then(
-      ([paths, names]) => {
-        setAliases(names);
-        setProjects(paths);
-      },
-      (reason: unknown) => {
-        setError(
-          reason instanceof SyntaxError
-            ? "Winc’s state.json contains invalid JSON. Try again later."
-            : reason instanceof Error
-              ? reason.message
-              : "Check that Raycast can read Winc’s history and your project folders.",
-        );
-      },
-    );
-  }, []);
-
   return (
-    <List isLoading={!projects && !error} searchBarPlaceholder="Search by alias, project name, or path…">
+    <List isLoading={isLoading} searchBarPlaceholder="Search by alias, project name, or path…">
       {error ? (
-        <List.EmptyView icon={Icon.ExclamationMark} title="Could Not Load Recent Projects" description={error} />
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Load Recent Projects"
+          description={
+            error instanceof SyntaxError ? "Winc’s state.json contains invalid JSON. Try again later." : error.message
+          }
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={async () => {
+                  await revalidate();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
       ) : projects?.length === 0 ? (
         <List.EmptyView
           icon={Icon.Folder}

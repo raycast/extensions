@@ -21,7 +21,7 @@ Clear the field and save to restore the folder name. Press Escape to cancel edit
 ## Read Git status
 
 The list loads before Git checks finish. Each time you run the command, the extension checks
-up to four folders at a time with the system Git executable (`/usr/bin/git`).
+up to four folders at a time.
 
 - A green check means the working tree is clean. A detached HEAD shows a short commit ID.
 - An orange count includes staged, unstaged, and untracked entries. An untracked folder can count as one entry.
@@ -31,10 +31,14 @@ up to four folders at a time with the system Git executable (`/usr/bin/git`).
 Folders outside a Git working tree have no badge. If Git is unavailable or a check fails or takes
 longer than four seconds, the folder still opens normally.
 
+Git is optional. The extension checks the developer directory selected by `xcode-select -p` and uses
+its Git executable directly. If Xcode or Command Line Tools are unavailable, Git badges are hidden.
+
 ## Data and troubleshooting
 
 The extension reads the `recent` array in `~/Library/Application Support/winc/state.json`.
 Winc manages this file. The extension skips duplicates and inaccessible folders, and never edits the history.
+If reading the history fails, choose **Retry** (⌘ R) to reload it without leaving the command.
 If the list is empty, open a local folder in Winc and run the command again.
 Winc’s internal file format may change. This extension was tested with Winc 0.4.0.
 

@@ -1,7 +1,27 @@
 import { execFile } from "node:child_process";
+import { access, constants, realpath } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+
+// Share one lookup across workers, including a missing toolchain. The macOS
+// Git launcher can show an installation dialog even for a read-only check.
+let gitPath: Promise<string | undefined> | undefined;
+
+async function findGit(): Promise<string | undefined> {
+  try {
+    const { stdout } = await run("/usr/bin/xcode-select", ["-p"], { timeout: 2000 });
+    const developerDir = stdout.trim();
+    if (!isAbsolute(developerDir)) return undefined;
+    const executable = await realpath(join(developerDir, "usr", "bin", "git"));
+    if (executable === "/usr/bin/git") return undefined;
+    await access(executable, constants.X_OK);
+    return executable;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface GitStatus {
   branch: string;
@@ -46,9 +66,14 @@ export function parseGitStatus(output: string): GitStatus | undefined {
 }
 
 export async function readGitStatus(path: string, signal?: AbortSignal): Promise<GitStatus | undefined> {
+  if (signal?.aborted) return undefined;
+  gitPath ??= findGit();
+  const executable = await gitPath;
+  if (!executable || signal?.aborted) return undefined;
+
   try {
     const { stdout } = await run(
-      "/usr/bin/git",
+      executable,
       [
         "--no-optional-locks",
         "-c",

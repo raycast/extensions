@@ -5,7 +5,6 @@
   "description": "Open recent Winc projects by alias, folder name, or path and check the Git branch and working tree before switching projects.",
   "icon": "winc.png",
   "author": "loveyu233",
-  "version": "1.1.0",
   "platforms": [
     "macOS"
   ],
@@ -33,11 +32,11 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
     "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
     "react": "19.3.1"
   },
   "devDependencies": {

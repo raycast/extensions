@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Form, LocalStorage, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, LocalStorage, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { projectLabel } from "./projects";
 
@@ -24,11 +25,7 @@ export function ProjectAliasForm({ path, alias, onSaved }: AliasProps) {
       }
     } catch (error) {
       setSaving(false);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Save Alias",
-        message: error instanceof Error ? error.message : "Try again later.",
-      });
+      await showFailureToast(error, { title: "Could Not Save Alias" });
       return false;
     }
     onSaved(name);
