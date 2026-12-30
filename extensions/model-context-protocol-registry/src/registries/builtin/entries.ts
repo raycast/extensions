@@ -8290,6 +8290,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "ramen",
+    title: "RAMen",
+    description:
+      "Gives Raycast AI the same memory as your other AI apps, such as ChatGPT, Claude and Gemini: facts, preferences and project details you save in one app can be recalled in the others, and a long chat saved in one can be continued in another. The tools can add and delete your own notes and save chats to your RAMen account; they don't touch anything else. Official server run by RAMen. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback; OAuth 2.1 sign-in with PKCE and dynamic client registration, no API key. Needs a RAMen account: the free plan keeps 50 notes, connects 2 apps and saves 3 chats a month; the paid Pro plan has no such limits.",
+    icon: "https://getramenai.com/apple-touch-icon.png",
+    homepage: "https://getramenai.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ramen-online.matthewsleibel.workers.dev/mcp"],
+    },
+    remoteUrl: "https://ramen-online.matthewsleibel.workers.dev/mcp",
+  },
+  {
     name: "razuna",
     title: "Razuna",
     description:
@@ -10696,6 +10709,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
     },
     remoteUrl: "https://api.tickwire.io/mcp",
+  },
+  {
+    name: "baywick-property-market",
+    title: "Baywick Property Market",
+    description:
+      "Look up what homes sold for in England and Wales. Find a home by address, compare recorded sale prices by postcode district or budget, check how flats resold in South London, and read the evidence behind a home estimate, with sources and dates. Sold prices come from HM Land Registry Price Paid Data (Open Government Licence v3.0); other sources and their licenses are documented at https://www.baywick.co.uk/data-sources/. Estimates are research guides, not formal valuations. Read-only, 8 tools, no account or API key. Official server run by Baywick (Kytona Limited). Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://www.baywick.co.uk/icon.png",
+    homepage: "https://www.baywick.co.uk/developers/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.baywick.co.uk/mcp/"],
+    },
+    remoteUrl: "https://www.baywick.co.uk/mcp/",
   },
   {
     name: "pdata-prediction-markets",
