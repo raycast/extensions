@@ -9,6 +9,7 @@ import {
   followUpDate,
   lineEdits,
   moveTask,
+  taskMarkdown,
   taskUrls,
   MarkdownTask,
 } from "../../api/tasks.service";
@@ -377,6 +378,11 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
       ) : null}
 
       <ActionPanel.Section>
+        <Action.CopyToClipboard
+          title="Copy Task"
+          content={taskMarkdown(task)}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+        />
         <Action.CopyToClipboard
           title="Copy Formatted Task Link"
           content={{ html: `<a href="${taskUrl}" title="${task.title}">${task.title}</a>`, text: task.title }}

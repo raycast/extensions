@@ -1,0 +1,8 @@
+mise scanning tracked configs resolving tools for this directory
+mise scanning tracked configs listing installed versions
+mise scanning tracked configs checking running processes
+mise scanning tracked configs ✓ done
+mise jq@1.6 is kept: needed before by ~/src/other/mise.toml (not trusted)
+mise by @jdx – removing 1 tool
+mise ✓ jq@1.7.1  90ms
+mise ████████████████ 1/1 · removed 1 tool in 98ms

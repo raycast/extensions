@@ -4,11 +4,13 @@
   "title": "Fastmail Masked Email",
   "description": "Create, list and manage Fastmail masked email addresses, with optional description and prefix, or quick-create one without prompts.",
   "icon": "mask.png",
+  "platforms": ["macOS", "Windows"],
   "author": "LightQuantum",
   "contributors": [
     "kpa",
     "mike182uk",
-    "lucacome"
+    "lucacome",
+    "0xdhrv"
   ],
   "categories": [
     "Productivity",
