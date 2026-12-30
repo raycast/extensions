@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GanttPRO MCP Server] - {PR_MERGE_DATE}
+
+- Add GanttPRO to the official registry: read and update Gantt projects, tasks, dates, dependencies and people. Hosted Streamable HTTP server at https://mcp.ganttpro.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
