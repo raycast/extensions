@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "vitalsentinel",
+    title: "VitalSentinel",
+    description:
+      "Ask about the SEO and health of your websites: Google Search Console data, indexing, site health issues, page changes, Core Web Vitals, server logs with AI crawlers, web analytics, forms, uptime and certificates. Most tools read; some create or change alerts, goals, reports and monitoring settings, and a few delete them. Requires a VitalSentinel account with a verified domain: the free plan covers one domain, paid plans add more (https://www.vitalsentinel.com/pricing). Sign-in is OAuth in the browser. Official server run by VitalSentinel.",
+    icon: "https://www.vitalsentinel.com/web-app-manifest-512x512.png",
+    homepage: "https://www.vitalsentinel.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vitalsentinel.com/mcp"],
+    },
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
