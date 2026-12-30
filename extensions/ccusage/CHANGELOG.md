@@ -1,6 +1,6 @@
 # Claude Usage (ccusage) Changelog
 
-## [Fix cost by model] - {PR_MERGE_DATE}
+## [Fix cost by model] - 2026-12-30
 
 ### Fixed
 
