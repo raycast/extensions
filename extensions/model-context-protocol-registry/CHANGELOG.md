@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Baywick Property Market MCP Server] - {PR_MERGE_DATE}
+## [Add Baywick Property Market MCP Server] - 2026-12-30
 
 - Add Baywick Property Market to the official registry: recorded sale prices for homes in England and Wales, budget and postcode comparisons, and the evidence behind home estimates. Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
