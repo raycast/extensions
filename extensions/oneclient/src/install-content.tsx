@@ -363,24 +363,40 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
                 onAction={() => relaunch(goal!)}
               />
             ) : goal ? (
-              <>
-                <Action
-                  title={replaces ? `Replace ${replaces.name}` : `Install in ${goal.name}`}
-                  icon={replaces ? Icon.Switch : Icon.Download}
-                  onAction={run}
-                />
-                <Action
-                  title="Install and Launch"
-                  icon={Icon.Play}
-                  onAction={async () => {
-                    if (await run()) await relaunch(goal);
-                  }}
-                />
-              </>
+              <Action
+                title={replaces ? `Replace ${replaces.name}` : `Install in ${goal.name}`}
+                icon={replaces ? Icon.Switch : Icon.Download}
+                onAction={run}
+              />
             ) : isPack(d.path) ? (
               <OpenPack source={{ path: d.path }} scope={scope} />
             ) : (
               <Action.Push title="Choose Where to Install…" icon={Icon.Download} target={form([d.path], instance)} />
+            )}
+            <Action.Push
+              title="Show Details"
+              icon={Icon.Info}
+              shortcut={shortcut("d")}
+              target={
+                <FileDetails
+                  title={title(d)}
+                  path={d.path}
+                  kinds={kinds}
+                  contents={d.contents}
+                  place={on.join(", ")}
+                  hash={d.hash}
+                />
+              }
+            />
+            {goal && !done && (
+              <Action
+                title="Install and Launch"
+                icon={Icon.Play}
+                shortcut={shortcut("l")}
+                onAction={async () => {
+                  if (await run()) await relaunch(goal);
+                }}
+              />
             )}
             {!replaces && (
               <>
@@ -420,21 +436,6 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
               holding.map((h) => deleteFrom(`Delete from ${h.i.name}`, h))
             )}
             <ActionPanel.Section>
-              <Action.Push
-                title="Show Details"
-                icon={Icon.Info}
-                shortcut={shortcut("d")}
-                target={
-                  <FileDetails
-                    title={title(d)}
-                    path={d.path}
-                    kinds={kinds}
-                    contents={d.contents}
-                    place={on.join(", ")}
-                    hash={d.hash}
-                  />
-                }
-              />
               <Action.ShowInFinder path={d.path} />
               <Action.Trash
                 title="Move Download to Trash"

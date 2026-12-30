@@ -137,6 +137,7 @@ export function PackView({ source, instance, onDone }: Props) {
               icon={on ? Icon.Circle : Icon.CheckCircle}
               onAction={() => setRemoved(on ? [...removed, id] : removed.filter((r) => r !== id))}
             />
+            <Action.OpenInBrowser url={`https://modrinth.com/project/${id}`} />
             {addTo}
             {fresh}
             {whole}
@@ -145,7 +146,6 @@ export function PackView({ source, instance, onDone }: Props) {
               icon={chosen.length ? Icon.Circle : Icon.CheckCircle}
               onAction={() => setRemoved(chosen.length ? mods.map((m) => m.id) : [])}
             />
-            <Action.OpenInBrowser url={`https://modrinth.com/project/${id}`} />
           </ActionPanel>
         }
       />

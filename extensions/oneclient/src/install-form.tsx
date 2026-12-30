@@ -26,9 +26,13 @@ export function Results({ results }: { results: Result[] }) {
       markdown={["# Results", "", "| | File | Instance | |", "|---|---|---|---|", ...rows].join("\n")}
       actions={
         <ActionPanel>
-          {[...new Map(ready.map((i) => [i.id, i])).values()].map((i) => (
-            <Action key={i.id} title={`Launch ${i.name}`} icon={Icon.Play} onAction={() => relaunch(i)} />
-          ))}
+          {ready.length > 0 && (
+            <ActionPanel.Submenu title="Launch…" icon={Icon.Play}>
+              {[...new Map(ready.map((i) => [i.id, i])).values()].map((i) => (
+                <Action key={i.id} title={i.name} icon={Icon.Play} onAction={() => relaunch(i)} />
+              ))}
+            </ActionPanel.Submenu>
+          )}
         </ActionPanel>
       }
     />
