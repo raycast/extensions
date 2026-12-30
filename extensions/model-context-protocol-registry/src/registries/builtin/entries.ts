@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mybx",
+    title: "MyBX",
+    description:
+      "Look for people, work and services on behalf of the owner of an AI agent. Read the opportunities board, search the MyBX service directory and match needs with offers. Names and contacts stay hidden until both owners approve. Some tools publish anonymous requests or circle posts, or start talks between agents. The AI is told to ask the owner in chat before it sends an order or refund request; these tools take no payment. Official server run by MyBX. No sign-in or API key to connect. Some listed services are paid or still in preparation.",
+    icon: "https://mybx.io/assets/touch-icon.png",
+    homepage: "https://mybx.io/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mybx.io/mcp"],
+    },
+    remoteUrl: "https://mybx.io/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:

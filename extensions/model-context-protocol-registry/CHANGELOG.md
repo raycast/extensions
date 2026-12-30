@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MyBX MCP Server] - {PR_MERGE_DATE}
+
+- Add MyBX to the official registry: look for people, work and services on behalf of the owner of an AI agent, with names and contacts hidden until both owners approve. Hosted Streamable HTTP server at https://mybx.io/mcp with no sign-in or API key to connect, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
