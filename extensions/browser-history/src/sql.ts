@@ -17,7 +17,7 @@ export function candidatesQuery(searchText: string): string {
     .filter(Boolean)
     .map((term) => [contains("url", term), ...caseVariants(term).map((variant) => contains("title", variant))])
     .map((alternatives) => `AND (${alternatives.join(" OR ")})`);
-  // Chromium counts microseconds since 1601, which overflows JavaScript numbers.
+  // Chromium counts microseconds since 1601, which overflows JavaScript numbers. Roar records its own roar:// pages.
   return `SELECT url, title, visit_count, typed_count, last_visit_time / 1000 - 11644473600000 AS last_visit_ms
-    FROM urls WHERE hidden = 0 ${conditions.join(" ")} ORDER BY visit_count DESC LIMIT 500;`;
+    FROM urls WHERE hidden = 0 AND url NOT LIKE 'roar://%' ${conditions.join(" ")} ORDER BY visit_count DESC LIMIT 500;`;
 }

@@ -35,11 +35,12 @@ const withoutScheme = (url: string) => url.replace(/^[a-z]+:\/\/(www\.)?/i, "");
 /** Case matters in a path but not in a host, and history has hosts in lower case. */
 const withLowerCaseHost = (address: string) => address.replace(/^[^/?#]*/, (host) => host.toLowerCase());
 
-/** Equal for addresses of the same page: scheme, www and trailing slash are ignored, path case is not. */
+/** Equal for addresses of the same page: www and the trailing slash of the path are ignored, scheme and path case are not. */
 function pageKey(url: string): string {
   const parsed = URL.parse(url);
   if (!parsed) return url;
-  return parsed.host.replace(/^www\./, "") + (parsed.pathname + parsed.search + parsed.hash).replace(/\/$/, "");
+  const { protocol, host, pathname, search, hash } = parsed;
+  return `${protocol}//${host.replace(/^www\./, "")}${pathname.replace(/\/$/, "")}${search}${hash}`;
 }
 
 /** Typed visits count double, like in Chromium's omnibox; a site last seen a month ago weighs half. */
@@ -69,7 +70,8 @@ function matchLevel(query: string, row: HistoryRow): number {
 /** Address the user probably typed directly, or undefined if it reads like a search query. */
 export function asUrl(query: string): string | undefined {
   if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(query)) return query;
-  if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]\S*)?$/i.test(query)) return `http://${query}`;
+  if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[\da-f:.]+\])(:\d+)?([/?#]\S*)?$/i.test(query)) return `http://${query}`;
+  if (/^[a-z][a-z\d-]*:\d{2,5}([/?#]\S*)?$/i.test(query)) return `http://${query}`;
   if (FILE_NAME.test(query)) return undefined;
   if (/^[^\s/.?#]+(\.[^\s/.?#]+)*\.\p{L}{2,}(:\d+)?([/?#]\S*)?$/u.test(query)) return `https://${query}`;
   return undefined;
@@ -124,19 +126,18 @@ export function suggest(query: string, rows: HistoryRow[], searchUrlTemplate: st
   const history = ranked.map(({ suggestion }) => suggestion);
   if (!trimmedQuery) return history;
 
+  const search: Suggestion = {
+    kind: "search",
+    url: searchUrlTemplate.replace(/{{query}}/g, encodeURIComponent(trimmedQuery)),
+    title: trimmedQuery,
+    subtitle: "Search",
+  };
   const typedUrl = asUrl(trimmedQuery);
-  const isInHistory = history.some(({ url }) => typedUrl && pageKey(url) === pageKey(typedUrl));
-  const typed: Suggestion[] = [
-    ...(typedUrl && !isInHistory
-      ? [{ kind: "url" as const, url: typedUrl, title: typedUrl, subtitle: "Open address" }]
-      : []),
-    {
-      kind: "search",
-      url: searchUrlTemplate.replace(/{{query}}/g, encodeURIComponent(trimmedQuery)),
-      title: trimmedQuery,
-      subtitle: "Search",
-    },
-  ];
+  if (typedUrl) {
+    const visited = history.find(({ url }) => pageKey(url) === pageKey(typedUrl));
+    const typed: Suggestion = { kind: "url", url: typedUrl, title: typedUrl, subtitle: "Open address" };
+    return [visited ?? typed, search, ...history.filter((suggestion) => suggestion !== visited)];
+  }
   const startsWithStrongMatch = ranked.length > 0 && isStrong(ranked[0]);
-  return startsWithStrongMatch ? [history[0], ...typed, ...history.slice(1)] : [...typed, ...history];
+  return startsWithStrongMatch ? [history[0], search, ...history.slice(1)] : [search, ...history];
 }

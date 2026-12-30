@@ -3,7 +3,7 @@ import path, { resolve } from "path";
 import { homedir } from "os";
 import { ChatGPTAtlasLocalState, SupportedBrowsers } from "../interfaces";
 import { getPreferenceValues } from "@raycast/api";
-import { CHROMIUM_BROWSERS, findProfile, getUserDataDirectory } from "../chromium";
+import { CHROMIUM_BROWSERS, findProfile, getUserDataDirectory, resolveWindowsDirectory } from "../chromium";
 import {
   defaultProfilePathArc,
   defaultProfilePathBrave,
@@ -115,7 +115,7 @@ const getWindowsHistoryDbPath = (browser: SupportedBrowsers) => {
   const customProfilePath = getPreferenceValues<Preferences.SearchHistory>()[`profilePath${browser}`];
   const mozilla = WINDOWS_MOZILLA_BROWSERS[browser];
   if (mozilla) {
-    const profilePath = customProfilePath || getMozillaProfilePath(path.join(homedir(), ...mozilla.directory));
+    const profilePath = customProfilePath || getMozillaProfilePath(resolveWindowsDirectory(mozilla.directory));
     return path.join(profilePath, "places.sqlite");
   }
 

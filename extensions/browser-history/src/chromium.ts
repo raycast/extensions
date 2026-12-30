@@ -85,9 +85,17 @@ export const CHROMIUM_BROWSERS: ChromiumBrowser[] = [
   { names: ["Sogou Explorer", "搜狗高速浏览器"], windows: LOCAL + "Sogou/SogouExplorer/User Data" },
 ];
 
+/** Windows can keep the AppData folders outside the home folder. */
+export function resolveWindowsDirectory(relativePath: string, home = homedir()): string {
+  const { LOCALAPPDATA, APPDATA } = process.env;
+  if (LOCALAPPDATA && relativePath.startsWith(LOCAL)) return join(LOCALAPPDATA, relativePath.slice(LOCAL.length));
+  if (APPDATA && relativePath.startsWith(ROAMING)) return join(APPDATA, relativePath.slice(ROAMING.length));
+  return join(home, relativePath);
+}
+
 export function getUserDataDirectory(browser: ChromiumBrowser, home = homedir()): string | undefined {
-  const relativePath = process.platform === "win32" ? browser.windows : browser.macOS;
-  return relativePath && join(home, ...relativePath.split("/"));
+  if (process.platform === "win32") return browser.windows && resolveWindowsDirectory(browser.windows, home);
+  return browser.macOS && join(home, browser.macOS);
 }
 
 /** Profile folders that have a history, the most recently written first. */

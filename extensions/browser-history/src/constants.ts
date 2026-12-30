@@ -26,12 +26,12 @@ export const defaultProfilePathChatGPTAtlas = [
 export const defaultProfilePathZen = ["Application Support", "zen"];
 export const defaultProfilePathRoar = ["Application Support", "Roar", "Default", "History"];
 
-export const WINDOWS_MOZILLA_BROWSERS: Partial<Record<SupportedBrowsers, { names: string[]; directory: string[] }>> = {
+export const WINDOWS_MOZILLA_BROWSERS: Partial<Record<SupportedBrowsers, { names: string[]; directory: string }>> = {
   [SupportedBrowsers.Firefox]: {
     names: ["Firefox", "Mozilla Firefox"],
-    directory: ["AppData", "Roaming", "Mozilla", "Firefox"],
+    directory: "AppData/Roaming/Mozilla/Firefox",
   },
-  [SupportedBrowsers.Zen]: { names: ["Zen", "Zen Browser"], directory: ["AppData", "Roaming", "zen"] },
+  [SupportedBrowsers.Zen]: { names: ["Zen", "Zen Browser"], directory: "AppData/Roaming/zen" },
 };
 
 const DownloadTextChrome = `

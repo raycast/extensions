@@ -17,7 +17,7 @@ const whereClauses = (tableTitle: string, terms: string[], tableUrl?: string) =>
 };
 
 const getWebKitHistoryQuery = (table: string, date_field: string, terms: string[]) =>
-  `SELECT history_items.id as id, url, history_visits.title as title, datetime(${date_field}+978307200, "unixepoch", "localtime") as lastVisited
+  `SELECT history_items.id as id, url, history_visits.title as title, datetime(${date_field}+978307200, 'unixepoch', 'localtime') as lastVisited
   FROM ${table}
     INNER JOIN history_visits
     ON history_visits.history_item = history_items.id
@@ -28,7 +28,7 @@ const getWebKitHistoryQuery = (table: string, date_field: string, terms: string[
   `;
 
 const getOrionHistoryQuery = (table: string, date_field: string, terms: string[]) =>
-  `SELECT ID as id, URL as url, TITLE as title, datetime(${date_field}+978307200, "unixepoch", "localtime") as lastVisited
+  `SELECT ID as id, URL as url, TITLE as title, datetime(${date_field}+978307200, 'unixepoch', 'localtime') as lastVisited
   FROM ${table}
   WHERE ${whereClauses(table, terms)}
   ORDER BY ${date_field} DESC

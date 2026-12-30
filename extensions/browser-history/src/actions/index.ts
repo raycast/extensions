@@ -1,16 +1,26 @@
-import { closeMainWindow, getApplications, open, popToRoot } from "@raycast/api";
+import { Application, closeMainWindow, getApplications, open, popToRoot } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { CHROMIUM_BROWSERS } from "../chromium";
 import { WINDOWS_MOZILLA_BROWSERS } from "../constants";
 import { SupportedBrowsers } from "../interfaces";
 
-/** Opens the URL in the application with one of these names, or in the default browser if there is none. */
-export async function openInApplication(names: string[], url: string): Promise<void> {
+async function findApplication(names: string[]): Promise<Application> {
   const lowerCaseNames = names.map((name) => name.toLowerCase());
   const application = (await getApplications()).find(({ name }) => lowerCaseNames.includes(name.toLowerCase()));
+  if (!application) throw new Error(`${names[0]} was not found among the installed applications`);
+  return application;
+}
+
+/** Opens the URL in the application with one of these names, or in the default browser if no names are given. */
+export async function openInApplication(names: string[], url: string): Promise<void> {
   try {
-    await open(url, application);
-  } catch {
-    await open(url);
+    await open(url, names.length > 0 ? await findApplication(names) : undefined);
+  } catch (error) {
+    await showFailureToast(error, {
+      title: `Cannot open ${names[0] ?? "the default browser"}`,
+      primaryAction: { title: "Open in Default Browser", onAction: () => open(url) },
+    });
+    return;
   }
   await closeMainWindow({ clearRootSearch: true });
   await popToRoot();
