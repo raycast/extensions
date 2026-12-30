@@ -24,6 +24,20 @@
   ],
   "commands": [
     {
+      "name": "ask-coach",
+      "title": "Ask Coach",
+      "subtitle": "Bearing",
+      "description": "Message your Bearing coach. It knows your goals, tasks, schedule and focus history, and can draw charts and change your plan.",
+      "mode": "view"
+    },
+    {
+      "name": "morning-brief",
+      "title": "Morning Brief",
+      "subtitle": "Bearing",
+      "description": "Your coach's short brief for today.",
+      "mode": "view"
+    },
+    {
       "name": "today",
       "title": "Today",
       "subtitle": "Bearing",
@@ -83,6 +97,50 @@
       ]
     },
     {
+      "name": "five-minutes",
+      "title": "Just 5 Minutes",
+      "subtitle": "Bearing",
+      "description": "Start five minutes on today's one thing, or on anything. Keep going if you like.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Working on",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "one-thing",
+      "title": "Set Today's One Thing",
+      "subtitle": "Bearing",
+      "description": "Pick the most important thing for today and hold time for it.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "One Thing",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "weekly-review",
+      "title": "Weekly Review",
+      "subtitle": "Bearing",
+      "description": "Note wins and improvements, then hold time for your top three.",
+      "mode": "view"
+    },
+    {
+      "name": "life-check",
+      "title": "Life Check",
+      "subtitle": "Bearing",
+      "description": "Rate ten areas of your life from 0 to 10.",
+      "mode": "view"
+    },
+    {
       "name": "complete-task",
       "title": "Complete Task",
       "subtitle": "Bearing",
@@ -107,7 +165,8 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.17.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/utils": "^2.3.3",
+    "chrono-node": "^2.10.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -147,6 +206,16 @@
       "name": "schedule-task",
       "title": "Schedule Task",
       "description": "Block calendar time for a task."
+    },
+    {
+      "name": "get-rituals",
+      "title": "Get One Thing and Reviews",
+      "description": "Today's one thing, the last weekly review and the last life check."
+    },
+    {
+      "name": "set-one-thing",
+      "title": "Set One Thing",
+      "description": "Set the most important thing for today."
     }
   ],
   "ai": {
@@ -338,6 +407,43 @@
                 "id": "t1",
                 "minutes": 60
               }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing what's my one thing today?",
+        "mocks": {
+          "get-rituals": {
+            "one_thing": {
+              "title": "Essay draft",
+              "done": false
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-rituals"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing make the essay draft my one thing for today",
+        "mocks": {
+          "get-rituals": {
+            "one_thing": {
+              "title": "Essay draft",
+              "done": false
+            }
+          },
+          "set-one-thing": "One thing set: Essay draft"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "set-one-thing"
             }
           }
         ]

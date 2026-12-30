@@ -8,16 +8,13 @@ export const isWindows = process.platform === "win32";
 
 export function getBrowserName(): string {
   const { browserOption } = getPreferenceValues<Preferences>();
-  return ["Brave Browser", "Brave Browser Beta", "Brave Browser Nightly"].includes(browserOption)
+  return ["Brave Browser", "Brave Browser Beta", "Brave Browser Nightly", "Brave Origin Beta"].includes(browserOption)
     ? browserOption
     : "Brave Browser";
 }
 
 export function getChannelDirectory(): string {
-  return getBrowserName()
-    .replace("Brave Browser", "Brave-Browser")
-    .replace(" Beta", "-Beta")
-    .replace(" Nightly", "-Nightly");
+  return getBrowserName().replace(/ /g, "-");
 }
 
 export function getWindowsUserDataPath(): string {
@@ -51,6 +48,10 @@ export function requireBraveExecutable(): string {
     if (!root) continue;
     const candidate = join(root, "BraveSoftware", getChannelDirectory(), "Application", "brave.exe");
     if (isFile(candidate)) return candidate;
+  }
+  // The BraveB registry entry belongs to regular Beta, not Origin.
+  if (getBrowserName() === "Brave Origin Beta") {
+    throw new Error("Brave Origin Beta was not found. Set its executable path in extension preferences.");
   }
   for (const hive of ["HKCU", "HKLM"]) {
     try {

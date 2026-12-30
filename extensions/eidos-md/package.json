@@ -27,7 +27,7 @@
       "name": "open-project",
       "title": "Open Project",
       "subtitle": "Eidos MD",
-      "description": "The Eidos projects on this machine, opened in Eidos MD.",
+      "description": "The Eidos projects and workspaces on this machine, the ones you pin first, opened in Eidos MD.",
       "mode": "view"
     },
     {
@@ -49,8 +49,8 @@
     {
       "name": "includeRecent",
       "title": "Recent Projects",
-      "label": "Include the projects Eidos knows on this computer",
-      "description": "Off, only your Project Folders and projects folder are listed: for screenshots, or sharing your screen.",
+      "label": "Include the projects and workspaces Eidos knows on this computer",
+      "description": "Off, only your Project Folders and projects folder are listed, and no workspaces: for screenshots, or sharing your screen.",
       "type": "checkbox",
       "required": false,
       "default": true
@@ -72,7 +72,9 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.11.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/utils": "^2.3.3",
+    "lucide-static": "1.57.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

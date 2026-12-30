@@ -1,11 +1,7 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { count } from "./lib/count";
-import { readFromSelection, readFromClipboard } from "./utils";
-
-function quantity(value: number, unit: string) {
-  return `${value.toLocaleString()} ${unit}${value === 1 ? "" : "s"}`;
-}
+import { formatCount, readFromSelection, readFromClipboard } from "./utils";
 
 export default function Command() {
   const [text, setText] = useState("");
@@ -51,14 +47,14 @@ export default function Command() {
     <Form actions={actions}>
       <Form.Description
         title="Count"
-        text={`${quantity(result.characters, "character")} · ${quantity(result.words, "word")}`}
+        text={`${formatCount(result.characters, "character")} · ${formatCount(result.letters, "letter")} · ${formatCount(result.words, "word")}`}
       />
       <Form.Description
-        text={`${quantity(result.sentences, "sentence")} · ${quantity(result.paragraphs, "paragraph")}`}
+        text={`${formatCount(result.sentences, "sentence")} · ${formatCount(result.paragraphs, "paragraph")}`}
       />
       <Form.Description
         title="Time"
-        text={`${quantity(result.reading_time, "minute")} to read · ${quantity(result.speaking_time, "minute")} to speak`}
+        text={`${formatCount(result.reading_time, "minute")} to read · ${formatCount(result.speaking_time, "minute")} to speak`}
       />
       <Form.TextArea id="text" title="Text to Count" placeholder="Start typing..." value={text} onChange={setText} />
       <Form.Checkbox

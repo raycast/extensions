@@ -15,10 +15,19 @@ export type Task = {
 export class AuthenticationError extends Error {}
 
 export function baseURL(value: string) {
-  const url = URL.parse(value?.trim() ?? "");
-  if (!url || url.username || url.password || url.search || url.hash) {
+  const raw = value?.trim() ?? "";
+  const url = URL.parse(raw);
+  // URL.search and URL.hash are empty even for a trailing "?" or "#".
+  // Both would swallow the API path we append to the base URL.
+  if (
+    !url ||
+    !/^https?:\/\/[^/]/i.test(raw) ||
+    /[\s\\?#]/.test(raw) ||
+    url.username ||
+    url.password
+  ) {
     throw new Error(
-      "Enter a server URL without credentials, query parameters or fragments.",
+      "Enter a full URL without credentials, query parameters or fragments.",
     );
   }
   const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
@@ -138,29 +147,49 @@ function parseTask(value: unknown, local: boolean): Task {
 
 const priority = ["running", "wait", "ready", "error", "pause", "done"];
 
-export async function listTasks(config: Server) {
-  const result = await request(config, "GET");
+function rank(status: string) {
+  const index = priority.indexOf(status);
+  return index < 0 ? priority.length : index;
+}
+
+export type TaskScope = "all" | "unfinished";
+
+export async function listTasks(config: Server, scope: TaskScope = "all") {
+  const unfinished = scope === "unfinished";
+  const result = await request(
+    config,
+    "GET",
+    unfinished ? "?notStatus=done" : "",
+  );
   if (!Array.isArray(result)) throw new Error(badResponse);
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(
     new URL(config.server).hostname,
   );
-  const tasks = result.map((row) => parseTask(row, local));
+  // Older servers can ignore the filter. Keep completed tasks off the widget.
+  const tasks = result
+    .filter((row) => !unfinished || row?.status !== "done")
+    .map((row) => parseTask(row, local));
   return tasks.sort(
-    (a, b) =>
-      priority.indexOf(a.status) - priority.indexOf(b.status) ||
-      b.created - a.created,
+    (a, b) => rank(a.status) - rank(b.status) || b.created - a.created,
   );
 }
 
 export function validLink(raw: string) {
   const value = raw.trim();
   const url = URL.parse(value);
-  if (!url || url.username || url.password || /\s/.test(value)) return false;
-  if (url.protocol === "magnet:")
+  if (!url || url.username || url.password || /[\s\\]/.test(value))
+    return false;
+  if (/^magnet:\?/i.test(value)) {
+    // BEP 9: v1 uses hex or base32. The v2 multihash includes a 1220 prefix.
     return url.searchParams
       .getAll("xt")
-      .some((v) => /^urn:(btih|btmh):[a-z0-9]+$/i.test(v));
-  return /^https?:\/\//i.test(value) && !!url.hostname;
+      .some(
+        (topic) =>
+          /^urn:btih:(?:[a-f0-9]{40}|[a-z2-7]{32})$/i.test(topic) ||
+          /^urn:btmh:1220[a-f0-9]{64}$/i.test(topic),
+      );
+  }
+  return /^https?:\/\/[^/]/i.test(value) && !!url.hostname;
 }
 
 export async function addTask(config: Server, raw: string) {
