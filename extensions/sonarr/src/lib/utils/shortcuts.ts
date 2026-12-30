@@ -46,6 +46,10 @@ export const Shortcuts = {
     macOS: { modifiers: ["cmd", "shift"], key: "i" },
     Windows: { modifiers: ["ctrl", "shift"], key: "i" },
   },
+  editTags: {
+    macOS: { modifiers: ["cmd"], key: "t" },
+    Windows: { modifiers: ["ctrl"], key: "t" },
+  },
   configureAndAdd: {
     macOS: { modifiers: ["cmd", "shift"], key: "a" },
     Windows: { modifiers: ["ctrl", "shift"], key: "a" },

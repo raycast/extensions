@@ -27,6 +27,10 @@ export const Icon = {
 
 export const showToast = jest.fn().mockResolvedValue({ hide: jest.fn() });
 
+export const environment = {
+  launchType: LaunchType.UserInitiated as LaunchType,
+};
+
 export const Action = {
   OpenInBrowser: ({ url, title }: { url: string; title?: string }) => (
     <div data-testid="action-open-browser" data-url={url}>

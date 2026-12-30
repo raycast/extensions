@@ -1,4 +1,4 @@
-import { MenuBarExtra, Icon, launchCommand, LaunchType, getPreferenceValues } from "@raycast/api";
+import { MenuBarExtra, Icon, launchCommand, showHUD, LaunchType, getPreferenceValues } from "@raycast/api";
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 import { useEffect, useRef } from "react";
@@ -145,12 +145,17 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Start/Stop Time Entry"
           icon={"command-icon.png"}
-          onAction={async () =>
-            await launchCommand({
-              name: "index",
-              type: LaunchType.UserInitiated,
-            })
-          }
+          onAction={async () => {
+            try {
+              await launchCommand({ name: "index", type: LaunchType.UserInitiated });
+            } catch (error) {
+              await showHUD(
+                String(error).includes("No enabled command")
+                  ? "Enable Start/Stop Time Entry in Raycast Settings and run it once"
+                  : "Could not open Start/Stop Time Entry",
+              );
+            }
+          }}
         />
       </MenuBarExtra.Section>
 

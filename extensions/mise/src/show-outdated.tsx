@@ -4,14 +4,15 @@ import { basename } from "node:path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUDIT_SINCE, listVulnerabilities } from "./mise/audit";
 import type { MiseLocation } from "./mise/locate";
-import { upgrade, upgradeAll, type MiseOperation } from "./mise/operations";
+import { upgrade, upgradeAll, upgradeVulnerable, type MiseOperation } from "./mise/operations";
 import { currentOutdated, listOutdated, outdatedSubtitle, outdatedVersions, type OutdatedTool } from "./mise/outdated";
 import { atLeast } from "./mise/version";
 import { miseCommandLine, upgradeInTerminal } from "./terminal/script";
+import { DeprecatedItem } from "./ui/Deprecated";
 import { LoadError, loadErrorInView } from "./ui/LoadError";
 import { MiseUpdateListItem } from "./ui/MiseUpdate";
 import { MissingMise } from "./ui/MissingMise";
-import { outdatedOptions, readPreferences, upgradeOptions, type MisePreferences } from "./ui/preferences";
+import { auditOptions, outdatedOptions, readPreferences, upgradeOptions, type MisePreferences } from "./ui/preferences";
 import { RunInTerminalAction } from "./ui/runInTerminal";
 import { reviewAndRetry, runOperation } from "./ui/runOperation";
 import { useCommandSubtitle } from "./ui/useCommandSubtitle";
@@ -34,7 +35,7 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
   const data = currentOutdated(outdated.data);
   const auditSupported = atLeast(location.version, AUDIT_SINCE);
   // The audit only adds a section, so a failure to run it leaves the section off.
-  const audit = useCachedPromise(listVulnerabilities, [location], {
+  const audit = useCachedPromise(listVulnerabilities, [location, auditOptions(prefs, location)], {
     execute: auditSupported,
     onError: () => undefined,
   });
@@ -67,8 +68,10 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
   }, [location, upgradeOnLaunch, refresh, prefs, tools, all, data]);
 
   const unchecked = data?.unchecked ?? [];
+  const deprecated = data?.deprecated ?? [];
   const vulnerable = auditSupported ? (audit.data ?? []) : [];
   const auditLoading = auditSupported && audit.isLoading;
+  const upgradeAllVulnerable = upgradeVulnerable(upgradeOptions(prefs, location), vulnerable);
 
   return (
     <List
@@ -82,6 +85,7 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
         !outdated.isLoading &&
         !auditLoading &&
         unchecked.length === 0 &&
+        deprecated.length === 0 &&
         vulnerable.length === 0 && (
           <List.EmptyView icon={Icon.CheckCircle} title="All tools up to date" description="Nothing to upgrade" />
         )
@@ -94,8 +98,8 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
             <VulnerableItem
               key={`${item.tool}@${item.version}`}
               vulnerable={item}
+              upgradeAll={upgradeAllVulnerable}
               location={location}
-              prefs={prefs}
               refresh={refresh}
               revalidate={revalidate}
             />
@@ -114,6 +118,13 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
               refresh={refresh}
               revalidate={revalidate}
             />
+          ))}
+        </List.Section>
+      )}
+      {deprecated.length > 0 && (
+        <List.Section title="Deprecated" subtitle={String(deprecated.length)}>
+          {deprecated.map((tool) => (
+            <DeprecatedItem key={tool.name} tool={tool} revalidate={revalidate} />
           ))}
         </List.Section>
       )}

@@ -30,6 +30,18 @@ const linear = OFFICIAL_ENTRIES.find((entry) => entry.name === "linear");
 const elevenlabs = OFFICIAL_ENTRIES.find((entry) => entry.name === "elevenlabs");
 const kilobat = OFFICIAL_ENTRIES.find((entry) => entry.name === "kilobat-cli");
 
+test("AI/ML API connects directly in Raycast and uses mcp-remote in other clients", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "aimlapi");
+  assert.ok(entry);
+  assert.ok(matchesRegistrySearch(entry, "aimlapi"));
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, "https://mcp.aimlapi.com/mcp");
+  assert.equal(server.headers, undefined);
+  assert.equal(entry.configuration.command, "npx");
+  assert.deepEqual(entry.configuration.args, ["-y", "mcp-remote", server.url]);
+});
+
 test("WA Smart Sender keeps its favicon and direct HTTP registry configuration", () => {
   const entry = OFFICIAL_ENTRIES.find((item) => item.name === "wa-smart-sender");
   assert.ok(entry);

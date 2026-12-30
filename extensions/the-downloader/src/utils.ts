@@ -1,15 +1,16 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { getPreferenceValues } from "@raycast/api";
 import { Format, Video } from "./types.js";
 import { execa } from "execa";
 import { findHomebrewPath, resolveBinary, isWindows, isMac } from "./lib/binary.js";
-import { safeDeviceName, windowsWingetPath } from "./lib/platform-paths.js";
+import { windowsWingetPath } from "./lib/platform-paths.js";
 import { DEFAULT_IDLE_MS, MAX_TIMER_MS } from "./lib/run.js";
 import { isValidUrl, normalizeUrl } from "./lib/url.js";
+import { sanitizeVideoTitle } from "./lib/video-title.js";
 
-export { isWindows, isMac, isValidUrl, normalizeUrl };
+export { isWindows, isMac, isValidUrl, normalizeUrl, sanitizeVideoTitle };
 
 function sanitizeWindowsPath(path: string): string {
   return path.replace(/\r/g, "").replace(/\n/g, "").trim();
@@ -45,14 +46,19 @@ export function expandTilde(p: string): string {
   return /^~(?=$|[/\\])/.test(p) ? join(os.homedir(), p.slice(1)) : p;
 }
 
+/** A folder from the preferences: Raycast for Windows gives its default with a separator twice, `C:\Users\me\\Downloads`. */
+export function folderPath(preference: string): string {
+  return preference ? normalize(expandTilde(preference)) : preference;
+}
+
 /** The configured download folder, with a leading `~` expanded to the home directory. */
-export const downloadPath = expandTilde(prefs.downloadPath);
+export const downloadPath = folderPath(prefs.downloadPath);
 
 /**
  * Where webpages saved as Markdown go: the Webpage: Markdown Folder preference
  * (a notes folder, an Obsidian vault), or the download folder when it's empty.
  */
-export const markdownPath = prefs.markdownFolder?.trim() ? expandTilde(prefs.markdownFolder.trim()) : downloadPath;
+export const markdownPath = prefs.markdownFolder?.trim() ? folderPath(prefs.markdownFolder.trim()) : downloadPath;
 
 /**
  * Resolve the watchdog idle window for child-process spawns. Reads
@@ -178,48 +184,3 @@ export const getFormatTitle = (format: Format) =>
   [format.resolution, format.ext, formatTbr(format.tbr), formatFilesize(format.filesize, format.filesize_approx)]
     .filter((x) => Boolean(x))
     .join(" | ");
-
-export function sanitizeVideoTitle(name: string): string {
-  const maxLen = 200;
-  // Path separators (`/`, `\`) are never valid in a single filename component
-  // on ANY platform, so strip them everywhere — not just on Windows. The output
-  // of this function is used directly as a filename (e.g. the transcript write
-  // `${title}.txt`), where a leftover `/` on macOS would turn "AC/DC" into a
-  // bogus subpath (ENOENT) or let a remote-controlled title escape the folder.
-  const invalidChars = isWindows ? ["<", ">", ":", '"', "/", "\\", "|", "?", "*"] : ["/", "\\", ":"];
-
-  // Trim and remove invalid characters
-  let safe = name.trim();
-  for (const char of invalidChars) {
-    safe = safe.replaceAll(char, "");
-  }
-
-  // Remove control characters
-  safe = Array.from(safe)
-    .filter((char) => char.charCodeAt(0) >= 32)
-    .join("");
-
-  // Collapse leading dots so a title like "..foo" can't produce a hidden file
-  // or a `..` path-traversal segment once it becomes a filename.
-  safe = safe.replace(/^\.+/, "");
-
-  // Remove trailing dots and spaces on Windows
-  if (isWindows) safe = safe.replace(/[. ]+$/, "");
-
-  // Replace double or more spaces with single space
-  safe = safe.replace(/\s+/g, " ");
-
-  // Truncate to max length only when the title actually exceeds it, preferring
-  // the last sentence boundary (.!?) inside the cap. The boundary cut must stay
-  // inside this branch: applied unconditionally it chopped every short title at
-  // its last punctuation mark ("Mr. Robot S01E01" became "Mr").
-  if (safe.length > maxLen) {
-    safe = safe.slice(0, maxLen);
-    const cutoff = Math.max(safe.lastIndexOf("."), safe.lastIndexOf("!"), safe.lastIndexOf("?"));
-    if (cutoff > 0) {
-      safe = safe.slice(0, cutoff);
-    }
-  }
-
-  return safeDeviceName(safe.trim() || "untitled");
-}

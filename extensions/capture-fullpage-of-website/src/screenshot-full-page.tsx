@@ -43,7 +43,9 @@ export default function Command() {
         const outputFile = outputDir(imageName);
         await writeFile(outputFile, base64Img, "base64");
 
-        await browser.close();
+        await browser.close().catch((error) => {
+          if (browser.isConnected()) throw error;
+        });
 
         toast.style = Toast.Style.Success;
         toast.title = "Took screenshot of website";

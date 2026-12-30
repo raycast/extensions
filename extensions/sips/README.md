@@ -16,7 +16,8 @@ Apply filters and transformations to various image formats, and convert between 
 - Real time filter previews
 - Remove backgrounds using native, on-device processing
 - Rotate, flip, and apply filters to the pages of PDFs
-- Optimize images using JPEG compression, [svgo](https://github.com/svg/svgo), and other strategies
+- Optimize images using **Lossy Quality** (0–100, default 50). Higher values retain more detail in JPEG, HEIC and lossy WebP and AVIF. If you used JPEG Power 80, choose Quality 20 for a similar compression level.
+  - TIFF uses lossless LZW compression. Leave Quality blank for lossless formats and SVG. In mixed selections only lossy files use the value. PDF optimization is unsupported.
   - PNG optimization supported by [PNGOUT](http://www.jonof.id.au/kenutils.html)
 - Perform realtime image manipulation on images in the clipboard
 - Strip EXIF data from images using [ExifTool](https://exiftool.org)
