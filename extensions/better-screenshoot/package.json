@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "better-screenshoot",
-  "title": "Better Screenshoot",
-  "description": "Take screenshots of an area, window, full screen or scrolling page, or record a GIF, with the free Better Screenshoot app installed on your Mac.",
+  "title": "Zashot",
+  "description": "Take screenshots of an area, window, full screen or scrolling page, or record a GIF, with the free Zashot app installed on your Mac.",
   "icon": "extension-icon.png",
   "author": "sriverogalan",
   "license": "MIT",
@@ -16,7 +16,7 @@
     {
       "name": "capture-area",
       "title": "Capture Area",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Select a region of the screen and capture it",
       "keywords": [
         "screenshot",
@@ -28,7 +28,7 @@
     {
       "name": "capture-screen",
       "title": "Capture Screen",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Capture the full screen",
       "keywords": [
         "screenshot",
@@ -40,7 +40,7 @@
     {
       "name": "capture-window",
       "title": "Capture Window",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Pick a window and capture it",
       "keywords": [
         "screenshot"
@@ -51,7 +51,7 @@
     {
       "name": "capture-scroll",
       "title": "Capture Scrolling Page",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Select the content, scroll and press Done to get one tall image",
       "keywords": [
         "screenshot",
@@ -64,7 +64,7 @@
     {
       "name": "capture-gif",
       "title": "Record GIF",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Select a region and record it as a GIF, up to one minute",
       "keywords": [
         "screen recording",
@@ -76,7 +76,7 @@
     {
       "name": "open-history",
       "title": "Open History",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Search and reuse your captures in the app",
       "keywords": [
         "screenshots",
@@ -88,7 +88,7 @@
     {
       "name": "open-settings",
       "title": "Open Settings",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Change the save folder, shortcuts and other settings in the app",
       "keywords": [
         "preferences"

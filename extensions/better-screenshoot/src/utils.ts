@@ -2,7 +2,7 @@ import { Clipboard, closeMainWindow, confirmAlert, getApplications, open } from 
 import { showFailureToast } from "@raycast/utils";
 
 const BUNDLE_ID = "com.betterscreenshoot.app";
-const INSTALL_URL = "https://github.com/sriverogalan/better-screenshoot#install";
+const INSTALL_URL = "https://github.com/sriverogalan/zashot#install";
 
 export type Action =
   | "capture-area"
@@ -36,9 +36,9 @@ async function openInstallGuide(): Promise<void> {
 
 async function offerInstall(): Promise<void> {
   const accepted = await confirmAlert({
-    title: "Install Better Screenshoot",
+    title: "Install Zashot",
     message:
-      "These commands control the Better Screenshoot app, which is not on this Mac. It is free and needs macOS 12 or later on Apple Silicon.",
+      "These commands control the Zashot app, which is not on this Mac. It is free and needs macOS 12 or later on Apple Silicon.",
     icon: "extension-icon.png",
     primaryAction: { title: "Open Install Guide" },
   });
@@ -60,7 +60,7 @@ export async function runInApp(action: Action): Promise<void> {
     await open(`betterscreenshoot://${action}`);
   } catch (error) {
     await showFailureToast(error, {
-      title: "Could not open Better Screenshoot",
+      title: "Could not open Zashot",
       primaryAction: { title: "Open Install Guide", onAction: openInstallGuide },
     });
   }
