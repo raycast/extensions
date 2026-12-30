@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fair-value-calculator",
+    title: "Fair Value Calculator",
+    description:
+      "Ask what a stock is worth. Returns a calculated fair value, how far the price is from it, a quality score from 0 to 100 and the trend for 40,000+ stocks worldwide. Compare stocks, screen by valuation, check a whole portfolio, see how expensive the market is, and read or change your own watchlist. 12 tools: 9 read, 3 change only your own watchlist and its email alerts. Official server run by Fair Value Calculator. Hosted Streamable HTTP server with OAuth 2.1 sign-in (PKCE and dynamic client registration). A free account is required and covers 3 full stock verdicts a day; higher limits need a paid plan. Valuations, not financial advice. Raycast connects directly over HTTP; other clients use `mcp-remote` via Node.js.",
+    icon: "https://www.fairvalue-calculator.com/assets/icon-512.png",
+    homepage: "https://www.fairvalue-calculator.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.fairvalue-calculator.com/mcp"],
+    },
+    remoteUrl: "https://www.fairvalue-calculator.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
