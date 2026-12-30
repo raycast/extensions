@@ -1,6 +1,6 @@
 # Roon Changelog
 
-## [New Now Playing Screen] - {PR_MERGE_DATE}
+## [New Now Playing Screen] - 2026-12-30
 
 - See a progress bar, the time left and the next tracks in Now Playing
 - The widget shows the zone used last, also after another command was used
