@@ -121,3 +121,21 @@ export function extractCmuxWorkingDirectory(sidebarState: unknown): string {
 
   throw new Error("cmux did not return a focused workspace with a working directory");
 }
+
+export function parseCmuxWorkingDirectory(output: string): string {
+  const state = output.trim();
+  if (state.startsWith("{") || state.startsWith("[")) {
+    return extractCmuxWorkingDirectory(JSON.parse(state));
+  }
+
+  // Some cmux versions emit key=value even when --json is requested.
+  let cwd: string | undefined;
+  for (const line of state.split(/\r?\n/)) {
+    const match = /^(focused_cwd|cwd)=(.+)$/.exec(line);
+    if (!match || !match[2].trim()) continue;
+    if (match[1] === "focused_cwd") return match[2];
+    cwd = match[2];
+  }
+  if (cwd) return cwd;
+  throw new Error("cmux did not return a working directory");
+}

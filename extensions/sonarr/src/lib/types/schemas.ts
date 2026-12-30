@@ -315,6 +315,11 @@ export const UnmappedFolderSchema = z.object({
   path: z.string(),
 });
 
+export const TagSchema = z.object({
+  id: z.number(),
+  label: z.string(),
+});
+
 export const RootFolderSchema = z.object({
   id: z.number(),
   path: z.string(),

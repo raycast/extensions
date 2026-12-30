@@ -32,13 +32,15 @@ export function connect() {
   }
   return connection;
 }
-export async function pair(ip: string, name: string) {
-  const { socket, tv } = await open(ip, undefined, name);
+export async function pair(ip: string, name: string, signal: AbortSignal) {
+  const { socket, tv } = await open(ip, undefined, name, signal);
   socket.close();
+  signal.throwIfAborted();
   return tv;
 }
-function open(ip: string, saved?: TV, name = ip) {
+function open(ip: string, saved?: TV, name = ip, signal?: AbortSignal) {
   return new Promise<{ socket: WS; tv: TV }>((resolve, reject) => {
+    signal?.throwIfAborted();
     if (!local(ip)) throw Error("Enter a private IPv4 address");
     let fingerprint = "";
     const query = new URLSearchParams({
@@ -74,6 +76,11 @@ function open(ip: string, saved?: TV, name = ip) {
       },
     );
     if (saved) current = socket;
+    const abort = () => {
+      reject(Error("Pairing canceled"));
+      socket.terminate();
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
       () => {
         reject(Error("TV timed out. Check power and pairing permissions."));
@@ -86,6 +93,7 @@ function open(ip: string, saved?: TV, name = ip) {
     );
     socket.on("close", () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
       reject(Error("TV disconnected"));
     });
     socket.on("message", (raw) => {
