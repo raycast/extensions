@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PostSpan MCP Server] - {PR_MERGE_DATE}
+
+- Add PostSpan to the official registry: plan, write, publish and report on social posts in your brand voice, with one content calendar. Hosted Streamable HTTP server at https://mcp.postspan.io/mcp with OAuth 2.1 sign-in through `mcp-remote`, which requires Node.js. A PostSpan account is required (from US$19/month, with a 7-day trial that needs a card).
+
 ## [Add SendPike MCP Server] - 2026-12-30
 
 - Add SendPike to the official registry: send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
