@@ -226,6 +226,9 @@ function Actions(props: {
   const { repository, connection, searchBar } = props;
   const { push } = useNavigation();
   const visit = () => props.onVisit(repository);
+  const { cloneEditor } = getPreferenceValues<Preferences>();
+  const editor = cloneEditor === "cursor" || cloneEditor === "vscode-insiders" ? cloneEditor : "vscode";
+  const editorName = { cursor: "Cursor", "vscode-insiders": "VS Code Insiders", vscode: "VS Code" }[editor];
 
   return (
     <ActionPanel title={repository.nameWithOwner}>
@@ -238,7 +241,10 @@ function Actions(props: {
           icon={octicon("git-pull-request")}
           title="Open Pull Requests"
           url={`${repository.url}/pulls`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "g" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "g" },
+          }}
           onOpen={visit}
         />
         {repository.hasIssuesEnabled && (
@@ -246,7 +252,7 @@ function Actions(props: {
             icon={octicon("issue-opened")}
             title="Open Issues"
             url={`${repository.url}/issues`}
-            shortcut={{ modifiers: ["cmd"], key: "i" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "i" }, Windows: { modifiers: ["ctrl"], key: "i" } }}
             onOpen={visit}
           />
         )}
@@ -255,7 +261,10 @@ function Actions(props: {
             icon={octicon("book")}
             title="Open Wiki"
             url={`${repository.url}/wiki`}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "w" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "w" },
+            }}
             onOpen={visit}
           />
         )}
@@ -264,7 +273,10 @@ function Actions(props: {
             icon={octicon("project")}
             title="Open Projects"
             url={`${repository.url}/projects`}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "p" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+            }}
             onOpen={visit}
           />
         )}
@@ -272,7 +284,10 @@ function Actions(props: {
           <Action
             icon={octicon("tag")}
             title="Browse Releases"
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "b" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "b" },
+            }}
             onAction={() => push(<ReleaseView repository={repository} connection={connection} />)}
           />
         )}
@@ -282,12 +297,15 @@ function Actions(props: {
           icon={octicon("repo-clone")}
           title="Copy Clone Command"
           content={`git clone ${repository.url}`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "," },
+            Windows: { modifiers: ["ctrl", "shift"], key: "," },
+          }}
         />
         <Action.OpenInBrowser
-          icon={VSCODE_ICON}
-          title="Clone in VS Code"
-          url={`vscode://vscode.git/clone?url=${repository.url}`}
+          icon={editor === "cursor" ? octicon("repo-clone") : VSCODE_ICON}
+          title={`Clone in ${editorName}`}
+          url={`${editor}://vscode.git/clone?url=${encodeURIComponent(repository.url)}`}
         />
       </ActionPanel.Section>
       <ActionPanel.Section title="Copy">
@@ -390,7 +408,10 @@ function ReleaseView(props: { repository: Repository; connection: GitHubConnecti
                 {release.description && (
                   <Action.Push
                     title="View Release Detail"
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "j" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "j" },
+                    }}
                     icon={Icon.Eye}
                     target={
                       <Detail

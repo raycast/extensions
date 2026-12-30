@@ -15,7 +15,7 @@ import { refusalView } from "./states";
  */
 export function SearchView(props: {
   initialQuery?: string;
-  // Only a pushed view sets a title. At the root of Search Blocks, Raycast shows the command title.
+  // Only a pushed view sets a title. At the root of Search Activities, Raycast shows the command title.
   navigationTitle?: string;
 }) {
   const [text, setText] = useState(props.initialQuery ?? "");
@@ -62,7 +62,7 @@ export function SearchView(props: {
       searchText={text}
       onSearchTextChange={setText}
       navigationTitle={props.navigationTitle}
-      searchBarPlaceholder="Search blocks by name"
+      searchBarPlaceholder="Search activities by name"
     >
       {groups.map(([date, rows]) => (
         <List.Section key={date} title={relativeDayLabel(date, todayIso)} subtitle={String(rows.length)}>
@@ -76,7 +76,7 @@ export function SearchView(props: {
               actions={
                 <ActionPanel>
                   <Action.OpenInBrowser
-                    title="Open Block in Reassign"
+                    title="Open Activity in Reassign"
                     url={webDayUrl(datePart(event.start), event.id)}
                   />
                   <Action.OpenInBrowser title="Open Reassign" url={WEB_BASE} />
@@ -106,12 +106,12 @@ export function SearchView(props: {
       ) : (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title={query.length === 0 ? "Search your blocks" : searching ? "Searching…" : "No matches"}
+          title={query.length === 0 ? "Search your activities" : searching ? "Searching…" : "No matches"}
           description={
             query.length === 0
-              ? "Type a word to find a block by name, from the last 7 days to the next 30."
+              ? "Type a word to find an activity by name, from the last 7 days to the next 30."
               : searching
-                ? `Finding blocks that match “${query}”.`
+                ? `Finding activities that match “${query}”.`
                 : `Nothing matches “${query}”.`
           }
         />

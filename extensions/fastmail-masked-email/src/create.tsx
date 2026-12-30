@@ -1,7 +1,7 @@
+import { copyMaskedEmail } from "./copy-masked-email";
 import {
   Action,
   ActionPanel,
-  Clipboard,
   Form,
   Icon,
   PopToRootType,
@@ -34,7 +34,7 @@ export default function Command() {
     try {
       const email = await createMaskedEmail(prefix, description, domain);
 
-      Clipboard.copy(email);
+      if (!(await copyMaskedEmail(email, toast))) return;
 
       await showHUD(`🎉 Masked email copied to clipboard`);
 
@@ -57,7 +57,7 @@ export default function Command() {
 
       setMaskedEmail(email);
 
-      Clipboard.copy(email);
+      if (!(await copyMaskedEmail(email, toast))) return;
 
       toast.style = Toast.Style.Success;
       toast.title = "Masked email copied to clipboard";
@@ -107,7 +107,9 @@ A prefix must be <= 64 characters in length and only contain characters a-z, 0-9
           <Form.Description
             text={`This masked email is currently in the pending state and will be automatically deleted after 24 hours if not used`}
           />
-          <Form.Description text={`Use ⇧⌘⏎ to generate a new masked email`} />
+          <Form.Description
+            text={`Use ${process.platform === "win32" ? "Ctrl+Shift+Enter" : "⇧⌘⏎"} to generate a new masked email`}
+          />
         </>
       )}
     </Form>

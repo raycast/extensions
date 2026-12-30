@@ -1,5 +1,13 @@
 # Agent Usage Changelog
 
+## [Fix OpenCode 2.x login detection] - 2026-12-28
+
+- Read logins from the database OpenCode 2.x stores them in, so Kimi, Synthetic, z.ai, MiniMax, DeepSeek, OpenRouter, and OpenCode Go keys are auto-detected again
+
+## [Fix Claude "HTTP 429" caused by a stale Keychain login] - 2026-12-27
+
+- Read the Claude Code Keychain item of the current macOS user first, so a leftover login stored under another account no longer hides the active one and fails with "HTTP 429"
+
 ## [Read Antigravity quota from `agy usage --json`] - 2026-12-24
 
 - Use the official `agy usage --json` CLI command when the local Antigravity server cannot be probed (such as recent Antigravity Desktop builds that do not expose a CLI CSRF flag), restoring the Gemini Models weekly and 5-hour limits without requiring a running `agy` CLI server

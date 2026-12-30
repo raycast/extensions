@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nepalkit",
+  "title": "NepalKit - Nepali Dates and Festivals",
+  "description": "Convert Bikram Sambat (Nepali) and Gregorian dates, copy today's Nepali date, and find Nepal's upcoming festivals.",
+  "icon": "icon.png",
+  "author": "beru",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "convert-date",
+      "title": "Convert Date",
+      "subtitle": "NepalKit",
+      "description": "Convert a date from Bikram Sambat to Gregorian or back",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "date",
+          "type": "text",
+          "placeholder": "1 Magh or 15 Jan 2027",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "today",
+      "title": "Copy Today's Nepali Date",
+      "subtitle": "NepalKit",
+      "description": "Copy today's Bikram Sambat date, in Nepal Time",
+      "mode": "no-view",
+      "interval": "10m"
+    },
+    {
+      "name": "upcoming-festivals",
+      "title": "Upcoming Festivals",
+      "subtitle": "NepalKit",
+      "description": "Search Nepal's upcoming festivals and national days",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "nepalkit": "^0.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
