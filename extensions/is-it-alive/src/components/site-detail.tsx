@@ -256,6 +256,7 @@ export function SiteDetail({ site }: SiteDetailProps) {
               }
               actions={
                 <ActionPanel>
+                  {openStatusPage}
                   <Action.Push
                     title="Show Incident"
                     icon={Icon.Eye}
@@ -267,7 +268,6 @@ export function SiteDetail({ site }: SiteDetailProps) {
                       />
                     }
                   />
-                  {openStatusPage}
                 </ActionPanel>
               }
             />

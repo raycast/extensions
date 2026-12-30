@@ -9,7 +9,6 @@ import type {
 import { getOrigin, normalizeSiteUrl } from "@/lib/url";
 import { fetchJson } from "@/lib/fetch-json";
 import { buildDayHistory } from "@/lib/day-history";
-import { COMPONENT_STATUS_SEVERITY } from "@/lib/indicator";
 import {
   averageComponentUptime,
   buildPageHistoryFromComponents,
@@ -79,9 +78,13 @@ const CLOUDFLARE_LOCATION_GROUPS = new Set([
   "Oceania",
 ]);
 
-/** Statuspage can send a status that is not in the shared table. */
-const STATUS_SEVERITY: Partial<Record<string, number>> =
-  COMPONENT_STATUS_SEVERITY;
+const COMPONENT_STATUS_SEVERITY: Partial<Record<string, number>> = {
+  operational: 0,
+  under_maintenance: 1,
+  degraded_performance: 2,
+  partial_outage: 3,
+  major_outage: 4,
+} satisfies Record<ComponentStatusValue, number>;
 
 /**
  * Single locations go down routinely, so only a majority makes an outage.
@@ -306,7 +309,8 @@ export const statuspageAdapter: StatusAdapter = {
         .map(({ name, status }) => ({ name, status }))
         .sort(
           (a, b) =>
-            (STATUS_SEVERITY[b.status] ?? 0) - (STATUS_SEVERITY[a.status] ?? 0),
+            (COMPONENT_STATUS_SEVERITY[b.status] ?? 0) -
+            (COMPONENT_STATUS_SEVERITY[a.status] ?? 0),
         ),
       group: "Regions",
       historyDays: historyFor(members.map((c) => c.id)),

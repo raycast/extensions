@@ -12,9 +12,6 @@ The extension finds the provider when you add a URL. It tries the providers in t
 | [Google Workspace](#google-cloud-workspace-and-search) | [google.com/appsstatus/dashboard](https://www.google.com/appsstatus/dashboard/) | URL |
 | [Google Search](#google-cloud-workspace-and-search) | [status.search.google.com](https://status.search.google.com) | URL |
 | [Google AI Studio](#google-ai-studio) | [aistudio.google.com/status](https://aistudio.google.com/status) | Hostname |
-| [Apple](#apple) | [apple.com/support/systemstatus](https://www.apple.com/support/systemstatus/) | URL |
-| [PlayStation](#playstation) | [status.playstation.com/en-US](https://status.playstation.com/en-US/) | Hostname |
-| [Midjourney](#midjourney) | [status.midjourney.com](https://status.midjourney.com) | Hostname |
 | [incident.io](#incidentio) | [status.openai.com](https://status.openai.com), [linearstatus.com](https://linearstatus.com) | `/proxy/{host}/component_impacts` |
 | Better Stack | [status.yachtway.com](https://status.yachtway.com) | `/index.json` (JSON:API) |
 | [Instatus](#instatus) | [instat.us](https://instat.us) | `/summary.json` |
@@ -66,23 +63,6 @@ The three dashboards have the same `incidents.json` and `products.json` feeds, s
 - The page covers the Gemini API, the Gemini Live API, and Google AI Studio. It is for developers who use API keys, not Vertex.
 - The page has no REST API. The adapter calls the same protobuf-JSON RPC as the page.
 - The RPC needs the public API key of the page. The adapter reads the key from the HTML each time, because Google changes it.
-
-## Apple
-
-- The adapter reads the English (US) data for all localized URLs.
-- The data has no 90-day history, so the uptime is unknown.
-
-## PlayStation
-
-- The country comes from the URL. For example, `/en-GB` shows the United Kingdom.
-- Without a country, the adapter shows the United States.
-- The data has no 90-day history, so the uptime is unknown.
-
-## Midjourney
-
-- The components are the headlines of the page: image generation, the Discord bot, and the website.
-- The adapter does not show the wait times.
-- The data has no 90-day history, so the uptime is unknown.
 
 ## incident.io
 

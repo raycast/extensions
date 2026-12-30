@@ -16,10 +16,7 @@ export type SiteProvider =
   | "onlineornot"
   | "firehydrant"
   | "rootly"
-  | "datadog"
-  | "apple"
-  | "playstation"
-  | "midjourney";
+  | "datadog";
 
 export type StatusIndicator = "none" | "minor" | "major" | "critical";
 

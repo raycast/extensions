@@ -48,13 +48,13 @@
 The extension finds the provider when you add a URL.
 
 - **Platforms:** Statuspage.io, incident.io, Better Stack, Instatus, Rootly, Datadog, OnlineOrNot, FireHydrant, Checkly, Uptime.com, OutageDeck, and RSS feeds
-- **Services:** AWS, Google Cloud, Google Workspace, Google Search, Google AI Studio, Salesforce, Heroku, Railway, Apple, PlayStation, and Midjourney
+- **Services:** AWS, Google Cloud, Google Workspace, Google Search, Google AI Studio, Salesforce, Heroku, and Railway
 
 See [supported status pages](SUPPORTED-PAGES.md) for examples, URL formats, and the limits of each provider.
 
 ## Development
 
-See the [development guide](DEVELOPMENT.md) for the setup, the project structure, and the steps to add a provider.
+See the [development guide](https://github.com/Aler1x/is-it-alive/blob/main/.github/DEVELOPMENT.md) for the setup, the project structure, and the steps to add a provider.
 
 ## License
 
