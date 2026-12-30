@@ -1,6 +1,6 @@
 # Screenshot Changelog
 
-## [Add Capture Focused Window to Clipboard command] - {PR_MERGE_DATE}
+## [Add Capture Focused Window to Clipboard command] - 2026-12-30
 
 - Added Capture Focused Window to Clipboard command, which copies the focused window without a selection step
 
