@@ -1,11 +1,12 @@
+import { validateQuality } from "../utilities/optimizationQuality";
 import optimize from "../operations/optimizeOperation";
 import { cleanup, getSelectedImages } from "../utilities/utils";
 
 type Input = {
   /**
-   * A 0-100 value indicating, roughly, the strength of the optimization.
+   * Lossy output quality, 0 to 100 inclusive. Higher keeps more detail. Defaults to 50. Omit for lossless-only or SVG-only selections.
    */
-  power: number;
+  quality?: number;
 
   /**
    * Optional array of image paths to process. If not provided, will attempt to get selected images from Finder.
@@ -13,12 +14,12 @@ type Input = {
   imagePaths?: string[];
 };
 
-export default async function ({ power, imagePaths }: Input) {
+export default async function ({ quality, imagePaths }: Input) {
+  if (quality !== undefined) validateQuality(quality);
   const selectedImages = imagePaths?.length ? imagePaths : await getSelectedImages();
-
-  const optimizedImages = await optimize(selectedImages, power);
-
-  await cleanup();
-
-  return optimizedImages;
+  try {
+    return await optimize(selectedImages, quality);
+  } finally {
+    await cleanup();
+  }
 }

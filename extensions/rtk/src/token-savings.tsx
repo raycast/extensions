@@ -6,9 +6,10 @@ import { defaultPeriod, getReport } from "./rtk";
 import {
   compact,
   exact,
-  percent,
+  outputChange,
   periods,
   selectPeriod,
+  tokenCount,
   type Period,
   type Totals,
 } from "./stats";
@@ -27,6 +28,7 @@ function SavingsRow({
   refresh: () => void;
 }) {
   const { commands, input, output, saved } = totals;
+  const change = outputChange(totals);
   const number = exact.format;
   return (
     <List.Item
@@ -43,7 +45,7 @@ function SavingsRow({
             value: compact.format(saved),
             color: saved > 0 ? Color.Green : Color.SecondaryText,
           },
-          tooltip: number(saved) + " estimated tokens saved",
+          tooltip: tokenCount(saved) + " saved (estimate)",
         },
       ]}
       detail={
@@ -51,13 +53,26 @@ function SavingsRow({
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label
-                title="Estimated Savings"
-                text={{ value: number(saved) + " tokens", color: Color.Green }}
+                title="RTK Estimated Savings"
+                text={tokenCount(saved)}
               />
               <List.Item.Detail.Metadata.Label
-                title="Output Reduction"
-                text={percent(totals)}
+                title={
+                  change.increased ? "Output Increase" : "Output Reduction"
+                }
+                text={{
+                  value: change.value,
+                  color: change.increased ? Color.Orange : Color.PrimaryText,
+                }}
               />
+              {saved !== input - output && (
+                <List.Item.Detail.Metadata.Label
+                  title={
+                    change.increased ? "Net Tokens Added" : "Net Tokens Saved"
+                  }
+                  text={number(Math.abs(input - output))}
+                />
+              )}
               <List.Item.Detail.Metadata.Separator />
               <List.Item.Detail.Metadata.Label
                 title="Commands"
@@ -65,11 +80,11 @@ function SavingsRow({
               />
               <List.Item.Detail.Metadata.Label
                 title="Before RTK"
-                text={number(input) + " tokens"}
+                text={tokenCount(input)}
               />
               <List.Item.Detail.Metadata.Label
                 title="After RTK"
-                text={number(output) + " tokens"}
+                text={tokenCount(output)}
               />
               <List.Item.Detail.Metadata.Separator />
               <List.Item.Detail.Metadata.Label title="Time Zone" text="UTC" />
