@@ -1,6 +1,6 @@
 # Copy Path Changelog
 
-## [Copying links in Radian] - {PR_MERGE_DATE}
+## [Copying links in Radian] - 2026-12-30
 
 - Improved safety when copying Radian links with tab titles or custom URL formats, including titles with quotes and line breaks.
 
