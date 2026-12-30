@@ -1,6 +1,6 @@
 # Proxy Manager Changelog
 
-## [Form Validation] - {PR_MERGE_DATE}
+## [Form Validation] - 2026-12-30
 
 - Validate every form as you leave a field, not only on submit, and keep the error
   visible until the value is valid
