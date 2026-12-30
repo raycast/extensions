@@ -53,6 +53,11 @@ import { clearRecents, readRecents, Recent, removeRecent } from "./recents";
 
 type FilterValue = "all" | DiscordTargetKind;
 
+const copyAppLinkShortcut: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "l" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+};
+
 function iconForKind(kind: DiscordTargetKind): Icon {
   switch (kind) {
     case "dm":
@@ -318,20 +323,23 @@ export default function Command() {
           />
           <Action.CopyToClipboard
             title="Copy Web Link"
+            icon={Icon.Link}
             content={target.webUrl}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action.CopyToClipboard
             title="Copy App Link"
+            icon={Icon.AppWindow}
             content={target.appUrl}
-            shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
+            shortcut={copyAppLinkShortcut}
           />
           <Action.CopyToClipboard
             title="Copy Nickname"
+            icon={Icon.Clipboard}
             content={binding.nickname}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
-          <Action.CopyToClipboard title="Copy Target ID" content={binding.target} />
+          <Action.CopyToClipboard title="Copy Target ID" icon={Icon.Hashtag} content={binding.target} />
           <Action.CreateQuicklink
             title="Create Quicklink"
             icon={Icon.Link}
@@ -438,13 +446,15 @@ export default function Command() {
           />
           <Action.CopyToClipboard
             title="Copy Web Link"
+            icon={Icon.Link}
             content={target.webUrl}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action.CopyToClipboard
             title="Copy App Link"
+            icon={Icon.AppWindow}
             content={target.appUrl}
-            shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
+            shortcut={copyAppLinkShortcut}
           />
         </ActionPanel.Section>
         <ActionPanel.Section>
