@@ -64,7 +64,8 @@ export function SearchCosts() {
         />
       )}
 
-      {costsData
+      {/* After an error costsData still has the costs loaded before, which would hide the error. */}
+      {(costsError ? [] : costsData)
         .filter((cost) => matchesCost(cost, searchText))
         .map((cost) => (
           <CostListItem key={cost.uuid} cost={cost} reloadAfter={costsMutate} />

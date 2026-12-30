@@ -1,5 +1,7 @@
-import { ResponseError, apiRequest, postOnce } from "@/api/request";
+import { PendingTaskError, ResponseError, apiRequest, postOnce } from "@/api/request";
 import type { CostAttachment, CostDetails, CostObject } from "@/types/cost";
+
+const UPLOAD_UNCONFIRMED = "Check your costs in inFakt before uploading this file again";
 
 type CostRef = Pick<CostObject, "uuid">;
 
@@ -65,16 +67,14 @@ export const ApiCost = {
     const form = new FormData();
     form.append("uploads[]", new Blob([new Uint8Array(content)]), name);
 
-    const { entities } = await postOnce<UploadResult>(
-      "/documents/costs/upload.json",
-      form,
-      "Check your costs in inFakt before uploading this file again",
-    );
+    const { entities } = await postOnce<UploadResult>("/documents/costs/upload.json", form, UPLOAD_UNCONFIRMED);
+    const file = entities?.[0];
 
-    // inFakt answers with 201 even when it took nothing.
-    const uuid = entities?.[0]?.success ? entities[0].document_scan_uuid : undefined;
-    if (!uuid) throw new Error("inFakt did not accept this file");
-    return uuid;
+    // inFakt can refuse a file and still answer with 201.
+    if (file?.success === false) throw new Error("inFakt did not accept this file");
+    // Anything else, such as an empty answer, does not say whether inFakt has the file.
+    if (!file?.success || !file.document_scan_uuid) throw new PendingTaskError(UPLOAD_UNCONFIRMED);
+    return file.document_scan_uuid;
   },
   /** The file is on another server, which must not get the API key. */
   async downloadFile({ file_url }: CostAttachment): Promise<Uint8Array> {

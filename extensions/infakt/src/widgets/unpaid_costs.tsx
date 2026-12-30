@@ -1,22 +1,13 @@
 import { format, startOfToday } from "date-fns";
 
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  confirmAlert,
-  getPreferenceValues,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, confirmAlert, getPreferenceValues } from "@raycast/api";
 
 import { ApiCost } from "@/api/cost";
 import { ActionsWidget } from "@/components/widgets/ActionsWidget";
 import { useUnpaidCosts } from "@/hooks/useUnpaidCosts";
 import { CostObject } from "@/types/cost";
 import { CostLaunchContext } from "@/types/widget";
+import { openCommand } from "@/utils/commands";
 import { costLabel, costStatus, exchangeWarning } from "@/utils/costs";
 import { formatPrice } from "@/utils/formatters";
 import { withToast } from "@/utils/toast";
@@ -102,11 +93,7 @@ export default function UnpaidCosts() {
                   title="Show Cost"
                   icon={Icon.AppWindowSidebarRight}
                   onAction={() =>
-                    launchCommand({
-                      name: "search_costs",
-                      type: LaunchType.UserInitiated,
-                      context: { cost: { uuid: cost.uuid } } satisfies CostLaunchContext,
-                    })
+                    openCommand("search_costs", { cost: { uuid: cost.uuid } } satisfies CostLaunchContext)
                   }
                 />
                 <Action title="Set as Paid Today" icon={Icon.BankNote} onAction={() => setAsPaid(cost)} />

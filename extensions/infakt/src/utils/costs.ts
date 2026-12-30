@@ -152,7 +152,7 @@ const payableOf = ({ uuid, currency, due_date, gross_price }: CostObject): Widge
   left_to_pay: gross_price ?? 0,
 });
 
-/** What the payables widget shows about unpaid costs. */
+/** What the payables widget shows about unpaid costs. Amounts that may be too high are marked as estimates. */
 export function payables(costs: CostObject[], today: Date) {
   // inFakt does not say how much of such a cost was already paid.
   const partlyPaid = costs.filter((cost) => costStatus(cost, "payment")?.symbol === "partial_payment");
@@ -177,7 +177,7 @@ export function payables(costs: CostObject[], today: Date) {
         .filter(Boolean)
         .join(", ");
 
-      return { title, currency, amount, tooltip };
+      return { title: partlyCount ? `${title} (est.)` : title, currency, amount, tooltip };
     });
   });
 

@@ -1,4 +1,4 @@
-import { LaunchType, launchCommand, popToRoot } from "@raycast/api";
+import { type LaunchProps, LaunchType, launchCommand, popToRoot } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
 const COMMANDS = {
@@ -14,10 +14,10 @@ const COMMANDS = {
 
 type CommandName = keyof typeof COMMANDS;
 
-/** Opens another command, which fails when the user has disabled it. */
-export async function openCommand(name: CommandName) {
+/** Opens another command, which fails when the user has disabled it. `context` is passed on to it. */
+export async function openCommand(name: CommandName, context?: LaunchProps["launchContext"]) {
   try {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     await showFailureToast(error, { title: `Could not open ${COMMANDS[name]}` });
   }
