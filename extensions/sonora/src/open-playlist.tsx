@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { LoadFailed } from "./load-failed";
 import { ask, listPlaylists, openInSonora, performFromList, Playlist, refreshSongs, send } from "./sonora";
 import { useLoad } from "./use-load";
 
@@ -26,15 +27,19 @@ function linkTo(playlist: Playlist, provider: string | null) {
 }
 
 export default function OpenPlaylist() {
-  const { data, isLoading } = useLoad(load);
+  const { data, error, isLoading, reload } = useLoad(load);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search playlists">
-      <List.EmptyView
-        title={isLoading ? "Loading playlists" : "No playlists found"}
-        description={isLoading ? undefined : "If Sonora just opened, try again shortly"}
-        icon={Icon.Music}
-      />
+      {error ? (
+        <LoadFailed error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView
+          title={isLoading ? "Loading playlists" : "No playlists found"}
+          description={isLoading ? undefined : "If Sonora just opened, try again shortly"}
+          icon={Icon.Music}
+        />
+      )}
       {data?.playlists.map((playlist) => (
         <List.Item
           key={playlist.id}

@@ -15,7 +15,7 @@ function parse(text: string) {
   return `${match[1]}${Number(match[2])}`;
 }
 
-export default async function Volume({ arguments: { level } }: LaunchProps<{ arguments: { level?: string } }>) {
+export default async function Volume({ arguments: { level } }: LaunchProps<{ arguments: Arguments.Volume }>) {
   if (environment.launchType === LaunchType.Background) {
     // Sonora may be closed, which isn't worth a message here.
     await showLevel().catch(() => showBesideName());

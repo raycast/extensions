@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { getDefaultId, setDefaultId } from "./default-playlist";
+import { LoadFailed } from "./load-failed";
 import { editablePlaylists, performFromList, Playlist } from "./sonora";
 import { useLoad } from "./use-load";
 
@@ -11,15 +12,19 @@ async function load(show: (data: Data) => void): Promise<Data> {
 }
 
 export default function SetDefaultPlaylist() {
-  const { data, isLoading } = useLoad(load);
+  const { data, error, isLoading, reload } = useLoad(load);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Choose your default playlist">
-      <List.EmptyView
-        title={isLoading ? "Loading playlists" : "No playlists you can add to"}
-        description={isLoading ? undefined : "If Sonora just opened, try again shortly"}
-        icon={Icon.Music}
-      />
+      {error ? (
+        <LoadFailed error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView
+          title={isLoading ? "Loading playlists" : "No playlists you can add to"}
+          description={isLoading ? undefined : "If Sonora just opened, try again shortly"}
+          icon={Icon.Music}
+        />
+      )}
       {data?.playlists.map((playlist) => (
         <List.Item
           key={playlist.id}

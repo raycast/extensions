@@ -1,6 +1,6 @@
 /**
  * Finds pictures and other details for search results. Sonora doesn't pass them on, so they come from the music
- * services' public pages, without an account. Servers of your own have no such pages.
+ * services' own public lookups, without an account. Tidal and servers of your own have none that give pictures.
  */
 
 /** What a service tells about a result. Only Apple Music and Deezer give more than the picture. */
@@ -23,8 +23,6 @@ const DEEZER_GAP = 110;
 /** After this many failures in a row, such as without internet, the rest isn't tried. */
 const MAX_FAILURES = 3;
 const TIMEOUT = 10_000;
-/** The address is within the first few kilobytes of a page, which can be a hundred times larger. */
-const PAGE_LIMIT = 65_536;
 /** Of a picture, in pixels. Enough for a list's small ones on a sharp screen. */
 const SIZE = 96;
 
@@ -35,9 +33,8 @@ const underway = new Map<string, Promise<void>>();
 type Source = (link: URL) => Promise<Details | undefined>;
 
 const SOURCES: Record<string, Source> = {
-  "music.apple.com": fromPage,
-  "music.youtube.com": fromPage,
-  "tidal.com": fromPage,
+  "music.apple.com": fromApple,
+  "music.youtube.com": (link) => fromEmbed("https://www.youtube.com/oembed", link),
   "www.deezer.com": fromDeezer,
   "open.spotify.com": (link) => fromEmbed("https://open.spotify.com/oembed", link),
   "soundcloud.com": (link) => fromEmbed("https://soundcloud.com/oembed", link),
@@ -153,32 +150,17 @@ async function get(address: string | URL, options?: RequestInit) {
   return response.status < 400 ? response : undefined;
 }
 
-/** Where the services keep their pictures. Pages without one name a logo from elsewhere. */
-const PICTURE_HOST = /(^|\.)(mzstatic\.com|googleusercontent\.com|ggpht\.com|ytimg\.com|resources\.tidal\.com)$/;
-
-/** The picture that a page gives to be shown with links to it. */
-async function fromPage(link: URL) {
-  const response = await get(link);
-  if (!response?.body) return undefined;
-  const decoder = new TextDecoder();
-  let page = "";
-  for await (const part of response.body) {
-    page += decoder.decode(part, { stream: true });
-    const address = /<meta property="og:image" content="([^"]*)"/.exec(page)?.[1].replaceAll("&amp;", "&");
-    if (address) {
-      if (!URL.canParse(address) || !PICTURE_HOST.test(new URL(address).host)) return undefined;
-      // A copy: a part of a string keeps all of it in memory, which here is the whole page.
-      return { picture: sized(Buffer.from(address).toString()) };
-    }
-    if (page.length > PAGE_LIMIT) break;
-  }
-  return undefined;
-}
-
 async function fromEmbed(service: string, link: URL) {
   const response = await get(`${service}?format=json&url=${encodeURIComponent(link.href)}`);
   const answer = (await response?.json()) as { thumbnail_url?: string } | undefined;
   return answer?.thumbnail_url ? { picture: sized(answer.thumbnail_url) } : undefined;
+}
+
+/** Apple only gives pictures of albums and playlists this way. Songs come from `findTogether`, and artists have none. */
+async function fromApple(link: URL) {
+  return /^\/\w+\/(album|playlist)\//.test(link.pathname)
+    ? fromEmbed("https://music.apple.com/api/oembed", link)
+    : undefined;
 }
 
 /** When the next request to Deezer can go out. */
@@ -224,7 +206,6 @@ async function fromDeezer({ pathname }: URL) {
  */
 function sized(address: string) {
   const { host } = new URL(address);
-  if (host === "resources.tidal.com") return address.replace(/\/\d+x\d+\.jpg$/, "/160x160.jpg");
   if (host.endsWith(".dzcdn.net")) return address.replace(/\/\d+x\d+-/, `/${SIZE}x${SIZE}-`);
   if (host.endsWith(".sndcdn.com")) return address.replace(/-t500x500\./, "-large.");
   if (host.endsWith(".mzstatic.com")) return address.replace(/\/[^/]*$/, `/${SIZE}x${SIZE}cc.jpg`);

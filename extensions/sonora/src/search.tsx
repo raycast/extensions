@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, Image, LaunchProps, List, popToRoot, showToast, Toast } from "@raycast/api";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Details, detailsOf, findAllDetails, findDetails, prepare } from "./details";
+import { LoadFailed } from "./load-failed";
 import {
   ask,
   clock,
@@ -21,7 +22,7 @@ const LABEL = { song: "Song", album: "Album", artist: "Artist", playlist: "Playl
 export default function Search({ fallbackText }: LaunchProps) {
   const [query, setQuery] = useState(fallbackText ?? "");
   const [kind, setKind] = useState("all");
-  const { hits, isLoading } = useSearch(query.trim());
+  const { hits, error, isLoading, retry } = useSearch(query.trim());
   useEffect(() => stopWatching, []);
   const shown = useMemo(() => (kind === "all" ? hits : hits.filter((hit) => hit.kind === kind)), [hits, kind]);
   const redraw = useDetails(shown);
@@ -49,10 +50,14 @@ export default function Search({ fallbackText }: LaunchProps) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={!query.trim() ? "Search for something to play" : isLoading ? "Searching" : "Nothing found"}
-      />
+      {error ? (
+        <LoadFailed error={error} onRetry={retry} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={!query.trim() ? "Search for something to play" : isLoading ? "Searching" : "Nothing found"}
+        />
+      )}
       {shown.map((hit) => (
         <Result
           key={idOf(hit)}
@@ -217,10 +222,13 @@ function usePlaying(hits: Hit[]) {
 
 function useSearch(text: string) {
   const [hits, setHits] = useState<Hit[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [isLoading, setIsLoading] = useState(Boolean(text));
+  const [turn, setTurn] = useState(0);
 
   useEffect(() => {
     setIsLoading(Boolean(text));
+    setError(undefined);
     if (!text) return setHits([]);
     // Typing on drops the older search, so its late answer never replaces a newer one.
     const controller = new AbortController();
@@ -235,14 +243,14 @@ function useSearch(text: string) {
         (error) => {
           if (signal.aborted) return;
           setHits([]);
-          return showError(error);
+          setError(error);
         },
       )
       .finally(() => {
         if (!signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
-  }, [text]);
+  }, [text, turn]);
 
-  return { hits, isLoading };
+  return { hits, error, isLoading, retry: () => setTurn((before) => before + 1) };
 }

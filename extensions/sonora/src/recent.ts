@@ -54,8 +54,12 @@ export function claim(action: string) {
 export async function oneAtATime<T>(what: string, change: () => Promise<T>) {
   const changing = `change ${what}`;
   while (!claim(changing)) {
-    // Raycast can stop a command halfway, and a change rarely takes this long.
-    if (!isRemembered(changing, 1_000)) release(changing);
+    const since = madeAt(changing);
+    // The last one just finished.
+    if (since === undefined) continue;
+    // Raycast can stop a command halfway, and a change rarely takes this long. Only one of those waiting may clear it,
+    // or another could clear what the first one then claimed.
+    if (Date.now() - since >= 1_000 && claim(`${changing} after ${since}`)) release(changing);
     else await new Promise((resolve) => setTimeout(resolve, 5));
   }
   try {
@@ -63,6 +67,11 @@ export async function oneAtATime<T>(what: string, change: () => Promise<T>) {
   } finally {
     release(changing);
   }
+}
+
+/** When an action was remembered, if it still is. */
+function madeAt(action: string) {
+  return statSync(fileFor(action), { throwIfNoEntry: false })?.mtimeMs;
 }
 
 /** Whether the action was remembered less than `within` milliseconds ago. */

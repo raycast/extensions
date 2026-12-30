@@ -4,7 +4,7 @@ import { claim, release } from "./recent";
 import { answerToCreate, logEnd } from "./refusal";
 import { createPlaylist, currentSong, isUnanswered, listPlaylists, perform, playlistSongId, songName } from "./sonora";
 
-export default async ({ arguments: { name } }: LaunchProps<{ arguments: { name: string } }>) => {
+export default async ({ arguments: { name } }: LaunchProps<{ arguments: Arguments.CreatePlaylist }>) => {
   const title = name.trim();
   let check: (() => Promise<void>) | undefined;
   await perform(async () => {

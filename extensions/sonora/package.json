@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "sonora",
   "title": "Sonora",
-  "description": "Control the Sonora music player: playback, likes and playlists",
+  "description": "Control the Sonora music player: search and play music, manage the queue, like songs, and add them to playlists.",
   "icon": "sonora.png",
   "author": "harmee",
   "platforms": [
@@ -17,6 +17,7 @@
     {
       "name": "search",
       "title": "Search Music",
+      "subtitle": "Sonora",
       "description": "Find songs, albums, artists and playlists, then play or queue them",
       "mode": "view",
       "keywords": [
@@ -28,6 +29,7 @@
     {
       "name": "now-playing",
       "title": "Now Playing",
+      "subtitle": "Sonora",
       "description": "Show the current song next to the command, and its album art when you open it",
       "mode": "no-view",
       "interval": "30s",
@@ -39,6 +41,7 @@
     {
       "name": "queue",
       "title": "Queue",
+      "subtitle": "Sonora",
       "description": "See what's playing and what's next, and change the order",
       "mode": "view",
       "keywords": [
@@ -49,6 +52,7 @@
     {
       "name": "play-pause",
       "title": "Play / Pause",
+      "subtitle": "Sonora",
       "description": "Pause or resume playback",
       "mode": "no-view",
       "keywords": [
@@ -58,6 +62,7 @@
     {
       "name": "next-track",
       "title": "Next Song",
+      "subtitle": "Sonora",
       "description": "Skip to the next song",
       "mode": "no-view",
       "keywords": [
@@ -68,6 +73,7 @@
     {
       "name": "previous-track",
       "title": "Previous Song",
+      "subtitle": "Sonora",
       "description": "Go back to the previous song",
       "mode": "no-view",
       "keywords": [
@@ -78,6 +84,7 @@
     {
       "name": "toggle-like",
       "title": "Like / Unlike Song",
+      "subtitle": "Sonora",
       "description": "Like or unlike the current song",
       "mode": "no-view",
       "keywords": [
@@ -89,6 +96,7 @@
     {
       "name": "copy-link",
       "title": "Copy Song Link",
+      "subtitle": "Sonora",
       "description": "Copy a link to the current song",
       "mode": "no-view",
       "keywords": [
@@ -99,6 +107,7 @@
     {
       "name": "toggle-shuffle",
       "title": "Toggle Shuffle",
+      "subtitle": "Sonora",
       "description": "Turn shuffle on or off",
       "mode": "no-view",
       "interval": "10m"
@@ -106,12 +115,14 @@
     {
       "name": "cycle-repeat",
       "title": "Cycle Repeat",
+      "subtitle": "Sonora",
       "description": "Switch repeat between off, all and one",
       "mode": "no-view"
     },
     {
       "name": "toggle-mute",
       "title": "Toggle Mute",
+      "subtitle": "Sonora",
       "description": "Mute or unmute Sonora",
       "mode": "no-view",
       "interval": "10m"
@@ -119,6 +130,7 @@
     {
       "name": "volume",
       "title": "Volume",
+      "subtitle": "Sonora",
       "description": "Set Sonora's volume, with the current level shown next to the command",
       "mode": "no-view",
       "interval": "10m",
@@ -134,18 +146,21 @@
     {
       "name": "open-playlist",
       "title": "Open Playlist",
+      "subtitle": "Sonora",
       "description": "Find a playlist, then play it or open it in Sonora",
       "mode": "view"
     },
     {
       "name": "add-to-playlist",
       "title": "Add Current Song to Playlist",
+      "subtitle": "Sonora",
       "description": "Add the current song to a playlist you pick",
       "mode": "view"
     },
     {
       "name": "quick-add",
       "title": "Add Current Song to Default Playlist",
+      "subtitle": "Sonora",
       "description": "Add the current song to the playlist you set as default",
       "mode": "no-view",
       "interval": "10m"
@@ -153,19 +168,21 @@
     {
       "name": "set-default-playlist",
       "title": "Set Default Playlist",
+      "subtitle": "Sonora",
       "description": "Choose the playlist that Add Current Song to Default Playlist uses",
       "mode": "view"
     },
     {
       "name": "create-playlist",
       "title": "Create Playlist from Current Song",
+      "subtitle": "Sonora",
       "description": "Start a new playlist with the current song in it",
       "mode": "no-view",
       "arguments": [
         {
           "name": "name",
           "type": "text",
-          "placeholder": "Playlist name",
+          "placeholder": "Playlist Name",
           "required": true
         }
       ],
@@ -176,12 +193,14 @@
     {
       "name": "remove-from-playlist",
       "title": "Remove Current Song from Playlist",
+      "subtitle": "Sonora",
       "description": "Remove the current song from the playlist it's playing from, and keep it in your library",
       "mode": "no-view"
     },
     {
       "name": "switch-service",
       "title": "Switch Music Service",
+      "subtitle": "Sonora",
       "description": "Change which of your connected music services Sonora uses",
       "mode": "view",
       "keywords": [
@@ -203,15 +222,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "1.104.25"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "react-test-renderer": "19.0.0",
     "typescript": "^5.8.0"
   },
   "scripts": {
@@ -219,8 +238,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "node --test scripts/test.mjs",
-    "benchmark": "node scripts/benchmark.mjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }

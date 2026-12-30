@@ -7,8 +7,6 @@ import {
   openExtensionPreferences,
   PopToRootType,
   showHUD,
-  showToast,
-  Toast,
   updateCommandMetadata,
 } from "@raycast/api";
 import { claimAdd, doubtAdd, forgetAdd, rememberRemoved } from "./added";
@@ -100,7 +98,7 @@ class SonoraError extends Error {
 export const isUnanswered = (error: unknown) => !(error instanceof SonoraError) || error.kind === "unknown";
 
 function appPath() {
-  return appAt(getPreferenceValues<{ sonoraApp?: string }>().sonoraApp);
+  return appAt(getPreferenceValues<Preferences>().sonoraApp);
 }
 
 /** Runs Sonora's own command line, which talks to the running app over a local socket. */
@@ -354,18 +352,20 @@ export async function removeFromPlaylist(playlist: Playlist, song: Current) {
   }
 }
 
-export async function showError(error: unknown) {
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** What someone can do about an error, if anything. */
+export function fixFor(error: unknown) {
   const kind = error instanceof SonoraError ? error.kind : undefined;
-  await showToast({
-    style: Toast.Style.Failure,
-    title: error instanceof Error ? error.message : String(error),
-    primaryAction:
-      kind === "not-running"
-        ? { title: "Open Sonora", onAction: () => open(appPath()) }
-        : kind === "not-found"
-          ? { title: "Set Sonora's Location", onAction: () => openExtensionPreferences() }
-          : undefined,
-  });
+  if (kind === "not-running") return { title: "Open Sonora", onAction: () => open(appPath()) };
+  if (kind === "not-found") return { title: "Set Sonora's Location", onAction: () => openExtensionPreferences() };
+  return undefined;
+}
+
+export async function showError(error: unknown) {
+  // Only loaded once something fails, so commands don't start slower for it.
+  const { showFailureToast } = await import("@raycast/utils");
+  await showFailureToast(error, { title: messageOf(error), message: "", primaryAction: fixFor(error) });
 }
 
 /**

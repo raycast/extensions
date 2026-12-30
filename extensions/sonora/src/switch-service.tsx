@@ -1,5 +1,6 @@
-import { Action, ActionPanel, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
 import { refreshDefaultName } from "./default-playlist";
+import { LoadFailed } from "./load-failed";
 import { ask, performFromList, Queue, refreshSongs, Service, showError, switchService } from "./sonora";
 import { useLoad } from "./use-load";
 
@@ -21,7 +22,7 @@ async function load() {
 }
 
 export default function SwitchService() {
-  const { data, isLoading, reload } = useLoad(load);
+  const { data, error, isLoading, reload } = useLoad(load);
 
   async function change(slug: string, name: string) {
     try {
@@ -32,7 +33,7 @@ export default function SwitchService() {
         (await confirmAlert({
           title: `Switch to ${name}?`,
           message: "This stops the music and clears your queue.",
-          primaryAction: { title: "Switch" },
+          primaryAction: { title: "Switch", style: Alert.ActionStyle.Destructive },
         }));
       if (!confirmed) return;
     } catch (error) {
@@ -55,11 +56,15 @@ export default function SwitchService() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search your services">
-      <List.EmptyView
-        title={isLoading ? "Loading services" : "No services connected"}
-        description={isLoading ? undefined : "Sign in to one in Sonora first"}
-        icon={Icon.Music}
-      />
+      {error ? (
+        <LoadFailed error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView
+          title={isLoading ? "Loading services" : "No services connected"}
+          description={isLoading ? undefined : "Sign in to one in Sonora first"}
+          icon={Icon.Music}
+        />
+      )}
       {data?.map(({ slug, current }) => {
         const name = NAMES[slug] ?? slug;
         return (

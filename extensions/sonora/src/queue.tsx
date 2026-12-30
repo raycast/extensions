@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadFailed } from "./load-failed";
 import {
   ask,
   clock,
@@ -23,7 +24,7 @@ const REFRESH = 2_000;
 const ART_SIZE = "180";
 
 export default function QueueView() {
-  const { queue, state, isLoading, reload } = useQueue();
+  const { queue, state, error, isLoading, reload } = useQueue();
   // Followed so a moved song stays selected.
   const [selected, setSelected] = useState<string>();
   const upcoming = queue?.upcoming ?? [];
@@ -129,7 +130,11 @@ export default function QueueView() {
       selectedItemId={selected}
       onSelectionChange={(id) => setSelected(id ?? undefined)}
     >
-      <List.EmptyView icon={Icon.Music} title={isLoading ? "Loading the queue" : "Nothing in the queue"} />
+      {error ? (
+        <LoadFailed error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView icon={Icon.Music} title={isLoading ? "Loading the queue" : "Nothing in the queue"} />
+      )}
       {queue?.current && (
         <List.Section title={playing ? "Now Playing" : "Paused"}>
           <Song
@@ -226,10 +231,9 @@ function artwork(cover: string) {
 }
 
 function useQueue() {
-  const [data, setData] = useState<{ queue: Queue; state?: Current["state"] }>();
+  const [data, setData] = useState<{ queue?: Queue; state?: Current["state"]; error?: unknown }>();
   const [isLoading, setIsLoading] = useState(true);
   const latest = useRef(0);
-  const failed = useRef(false);
   const waiting = useRef(false);
   const shown = useRef<string | undefined>(undefined);
 
@@ -240,7 +244,6 @@ function useQueue() {
     try {
       const [queue, current] = await Promise.all([ask<Queue>("queue"), ask<Current | null>("current")]);
       if (turn !== latest.current) return;
-      failed.current = false;
       const next = { queue, state: current?.state };
       // Most of the time nothing changed. Comparing takes far less than drawing every song again.
       const text = JSON.stringify(next);
@@ -248,11 +251,8 @@ function useQueue() {
       shown.current = text;
     } catch (error) {
       if (turn !== latest.current) return;
-      setData(undefined);
+      setData({ error });
       shown.current = undefined;
-      // Once is enough while Sonora stays closed.
-      if (!failed.current) await showError(error);
-      failed.current = true;
     } finally {
       if (turn === latest.current) {
         waiting.current = false;
