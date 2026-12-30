@@ -48,8 +48,8 @@ export function LiveLog({ title, path }: { title: string; path: string }) {
                 icon={Icon.Clipboard}
                 onAction={() => copyRedacted("line", async () => text, shownNames())}
               />
-              <CopyLogActions name={title} path={path} />
               <Action.Open title="Open Log" target={path} />
+              <CopyLogActions name={title} path={path} />
             </ActionPanel>
           }
         />

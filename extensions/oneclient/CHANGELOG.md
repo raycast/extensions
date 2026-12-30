@@ -10,7 +10,9 @@
 - See playtime and streaks for each instance
 - Search older logs and crash reports, and copy or upload them without your name in them
 - Run the other OneClient commands from More Commands
-- Browse Instances is now called Instances
+- Browse Instances is now called Instances, and Return launches or stops the instance instead of opening its log or screenshots
+- In Launch Instance, the second action is now Launch As or Manage Content, and quicklinks are in the More menu
+- In Stop Instance, the second action is now Live Log instead of Refresh
 
 ## [Initial Version] - 2026-12-14
 
