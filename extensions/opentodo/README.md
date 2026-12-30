@@ -23,6 +23,8 @@ Use [OpenTodo v1.29.0](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.2
 
 Quick Add and Quick Capture Note check the current workspace list before saving. If you lose access to the selected workspace, switch to another one and try again.
 
+OpenTodo keeps one [daily note per day](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#daily-notes) across all workspaces. When you open a missing day, confirm to create or restore it using your OpenTodo project and template settings. Raycast only appends text if the note belongs to the selected workspace. Creating a daily note or appending to a note requires an account-wide token with write access.
+
 The active workspace, pinned task and menu bar sections are saved separately for each server and token. Changing either starts with fresh settings. Switching back restores your previous settings.
 
 Use an account-wide token (`ot_…`) only for routes that require it. Workspace-scoped tokens can read preferences, saved lists and task queries. Quick Add parsing, habits, timer controls, objectives, activity and Away mode need an account-wide token. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).

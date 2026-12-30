@@ -1,4 +1,4 @@
-import { Color, Icon, Image, type Keyboard } from "@raycast/api";
+import { Color, confirmAlert, Icon, Image, type Keyboard } from "@raycast/api";
 import type {
   EnergyLevel,
   HabitDayState,
@@ -7,6 +7,15 @@ import type {
   TaskPriority,
   Workspace,
 } from "../api/types";
+
+export function confirmDailyCreation() {
+  return confirmAlert({
+    title: "Create or Restore Today’s Daily Note?",
+    message:
+      "OpenTodo uses your daily note settings, which may point to a different workspace. Raycast will only add text in the selected workspace.",
+    primaryAction: { title: "Continue" },
+  });
+}
 
 export function commandShortcut(
   key: Keyboard.KeyEquivalent,

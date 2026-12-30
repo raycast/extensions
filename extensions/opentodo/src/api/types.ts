@@ -430,7 +430,6 @@ export interface NoteCreateInput {
   project_id?: string | null;
   workspace_id?: string | null;
   labels?: string[];
-  day?: string | null;
   template?: boolean;
   position?: number;
 }

@@ -28,6 +28,7 @@ import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisab
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useWorkspaceSelection } from "./hooks/useWorkspace";
+import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
 import { formatRelativeTimestamp, getLocalToday } from "./lib/dates";
 import {
   changedText,
@@ -36,22 +37,28 @@ import {
   safeText,
 } from "./lib/e2ee";
 import {
+  captureNote,
   expandNoteTemplate,
   extractNoteLinks,
   findBacklinksForNote,
   renderNoteMarkdownForPreview,
 } from "./lib/notes";
-import { commandShortcut, shortcutLabels, resolveColor } from "./lib/ui";
+import {
+  commandShortcut,
+  confirmDailyCreation,
+  shortcutLabels,
+  resolveColor,
+} from "./lib/ui";
 import { getDailyNoteWebUrl, getNoteWebUrl } from "./lib/urls";
 import {
   getWriteWorkspaceId,
   isWorkspaceFeatureEnabled,
+  resolveCommandWorkspace,
 } from "./lib/workspaces";
 
 function NoteForm({
   mode,
   note,
-  initialDay,
   workspace,
   wsProjects,
   wsLabels,
@@ -60,7 +67,6 @@ function NoteForm({
 }: {
   mode: "create" | "edit";
   note?: Note;
-  initialDay?: string;
   workspace: Workspace | undefined;
   wsProjects: Project[];
   wsLabels: Label[];
@@ -70,15 +76,7 @@ function NoteForm({
   const { pop } = useNavigation();
   const titleLocked = isEncryptedValue(note?.title);
   const descriptionLocked = isEncryptedValue(note?.description);
-  const [title, setTitle] = useState(
-    note
-      ? titleLocked
-        ? ""
-        : note.title
-      : initialDay
-        ? `Daily Note · ${initialDay}`
-        : "",
-  );
+  const [title, setTitle] = useState(titleLocked ? "" : (note?.title ?? ""));
   const [description, setDescription] = useState(
     descriptionLocked ? "" : (note?.description ?? ""),
   );
@@ -122,16 +120,13 @@ function NoteForm({
               ? { workspace_id: writeWsId }
               : {}),
           ...(selectedLabels.length > 0 ? { labels: selectedLabels } : {}),
-          ...(initialDay ? { day: initialDay } : {}),
           ...(isTemplate ? { template: true } : {}),
         };
         requireWritableText(await client.getMe());
         await client.createNote(payload);
         await showToast({
           style: Toast.Style.Success,
-          title: initialDay
-            ? `Created Daily Note (${initialDay})`
-            : "Note Created",
+          title: "Note Created",
           message: safeText(workspace?.name),
         });
       } else if (note) {
@@ -143,8 +138,12 @@ function NoteForm({
           note.id,
           {
             ...text,
-            project_id: projectId || null,
-            workspace_id: projectId ? null : (writeWsId ?? null),
+            ...(projectId !== (note.project_id ?? "")
+              ? {
+                  project_id: projectId || null,
+                  workspace_id: projectId ? null : (writeWsId ?? null),
+                }
+              : {}),
             labels: selectedLabels,
             template: isTemplate,
           },
@@ -169,13 +168,7 @@ function NoteForm({
 
   return (
     <Form
-      navigationTitle={
-        mode === "create"
-          ? initialDay
-            ? `Daily Note (${initialDay})`
-            : "Create Note"
-          : "Edit Note"
-      }
+      navigationTitle={mode === "create" ? "Create Note" : "Edit Note"}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -324,6 +317,7 @@ function AppendNoteForm({
 }
 
 export default function NotesCommand() {
+  const { push } = useNavigation();
   const prefs = getExtensionPreferences();
   const [filter, setFilter] = useState<"all" | "daily" | "templates" | "trash">(
     "all",
@@ -400,27 +394,62 @@ export default function NotesCommand() {
     await revalidate();
   };
 
-  const dailyNoteAction = (
+  function editNoteForm(note: Note) {
+    return (
+      <NoteForm
+        mode="edit"
+        note={note}
+        workspace={activeWs}
+        wsProjects={wsProjects}
+        wsLabels={wsLabels}
+        templates={templates}
+        onSaved={refreshAll}
+      />
+    );
+  }
+
+  async function openDailyNote() {
+    try {
+      if (!activeWs || !wsState.isLoaded)
+        throw new Error("Wait for your workspace to load and try again.");
+      const client = getOpenTodoClient();
+      const meta = await fetchWorkspaceMetadata(client.scope);
+      const target = resolveCommandWorkspace(
+        meta.workspaces,
+        workspace.selection,
+      );
+      if (target.id !== activeWs.id)
+        throw new Error(
+          "The current workspace changed. Refresh and try again.",
+        );
+      const result = await captureNote(client, meta, target, {
+        day: getLocalToday(),
+        title: "",
+        confirmDailyCreation,
+      });
+      if (!result) return;
+      push(editNoteForm(result.note));
+      void revalidate();
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not open today's daily note",
+      });
+    }
+  }
+
+  const dailyNoteAction = todayDailyNote ? (
     <Action.Push
-      title={
-        todayDailyNote
-          ? `Edit Today's Daily Note (${today})`
-          : `Create Today's Daily Note (${today})`
-      }
+      title={`Edit Today's Daily Note (${today})`}
       icon={Icon.Calendar}
       shortcut={commandShortcut("d")}
-      target={
-        <NoteForm
-          mode={todayDailyNote ? "edit" : "create"}
-          note={todayDailyNote}
-          initialDay={todayDailyNote ? undefined : today}
-          workspace={activeWs}
-          wsProjects={wsProjects}
-          wsLabels={wsLabels}
-          templates={templates}
-          onSaved={refreshAll}
-        />
-      }
+      target={editNoteForm(todayDailyNote)}
+    />
+  ) : (
+    <Action
+      title={`Open Today's Daily Note (${today})`}
+      icon={Icon.Calendar}
+      shortcut={commandShortcut("d")}
+      onAction={openDailyNote}
     />
   );
 
@@ -651,17 +680,7 @@ export default function NotesCommand() {
                           title="Edit Note"
                           icon={Icon.Pencil}
                           shortcut={Keyboard.Shortcut.Common.Edit}
-                          target={
-                            <NoteForm
-                              mode="edit"
-                              note={note}
-                              workspace={activeWs}
-                              wsProjects={wsProjects}
-                              wsLabels={wsLabels}
-                              templates={templates}
-                              onSaved={refreshAll}
-                            />
-                          }
+                          target={editNoteForm(note)}
                         />
                         <Action.Push
                           title="Append to Note"
@@ -691,7 +710,7 @@ export default function NotesCommand() {
                                   );
                                 await showToast({
                                   style: Toast.Style.Success,
-                                  title: `Converted to task: ${task.title}`,
+                                  title: `Converted to task: ${safeText(task.title)}`,
                                 });
                                 await refreshAll();
                               } catch (err) {

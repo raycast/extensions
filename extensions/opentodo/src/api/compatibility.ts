@@ -1,12 +1,13 @@
 import { ServerUpdateRequiredError } from "./errors";
-import type { TaskState, TimeEntry } from "./types";
+import type { Note, TaskState, TimeEntry } from "./types";
 
 export interface ApiDescription {
   paths?: Record<
     string,
     {
       get?: { parameters?: { name: string }[] };
-      post?: object;
+      post?: { parameters?: { name: string }[] };
+      put?: { parameters?: { name: string }[] };
       patch?: object;
     }
   >;
@@ -22,10 +23,18 @@ export function requireCurrentApi(api: ApiDescription): void {
   }
   const paths = api.paths;
   const params = paths?.["/api/v1/tasks"]?.get?.parameters;
+  const appendParams = paths?.["/api/v1/notes/{id}/append"]?.post?.parameters;
+  const dailyParams = paths?.["/api/v1/daily-notes/{day}"]?.put?.parameters;
   if (
     !paths?.["/api/v1/tasks/query"]?.post ||
     !paths["/api/v1/views/{id}/tasks"]?.get ||
     !paths["/api/v1/me"]?.get ||
+    !paths["/api/v1/notes"]?.get ||
+    !paths["/api/v1/notes"]?.post ||
+    !Array.isArray(appendParams) ||
+    !appendParams.some((p) => p?.name === "id") ||
+    !Array.isArray(dailyParams) ||
+    !dailyParams.some((p) => p?.name === "day") ||
     !paths["/api/v1/tasks/{id}"]?.get ||
     !paths["/api/v1/time-entries"]?.get ||
     !paths["/api/v1/time-entries"]?.post ||
@@ -37,6 +46,20 @@ export function requireCurrentApi(api: ApiDescription): void {
   ) {
     throw new ServerUpdateRequiredError();
   }
+}
+
+export function requireNote(note: Note): Note {
+  if (
+    typeof note?.id !== "string" ||
+    !note.id ||
+    typeof note.title !== "string" ||
+    (note.description != null && typeof note.description !== "string") ||
+    (note.workspace_id != null && typeof note.workspace_id !== "string") ||
+    (note.project_id != null && typeof note.project_id !== "string") ||
+    (note.day != null && typeof note.day !== "string")
+  )
+    throw new ServerUpdateRequiredError();
+  return note;
 }
 
 export function requireTimeEntry(entry: TimeEntry): TimeEntry {

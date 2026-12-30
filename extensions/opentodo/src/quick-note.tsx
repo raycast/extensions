@@ -7,6 +7,7 @@ import { cacheCreatedNote } from "./lib/cache";
 import { getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { captureNote } from "./lib/notes";
+import { confirmDailyCreation } from "./lib/ui";
 import { getNoteWebUrl } from "./lib/urls";
 import { ALL_WORKSPACES_ID, resolveCommandWorkspace } from "./lib/workspaces";
 
@@ -47,12 +48,19 @@ export default async function QuickNoteCommand(
     );
     const day =
       titleArg.toLowerCase() === "daily" ? getLocalToday() : undefined;
-    const { note, outcome } = await captureNote(client, meta, targetWs, {
+    const result = await captureNote(client, meta, targetWs, {
       title: titleArg,
       body: bodyArg,
       day,
+      confirmDailyCreation,
     });
-    if (outcome === "created") cacheCreatedNote(note, client.scope, selection);
+    if (!result) {
+      await toast.hide();
+      return;
+    }
+    const { note, outcome } = result;
+    if (outcome === "created" || outcome === "ready")
+      cacheCreatedNote(note, client.scope, selection);
     const url = getNoteWebUrl(extPrefs.serverUrl, note.id);
     toast.style = Toast.Style.Success;
     toast.title = !day
@@ -61,7 +69,7 @@ export default async function QuickNoteCommand(
         ? `Appended to Daily Note (${day})`
         : outcome === "exists"
           ? `Daily Note (${day}) exists`
-          : `Created Daily Note (${day})`;
+          : `Daily Note ready (${day})`;
     toast.message = safeText(targetWs.name);
     toast.primaryAction = {
       title: "Open in OpenTodo",

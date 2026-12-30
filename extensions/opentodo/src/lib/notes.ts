@@ -8,43 +8,69 @@ import {
   WorkspacePartitioner,
 } from "./workspaces";
 
+interface CaptureInput {
+  title: string;
+  body?: string;
+  day?: string;
+  confirmDailyCreation?: () => Promise<boolean>;
+}
+
 export async function captureNote(
   client: OpenTodoClient,
   meta: { me: MeResponse | null; workspaces: Workspace[]; projects: Project[] },
   workspace: Workspace,
-  { title, body, day }: { title: string; body?: string; day?: string },
-): Promise<{ note: Note; outcome: "created" | "appended" | "exists" }> {
+  { title, body, day, confirmDailyCreation }: CaptureInput,
+): Promise<
+  | { note: Note; outcome: "created" | "ready" | "appended" | "exists" }
+  | undefined
+> {
   if (!isWorkspaceFeatureEnabled(workspace, "notes")) {
     throw new Error("Notes are disabled in this workspace.");
   }
   requireWritableText(meta.me);
-  if (day) {
-    const notes = await client.listNotes();
-    const partitioner = new WorkspacePartitioner(
-      meta.workspaces,
-      meta.projects,
-      [],
-    );
-    const existing = partitioner
-      .filterNotes(notes, workspace.id)
-      .find((n) => !n.deleted_at && n.day === day);
-    if (existing) {
-      if (!body?.trim()) return { note: existing, outcome: "exists" };
-      requireWritableText(meta.me, existing.description);
-      await client.appendNote(existing.id, body);
-      return { note: existing, outcome: "appended" };
-    }
+  if (!day) {
+    const workspaceId = getWriteWorkspaceId(workspace, {
+      isScopedToken: client.isWorkspaceScopedToken,
+    });
+    const note = await client.createNote({
+      title,
+      ...(body?.trim() ? { description: body } : {}),
+      ...(workspaceId ? { workspace_id: workspaceId } : {}),
+    });
+    return { note, outcome: "created" };
   }
-  const workspaceId = getWriteWorkspaceId(workspace, {
-    isScopedToken: client.isWorkspaceScopedToken,
-  });
-  const note = await client.createNote({
-    title: day ? `Daily Note · ${day}` : title,
-    ...(day ? { day } : {}),
-    ...(body?.trim() ? { description: body } : {}),
-    ...(workspaceId ? { workspace_id: workspaceId } : {}),
-  });
-  return { note, outcome: "created" };
+
+  // OpenTodo assigns the project and template for the account's daily note.
+  const matches = (await client.listNotes()).filter(
+    (n) => !n.deleted_at && n.day === day,
+  );
+  if (matches.length > 1)
+    throw new Error(
+      "Multiple daily notes match today. Open the correct note in OpenTodo.",
+    );
+  const existing = matches[0];
+  if (client.isWorkspaceScopedToken && (!existing || body?.trim())) {
+    throw new Error(
+      "Creating or appending to a daily note requires an account-wide token. Open the daily note in OpenTodo.",
+    );
+  }
+  if (!existing && confirmDailyCreation && !(await confirmDailyCreation()))
+    return;
+  const note = existing ?? (await client.getOrCreateDailyNote(day));
+  const partitioner = new WorkspacePartitioner(
+    meta.workspaces,
+    meta.projects,
+    [],
+  );
+  if (partitioner.getNoteWriteWorkspaceId(note) !== workspace.id) {
+    throw new Error(
+      "Today's daily note is outside the selected workspace. Switch workspaces or open it in OpenTodo. No text was sent.",
+    );
+  }
+  if (!body?.trim()) return { note, outcome: existing ? "exists" : "ready" };
+  requireWritableText(meta.me, note.description);
+  await client.appendNote(note.id, body);
+  return { note, outcome: "appended" };
 }
 
 export interface NoteLinkRef {

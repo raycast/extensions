@@ -264,18 +264,35 @@ export class WorkspacePartitioner {
     const cached = this.projectWorkspaceCache.get(project.id);
     if (cached !== undefined) return cached;
 
-    let current: Project | undefined = project;
-    const visited = new Set<string>();
-    while (current?.parent_id && !visited.has(current.id)) {
-      visited.add(current.id);
-      const parent = this.projectById.get(current.parent_id);
-      if (!parent) break;
-      current = parent;
-    }
-
-    const wsId = this.own(current?.workspace_id);
+    const wsId = this.own(this.topKnownProject(project).workspace_id);
     this.projectWorkspaceCache.set(project.id, wsId);
     return wsId;
+  }
+
+  private topKnownProject(project: Project): Project {
+    const visited = new Set<string>();
+    while (project.parent_id && !visited.has(project.id)) {
+      visited.add(project.id);
+      const parent = this.projectById.get(project.parent_id);
+      if (!parent) break;
+      project = parent;
+    }
+    return project;
+  }
+
+  // A foreign project can be displayed under the default workspace. An
+  // account-wide daily note must have a known owner before we append to it.
+  getNoteWriteWorkspaceId(note: Note): string | undefined {
+    let owner = note.workspace_id;
+    if (note.project_id) {
+      const project = this.projectById.get(note.project_id);
+      if (!project) return undefined;
+      const root = this.topKnownProject(project);
+      if (root.parent_id) return undefined;
+      owner = root.workspace_id;
+    }
+    if (!owner) return this.workspaces.find((w) => w.default)?.id;
+    return this.knownWorkspaceIds.has(owner) ? owner : undefined;
   }
 
   // Saved lists and live queries return ordinary tasks. Join them to the

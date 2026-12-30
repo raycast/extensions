@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
 import {
   requireCurrentApi,
+  requireNote,
   requireTaskState,
   requireTimeEntry,
   type ApiDescription,
@@ -214,7 +215,7 @@ export class OpenTodoClient {
 
     if (
       options.idempotent &&
-      method === "POST" &&
+      (method === "POST" || method === "PUT") &&
       !headers["Idempotency-Key"]
     ) {
       headers["Idempotency-Key"] = `rc-${randomUUID()}`;
@@ -738,19 +739,37 @@ export class OpenTodoClient {
     const res = await this.request<{ notes: Note[] }>("/api/v1/notes", {
       query: params,
     });
-    return res.notes ?? [];
+    if (!Array.isArray(res?.notes)) throw new ServerUpdateRequiredError();
+    res.notes.forEach(requireNote);
+    return res.notes;
   }
 
   async getNote(id: string): Promise<Note> {
     return this.request<Note>(`/api/v1/notes/${encodeURIComponent(id)}`);
   }
 
+  // Only OpenTodo can create or restore the canonical note for a day.
+  // Never send capture text until its workspace has been checked.
+  async getOrCreateDailyNote(day: string): Promise<Note> {
+    const note = await this.request<Note>(
+      `/api/v1/daily-notes/${encodeURIComponent(day)}`,
+      {
+        method: "PUT",
+        idempotent: true,
+      },
+    );
+    if (note?.day !== day || note.deleted_at)
+      throw new ServerUpdateRequiredError();
+    return requireNote(note);
+  }
+
   async createNote(input: NoteCreateInput): Promise<Note> {
-    return this.request<Note>("/api/v1/notes", {
+    const note = await this.request<Note>("/api/v1/notes", {
       method: "POST",
       body: input,
       idempotent: true,
     });
+    return requireNote(note);
   }
 
   async updateNote(
@@ -781,11 +800,18 @@ export class OpenTodoClient {
     id: string,
     text: string,
   ): Promise<{ append_id: string; body_version?: string }> {
-    return this.request(`/api/v1/notes/${encodeURIComponent(id)}/append`, {
+    // The append endpoint deduplicates retries by the id in the JSON body.
+    const appendId = randomUUID();
+    const result = await this.request<{
+      append_id: string;
+      body_version?: string;
+    }>(`/api/v1/notes/${encodeURIComponent(id)}/append`, {
       method: "POST",
-      body: { text },
+      body: { id: appendId, text },
       idempotent: true,
     });
+    if (result?.append_id !== appendId) throw new ServerUpdateRequiredError();
+    return result;
   }
 
   async convertNoteToTask(id: string): Promise<Task> {
