@@ -1,8 +1,8 @@
 # Copy Path Changelog
 
-## [Radian clipboard handling] - {PR_MERGE_DATE}
+## [Copying links in Radian] - {PR_MERGE_DATE}
 
-- Pass Radian URLs and tab titles to the clipboard script as plain text arguments.
+- Improved safety when copying Radian links with tab titles or custom URL formats, including titles with quotes and line breaks.
 
 ## [Support Radian and improve copy tips] - 2026-12-30
 
