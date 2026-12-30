@@ -1,6 +1,6 @@
 # scrcpy Changelog
 
-## [Wireless device connection] - {PR_MERGE_DATE}
+## [Wireless device connection] - 2026-12-30
 
 - Enter a TCP/IP address and optional port to mirror a device over Wi-Fi. Leave it blank to use the selected device or let scrcpy choose. Extra options accept quoted arguments without shell expansion.
 
