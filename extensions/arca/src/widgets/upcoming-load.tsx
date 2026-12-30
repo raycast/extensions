@@ -1,5 +1,5 @@
 import { Color, Widget } from "@raycast/api";
-import { isDone, taskDateStr, taskDueDateStr, toDateStr } from "../shared";
+import { isDone, taskDueDateStr, taskStartDateStr, toDateStr } from "../shared";
 import {
   errorAccessory,
   itemActionLaunch,
@@ -27,7 +27,13 @@ export default function UpcomingLoadWidget() {
   const { todayStr } = todayStrings();
 
   const openTasks = (data?.tasks ?? []).filter((task) => !isDone(task));
-  const openDates = openTasks.map((task) => taskDateStr(task)).filter((dateStr): dateStr is string => dateStr != null);
+  const openDates: string[] = [];
+  for (const task of openTasks) {
+    const dueStr = taskDueDateStr(task);
+    const startStr = taskStartDateStr(task);
+    if (dueStr) openDates.push(dueStr);
+    if (startStr && startStr !== dueStr) openDates.push(startStr);
+  }
 
   const countsByDate = new Map<string, number>();
   for (const dateStr of openDates) {

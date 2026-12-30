@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createHash } from "crypto";
 import {
   Action,
   ActionPanel,
@@ -48,16 +49,22 @@ type CachedArcaData = {
   tasks: Task[];
 };
 
-const CACHE_KEY = "widget-assigned-tasks-v1";
+const CACHE_KEY_PREFIX = "widget-assigned-tasks-v1";
 const CACHE_TTL_MS = 30_000;
 const cache = new Cache();
+
+function cacheKeyForApiKey(apiKey: string): string {
+  const fingerprint = createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
+  return `${CACHE_KEY_PREFIX}:${fingerprint}`;
+}
 
 /**
  * Widgets start fresh on every run. A short shared cache keeps Raycast from
  * fetching the same assigned tasks four times when several widgets start at once.
  */
 export async function fetchAssignedTasksCached(apiKey: string): Promise<ArcaData> {
-  const rawCached = cache.get(CACHE_KEY);
+  const cacheKey = cacheKeyForApiKey(apiKey);
+  const rawCached = cache.get(cacheKey);
   if (rawCached) {
     try {
       const cached = JSON.parse(rawCached) as CachedArcaData;
@@ -70,7 +77,7 @@ export async function fetchAssignedTasksCached(apiKey: string): Promise<ArcaData
         };
       }
     } catch {
-      cache.remove(CACHE_KEY);
+      cache.remove(cacheKey);
     }
   }
 
@@ -82,7 +89,7 @@ export async function fetchAssignedTasksCached(apiKey: string): Promise<ArcaData
       workspaces: data.workspaces,
       tasks: data.tasks,
     };
-    cache.set(CACHE_KEY, JSON.stringify(cached));
+    cache.set(cacheKey, JSON.stringify(cached));
   }
   return data;
 }

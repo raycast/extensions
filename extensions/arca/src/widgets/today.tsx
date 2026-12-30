@@ -12,7 +12,9 @@ export default function TodayWidget() {
     );
   }
 
-  if (error) {
+  const openTasks = (data?.tasks ?? []).filter((task) => !isDone(task));
+
+  if (error && openTasks.length === 0) {
     return (
       <Widget.Status
         isLoading={false}
@@ -23,15 +25,23 @@ export default function TodayWidget() {
     );
   }
 
-  const openTasks = (data?.tasks ?? []).filter((task) => !isDone(task));
-
   const overdue = openTasks.filter((task) => {
     const dueStr = taskDueDateStr(task);
     return dueStr != null && dueStr < todayStr;
   });
   const dueToday = openTasks.filter((task) => taskDueDateStr(task) === todayStr);
+  const startingToday = openTasks.filter((task) => {
+    const dueStr = taskDueDateStr(task);
+    const startStr = taskStartDateStr(task);
+    return startStr === todayStr && (!dueStr || dueStr > todayStr);
+  });
 
   const upcoming = openTasks
+    .filter((task) => {
+      const dueStr = taskDueDateStr(task);
+      const startStr = taskStartDateStr(task);
+      return !(startStr === todayStr && (!dueStr || dueStr > todayStr));
+    })
     .map((task) => {
       const candidates = [taskDueDateStr(task), taskStartDateStr(task)]
         .filter((dateStr): dateStr is string => !!dateStr && dateStr > todayStr)
@@ -45,6 +55,7 @@ export default function TodayWidget() {
   const attentionParts: string[] = [];
   if (overdue.length > 0) attentionParts.push(`${overdue.length} overdue`);
   if (dueToday.length > 0) attentionParts.push(`${dueToday.length} due today`);
+  if (startingToday.length > 0) attentionParts.push(`${startingToday.length} starting today`);
 
   let title: string;
   let subtitle: string;
@@ -67,5 +78,14 @@ export default function TodayWidget() {
     }
   }
 
-  return <Widget.Status isLoading={false} title={title} subtitle={subtitle} actions={<SetupActionPanel />} />;
+  if (error) subtitle = `${subtitle} · ${error}`;
+
+  return (
+    <Widget.Status
+      isLoading={false}
+      title={title}
+      subtitle={subtitle}
+      actions={error ? <SetupActionPanel primary="configure" /> : <SetupActionPanel />}
+    />
+  );
 }

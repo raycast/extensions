@@ -189,8 +189,8 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   }, [workspaceMode, selectedWorkspaceIds, lists, statuses, labels, isLoading, optionsLoaded]);
 
   async function handleWidgetChange(name: string) {
-    setWidgetName(name);
     const filter = await loadWidgetFilter(name);
+    setWidgetName(name);
     applyFilter(filter);
   }
 

@@ -288,11 +288,12 @@ export function getTaskBucket(task: Task, todayStr: string, tomorrowStr: string)
   return nextDate;
 }
 
-export function dateValueTimestamp(raw: string | null | undefined): number | null {
+export function dateValueTimestamp(raw: string | null | undefined, boundary: "start" | "end" = "end"): number | null {
   if (!raw) return null;
-  // Date-only values are deadlines for the end of that local day.
+  // Date-only due dates run to the end of the day; start dates begin at midnight.
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    const timestamp = new Date(`${raw}T23:59:59.999`).getTime();
+    const time = boundary === "start" ? "T00:00:00.000" : "T23:59:59.999";
+    const timestamp = new Date(`${raw}${time}`).getTime();
     return Number.isFinite(timestamp) ? timestamp : null;
   }
   const timestamp = new Date(raw).getTime();
@@ -300,7 +301,8 @@ export function dateValueTimestamp(raw: string | null | undefined): number | nul
 }
 
 export function taskDeadlineTimestamp(task: Task): number | null {
-  return dateValueTimestamp(task.due_date ?? task.start_date);
+  if (task.due_date) return dateValueTimestamp(task.due_date, "end");
+  return dateValueTimestamp(task.start_date, "start");
 }
 
 export function formatBucketDate(dateStr: string): string {
@@ -323,7 +325,7 @@ export async function fetchWorkspaceLists(apiKey: string, workspaceId: number): 
   const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/lists`, {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`Failed to fetch lists (${res.status})`);
   const data = await res.json();
   return Array.isArray(data) ? (data as TaskList[]) : [];
 }
@@ -341,7 +343,7 @@ export async function fetchWorkspaceStatuses(apiKey: string, workspaceId: number
   const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/statuses`, {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`Failed to fetch statuses (${res.status})`);
   const data = await res.json();
   return Array.isArray(data) ? (data as Status[]) : [];
 }
@@ -350,7 +352,7 @@ export async function fetchWorkspaceLabels(apiKey: string, workspaceId: number):
   const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/labels`, {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`Failed to fetch labels (${res.status})`);
   const data = await res.json();
   return Array.isArray(data) ? (data as Label[]) : [];
 }
