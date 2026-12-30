@@ -1,6 +1,6 @@
 # Multi-Calendar Widget Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-30
 
 - Six Root Search widget layouts for Persian (Jalali), Islamic (Hijri), and Gregorian dates, including a live analog clock in **4-Day Tiles**, configurable click actions, inline copy confirmation, and BiDi-safe RTL fitting.
 - **Show Today's Date** and **View Calendar** commands with Monthly, 3-Month, 7-Column Grid, Split-Pane, and List views, a `Cmd+M` / `Ctrl+M` occasions panel, and quick **Copy Formats**.
