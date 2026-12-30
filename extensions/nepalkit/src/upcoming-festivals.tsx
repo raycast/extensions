@@ -5,6 +5,7 @@ import {
   formatGregorian,
   formatInNepali,
   formatShortGregorian,
+  ifValid,
   relativeDay,
   upcomingFestivals,
 } from "./dates.ts";
@@ -12,7 +13,8 @@ import { OpenInNepalKit, useNepalKit } from "./open-in-nepalkit.tsx";
 
 export default function UpcomingFestivals() {
   const app = useNepalKit();
-  const festivals = upcomingFestivals(today());
+  const now = ifValid(() => today());
+  const festivals = now ? upcomingFestivals(now) : [];
 
   return (
     <List searchBarPlaceholder="Search festivals in English or Nepali">

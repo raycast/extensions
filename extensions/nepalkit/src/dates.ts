@@ -1,8 +1,10 @@
 import {
   addDays,
   daysBetween,
+  FIRST_YEAR,
   format,
   formatNumeric,
+  LAST_YEAR,
   LONG_WEEKDAY_NAMES,
   parse,
   SHORT_WEEKDAY_NAMES,
@@ -75,7 +77,7 @@ function parseGregorian(text: string): BikramSambatDate | undefined {
 }
 
 /** nepalkit throws a RangeError for text that isn't a date and for dates outside its table. */
-function ifValid<T>(read: () => T): T | undefined {
+export function ifValid<T>(read: () => T): T | undefined {
   try {
     return read();
   } catch (error) {
@@ -159,8 +161,9 @@ export function convert(input: string, now = ifValid(() => today()) ?? null): Co
   const read = (parseDate: (text: string) => BikramSambatDate | undefined, thisYear: number | undefined) => {
     const lacksYear = /^(?:\S+, )?\d{1,2} \p{L}[^\s\d]*$/u.test(text);
     if (!lacksYear || !thisYear) return parseDate(text);
-    return [thisYear - 1, thisYear, thisYear + 1]
-      .map((year) => parseDate(`${text} ${year}`))
+    // The nearest one can be many years away, such as 29 February or 32 Bhadra.
+    const span = LAST_YEAR - FIRST_YEAR;
+    return Array.from({ length: 2 * span + 1 }, (_, i) => parseDate(`${text} ${thisYear - span + i}`))
       .filter((date) => date !== undefined)
       .sort((a, b) => distance(a) - distance(b))[0];
   };
