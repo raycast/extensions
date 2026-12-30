@@ -1,4 +1,5 @@
-import { LocalStorage, showToast, Toast } from "@raycast/api";
+import { LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useSyncExternalStore } from "react";
 import { editFavorites, parseFavorites, type Favorite, type Edit } from "./favorite-model";
 
@@ -28,12 +29,14 @@ function update(change?: { item: Favorite; edit: Edit }) {
         snapshot = next;
       } else snapshot = items;
       ok = true;
-    } catch {
+    } catch (error) {
       snapshot = null;
-      await showToast({
-        style: Toast.Style.Failure,
+      // JSON.parse can include part of a saved favorite in its error message.
+      const failure = error instanceof SyntaxError ? new Error("Saved favorites contain invalid JSON.") : error;
+      const detail = failure instanceof Error ? failure.message : typeof failure === "string" ? failure : "";
+      await showFailureToast(failure, {
         title: change ? "Couldn’t save favorites" : "Couldn’t read favorites",
-        message: "Open Favorites and refresh.",
+        message: [detail, "Open Favorites and refresh."].filter(Boolean).join(" "),
       }).catch(() => undefined);
     }
     for (const listener of listeners) listener();
