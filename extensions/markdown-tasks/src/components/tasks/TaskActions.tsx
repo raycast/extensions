@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, LaunchType, open } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  AI,
+  Alert,
+  Color,
+  confirmAlert,
+  environment,
+  Icon,
+  Keyboard,
+  LaunchType,
+  open,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { startDoing } from "../../api/doing";
 import { completeFocusFor, focusDurations, FOCUS_STILL_RUNNING, startFocus } from "../../api/focus";
@@ -21,6 +33,7 @@ import { TaskSettings } from "../../api/taskSettings";
 import { lastUndo } from "../../api/taskUndo";
 import { runUndoable, UNDO_SHORTCUT, undoAndReload } from "./undoUi";
 import { EditTaskForm } from "./EditTaskForm";
+import { EditWithAI } from "./EditWithAI";
 import { launchSafely, refreshMenuBar } from "./launch";
 import { SearchTasks } from "./SearchTasks";
 import {
@@ -365,6 +378,26 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
           shortcut={Keyboard.Shortcut.Common.Edit}
           target={<EditTaskForm task={task} root={root} onSaved={reload} patch={ctx.patch} />}
         />
+        {environment.canAccess(AI) ? (
+          <Action.Push
+            title="Edit with AI"
+            icon={Icon.Stars}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "e" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+            }}
+            target={
+              <EditWithAI
+                task={task}
+                root={root}
+                settings={settings}
+                projects={projects}
+                areas={areas}
+                onSaved={reload}
+              />
+            }
+          />
+        ) : null}
         {undo ? (
           <Action
             title={`Undo ${undo.label.split(":")[0]}`}

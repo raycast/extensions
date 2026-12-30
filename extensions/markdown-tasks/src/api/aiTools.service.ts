@@ -570,7 +570,7 @@ export function dateChange(value: string | undefined, label: string): string | n
 const toDate = (iso: string | null) => (iso ? DateTime.fromISO(iso).toJSDate() : null);
 
 /** Applies field changes to a task's block (task line plus child lines). Pure, for tests. */
-export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now = today()): string[] {
+export function editBlock(block: string[], u: Partial<TaskUpdate>, followUp?: string, now = today()): string[] {
   let line = block[0];
   const [current] = parseTasks(line, "x.md", false);
   const when = dateChange(u.when, "when");
@@ -615,7 +615,11 @@ export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now
 }
 
 export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
-  const task = await findTaskById(ctx, u.id);
+  return applyTaskUpdate(ctx, await findTaskById(ctx, u.id), u);
+}
+
+/** Updates a task already in hand. Refuses if its line or notes changed on disk since it was read. */
+export async function applyTaskUpdate(ctx: ToolContext, task: MarkdownTask, u: Partial<TaskUpdate>) {
   const s = ctx.settings;
 
   const warnings: string[] = [];
