@@ -10906,6 +10906,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
   },
+  {
+    name: "freeboxtemplate",
+    title: "FreeBoxTemplate",
+    description:
+      "Find FEFCO and ECMA box templates, check size limits, and get flat sheet sizes with a link to the dieline editor. Three read-only tools search templates, show a template's size range and board thicknesses, and work out flat sheet sizes; they return numbers and editor links, not PDF, SVG or DXF files. Official server run by Moncius LLC. Hosted Streamable HTTP server at https://freeboxtemplate.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback; no sign-in or API key.",
+    icon: "https://raw.githubusercontent.com/Freud-Lab/freeboxtemplate-plugin/main/assets/icon.png",
+    homepage: "https://freeboxtemplate.com/tools/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://freeboxtemplate.com/mcp"],
+    },
+    remoteUrl: "https://freeboxtemplate.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [

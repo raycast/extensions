@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FreeBoxTemplate MCP Server] - {PR_MERGE_DATE}
+
+- Add FreeBoxTemplate to the official registry: find FEFCO and ECMA box templates, check size limits, and get flat sheet sizes with a link to the dieline editor. Hosted Streamable HTTP server at https://freeboxtemplate.com/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
