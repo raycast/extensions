@@ -128,12 +128,14 @@ export default function Command() {
   async function runUpdate(update: () => Promise<void>, failureTitle: string): Promise<boolean> {
     try {
       await update();
+      return true;
     } catch (caught) {
       await showFailureToast(caught, { title: failureTitle });
       return false;
+    } finally {
+      // A rename or bulk removal may have changed storage even on failure.
+      await revalidate();
     }
-    await revalidate();
-    return true;
   }
 
   async function exportShortcuts() {
@@ -540,6 +542,7 @@ export default function Command() {
         icon={Icon.Message}
         onAction={async () => {
           if (await openLaunchTarget(buildLaunchTarget(pastedTarget.kind, pastedTarget.target))) {
+            await revalidate();
             await closeMainWindow();
           }
         }}

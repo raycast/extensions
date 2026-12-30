@@ -7,6 +7,7 @@ import {
   nicknameMaxLength,
   normalizeNickname,
   normalizeNote,
+  normalizeTag,
   noteMaxLength,
   tagMaxLength,
   upsertBinding,
@@ -106,9 +107,7 @@ export function BindingForm({
       note: (value) =>
         !value?.trim() || normalizeNote(value) ? undefined : `Keep notes to ${noteMaxLength} characters or fewer.`,
       tag: (value) =>
-        !value?.trim() || value.trim().length <= tagMaxLength
-          ? undefined
-          : `Keep tags to ${tagMaxLength} characters or fewer.`,
+        !value?.trim() || normalizeTag(value) ? undefined : `Keep tags to ${tagMaxLength} characters or fewer.`,
     },
     async onSubmit(formValues) {
       let saved: Binding;
@@ -126,6 +125,7 @@ export function BindingForm({
         await showFailureToast(caught, {
           title: mode === "add" ? "Could Not Save Nickname" : "Could Not Update Nickname",
         });
+        await Promise.resolve(onSave()).catch(() => undefined);
         return false;
       }
 

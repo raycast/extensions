@@ -71,6 +71,7 @@ export function ImportForm({ onImport }: { onImport: () => Promise<unknown> }) {
         await showFailureToast(caught, {
           title: "Could Not Import Shortcuts",
         });
+        await Promise.resolve(onImport()).catch(() => undefined);
         return false;
       }
 

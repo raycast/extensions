@@ -50,7 +50,7 @@ const serverUrlPattern = new RegExp(`^${discordUrlPrefix}channels\\/(\\d+)\\/?(?
 
 const shortServerPattern = /^(?:server|guild):(\d+)$/i;
 
-const discordGgPattern = /^(?:https?:\/\/)?(?:www\.)?discord\.gg\/([A-Za-z0-9-]+)\/?(?:[?#].*)?$/i;
+const discordGgPattern = /^(?:https?:\/\/)?(?:www\.)?discord\.gg\/(?:invite\/)?([A-Za-z0-9-]+)\/?(?:[?#].*)?$/i;
 
 const inviteUrlPattern = new RegExp(`^${discordUrlPrefix}invite\\/([A-Za-z0-9-]+)\\/?(?:[?#].*)?$`, "i");
 

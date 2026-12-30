@@ -14,14 +14,15 @@ export function recentStorageKey(kind: DiscordTargetKind, target: string): strin
   return `${recentPrefix}${kind}:${target}`;
 }
 
+const recentKeyPattern =
+  /^(dm|channel|user|server|invite):([^:]+)(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
+
 export function parseRecentStorageKey(key: string): { kind: DiscordTargetKind; target: string } | undefined {
   if (!key.startsWith(recentPrefix)) return undefined;
-  const rest = key.slice(recentPrefix.length);
-  const separator = rest.indexOf(":");
-  if (separator <= 0) return undefined;
+  const match = recentKeyPattern.exec(key.slice(recentPrefix.length));
+  if (!match) return undefined;
 
-  const kind = rest.slice(0, separator);
-  const target = rest.slice(separator + 1);
+  const [, kind, target] = match;
   if (!isDiscordTargetKind(kind) || !isValidTarget(kind, target)) {
     return undefined;
   }
@@ -49,11 +50,14 @@ export function collectRecents(
 
     const id = recentStorageKey(recent.kind, recent.target);
     const previous = newest.get(id);
-    if (previous && previous.openedAt >= openedAt) {
-      staleKeys.push(key);
-      continue;
+    if (previous) {
+      const preferPrevious = previous.key.length === key.length ? previous.key > key : previous.key.length > key.length;
+      if (previous.openedAt > openedAt || (previous.openedAt === openedAt && preferPrevious)) {
+        staleKeys.push(key);
+        continue;
+      }
+      staleKeys.push(previous.key);
     }
-    if (previous) staleKeys.push(previous.key);
     newest.set(id, { ...recent, openedAt, key });
   }
 
