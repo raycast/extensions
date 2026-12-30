@@ -50,6 +50,7 @@ Fields
 - priority: "highest", "high", "medium", "low", "lowest", or "none" to clear it.
 - waiting: boolean, waiting on someone else.
 - doing: boolean, the task the user is working on right now.
+- Side effects on when: waiting true adds a default follow-up date if when is empty; waiting false, or doing true on a waiting task, clears when. If the user asks for a different result, also send when, even if it matches the current value ("none" for no date).
 - status: "open", "completed" or "cancelled".
 - project: "Inbox" or a project value from the list below, to move the task.
 - area: an area name from the list below, to move the task into that area with no project. Only when the user names the area itself. Never send both project and area.
@@ -136,6 +137,11 @@ export function parseEdit(
   if (waiting !== undefined && waiting !== task.waiting) edit.waiting = waiting;
   const doing = flag("doing");
   if (doing !== undefined && doing !== task.doing) edit.doing = doing;
+  // Changing these can set or clear the When date, so a requested one counts even if it matches the current one.
+  if (edit.waiting !== undefined || (edit.doing && task.waiting)) {
+    const requested = text("when")?.trim().toLowerCase();
+    if (requested) edit.when = requested;
+  }
 
   const status = text("status");
   if (status !== undefined) {
