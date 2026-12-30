@@ -9,8 +9,9 @@ import {
   Toast,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
+import { CopyContentAction } from "./copy-content-action";
 import {
-  archiveCapture,
+  restoreCapture,
   CaptureDTO,
   CaptureListDTO,
   deleteCapture,
@@ -21,7 +22,7 @@ import {
 } from "./capture-cli";
 
 const ALL_CAPTURES = "";
-const INCLUDE_ARCHIVED = "__include-archived";
+const INCLUDE_DELETED = "__include-deleted";
 
 export default function Command() {
   const [captures, setCaptures] = useState<CaptureDTO[]>([]);
@@ -44,14 +45,14 @@ export default function Command() {
       setIsLoading(true);
       try {
         const listName =
-          filter === ALL_CAPTURES || filter === INCLUDE_ARCHIVED
+          filter === ALL_CAPTURES || filter === INCLUDE_DELETED
             ? undefined
             : filter;
         const result = await listCaptures(
           searchText,
           50,
           listName,
-          filter === INCLUDE_ARCHIVED,
+          filter === INCLUDE_DELETED,
         );
         if (isActive) {
           setCaptures(result);
@@ -85,10 +86,7 @@ export default function Command() {
       searchBarAccessory={
         <List.Dropdown tooltip="Filter" value={filter} onChange={setFilter}>
           <List.Dropdown.Item title="All Captures" value={ALL_CAPTURES} />
-          <List.Dropdown.Item
-            title="Include Archived"
-            value={INCLUDE_ARCHIVED}
-          />
+          <List.Dropdown.Item title="Include Deleted" value={INCLUDE_DELETED} />
           <List.Dropdown.Section title="Lists">
             {lists.map((list) => (
               <List.Dropdown.Item
@@ -126,7 +124,9 @@ function CaptureListItem({
   const title =
     capture.content || firstURL || firstPhoneNumber || "Untitled Capture";
   const accessories = [
-    capture.isArchived ? { icon: Icon.Tray, tooltip: "Archived" } : undefined,
+    capture.isDeleted
+      ? { icon: Icon.Trash, tooltip: "Recently Deleted" }
+      : undefined,
     capture.listName ? { text: capture.listName } : undefined,
     capture.attachmentCount > 0
       ? { text: `${capture.attachmentCount} attachments` }
@@ -149,12 +149,12 @@ function CaptureListItem({
     }
   }
 
-  async function handleArchive() {
+  async function handleRestore() {
     try {
-      await archiveCapture(capture.id, capture.isArchived);
+      await restoreCapture(capture.id);
       await showToast({
         style: Toast.Style.Success,
-        title: capture.isArchived ? "Capture unarchived" : "Capture archived",
+        title: "Capture restored",
       });
       onMutate();
     } catch (error) {
@@ -168,7 +168,7 @@ function CaptureListItem({
 
   async function handleDelete() {
     const confirmed = await confirmAlert({
-      title: "Delete Capture?",
+      title: "Move to Recently Deleted for 30 Days?",
       message: title,
       primaryAction: {
         title: "Delete",
@@ -200,10 +200,7 @@ function CaptureListItem({
       actions={
         <ActionPanel>
           <Action title="Open in Capture" onAction={handleOpen} />
-          <Action.CopyToClipboard
-            title="Copy Content"
-            content={capture.content || firstURL || phoneNumbers}
-          />
+          <CopyContentAction capture={capture} />
           {firstURL ? (
             <Action.CopyToClipboard title="Copy First URL" content={firstURL} />
           ) : null}
@@ -213,19 +210,22 @@ function CaptureListItem({
               content={phoneNumbers}
             />
           ) : null}
-          <Action
-            title={capture.isArchived ? "Unarchive" : "Archive"}
-            icon={Icon.Tray}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-            onAction={handleArchive}
-          />
-          <Action
-            title="Delete"
-            icon={Icon.Trash}
-            style={Action.Style.Destructive}
-            shortcut={{ modifiers: ["ctrl"], key: "x" }}
-            onAction={handleDelete}
-          />
+          {capture.isDeleted ? (
+            <Action
+              title="Restore"
+              icon={Icon.Tray}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+              onAction={handleRestore}
+            />
+          ) : (
+            <Action
+              title="Delete"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              shortcut={{ modifiers: ["ctrl"], key: "x" }}
+              onAction={handleDelete}
+            />
+          )}
         </ActionPanel>
       }
     />

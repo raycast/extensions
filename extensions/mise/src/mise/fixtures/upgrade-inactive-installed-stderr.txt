@@ -1,0 +1,9 @@
+mise by @jdx – resolving 2 tools
+mise ✓ aqua:jqlang/jq@1.7.1  3ms
+mise ✓ aqua:jqlang/jq@1.8.2  4ms
+mise ████████████████ 2/2 · resolved 2 tools in 4ms
+mise by @jdx – installing 1 tool
+mise ⇢ jq@1.8.2  2ms · already installed
+mise ████████████████ 1/1 · installed 0 tools · 1 already installed in 3ms
+mise checking tracked configs resolving tracked configs
+mise checking tracked configs ✓ done

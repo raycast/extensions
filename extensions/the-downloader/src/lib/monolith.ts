@@ -1,7 +1,11 @@
 import * as fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { DEFAULT_IDLE_MS, runWithWatchdog } from "./run.js";
+import { safeFolderName } from "./download-name.js";
+import { DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
+import { OWN_USER_AGENT } from "./safe-fetch.js";
 import { uniqueFilePath } from "./unique-path.js";
+import { type Visitor, cookieFile } from "./visitor.js";
 
 export type MonolithSaveOptions = {
   url: string;
@@ -13,6 +17,20 @@ export type MonolithSaveOptions = {
   idleMs?: number;
   /** Aborting cancels the save mid-flight. */
   abortSignal?: AbortSignal;
+  /** Called with the tool's pid right after it is spawned, so the worker can end it later. */
+  onSpawn?: OnSpawn;
+  /** The person to read the page as: signed in where their browser is. */
+  visitor?: Visitor;
+  /** Where the cookies are while monolith runs. Defaults to the system's temporary folder. */
+  workDir?: string;
+};
+
+/** How one run of monolith asks. */
+type RunAs = {
+  /** The name to ask with, instead of the browser's monolith gives. */
+  userAgent?: string;
+  /** A file of the cookies to send. */
+  cookieFile?: string;
 };
 
 /**
@@ -21,11 +39,24 @@ export type MonolithSaveOptions = {
  * `--output` path (`C:\…` panics with "could not prepare output … cannot find the
  * path specified"), so `runMonolithSave` runs it inside the output's folder.
  */
-export function buildMonolithArgs(o: MonolithSaveOptions): string[] {
+export function buildMonolithArgs(o: MonolithSaveOptions & RunAs): string[] {
   const args = ["--output", path.basename(o.outputPath)];
   if (o.noJavaScript) args.push("--no-js");
+  if (o.userAgent) args.push("--user-agent", o.userAgent);
+  if (o.cookieFile) args.push("--cookie-file", o.cookieFile);
   args.push(o.url);
   return args;
+}
+
+/** `text` with its escaped letters readable (`Je%C5%BEek` is `Ježek`); what isn't UTF-8 stays as it is. */
+function readable(text: string): string {
+  return text.replace(/(?:%[\da-f]{2})+/gi, (escaped) => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
 }
 
 /**
@@ -38,18 +69,16 @@ export function webpageFilename(url: string): string {
   try {
     const hasProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
     const u = new URL(hasProtocol ? url : `https://${url}`);
-    raw = `${u.hostname.replace(/^www\./, "")}${u.pathname}${u.search}`;
+    raw = `${u.hostname.replace(/^www\./, "")}${readable(u.pathname)}${readable(u.search)}`;
   } catch {
     // keep the "webpage" fallback
   }
-  let safe = raw
-    .replace(/[/\\?%*:|"<>=&\s]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "");
-  if (safe.length > 150) {
-    safe = safe.slice(0, 150).replace(/[-.]+$/g, "");
-  }
-  return `${safe || "webpage"}.html`;
+  const safe = safeFolderName(raw)
+    .replace(/[%=&\s-]+/g, "-")
+    .replace(/^[-.]+/, "");
+  // Cut on a code point, not inside a surrogate pair.
+  const kept = [...safe].slice(0, 150).join("");
+  return `${kept.replace(/[-.]+$/, "") || "webpage"}.html`;
 }
 
 /**
@@ -91,25 +120,104 @@ function releaseEmpty(filePath: string) {
 
 export type MonolithResult = { filePath: string };
 
+/** A page's part, or the page, that the site refused (`https://…/a.png (429 Too Many Requests)`), as monolith says it. */
+const REFUSED = /\((?:401|403|429) /g;
+const THROTTLED = /\(429 /;
+
+async function runOnce(binaryPath: string, options: MonolithSaveOptions & RunAs) {
+  let refused = 0;
+  let throttled = false;
+  const result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
+    cwd: path.dirname(options.outputPath),
+    idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+    abortSignal: options.abortSignal,
+    onSpawn: options.onSpawn,
+    onStderrChunk: (text) => {
+      refused += text.match(REFUSED)?.length ?? 0;
+      throttled ||= THROTTLED.test(text);
+    },
+  });
+  return { ...result, refused, throttled };
+}
+
+/**
+ * Save the page once more under the extension's own name, which a site that turns away a browser's name answers
+ * (`OWN_USER_AGENT`): in place of the first copy when more of the page is there.
+ */
+async function saveWithOwnName(binaryPath: string, options: MonolithSaveOptions, refused: number): Promise<void> {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "the-downloader-"));
+  const outputPath = path.join(folder, path.basename(options.outputPath));
+  try {
+    const again = await runOnce(binaryPath, { ...options, outputPath, userAgent: OWN_USER_AGENT });
+    if (again.code !== 0 || again.refused >= refused) return;
+    // Beside the first copy, then over it: a copy that fails (a full disk) leaves the first one whole.
+    const fuller = `${options.outputPath}.part`;
+    fs.copyFileSync(outputPath, fuller, fs.constants.COPYFILE_EXCL);
+    try {
+      fs.renameSync(fuller, options.outputPath);
+    } catch {
+      fs.rmSync(fuller, { force: true });
+    }
+  } catch (error) {
+    // The first copy is there: only a stop ends the save.
+    if (options.abortSignal?.aborted) throw error;
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+type Run = { code: number | null; stderr: string };
+
+/** The runs one save takes: the first, and a second where the site refused the page or its parts. */
+async function save(binaryPath: string, options: MonolithSaveOptions, person: RunAs): Promise<Run> {
+  const run = await runOnce(binaryPath, { ...options, ...person });
+  if (run.code !== 0 && run.refused > 0) return runOnce(binaryPath, { ...options, userAgent: OWN_USER_AGENT });
+  // The site knows the person by their cookies, not by this name: what was saved with them stays.
+  if (run.code === 0 && run.throttled && !person.cookieFile) await saveWithOwnName(binaryPath, options, run.refused);
+  return run;
+}
+
+/** What the name of a folder with the browser's cookies for a page begins with. */
+const COOKIE_FOLDER = "visit-";
+
+/** Remove the cookies that a worker ended from outside left in its job's folder. */
+export function discardCookies(workDir: string): void {
+  try {
+    for (const name of fs.readdirSync(workDir)) {
+      if (name.startsWith(COOKIE_FOLDER)) fs.rmSync(path.join(workDir, name), { recursive: true, force: true });
+    }
+  } catch {
+    /* they go with the job's folder */
+  }
+}
+
 /**
  * Run monolith. Resolves with the saved file path on a zero exit; rejects with
  * the stderr text on a non-zero exit or with a watchdog kill if monolith stalls.
  * monolith writes the file itself via `--output`; when the save fails, an
  * empty file left at that path (the name reserved by `reserveWebpagePath`) is
  * removed. There is no progress callback — monolith emits no parseable
- * progress stream.
+ * progress stream. With a `visitor` signed in to the site, the page is read with
+ * that login. A site that turns monolith away is asked once more under the
+ * extension's own name.
  */
 export async function runMonolithSave(binaryPath: string, options: MonolithSaveOptions): Promise<MonolithResult> {
-  let result: { code: number | null; stderr: string };
+  const { visitor } = options;
+  let result: Run;
+  let jar: string | undefined;
   try {
-    result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
-      cwd: path.dirname(options.outputPath),
-      idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
-      abortSignal: options.abortSignal,
-    });
+    const cookies = (await visitor?.cookies(new URL(options.url), options.abortSignal)) ?? [];
+    if (visitor && cookies.length > 0) {
+      jar = fs.mkdtempSync(path.join(options.workDir ?? os.tmpdir(), COOKIE_FOLDER));
+      fs.writeFileSync(path.join(jar, "cookies.txt"), cookieFile(cookies), { mode: 0o600 });
+    }
+    const person = jar && visitor ? { userAgent: visitor.name, cookieFile: path.resolve(jar, "cookies.txt") } : {};
+    result = await save(binaryPath, options, person);
   } catch (error) {
     releaseEmpty(options.outputPath);
     throw error;
+  } finally {
+    if (jar) fs.rmSync(jar, { recursive: true, force: true });
   }
   if (result.code === 0) return { filePath: options.outputPath };
   releaseEmpty(options.outputPath);

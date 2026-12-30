@@ -14,6 +14,7 @@ const KIND_TITLE: Record<DownloadKind, string> = {
   website: "Webpage",
   transcript: "Transcript",
   thumbnail: "Thumbnail",
+  file: "File",
 };
 
 export const KIND_COLOR: Record<DownloadKind, Color> = {
@@ -23,6 +24,7 @@ export const KIND_COLOR: Record<DownloadKind, Color> = {
   website: Color.Blue,
   transcript: Color.Yellow,
   thumbnail: Color.Yellow,
+  file: Color.Green,
 };
 
 export const KIND_ICON: Record<DownloadKind, Icon> = {
@@ -32,6 +34,7 @@ export const KIND_ICON: Record<DownloadKind, Icon> = {
   website: Icon.Globe,
   transcript: Icon.Document,
   thumbnail: Icon.Image,
+  file: Icon.Box,
 };
 
 export function kindTitle(kind: DownloadKind): string {
@@ -43,13 +46,8 @@ export function itemNoun(kind: DownloadKind): string {
   return kind === "video" ? "video" : "file";
 }
 
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
+// Kept here as well: every view takes it from here.
+export { hostOf } from "./host.js";
 
 /** An https thumbnail URL that is safe inside Markdown's `(...)`, or undefined. */
 export function safeImageUrl(url: string | undefined): string | undefined {

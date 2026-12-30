@@ -114,6 +114,14 @@
       "title": "Secondary Browser",
       "description": "Optional second browser. When set, an extra action (⌥ + ↵) opens the bookmark in this browser.",
       "required": false
+    },
+    {
+      "name": "faviconService",
+      "title": "Custom Favicon Service URL",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "https://icons.example.com/icon",
+      "description": "Optional Besticon endpoint. Sends complete public bookmark URLs, including query strings, to this service. Only use a service you trust."
     }
   ],
   "commands": [

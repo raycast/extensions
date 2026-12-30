@@ -13,3 +13,11 @@ export function parsedYAMLFrontmatter(str: string): any {
     return undefined;
   }
 }
+
+/** A frontmatter value as a list: arrays as is, text split on commas. */
+export function toList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string") return value.split(",").map((v) => v.trim());
+  if (value === undefined || value === null) return [];
+  return [String(value)];
+}
