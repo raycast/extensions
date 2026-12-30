@@ -1,6 +1,6 @@
 # The Downloader Changelog
 
-## [Background Downloads, Followed Channels and Search Library] - {PR_MERGE_DATE}
+## [Background Downloads, Followed Channels and Search Library] - 2026-12-30
 
 **Changes to know about**
 
