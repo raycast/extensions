@@ -1,4 +1,4 @@
-import type { components } from "@/api/generated";
+import type { components } from "mxr-sdk";
 
 type Schemas = components["schemas"];
 

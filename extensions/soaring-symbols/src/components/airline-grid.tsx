@@ -1,9 +1,11 @@
 import { ActionPanel, Action, Grid, Icon } from "@raycast/api";
 import { ceasedLabel, getFlagEmoji } from "../utils";
-import { previewSource, searchKeywords } from "../utils/airlines";
+import { airlinePageUrl, iataCode, previewSource, searchKeywords } from "../utils/airlines";
+import ViewAirlineInfo from "../airline-info";
 import AirlineAssets from "./assets";
 import type { Airline, Alliance } from "soaring-symbols";
 import { useAllianceFilter } from "./alliances";
+import { OpenOnSoaringSymbolsAction } from "./actions";
 import SearchBar from "./searchbar";
 
 // The airline grid of Browse Airlines, also opened from Browse Alliances on
@@ -56,7 +58,7 @@ export default function AirlineGrid({
                 fallback: Icon.AirplaneFilled,
               }}
               title={airline.name}
-              subtitle={[airline.iata, airline.cargo && "Cargo", ceasedLabel(airline)].filter(Boolean).join(" · ")}
+              subtitle={[iataCode(airline), airline.cargo && "Cargo", ceasedLabel(airline)].filter(Boolean).join(" · ")}
               keywords={searchKeywords(airline)}
               accessory={
                 airline.flag_carrier
@@ -74,7 +76,14 @@ export default function AirlineGrid({
                       icon={Icon.AppWindowGrid2x2}
                       target={<AirlineAssets {...airline} />}
                     />
+                    {/* Second, so ⌘⏎ keeps opening the website */}
                     {airline.website && <Action.OpenInBrowser title="Open Website" url={airline.website} />}
+                    <Action.Push
+                      title="View Airline Information"
+                      icon={Icon.Info}
+                      target={<ViewAirlineInfo launchContext={{ search: airline.name }} />}
+                    />
+                    <OpenOnSoaringSymbolsAction url={airlinePageUrl(airline)} />
                   </ActionPanel.Section>
                 </ActionPanel>
               }

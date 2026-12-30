@@ -1,9 +1,8 @@
-import { Form, ActionPanel, Action, showToast, Toast, useNavigation, showHUD } from "@raycast/api";
+import { Form, ActionPanel, Action, showToast, Toast, PopToRootType, showHUD } from "@raycast/api";
 import {
   addLeadingTimeToContentIfNecessary,
   appendContentToFile,
   getTodayJournalPath,
-  noop,
   showGraphPathInvalidToast,
   validateUserConfigGraphPath,
 } from "./utils";
@@ -13,8 +12,6 @@ interface CommandForm {
 }
 
 export default function Command() {
-  const { pop } = useNavigation();
-
   async function handleSubmit(values: CommandForm): Promise<boolean> {
     if (!values.content) {
       showToast({
@@ -26,19 +23,22 @@ export default function Command() {
 
     const content = addLeadingTimeToContentIfNecessary(values.content);
 
-    validateUserConfigGraphPath()
-      .catch((e) => {
-        showGraphPathInvalidToast();
-        throw e;
-      })
-      .then(() => showToast({ style: Toast.Style.Animated, title: "Adding notes" }))
-      .then(getTodayJournalPath)
-      .then((filePath) => appendContentToFile(content, filePath))
-      .then(() => showHUD("✅ Note added"))
-      .then(pop)
-      .catch((e) => showToast({ style: Toast.Style.Failure, title: "Failed", message: e }))
-      .catch(noop);
+    try {
+      await validateUserConfigGraphPath();
+    } catch {
+      showGraphPathInvalidToast();
+      return false;
+    }
 
+    try {
+      await showToast({ style: Toast.Style.Animated, title: "Adding notes" });
+      await appendContentToFile(content, await getTodayJournalPath());
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "Failed to save notes", message: String(error) });
+      return false;
+    }
+
+    await showHUD("✅ Note added", { popToRootType: PopToRootType.Immediate });
     return true;
   }
 

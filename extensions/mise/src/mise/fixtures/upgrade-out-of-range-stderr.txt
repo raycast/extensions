@@ -1,0 +1,9 @@
+mise by @jdx – resolving 1 tool
+mise ✓ jq  0ms
+mise ████████████████ 1/1 · resolved 1 tool in 1ms
+mise by @jdx – resolving 1 tool
+mise ✓ aqua:jqlang/jq@1.7.1  1ms
+mise ████████████████ 1/1 · resolved 1 tool in 1ms
+mise Newer versions are available but do not match the configured version ranges:
+  jq 1.7.1 → 1.8.2 (~/.config/mise/config.toml)
+Run `mise outdated --bump` to view all, or `mise upgrade --bump` to update the configuration and upgrade.

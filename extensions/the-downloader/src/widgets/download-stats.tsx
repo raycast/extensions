@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { loadHistory } from "../lib/history.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 import { openCommand } from "../lib/command-actions.js";
 import { downloadStats } from "../lib/widget-stats.js";
 
@@ -14,7 +15,15 @@ export default function DownloadStats() {
     isLoading,
     error,
     revalidate,
-  } = usePromise(async () => downloadStats(await loadHistory(), Date.now()), [], { onError: console.error });
+  } = usePromise(
+    async () => {
+      // At every refresh: downloads that ended since the last one, with no command open, count from now on.
+      await settleOnStart();
+      return downloadStats(await loadHistory(), Date.now());
+    },
+    [],
+    { onError: console.error },
+  );
 
   useEffect(() => {
     const timer = setInterval(revalidate, REFRESH_MS);

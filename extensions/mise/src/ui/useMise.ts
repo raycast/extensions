@@ -16,12 +16,17 @@ function logCommand({ args, code, ms }: CommandEvent) {
   console.log(`mise ${args.join(" ")} → exit ${code ?? "signal"} in ${ms}ms`);
 }
 
+// Finds mise without running it, so the version is left out.
+export async function locateMise(): Promise<MiseLocation | MiseNotFound> {
+  const { misePath, debugLogging } = readPreferences();
+  observeCommands(debugLogging ? logCommand : undefined);
+  return resolveMise({ preferredPath: misePath, storage });
+}
+
 // The version is read on every launch rather than cached: mise can be upgraded in place at the same
 // path, and `mise version` costs a few milliseconds because mise caches its own latest-release check.
 export async function resolveMiseFromRaycast(): Promise<MiseLocation | MiseNotFound> {
-  const { misePath, debugLogging } = readPreferences();
-  observeCommands(debugLogging ? logCommand : undefined);
-  const result = await resolveMise({ preferredPath: misePath, storage });
+  const result = await locateMise();
   return "path" in result ? { ...result, version: await readVersion(result) } : result;
 }
 

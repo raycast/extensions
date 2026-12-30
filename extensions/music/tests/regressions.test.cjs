@@ -16,7 +16,12 @@ function loadSource(entry, runAppleScript = async () => "", moduleMocks = {}) {
     const module = { exports: {} };
     cache.set(resolved, module);
     const code = ts.transpileModule(readFileSync(resolved, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, esModuleInterop: true },
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2023,
+        esModuleInterop: true,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
       fileName: resolved,
     }).outputText;
     const localRequire = (id) => {
@@ -27,10 +32,11 @@ function loadSource(entry, runAppleScript = async () => "", moduleMocks = {}) {
       }
       return id.startsWith(".") ? load(path.resolve(path.dirname(resolved), id)) : require(id);
     };
-    new Function("require", "module", "exports", code)(localRequire, module, module.exports);
+    new Function("require", "module", "exports", "fetch", code)(localRequire, module, module.exports, moduleMocks.fetch);
     return module.exports;
   }
-  return load(path.resolve(__dirname, "..", entry));
+  const loadEntry = (file) => load(path.resolve(__dirname, "..", file));
+  return Array.isArray(entry) ? entry.map(loadEntry) : loadEntry(entry);
 }
 
 const row = (id, name, artist = "Artist", album = "Album") =>
@@ -265,4 +271,237 @@ test("playlist lists fetch each property in bulk so large libraries stay under t
       assert.ok(script.includes(`the ${property} of ${playlists}`), `${kind}: bulk ${property}`);
     }
   }
+});
+
+// Keep the production auth, request, cache, and feed code. Only replace host and HTTP boundaries.
+function widgetHost() {
+  const calls = [];
+  const cache = new Map();
+  const host = {
+    tokens: { accessToken: "fixture", isExpired: () => false },
+    response: { data: [] },
+    status: 200,
+  };
+  const mocks = {
+    "@raycast/api": {
+      environment: { entryPointType: "widget" },
+      Cache: class {
+        get = (key) => cache.get(key);
+        set = (key, value) => cache.set(key, value);
+        remove = (key) => cache.delete(key);
+        clear = () => cache.clear();
+      },
+      OAuth: {
+        RedirectMethod: { Web: "web" },
+        PKCEClient: class {
+          async getTokens() {
+            return host.tokens;
+          }
+          async authorizationRequest(request) {
+            calls.push(request.endpoint);
+            return { codeVerifier: "test", redirectURI: "https://example.com" };
+          }
+          async authorize() {
+            return { authorizationCode: "test-code" };
+          }
+          async setTokens(tokens) {
+            host.tokens = { accessToken: tokens.access_token, isExpired: () => false };
+          }
+        },
+      },
+      LocalStorage: {
+        getItem: async () => JSON.stringify({ token: "test", expiresAtMs: Date.now() + 86_400_000 }),
+        removeItem: async () => {},
+      },
+    },
+    "@raycast/utils": { withAccessToken: () => undefined },
+    fetch: async (url, init) => {
+      const request = new Request(url, init);
+      calls.push(request.url);
+      if (request.url === "https://apple-music-oauth.raycast.com/token") {
+        assert.equal(request.method, "POST");
+        return Response.json({ access_token: "renewed" });
+      }
+      assert.equal(request.method, "GET");
+      assert.equal(request.headers.get("Music-User-Token"), host.tokens.accessToken);
+      if (request.url.endsWith("/storefront")) return Response.json({ data: [{ id: "us" }] });
+      assert.ok(init.signal instanceof AbortSignal);
+      host.onFeedRequest?.();
+      return Response.json(await host.response, { status: host.status });
+    },
+  };
+  // Separate module instances share Raycast's token store and disk cache.
+  const openWidget = () => {
+    const [{ loadWidgetFeed }, auth] = loadSource(
+      ["src/util/widget-feed.ts", "src/util/apple-music-auth.tsx"],
+      undefined,
+      mocks,
+    );
+    return { loadWidgetFeed, auth };
+  };
+  return { host, calls, cache, openWidget, ...openWidget() };
+}
+
+test("widgets do not request data or authorize in the background without a valid session", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  host.tokens = undefined;
+  assert.equal(await loadWidgetFeed("mixes"), null);
+  host.tokens = { accessToken: "expired", isExpired: () => true };
+  assert.equal(await loadWidgetFeed("songs"), null);
+  assert.deepEqual(calls, []);
+});
+
+test("Made for You recognizes personal mixes in localized rooms and drops duplicate recommendations", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  const mix = {
+    id: "pl.1",
+    type: "playlists",
+    attributes: {
+      name: "Mix",
+      playlistType: "personal-mix",
+      artwork: { url: "https://example.com/{w}x{h}.jpg" },
+      url: "https://music.apple.com/us/playlist/mix/pl.1",
+      lastModifiedDate: new Date().toISOString(),
+    },
+  };
+  const room = (data) => ({
+    attributes: { title: { stringForDisplay: "为你制作" } },
+    relationships: { contents: { data } },
+  });
+  host.response.data = [
+    room([{ id: "other", type: "playlists", attributes: { playlistType: "editorial", name: "Pop" } }, mix]),
+    room([mix]),
+  ];
+  assert.deepEqual(await loadWidgetFeed("mixes"), [
+    {
+      id: "playlist:pl.1",
+      title: "Mix",
+      subtitle: "Updated Today",
+      artwork: "https://example.com/80x80.jpg",
+      url: mix.attributes.url,
+      target: "music://music.apple.com/us/playlist/mix/pl.1",
+    },
+  ]);
+  assert.deepEqual(calls, ["https://api.music.apple.com/v1/me/recommendations"]);
+  host.response.data = [];
+  assert.equal((await loadWidgetFeed("mixes")).length, 1);
+  assert.deepEqual(await loadWidgetFeed("mixes", true), []);
+  assert.equal(calls.length, 2);
+});
+
+test("Recently Played keeps Apple's order, separates history types and supports library resources", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  host.response.data = [
+    { type: "library-playlists", id: "p1", attributes: { name: "Road" } },
+    { type: "albums", id: "2", attributes: { name: "Night", artistName: "A" } },
+    { type: "stations", id: "ra.3", attributes: { name: "Radio" } },
+    { type: "playlists", id: "2", attributes: { name: "Rock", curatorName: "Curator" } },
+  ];
+  const albums = await loadWidgetFeed("albums");
+  assert.deepEqual(
+    albums.map(({ id, subtitle }) => [id, subtitle]),
+    [["playlist:p1", "Your Library"], ["album:2", "A"], ["playlist:2", "Curator"]],
+  );
+  assert.equal(albums[0].url, null);
+  assert.equal(albums[0].target, "music://music.apple.com/search?term=Road");
+  assert.equal(albums[1].target, "music://music.apple.com/search?term=Night%20A");
+  assert.equal(albums[2].target, "music://music.apple.com/search?term=Rock");
+  host.response.data = [
+    { type: "songs", id: "3", attributes: { name: "Song", artistName: "B" } },
+    { type: "library-songs", id: "i.4", attributes: { name: "Uploaded" } },
+    { type: "songs", id: "3", attributes: { name: "Song" } },
+  ];
+  assert.deepEqual((await loadWidgetFeed("songs")).map((item) => item.id), ["song:3", "song:i.4"]);
+  assert.deepEqual(await loadWidgetFeed("albums"), albums);
+  assert.deepEqual(calls, [
+    "https://api.music.apple.com/v1/me/recent/played?types=albums,library-albums,playlists,library-playlists&limit=10",
+    "https://api.music.apple.com/v1/me/recent/played/tracks?types=songs,library-songs&limit=12",
+  ]);
+});
+
+test("widgets distinguish an empty history, a rejected session and a throttled request without waiting on retries", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  assert.deepEqual(await loadWidgetFeed("songs"), []);
+  host.status = 403;
+  assert.equal(await loadWidgetFeed("songs", true), null);
+  host.status = 429;
+  await assert.rejects(loadWidgetFeed("songs", true), /429/);
+  assert.equal(calls.length, 3);
+});
+
+test("an open widget reads only the active account's history from the shared cache", async () => {
+  const { host, calls, cache, openWidget, loadWidgetFeed } = widgetHost();
+  const other = openWidget();
+  host.response.data = [{ type: "albums", id: "1", attributes: { name: "First account" } }];
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "First account");
+  assert.equal((await other.loadWidgetFeed("albums"))[0].title, "First account");
+  assert.equal(calls.length, 1);
+  assert.ok(!JSON.stringify([...cache]).includes(host.tokens.accessToken));
+
+  host.tokens = { accessToken: "different-token", isExpired: () => false };
+  host.response.data = [{ type: "albums", id: "2", attributes: { name: "Second account" } }];
+  assert.equal((await other.loadWidgetFeed("albums"))[0].title, "Second account");
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "Second account");
+  assert.equal(calls.length, 2);
+});
+
+test("a late response after sign-in in another widget cannot display or overwrite the new history", async () => {
+  const { host, loadWidgetFeed, openWidget } = widgetHost();
+  const other = openWidget();
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  host.onFeedRequest = started.resolve;
+  host.response = pending.promise;
+  const previous = loadWidgetFeed("songs");
+  await started.promise;
+  await other.auth.signInToAppleMusic();
+  host.response = { data: [{ type: "songs", id: "2", attributes: { name: "New history" } }] };
+  const current = await other.loadWidgetFeed("songs");
+  assert.equal(current[0].title, "New history");
+  pending.resolve({ data: [{ type: "songs", id: "1", attributes: { name: "Old history" } }] });
+  assert.equal(await previous, null);
+  assert.deepEqual(await loadWidgetFeed("songs"), current);
+});
+
+for (const status of [401, 403]) {
+  test(`a ${status} on refresh evicts previously cached history for subsequent renders`, async () => {
+    const { host, calls, loadWidgetFeed } = widgetHost();
+    host.response.data = [{ type: "songs", id: "1", attributes: { name: "Private" } }];
+    assert.equal((await loadWidgetFeed("songs"))[0].title, "Private");
+    host.status = status;
+    assert.equal(await loadWidgetFeed("songs", true), null);
+    assert.equal(await loadWidgetFeed("songs"), null);
+    assert.equal(calls.length, 3);
+  });
+}
+
+test("a mix without a link searches by title alone, even when it has an update label", async () => {
+  const { host, loadWidgetFeed } = widgetHost();
+  const mix = {
+    id: "pl.1",
+    type: "playlists",
+    attributes: { name: "R&B Mix", playlistType: "personal-mix", lastModifiedDate: new Date().toISOString() },
+  };
+  host.response.data = [{ relationships: { contents: { data: [mix] } } }];
+  const [item] = await loadWidgetFeed("mixes");
+  assert.equal(item.subtitle, "Updated Today");
+  assert.equal(item.target, "music://music.apple.com/search?term=R%26B%20Mix");
+});
+
+test("explicit widget sign-in starts OAuth after a feed denial even if storefront would accept the token", async () => {
+  const { host, calls, loadWidgetFeed, auth } = widgetHost();
+  await loadWidgetFeed("albums");
+  host.status = 403;
+  assert.equal(await loadWidgetFeed("mixes"), null);
+  assert.equal(calls.length, 2);
+  assert.equal(host.tokens.accessToken, "fixture");
+  await auth.signInToAppleMusic();
+  assert.deepEqual(calls.slice(2), [
+    "https://apple-music-oauth.raycast.com/authorize",
+    "https://apple-music-oauth.raycast.com/token",
+  ]);
+  assert.equal(host.tokens.accessToken, "renewed");
+  host.status = 200;
+  host.response.data = [{ type: "albums", id: "2", attributes: { name: "New account" } }];
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "New account");
 });
