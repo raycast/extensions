@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add HypePaper MCP Server] - {PR_MERGE_DATE}
+## [Add HypePaper MCP Server] - 2026-12-30
 
 - Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
