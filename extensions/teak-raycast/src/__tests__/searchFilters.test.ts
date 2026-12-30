@@ -305,6 +305,21 @@ describe("applySuggestion", () => {
       "kestrel type:image  nesting after:2026-01",
     );
   });
+
+  test("leaves quoted filters and phrases as they were typed", () => {
+    for (const quoted of [
+      'tag:"my kestral photos"',
+      '"my kestral photos"',
+      'tag:"a \\"kestral\\" kestral"',
+      'tag:"unfinished kestral ',
+    ]) {
+      const raw = `kestral ${quoted}`;
+      const sent = toApiQuery(parseSearchFilters(raw)) ?? "";
+      expect(
+        applySuggestion(raw, sent, sent.replaceAll("kestral", "kestrel")),
+      ).toBe(`kestrel ${quoted}`);
+    }
+  });
 });
 
 describe("what a search sends and saves", () => {

@@ -199,6 +199,9 @@ function CardsList({
     });
   }
   const { items, nextCursor } = shown;
+  // The list on screen, so a page asked for by an earlier one can tell.
+  const onScreen = useRef({ answer: shown.answer, requestInput });
+  onScreen.current = { answer: shown.answer, requestInput };
   const similarity = shown.answer?.similarity;
   const suggestion = shown.answer?.didYouMean;
   const setItems = useCallback(
@@ -220,6 +223,12 @@ function CardsList({
             const outcome = yield* Effect.result(
               searchCards({ ...requestInput, cursor: nextCursor }),
             );
+            if (
+              onScreen.current.answer !== from ||
+              onScreen.current.requestInput !== requestInput
+            ) {
+              return;
+            }
             if (Result.isSuccess(outcome)) {
               const response = outcome.success;
               for (const card of response.items) {

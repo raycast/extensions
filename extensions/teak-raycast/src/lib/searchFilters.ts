@@ -516,9 +516,13 @@ export const toApiQuery = (filters: ParsedSearchFilters): string =>
     .filter(Boolean)
     .join(" ");
 
+// One word or filter of a search; quotes hold their spaces.
+const SEARCH_PART = /(?:"(?:\\[\s\S]|[^"])*(?:"|$)|[^\s"])+/g;
+
 /**
  * The typed search with the words `suggestion` corrected. The API saw only
- * `sent`, the part of it that isn't a filter of the list.
+ * `sent`, the part of it that isn't a filter of the list. Quoted text is
+ * meant as it was typed.
  */
 export const applySuggestion = (
   rawQuery: string,
@@ -529,10 +533,9 @@ export const applySuggestion = (
   const swaps = new Map(
     sent.split(/\s+/).map((word, index) => [word, corrected[index] ?? word]),
   );
-  return rawQuery
-    .split(/(\s+)/)
-    .map((part) => swaps.get(part) ?? part)
-    .join("");
+  return rawQuery.replace(SEARCH_PART, (part) =>
+    part.includes('"') ? part : (swaps.get(part) ?? part),
+  );
 };
 
 export const toSmartFolderQuery = (

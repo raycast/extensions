@@ -359,35 +359,127 @@ describe("raycast request handling", () => {
     });
   });
 
-  test("keeps a Raycast 1.0 sign-in through the update", async () => {
-    await raycastLocalStorageMock.setItem(
-      `teak.oauth.provider:${encodeURIComponent("https://teakvault.com/api/v1")}:${workosNamespace}`,
-      JSON.stringify({
-        apiBaseUrl: "https://teakvault.com/api/v1",
-        providerId: workosNamespace,
-        issuer: workosIssuer,
-        clientId: workosClient,
-      }),
-    );
-    legacyTokens.set(workosNamespace, {
+  describe("a Raycast 1.0 sign-in", () => {
+    const LEGACY_PREFIX = `teak.oauth.provider:${encodeURIComponent("https://teakvault.com/api/v1")}:`;
+    const retiredNamespace =
+      "teak:https://teakvault.com/api/v1|https://retired.authkit.app|client_retired";
+    const seedLegacy = async (
+      providerId: string,
+      tokens: {
+        accessToken: string;
+        expiresIn?: number;
+        refreshToken?: string;
+      },
+    ) => {
+      const [, issuer, clientId] = providerId.split("|");
+      await raycastLocalStorageMock.setItem(
+        `${LEGACY_PREFIX}${providerId}`,
+        JSON.stringify({
+          apiBaseUrl: "https://teakvault.com/api/v1",
+          providerId,
+          issuer,
+          clientId,
+        }),
+      );
+      legacyTokens.set(providerId, tokens);
+    };
+    const refreshable = {
       accessToken: "legacy-access",
       expiresIn: 300,
       refreshToken: "legacy-refresh",
-    });
+    };
+    const storedKeys = async () =>
+      Object.keys(await raycastLocalStorageMock.allItems());
     const seen: string[] = [];
-    globalThis.fetch = withDiscovery(
-      mock((_input: RequestInfo | URL, init?: RequestInit) => {
-        seen.push(new Headers(init?.headers).get("authorization") ?? "");
-        return createCardsResponse();
-      }) as unknown as typeof fetch,
-    );
-    await searchCards({ limit: 1 }, "silent");
-    expect(seen).toEqual(["Bearer legacy-access"]);
-    expect(authorizeMock).not.toHaveBeenCalled();
-    expect(legacyTokens.size).toBe(0);
-    expect(Object.keys(await raycastLocalStorageMock.allItems())).toEqual([
-      CREDENTIALS_KEY,
-    ]);
+    const serveCards = () => {
+      seen.length = 0;
+      globalThis.fetch = withDiscovery(
+        mock((input: RequestInfo | URL, init?: RequestInit) => {
+          seen.push(new Headers(init?.headers).get("authorization") ?? "");
+          return String(input).endsWith("/oauth/disconnect")
+            ? new Response(null, { status: 204 })
+            : createCardsResponse();
+        }) as unknown as typeof fetch,
+      );
+    };
+
+    test("is kept through the update", async () => {
+      await seedLegacy(workosNamespace, refreshable);
+      serveCards();
+      await searchCards({ limit: 1 }, "silent");
+      expect(seen).toEqual(["Bearer legacy-access"]);
+      expect(authorizeMock).not.toHaveBeenCalled();
+      expect(legacyTokens.size).toBe(0);
+      expect(await storedKeys()).toEqual([CREDENTIALS_KEY]);
+    });
+
+    test("stays when the new copy can't be saved, and moves on the next try", async () => {
+      await seedLegacy(workosNamespace, refreshable);
+      serveCards();
+      const { setItem } = raycastLocalStorageMock;
+      raycastLocalStorageMock.setItem = () =>
+        Promise.reject(new Error("disk full"));
+      try {
+        await expect(searchCards({ limit: 1 }, "silent")).rejects.toThrow();
+      } finally {
+        raycastLocalStorageMock.setItem = setItem;
+      }
+      expect(legacyTokens.get(workosNamespace)).toEqual(refreshable);
+      expect(await storedKeys()).toEqual([
+        `${LEGACY_PREFIX}${workosNamespace}`,
+      ]);
+
+      await searchCards({ limit: 1 }, "silent");
+      expect(seen).toEqual(["Bearer legacy-access"]);
+    });
+
+    test("for another server is neither used nor deleted", async () => {
+      const retired = { ...refreshable, accessToken: "retired-access" };
+      await seedLegacy(retiredNamespace, retired);
+      await seedLegacy(workosNamespace, refreshable);
+      serveCards();
+      await searchCards({ limit: 1 }, "silent");
+      expect(seen).toEqual(["Bearer legacy-access"]);
+      expect([...legacyTokens]).toEqual([[retiredNamespace, retired]]);
+      expect((await storedKeys()).toSorted()).toEqual([
+        CREDENTIALS_KEY,
+        `${LEGACY_PREFIX}${retiredNamespace}`,
+      ]);
+
+      // Signing out leaves no sign-in behind, and says one wasn't told.
+      expect(await Effect.runPromise(signOutTeak)).toBe("signed-out-here");
+      expect(legacyTokens.size).toBe(0);
+      expect(await storedKeys()).toEqual([]);
+    });
+
+    test("without a refresh token is used where it is until it expires", async () => {
+      const accessOnly = { accessToken: "access-only", expiresIn: 300 };
+      await seedLegacy(workosNamespace, accessOnly);
+      serveCards();
+      await searchCards({ limit: 1 }, "silent");
+      expect(seen).toEqual(["Bearer access-only"]);
+      expect(legacyTokens.get(workosNamespace)).toEqual(accessOnly);
+
+      legacyTokens.set(workosNamespace, { ...accessOnly, expiresIn: 0 });
+      await expect(searchCards({ limit: 1 }, "silent")).rejects.toMatchObject({
+        code: "SIGN_IN_REQUIRED",
+      });
+      await searchCards({ limit: 1 }, "interactive");
+      expect(seen.at(-1)).toBe("Bearer oauth-access-token");
+      expect(await storedKeys()).toEqual([CREDENTIALS_KEY]);
+    });
+
+    test("without a refresh token is disconnected by signing out", async () => {
+      await seedLegacy(workosNamespace, {
+        accessToken: "access-only",
+        expiresIn: 300,
+      });
+      serveCards();
+      expect(await Effect.runPromise(signOutTeak)).toBe("disconnected");
+      expect(seen).toEqual(["Bearer access-only"]);
+      expect(await storedKeys()).toEqual([]);
+      expect(legacyTokens.size).toBe(0);
+    });
   });
 
   test("a no-view command without a sign-in asks to sign in instead of opening the browser", async () => {

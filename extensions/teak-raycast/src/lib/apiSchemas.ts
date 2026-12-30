@@ -45,7 +45,6 @@ const VIEW_FIELDS = [
   "screenshotUrl",
   "tags",
   "thumbnailUrl",
-  "title",
   "type",
   "updatedAt",
   "url",
@@ -127,6 +126,28 @@ const newerDecoders = Object.fromEntries(
   ]),
 ) as Record<NewerField, (value: unknown) => Option.Option<unknown>>;
 
+/** The card's title, or one like it from a server that sends none. */
+const titleOf = (card: Record<string, unknown>): string => {
+  const { content, fileName, metadataTitle, title, type, url } = card;
+  const site =
+    type === "link" && typeof url === "string" && URL.canParse(url)
+      ? new URL(url).hostname.replace(/^www\./, "")
+      : null;
+  const firstLine =
+    typeof content === "string"
+      ? content
+          .trim()
+          .split(/\r?\n/, 1)[0]
+          .replace(/^[#>*\s]+/, "")
+      : null;
+  return (
+    [title, metadataTitle, fileName, site, firstLine].find(
+      (value): value is string =>
+        typeof value === "string" && value.trim() !== "",
+    ) ?? (type === "palette" ? "Color palette" : "Saved card")
+  );
+};
+
 const decodeView = Schema.decodeUnknownOption(ViewCard);
 
 export const decodeRaycastCard = (
@@ -145,6 +166,7 @@ export const decodeRaycastCard = (
     ...(card as Card),
     ...(view.value as object),
     ...newer,
+    title: titleOf(source),
   } as RaycastCard);
 };
 

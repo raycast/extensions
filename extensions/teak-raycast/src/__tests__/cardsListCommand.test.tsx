@@ -364,3 +364,62 @@ test("a trashed card that comes back on a later page takes updates again", async
   await press("Favorite");
   expect(container.textContent).toContain("Unfavorite");
 });
+
+test.each(["succeeds", "fails"])(
+  "a later page of a replaced list that %s changes nothing",
+  async (outcome) => {
+    const other = { ...linkCard, id: "card_other", title: "Another read" };
+    let answerPage: ((response: Response) => void) | undefined;
+    let answerFavorite: (() => void) | undefined;
+    let trashed = false;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/favorite")) {
+        return new Promise<Response>((resolve) => {
+          answerFavorite = () =>
+            resolve(Response.json({ ...linkCard, isFavorited: true }));
+        });
+      }
+      if (init?.method === "DELETE") {
+        trashed = true;
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.searchParams.has("cursor")) {
+        return new Promise<Response>((resolve) => {
+          answerPage = resolve;
+        });
+      }
+      return Promise.resolve(
+        Response.json({
+          items: trashed ? [other] : [linkCard, other],
+          pageInfo: { hasMore: true, nextCursor: "page-2" },
+        }),
+      );
+    }) as typeof fetch;
+    const settle = () =>
+      act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    await render();
+    await press("Favorite");
+    await act(async () => listPagination.onLoadMore?.());
+    await press("Move to Trash");
+    await press("Shuffle");
+    shownToasts.length = 0;
+
+    await act(async () =>
+      answerPage?.(
+        outcome === "succeeds"
+          ? Response.json({
+              items: [linkCard],
+              pageInfo: { hasMore: false, nextCursor: null },
+            })
+          : Response.json({ code: "INVALID_INPUT" }, { status: 400 }),
+      ),
+    );
+    await settle();
+    expect(shownToasts).toEqual([]);
+    await act(async () => answerFavorite?.());
+    await settle();
+    expect(container.textContent).toContain("Another read");
+    expect(container.textContent).not.toContain("A long read");
+  },
+);

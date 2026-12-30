@@ -167,6 +167,25 @@ describe("newer card fields", () => {
     ).toThrow(RaycastApiError);
   });
 
+  test("names a card the server sent without a title", () => {
+    const untitled = Object.fromEntries(
+      Object.entries(sampleCard).filter(([field]) => field !== "title"),
+    );
+    const named = (fields: Record<string, unknown>) =>
+      parseCardsPageResponse({
+        items: [{ ...untitled, metadataTitle: null, ...fields }, sampleCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }).items.map((card) => card.title);
+    expect(named({ metadataTitle: "Teak" })).toEqual(["Teak", "Teak"]);
+    expect(named({ title: null })).toEqual(["teakvault.com", "Teak"]);
+    expect(named({ fileName: "poster.png", type: "image" })[0]).toBe(
+      "poster.png",
+    );
+    expect(named({ content: "# Plan\nMore", type: "text" })[0]).toBe("Plan");
+    expect(named({ content: "", type: "palette" })[0]).toBe("Color palette");
+    expect(named({ content: "", type: "image" })[0]).toBe("Saved card");
+  });
+
   test("keeps the spelling the API suggests", () => {
     const page = { items: [], pageInfo: { hasMore: false, nextCursor: null } };
     expect(
