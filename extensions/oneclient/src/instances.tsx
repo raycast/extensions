@@ -48,6 +48,12 @@ export function byGameDir(instances: Instance[]) {
   return [...folders];
 }
 
+export async function alsoIn({ id }: Instance) {
+  const sharing = byGameDir(await getInstances()).find(([, group]) => group.some((i) => i.id === id))?.[1] ?? [];
+  const others = sharing.filter((i) => i.id !== id).map((i) => i.name);
+  return others.length ? ` These use the same folder and lose it too: ${others.join(", ")}.` : "";
+}
+
 export function InstanceQuicklink({ instance, command }: { instance: Instance; command: "launch" | "stop" }) {
   const icon = environment.appearance === "dark" ? "extension-icon@dark.png" : "extension-icon.png";
   const title = command === "launch" ? "Launch" : "Stop";

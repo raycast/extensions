@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { cluster, oneclient } from "./cli";
 import { fit, madeFor } from "./compat";
 import { Download, sha1, title } from "./downloads";
-import { Instance } from "./instances";
+import { alsoIn, Instance } from "./instances";
 import { Kind, KIND_TITLES } from "./jar";
 import { conflicts, Content, hashes, replace } from "./packages";
 import { withZip } from "./zip";
@@ -63,10 +63,11 @@ export function warnings(jobs: Job[], installed: Content[]) {
 
 export async function confirmInstall(jobs: Job[], installed: Content[]) {
   const found = warnings(jobs, installed);
+  for (const job of jobs) if (overwritten(job, installed).length) found.push((await alsoIn(job.instance!)).trim());
   if (!found.length) return true;
   return confirmAlert({
     title: "Install anyway?",
-    message: found.join("\n"),
+    message: [...new Set(found)].filter(Boolean).join("\n"),
     primaryAction: { title: "Install Anyway" },
   });
 }

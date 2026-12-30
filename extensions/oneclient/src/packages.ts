@@ -4,7 +4,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { cluster } from "./cli";
 import { mapSome, remember } from "./downloads";
-import { byGameDir, Instance } from "./instances";
+import { alsoIn, byGameDir, Instance } from "./instances";
 import { Contents, Kind, KIND_TITLES, KINDS, Metadata, readContents } from "./jar";
 import { databasePath, dataDir } from "./paths";
 
@@ -215,13 +215,14 @@ export async function remove(contents: Content[], name = contents[0].name) {
   const several = contents.length > 1;
   const builds = contents.map((c) => [c.name, c.version, !c.enabled && "(off)"].filter(Boolean).join(" "));
   const more = builds.length - 10;
+  const others = hash ? "" : await alsoIn(instance);
   const confirmed = await confirmAlert({
     title: `Delete ${several ? name : [name, version].filter(Boolean).join(" ")} from ${instance.name}?`,
     message:
       kind === "world"
-        ? "The world moves to the Trash with everything in it."
+        ? `The world moves to the Trash with everything in it.${others}`
         : !hash
-          ? `It moves from ${world} to the Trash.`
+          ? `It moves from ${world} to the Trash.${others}`
           : [
               ...(several ? [...builds.slice(0, 10), ...(more > 0 ? [`and ${more} more`] : []), ""] : []),
               "You can't undo this. Settings stay.",
@@ -231,12 +232,18 @@ export async function remove(contents: Content[], name = contents[0].name) {
   if (!confirmed) return false;
   if (kind === "world") return void (await cluster(instance, "world", "rm", "--yes", "--", world!));
   if (!hash) return void (await cluster(instance, "world", "datapack", "rm", "--", world!, file));
-  return deletePackages(instance, hashes(contents), name);
+  return deletePackages(instance, contents, name);
 }
 
-async function deletePackages(instance: Instance, all: string[], name: string) {
+async function deletePackages(instance: Instance, contents: Content[], name: string) {
+  const rm = async (...flags: string[]) => {
+    const now = await getState(instance);
+    const on = contents.find((c) => !c.enabled && now.get(c.hash!));
+    if (on) throw new Error(`${on.name} was turned on in the meantime. Nothing was deleted`);
+    await cluster(instance, "package", "rm", ...flags, ...hashes(contents));
+  };
   try {
-    await cluster(instance, "package", "rm", ...all);
+    await rm();
   } catch (error) {
     const { message } = error as Error;
     if (!message.includes("--yes")) throw error;
@@ -246,6 +253,6 @@ async function deletePackages(instance: Instance, all: string[], name: string) {
       primaryAction: { title: "Delete from All", style: Alert.ActionStyle.Destructive },
     });
     if (!everywhere) return false;
-    await cluster(instance, "package", "rm", "--yes", ...all);
+    await rm("--yes");
   }
 }
