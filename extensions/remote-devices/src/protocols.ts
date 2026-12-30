@@ -164,6 +164,16 @@ export function normalizeHost(value: string | undefined): string | undefined {
   return isValidHost(raw) ? raw : undefined;
 }
 
+const sshAliasPattern = /^[a-z0-9](?:[a-z0-9._-]{0,251}[a-z0-9])?$/i;
+
+export function normalizeSshDestination(value: string | undefined): string | undefined {
+  const raw = value?.trim();
+  if (!raw || /\s/.test(raw) || hasControlChar(raw) || raw.startsWith("-")) return undefined;
+  if (splitHostAndPort(raw)) return raw;
+  if (sshAliasPattern.test(raw) && !raw.includes("..")) return raw;
+  return undefined;
+}
+
 export function normalizeRustDeskTarget(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
@@ -221,9 +231,14 @@ export function buildAnyDeskUrl(target: string): string {
   return `anydesk:${normalized}`;
 }
 
+function parseSshDestination(host: string): { host: string; port?: number } {
+  const destination = normalizeSshDestination(host);
+  if (!destination) throw new Error("Invalid SSH host");
+  return splitHostAndPort(destination) ?? { host: destination };
+}
+
 export function buildSshUrl(host: string, options: { username?: string; port?: number } = {}): string {
-  const parsed = splitHostAndPort(host);
-  if (!parsed) throw new Error("Invalid SSH host");
+  const parsed = parseSshDestination(host);
   const username = options.username ? normalizeUsername(options.username) : undefined;
   if (options.username && !username) throw new Error("Invalid SSH username");
   const auth = username ? `${encodeURIComponent(username)}@` : "";
@@ -231,8 +246,7 @@ export function buildSshUrl(host: string, options: { username?: string; port?: n
 }
 
 export function buildSshCommand(host: string, options: { username?: string; port?: number } = {}): string | undefined {
-  const parsed = splitHostAndPort(host);
-  if (!parsed) throw new Error("Invalid SSH host");
+  const parsed = parseSshDestination(host);
   const username = options.username ? normalizeUsername(options.username) : undefined;
   if (options.username && (!username || !/^[a-z0-9_][a-z0-9_.-]*$/i.test(username))) {
     return undefined;
@@ -405,8 +419,9 @@ export function detectDirectQuery(
   }
 
   // user@host[:port] syntax defaults to SSH unless overridden.
+  // Skip values that already have a URL scheme, such as sftp://alex@server.
   const atIndex = raw.indexOf("@");
-  if (atIndex > 0 && raw.indexOf("@", atIndex + 1) === -1) {
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && atIndex > 0 && raw.indexOf("@", atIndex + 1) === -1) {
     const username = normalizeUsername(raw.slice(0, atIndex));
     const parsed = splitHostAndPort(raw.slice(atIndex + 1));
     if (username && parsed) {

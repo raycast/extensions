@@ -10,6 +10,7 @@ import {
   buildSshUrl,
   buildVncUrl,
   formatHostForAuthority,
+  isValidHost,
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
   normalizeRustDeskTarget,
@@ -19,7 +20,7 @@ import {
 } from "./protocols";
 import { RdpProfile } from "./rdp-files";
 import { recordRecent, RecentConnection } from "./recents";
-import { SshConfigHost } from "./ssh-config-logic";
+import { findSshConfigHost, SshConfigHost } from "./ssh-config-logic";
 
 export type ConnectionTarget = {
   label: string;
@@ -31,6 +32,7 @@ export type ConnectionTarget = {
   rustdeskId?: string;
   anydeskId?: string;
   customUrl?: string;
+  sshAlias?: string;
 };
 
 async function fileExists(filePath: string): Promise<boolean> {
@@ -106,9 +108,39 @@ export function sshConfigHostToTarget(entry: SshConfigHost): ConnectionTarget {
   return {
     label: entry.alias,
     protocol: "ssh",
-    host: entry.alias,
+    host: entry.host,
     port: entry.port,
     username: entry.username,
+    sshAlias: entry.alias,
+  };
+}
+
+export function resolveConnectionTarget(
+  target: ConnectionTarget,
+  protocol: RemoteProtocol,
+  sshHosts: SshConfigHost[],
+): ConnectionTarget {
+  if (protocol === "ssh" || protocol === "anydesk" || protocol === "url") {
+    return target;
+  }
+
+  const lookup = target.sshAlias ?? target.host;
+  if (!lookup) return target;
+
+  const match = findSshConfigHost(sshHosts, lookup);
+  if (!match) return target;
+
+  const hostIsAlias =
+    Boolean(target.sshAlias) ||
+    (target.host !== undefined && target.host.toLowerCase() === match.alias.toLowerCase()) ||
+    (target.host !== undefined && !isValidHost(target.host));
+  if (!hostIsAlias) return target;
+
+  return {
+    ...target,
+    host: match.host,
+    port: undefined,
+    username: target.username ?? match.username,
   };
 }
 
@@ -135,7 +167,14 @@ function computeRecentKeyTarget(protocol: RemoteProtocol, target: ConnectionTarg
       return target.rustdeskId ?? target.host ?? target.label;
     case "anydesk":
       return target.anydeskId ?? target.label;
-    case "ssh":
+    case "ssh": {
+      const sshHost = target.sshAlias
+        ? target.port
+          ? formatHostForAuthority(target.sshAlias, target.port)
+          : target.sshAlias
+        : host;
+      return target.username && sshHost ? `${target.username}@${sshHost}` : (sshHost ?? target.label);
+    }
     case "vnc":
       return target.username && host ? `${target.username}@${host}` : (host ?? target.label);
     case "url":
@@ -198,13 +237,14 @@ export async function connectToTarget(target: ConnectionTarget, protocolOverride
       }
 
       case "ssh": {
-        if (!target.host) {
+        const sshHost = target.sshAlias ?? target.host;
+        if (!sshHost) {
           await showFailureToast(new Error("Provide a host address for SSH."), {
             title: "Missing SSH Host",
           });
           return false;
         }
-        const url = buildSshUrl(target.host, {
+        const url = buildSshUrl(sshHost, {
           username: target.username,
           port: target.port,
         });
@@ -249,7 +289,7 @@ export async function connectToTarget(target: ConnectionTarget, protocolOverride
       label: target.label,
       protocol,
       target: computeRecentKeyTarget(protocol, target),
-      host: target.host,
+      host: protocol === "ssh" ? (target.sshAlias ?? target.host) : target.host,
       port: target.port,
       username: target.username,
       rdpFile: target.rdpFile,

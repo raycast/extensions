@@ -5,6 +5,7 @@ import {
   ConnectionTarget,
   connectToTarget,
   rdpProfileToTarget,
+  resolveConnectionTarget,
   savedDeviceToTarget,
   sshConfigHostToTarget,
 } from "./launcher";
@@ -79,6 +80,12 @@ export default async function Command({
       message: "Enter a saved nickname, .rdp profile name, SSH config host, remote URL, or host with a protocol.",
     });
     return;
+  }
+
+  const launchProtocol = protocolOverride ?? target.protocol;
+  if (launchProtocol === "rdp" || launchProtocol === "vnc" || launchProtocol === "rustdesk") {
+    const sshHosts = await readSshConfigHosts(true);
+    target = resolveConnectionTarget(target, launchProtocol, sshHosts);
   }
 
   if (await connectToTarget(target, protocolOverride)) {

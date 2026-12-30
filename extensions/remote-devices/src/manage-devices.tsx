@@ -26,6 +26,7 @@ import {
   connectToTarget,
   rdpProfileToTarget,
   recentToTarget,
+  resolveConnectionTarget,
   savedDeviceToTarget,
   sshConfigHostToTarget,
 } from "./launcher";
@@ -123,7 +124,10 @@ export default function Command() {
   }
 
   async function launch(target: ConnectionTarget, protocolOverride?: RemoteProtocol) {
-    if (await connectToTarget(target, protocolOverride)) {
+    const protocol = protocolOverride ?? target.protocol;
+    const hosts = sshHosts.length > 0 ? sshHosts : await readSshConfigHosts(true);
+    const resolved = resolveConnectionTarget(target, protocol, hosts);
+    if (await connectToTarget(resolved, protocolOverride)) {
       await revalidateStorage();
       await closeMainWindow();
     }
@@ -188,8 +192,9 @@ export default function Command() {
 
   function protocolActions(target: ConnectionTarget, primary: RemoteProtocol) {
     const host = target.host;
-    const sshCmd = host
-      ? buildSshCommand(host, {
+    const sshDestination = target.sshAlias ?? host;
+    const sshCmd = sshDestination
+      ? buildSshCommand(sshDestination, {
           username: target.username,
           port: target.port,
         })
@@ -215,7 +220,7 @@ export default function Command() {
             onAction={() => launch(target, "anydesk")}
           />
         )}
-        {primary !== "ssh" && host && (
+        {primary !== "ssh" && (target.sshAlias || host) && (
           <Action title="Connect Using SSH" icon={Icon.Terminal} onAction={() => launch(target, "ssh")} />
         )}
         {primary !== "vnc" && host && (

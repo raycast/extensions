@@ -121,13 +121,13 @@
         {
           "name": "query",
           "type": "text",
-          "placeholder": "Nickname, host, ID, or URL",
+          "placeholder": "Nickname, Host, ID, or URL",
           "required": true
         },
         {
           "name": "protocol",
           "type": "dropdown",
-          "placeholder": "Protocol (optional)",
+          "placeholder": "Protocol (Optional)",
           "required": false,
           "data": [
             {

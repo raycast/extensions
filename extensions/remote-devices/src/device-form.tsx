@@ -8,6 +8,7 @@ import {
   normalizeHost,
   normalizePort,
   normalizeRustDeskTarget,
+  normalizeSshDestination,
   normalizeUsername,
   RemoteProtocol,
 } from "./protocols";
@@ -72,6 +73,9 @@ export function DeviceForm({
           : `Use 1–${nicknameMaxLength} characters: letters, numbers, spaces, . _ : -`,
       host: (value) => {
         if (!value?.trim()) return undefined;
+        if (protocol === "ssh") {
+          return normalizeSshDestination(value) ? undefined : "Enter a valid host, IP, or SSH alias.";
+        }
         return normalizeHost(value) ? undefined : "Enter a valid IPv4, IPv6, or hostname.";
       },
       port: (value) => {

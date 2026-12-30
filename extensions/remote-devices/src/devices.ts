@@ -17,6 +17,7 @@ import {
   normalizeHost,
   normalizePort,
   normalizeRustDeskTarget,
+  normalizeSshDestination,
   normalizeUsername,
   RemoteProtocol,
 } from "./protocols";
@@ -74,7 +75,7 @@ export async function upsertDevice(input: {
     throw new Error("That nickname is already in use. Choose another nickname.");
   }
 
-  const host = normalizeHost(input.host);
+  const host = input.protocol === "ssh" ? normalizeSshDestination(input.host) : normalizeHost(input.host);
   const port = normalizePort(input.port);
   const username = normalizeUsername(input.username);
   const rdpFile = normalizeRdpFilePath(input.rdpFile);

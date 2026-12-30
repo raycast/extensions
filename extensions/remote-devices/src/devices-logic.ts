@@ -6,6 +6,7 @@ import {
   normalizePort,
   normalizeProtocol,
   normalizeRustDeskTarget,
+  normalizeSshDestination,
   normalizeUsername,
   protocolLabel,
   RemoteProtocol,
@@ -81,7 +82,12 @@ export function parseDeviceValue(value: unknown): SavedDeviceRecord | undefined 
     const protocol = typeof parsed.protocol === "string" ? normalizeProtocol(parsed.protocol) : undefined;
     if (!protocol || typeof parsed.pinned !== "boolean") return undefined;
 
-    const host = typeof parsed.host === "string" ? normalizeHost(parsed.host) : undefined;
+    const host =
+      typeof parsed.host === "string"
+        ? protocol === "ssh"
+          ? normalizeSshDestination(parsed.host)
+          : normalizeHost(parsed.host)
+        : undefined;
     const port =
       typeof parsed.port === "number" || typeof parsed.port === "string" ? normalizePort(parsed.port) : undefined;
     const username = typeof parsed.username === "string" ? normalizeUsername(parsed.username) : undefined;
