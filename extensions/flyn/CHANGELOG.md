@@ -1,6 +1,6 @@
 # Flyn Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Shorten URL from an argument, the selected text, the clipboard or the active browser tab, with an optional custom back-half.
 - Search Links with copy, open, QR code and dashboard actions.
