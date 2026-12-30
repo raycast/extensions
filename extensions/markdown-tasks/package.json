@@ -89,6 +89,24 @@
       "description": "Where New Project creates notes, relative to the tasks folder. Leave empty for the top level."
     },
     {
+      "name": "areaProperty",
+      "placeholder": "area",
+      "type": "textfield",
+      "required": false,
+      "default": "area",
+      "description": "Frontmatter key that puts a project in an area, e.g. area: Work.",
+      "title": "Area Property"
+    },
+    {
+      "name": "areasFolder",
+      "type": "textfield",
+      "title": "Areas Folder",
+      "required": false,
+      "default": "Areas",
+      "placeholder": "Areas",
+      "description": "Where notes for an area's tasks with no project are created, relative to the tasks folder. Leave empty for the top level."
+    },
+    {
       "name": "taskTag",
       "type": "textfield",
       "title": "Task Tag",
@@ -222,6 +240,23 @@
       "placeholder": "Archive, Templates",
       "required": false,
       "description": "Folder names to skip, comma separated. Hidden folders like .git are always skipped."
+    },
+    {
+      "name": "focusCategories",
+      "type": "textfield",
+      "required": false,
+      "title": "Focus Categories",
+      "placeholder": "social, news",
+      "description": "Comma-separated Raycast Focus categories to block when you start a Focus session from a task, e.g. social, news."
+    },
+    {
+      "name": "focusLengths",
+      "type": "textfield",
+      "required": false,
+      "title": "Focus Lengths",
+      "default": "25, 50, 90",
+      "placeholder": "25, 50, 90",
+      "description": "Minutes, comma-separated. No Limit is always offered too."
     }
   ],
   "commands": [
@@ -242,18 +277,18 @@
         {
           "name": "rememberProject",
           "type": "checkbox",
-          "title": "Remember Project",
-          "label": "Default to last used project",
+          "title": "Remember List",
+          "label": "Default to last used list",
           "required": false,
           "default": false,
-          "description": "Otherwise the project defaults to Inbox."
+          "description": "Otherwise the list defaults to Inbox."
         }
       ]
     },
     {
       "name": "viewTasksCommand",
       "title": "View Tasks",
-      "description": "Browse tasks across your tasks folder: switch between Today, Upcoming, Anytime, Inbox or any project.",
+      "description": "Browse tasks across your tasks folder: switch between Today, Upcoming, Anytime, Inbox or any area or project.",
       "mode": "view",
       "preferences": [
         {
@@ -262,7 +297,7 @@
           "title": "Group By",
           "required": false,
           "default": "project",
-          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "description": "Group tasks by area and project (like Things) or by date bucket. Upcoming always groups by day.",
           "data": [
             {
               "title": "Project",
@@ -281,7 +316,7 @@
           "label": "Show tasks completed today",
           "default": true,
           "required": false,
-          "description": "Shown in Today and when filtering by project."
+          "description": "Shown in Today and when filtering by area or project."
         }
       ]
     },
@@ -317,7 +352,7 @@
           "title": "Group By",
           "required": false,
           "default": "project",
-          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "description": "Group tasks by area and project (like Things) or by date bucket. Upcoming always groups by day.",
           "data": [
             {
               "title": "Project",
@@ -336,7 +371,7 @@
           "label": "Show tasks completed today",
           "default": true,
           "required": false,
-          "description": "Shown in Today and when filtering by project."
+          "description": "Shown in Today and when filtering by area or project."
         }
       ]
     },
@@ -352,7 +387,7 @@
           "title": "Group By",
           "required": false,
           "default": "project",
-          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "description": "Group tasks by area and project (like Things) or by date bucket. Upcoming always groups by day.",
           "data": [
             {
               "title": "Project",
@@ -371,14 +406,14 @@
           "label": "Show tasks completed today",
           "default": true,
           "required": false,
-          "description": "Shown in Today and when filtering by project."
+          "description": "Shown in Today and when filtering by area or project."
         }
       ]
     },
     {
       "name": "showAnytimeTasksCommand",
       "title": "Show Anytime",
-      "description": "Open tasks without a future date.",
+      "description": "Open tasks without a future date, except undated Inbox tasks.",
       "mode": "view",
       "preferences": [
         {
@@ -387,7 +422,7 @@
           "title": "Group By",
           "required": false,
           "default": "project",
-          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "description": "Group tasks by area and project (like Things) or by date bucket. Upcoming always groups by day.",
           "data": [
             {
               "title": "Project",
@@ -406,7 +441,7 @@
           "label": "Show tasks completed today",
           "default": true,
           "required": false,
-          "description": "Shown in Today and when filtering by project."
+          "description": "Shown in Today and when filtering by area or project."
         }
       ]
     },
@@ -428,7 +463,7 @@
           "title": "Group By",
           "required": false,
           "default": "project",
-          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "description": "Group tasks by area and project (like Things) or by date bucket. Upcoming always groups by day.",
           "data": [
             {
               "title": "Project",
@@ -447,7 +482,7 @@
           "label": "Show tasks completed today",
           "default": true,
           "required": false,
-          "description": "Shown in Today and when filtering by project."
+          "description": "Shown in Today and when filtering by area or project."
         }
       ]
     },
@@ -584,12 +619,12 @@
     {
       "name": "get-tasks",
       "title": "Get Tasks",
-      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), project, search words, priority or date range."
+      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), area, project, search words, priority or date range."
     },
     {
       "name": "get-projects",
       "title": "Get Projects",
-      "description": "Get open projects with descriptions and recent tasks, for choosing where tasks go."
+      "description": "Get areas and open projects with descriptions and recent tasks, for choosing where tasks go."
     },
     {
       "name": "create-tasks",
@@ -599,7 +634,7 @@
     {
       "name": "update-task",
       "title": "Update Task",
-      "description": "Edit a task's title, notes, dates or priority, complete, cancel or reopen it, mark it waiting, or move it to another project."
+      "description": "Edit a task's title, notes, dates or priority, complete, cancel or reopen it, mark it waiting, or move it to another project or area."
     },
     {
       "name": "delete-task",
@@ -613,7 +648,7 @@
     }
   ],
   "ai": {
-    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's important\" or \"high priority\" means priority \"high\" (high and highest). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox). Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Priority (highest, high, medium, low, lowest): set it only when the user states or clearly implies it (\"urgent\", \"top priority\", \"whenever\"). Most tasks have none. From sources, carry over priorities the source states; don't infer them.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- After any change, confirm briefly with a markdown link to the task.",
+    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note, or to an area's own note. Areas (e.g. Work, Personal) group projects; the Inbox has none.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's important\" or \"high priority\" means priority \"high\" (high and highest). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- \"My work tasks\" or \"personal stuff today\" means that area: pass `area` with a name from get-projects, on its own or with a list.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox); pass `area` instead only when the user names the area. Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Priority (highest, high, medium, low, lowest): set it only when the user states or clearly implies it (\"urgent\", \"top priority\", \"whenever\"). Most tasks have none. From sources, carry over priorities the source states; don't infer them.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- Doing is the one task the user is working on now. \"What am I working on\" means list \"doing\". \"I'm starting X\" or \"work on X now\" means update-task with doing true, which stops any other doing task. Raycast Focus sessions are not started from here.\n- After any change, confirm briefly with a markdown link to the task.",
     "evals": [
       {
         "input": "@markdown-tasks what's on my plate today?",
@@ -718,6 +753,57 @@
           {
             "not": {
               "callsTool": "create-project"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks what personal tasks do I have today?",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "areas": [
+              {
+                "name": "Personal",
+                "openTasks": 1
+              },
+              {
+                "name": "Work",
+                "openTasks": 3
+              }
+            ],
+            "projects": []
+          },
+          "get-tasks": {
+            "today": "2026-12-17",
+            "total": 1,
+            "returned": 1,
+            "tasks": [
+              {
+                "id": "Areas/Personal.md::f6a7b8c9d0",
+                "title": "Call mom",
+                "status": "open",
+                "project": "Personal",
+                "area": "Personal",
+                "path": "Areas/Personal.md",
+                "when": "2026-12-17",
+                "waiting": false,
+                "overdue": false,
+                "openUrl": "file:///Tasks/Areas/Personal.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": {
+                "list": "today",
+                "area": "Personal"
+              }
             }
           }
         ]

@@ -272,7 +272,8 @@ const onlyItem = (items: BrowseItem[]) =>
 export function playAction(items: BrowseItem[], wanted?: string): BrowseItem | undefined {
   const playable = items.filter((item) => item.item_key && (item.hint === "action" || item.hint === "action_list"));
   const action = (title: string) => playable.find((item) => item.hint === "action" && item.title === title);
-  const [first] = playable;
+  // A track such as "Play Dead" has its artist as the subtitle.
+  const first = playable[0]?.subtitle ? undefined : playable[0];
   if (wanted) {
     const choices = first?.hint === "action_list" && /^Play\b/.test(first.title) ? first : undefined;
     return action(wanted) ?? choices ?? onlyItem(items);
@@ -285,11 +286,23 @@ export function playAction(items: BrowseItem[], wanted?: string): BrowseItem | u
   );
 }
 
+// What a keyboard gives for letters and marks that are more than a letter with an accent.
+const TYPED: [RegExp, string][] = [
+  [/[\u0300-\u036f]/g, ""],
+  [/[‘’ʼ`]/g, "'"],
+  [/[“”„«»]/g, '"'],
+  [/[‐‑‒–—−]/g, "-"],
+  [/ø/g, "o"],
+  [/ł/g, "l"],
+  [/[đð]/g, "d"],
+  [/ı/g, "i"],
+  [/ß/g, "ss"],
+  [/æ/g, "ae"],
+  [/œ/g, "oe"],
+  [/þ/g, "th"],
+];
 const plain = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+  TYPED.reduce((result, [letter, typed]) => result.replace(letter, typed), text.normalize("NFKD").toLowerCase());
 
 // Every word has to occur. Items where a word of the title starts with the text come first.
 export function filterItems(items: BrowseItem[], text: string): BrowseItem[] {

@@ -2,6 +2,7 @@ import * as assert from "node:assert";
 import { afterEach, describe, it, mock } from "node:test";
 
 import {
+  displayDueDate,
   formatReminderTime,
   isBeforeToday,
   isDayFirst,
@@ -100,18 +101,24 @@ describe("isDayFirst and parseChronoDate", () => {
   });
 });
 
-describe("isBeforeToday", () => {
-  const originalTZ = process.env.TZ;
+const originalTZ = process.env.TZ;
 
-  function at(timeZone: string, now: string) {
-    process.env.TZ = timeZone;
-    mock.timers.enable({ apis: ["Date"], now: new Date(now) });
-  }
+function at(timeZone: string, now: string) {
+  process.env.TZ = timeZone;
+  mock.timers.enable({ apis: ["Date"], now: new Date(now) });
+}
 
-  afterEach(() => {
-    mock.timers.reset();
+function restoreClock() {
+  mock.timers.reset();
+  if (originalTZ === undefined) {
+    delete process.env.TZ;
+  } else {
     process.env.TZ = originalTZ;
-  });
+  }
+}
+
+describe("isBeforeToday", () => {
+  afterEach(restoreClock);
 
   it("counts a reminder from yesterday evening as before today west of UTC", () => {
     // 10:00 on Dec 5 in Los Angeles; due at 18:00 on Dec 4, which is already Dec 5 in UTC.
@@ -127,5 +134,43 @@ describe("isBeforeToday", () => {
     assert.strictEqual(isBeforeToday("2026-12-04T21:30:00.000Z"), false);
     assert.strictEqual(isBeforeToday("2026-12-04"), true);
     assert.strictEqual(isBeforeToday("2026-12-05"), false);
+  });
+});
+
+describe("displayDueDate", () => {
+  afterEach(restoreClock);
+
+  it("shows the local day of an evening reminder west of UTC", () => {
+    // 12:00 on Tuesday Dec 29 in New York; 20:00 there is already the next day in UTC.
+    at("America/New_York", "2026-12-29T17:00:00Z");
+    assert.strictEqual(displayDueDate("2027-01-02T01:00:00.000Z"), "Friday");
+    assert.strictEqual(displayDueDate("2026-12-29T01:00:00.000Z"), "Monday");
+    assert.strictEqual(displayDueDate("2027-01-29T01:00:00.000Z"), "28 January 2027");
+  });
+
+  it("shows the local day of an early morning reminder east of UTC", () => {
+    // 11:30 on Tuesday Dec 29 in Kolkata; 03:00 there is still the day before in UTC.
+    at("Asia/Kolkata", "2026-12-29T06:00:00Z");
+    assert.strictEqual(displayDueDate("2026-12-31T21:30:00.000Z"), "Friday");
+  });
+
+  it("shows the date instead of a weekday once a reminder is a week or more overdue", () => {
+    at("America/New_York", "2026-12-29T17:00:00Z");
+    assert.strictEqual(displayDueDate("2026-12-23"), "Wednesday");
+    assert.strictEqual(displayDueDate("2026-12-22"), "22 December");
+    assert.strictEqual(displayDueDate("2025-11-24"), "24 November 2025");
+  });
+
+  it("shows a weekday for upcoming all-day reminders within a week and the date after that", () => {
+    at("America/New_York", "2026-12-29T17:00:00Z");
+    assert.strictEqual(displayDueDate("2026-12-29"), "Today");
+    assert.strictEqual(displayDueDate("2026-12-30"), "Tomorrow");
+    assert.strictEqual(displayDueDate("2027-01-04"), "Monday");
+    assert.strictEqual(displayDueDate("2027-01-05"), "05 January 2027");
+  });
+
+  it("shows the year for January 1 west of UTC", () => {
+    at("America/New_York", "2026-12-25T17:00:00Z");
+    assert.strictEqual(displayDueDate("2027-01-01"), "01 January 2027");
   });
 });
