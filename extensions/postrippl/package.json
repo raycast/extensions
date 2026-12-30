@@ -1,0 +1,118 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "postrippl",
+  "title": "Postrippl",
+  "description": "Schedule and publish posts to Instagram, TikTok, YouTube, LinkedIn, X and five more social networks with Postrippl.",
+  "icon": "icon.png",
+  "author": "dorianbaffier",
+  "owner": "postrippl",
+  "access": "public",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Communication",
+    "Web"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "new-post",
+      "title": "New Post",
+      "subtitle": "Postrippl",
+      "description": "Write a post, add photos or a video, and schedule it, publish it or save it as a draft.",
+      "mode": "view",
+      "keywords": [
+        "create",
+        "write",
+        "compose",
+        "schedule",
+        "publish",
+        "social",
+        "tweet"
+      ]
+    },
+    {
+      "name": "view-posts",
+      "title": "View Posts",
+      "subtitle": "Postrippl",
+      "description": "See your scheduled, draft, published and failed posts, and edit, move or delete them.",
+      "mode": "view",
+      "keywords": [
+        "queue",
+        "scheduled",
+        "drafts",
+        "published",
+        "failed",
+        "calendar",
+        "social"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-accounts",
+      "title": "List Accounts",
+      "description": "List the social accounts connected to Postrippl, with their ids, Pinterest boards and groups, and the user's time zone."
+    },
+    {
+      "name": "list-posts",
+      "title": "List Posts",
+      "description": "List scheduled, draft, published or failed posts."
+    },
+    {
+      "name": "get-post",
+      "title": "Get Post",
+      "description": "Get one post with its status on each account, its live links and the reason when it failed."
+    },
+    {
+      "name": "create-post",
+      "title": "Create Post",
+      "description": "Schedule a post, publish it now or save it as a draft, on one or several accounts, with photos or a video."
+    },
+    {
+      "name": "update-post",
+      "title": "Update Post",
+      "description": "Change the text, time, accounts or media of a scheduled post or a draft, or schedule a draft."
+    },
+    {
+      "name": "delete-post",
+      "title": "Delete Post",
+      "description": "Delete a post that has not gone out yet."
+    },
+    {
+      "name": "get-limits",
+      "title": "Get Posting Limits",
+      "description": "See how many posts each platform can still take in a day and the longest video each one accepts."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "In Postrippl, open Settings, then API, and create a key. It is shown once.",
+      "placeholder": "pr_…",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
