@@ -1,6 +1,6 @@
 # bb Threads Changelog
 
-## [Fixes] - {PR_MERGE_DATE}
+## [Fixes] - 2026-12-30
 
 - **Search bb Threads** shows "Can't reach bb" when a refresh fails, instead of the last list, which may be out of date.
 - If you have more than 2,000 threads, the list now says that the rest aren't shown.
