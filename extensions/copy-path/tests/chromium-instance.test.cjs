@@ -63,7 +63,27 @@ test("escapes the bundle identifier it puts in the script", () => {
 test("copies the tab in use when an automation instance would answer by name", async () => {
   const { getChromiumBrowserPath, calls } = load({ frontInstance: () => USER_TAB, byName: () => AUTOMATION_TAB });
   assert.equal(await getChromiumBrowserPath(CHROME), USER_TAB);
-  assert.deepEqual(calls, ["frontInstance"]);
+  assert.deepEqual(calls, ["frontInstance", "byName"]);
+});
+
+test("asks both ways at the same time, and does not wait for the answer by name when it is not needed", async () => {
+  let answerByName;
+  const { getChromiumBrowserPath, calls } = load({
+    frontInstance: () => USER_TAB,
+    byName: () => new Promise((resolve) => (answerByName = resolve)),
+  });
+  const url = getChromiumBrowserPath(CHROME);
+  assert.deepEqual(calls, ["frontInstance", "byName"]);
+  assert.equal(await url, USER_TAB);
+  answerByName(AUTOMATION_TAB);
+});
+
+test("asks the running instances again when the first lookup comes back empty", () => {
+  const { scriptChromiumFrontInstancePath, scriptArcFocusedPageUrl } = load({});
+  for (const script of [scriptChromiumFrontInstancePath("com.google.Chrome"), scriptArcFocusedPageUrl]) {
+    assert.match(script, /for \(let i = 0; i < 50 && Number\(\w+\.count\) === 0; i\+\+\)/);
+    assert.match(script, /NSThread\.sleepForTimeInterval\(0\.002\)/);
+  }
 });
 
 test("copies the tab in use when the instance that answers by name has no windows", async () => {

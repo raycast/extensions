@@ -16,7 +16,11 @@ export function describeError(error: Error): ErrorDescription {
     };
   }
   if (error.status === 401) {
-    return { title: "Invalid API key", needsPreferences: true };
+    return {
+      title: "API key rejected",
+      message: "It was deleted or has expired. Create a new key in easyVerein under Settings → easyVerein API.",
+      needsPreferences: true,
+    };
   }
   if (error.status === 403) {
     return { title: "Search is only available to board members", needsPreferences: true };

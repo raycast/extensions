@@ -1,14 +1,16 @@
-import { Icon, launchCommand, LaunchType, MenuBarExtra, openExtensionPreferences } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { Icon, MenuBarExtra, open, openExtensionPreferences } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { AUDIT_SINCE, listVulnerabilities, severityName } from "./mise/audit";
 import { vulnerableIcon } from "./ui/Vulnerable";
 import type { MiseLocation } from "./mise/locate";
 import { currentOutdated, listOutdated, outdatedVersions } from "./mise/outdated";
 import { atLeast } from "./mise/version";
-import { outdatedOptions, readPreferences } from "./ui/preferences";
-import { loadErrorInView, loadErrorMessage } from "./ui/LoadError";
+import { auditOptions, outdatedOptions, readPreferences } from "./ui/preferences";
+import { loadErrorInView, loadErrorMessage, REMOVED_CONFIG_TITLE, removedConfigIn } from "./ui/LoadError";
+import { CONFIG_FORMS_GUIDE, removedConfigSummary } from "./mise/removed";
 import { MiseUpdateMenuSection } from "./ui/MiseUpdate";
+import { openOutdatedTools } from "./ui/openOutdatedTools";
 import { useMise } from "./ui/useMise";
 
 export default function Command() {
@@ -22,19 +24,6 @@ export default function Command() {
     );
   }
   return <OutdatedTools location={mise.location} />;
-}
-
-// launchCommand rejects when the user has disabled Show Outdated Tools.
-async function openOutdatedTools(upgrade?: string) {
-  try {
-    await launchCommand({
-      name: "show-outdated",
-      type: LaunchType.UserInitiated,
-      context: upgrade ? { upgrade } : undefined,
-    });
-  } catch (error) {
-    await showFailureToast(error, { title: "Could not open Show Outdated Tools" });
-  }
 }
 
 function menuTooltip(outdated: number, unchecked: number, vulnerable: number): string {
@@ -52,7 +41,7 @@ function OutdatedTools({ location }: { location: MiseLocation }) {
   const tools = data?.tools ?? [];
   const unchecked = data?.unchecked ?? [];
   const auditSupported = atLeast(location.version, AUDIT_SINCE);
-  const audit = useCachedPromise(listVulnerabilities, [location], {
+  const audit = useCachedPromise(listVulnerabilities, [location, auditOptions(prefs, location)], {
     execute: auditSupported,
     onError: () => undefined,
   });
@@ -63,6 +52,7 @@ function OutdatedTools({ location }: { location: MiseLocation }) {
     if (auditSupported) audit.revalidate();
   };
   const failure = data === undefined ? outdated.error : undefined;
+  const removedConfig = failure && removedConfigIn(failure);
 
   return (
     <MenuBarExtra
@@ -88,13 +78,29 @@ function OutdatedTools({ location }: { location: MiseLocation }) {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section title="Outdated">
-        {failure && (
+        {failure && !removedConfig && (
           <MenuBarExtra.Item
             title="Couldn't check outdated tools"
             subtitle={loadErrorMessage(failure)}
             icon={Icon.Warning}
             onAction={outdated.revalidate}
           />
+        )}
+        {removedConfig && (
+          <>
+            <MenuBarExtra.Item
+              title={REMOVED_CONFIG_TITLE}
+              subtitle={removedConfigSummary(removedConfig)}
+              tooltip="Open the config file"
+              icon={Icon.Warning}
+              onAction={() => open(removedConfig.configFile)}
+            />
+            <MenuBarExtra.Item
+              title="Open Config Documentation"
+              icon={Icon.Book}
+              onAction={() => open(CONFIG_FORMS_GUIDE)}
+            />
+          </>
         )}
         {data && count === 0 && unchecked.length === 0 && <MenuBarExtra.Item title="All tools up to date" />}
         {tools.map((tool) => (

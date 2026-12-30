@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
-import { MissingApiKeyDetail } from "./components/MissingApiKeyDetail";
+import { SignInDetail } from "./components/SignInDetail";
 import {
   getUserFacingErrorMessage,
   listFolders,
@@ -124,7 +124,7 @@ export default function FoldersCommand() {
   );
 
   if (!isAuthenticated) {
-    return <MissingApiKeyDetail error={authError} onSignedIn={refreshAuth} />;
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
   const renderFolder = (folder: RaycastFolder) => (

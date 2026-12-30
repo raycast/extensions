@@ -1,21 +1,12 @@
 import { spawn } from "child_process";
 import { randomUUID } from "crypto";
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "fs";
+import { closeSync, mkdirSync, openSync, readFileSync } from "fs";
 import { join } from "path";
 import { environment, updateCommandMetadata } from "@raycast/api";
+import { writeFileAtomically } from "../files/write-file-atomically";
 import type { SubtitleRevision } from "../commands/launch-context";
 
-// Raycast runs each command in its own process, and a command can only set its own subtitle.
-// The scheduled status refresh and commands run from hotkeys therefore overlap in separate
-// processes, and an older read can arrive after a newer change. Two mechanisms keep subtitles
-// matching the device:
-// - One operation lock runs one CLI transaction at a time, so two quick Cycle presses advance two
-//   modes and a change waits for a status read already in progress.
-// - Revisions drop late writes. Each operation records a fresh revision for its channel; a
-//   subtitle write only lands if its revision is still the latest, so a delayed background
-//   launch from an older read cannot overwrite a newer confirmed state.
-// The locks use lockf on a file descriptor, so macOS releases them if a process dies holding one.
-
+// The operation lock serializes device access. Revisions protect subtitles from delayed launches.
 export type SubtitleChannel = "listening-mode" | "conversation-awareness" | "status";
 
 export interface CommandSubtitleOptions {
@@ -37,11 +28,10 @@ const INITIAL_REVISION_STATE: RevisionState = {
 
 const LOCKF_PATH = "/usr/bin/lockf";
 const LOCK_TIMEOUT_SECONDS = "10";
-/** Shown when a command has no confirmed status. Null would stay blank after the first clear. */
 export const DEFAULT_COMMAND_SUBTITLE = "Pods Control";
 
 const METADATA_LOCK_NAME = "subtitle-metadata.lock";
-// One lock for every CLI transaction: control operations, feature refreshes, and status snapshots.
+
 const OPERATION_LOCK_NAME = "subtitle-operation.lock";
 const REVISION_STATE_NAME = "subtitle-metadata.json";
 
@@ -63,8 +53,7 @@ function waitForLockf(
 }
 
 async function withOperatingSystemLock<T>(path: string, operation: () => Promise<T>): Promise<T> {
-  // Given a descriptor, lockf takes a flock on it and exits at once. The lock lasts until this
-  // descriptor closes (or the process exits), so keep it open for the whole operation.
+  // Keep the descriptor open: it holds the lock after lockf exits.
   const descriptor = openSync(path, "a+");
   try {
     // The 4th stdio entry is fd 3 in the child, which is the "3" lockf receives.
@@ -132,19 +121,7 @@ function readRevisionState(): RevisionState {
 }
 
 function writeRevisionState(state: RevisionState): void {
-  const statePath = pathFor(REVISION_STATE_NAME);
-  const temporaryPath = `${statePath}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporaryPath, JSON.stringify(state), { encoding: "utf8", mode: 0o600 });
-    renameSync(temporaryPath, statePath);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // The state file may not have been created before the write failed.
-    }
-    throw error;
-  }
+  writeFileAtomically(pathFor(REVISION_STATE_NAME), JSON.stringify(state));
 }
 
 async function reserveSubtitleRevisionUnderMetadataLock(channel: SubtitleChannel): Promise<SubtitleRevision> {
@@ -168,15 +145,10 @@ async function reserveSnapshotRevisionUnderMetadataLock(): Promise<SubtitleRevis
   });
 }
 
-/** Reserve a durable revision for a delayed, read-free subtitle reset. */
 export async function reserveSubtitleRevisionForReset(channel: SubtitleChannel): Promise<SubtitleRevision> {
   return withFileLock(OPERATION_LOCK_NAME, () => reserveSubtitleRevisionUnderMetadataLock(channel));
 }
 
-/**
- * Serialize one feature's complete CLI transaction across Raycast processes.
- * The callback receives the revision reserved before its first CLI call.
- */
 export async function withSubtitleOperation<T>(
   channel: SubtitleChannel,
   operation: (revision: SubtitleRevision) => Promise<T>,
@@ -187,10 +159,6 @@ export async function withSubtitleOperation<T>(
   });
 }
 
-/**
- * Serialize a refresh that reads multiple listening features as one snapshot.
- * The same revision is reserved for every subtitle derived from that snapshot.
- */
 export async function withSubtitleSnapshotOperation<T>(
   operation: (revision: SubtitleRevision) => Promise<T>,
 ): Promise<T> {
@@ -206,7 +174,6 @@ async function writeSubtitleForRevision(
   revision: SubtitleRevision,
 ): Promise<void> {
   await withFileLock(METADATA_LOCK_NAME, async () => {
-    // A newer operation has claimed this channel since `revision` was recorded, so this write is stale.
     if (revisionForChannel(readRevisionState(), channel) !== revision) return;
     await updateCommandMetadata({ subtitle: subtitle ?? DEFAULT_COMMAND_SUBTITLE });
   });

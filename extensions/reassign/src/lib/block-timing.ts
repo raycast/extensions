@@ -61,7 +61,7 @@ function validateMinutes(minutes: number) {
   // The Add form caps a block at one day (see MAX_DURATION_MINUTES).
   if (!Number.isFinite(minutes) || minutes < MIN_SPAN_MINUTES || minutes > MAX_DURATION_MINUTES) {
     throw new Error(
-      "End must be at least 5 minutes after Start, and the block must be at most 24 hours. For an overnight block, choose the next day for End.",
+      "End must be at least 5 minutes after Start, and the activity must be at most 24 hours. For an overnight activity, choose the next day for End.",
     );
   }
 }

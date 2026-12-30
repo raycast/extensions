@@ -1,0 +1,89 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "gopeed",
+  "title": "Gopeed",
+  "description": "Add URLs to Gopeed, monitor download progress, and pause or resume transfers.",
+  "icon": "icon.png",
+  "author": "Exist",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity"
+  ],
+  "keywords": [
+    "download",
+    "transfer",
+    "files",
+    "manager",
+    "magnet"
+  ],
+  "commands": [
+    {
+      "name": "downloads",
+      "title": "Manage Downloads",
+      "description": "Search Gopeed tasks, check progress, and pause or resume downloads.",
+      "mode": "view",
+      "subtitle": "Gopeed"
+    },
+    {
+      "name": "add-download",
+      "title": "Add Download",
+      "description": "Send a web or magnet link to Gopeed after checking the URL.",
+      "mode": "view",
+      "subtitle": "Gopeed"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "transfers",
+      "title": "Gopeed Downloads",
+      "description": "Follow download progress, speed, and pending tasks in Gopeed.",
+      "interval": "30s"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "server",
+      "title": "Server URL",
+      "type": "textfield",
+      "required": false,
+      "description": "Gopeed HTTP API base URL, without /api/v1. Use HTTPS for remote servers.",
+      "default": "http://127.0.0.1:9999",
+      "placeholder": "http://127.0.0.1:9999"
+    },
+    {
+      "name": "token",
+      "title": "API Token",
+      "type": "password",
+      "required": false,
+      "description": "Gopeed API token. Leave empty when authentication is disabled.",
+      "placeholder": "Gopeed API token"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^10.17.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "check": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

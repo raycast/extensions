@@ -1,0 +1,102 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "url-space",
+  "title": "url.space",
+  "description": "Search, add, and manage your url.space links, tags, and collections.",
+  "icon": "extension-icon.png",
+  "author": "pawelgrzybek",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Web"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "Create a token at my.url.space/settings.",
+      "type": "password",
+      "placeholder": "Enter your url.space API token",
+      "required": true
+    },
+    {
+      "name": "favouriteByDefault",
+      "title": "Favorite",
+      "label": "Mark new links as favorite by default",
+      "description": "Pre-select Favorite in Add Link and apply it in Quick Add Link.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "forLaterByDefault",
+      "title": "For Later",
+      "label": "Mark new links as for later by default",
+      "description": "Pre-select For Later in Add Link and apply it in Quick Add Link.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-links",
+      "title": "Search Links",
+      "subtitle": "url.space",
+      "description": "Search links in your url.space account.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Query",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "add-link",
+      "title": "Add Link",
+      "subtitle": "url.space",
+      "description": "Add link to your url.space account.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-add-link",
+      "title": "Quick Add Link",
+      "subtitle": "url.space",
+      "description": "Add the active browser tab to your url.space account without a form.",
+      "mode": "no-view"
+    },
+    {
+      "name": "go-to-dashboard",
+      "title": "Go to Dashboard",
+      "subtitle": "url.space",
+      "description": "Open your url.space dashboard in the browser.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.2.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

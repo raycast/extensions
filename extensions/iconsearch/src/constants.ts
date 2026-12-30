@@ -1,11 +1,12 @@
 import type { OutputFormat, SearchStyle } from "./types";
 
-export const API_BASE = "https://iconsearch.info";
+export const API_BASE = "https://www.iconsearch.info";
 export const AUTH_API_URL = `${API_BASE}/api`;
 export const SEARCH_API_URL = `${API_BASE}/api/extension/icon-search`;
 export const PRODUCT = "raycast";
 
 export const SESSION_TOKEN_KEY = "iconsearch.raycast.sessionToken";
+export const PENDING_SIGN_IN_KEY = "iconsearch.raycast.pendingSignIn";
 export const ACCESS_CACHE_KEY = "iconsearch.raycast.access";
 export const RECENT_KEY = "iconsearch.raycast.recentIcons";
 export const FAVORITES_KEY = "iconsearch.raycast.favoriteIcons";

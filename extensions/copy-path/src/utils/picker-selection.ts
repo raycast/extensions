@@ -86,9 +86,15 @@ function columnSelection(browser) {
   // Only the final column can supply the selection; never fall back to an ancestor.
   return containers.length ? selectionWithin(containers[containers.length-1]) : pathsFromSelection(browser);
 }
-const apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(bundleId)});
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although the app is running, so ask again for a moment.
+let apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(bundleId)});
+for (let i=0;i<50 && Number(apps.count)===0;i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(bundleId)});
+}
 let result=[];
-if (apps.count) {
+if (Number(apps.count)>0) {
   const app=$.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
   $.AXUIElementSetMessagingTimeout(app,0.1);
   const panel=attr(app,"AXFocusedWindow");

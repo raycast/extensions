@@ -141,6 +141,7 @@ export interface PlexAuthPin {
   code: string;
   authUrl: string;
   expiresIn?: number;
+  expiresAt?: number;
 }
 
 export interface PlexSetupStatus {

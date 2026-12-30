@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Upload } from "../src/api/types";
+import type { Destination, Upload } from "../src/api/types";
 
 const upload = (fields: Partial<Upload>): Upload =>
   ({
@@ -14,6 +14,7 @@ const upload = (fields: Partial<Upload>): Upload =>
   }) as Upload;
 
 const uploads: Upload[] = [];
+const destinations: Partial<Destination>[] = [];
 const created = vi.fn(async (id: string) => ({
   shortLink: {
     shortUrl: "https://s.example.com/x",
@@ -33,9 +34,10 @@ vi.mock("../src/api/client", () => ({
   listUploads: async ({ destinationId }: { destinationId?: string }) =>
     uploads.filter((candidate) => !destinationId || candidate.destinationId === destinationId),
   createShortLink: created,
+  listDestinations: async () => destinations,
 }));
 
-const { moveStatusNote, shareLink, shortLinkWarning } = await import("../src/lib/short-links");
+const { canMakeShortLink, moveStatusNote, shareLink, shortLinkWarning } = await import("../src/lib/short-links");
 const createShortLinkTool = await import("../src/tools/create-short-link");
 
 describe("short link helpers", () => {
@@ -48,6 +50,13 @@ describe("short link helpers", () => {
     expect(shortLinkWarning([upload({})])).toBeUndefined();
     expect(shortLinkWarning([upload({ shortLinkError: "HTTP 500" })])).toContain("HTTP 500");
     expect(shortLinkWarning([upload({}), upload({ shortLinkError: "HTTP 500" })])).toMatch(/^1 file has no short link/);
+  });
+
+  it("offers short links unless the destination says it has no shortener", () => {
+    expect(canMakeShortLink({ hasShortener: true })).toBe(true);
+    expect(canMakeShortLink({})).toBe(true);
+    expect(canMakeShortLink(undefined)).toBe(true);
+    expect(canMakeShortLink({ hasShortener: false })).toBe(false);
   });
 
   it("flags moves that left a short link behind", () => {
@@ -96,5 +105,19 @@ describe("create-short-link tool", () => {
     expect(await createShortLinkTool.confirmation({ key: "2026/a.png" })).toMatchObject({
       info: [{ value: "2026/a.png" }, { value: "Main" }],
     });
+  });
+
+  it("says when the destination has no link shortener, without asking Aktar for one", async () => {
+    uploads.splice(0, uploads.length, upload({}));
+    destinations.splice(0, destinations.length, { id: "d1", hasShortener: false });
+    created.mockClear();
+    expect(await createShortLinkTool.confirmation({ key: "2026/a.png" })).toBeUndefined();
+    await expect(createShortLinkTool.default({ key: "2026/a.png" })).rejects.toThrow(/Main has no link shortener/);
+    expect(created).not.toHaveBeenCalled();
+    // An upload that already has a short link still returns it.
+    uploads.splice(0, uploads.length, upload({ shortUrl: "https://s.example.com/x" }));
+    await createShortLinkTool.default({ key: "2026/a.png" });
+    expect(created).toHaveBeenCalled();
+    destinations.splice(0, destinations.length);
   });
 });

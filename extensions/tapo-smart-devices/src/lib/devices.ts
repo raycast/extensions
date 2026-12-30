@@ -230,6 +230,49 @@ export const queryDevicesOnLocalNetwork = async (devices: Device[]): Promise<Dev
 export const isAvailableDevice = (device: Device): device is AvailableDevice =>
   device.availabilityStatus === DeviceStatusEnum.Available;
 
+const SCAN_DELAY_MS = 500;
+
+let latestLoadId = 0;
+
+// Loads devices from their cached IPs, rescanning the network for any that don't answer quickly.
+export const loadDevices = async (): Promise<Device[]> => {
+  const loadId = ++latestLoadId;
+
+  const cachedDevices = await getDevices(true);
+  const queryingDevices = queryDevicesOnLocalNetwork(cachedDevices);
+
+  // Scan the network early rather than waiting for unreachable cached IPs to time out.
+  let timer: NodeJS.Timeout | undefined;
+  const allAnsweredInTime = await Promise.race([
+    queryingDevices.then((devices) => devices.every(isAvailableDevice)),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), SCAN_DELAY_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+
+  const augmentedLocatedDevices = allAnsweredInTime
+    ? await queryingDevices
+    : await Promise.all(
+        (await locateDevicesOnLocalNetwork(cachedDevices)).map(async (locatedDevice, index) => {
+          // Query a moved device at its new IP instead of waiting for the old one to time out.
+          const hasMoved = locatedDevice.ip !== undefined && locatedDevice.ip !== cachedDevices[index].ip;
+          const [device] = hasMoved
+            ? await queryDevicesOnLocalNetwork([locatedDevice])
+            : [(await queryingDevices)[index]];
+
+          // Forget the cached IP of a device that is no longer on the network.
+          return isAvailableDevice(device) || locatedDevice.ip ? device : locatedDevice;
+        }),
+      );
+
+  // An older load finishing last must not overwrite a newer device list.
+  if (loadId === latestLoadId) {
+    saveDevices(augmentedLocatedDevices);
+  }
+  return augmentedLocatedDevices;
+};
+
 export const getDeviceIcon = (device: Device): string => {
   switch (device.type) {
     case DeviceTypeEnum.Bulb:

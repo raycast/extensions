@@ -1,9 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { getAccessToken, NotAuthorizedError, SignedOutError } from "./oauth";
-import type { AllDaySpan, CalendarsResponse, ScheduleResponse } from "./schedule-model";
+import type { AllDaySpan, BacklogItem, CalendarsResponse, ScheduleEvent, ScheduleResponse } from "./schedule-model";
+import {
+  parseCommandResponse,
+  trimHistory,
+  type CommandApplyBody,
+  type CommandPreviewBody,
+  type CommandResponse,
+} from "./command";
 import { batchFailure, BatchReceipt, BatchResultRow, toClientCode } from "./envelope";
-import { addDaysISO, addMinutesLocal, clockPart, datePart, localMinutesBetween } from "./format";
-import { API_BASE, ErrorCode, PATHS, type EventKind, type MirrorStyle, type ReflectStatus } from "./wire";
+import { addDaysISO, addMinutesLocal, clockPart, datePart, localMinutesBetween, sliceWhole } from "./format";
+import {
+  API_BASE,
+  ErrorCode,
+  MAX_SEARCH_QUERY_LENGTH,
+  PATHS,
+  type EventKind,
+  type MirrorStyle,
+  type ReflectStatus,
+} from "./wire";
 
 export type { BatchReceipt, BatchResultRow } from "./envelope";
 
@@ -20,6 +35,8 @@ export interface ApiError {
   status?: number;
   // Only on a `conflict` row: the free spans near the taken time, in the length of the block.
   nearestSlots?: TimeSlot[];
+  // Only on a 429: the seconds of the server `Retry-After` header.
+  retryAfterSeconds?: number;
 }
 
 /** A bookable span. `start` / `end` are local datetimes. */
@@ -54,12 +71,25 @@ interface EventFields {
   mirrorCalendarIds?: string[];
   // The style of each copy, by calendar id. An omitted key keeps the calendar default.
   mirrorStyles?: Record<string, MirrorStyle>;
+  // A group: a layer of no time with no home calendar, but it can have copies
+  // (reassign#1894, #2046, #2056). Whole series only on an update.
+  isGroup?: boolean;
+  // The time shield of a group; null on an update removes it, and {} accepts any block (reassign#2112).
+  accepts?: GroupAccepts | null;
+}
+
+/** The time shield of a group: the area and activity ids that its tasks may have. An empty or absent list accepts any. */
+export interface GroupAccepts {
+  areaIds?: string[];
+  activityTypeIds?: string[];
 }
 
 // `priority` is 0 none to 4 urgent. The server also takes both on an update.
 // This client sends them only on a create.
 export type CreateOp = {
   op: "create";
+  // A retry with the same id within 60 s replays the first create and does not create again.
+  requestId?: string;
   start: string;
   end: string;
   name: string;
@@ -109,8 +139,8 @@ export interface CaptureTextOp {
   plannedDate?: string;
 }
 
-// The POST /backlog op union. `capture` is `BacklogOp`; `capture_text` is the AI capture.
-// `schedule` places a parked item into the day; `remove` deletes it (undoable).
+// The POST /inbox op union. `capture` is `BacklogOp`; `capture_text` is the AI capture.
+// `schedule` places a parked item into the day; `delete` removes it (undoable).
 export type BacklogManageOp =
   | BacklogOp
   | CaptureTextOp
@@ -127,12 +157,14 @@ export type BacklogManageOp =
     }
   | { op: "schedule"; id: string; start: string }
   | { op: "park"; id: string }
-  | { op: "remove"; id: string };
+  | { op: "delete"; id: string };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // The server allows up to 60 s for a route (45 s for the AI /command preview).
 // A stalled socket must still not hang the toast.
 const REQUEST_TIMEOUT_MS = 65_000;
+// A write retries a 503 only this soon after the first send: a requestId replays for 60 s.
+const REPLAY_SAFE_MS = 45_000;
 
 /**
  * Core request with token, 401-refresh-once, 503-retry-once, 429-no-retry.
@@ -153,6 +185,7 @@ async function request<T>(
 
   let refreshedOnce = false;
   let retriedInternal = false;
+  const started = Date.now();
 
   for (;;) {
     let response: Response;
@@ -207,7 +240,12 @@ async function request<T>(
 
     // 503 internal → back off briefly and retry once, but only a safe call: a
     // 503 can come after a write landed, so a plain write must not run twice.
-    if (response.status === 503 && failure.code === "internal" && !retriedInternal && safeToRetry(method, body)) {
+    if (
+      response.status === 503 &&
+      failure.code === "internal" &&
+      !retriedInternal &&
+      safeToRetry(method, body, Date.now() - started)
+    ) {
       retriedInternal = true;
       await sleep(300);
       continue;
@@ -270,13 +308,22 @@ async function normalizeError(response: Response): Promise<ApiError> {
       : `Request failed (${status}).`;
   const message = error?.message ?? fallback;
   const nearestSlots = nearestSlotsOf(error);
+  const retryAfterSeconds = status === 429 ? retryAfterOf(response.headers.get("Retry-After")) : undefined;
   return {
     ok: false,
     code: toClientCode(error?.code, status),
     message,
     status,
     ...(nearestSlots ? { nearestSlots } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   };
+}
+
+/** The seconds of a `Retry-After` header; the server sends a number of seconds (reassign `lib/api/http.ts`). */
+export function retryAfterOf(header: string | null): number | undefined {
+  if (!header || !/^\d+$/.test(header.trim())) return undefined;
+  const seconds = Number(header.trim());
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
 /**
@@ -292,13 +339,19 @@ export function nearestSlotsOf(error: unknown): TimeSlot[] | undefined {
   );
 }
 
-/** A read, or a write that the server deduplicates by its `requestId` / `submissionId`. */
-function safeToRetry(method: "GET" | "POST", body: unknown): boolean {
+/**
+ * A read, or a write that the server deduplicates by its `requestId`: a feedback
+ * report, or a batch of only `create` ops that each carry one, still in the replay window.
+ */
+function safeToRetry(method: "GET" | "POST", body: unknown, elapsedMs: number): boolean {
   if (method === "GET") return true;
-  const b = body as { submissionId?: unknown; requests?: { requestId?: unknown }[] } | undefined;
-  if (typeof b?.submissionId === "string") return true;
+  if (elapsedMs >= REPLAY_SAFE_MS) return false;
+  const b = body as { requestId?: unknown; ops?: { op?: unknown; requestId?: unknown }[] } | undefined;
+  if (typeof b?.requestId === "string") return true;
   return (
-    Array.isArray(b?.requests) && b.requests.length > 0 && b.requests.every((r) => typeof r?.requestId === "string")
+    Array.isArray(b?.ops) &&
+    b.ops.length > 0 &&
+    b.ops.every((op) => op?.op === "create" && typeof op.requestId === "string")
   );
 }
 
@@ -325,19 +378,13 @@ function asMessage(error: unknown): string {
 interface ScheduleParams {
   from: string;
   to: string;
-  includeBacklog?: boolean;
-  backlogOffset?: number;
-  backlogMinPriority?: number; // 1 to 4; 0 filters nothing, so it is not sent
   includeSeries?: boolean;
   minDuration?: number;
 }
 
-/** Build the /schedule query string. `from` and `to` are required; backlog needs the flag. */
+/** Build the /schedule query string. `from` and `to` are required. */
 function scheduleQuery(params: ScheduleParams): string {
   const q = new URLSearchParams({ from: params.from, to: params.to });
-  if (params.includeBacklog) q.set("includeBacklog", "true");
-  if (params.backlogOffset !== undefined) q.set("backlogOffset", String(params.backlogOffset));
-  if (params.backlogMinPriority) q.set("backlogMinPriority", String(params.backlogMinPriority));
   if (params.includeSeries) q.set("includeSeries", "true");
   if (params.minDuration !== undefined) q.set("minDuration", String(params.minDuration));
   return `?${q.toString()}`;
@@ -358,38 +405,89 @@ export function getFreeSlots(from: string, to: string, minDuration?: number): Pr
   return request<ScheduleResponse>("GET", PATHS.schedule + scheduleQuery({ from, to, minDuration }));
 }
 
-/**
- * Read a day plus the parked-block inbox. The backlog needs includeBacklog=true.
- * `minPriority` (1 to 4) keeps only the items of that priority or higher, on every page.
- */
-export async function getScheduleWithBacklog(date: string, minPriority = 0): Promise<ApiResult<ScheduleResponse>> {
-  const base = { from: date, to: date, includeBacklog: true, backlogMinPriority: minPriority };
-  const first = await request<ScheduleResponse>("GET", PATHS.schedule + scheduleQuery(base));
-  if (!first.ok) return first;
-  const backlog = [...(first.data.backlog ?? [])];
-  let offset = first.data.nextBacklogOffset;
-  let previous = 0;
-  while (offset != null) {
-    if (!Number.isSafeInteger(offset) || offset <= previous) {
-      return { ok: false, code: "internal", message: "Could not load the complete Inbox. Try again." };
-    }
-    const page = await request<ScheduleResponse>(
+// One GET /inbox page holds 1 to 500 items. The cap only stops a server that never ends.
+const INBOX_PAGE_LIMIT = 500;
+const MAX_INBOX_PAGES = 1000;
+
+/** One GET /inbox page, in tray order. `cursor` is null on the last page. */
+interface InboxPage {
+  inbox?: BacklogItem[];
+  cursor: string | null;
+  hasMore: boolean;
+}
+
+/** The Inbox size for a badge. `more` is true when the Inbox has more items than `count`. */
+interface InboxCount {
+  count: number;
+  more: boolean;
+}
+
+/** A day read and the whole Inbox, for the Inbox command. */
+interface ScheduleWithInbox extends ScheduleResponse {
+  inbox: BacklogItem[];
+  // True only when the Inbox has no item at all, also when a filter is set.
+  inboxEmpty: boolean;
+}
+
+function inboxQuery(params: { limit: number; minPriority?: number; cursor?: string }): string {
+  const q = new URLSearchParams({ limit: String(params.limit) });
+  // 0 filters nothing, so it is not sent.
+  if (params.minPriority) q.set("minPriority", String(params.minPriority));
+  if (params.cursor) q.set("cursor", params.cursor);
+  return `?${q.toString()}`;
+}
+
+/** Read every Inbox page. `minPriority` (1 to 4) keeps only the items of that priority or higher. */
+async function listInbox(minPriority = 0): Promise<ApiResult<BacklogItem[]>> {
+  const items: BacklogItem[] = [];
+  let cursor: string | undefined;
+  const seen = new Set<string>();
+  for (let page = 0; page < MAX_INBOX_PAGES; page++) {
+    const read = await request<InboxPage>(
       "GET",
-      PATHS.schedule + scheduleQuery({ ...base, backlogOffset: offset }),
+      PATHS.inbox + inboxQuery({ limit: INBOX_PAGE_LIMIT, minPriority, cursor }),
     );
-    if (!page.ok) return page;
-    backlog.push(...(page.data.backlog ?? []));
-    previous = offset;
-    offset = page.data.nextBacklogOffset;
+    if (!read.ok) return read;
+    items.push(...(read.data.inbox ?? []));
+    if (!read.data.hasMore) return { ok: true, data: [...new Map(items.map((item) => [item.id, item])).values()] };
+    // A cursor that comes again would loop.
+    if (!read.data.cursor || seen.has(read.data.cursor)) break;
+    seen.add(read.data.cursor);
+    cursor = read.data.cursor;
   }
-  return {
-    ok: true,
-    data: {
-      ...first.data,
-      backlog: [...new Map(backlog.map((item) => [item.id, item])).values()],
-      nextBacklogOffset: null,
-    },
-  };
+  return { ok: false, code: "internal", message: "Could not load the complete Inbox. Try again." };
+}
+
+// A badge reads one small page: a full Inbox shows "100+".
+const INBOX_COUNT_LIMIT = 100;
+
+/** Count the Inbox from one page of at most `limit` items. GET /inbox has no count field. */
+export async function countInbox(limit = INBOX_COUNT_LIMIT): Promise<ApiResult<InboxCount>> {
+  const read = await request<InboxPage>("GET", PATHS.inbox + inboxQuery({ limit }));
+  if (!read.ok) return read;
+  return { ok: true, data: { count: read.data.inbox?.length ?? 0, more: read.data.hasMore === true } };
+}
+
+/** The badge text of an Inbox count, for example "12" or "100+"; undefined for an empty Inbox. */
+export function inboxCountLabel(count: InboxCount): string | undefined {
+  if (count.count === 0) return undefined;
+  return count.more ? `${count.count}+` : String(count.count);
+}
+
+/**
+ * Read a day and the whole Inbox. `minPriority` (1 to 4) filters the Inbox.
+ * With a filter, one more read of one item tells an empty Inbox from a filter miss.
+ */
+export async function getScheduleWithInbox(date: string, minPriority = 0): Promise<ApiResult<ScheduleWithInbox>> {
+  const [schedule, inbox, whole] = await Promise.all([
+    getSchedule(date),
+    listInbox(minPriority),
+    minPriority ? countInbox(1) : undefined,
+  ]);
+  if (!schedule.ok) return schedule;
+  if (!inbox.ok) return inbox;
+  const inboxEmpty = whole ? whole.ok && whole.data.count === 0 : inbox.data.length === 0;
+  return { ok: true, data: { ...schedule.data, inbox: inbox.data, inboxEmpty } };
 }
 
 /**
@@ -448,7 +546,7 @@ export function writeEvents(ops: WriteOp[]): Promise<ApiResult<BatchReceipt>> {
   return request<BatchReceipt>("POST", PATHS.events, { ops });
 }
 
-/** One exact /schedule/plan booking. The calendar fields mean the same as on a `create` op. */
+/** One exact booking. The calendar fields mean the same as on a `create` op. */
 export interface PlanBooking extends Pick<
   EventFields,
   "notes" | "areaId" | "activityTypeId" | "kind" | "calendarId" | "mirrorCalendarIds" | "mirrorStyles"
@@ -462,9 +560,13 @@ export interface PlanBooking extends Pick<
   requestId: string;
 }
 
-/** Book one block at an exact start. A taken start is a `conflict` row with `nearestSlots`. */
+/**
+ * Book one block at an exact start, as a `create` op on POST /events. A taken
+ * start is a `conflict` with `nearestSlots`. The `requestId` makes a retry replay.
+ */
 export function bookSlot(booking: PlanBooking): Promise<ApiResult<BatchReceipt>> {
-  return request<BatchReceipt>("POST", PATHS.schedulePlan, { requests: [booking] });
+  const { durationMinutes, ...fields } = booking;
+  return writeEvents([{ op: "create", ...fields, end: addMinutesLocal(booking.start, durationMinutes) }]);
 }
 
 export function undo(tokens: string[]): Promise<ApiResult<BatchReceipt>> {
@@ -473,12 +575,12 @@ export function undo(tokens: string[]): Promise<ApiResult<BatchReceipt>> {
 
 /** Send one AI Inbox capture. One undoToken covers all the created items. */
 export function backlogCaptureText(op: CaptureTextOp): Promise<ApiResult<BatchReceipt>> {
-  return request<BatchReceipt>("POST", PATHS.backlog, { ops: [op] });
+  return request<BatchReceipt>("POST", PATHS.inbox, { ops: [op] });
 }
 
-/** Apply backlog ops (capture/update/schedule/park/remove). Returns an undoToken. */
+/** Apply Inbox ops (capture/update/schedule/park/delete). Returns an undoToken. */
 export function manageBacklog(ops: BacklogManageOp[]): Promise<ApiResult<BatchReceipt>> {
-  return request<BatchReceipt>("POST", PATHS.backlog, { ops });
+  return request<BatchReceipt>("POST", PATHS.inbox, { ops });
 }
 
 // GET /events/search row: a full event; the view reads only these fields.
@@ -488,6 +590,7 @@ export interface SearchEvent {
   end: string; // local datetime
   name: string;
   allDaySpan?: AllDaySpan; // the hit is one day of the event
+  isGroup?: boolean; // a group takes no time; its tasks do
 }
 
 export interface SearchResponse {
@@ -501,7 +604,8 @@ export function searchEvents(
   query: string,
   opts?: { from?: string; to?: string; areaId?: string; activityTypeId?: string },
 ): Promise<ApiResult<SearchResponse>> {
-  const q = new URLSearchParams({ query });
+  // A longer query is a 422. A lone surrogate half would go out as U+FFFD.
+  const q = new URLSearchParams({ query: sliceWhole(query, MAX_SEARCH_QUERY_LENGTH) });
   if (opts?.from) q.set("from", opts.from);
   if (opts?.to) q.set("to", opts.to);
   if (opts?.areaId) q.set("areaId", opts.areaId);
@@ -512,14 +616,67 @@ export function searchEvents(
 export type FeedbackKind = "bug" | "idea" | "other";
 
 /**
- * Send feedback. The server answers 204 with no body. The `submissionId` stays
- * the same on the 503 retry, so the server keeps one copy.
+ * Send feedback. The server answers 200 `{ status: "accepted" }`. The `requestId`
+ * stays the same on the 503 retry, so the server keeps one copy.
  */
-export function sendFeedback(message: string, kind: FeedbackKind = "other"): Promise<ApiResult<void>> {
-  return request<void>("POST", PATHS.feedback, { kind, message, submissionId: randomUUID() });
+export function sendFeedback(message: string, kind: FeedbackKind = "other"): Promise<ApiResult<{ status: string }>> {
+  return request<{ status: string }>("POST", PATHS.feedback, { kind, message, requestId: randomUUID() });
 }
 
 /** Ask Reassign AI for a preview only. Saving uses the normal reviewed form. */
 export function previewBlock(input: string): Promise<ApiResult<import("./ai-draft").AiPreview>> {
-  return request("POST", "/command", { input, mode: "line", apply: false }, { writes: false });
+  return request("POST", PATHS.command, { input, mode: "line", apply: false }, { writes: false });
+}
+
+/** Normalize a command reply. A preview with no date keeps the date that the client asked for. */
+function commandResult(result: ApiResult<unknown>, date?: string): ApiResult<CommandResponse> {
+  if (!result.ok) return result;
+  const data = parseCommandResponse(result.data);
+  if (!data.date && date) data.date = date;
+  return { ok: true, data };
+}
+
+/**
+ * Ask Reassign AI for a plan. It writes nothing: an absent `apply` makes the
+ * server write, so the body always sends `apply: false`.
+ */
+export async function previewCommand(body: Omit<CommandPreviewBody, "apply">): Promise<ApiResult<CommandResponse>> {
+  // The server refuses an unknown key, so build the body key by key.
+  const payload: Record<string, unknown> = { input: body.input };
+  if (body.mode) payload.mode = body.mode;
+  if (body.mode === "breakdown" && body.breakdown) payload.breakdown = body.breakdown;
+  if (body.date) payload.date = body.date;
+  const history = trimHistory(body.history ?? []);
+  if (history.length) payload.history = history;
+  payload.apply = false;
+  return commandResult(await request("POST", PATHS.command, payload, { writes: false }), body.date);
+}
+
+/**
+ * Write the intents that the user kept. The server has no idempotency key, so a
+ * retry writes again: the body has no `requestId`, and a 503 is not retried.
+ */
+export async function applyCommand(body: CommandApplyBody): Promise<ApiResult<CommandResponse>> {
+  const payload = { date: body.date, intents: body.intents };
+  const result = await request<unknown>("POST", PATHS.commandApply, payload, { writes: true });
+  // A 2xx with no receipt can come after a write. With no status, the caller says that it may have saved.
+  if (result.ok && !isApplyReceipt(result.data)) {
+    return { ok: false, code: "internal", message: "Reassign sent a reply that is not valid." };
+  }
+  return commandResult(result, body.date);
+}
+
+/** A real apply reply is an object with an "intents" array. A 204 or a proxy page is not. */
+function isApplyReceipt(data: unknown): boolean {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data) &&
+    Array.isArray((data as { intents?: unknown }).intents)
+  );
+}
+
+/** Read one event. An occurrence id "seriesId@YYYY-MM-DD" reads that day of the series. */
+export function getEvent(id: string): Promise<ApiResult<{ event: ScheduleEvent; timezone: string }>> {
+  return request("GET", `${PATHS.events}/${encodeURIComponent(id)}`);
 }

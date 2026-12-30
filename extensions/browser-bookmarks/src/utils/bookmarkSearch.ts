@@ -30,3 +30,24 @@ export function createBookmarkSearch<T extends SearchableBookmark>(bookmarks: T[
     ignoreLocation: true,
   });
 }
+
+export function searchLiteralBookmarks<T extends SearchableBookmark>(bookmarks: T[], query: string) {
+  const term = query.toLowerCase();
+  const exact: T[] = [];
+  const partial: T[] = [];
+
+  // Preserve the existing frecency order within each group.
+  for (const bookmark of bookmarks) {
+    const title = bookmark.title?.toLowerCase();
+    if (title === term) {
+      exact.push(bookmark);
+    } else if (
+      title?.includes(term) ||
+      bookmark.domain.toLowerCase().includes(term) ||
+      (bookmark.searchFolder ?? bookmark.folder)?.toLowerCase().includes(term)
+    ) {
+      partial.push(bookmark);
+    }
+  }
+  return exact.concat(partial);
+}

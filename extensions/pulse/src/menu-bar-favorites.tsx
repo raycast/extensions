@@ -53,7 +53,7 @@ async function openSearch() {
   try {
     await launchCommand({ name: "search-symbol", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open Search Symbol" });
+    await showFailureToast(error, { title: "Could not open Search Quotes" });
   }
 }
 
@@ -88,7 +88,7 @@ export default function Command() {
       {favorites && favorites.length === 0 ? (
         <MenuBarExtra.Section>
           <MenuBarExtra.Item title="No favorites yet" />
-          <MenuBarExtra.Item title="Add Favorites in Search Symbol…" icon={Icon.Star} onAction={openSearch} />
+          <MenuBarExtra.Item title="Add Favorites in Search Quotes…" icon={Icon.Star} onAction={openSearch} />
         </MenuBarExtra.Section>
       ) : (
         <MenuBarExtra.Section title="Favorites">
@@ -124,7 +124,7 @@ export default function Command() {
       )}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
-          title="Search Symbol…"
+          title="Search Quotes…"
           icon={Icon.MagnifyingGlass}
           shortcut={{ modifiers: ["cmd"], key: "f" }}
           onAction={openSearch}

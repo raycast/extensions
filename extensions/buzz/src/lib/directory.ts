@@ -10,6 +10,8 @@ const SEARCH_LIMIT = 20;
  */
 export interface ProfileSource {
   query(filters: Filter[]): Promise<NostrEvent[]>;
+  /** Undefined when the relay cannot search by name. */
+  searchProfiles(query: string, limit: number): Promise<NostrEvent[] | undefined>;
 }
 
 /** How a pubkey is shown when we have no name for it, matching message rows. */
@@ -60,8 +62,12 @@ export function newestPerAuthor(events: NostrEvent[]): NostrEvent[] {
 
 /**
  * Search people and agents by name. Agents carry ordinary kind:0 profiles, so
- * one NIP-50 query covers both; there is deliberately no second query against
- * the managed-agent kind, which is owner-scoped and would only list our own.
+ * one search covers both; there is deliberately no second query against the
+ * managed-agent kind, which is owner-scoped and would only list our own.
+ *
+ * The relay's name search is used when it has one. NIP-50 is the fallback: it
+ * matches the whole profile, so a word in somebody's bio can fill the page and
+ * hide the person with that name.
  *
  * An empty query returns nothing without touching the relay: a directory has no
  * useful "everything" state, and NIP-50 needs a term.
@@ -69,6 +75,7 @@ export function newestPerAuthor(events: NostrEvent[]): NostrEvent[] {
 export async function searchPeople(source: ProfileSource, query: string, limit = SEARCH_LIMIT): Promise<Person[]> {
   const term = query.trim();
   if (term === "") return [];
-  const events = await source.query([{ kinds: [0], search: term, limit }]);
+  const events =
+    (await source.searchProfiles(term, limit)) ?? (await source.query([{ kinds: [0], search: term, limit }]));
   return newestPerAuthor(events).map(toPerson);
 }

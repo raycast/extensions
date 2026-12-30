@@ -1,5 +1,9 @@
 # Datadog Changelog
 
+## [Fix environments preference parsing] - 2026-12-07
+
+- Ignore empty entries (trailing comma, blank field) in the "Environments" preference of "List APM" instead of querying an empty environment.
+
 ## [Add RUM Applications and other improvements] - 2024-03-17
 
 * Add "List RUM Applications" command.

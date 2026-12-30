@@ -1,7 +1,15 @@
-import { LaunchType, launchCommand } from "@raycast/api";
+import { LaunchType, environment, launchCommand } from "@raycast/api";
+
+async function refreshCommand(name: string): Promise<void> {
+  if (environment.entryPointName === name) return;
+  await launchCommand({ name, type: LaunchType.Background }).catch(() => undefined);
+}
+
+export const refreshMealPlanningStatus = () => refreshCommand("plan-my-meals");
 
 export async function refreshMealsStatus(): Promise<void> {
-  if (process.platform !== "darwin") return;
-  // The optional command may be disabled.
-  await launchCommand({ name: "meals-status", type: LaunchType.Background }).catch(() => undefined);
+  await Promise.all([
+    refreshMealPlanningStatus(),
+    process.platform === "darwin" ? refreshCommand("meals-status") : undefined,
+  ]);
 }

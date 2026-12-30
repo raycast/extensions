@@ -47,5 +47,5 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, dimension, ...query }: Input) => {
-  return request("get", "/sites/{site}/filter-values/{dimension}", { path: { site, dimension }, query })
+  return request("get", "/sites/{site}/filter-values", { path: { site }, query: { ...query, dimension } })
 })

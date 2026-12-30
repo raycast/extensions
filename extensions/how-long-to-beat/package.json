@@ -30,14 +30,12 @@
     "@raycast/utils": "^2.2.2",
     "cheerio": "^1.1.2",
     "howlongtobeat": "^1.8.0",
-    "node-html-parser": "^7.0.1",
-    "user-agents": "^1.1.662"
+    "node-html-parser": "^7.0.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "^24.5.2",
     "@types/react": "^19.1.13",
-    "@types/user-agents": "^1.0.4",
     "eslint": "^9.35.0",
     "prettier": "^3.6.2",
     "react": "^19.1.1",

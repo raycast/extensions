@@ -10,7 +10,7 @@ export async function detectDeveloperTools(): Promise<DeveloperToolsStatus> {
     return "unavailable";
   }
 
-  // Check the selected toolchain before xcrun so detection never opens an installer.
+  // Check the selected toolchain first to avoid prompting for installation during detection.
   if (!(await succeeds("/usr/bin/xcode-select", ["-p"]))) return "missing";
   const checks = await Promise.all([
     succeeds("/usr/bin/xcrun", ["swiftc", "--version"]),

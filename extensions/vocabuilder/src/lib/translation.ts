@@ -65,29 +65,36 @@ function buildWordPrompt(normalizedWord: string, languagePair: LanguagePair): st
   return `Translate the ${source.name} vocabulary item ${asJsonStringLiteral(normalizedWord)} to ${target.name}.
 The vocabulary item may be a single word, a phrasal verb (e.g. "give up", "break down"), or an idiom / fixed expression (e.g. "red herring", "kick the bucket").
 
+LANGUAGE CHECK (apply before the rules below): if the input is neither a ${source.name} word or expression nor a misspelling of one, but it IS a ${target.name} word or expression, the user typed it in the wrong language — respond with: { "senses": [], "inputInTargetLanguage": true }. When the item exists in both languages (a shared word, cognate or loanword), treat it as ${source.name} and translate it normally.
+
 CRITICAL RULES:
 1. If the input is a misspelling or typo of a REAL word or expression, correct it and translate the corrected form. Put the corrected form in "correctedWord". This applies to phrases too — e.g. "red hering" → "red herring", "kik the bucket" → "kick the bucket", "runing" → "running". Prefer correction over rejection whenever a plausible correction exists.
 2. Only if NO plausible correction exists and the input is truly gibberish / random letters / not in any dictionary or idiom reference, respond with: { "senses": [], "notAWord": true }
 3. For phrasal verbs and idioms, translate the IDIOMATIC meaning, NOT the literal word-by-word meaning. For example, "red herring" means a misleading clue (Ukrainian: "оманлива підказка"), NOT "червоний оселедець". "Kick the bucket" means to die, NOT to literally kick a bucket.
 4. The "partOfSpeech" field MUST be one of: ${partsOfSpeech}. Use "phrasal verb", "idiom", or "expression" for multi-word vocabulary items; "expression" is a catch-all for borderline cases. Never invent a label outside this list.
 5. The "exampleTranslation" (${source.name} sentence) MUST contain the EXACT phrase ${asJsonStringLiteral(normalizedWord)} (or the corrected form if misspelled) as a contiguous substring. NEVER substitute it with a synonym or paraphrase. For example, if the input is "red herring", write "That clue turned out to be a red herring." — NOT "That clue turned out to be misleading."
-6. The "example" (${target.name} sentence) must be a natural idiomatic translation of the exampleTranslation.
+6. The "example" (${target.name} sentence) and "exampleTranslation" (${source.name} sentence) are one pair. Write the ${source.name} sentence first: a typical use of the item in this sense that a native ${source.name} speaker would actually say. Then write the ${target.name} sentence a native ${target.name} speaker would say with the same meaning, using the listed "translation". If a native speaker would not use that translation in that sentence, choose a different ${source.name} sentence or a different translation.
 7. Target-language purity: every word in "translation" and "example" must be standard ${target.name} as used by educated native speakers, in standard ${target.name} orthography and morphology. Do NOT substitute words from a related or neighbouring language, and do NOT use calques, hybrid forms, or russisms / anglicisms / other foreign-influenced shapes built on a ${target.name} stem with a foreign affix when a native ${target.name} word exists. Established loanwords that are part of the standard ${target.name} lexicon are fine; the rule forbids substitutions and contaminations from other languages, not legitimate borrowings.
 8. "transcription" is the pronunciation of the ${source.name} item as a learner's dictionary of ${source.name} would print it, using whatever system that language conventionally uses (IPA for English, French or German; Pinyin with tone marks for Mandarin; romaji for Japanese). Write the symbols only, with NO surrounding slashes or brackets. Give the transcription for THIS part of speech — English "record" is a different transcription as a noun than as a verb. OMIT the field entirely for multi-word items and for any ${source.name} where a learner's dictionary would not print one.
 9. "forms" lists the key inflected forms of the ${source.name} item for this part of speech, already labelled and comma-separated, as a dictionary headword line would abbreviate them (e.g. "pl. raptures", "past ran, pp. run", "comp. better, sup. best"). Give only the forms a learner needs, never a full paradigm — for heavily inflected ${source.name} give the two or three most useful. OMIT the field entirely when the item does not inflect.
 10. "register" is a usage label for THIS sense, one of: ${registers}. OMIT the field entirely when the sense is neutral, everyday language — most senses have no register label.
+11. "translation" is the ONE ${target.name} word or phrase a translator would put in a sentence in place of the ${source.name} item for this sense — not a list of synonyms, not a definition. Never join alternatives with commas, slashes or semicolons: pick the most common one, and if the alternatives mean different things, make them separate senses. A short descriptive phrase is allowed only when ${target.name} has no equivalent word.
+12. Write every word in "translation" and "example" in one alphabet: never put Latin letters inside a Cyrillic word or vice versa, even where the letters look alike.
 
-Provide up to 5 distinct meanings (senses), ordered from most common first.
+List the senses a good bilingual learner's dictionary would give for this item (the corrected form if misspelled), most common first, at most 5. Most everyday words need only one or two; never add a sense to reach a number. Do NOT add:
+- a part of speech the item does not take on its own (English "teacher" is never an adjective; "kitchen" in "kitchen table" is still a noun);
+- a sense that belongs to a related word rather than this form: a derived word ("happy" ≠ "happiness"), another inflected form or lemma, or a compound that contains the item ("post office" is not a sense of "office");
+- a sense that only restates or narrows another sense with a different gloss.
 Each sense MUST have a different translation or a different part of speech — do NOT repeat the same translation+partOfSpeech pair.
 If there is only one meaning, return exactly one sense.
 Respond ONLY with valid JSON:
 {
   "senses": [
     {
-      "translation": "${target.name} gloss for this sense",
+      "translation": "the one ${target.name} word or phrase for this sense",
       "partOfSpeech": "one of the allowed labels listed above",
-      "example": "${target.name} example sentence",
       "exampleTranslation": "${source.name} sentence that MUST contain ${asJsonStringLiteral(normalizedWord)} verbatim",
+      "example": "${target.name} sentence with the same meaning",
       "transcription": "include ONLY when applicable; symbols only, no slashes",
       "forms": "include ONLY when the item inflects",
       "register": "include ONLY when the sense is not neutral"
@@ -116,18 +123,43 @@ async function translateWordRaw(
   return requestJson(config, prompt, WordResponseJsonSchema, (v) => WordResponseSchema.parse(v), signal);
 }
 
+export type WordLookup = {
+  senses: WordSense[];
+  correctedWord?: string;
+  /** The pair the senses belong to: the requested one, or its reverse when the input was in the target language. */
+  languagePair: LanguagePair;
+};
+
+export type TextLookup = {
+  translation: string;
+  /** The pair the translation belongs to, as in {@link WordLookup}. */
+  languagePair: LanguagePair;
+};
+
+// Not `swapLanguagePair` from languages.ts: that module imports @raycast/api,
+// which the eval harness cannot load (see AGENTS.md → Evals).
+function reversedPair({ source, target }: LanguagePair): LanguagePair {
+  return { source: target, target: source };
+}
+
 export async function translateWord(
   word: string,
   config: ProviderConfig,
   languagePair: LanguagePair,
   signal: AbortSignal | undefined,
-): Promise<WordResponse> {
-  const parsed = await translateWordRaw(word, config, languagePair, signal);
+): Promise<WordLookup> {
+  let pair = languagePair;
+  let parsed = await translateWordRaw(word, config, pair, signal);
+  if (parsed.inputInTargetLanguage) {
+    pair = reversedPair(languagePair);
+    parsed = await translateWordRaw(word, config, pair, signal);
+  }
 
   if (parsed.notAWord) {
     throw providerError({ domain: "outcome", kind: "word-not-found", surface: "translate" });
   }
-  if (parsed.senses.length === 0) {
+  const senses = parsed.senses.filter((sense) => sense.translation.trim() !== "");
+  if (senses.length === 0) {
     throw providerError({
       domain: "infrastructure",
       kind: "invalid-response",
@@ -136,7 +168,11 @@ export async function translateWord(
     });
   }
 
-  return { ...parsed, senses: dedupeSenses(parsed.senses).slice(0, MAX_WORD_SENSES) };
+  return {
+    senses: dedupeSenses(senses).slice(0, MAX_WORD_SENSES),
+    correctedWord: parsed.correctedWord,
+    languagePair: pair,
+  };
 }
 
 // --- In-source tests for private functions ---
@@ -202,15 +238,41 @@ export async function translateText(
   config: ProviderConfig,
   languagePair: LanguagePair,
   signal: AbortSignal | undefined,
-): Promise<TextResponse> {
+): Promise<TextLookup> {
   const normalizedText = normalizeTextInput(text);
   if (!normalizedText) {
     throw providerError({ domain: "outcome", kind: "invalid-text-input", surface: "translate" });
   }
 
+  let pair = languagePair;
+  let parsed = await translateTextRaw(normalizedText, config, pair, signal);
+  if (parsed.inputInTargetLanguage) {
+    pair = reversedPair(languagePair);
+    parsed = await translateTextRaw(normalizedText, config, pair, signal);
+  }
+
+  if (parsed.inputInTargetLanguage || parsed.translation.trim() === "") {
+    throw providerError({
+      domain: "infrastructure",
+      kind: "invalid-response",
+      surface: "translate",
+      provider: config.provider,
+    });
+  }
+
+  return { translation: parsed.translation, languagePair: pair };
+}
+
+function translateTextRaw(
+  normalizedText: string,
+  config: ProviderConfig,
+  languagePair: LanguagePair,
+  signal: AbortSignal | undefined,
+): Promise<TextResponse> {
   const { source, target } = languagePair;
 
   const prompt = `Translate the following ${source.name} text to ${target.name}.
+If the text is written in ${target.name} rather than ${source.name}, the user typed it in the wrong language — do not translate it; respond with: { "translation": "", "inputInTargetLanguage": true }. Text that mixes languages counts as ${source.name} when most of it is ${source.name}.
 Respond ONLY with valid JSON:
 { "translation": "..." }
 

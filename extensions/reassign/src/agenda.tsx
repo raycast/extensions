@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise, useLocalStorage, withAccessToken } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -13,10 +13,14 @@ import { useCalendars } from "./components/calendar-fields";
 import { SearchView } from "./components/search-view";
 import { refusalView } from "./components/states";
 import { reassignProvider } from "./lib/oauth";
-import { ApiError, getSchedule, getScheduleRange } from "./lib/api";
+import { ApiError, countInbox, getSchedule, getScheduleRange, inboxCountLabel } from "./lib/api";
 import { showApiError } from "./lib/feedback";
+import { openCommand } from "./lib/launch";
+import { crossShortcut } from "./lib/shortcuts";
 import { addDaysISO, relativeDayLabel, todayISO } from "./lib/format";
 import {
+  groupNames,
+  taskGroupId,
   buildRangeAgenda,
   buildTodayModel,
   collectAgendaFilters,
@@ -87,7 +91,7 @@ function ScopeToggle(props: { scope: AgendaScope; onToggle: () => void }) {
     <Action
       title={props.scope === "day" ? "Show Week" : "Show Day"}
       icon={props.scope === "day" ? Icon.Calendar : Icon.Sun}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+      shortcut={crossShortcut({ modifiers: ["cmd", "shift"], key: "w" })}
       onAction={props.onToggle}
     />
   );
@@ -98,12 +102,12 @@ function KindFilterActions(props: KindFilter) {
   return (
     <>
       <Action
-        title={props.hideNonBlocking ? "Show Non-Blocking Blocks" : "Hide Non-Blocking Blocks"}
+        title={props.hideNonBlocking ? "Show Non-Blocking Activities" : "Hide Non-Blocking Activities"}
         icon={props.hideNonBlocking ? Icon.Eye : Icon.EyeDisabled}
         onAction={props.onToggleNonBlocking}
       />
       <Action
-        title={props.hideReference ? "Show Reference Blocks" : "Hide Reference Blocks"}
+        title={props.hideReference ? "Show Reference Activities" : "Hide Reference Activities"}
         icon={props.hideReference ? Icon.Eye : Icon.EyeDisabled}
         onAction={props.onToggleReference}
       />
@@ -115,10 +119,11 @@ function KindFilterActions(props: KindFilter) {
 function SearchAction() {
   return (
     <Action.Push
-      title="Search Blocks…"
+      title="Search Activities…"
       icon={Icon.MagnifyingGlass}
-      shortcut={{ modifiers: ["cmd"], key: "f" }}
-      target={<SearchView />}
+      // Raycast on Windows binds ctrl+f to the Emacs "move right" key by default.
+      shortcut={crossShortcut({ modifiers: ["cmd"], key: "f" }, { modifiers: ["ctrl", "shift"], key: "f" })}
+      target={<SearchView navigationTitle="Search Activities" />}
     />
   );
 }
@@ -184,13 +189,13 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
           <Action
             title="Previous Day"
             icon={Icon.ArrowLeft}
-            shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "arrowLeft" })}
             onAction={() => goToDay(-1)}
           />
           <Action
             title="Next Day"
             icon={Icon.ArrowRight}
-            shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "arrowRight" })}
             onAction={() => goToDay(1)}
           />
           <ScopeToggle scope={props.scope} onToggle={props.onToggleScope} />
@@ -224,18 +229,19 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
   const isEmpty = model ? filtered.every(([, events]) => events.length === 0) : Boolean(data?.ok && !isLoading);
   const totalEvents = model ? sections.reduce((sum, key) => sum + model.sections[key].length, 0) : 0;
   const isFiltered = (filter !== "all" || hideNonBlocking || hideReference) && totalEvents > 0;
-  const backlogCount = data?.ok ? (data.data.backlogCount ?? 0) : 0;
+  // A task row names its group, also when the filter hides the group row.
+  const groupsOfDay = groupNames(model ? sections.flatMap((key) => model.sections[key]) : []);
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={Boolean(model) && !isEmpty && showingDetail}
       navigationTitle={`Agenda · ${dayLabel}`}
-      searchBarPlaceholder="Filter blocks by name, area, or activity"
+      searchBarPlaceholder="Filter activities by name, area, or activity type"
       searchBarAccessory={
         model && hasFilters ? (
-          <List.Dropdown tooltip="Filter by area or activity" value={filter} onChange={setFilter}>
-            <List.Dropdown.Item title="All Blocks" value="all" />
+          <List.Dropdown tooltip="Filter by area or activity type" value={filter} onChange={setFilter}>
+            <List.Dropdown.Item title="All Activities" value="all" />
             {filterOptions.areas.length > 0 && (
               <List.Dropdown.Section title="Areas">
                 {filterOptions.areas.map((area) => (
@@ -249,7 +255,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
               </List.Dropdown.Section>
             )}
             {filterOptions.activities.length > 0 && (
-              <List.Dropdown.Section title="Activities">
+              <List.Dropdown.Section title="Activity Types">
                 {filterOptions.activities.map((activity) => (
                   <List.Dropdown.Item key={activity.id} title={activity.name} value={`activity:${activity.id}`} />
                 ))}
@@ -273,6 +279,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                   calendars={calendars}
                   defaultCalendarId={defaultCalendarId}
                   isShowingDetail={showingDetail}
+                  groupName={groupsOfDay.get(taskGroupId(event) ?? "")}
                   actions={
                     <AgendaActions
                       event={event}
@@ -284,6 +291,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                       lastUndoToken={lastUndoToken}
                       runUndo={runUndo}
                       nav={navSection()}
+                      onChanged={revalidate}
                     />
                   }
                 />
@@ -294,11 +302,11 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
       {isEmpty && (
         <List.EmptyView
           icon={isFiltered ? Icon.Filter : Icon.Calendar}
-          title={isFiltered ? "No blocks match" : "Nothing planned"}
+          title={isFiltered ? "No activities match" : "Nothing planned"}
           description={
             isFiltered
-              ? "Pick another area or activity, or clear the filter."
-              : `You have no blocks for ${dayLabel.toLowerCase()}.`
+              ? "Pick another area or activity type, or clear the filter."
+              : `You have no activities for ${dayLabel.toLowerCase()}.`
           }
           actions={
             <ActionPanel>
@@ -314,17 +322,11 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                 />
               )}
               <Action
-                title="Add Block…"
+                title="Add Activity…"
                 icon={Icon.Plus}
-                onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
+                onAction={() => openCommand("add", "Add Activity", { date })}
               />
-              {backlogCount > 0 && (
-                <Action
-                  title={`Open Inbox (${backlogCount})`}
-                  icon={Icon.Tray}
-                  onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
-                />
-              )}
+              <OpenInboxAction />
               {navSection()}
             </ActionPanel>
           }
@@ -332,6 +334,17 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
       )}
     </List>
   );
+}
+
+/**
+ * "Open Inbox (N)" on an empty day. GET /schedule has no Inbox count, so the
+ * action reads it. An empty Inbox or a failed read hides the action.
+ */
+function OpenInboxAction() {
+  const { data } = useCachedPromise(countInbox, []);
+  const label = data?.ok ? inboxCountLabel(data.data) : undefined;
+  if (!label) return null;
+  return <Action title={`Open Inbox (${label})`} icon={Icon.Tray} onAction={() => openCommand("inbox", "Inbox")} />;
 }
 
 /**
@@ -413,6 +426,8 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
     events: day.model.events.filter((e) => passesKindFilter(e, hideNonBlocking, hideReference)),
   }));
   const hasAnyEvent = filteredDays.some((f) => f.events.length > 0);
+  // The week keeps an overnight group on its first day only, so read the names from every day.
+  const weekGroups = groupNames(days.flatMap((day) => day.model.events));
 
   function navSection() {
     return (
@@ -436,11 +451,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
   function placeholderActions(date: string) {
     return (
       <ActionPanel>
-        <Action
-          title="Add Block…"
-          icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
-        />
+        <Action title="Add Activity…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Activity", { date })} />
         <Action.OpenInBrowser title="Open Day in Reassign" url={webDayUrl(date)} />
         {navSection()}
       </ActionPanel>
@@ -452,7 +463,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
       isLoading={isLoading}
       isShowingDetail={hasAnyEvent && showingDetail}
       navigationTitle={`Agenda · Next ${WEEK_DAYS} Days`}
-      searchBarPlaceholder="Filter blocks by name, area, or activity"
+      searchBarPlaceholder="Filter activities by name, area, or activity type"
     >
       {filteredDays.map(({ day, events }) => (
         <List.Section key={day.date} title={relativeDayLabel(day.date, todayIso)} subtitle={String(events.length)}>
@@ -461,8 +472,8 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
               icon={day.model.events.length > 0 ? Icon.EyeDisabled : Icon.Calendar}
               title={
                 day.model.events.length > 0
-                  ? "All blocks hidden by the filter"
-                  : "Nothing planned — press Enter to add a block"
+                  ? "All activities hidden by the filter"
+                  : "Nothing planned — press Enter to add an activity"
               }
               actions={placeholderActions(day.date)}
             />
@@ -476,6 +487,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
                 calendars={calendars}
                 defaultCalendarId={defaultCalendarId}
                 isShowingDetail={showingDetail}
+                groupName={weekGroups.get(taskGroupId(event) ?? "")}
                 actions={
                   <AgendaActions
                     event={event}
@@ -487,6 +499,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
                     lastUndoToken={lastUndoToken}
                     runUndo={runUndo}
                     nav={navSection()}
+                    onChanged={revalidate}
                   />
                 }
               />

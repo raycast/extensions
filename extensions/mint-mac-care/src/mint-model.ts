@@ -31,7 +31,7 @@ export function attributed(rawBytes: number, scale: number): number {
 // --- Status: the dropdown's cards -------------------------------------------
 
 export type StatusJSON = {
-  disk?: { totalGB?: number; freeGB?: number };
+  disk?: { totalGB?: number; freeGB?: number; scanDate?: string; reclaimableBytes?: number };
   volume?: { freeBytes?: number; totalBytes?: number };
   groups?: { optimizableBytes?: number; safeToCleanBytes?: number; yoursBytes?: number; keepBytes?: number };
 };
@@ -206,6 +206,91 @@ export function folderStatus(toSort: number | undefined): string {
   return toSort === 0 ? "Tidy" : `${toSort.toLocaleString("en-US")} to sort`;
 }
 
+/**
+ * What an Organize folder row counts and offers (round 15, VM walk 6 A1: about 5 s after Organize, Desktop read
+ * "14 to sort" and offered ↵ Organize Desktop again, the count of the preview from before the run, while Mint looked
+ * again). Through a run, the plan on screen; after one, only a preview Mint answered since (`spent` is the one the run
+ * used, and the opening's last count is spent too); until then nothing, and the row says Mint is looking.
+ */
+export function organizeCount<T extends { filesMoved: number }>(input: {
+  plan?: T;
+  preview?: T;
+  spent?: T;
+  saved?: number;
+}): { result?: T; toSort?: number } {
+  const ran = input.spent !== undefined;
+  const fresh = input.preview !== undefined && input.preview !== input.spent ? input.preview : undefined;
+  const result = input.plan ?? fresh;
+  return { result, toSort: result?.filesMoved ?? (ran ? undefined : input.saved) };
+}
+
+/**
+ * The Files section's count over every folder (round 15, VM walk 6: "0 to sort" for about 45 s while Mint's dry runs
+ * were on their way): "…" while a folder's count is on its way, as its row says; "—" when one ended without an answer;
+ * the sum once every folder's is known. A folder not yet counted never counts as 0. None for no folders.
+ */
+export function filesToSort(folders: Array<{ toSort?: number; failed?: boolean }>): string | undefined {
+  if (!folders.length) return undefined;
+  if (folders.some((folder) => folder.toSort === undefined && !folder.failed)) return "…";
+  if (folders.some((folder) => folder.toSort === undefined)) return "—";
+  return `${folders.reduce((sum, folder) => sum + (folder.toSort ?? 0), 0).toLocaleString("en-US")} to sort`;
+}
+
+// --- Mac Status: where each read is, and what a row says when one ends without an answer ------------------------
+
+/** One of Mac Status's reads, as Raycast's usePromise reports it. */
+export type StatusRead<T> = { data?: T; error?: Error; isLoading: boolean };
+export type ReadPhase = "answered" | "asking" | "failed";
+
+/**
+ * Where a read is: answered (a kept answer counts, as it is drawn at once), still asking (a retry too), or ended with
+ * no answer at all. A read that failed used to leave its rows on "…" for good (VM walk 12-03 V-F1).
+ */
+export function readPhase<T>(read: StatusRead<T>): ReadPhase {
+  if (read.data !== undefined) return "answered";
+  if (read.isLoading || !read.error) return "asking";
+  return "failed";
+}
+
+/** A figure or Auto Care tag with no answer: "…" while Mint is asked, "—" once the read ended without one. */
+export function waitingText(phase: ReadPhase): string {
+  return phase === "failed" ? "—" : "…";
+}
+
+/** Mac Status's words when a read ends without an answer (drafts for Yukun, but `busy`, approved 2026-11-13). */
+export const STATUS_WORDS = {
+  /** mint-cli's own words when it could not finish checking Mint (`couldNotCheckMessage`) and MintBusy's. */
+  busy: "Your Mac is busy right now. Try again in a moment.",
+  /** Organize a Folder's and Free Memory's titles for the same failure. */
+  folders: "Mint could not list its folders",
+  memory: "Mint could not read memory",
+  /** The detail's last line, beside its key, in place of ⌘⇧A, which needs Mint's answer. */
+  tryAgain: "Try again",
+};
+
+/** The heading when Mint did not finish what was asked, with Mint's own words under it (Get Back Space, Free Disk). */
+export const COULD_NOT_FINISH = "Mint could not finish";
+
+/**
+ * What stands in for a section's rows when its read ended without an answer: a title and the sentence under it. A read
+ * that ran out of time says the Mac is busy; one Mint refused says Mint's own words. Undefined while it is asked or
+ * once it answered.
+ */
+export function statusPlaceholder<T>(
+  what: "folders" | "memory",
+  read: StatusRead<T>,
+  timedOut: boolean,
+): { title: string; text: string } | undefined {
+  if (readPhase(read) !== "failed") return undefined;
+  const said = read.error?.message?.trim();
+  return { title: STATUS_WORDS[what], text: timedOut || !said ? STATUS_WORDS.busy : said };
+}
+
+/** Mac Status's Files rows: the folders Mint manages and organizes, from the autocare.list answer. */
+export function statusFolders(care: AutoCareJSON | undefined): NonNullable<AutoCareJSON["folders"]> | undefined {
+  return care?.folders?.filter((folder) => folder.enabled !== false);
+}
+
 export function folderCards(
   folders: Array<{ path: string; toSort?: number }>,
   care: AutoCareJSON | undefined,
@@ -258,6 +343,8 @@ const AGENT_ROOTS: Array<[string, string[]]> = [
   ["kiro", [".kiro"]],
   ["openCode", [".local/share/opencode"]],
   ["continueDev", [".continue"]],
+  ["kimiCode", [".kimi-code", ".kimi-work"]],
+  ["goose", [".config/goose", ".local/share/goose"]],
   ["ollama", [".ollama"]],
   ["lmStudio", [".lmstudio", ".cache/lm-studio"]],
   ["huggingFace", [".cache/huggingface"]],
@@ -276,6 +363,8 @@ const AGENT_TITLES: Record<string, string> = {
   kiro: "Kiro",
   openCode: "OpenCode",
   continueDev: "Continue",
+  kimiCode: "Kimi Code",
+  goose: "goose",
   ollama: "Ollama",
   lmStudio: "LM Studio",
   huggingFace: "Hugging Face cache",

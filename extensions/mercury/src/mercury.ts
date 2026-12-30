@@ -97,13 +97,15 @@ export class MercuryForbiddenError extends Error {}
  * Only the reason string is kept, so the token never reaches toasts or logs.
  */
 export async function mercuryGet<T>(token: string, path: string): Promise<T> {
+  // Logged as a full URL: Strict Redaction only recognizes a query string inside one.
+  const url = `${API_BASE_URL}${path}`;
   const request = async () => {
-    log.log("GET", path);
+    log.log("GET", { url });
     const started = performance.now();
-    const result = await apiFetch(`${API_BASE_URL}${path}`, {
+    const result = await apiFetch(url, {
       headers: { accept: "application/json", Authorization: `Bearer ${token.trim()}` },
     });
-    log.log("Response", { path, status: result.status, ms: Math.round(performance.now() - started) });
+    log.log("Response", { url, status: result.status, ms: Math.round(performance.now() - started) });
     return result;
   };
   let response = await request();
@@ -119,7 +121,7 @@ export async function mercuryGet<T>(token: string, path: string): Promise<T> {
     const body = (await response.json().catch(() => null)) as { errors?: { message?: string } } | null;
     const reason = body?.errors?.message ?? `${response.status} ${response.statusText}`;
     // Verbose only: callers decide whether a failure is an error (e.g. /credit 403s on personal accounts).
-    log.log("Request failed", { path, status: response.status, reason });
+    log.log("Request failed", { url, status: response.status, reason });
     if (response.status === 401) throw new MercuryAuthError(reason);
     if (response.status === 403) throw new MercuryForbiddenError(reason);
     throw new Error(reason);

@@ -70,6 +70,34 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "fan-speeds",
+      "title": "Fans",
+      "description": "Live speed of each fan as a share of its maximum RPM, with its control mode. Click to open Control Fans; an action switches all fans between auto and the manual profile.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "toggleProfile",
+          "type": "dropdown",
+          "title": "Manual Profile",
+          "description": "Profile the widget's toggle action applies when leaving auto.",
+          "required": false,
+          "default": "full",
+          "data": [
+            {
+              "title": "Full Speed",
+              "value": "full"
+            },
+            {
+              "title": "Quiet",
+              "value": "quiet"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "smctlPath",
@@ -81,13 +109,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^1.19.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

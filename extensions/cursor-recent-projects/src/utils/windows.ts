@@ -45,7 +45,7 @@ export function getCursorExecutable(): string {
   ];
   const found = candidates.find((candidate) => existsSync(candidate));
   if (!found) {
-    throw new Error("Cursor.exe was not found. Is Cursor installed?");
+    throw new Error("Cursor.exe was not found. Is Grok Build installed?");
   }
   return found;
 }
@@ -60,8 +60,14 @@ export async function getCursorApplication(): Promise<Application | string> {
   return app ?? getCursorExecutable();
 }
 
+// Windows opens a folder in File Explorer even when an application is given, so pass it to Cursor's CLI.
 export async function openInCursor(target: string): Promise<void> {
-  await open(target, await getCursorApplication());
+  try {
+    await runCursorCLI([target]);
+  } catch {
+    // Cursor.exe or its CLI isn't where expected, such as a custom install location.
+    await open(target, await getCursorApplication());
+  }
 }
 
 export async function openCursorNewWindow(): Promise<void> {
@@ -128,7 +134,7 @@ export async function getCursorWindows(): Promise<CursorWindowHandle[]> {
 export async function focusWindow(handle: number): Promise<void> {
   const focused = await runHelper<boolean>("focus-window", ["-Handle", String(handle)]);
   if (!focused) {
-    throw new Error("Could not focus the Cursor window. Refresh and try again.");
+    throw new Error("Could not focus the Grok Build window. Refresh and try again.");
   }
 }
 

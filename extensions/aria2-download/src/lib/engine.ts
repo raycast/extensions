@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { confirmAlert, environment, open } from "@raycast/api";
@@ -35,6 +35,9 @@ export class EngineError extends Error {
 }
 
 export function engineScriptPath(name: string): string {
+  if (!name || path.basename(name) !== name) {
+    throw new EngineError(`Invalid engine script name: ${name}`, 3);
+  }
   const scriptPath = path.join(environment.assetsPath, "engine", name);
   return scriptPath;
 }
@@ -45,7 +48,7 @@ async function assertEngineScript(name: string): Promise<string> {
     await fs.access(scriptPath);
   } catch {
     throw new EngineError(
-      `Engine asset missing: ${path.basename(scriptPath)}. Run npm run sync-engine from extension/.`,
+      `Engine asset missing: ${path.basename(scriptPath)}. Run node scripts/sync-engine.js from the repository root.`,
       3,
     );
   }
@@ -58,10 +61,11 @@ export async function runEngine(
   timeoutMs = 120_000,
 ): Promise<EngineRunResult> {
   const scriptPath = await assertEngineScript(name);
-  const home = os.homedir();
+  const home = process.env.USERPROFILE || "C:\\Users\\Public";
   const localAppData =
     process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
-  const tempDir = process.env.TEMP || process.env.TMP || os.tmpdir();
+  const tempDir =
+    process.env.TEMP || process.env.TMP || path.join(localAppData, "Temp");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     LOCALAPPDATA: localAppData,
@@ -91,14 +95,22 @@ export async function runEngine(
         maxBuffer: 8 * 1024 * 1024,
       },
       (error, stdout, stderr) => {
-        const code =
-          typeof error === "object" && error && "code" in error
-            ? Number(error.code ?? 1)
-            : 0;
-        if (error && code === 0) {
-          reject(error);
-          return;
+        if (error) {
+          if (error.killed) {
+            reject(
+              new EngineError(
+                `${name} timed out after ${Math.round(timeoutMs / 1000)}s`,
+                1,
+              ),
+            );
+            return;
+          }
+          if (typeof error.code === "string" || !Number.isInteger(error.code)) {
+            reject(error);
+            return;
+          }
         }
+        const code = error && typeof error.code === "number" ? error.code : 0;
         resolve({
           code,
           stdout: String(stdout ?? ""),
@@ -182,9 +194,10 @@ export async function restartDaemon(): Promise<void> {
 export async function saveSettings(
   settings: Aria2Settings,
 ): Promise<{ restartRequired: boolean }> {
+  await fs.mkdir(environment.supportPath, { recursive: true });
   const tempPath = path.join(
-    os.tmpdir(),
-    `aria2-raycast-settings-${Date.now()}-${Math.random().toString(16).slice(2)}.json`,
+    environment.supportPath,
+    `settings-${randomBytes(12).toString("hex")}.json`,
   );
   await fs.writeFile(tempPath, JSON.stringify(settings, null, 2), "utf8");
 
@@ -206,11 +219,4 @@ export async function saveSettings(
   } finally {
     await fs.rm(tempPath, { force: true }).catch(() => undefined);
   }
-}
-
-export async function simulateRun(
-  name: string,
-  args: string[] = [],
-): Promise<EngineRunResult> {
-  return runEngine(name, [...args, "-DryRun"], 60_000);
 }

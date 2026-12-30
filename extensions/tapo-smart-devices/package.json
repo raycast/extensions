@@ -32,6 +32,34 @@
       "mode": "menu-bar"
     }
   ],
+  "widgets": [
+    {
+      "name": "devices",
+      "title": "Tapo Devices",
+      "description": "Your smart devices on the local network. Click a device to turn it on or off.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "How devices are laid out on the card",
+          "type": "dropdown",
+          "required": false,
+          "default": "tiles",
+          "data": [
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            },
+            {
+              "title": "Rows",
+              "value": "rows"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "email",
@@ -49,18 +77,18 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.6.0",
+    "@raycast/api": "^2.16.0",
     "@raycast/eslint-config": "^2.2.0",
-    "@raycast/utils": "^2.3.2",
+    "@raycast/utils": "^2.3.3",
     "local-devices": "4.0.0",
     "tp-link-tapo-connect": "^2.0.15"
   },
   "devDependencies": {
-    "@types/node": "^22.20.4",
-    "@types/react": "^19.2.17",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.9.9",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3"
   },
   "scripts": {

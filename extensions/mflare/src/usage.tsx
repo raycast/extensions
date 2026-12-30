@@ -11,34 +11,15 @@ import {
   useAccountSelection,
 } from "./components";
 import { AccountUsage, getUsage, openMFlare, Service, UsageItem } from "./mflare";
-
-const SERVICE_NAMES: Record<Service, string> = {
-  workers: "Workers",
-  durable_objects: "Durable Objects",
-  kv: "KV",
-  r2: "R2",
-  d1: "D1",
-};
-
-const METRIC_TITLES: Record<string, string> = {
-  requests: "Requests",
-  buildMinutes: "Build Minutes",
-  observabilityEvents: "Observability Events",
-  classA: "Class A Operations",
-  classB: "Class B Operations",
-  storage: "Storage",
-  rowsRead: "Rows Read",
-  rowsWritten: "Rows Written",
-  reads: "Reads",
-  writes: "Writes",
-  deletes: "Deletes",
-  lists: "Lists",
-  duration: "Duration",
-};
-
-const ERROR_REASONS: Record<string, string> = {
-  rate_limited: "rate limited",
-};
+import {
+  amountText,
+  ERROR_REASONS,
+  formatPercent,
+  METRIC_TITLES,
+  periodText,
+  SERVICE_NAMES,
+  titleCase,
+} from "./format";
 
 export default function Command() {
   const { accounts, accountId, isReady, hasNoAccounts, needsReauthorization, dropdown } = useAccountSelection();
@@ -122,7 +103,7 @@ function UsageRow({ item, usage, onRefresh }: { item: UsageItem; usage: AccountU
   const accessories: List.Item.Accessory[] = [{ text: amountText(item) }];
   if (item.percent !== null) {
     accessories.push({
-      tag: { value: `${formatPercent(item.percent)}%`, color: color ?? Color.SecondaryText },
+      tag: { value: formatPercent(item.percent), color: color ?? Color.SecondaryText },
       tooltip: overageText(item),
     });
   }
@@ -200,59 +181,9 @@ function levelColor(item: UsageItem): Color | undefined {
   return undefined;
 }
 
-function periodText(item: UsageItem): string {
-  if (!item.resets) return "Current size";
-  return item.period.kind === "daily" ? "Daily" : "Monthly";
-}
-
-function amountText(item: UsageItem): string {
-  const used = formatValue(item.used, item.unit);
-  return item.quota === null ? used : `${used} / ${formatValue(item.quota, item.unit)}`;
-}
-
 function overageText(item: UsageItem): string | undefined {
   if (item.estimated_overage_cost === null) return undefined;
   return `Estimated overage: ${item.estimated_overage_cost.toLocaleString("en-US", { style: "currency", currency: "USD" })}`;
-}
-
-function formatValue(value: number, unit: UsageItem["unit"]): string {
-  switch (unit) {
-    case "bytes":
-      return formatBytes(value);
-    case "minutes":
-      return `${formatNumber(value, 1)} min`;
-    case "milliseconds":
-      return `${formatNumber(value, 0)} ms`;
-    case "gigabyte_seconds":
-      return `${formatNumber(value, 1)} GB-s`;
-    default:
-      return formatNumber(value, 0);
-  }
-}
-
-// Cloudflare counts storage in decimal units: the 10 GB R2 Quota is 10,000,000,000 bytes.
-function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1000 && index < units.length - 1) {
-    value /= 1000;
-    index += 1;
-  }
-  return `${formatNumber(value, index === 0 ? 0 : 1)} ${units[index]}`;
-}
-
-function formatNumber(value: number, fractionDigits: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: fractionDigits });
-}
-
-function formatPercent(percent: number): string {
-  return percent < 10 && percent > 0 ? percent.toFixed(1) : Math.round(percent).toString();
-}
-
-function titleCase(metric: string): string {
-  const words = metric.replace(/([a-z])([A-Z])/g, "$1 $2");
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function fetchedText(fetchedAt: string | null): string {

@@ -1,19 +1,11 @@
 import { Toast, getPreferenceValues, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toTransaction } from "../api/mappers";
 import { ApiError, getStatement, getTokenError, requireToken } from "../api/monobank";
 import { BUDGET_SYNC_MAX_AGE } from "../data/constants";
-import {
-  RequestMode,
-  StoredStatement,
-  getPeriodGaps,
-  getPeriodItems,
-  planRequest,
-  readStoredStatement,
-  saveResponse,
-} from "../services/statement";
-import { Account, AccountOrJar, Period, Transaction } from "../types";
+import { RequestMode, StoredStatement, planRequest, readStoredStatement, saveResponse } from "../services/statement";
+import { AccountStatementGroup, toStatementGroup } from "../services/statementGroups";
+import { Account, AccountOrJar, Period } from "../types";
 import { getStatementItemTitle } from "../utils/accounts";
 import { getPayoutJarTitles } from "../utils/savings";
 import { resolvePeriod } from "../utils/statement";
@@ -38,18 +30,7 @@ export function subscribeToStatements(listener: (accountId: string) => void) {
   };
 }
 
-/** The transactions of one account (or jar) in the period. */
-export interface AccountStatementGroup<T extends AccountOrJar = Account> {
-  account: T;
-  /** Transactions in the period, newest first. */
-  transactions: Transaction[];
-  /** Unix milliseconds of the account's last sync, or 0 when it was never synced. */
-  syncedAt: number;
-  /** Whether the period has transactions of this account that aren't loaded. */
-  incomplete: boolean;
-  /** Unix seconds: where the transactions run without gaps to the end of the period (its start when complete). */
-  loadedSince: number;
-}
+export type { AccountStatementGroup };
 
 /**
  * The statements of `accounts` (cards, FOP accounts or jars) for `period`, e.g. for budgets or subscriptions. Nothing
@@ -221,26 +202,9 @@ export function useAccountStatements<T extends AccountOrJar = Account>(
     return accounts.flatMap((account) => {
       const statement = statements[account.id];
       if (!statement) return [];
-      // A period that ends in the future (e.g. at the end of today) is checked until the last sync, like one that
-      // runs until now: transactions since then are new, not missing.
-      const isOngoing = resolvedPeriod.to === undefined || resolvedPeriod.to * 1000 >= now;
-      const gaps = getPeriodGaps(
-        statement,
-        { from: resolvedPeriod.from, to: isOngoing ? undefined : resolvedPeriod.to },
-        now,
-      );
-      return [
-        {
-          account,
-          // Without a token monobank accepts, stored data can't be confirmed to belong to the user.
-          transactions: tokenError
-            ? []
-            : getPeriodItems(statement, resolvedPeriod).map((item) => toTransaction(item, account.currency, jarTitles)),
-          syncedAt: statement.syncedAt,
-          incomplete: gaps.length > 0,
-          loadedSince: gaps[0] ? gaps[0].to + 1 : resolvedPeriod.from,
-        },
-      ];
+      const group = toStatementGroup(account, statement, resolvedPeriod, jarTitles, now);
+      // Without a token monobank accepts, stored data can't be confirmed to belong to the user.
+      return [tokenError ? { ...group, transactions: [] } : group];
     });
   }, [accounts, resolvedPeriod, statements, tokenError, jarTitles]);
 

@@ -1,55 +1,34 @@
-// useCategories.ts
-// Hook to fetch news categories from the latest batch (used for the daily news command)
+// Hook to fetch the categories of a batch ("latest" by default), plus the special sections it offers
 
-import { useFetch } from "@raycast/utils";
+import { getPreferenceValues } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { Category } from "../interfaces";
+import { getBatchCategories } from "../utils";
+import { useFavoriteCategories } from "./useFavoriteCategories";
 
-export function useCategories() {
-  const {
-    isLoading,
-    data: categoriesData,
-    error,
-  } = useFetch<Category[]>("https://kite.kagi.com/api/batches/latest/categories?lang=default", {
-    parseResponse: async (response): Promise<Category[]> => {
-      if (!response.ok) {
-        throw new Error("Failed to load categories");
-      }
-      const json = (await response.json()) as {
-        categories: { categoryName: string; id: string; categoryId: string }[];
-        hasOnThisDay?: boolean;
-        hasChaosIndex?: boolean;
-      };
-
-      const categories: Category[] = json.categories.map((cat) => ({
-        name: cat.categoryName,
-        id: cat.id,
-        categoryId: cat.categoryId,
-      }));
-
-      if (json.hasOnThisDay) {
-        categories.push({
-          name: "Today in History",
-          id: "onthisday",
-          categoryId: "onthisday",
-        });
-      }
-
-      categories.push({
-        name: "Chaos Index",
-        id: "chaos",
-        categoryId: "chaos",
-      });
-
-      return categories;
-    },
+// Favorites first, then the rest, each group in alphabetical order
+export function useCategories(batchId = "latest") {
+  const { language } = getPreferenceValues<Preferences>();
+  const { favorites } = useFavoriteCategories();
+  const { data, isLoading, error } = useCachedPromise(getBatchCategories, [batchId, language], {
+    execute: batchId !== "",
   });
 
-  const categories = useMemo(() => categoriesData || [], [categoriesData]);
+  const categories = useMemo(() => {
+    if (!data) return [];
+    const special = (id: string, name: string): Category => ({ id, categoryId: id, name });
+    return [
+      ...data.categories,
+      ...(data.hasOnThisDay ? [special("onthisday", "Today in History")] : []),
+      ...(data.hasComingUp ? [special("comingup", "Coming Up")] : []),
+      special("chaos", "Chaos Index"),
+    ].sort(
+      (a, b) =>
+        Number(favorites.includes(b.categoryId)) - Number(favorites.includes(a.categoryId)) ||
+        a.name.localeCompare(b.name),
+    );
+  }, [data, favorites]);
 
-  return {
-    categories,
-    isLoading,
-    error,
-  };
+  return { batchId: data?.batchId ?? "", categories, isLoading, error };
 }

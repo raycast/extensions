@@ -5,4 +5,5 @@ export interface ICountResult {
   reading_time: number;
   speaking_time: number;
   characters: number;
+  letters: number;
 }

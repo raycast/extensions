@@ -1,0 +1,432 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "remctl",
+  "title": "RemCTL",
+  "description": "Create, complete, and organize Apple Reminders with sections, tags, subtasks, smart lists, and AI. Requires the free RemCTL app.",
+  "icon": "icon.png",
+  "author": "viticci",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "reminders",
+    "tasks",
+    "todo",
+    "remctl"
+  ],
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "RemCTL",
+      "description": "Reminders due today and overdue.",
+      "mode": "view",
+      "keywords": [
+        "reminders",
+        "due",
+        "overdue"
+      ]
+    },
+    {
+      "name": "upcoming",
+      "title": "Upcoming",
+      "subtitle": "RemCTL",
+      "description": "Scheduled reminders, grouped by day.",
+      "mode": "view",
+      "keywords": [
+        "reminders",
+        "scheduled",
+        "week"
+      ]
+    },
+    {
+      "name": "flagged",
+      "title": "Flagged",
+      "subtitle": "RemCTL",
+      "description": "Flagged and urgent reminders.",
+      "mode": "view",
+      "keywords": [
+        "reminders",
+        "urgent"
+      ]
+    },
+    {
+      "name": "search-reminders",
+      "title": "Search Reminders",
+      "subtitle": "RemCTL",
+      "description": "Search every reminder by title, notes, list, section, tags, and links.",
+      "mode": "view",
+      "keywords": [
+        "reminders",
+        "find",
+        "all"
+      ]
+    },
+    {
+      "name": "my-lists",
+      "title": "My Lists",
+      "subtitle": "RemCTL",
+      "description": "Lists, groups, and smart lists with their counts and real Reminders badges.",
+      "mode": "view",
+      "keywords": [
+        "reminders",
+        "lists",
+        "smart lists",
+        "groups"
+      ]
+    },
+    {
+      "name": "show-list",
+      "title": "Show List",
+      "subtitle": "RemCTL",
+      "description": "Open one list by name. Used by quicklinks.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "list",
+          "type": "text",
+          "placeholder": "List",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "add-reminder",
+      "title": "Add Reminder",
+      "subtitle": "RemCTL",
+      "description": "Create a reminder with every field Reminders supports.",
+      "mode": "view",
+      "keywords": [
+        "new",
+        "create",
+        "reminder",
+        "task"
+      ]
+    },
+    {
+      "name": "quick-add",
+      "title": "Quick Add Reminder",
+      "subtitle": "RemCTL",
+      "description": "Add a reminder from root search. Supports #tags, !priority, and @list in the title.",
+      "mode": "no-view",
+      "keywords": [
+        "new",
+        "create",
+        "reminder"
+      ],
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Title #tag !high @List",
+          "required": true
+        },
+        {
+          "name": "due",
+          "type": "text",
+          "placeholder": "When (tomorrow 9:00)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Reminders Menu Bar",
+      "subtitle": "RemCTL",
+      "description": "Today's reminders in the menu bar. Click to complete, ⌥-click to open in Reminders.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "menuBarStyle",
+          "title": "Menu Bar Title",
+          "description": "What the menu bar item shows next to its icon.",
+          "type": "dropdown",
+          "required": false,
+          "default": "count",
+          "data": [
+            {
+              "title": "Count due today",
+              "value": "count"
+            },
+            {
+              "title": "Next reminder",
+              "value": "next"
+            },
+            {
+              "title": "Icon only",
+              "value": "icon"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recently-deleted",
+      "title": "Recently Deleted Reminders",
+      "subtitle": "RemCTL",
+      "description": "Recover reminders deleted in the last 30 days.",
+      "mode": "view",
+      "keywords": [
+        "restore",
+        "undo",
+        "trash"
+      ]
+    },
+    {
+      "name": "templates",
+      "title": "Reminder Templates",
+      "subtitle": "RemCTL",
+      "description": "Apply, inspect, and delete saved Reminders templates.",
+      "mode": "view",
+      "keywords": [
+        "template",
+        "checklist"
+      ]
+    },
+    {
+      "name": "remind-me-about-tab",
+      "title": "Remind Me About This Tab",
+      "subtitle": "RemCTL",
+      "description": "Save the frontmost browser tab as a reminder with a rich link.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "due",
+          "type": "text",
+          "placeholder": "When (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "add-selection",
+      "title": "Add Selected Text as Reminder",
+      "subtitle": "RemCTL",
+      "description": "Create a reminder from the text selected in the frontmost app.",
+      "mode": "no-view"
+    },
+    {
+      "name": "import-reminders",
+      "title": "Import Reminders",
+      "subtitle": "RemCTL",
+      "description": "Validate and import reminders from a RemCTL JSON export.",
+      "mode": "view"
+    },
+    {
+      "name": "remctl-status",
+      "title": "RemCTL Status",
+      "subtitle": "RemCTL",
+      "description": "Health report, permissions, and statistics.",
+      "mode": "view",
+      "keywords": [
+        "doctor",
+        "stats",
+        "permissions"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-reminders",
+      "title": "Get Reminders",
+      "description": "Read reminders due today, overdue, upcoming, flagged, urgent, completed, or every active reminder."
+    },
+    {
+      "name": "find-reminders",
+      "title": "Find Reminders",
+      "description": "Search reminders by text in titles, notes, saved links, and tags."
+    },
+    {
+      "name": "get-lists",
+      "title": "Get Lists",
+      "description": "Read every list, list group, and smart list with ids and counts."
+    },
+    {
+      "name": "get-list-reminders",
+      "title": "Get List Reminders",
+      "description": "Read the reminders in one list or smart list in Reminders' order, with sections."
+    },
+    {
+      "name": "get-list-details",
+      "title": "Get List Details",
+      "description": "Read one list's section ids and the people it is shared with."
+    },
+    {
+      "name": "get-reminder",
+      "title": "Get Reminder",
+      "description": "Read everything about one reminder, including subtasks, alarms, tags, and links."
+    },
+    {
+      "name": "get-tags",
+      "title": "Get Tags",
+      "description": "Read every tag used in Reminders."
+    },
+    {
+      "name": "get-templates",
+      "title": "Get Templates",
+      "description": "Read saved Reminders templates, or one template's contents."
+    },
+    {
+      "name": "get-recently-deleted",
+      "title": "Get Recently Deleted",
+      "description": "Read reminders that can still be recovered."
+    },
+    {
+      "name": "lookup-location",
+      "title": "Check Address",
+      "description": "Check an address with Apple's geocoder before using it for a location alarm."
+    },
+    {
+      "name": "get-stats",
+      "title": "Get Statistics",
+      "description": "Read counts of active, completed, overdue, flagged, and urgent reminders."
+    },
+    {
+      "name": "create-reminder",
+      "title": "Create Reminder",
+      "description": "Create one reminder with any field: due date, repeat, alarms, priority, flag, urgent, tags, link, section, subtasks, assignment, location."
+    },
+    {
+      "name": "add-multiple-reminders",
+      "title": "Add Multiple Reminders",
+      "description": "Create several simple reminders in one step."
+    },
+    {
+      "name": "update-reminder",
+      "title": "Update Reminder",
+      "description": "Change any field of one reminder, or move it to another list or section."
+    },
+    {
+      "name": "set-completion",
+      "title": "Complete Reminders",
+      "description": "Mark one or more reminders done or not done."
+    },
+    {
+      "name": "delete-reminders",
+      "title": "Delete Reminders",
+      "description": "Delete reminders. They stay in Recently Deleted for up to 30 days."
+    },
+    {
+      "name": "restore-reminder",
+      "title": "Restore Reminder",
+      "description": "Recover a deleted reminder and its subtasks into a list."
+    },
+    {
+      "name": "move-reminder",
+      "title": "Reorder Reminder",
+      "description": "Reorder a reminder in its list or smart list, nest it under another reminder, or un-nest it."
+    },
+    {
+      "name": "create-list",
+      "title": "Create List",
+      "description": "Create a Reminders list with a color, symbol or emoji, Groceries mode, or group."
+    },
+    {
+      "name": "update-list",
+      "title": "Update List",
+      "description": "Rename a list, change its color, symbol, emoji, or Groceries mode, or pin it."
+    },
+    {
+      "name": "delete-list",
+      "title": "Delete List",
+      "description": "Delete a list and every reminder in it."
+    },
+    {
+      "name": "manage-section",
+      "title": "Manage Section",
+      "description": "Create, rename, or delete a section in a list or custom smart list."
+    },
+    {
+      "name": "manage-list-group",
+      "title": "Manage List Group",
+      "description": "Create, rename, rearrange, or delete a group of lists."
+    },
+    {
+      "name": "manage-smart-list",
+      "title": "Manage Smart List",
+      "description": "Create, edit, pin, or delete a custom smart list."
+    },
+    {
+      "name": "manage-template",
+      "title": "Manage Template",
+      "description": "Save a list as a template, create a list from a template, or delete a template."
+    },
+    {
+      "name": "mention-reminders",
+      "title": "Reminders",
+      "description": "Mention a reminder in AI Chat.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
+    {
+      "name": "mention-lists",
+      "title": "Lists",
+      "description": "Mention a Reminders list in AI Chat.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "resourceProvider": "read-resource",
+  "preferences": [
+    {
+      "name": "defaultList",
+      "title": "Default List",
+      "description": "Where new reminders go when no list is chosen. Leave empty to use Reminders' default list.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Inbox"
+    },
+    {
+      "name": "privateFeatures",
+      "title": "Reminders Features",
+      "description": "Sections, synced tags, rich links, subtasks, urgent, early reminders, and list appearance use RemCTL's private ReminderKit helper.",
+      "type": "checkbox",
+      "label": "Use private Reminders features",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "remctlPath",
+      "title": "RemCTL Path",
+      "description": "The remctl command. Leave empty for ~/bin/remctl.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/bin/remctl"
+    },
+    {
+      "name": "pythonPath",
+      "title": "Python",
+      "description": "Python 3.10 or later to run remctl. Leave empty to find one automatically.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Automatic"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.6.2",
+    "typescript": "~6.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "evals": "ray evals",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

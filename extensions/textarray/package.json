@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "textarray",
   "title": "TextArray",
-  "description": "Run 650+ local text tools on selected text or the clipboard: change case, encode and decode, clean, format, ciphers and more.",
+  "description": "Transform selected text or clipboard content locally with tools for case changes, encoding, cleaning, formatting and ciphers.",
   "icon": "icon.png",
   "author": "apptiary_com",
   "categories": [
@@ -17,10 +17,64 @@
       "subtitle": "TextArray",
       "description": "Search a text tool and run it on the selected text or clipboard, then paste or copy the result.",
       "mode": "view"
+    },
+    {
+      "name": "run-chain",
+      "title": "Run TextArray Chain",
+      "subtitle": "TextArray",
+      "description": "Build chains of tools, such as trim, sort, dedupe, and run them on the selected text or clipboard.",
+      "mode": "view"
+    },
+    {
+      "name": "transform-selection",
+      "title": "Transform Selection",
+      "subtitle": "TextArray",
+      "description": "Run one tool or chain on the selected text without opening a window. Fill the argument from a Quicklink to give any tool its own hotkey.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "tool",
+          "type": "text",
+          "placeholder": "Tool or Chain Name",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "defaultTool",
+          "type": "textfield",
+          "required": false,
+          "title": "Default Tool",
+          "description": "Tool slug, tool name or chain name used when no argument is given.",
+          "placeholder": "trim-lines"
+        }
+      ]
+    },
+    {
+      "name": "generate-uuid",
+      "title": "Generate UUID",
+      "subtitle": "TextArray",
+      "description": "Generate a UUID and paste or copy it in one step.",
+      "mode": "no-view"
+    },
+    {
+      "name": "generate-password",
+      "title": "Generate Password",
+      "subtitle": "TextArray",
+      "description": "Generate a password and paste or copy it in one step. Set the length and character sets in Run TextArray Tool, Set Options.",
+      "mode": "no-view"
+    },
+    {
+      "name": "generate-lorem",
+      "title": "Generate Lorem Ipsum",
+      "subtitle": "TextArray",
+      "description": "Generate placeholder text and paste or copy it in one step.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.0.5"
+    "@raycast/api": "^2.0.5",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -40,5 +94,26 @@
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "outputAction",
+      "type": "dropdown",
+      "required": false,
+      "title": "No-Window Commands",
+      "label": "Deliver the result by",
+      "description": "What Transform Selection and the generators do with the result.",
+      "default": "paste",
+      "data": [
+        {
+          "title": "Pasting it into the frontmost app",
+          "value": "paste"
+        },
+        {
+          "title": "Copying it to the clipboard",
+          "value": "copy"
+        }
+      ]
+    }
   ]
 }

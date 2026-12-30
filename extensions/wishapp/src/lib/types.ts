@@ -1,3 +1,6 @@
+// A wishlist's own categories, in the list's order. `icon` is an emoji.
+export type WishlistCategory = { id: string; name: string; icon: string | null };
+
 type WishlistBase = {
   id: string;
   shareUrl: string;
@@ -6,6 +9,8 @@ type WishlistBase = {
   image: string | null;
   defaultCurrency: string;
   hideReservations: boolean;
+  // Missing from a server older than wish categories: treat as none.
+  categories?: WishlistCategory[];
 };
 
 export type Wishlist = WishlistBase & {
@@ -30,6 +35,8 @@ export type WishlistItem = {
   link: string | null;
   quantity: number;
   priorityWish: boolean;
+  // Missing from a server older than wish categories: treat as none.
+  categoryId?: string | null;
   // Quantities only. The detail endpoint also returns each reserver's id and
   // name, but no client surfaces them: the web and mobile apps show reserved
   // counts and never say who reserved what, so a gift stays a surprise.
@@ -65,5 +72,6 @@ export type CreateItemInput = {
   image?: string; // External URL (pasted or scraped from a product page)
   imageKey?: string; // R2 storage filename (returned by /api/v1/upload/items)
   description?: string;
-  quantity?: number;
+  quantity: number;
+  categoryId?: string; // One of the wishlist's categories; left out for none
 };

@@ -1,11 +1,24 @@
-import { Action, ActionPanel, Color, Icon, Image, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, LaunchProps, List, showToast, Toast } from "@raycast/api";
+import { useEffect, useRef } from "react";
 import { showFailureToast } from "@raycast/utils";
 import { TupleErrorEmptyView } from "./lib/empty-state";
 import { useTupleJson } from "./lib/hooks";
-import { joinCall, setFavorite, startCall } from "./lib/tuple";
-import { Contact, ContactCallAction, contactCallAction, Machine, machineCallAction } from "./lib/types";
+import {
+  byName,
+  byPresenceThenName,
+  joinCallWithFeedback,
+  presenceTag,
+  startCallWithFeedback,
+} from "./lib/call-actions";
+import { setFavorite } from "./lib/tuple";
+import { Contact, contactCallAction, Machine, machineCallAction } from "./lib/types";
 
-export default function SearchContacts() {
+/** `{ "callEmail": "..." }` calls that contact once contacts load, as the Pair Now widget does. */
+interface LaunchContext {
+  callEmail?: string;
+}
+
+export default function SearchContacts(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const contactsQuery = useTupleJson<Contact[]>(["contacts", "list"], {
     failureTitle: "Could Not Load Contacts",
   });
@@ -19,6 +32,29 @@ export default function SearchContacts() {
     contactsQuery.revalidate();
     machinesQuery.revalidate();
   };
+
+  const pendingCall = useRef(props.launchContext?.callEmail);
+  useEffect(() => {
+    // Cached contacts arrive first, so wait for the fresh list before deciding.
+    if (contactsQuery.isLoading || !pendingCall.current) return;
+    if (contactsQuery.error) {
+      pendingCall.current = undefined;
+      showFailureToast(contactsQuery.error, { title: "Could Not Start Call" });
+      return;
+    }
+    if (!contactsQuery.data) return;
+    const contact = contactsQuery.data.find((candidate) => candidate.email === pendingCall.current);
+    pendingCall.current = undefined;
+    if (contact && contactCallAction(contact) === "start") {
+      startCallWithFeedback(contact.email, contact.short_name).then(revalidate);
+    } else {
+      showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Start Call",
+        message: contact ? `${contact.short_name} isn’t available to call right now.` : "That contact wasn’t found.",
+      });
+    }
+  }, [contactsQuery.data, contactsQuery.isLoading, contactsQuery.error]);
 
   const contacts = contactsQuery.data ?? [];
   const machines = [...(machinesQuery.data ?? [])].sort((a, b) => machineName(a).localeCompare(machineName(b)));
@@ -121,7 +157,11 @@ function ContactItem({ contact, onChange }: { contact: Contact; onChange: () => 
       actions={
         <ActionPanel>
           {callAction === "join" && (
-            <Action title="Join Call" icon={Icon.Phone} onAction={() => joinCallWithFeedback(contact)} />
+            <Action
+              title="Join Call"
+              icon={Icon.Phone}
+              onAction={() => joinCallWithFeedback(contact.email, contact.short_name)}
+            />
           )}
           {callAction === "start" && (
             <Action
@@ -143,19 +183,6 @@ function ContactItem({ contact, onChange }: { contact: Contact; onChange: () => 
   );
 }
 
-async function startCallWithFeedback(target: string, label: string) {
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Calling ${label}…` });
-  try {
-    await startCall(target);
-    toast.style = Toast.Style.Success;
-    toast.title = `Calling ${label}`;
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Start Call";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
-}
-
 function machineName(machine: Machine): string {
   return machine.device_name?.trim() || `${platformName(machine.platform)} machine`;
 }
@@ -163,22 +190,6 @@ function machineName(machine: Machine): string {
 function platformName(platform: string): string {
   const trimmed = platform.trim();
   return trimmed ? trimmed[0].toUpperCase() + trimmed.slice(1) : "Connected";
-}
-
-async function joinCallWithFeedback(contact: Contact) {
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Joining ${contact.short_name}'s call…` });
-  try {
-    if (!(await joinCall(contact.email))) {
-      await toast.hide();
-      return;
-    }
-    toast.style = Toast.Style.Success;
-    toast.title = `Joined ${contact.short_name}'s call`;
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Join Call";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
 }
 
 async function toggleFavorite(contact: Contact, onChange: () => void) {
@@ -193,36 +204,4 @@ async function toggleFavorite(contact: Contact, onChange: () => void) {
   } catch (error) {
     await showFailureToast(error, { title: "Could Not Update Favorite" });
   }
-}
-
-/** A contact is "present" when online or busy; the CLI reports `busy` for people in a call or room. */
-function isPresent(contact: Contact): boolean {
-  return contact.status === "online" || contact.status === "busy";
-}
-
-function presenceTag(contact: Contact, callAction: ContactCallAction): { value: string; color: Color } {
-  switch (contact.status) {
-    case "online":
-      return contact.idle ? { value: "Idle", color: Color.SecondaryText } : { value: "Online", color: Color.Green };
-    case "busy":
-      return callAction === "join"
-        ? { value: "In a Call", color: Color.Orange }
-        : { value: "Call Full", color: Color.SecondaryText };
-    default:
-      return { value: "Offline", color: Color.SecondaryText };
-  }
-}
-
-function byName(a: Contact, b: Contact): number {
-  return a.full_name.localeCompare(b.full_name);
-}
-
-/** Present contacts first, then alphabetical — used to order within the Favorites section. */
-function byPresenceThenName(a: Contact, b: Contact): number {
-  const aPresent = isPresent(a);
-  const bPresent = isPresent(b);
-  if (aPresent !== bPresent) {
-    return aPresent ? -1 : 1;
-  }
-  return byName(a, b);
 }

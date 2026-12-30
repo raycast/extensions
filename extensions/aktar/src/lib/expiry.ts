@@ -6,9 +6,14 @@ import type { Upload } from "../api/types";
 export const DELETE_AFTER_OPTIONS = [
   { days: 0, title: "Never" },
   { days: 1, title: "1 Day" },
+  { days: 3, title: "3 Days" },
   { days: 7, title: "7 Days" },
   { days: 14, title: "14 Days" },
   { days: 30, title: "30 Days" },
+  { days: 60, title: "60 Days" },
+  { days: 90, title: "90 Days" },
+  { days: 180, title: "180 Days" },
+  { days: 365, title: "365 Days" },
 ] as const;
 
 /** A dropdown value ("7") as days, falling back to 0 (never) for anything unexpected. */

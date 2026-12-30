@@ -1,5 +1,12 @@
 # Tuya Smart Changelog
 
+## [Windows Support] - 2026-12-03
+
+- The extension is now available on Windows. Cloud control, the local network fallback,
+  deeplinks and AI tools work on both platforms. The menu bar command remains macOS-only,
+  because Raycast does not support menu bar commands on Windows.
+- Show Details toggles with Ctrl+Shift+D on Windows (Cmd+Shift+D on macOS).
+
 ## [Redesigned List, Error Handling, Light Controls, Menu Bar, AI Tools and Shortcuts] - 2026-09-01
 
 - Pinning is now per device rather than per switch, which is what the redesigned list

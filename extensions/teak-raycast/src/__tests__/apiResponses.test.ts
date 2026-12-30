@@ -2,11 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { RaycastApiError } from "../lib/apiErrors";
 import {
   parseCardsPageResponse,
-  parseFolderCardsResult,
-  parseFoldersResponse,
   parseQuickSaveResponse,
   parseRaycastCard,
-  parseTagOperation,
   parseToolCardId,
 } from "../lib/apiParsers";
 
@@ -32,29 +29,6 @@ const sampleCard = {
 };
 
 describe("raycast api response parsing", () => {
-  test("parses a paginated cards page with item-count total", () => {
-    const result = parseCardsPageResponse({
-      items: [sampleCard],
-      pageInfo: { hasMore: false, nextCursor: null },
-    });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.total).toBe(1);
-  });
-
-  test("parses a valid quick-save response", () => {
-    const result = parseQuickSaveResponse({
-      appUrl: "https://app.teakvault.com/?card=card_123",
-      card: sampleCard,
-      status: "created",
-      cardId: "card_123",
-    });
-
-    expect(result.status).toBe("created");
-    expect(result.cardId).toBe("card_123");
-    expect(result.card?.id).toBe("card_123");
-  });
-
   test("keeps a quick-save response's re-save outcome and the card's savedAt", () => {
     const result = parseQuickSaveResponse({
       appUrl: null,
@@ -187,68 +161,6 @@ describe("newer card fields", () => {
         similarity: "later",
       }).similarity,
     ).toBeUndefined();
-  });
-});
-
-describe("folders and tag operations", () => {
-  test("keeps what the views read from a folder", () => {
-    const folder = {
-      cardCount: 2,
-      color: null,
-      createdAt: 1,
-      id: "folder_1",
-      kind: "manual" as const,
-      name: "Reading list",
-      query: null,
-      rules: null,
-      updatedAt: 1,
-    };
-    expect(parseFoldersResponse({ items: [folder] }).items).toEqual([
-      {
-        cardCount: 2,
-        color: null,
-        id: "folder_1",
-        kind: "manual",
-        name: "Reading list",
-        query: null,
-      },
-    ]);
-  });
-
-  test("reads which cards a folder took and which it refused", () => {
-    expect(
-      parseFolderCardsResult({
-        failedIds: ["a"],
-        folderLimitIds: ["a"],
-        updatedIds: ["b"],
-      }),
-    ).toEqual({ failedIds: ["a"], folderLimitIds: ["a"], updatedIds: ["b"] });
-  });
-
-  test("reads a tag operation's progress and its failure", () => {
-    expect(
-      parseTagOperation({
-        changed: 2,
-        completedAt: 3,
-        createdAt: 1,
-        error: "boom",
-        from: "a",
-        id: "op_1",
-        kind: "merge",
-        processed: 5,
-        status: "failed",
-        to: "b",
-        total: 5,
-        updatedAt: 3,
-      }),
-    ).toEqual({
-      changed: 2,
-      error: "boom",
-      id: "op_1",
-      kind: "merge",
-      status: "failed",
-      total: 5,
-    });
   });
 });
 

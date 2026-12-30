@@ -1,6 +1,7 @@
 import { extractTagsFromText, parseTags } from "./helpers";
 import type { Frequency } from "./hooks/useData";
-import { extractDueDateFromText, formatDueDate } from "./parse-due-date";
+import { formatDueDate } from "./parse-due-date";
+import { extractTitleDateAndRecurrence } from "./parse-recurrence";
 
 export type ParsedQuickAddReminder = {
   title: string;
@@ -92,24 +93,46 @@ export function resolveQuickAddReminder(
     }
   }
 
-  if (!dueDate) {
-    const extracted = extractDueDateFromText(inputText, now, dateFormatPreference);
-    if (extracted.dueDate) {
+  let recurrence =
+    reminder.recurrence && typeof reminder.recurrence === "object" && isValidFrequency(reminder.recurrence.frequency)
+      ? reminder.recurrence
+      : undefined;
+
+  let tagsFromNlpInput: string[] = [];
+  if (!dueDate || !recurrence) {
+    const inputWithoutList = stripListMentions(inputText, mentionedList);
+    const inputTagsResult = extractTagsFromText(inputWithoutList);
+    tagsFromNlpInput = inputTagsResult.tags;
+    const extracted = extractTitleDateAndRecurrence(inputTagsResult.title, now, dateFormatPreference);
+    if (!dueDate && extracted.dueDate) {
       dueDate = formatDueDate(extracted.dueDate);
       title = stripListMentions(extracted.title || title, mentionedList);
+    }
+    if (!recurrence && extracted.recurrence) {
+      recurrence = {
+        frequency: extracted.recurrence.frequency,
+        interval: extracted.recurrence.interval,
+      };
+      if (title.includes(extracted.recurrence.matchedText)) {
+        title = stripListMentions(
+          title.replace(extracted.recurrence.matchedText, " ").replace(/\s+/g, " ").trim() || title,
+          mentionedList,
+        );
+      }
     }
   }
 
   const extractedTags = extractTagsFromText(title);
   title = extractedTags.title;
   const initialTags = parseTags(reminder.tags);
-  const combinedTags = Array.from(new Set([...initialTags, ...extractedTags.tags]));
+  const combinedTags = Array.from(new Set([...initialTags, ...tagsFromNlpInput, ...extractedTags.tags]));
 
   return {
     ...reminder,
     title: title.replace(/\s+/g, " ").trim() || reminder.title.trim(),
     listId,
     dueDate,
+    recurrence,
     notes,
     priority,
     address,

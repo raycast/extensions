@@ -9,6 +9,15 @@ import { runSpotifyScript, SpotifyScriptType } from "./helpers/script";
 import { setSpotifyClient } from "./helpers/withSpotifyClient";
 
 export default async function Command() {
+  try {
+    await showHUD(await togglePlayback());
+  } catch (err) {
+    await showHUD(getErrorMessage(err));
+  }
+}
+
+/** Playback only: widgets must not show a HUD, which dismisses the launcher. */
+export async function togglePlayback(): Promise<"Paused" | "Playing"> {
   // Try AppleScript first (free, no API call)
   const isSpotifyInstalled = await checkSpotifyApp();
 
@@ -18,12 +27,10 @@ export default async function Command() {
 
       if (appData?.state === "PLAYING") {
         await runSpotifyScript(SpotifyScriptType.Pause);
-        await showHUD("Paused");
-        return;
+        return "Paused";
       } else if (appData?.state === "PAUSED" || appData?.state === "NOT_PLAYING") {
         await runSpotifyScript(SpotifyScriptType.Play);
-        await showHUD("Playing");
-        return;
+        return "Playing";
       }
       // If NOT_RUNNING or undefined, fall through to Web API
     } catch {
@@ -38,20 +45,10 @@ export default async function Command() {
   const isPlaying = playbackStateData?.is_playing;
 
   if (isPlaying) {
-    try {
-      await pause();
-      await showHUD("Paused");
-    } catch (err) {
-      const message = getErrorMessage(err);
-      await showHUD(message);
-    }
+    await pause();
+    return "Paused";
   } else {
-    try {
-      await play();
-      await showHUD("Playing");
-    } catch (err) {
-      const message = getErrorMessage(err);
-      await showHUD(message);
-    }
+    await play();
+    return "Playing";
   }
 }

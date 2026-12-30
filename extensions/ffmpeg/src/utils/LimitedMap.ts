@@ -7,8 +7,10 @@ export class LimitedMap<K, V> extends Map<K, V> {
   }
 
   set(key: K, value: V): this {
-    if (this.size >= this.limit) {
-      // Delete the first key-value pair
+    // Re-inserting moves the key to the end, so the oldest entry is the one evicted.
+    if (this.has(key)) {
+      this.delete(key);
+    } else if (this.size >= this.limit) {
       this.delete(this.keys().next().value as K);
     }
     super.set(key, value);

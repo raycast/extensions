@@ -1,0 +1,105 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ai-gateway-pulse",
+  "title": "AI Gateway Pulse",
+  "description": "Monitor OpenAI-compatible API gateways, inspect available models, and compare costs against OpenRouter model pricing.",
+  "icon": "extension-icon.png",
+  "author": "uncaughtape",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "gateway-status",
+      "title": "Gateway Status",
+      "subtitle": "AI Gateway Pulse",
+      "description": "Probe your OpenAI-compatible gateway /v1/models latency and inspect live available models",
+      "mode": "view"
+    },
+    {
+      "name": "cost-router",
+      "title": "Cost-Optimal Model Router",
+      "subtitle": "AI Gateway Pulse",
+      "description": "Compare baseline API spend against lower-cost and free high-context OpenRouter models",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "gatewayType",
+      "title": "Gateway Type",
+      "description": "Select the OpenAI-compatible gateway you operate",
+      "type": "dropdown",
+      "required": false,
+      "default": "openai-compatible",
+      "data": [
+        {
+          "title": "OpenAI-Compatible (Generic)",
+          "value": "openai-compatible"
+        },
+        {
+          "title": "LiteLLM Proxy",
+          "value": "litellm"
+        },
+        {
+          "title": "Ollama / Local OpenAI-Compatible",
+          "value": "local"
+        },
+        {
+          "title": "Custom OpenAI-Compatible",
+          "value": "custom"
+        }
+      ]
+    },
+    {
+      "name": "gatewayBaseUrl",
+      "title": "Gateway Base URL",
+      "description": "Root URL or /v1 endpoint of your authorized OpenAI-compatible gateway",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "http://127.0.0.1:8080"
+    },
+    {
+      "name": "gatewayApiKey",
+      "title": "Gateway API Key",
+      "description": "Stored securely in Raycast Preferences; sent only as Bearer header to your gateway /v1/models endpoint",
+      "type": "password",
+      "required": false,
+      "placeholder": "sk-..."
+    },
+    {
+      "name": "defaultBaselineModel",
+      "title": "Default Baseline Model",
+      "description": "OpenRouter model ID used as your baseline spend benchmark",
+      "type": "textfield",
+      "required": false,
+      "default": "anthropic/claude-sonnet-4.5",
+      "placeholder": "anthropic/claude-sonnet-4.5"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.9.0",
+    "@raycast/utils": "^2.2.7",
+    "react": "19.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.0",
+    "prettier": "^3.8.5",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint"
+  }
+}

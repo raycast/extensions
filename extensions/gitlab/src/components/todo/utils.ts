@@ -6,6 +6,7 @@ import { getErrorMessage } from "../../utils";
 export function useTodos(
   search?: string,
   project?: Project | undefined,
+  execute = true,
 ): {
   todos: Todo[];
   error?: string;
@@ -19,7 +20,7 @@ export function useTodos(
       return todos.filter((todo: Todo) => !todo.author || !excludeAuthorUsernames.includes(todo.author.username));
     },
     [],
-    { initialData: [] },
+    { execute, initialData: [] },
   );
   const todos = project ? data.filter((todo) => todo.project_with_namespace === project.name_with_namespace) : data;
   return { todos, isLoading, error: error ? getErrorMessage(error) : undefined, performRefetch: revalidate };

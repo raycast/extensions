@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { CUSTOM_DIR, readSystemPrompt } from "../lib/loaders";
 import type { OutputMode } from "../lib/output";
-import { DEFAULT_FABRIC_PATH, isRunnableFile, pastedPath, resolveFabricPath } from "../lib/paths";
+import { fabricPathFromPref, isRunnableFile, pastedPath, saveFolderFromPref } from "../lib/paths";
 import { itemId, type ItemType } from "../lib/actions";
 import { type ModelPair, ModelStore } from "../lib/models";
 import { type KV, type Usage, UsageStore } from "../lib/store";
@@ -68,9 +68,9 @@ function readPrefs() {
   const { saveFolder, customPatternsFolder, ...p } = getPreferenceValues<Preferences>();
   return {
     ...p,
-    fabricPath: resolveFabricPath(pastedPath(p.fabricPath, homedir()) || DEFAULT_FABRIC_PATH, isRunnableFile),
+    fabricPath: fabricPathFromPref(p.fabricPath, homedir(), isRunnableFile),
     defaultOutput: (p.defaultOutput || "clipboard") as OutputMode,
-    outputFolder: pastedPath(saveFolder, homedir()),
+    outputFolder: saveFolderFromPref(saveFolder, homedir()),
     myPatternsFolder: pastedPath(customPatternsFolder, homedir()) || CUSTOM_DIR,
   };
 }
@@ -85,4 +85,4 @@ const live = new Proxy({} as Prefs, { get: (_t, k) => readPrefs()[k as keyof Pre
 export const prefs = (): Prefs => live;
 
 /** A folder picker's starting value: the folder, if it exists (a picker can't show one that doesn't). */
-export const pickerSeed = (folder?: string): string[] => (folder && existsSync(folder) ? [folder] : []);
+export const pickerSeed = (folder: string): string[] => (existsSync(folder) ? [folder] : []);

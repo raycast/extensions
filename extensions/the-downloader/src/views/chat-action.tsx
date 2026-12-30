@@ -17,15 +17,17 @@ export function ChatAboutLinkAction({ url }: { url: string }) {
       title="Chat About Link"
       icon={Icon.SpeechBubbleActive}
       shortcut={CHAT_SHORTCUT}
-      onAction={() =>
-        launchCommand({ name: "chat-link", type: LaunchType.UserInitiated, context: { url } }).catch((error) =>
-          showToast({
-            style: Toast.Style.Failure,
-            title: "Couldn't open Chat About Link",
-            message: error instanceof Error ? error.message : String(error),
-          }),
-        )
-      }
+      onAction={() => openLinkChat(url)}
     />
+  );
+}
+
+export async function openLinkChat(url: string) {
+  await launchCommand({ name: "chat-link", type: LaunchType.UserInitiated, context: { url } }).catch((error) =>
+    showToast({
+      style: Toast.Style.Failure,
+      title: "Couldn't open Chat About Link",
+      message: error instanceof Error ? error.message : String(error),
+    }),
   );
 }

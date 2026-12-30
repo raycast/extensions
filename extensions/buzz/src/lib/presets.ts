@@ -1,10 +1,29 @@
 import { LocalStorage } from "@raycast/api";
 import { randomUUID } from "node:crypto";
+import { isStatusDuration, type StatusDuration } from "./status-duration";
 
 export interface StatusPreset {
   id: string;
   emoji: string;
   text: string;
+  /** How long a status set from it lasts. Absent when it does not clear. */
+  duration?: StatusDuration;
+}
+
+type PresetInput = Omit<StatusPreset, "id">;
+
+/**
+ * The fields of a preset as they are stored. "never" is stored as no duration,
+ * which is also what presets saved before durations existed have. So is a
+ * duration this version does not know, so that the preset itself is kept.
+ */
+function presetFields({ emoji, text, duration }: PresetInput): PresetInput {
+  const lasting = !isStatusDuration(duration) || duration === "never";
+  return { emoji, text, ...(lasting ? {} : { duration }) };
+}
+
+function trimmed(input: PresetInput): PresetInput {
+  return presetFields({ ...input, emoji: input.emoji.trim(), text: input.text.trim() });
 }
 
 export const PRESETS_KEY = "buzz.status.presets";
@@ -38,7 +57,7 @@ async function read(): Promise<StatusPreset[]> {
     // A corrupt or hand-edited value must never brick the command, so anything
     // unexpected degrades to an empty list instead of throwing.
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isPreset);
+    return parsed.filter(isPreset).map((preset) => ({ id: preset.id, ...presetFields(preset) }));
   } catch {
     return [];
   }
@@ -59,16 +78,16 @@ export async function listPresets(): Promise<StatusPreset[]> {
   return read();
 }
 
-export async function createPreset(input: { emoji: string; text: string }): Promise<StatusPreset> {
-  const preset: StatusPreset = { id: randomUUID(), emoji: input.emoji.trim(), text: input.text.trim() };
+export async function createPreset(input: PresetInput): Promise<StatusPreset> {
+  const preset: StatusPreset = { id: randomUUID(), ...trimmed(input) };
   const presets = await read();
   await write([...presets, preset]);
   return preset;
 }
 
-export async function updatePreset(id: string, input: { emoji: string; text: string }): Promise<void> {
+export async function updatePreset(id: string, input: PresetInput): Promise<void> {
   const presets = await read();
-  await write(presets.map((p) => (p.id === id ? { ...p, emoji: input.emoji.trim(), text: input.text.trim() } : p)));
+  await write(presets.map((p) => (p.id === id ? { id, ...trimmed(input) } : p)));
 }
 
 export async function deletePreset(id: string): Promise<void> {

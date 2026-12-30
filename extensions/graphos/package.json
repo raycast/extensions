@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "graphos",
+  "title": "Graph Tools for Apollo GraphOS",
+  "description": "Browse Apollo GraphOS schemas, review checks and launches, inspect traffic, and run GraphQL queries and mutations.",
+  "icon": "extension-icon.png",
+  "author": "DaleSeo",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-graphs",
+      "title": "Explore Graphs",
+      "description": "Find a graph variant, browse its schema, review changes and insights, manage collections, or run operations.",
+      "mode": "view",
+      "keywords": [
+        "search",
+        "apollo",
+        "graphql",
+        "studio",
+        "variant",
+        "explorer",
+        "operations",
+        "schema",
+        "checks",
+        "launches",
+        "insights",
+        "subgraphs"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "find-graph-variants",
+      "title": "Find Graph Variants",
+      "description": "Find GraphOS graphs and variants the user can access and return their exact graph refs."
+    },
+    {
+      "name": "look-up-schema",
+      "title": "Read Published Schema",
+      "description": "Read types, fields, arguments, descriptions, and deprecations from a variant's published GraphQL schema."
+    },
+    {
+      "name": "validate-graphql-operation",
+      "title": "Validate GraphQL Operation",
+      "description": "Validate a GraphQL document against the published schema without running it or checking variable values."
+    },
+    {
+      "name": "read-schema-checks",
+      "title": "Read Schema Checks",
+      "description": "List recent schema checks and read available diagnostics for a selected failed check."
+    },
+    {
+      "name": "read-launches",
+      "title": "Read Launches",
+      "description": "List recent launches and read build errors or published schema changes for a selected launch."
+    },
+    {
+      "name": "read-proposals",
+      "title": "Read Proposals",
+      "description": "List schema proposals for a source variant and read a selected proposal's revisions and active review decisions."
+    },
+    {
+      "name": "read-operation-insights",
+      "title": "Read Operation and Client Insights",
+      "description": "Read or compare operation traffic by volume, errors or p90 latency, or see which clients sent an operation."
+    },
+    {
+      "name": "read-subgraph-insights",
+      "title": "Read Subgraph Insights",
+      "description": "Read subgraph fetch volume, errors, and p90 latency or compare with the previous window."
+    },
+    {
+      "name": "read-field-usage",
+      "title": "Read Field Usage",
+      "description": "Read request and error counts for a schema coordinate and optionally identify recent clients that use it."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Personal API Key",
+      "description": "Use a Personal API key instead of signing in with GraphOS.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Leave blank to sign in with GraphOS"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
+    "graphql": "^16.15.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}

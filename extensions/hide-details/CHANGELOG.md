@@ -1,5 +1,9 @@
 # Hide Details Changelog
 
+## [Password Label Detection] - 2026-12-07
+
+- Redact password values shown beside common password labels or on the following OCR line.
+
 ## [Windows Scan Fix and Face Blur] - 2026-10-22
 
 - Fix a PowerShell parsing error that prevented Windows scans and clipboard operations from starting.

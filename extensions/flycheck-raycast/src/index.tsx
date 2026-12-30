@@ -15,7 +15,7 @@ import {
 } from "@raycast/api";
 import { useFetch, useLocalStorage } from "@raycast/utils";
 import { useState, useEffect } from "react";
-import { isValidIcaoCode } from "./utils";
+import { Visibility, formatVisibility, isValidIcaoCode } from "./utils";
 
 const FLYCHECK_MACOS_URL = "https://fractals.sg/flycheck/";
 
@@ -29,7 +29,7 @@ interface DecodedMetar {
   temperature?: { celsius: number; fahrenheit: number };
   dewpoint?: { celsius: number; fahrenheit: number };
   wind?: { degrees: number; speed_kts: number; gust_kts?: number };
-  visibility?: { miles: string; meters: string };
+  visibility?: Visibility;
 }
 
 interface CheckWXResponse {
@@ -223,7 +223,7 @@ export default function Command() {
                     />
                     <List.Item.Detail.Metadata.Label
                       title="Visibility"
-                      text={`${metar.visibility?.miles || 0} miles`}
+                      text={formatVisibility(metar.visibility, metar.raw_text)}
                     />
                     <List.Item.Detail.Metadata.Label
                       title="Temperature"

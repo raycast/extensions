@@ -1,53 +1,68 @@
-import { Action, ActionPanel, Detail, Form, getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
-import { FormValidation, useFetch, useForm } from "@raycast/utils";
-import { StatusReportSchema, StatusReportUpdate } from "./api/schema";
+import { Action, ActionPanel, Detail, Form, Icon, showToast } from "@raycast/api";
+import { useState } from "react";
+import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
+import { addStatusReportUpdate, getPageComponent, listStatusReports } from "./api/client";
+import { Impact, impactLabels, StatusReportStatus } from "./api/schema";
+
+type FormValues = {
+  status: string;
+  message: string;
+  date: Date | null;
+  statusReportId: string;
+  notify: boolean;
+};
 
 export default function CreateStatusReportUpdate() {
-  const preferences = getPreferenceValues<Preferences>();
-  const { isLoading, data } = useFetch("https://api.openstatus.dev/v1/status_report", {
-    headers: {
-      "x-openstatus-key": `${preferences.access_token}`,
+  const { isLoading, data, error } = useCachedPromise(
+    async () => (await listStatusReports()).filter((report) => report.status !== "resolved"),
+    [],
+    {
+      keepPreviousData: true,
+      initialData: [],
     },
-    mapResult(result) {
-      console.log(result);
-      return {
-        data: StatusReportSchema.array()
-          .parse(result)
-          .filter((report) => report.status !== "resolved"),
-      };
-    },
-    keepPreviousData: true,
-    initialData: [],
-  });
+  );
 
-  const { handleSubmit, itemProps } = useForm<StatusReportUpdate>({
+  const [impacts, setImpacts] = useState<Record<string, Impact | "">>({});
+
+  const { handleSubmit, itemProps, values } = useForm<FormValues>({
     onSubmit: async (values) => {
-      console.log(values);
-      // Small hack to convert pageId to number
-      values.statusReportId = Number(values.statusReportId);
-      const rest = await fetch(`https://api.openstatus.dev/v1/status_report_update`, {
-        headers: {
-          "x-openstatus-key": `${preferences.access_token}`,
-          "Content-Type": "application/json",
-        },
-        method: "POST",
-        body: JSON.stringify(values),
-      });
-      if (rest.status !== 200) {
-        showToast({
-          title: "Error",
-          message: "Failed to create status report update",
-          style: Toast.Style.Failure,
+      try {
+        await addStatusReportUpdate({
+          statusReportId: values.statusReportId,
+          message: values.message,
+          date: values.date,
+          status: values.status as StatusReportStatus,
+          componentImpacts: impactComponents.flatMap(({ id }) => {
+            const impact = impacts[id];
+            return impact ? [{ pageComponentId: id, impact }] : [];
+          }),
+          notify: values.notify,
         });
+      } catch (error) {
+        showFailureToast(error, { title: "Failed to create status report update" });
         return;
       }
       showToast({ title: "Created", message: "Status report update created" });
     },
+    initialValues: { status: "investigating", notify: true },
     validation: {
       message: FormValidation.Required,
       statusReportId: FormValidation.Required,
     },
   });
+
+  const report = data.find((report) => report.id === values.statusReportId) ?? data[0];
+  const { isLoading: isLoadingComponents, data: components } = useCachedPromise(
+    (ids: string[]) => Promise.all(ids.map(getPageComponent)),
+    [report?.pageComponentIds ?? []],
+    { initialData: [] },
+  );
+  // Resolving a report sets its components back to operational
+  const impactComponents = values.status === "resolved" ? [] : components;
+
+  if (error && data.length === 0) {
+    return <Detail markdown={`Failed to load status reports: ${error.message}`} />;
+  }
 
   if (!isLoading && data.length === 0) {
     return <Detail markdown="No ongoing incident" />;
@@ -55,14 +70,14 @@ export default function CreateStatusReportUpdate() {
 
   return (
     <Form
-      isLoading={isLoading}
+      isLoading={isLoading || isLoadingComponents}
       actions={
         <ActionPanel>
           <Action.SubmitForm icon={Icon.Plus} title="Create Report" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Dropdown id="status" title="Status" defaultValue="investigating">
+      <Form.Dropdown title="Status" {...itemProps.status}>
         <Form.Dropdown.Item value="investigating" title="Investigating" />
         <Form.Dropdown.Item value="identified" title="Identified" />
         <Form.Dropdown.Item value="monitoring" title="Monitoring" />
@@ -70,11 +85,34 @@ export default function CreateStatusReportUpdate() {
       </Form.Dropdown>
       <Form.TextArea title="Message" placeholder="We are encountering..." {...itemProps.message} />
       <Form.DatePicker title="Start Date" {...itemProps.date} />
-      <Form.Dropdown id="statusReportId" title="Status Report">
+      <Form.Dropdown
+        title="Status Report"
+        {...itemProps.statusReportId}
+        value={report?.id}
+        onChange={(id) => {
+          if (id !== report?.id) setImpacts({});
+          itemProps.statusReportId.onChange?.(id);
+        }}
+      >
         {data.map((report) => (
-          <Form.Dropdown.Item value={String(report.id)} title={report.title} key={report.id} />
+          <Form.Dropdown.Item value={report.id} title={report.title} key={report.id} />
         ))}
       </Form.Dropdown>
+      {impactComponents.map((component) => (
+        <Form.Dropdown
+          key={component.id}
+          id={`impact-${component.id}`}
+          title={`${component.name} Impact`}
+          value={impacts[component.id] ?? ""}
+          onChange={(impact) => setImpacts((prev) => ({ ...prev, [component.id]: impact as Impact | "" }))}
+        >
+          <Form.Dropdown.Item value="" title="No change" />
+          {Object.entries(impactLabels).map(([value, title]) => (
+            <Form.Dropdown.Item value={value} title={title} key={value} />
+          ))}
+        </Form.Dropdown>
+      ))}
+      <Form.Checkbox label="Notify subscribers" {...itemProps.notify} />
     </Form>
   );
 }

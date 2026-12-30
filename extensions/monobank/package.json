@@ -229,6 +229,81 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "balances",
+      "title": "Balances",
+      "description": "Your total monobank balance and the balances of your cards and FOP accounts, pinned ones first.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "showTotal",
+          "title": "Total",
+          "label": "Show the total balance first",
+          "description": "The balance of all your accounts and jars in UAH at monobank's rates, before the cards.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "jars",
+      "title": "Jars",
+      "description": "The progress of your monobank jars to their goals.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "jarValue",
+          "title": "Value",
+          "description": "What is shown next to a jar's ring. Jars without a goal show their balance.",
+          "type": "dropdown",
+          "required": false,
+          "default": "percentage",
+          "data": [
+            {
+              "title": "Percentage",
+              "value": "percentage"
+            },
+            {
+              "title": "Balance",
+              "value": "balance"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "currency-rates",
+      "title": "Currency Rates",
+      "description": "The monobank rates you pinned, or USD and EUR, with their change since the previous day and a chart of the last 30 days.",
+      "interval": "1h"
+    },
+    {
+      "name": "upcoming-subscriptions",
+      "title": "Upcoming Subscriptions",
+      "description": "The next charges of your monobank subscriptions, with their amount and expected date.",
+      "interval": "1h"
+    },
+    {
+      "name": "budget-progress",
+      "title": "Budgets",
+      "description": "How much of each monthly budget is spent this month, from the statements stored on this device.",
+      "interval": "1h"
+    },
+    {
+      "name": "spending",
+      "title": "Spending",
+      "description": "What you spent, received and saved this month, counted like \"Show Statistics\" from the statements stored on this device.",
+      "interval": "1h"
+    },
+    {
+      "name": "recent-transactions",
+      "title": "Recent Transactions",
+      "description": "The latest transactions of your main monobank card, from the statement stored on this device.",
+      "interval": "1h"
+    }
+  ],
   "tools": [
     {
       "name": "get-accounts",
@@ -276,7 +351,7 @@
       "name": "token",
       "type": "password",
       "title": "Access Token",
-      "description": "Your monobank Access Token. Required for the \"Show Accounts\", \"Show Statement\", \"Show Budgets\", \"Show Subscriptions\", \"Show Statistics\", \"Sync Statements\", \"Jar Progress Menu Bar\" and \"Subscriptions Menu Bar\" commands and for AI questions about your accounts, transactions, budgets and subscriptions.",
+      "description": "Your monobank Access Token. Required for the \"Show Accounts\", \"Show Statement\", \"Show Budgets\", \"Show Subscriptions\", \"Show Statistics\", \"Sync Statements\", \"Jar Progress Menu Bar\" and \"Subscriptions Menu Bar\" commands, every widget except \"Currency Rates\" and for AI questions about your accounts, transactions, budgets and subscriptions.",
       "placeholder": "Enter Your Access Token",
       "required": false
     },
@@ -288,11 +363,26 @@
       "required": false,
       "default": "3",
       "data": [
-        { "title": "1 Month", "value": "1" },
-        { "title": "3 Months", "value": "3" },
-        { "title": "6 Months", "value": "6" },
-        { "title": "1 Year", "value": "12" },
-        { "title": "Unlimited (uses more disk space)", "value": "unlimited" }
+        {
+          "title": "1 Month",
+          "value": "1"
+        },
+        {
+          "title": "3 Months",
+          "value": "3"
+        },
+        {
+          "title": "6 Months",
+          "value": "6"
+        },
+        {
+          "title": "1 Year",
+          "value": "12"
+        },
+        {
+          "title": "Unlimited (uses more disk space)",
+          "value": "unlimited"
+        }
       ]
     },
     {
@@ -313,7 +403,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.3",
     "currency-codes": "^2.2.0"
   },

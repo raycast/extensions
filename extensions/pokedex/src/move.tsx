@@ -9,7 +9,22 @@ import Descriptions from "./components/description";
 import MoveMetadata from "./components/metadata/move";
 import MoveLearnset from "./components/move_learnset";
 import TypeDropdown from "./components/type_dropdown";
-import { getLocalizedName } from "./utils";
+import { fixFlavorText, getLocalizedName, matchesSearch } from "./utils";
+import { Move } from "./types";
+
+// Prefer the effect text; newer moves often only have in-game flavor text.
+const moveDescription = (move: Move) => {
+  const effect = move.moveeffect?.moveeffecteffecttexts[0]?.short_effect;
+  if (effect) {
+    return effect.replace("$effect_chance", String(move.move_effect_chance));
+  }
+
+  const latest = [...(move.moveflavortexts || [])].sort(
+    (a, b) => (b.version_group_id ?? 0) - (a.version_group_id ?? 0),
+  )[0];
+
+  return fixFlavorText(latest?.flavor_text) || "No description available.";
+};
 
 export default function PokeMoves(props: { arguments?: { search?: string } }) {
   const { search } = props.arguments || {};
@@ -40,7 +55,7 @@ export default function PokeMoves(props: { arguments?: { search?: string } }) {
 
     if (search) {
       listing = listing.filter((m) =>
-        m.name.toLowerCase().includes(search.toLowerCase()),
+        matchesSearch(search, m.name, getLocalizedName(m.movenames, m.name)),
       );
     }
 
@@ -76,21 +91,10 @@ export default function PokeMoves(props: { arguments?: { search?: string } }) {
                     !isLoading &&
                     move && (
                       <List.Item.Detail
-                        markdown={
-                          move && move.moveeffect?.moveeffecteffecttexts.length
-                            ? json2md([
-                                {
-                                  h1: moveName,
-                                },
-                                {
-                                  p: move.moveeffect.moveeffecteffecttexts[0].short_effect.replace(
-                                    "$effect_chance",
-                                    String(move.move_effect_chance),
-                                  ),
-                                },
-                              ])
-                            : undefined
-                        }
+                        markdown={json2md([
+                          { h1: moveName },
+                          { p: moveDescription(move) },
+                        ])}
                         metadata={move && <MoveMetadata move={move} />}
                       />
                     )

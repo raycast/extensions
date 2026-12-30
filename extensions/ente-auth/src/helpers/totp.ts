@@ -12,6 +12,8 @@ export const generateTotpCodes = (item: Secret, timestamp = Date.now()) => {
 	});
 
 	return {
+		algorithm: totp.algorithm,
+		digits: totp.digits,
 		currentTotp: totp.generate({ timestamp }),
 		currentTotpTimeRemaining: period - (Math.floor(timestamp / 1000) % period),
 		nextTotp: totp.generate({ timestamp: timestamp + period * 1000 }),

@@ -255,5 +255,8 @@
       "title": "Export Preview",
       "description": "Copy a generated PNG or save it to the export directory."
     }
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

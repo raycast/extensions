@@ -5,3 +5,4 @@ dist/
 compiled_raycast_swift/
 raycast-env.d.ts
 .DS_Store
+.build/

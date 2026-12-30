@@ -119,10 +119,11 @@ export function formatRelativeTime(cfTimestamp: number): string {
 }
 
 export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.round(seconds % 60);
-  return `${mins}m ${secs}s`;
+  // Round before picking the unit, so 59.96s reads "1m 0s" and 119.6s "2m 0s", not "60.0s" or "1m 60s"
+  const tenths = Math.round(seconds * 10);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}s`;
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}m ${total % 60}s`;
 }
 
 function resolveColumns(columns: string[]): Partial<Record<Field, string>> {

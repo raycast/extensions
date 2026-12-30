@@ -1,26 +1,26 @@
-# Cursor
+# Grok Build
 
-Control Cursor directly from Raycast
+Control Grok Build (formerly Cursor) directly from Raycast
 
 [![raycast-cross-extension-badge]][raycast-cross-extension-link]
 
-![Cursor screenshot](./metadata/cursor-1.png)
+![Grok Build screenshot](./metadata/cursor-1.png)
 
 ## What is this extension
 
-- Search Cursor Recent Projects
-- Use `Open With Cursor` command
+- Search Grok Build Recent Projects
+- Use `Open with Grok Build` command
 - Use `Open New Window` command
 - Show Active Workspaces across all macOS Spaces and focus their windows
 - Show Installed Extensions list
 - Search & Install Extension from VSCode Marketplace
-- Reach and search the Cursor Documentation in an instant right from Raycast without any hassle.
+- Reach and search the Grok Build Documentation in an instant right from Raycast without any hassle.
 
 ## Windows
 
-All commands work on Windows with Cursor's default (per-user or system-wide) installation.
+All commands work on Windows with Grok Build's default (per-user or system-wide) installation.
 
-- `Open with Cursor` uses the File Explorer window you were in before opening Raycast: it opens the selected items, or the current folder when nothing is selected.
+- `Open with Grok Build` uses the File Explorer window you were in before opening Raycast: it opens the selected items, or the current folder when nothing is selected.
 - Some File Explorer and window features are provided by a small PowerShell helper (`assets/windows-helper.ps1`).
 
 ## API

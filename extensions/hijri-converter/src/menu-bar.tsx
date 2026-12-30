@@ -1,40 +1,58 @@
+import { MenuBarExtra, Icon, Clipboard, showHUD, openExtensionPreferences } from "@raycast/api";
 import {
-  MenuBarExtra,
-  launchCommand,
-  LaunchType,
-  Icon,
-  Clipboard,
-  showHUD,
-  openExtensionPreferences,
-} from "@raycast/api";
-import {
-  getTodayHijri,
+  convertGregorianToHijri,
   getTodayGregorian,
   formatHijriDate,
   formatGregorianDate,
   getDayName,
-  getHijriMonthName,
+  calendarLabel,
 } from "./utils";
 
+import { selectedCalendar, openDays, openView } from "./preferences";
+import { countdown, dayTitle, upcomingDays } from "./observances";
+
 export default function Command() {
-  const hijri = getTodayHijri();
+  const calendar = selectedCalendar();
   const gregorian = getTodayGregorian();
   const dayName = getDayName(gregorian);
-  const hijriMonth = getHijriMonthName(hijri.month);
+  const hijri = convertGregorianToHijri(gregorian, calendar);
+  const next = upcomingDays(gregorian, calendar)[0];
 
   const hijriFormatted = formatHijriDate(hijri);
   const gregorianFormatted = formatGregorianDate(gregorian, false);
 
   // Menu bar shows short Hijri date
-  const menuBarTitle = `${hijri.day} ${hijriMonth.substring(0, 3)} ${hijri.year}`;
+  const shortMonths = [
+    "Muh",
+    "Saf",
+    "Rab I",
+    "Rab II",
+    "Jum I",
+    "Jum II",
+    "Raj",
+    "Sha",
+    "Ram",
+    "Shaw",
+    "Dhu Q",
+    "Dhu H",
+  ];
+  const menuBarTitle = `${hijri.day} ${shortMonths[hijri.month - 1]} ${hijri.year}`;
 
   async function copyText(text: string, message: string) {
-    await Clipboard.copy(text);
-    await showHUD(message);
+    try {
+      await Clipboard.copy(text);
+      await showHUD(message);
+    } catch {
+      await showHUD("Could not copy to clipboard");
+    }
   }
 
   return (
-    <MenuBarExtra icon={Icon.Calendar} title={menuBarTitle} tooltip="Hijri Date">
+    <MenuBarExtra
+      icon={Icon.Calendar}
+      title={menuBarTitle}
+      tooltip={`${hijriFormatted} · ${calendarLabel(hijri, calendar)}`}
+    >
       <MenuBarExtra.Section title="Today's Hijri Date">
         <MenuBarExtra.Item
           title={hijriFormatted}
@@ -43,6 +61,9 @@ export default function Command() {
         />
       </MenuBarExtra.Section>
 
+      <MenuBarExtra.Section title="Islamic Days">
+        <MenuBarExtra.Item title={`${dayTitle(next)} · ${countdown(next.days)}`} icon={Icon.Moon} onAction={openDays} />
+      </MenuBarExtra.Section>
       <MenuBarExtra.Section title="Gregorian Date">
         <MenuBarExtra.Item
           title={gregorianFormatted}
@@ -70,54 +91,30 @@ export default function Command() {
           title="Hijri Calendar"
           icon={Icon.List}
           shortcut={{ modifiers: ["cmd"], key: "l" }}
-          onAction={async () => {
-            try {
-              await launchCommand({ name: "hijri-calendar", type: LaunchType.UserInitiated });
-            } catch {
-              await showHUD("Failed to open Hijri Calendar");
-            }
-          }}
+          onAction={() => openView("hijri-calendar")}
         />
         <MenuBarExtra.Item
           title="Convert Hijri to Gregorian"
           icon={Icon.ArrowRight}
           shortcut={{ modifiers: ["cmd"], key: "1" }}
-          onAction={async () => {
-            try {
-              await launchCommand({ name: "convert-date", type: LaunchType.UserInitiated });
-            } catch {
-              await showHUD("Failed to open converter");
-            }
-          }}
+          onAction={() => openView("convert-date")}
         />
         <MenuBarExtra.Item
           title="Convert Gregorian to Hijri"
           icon={Icon.ArrowLeft}
           shortcut={{ modifiers: ["cmd"], key: "2" }}
-          onAction={async () => {
-            try {
-              await launchCommand({ name: "gregorian-to-hijri", type: LaunchType.UserInitiated });
-            } catch {
-              await showHUD("Failed to open converter");
-            }
-          }}
+          onAction={() => openView("gregorian-to-hijri")}
         />
         <MenuBarExtra.Item
           title="Show Today's Date"
           icon={Icon.Calendar}
           shortcut={{ modifiers: ["cmd"], key: "t" }}
-          onAction={async () => {
-            try {
-              await launchCommand({ name: "show-today", type: LaunchType.UserInitiated });
-            } catch {
-              await showHUD("Failed to open today view");
-            }
-          }}
+          onAction={() => openView("show-today")}
         />
       </MenuBarExtra.Section>
 
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item title="Hide Menu Bar..." icon={Icon.EyeDisabled} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item title="Extension Settings…" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

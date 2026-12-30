@@ -34,8 +34,8 @@ function load(initialClipboard, notion) {
     "@raycast/utils": {
       runAppleScript: async (script) => {
         if (script.includes("key code 53")) return run("dismiss");
-        if (script.includes('AXMenuItemCmdChar" is "L"')) return run("copyLink");
-        if (script.includes('AXMenuItemCmdChar" is "C"')) return run("copySelection");
+        if (script.includes('const shortcutKey = "L";')) return run("copyLink");
+        if (script.includes('const shortcutKey = "C";')) return run("copySelection");
         throw new Error(`Unexpected script: ${script}`);
       },
     },
@@ -63,11 +63,102 @@ const writesNothing = () => "true";
 test("finds Notion's menu items by shortcut, not by localized title", () => {
   const { scriptNotionPressMenuItem } = load({}, {});
   const script = scriptNotionPressMenuItem("notion.id", "L");
-  assert.match(script, /bundle identifier is "notion\.id"/);
-  assert.match(script, /AXMenuItemCmdChar" is "L"/);
-  assert.match(script, /AXMenuItemCmdModifiers" is 0/);
+  assert.match(script, /const bundleId = "notion\.id";/);
+  assert.match(script, /const shortcutKey = "L";/);
+  assert.match(script, /AXMenuItemCmdChar/);
+  assert.match(script, /AXMenuItemCmdModifiers/);
   assert.doesNotMatch(script, /Copy Link/);
   assert.doesNotMatch(script, /keystroke/);
+  assert.doesNotMatch(script, /System Events/);
+});
+
+// Runs the script against a fake accessibility tree. Each menu is a list of items,
+// and an item is { key, modifiers } for its shortcut, or {} when it has none.
+function pressIn(menus, shortcutKey, { emptyLookups = 0, pressFails = false } = {}) {
+  const { scriptNotionPressMenuItem } = load({}, {});
+  const pressed = [];
+  const array = (values) => ({ count: values.length, objectAtIndex: (i) => values[i] });
+  const item = (menu, index, { key, modifiers }) => ({
+    name: `${menu}:${index}`,
+    attrs: { AXMenuItemCmdChar: key, AXMenuItemCmdModifiers: modifiers },
+  });
+  const menuBar = {
+    attrs: {
+      AXChildren: menus.map((items, menu) => ({
+        attrs: { AXChildren: [{ attrs: { AXChildren: items.map((it, index) => item(menu, index, it)) } }] },
+      })),
+    },
+  };
+  const app = { attrs: { AXMenuBar: menuBar } };
+  const $ = (v) => v;
+  $.AXUIElementCreateApplication = () => app;
+  $.AXUIElementCopyAttributeValue = (node, key, ref) => {
+    const v = node.attrs[key];
+    if (v === undefined) return -25212;
+    ref[0] = Array.isArray(v) ? array(v) : v;
+    return 0;
+  };
+  $.AXUIElementPerformAction = (node, action) => {
+    pressed.push(`${action} ${node.name}`);
+    return pressFails ? -25204 : 0;
+  };
+  $.NSRunningApplication = {
+    runningApplicationsWithBundleIdentifier: () => array(emptyLookups-- > 0 ? [] : [{ processIdentifier: 1 }]),
+  };
+  $.NSThread = { sleepForTimeInterval: () => {} };
+  const result = vm.runInNewContext(scriptNotionPressMenuItem("notion.id", shortcutKey), {
+    $,
+    Ref: () => [],
+    ObjC: { import() {}, bindFunction() {}, unwrap: (v) => v },
+  });
+  return { result, pressed };
+}
+
+const MENUS = [
+  [{}, { key: "Q", modifiers: 0 }],
+  [{ key: "N", modifiers: 0 }, { key: "L", modifiers: 1 }, {}, { key: "L", modifiers: 0 }],
+  [
+    { key: "C", modifiers: 0 },
+    { key: "L", modifiers: 0 },
+  ],
+];
+
+test("presses the first menu item with the shortcut and no extra modifier keys", () => {
+  assert.deepEqual(pressIn(MENUS, "L"), { result: true, pressed: ["AXPress 1:3"] });
+  assert.deepEqual(pressIn(MENUS, "C"), { result: true, pressed: ["AXPress 2:0"] });
+});
+
+test("presses nothing when no menu item has the shortcut", () => {
+  assert.deepEqual(pressIn(MENUS, "K"), { result: false, pressed: [] });
+  assert.deepEqual(pressIn([], "L"), { result: false, pressed: [] });
+});
+
+test("tries the next menu when a menu item cannot be pressed", () => {
+  assert.deepEqual(pressIn(MENUS, "L", { pressFails: true }), {
+    result: false,
+    pressed: ["AXPress 1:3", "AXPress 2:1"],
+  });
+});
+
+test("finds Notion when the first lookups of the running app come back empty", () => {
+  assert.deepEqual(pressIn(MENUS, "L", { emptyLookups: 2 }), { result: true, pressed: ["AXPress 1:3"] });
+  assert.deepEqual(pressIn(MENUS, "L", { emptyLookups: 1000 }), { result: false, pressed: [] });
+});
+
+test("the menu script is valid JavaScript for osascript", { skip: process.platform !== "darwin" }, () => {
+  const { scriptNotionPressMenuItem } = load({}, {});
+  const { spawnSync } = require("node:child_process");
+  const r = spawnSync(
+    "/usr/bin/osascript",
+    [
+      "-l",
+      "JavaScript",
+      "-e",
+      "new Function(" + JSON.stringify(scriptNotionPressMenuItem("notion.id", "L")) + '); "parsed";',
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stderr);
 });
 
 test("returns the link Notion puts on the clipboard", async () => {

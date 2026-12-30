@@ -1,5 +1,4 @@
 import { getPreferenceValues } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
 import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
 import {
   Gameweek,
@@ -30,15 +29,9 @@ export const getCurrentGameWeek = async (competition: string): Promise<Gameweek 
     headers,
   };
 
-  try {
-    const { data } = await axios(config);
+  const { data } = await axios(config);
 
-    return data.gameweek;
-  } catch (e) {
-    showFailureToast(e);
-
-    return undefined;
-  }
+  return data.gameweek;
 };
 
 export const getTeams = async (season: string): Promise<Team[]> => {
@@ -55,15 +48,9 @@ export const getTeams = async (season: string): Promise<Team[]> => {
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"teams", Team[]>> = await axios(config);
+  const { data }: AxiosResponse<Record<"teams", Team[]>> = await axios(config);
 
-    return data.teams;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.teams;
 };
 
 export const getTeam = async (team: string) => {
@@ -73,15 +60,9 @@ export const getTeam = async (team: string) => {
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"team", Team>> = await axios(config);
+  const { data }: AxiosResponse<Record<"team", Team>> = await axios(config);
 
-    return data.team;
-  } catch (e) {
-    showFailureToast(e);
-
-    return undefined;
-  }
+  return data.team;
 };
 
 export const getStandings = async (competition: string): Promise<Standing[]> => {
@@ -91,15 +72,9 @@ export const getStandings = async (competition: string): Promise<Standing[]> => 
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"standings", Standing[]>> = await axios(config);
+  const { data }: AxiosResponse<Record<"standings", Standing[]>> = await axios(config);
 
-    return data.standings;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.standings;
 };
 
 export const getMatches = async (subscriptionSlug: string, week: number): Promise<Match[]> => {
@@ -116,15 +91,9 @@ export const getMatches = async (subscriptionSlug: string, week: number): Promis
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"matches", Match[]>> = await axios(config);
+  const { data }: AxiosResponse<Record<"matches", Match[]>> = await axios(config);
 
-    return data.matches;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.matches;
 };
 
 export const getPrevNextMatches = async (
@@ -144,22 +113,12 @@ export const getPrevNextMatches = async (
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"match_previous_next", MatchPreviousNext>> = await axios(config);
+  const { data }: AxiosResponse<Record<"match_previous_next", MatchPreviousNext>> = await axios(config);
 
-    return data.match_previous_next;
-  } catch (e) {
-    showFailureToast(e);
-
-    return undefined;
-  }
+  return data.match_previous_next;
 };
 
 export const getSquad = async (team: string): Promise<Squad[]> => {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = today.getMonth();
-
   const config: AxiosRequestConfig = {
     method: "GET",
     url: `${endpoint}/teams/${team}/squad-manager`,
@@ -168,20 +127,14 @@ export const getSquad = async (team: string): Promise<Squad[]> => {
       offset: 0,
       orderField: "id",
       orderType: "DESC",
-      seasonYear: month < 6 ? year - 1 : year,
+      seasonYear: currentSeasonYear(),
     },
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"squads", Squad[]>> = await axios(config);
+  const { data }: AxiosResponse<Record<"squads", Squad[]>> = await axios(config);
 
-    return data.squads;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.squads;
 };
 
 export const getSubscriptionRounds = async (competition: string): Promise<Round[]> => {
@@ -191,15 +144,9 @@ export const getSubscriptionRounds = async (competition: string): Promise<Round[
     headers,
   };
 
-  try {
-    const { data }: AxiosResponse<Record<"rounds", Round[]>> = await axios(config);
+  const { data }: AxiosResponse<Record<"rounds", Round[]>> = await axios(config);
 
-    return data.rounds;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.rounds;
 };
 
 export const getMatchComments = async (slug: string, page: number) => {
@@ -215,18 +162,12 @@ export const getMatchComments = async (slug: string, page: number) => {
     },
   };
 
-  try {
-    const { data }: AxiosResponse<{ total: number; match_commentaries: MatchCommentary[] }> = await axios(config);
+  const { data }: AxiosResponse<{ total: number; match_commentaries: MatchCommentary[] }> = await axios(config);
 
-    return {
-      data: data.match_commentaries,
-      hasMore: offset + data.match_commentaries.length < data.total,
-    };
-  } catch (e) {
-    showFailureToast(e);
-
-    return { data: [], hasMore: false };
-  }
+  return {
+    data: data.match_commentaries,
+    hasMore: offset + data.match_commentaries.length < data.total,
+  };
 };
 
 export const getMatchLineups = async (slug: string): Promise<MatchLineup[]> => {
@@ -236,17 +177,44 @@ export const getMatchLineups = async (slug: string): Promise<MatchLineup[]> => {
     headers,
   };
 
-  try {
-    const {
-      data,
-    }: AxiosResponse<{
-      [key in "home_team_lineups" | "away_team_lineups"]: MatchLineup[];
-    }> = await axios(config);
+  const {
+    data,
+  }: AxiosResponse<{
+    [key in "home_team_lineups" | "away_team_lineups"]: MatchLineup[];
+  }> = await axios(config);
 
-    return data.home_team_lineups.concat(data.away_team_lineups);
-  } catch (e) {
-    showFailureToast(e);
+  return data.home_team_lineups.concat(data.away_team_lineups);
+};
 
-    return [];
-  }
+// July: seasons switch over once the new one's fixtures are out.
+const SEASON_START_MONTH = 6;
+
+// The year the season under way started in, or the one about to start: needs no request.
+export const currentSeasonYear = (): number => {
+  const now = new Date();
+
+  return now.getMonth() >= SEASON_START_MONTH ? now.getFullYear() : now.getFullYear() - 1;
+};
+
+export const getCurrentSeason = (): string => `laliga-easports-${currentSeasonYear()}`;
+
+export const isFinished = (match: Match) => match.status === "FullTime";
+
+// FirstHalf, HalfTime, SecondHalf and the like, as the Fixtures & Results command reads them.
+export const isLive = (match: Match) => match.status.toLowerCase().includes("half");
+
+/**
+ * The matches of the gameweek that matters now: the current one while any of its matches is still to finish, then the
+ * next one, or the current one again when there is no next one because the season is over.
+ */
+export const getUpcomingMatches = async (season: string): Promise<Match[]> => {
+  const gameweek = await getCurrentGameWeek(season);
+  if (!gameweek) return [];
+
+  const matches = await getMatches(season, gameweek.week);
+  if (matches.some((m) => !isFinished(m))) return matches;
+
+  const next = await getMatches(season, gameweek.week + 1);
+
+  return next.length ? next : matches;
 };

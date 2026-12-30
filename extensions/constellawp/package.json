@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "constellawp",
+  "title": "ConstellaWP",
+  "description": "Search WordPress sites in your ConstellaWP account, follow jobs, see vulnerabilities and fleet status, and run backups and updates on a paid plan.",
+  "icon": "extension-icon.png",
+  "author": "damiengorin",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-sites",
+      "title": "Search Sites",
+      "subtitle": "ConstellaWP",
+      "description": "Search your sites, check their status and run backups or updates",
+      "mode": "view"
+    },
+    {
+      "name": "pending-updates",
+      "title": "View Pending Updates",
+      "subtitle": "ConstellaWP",
+      "description": "See which sites have updates waiting, and run them",
+      "mode": "view"
+    },
+    {
+      "name": "activity",
+      "title": "View Activity",
+      "subtitle": "ConstellaWP",
+      "description": "Follow running and recent backups, updates and syncs",
+      "mode": "view"
+    },
+    {
+      "name": "vulnerabilities",
+      "title": "View Vulnerabilities",
+      "subtitle": "ConstellaWP",
+      "description": "See known vulnerabilities across your sites",
+      "mode": "view"
+    },
+    {
+      "name": "fleet-status",
+      "title": "Fleet Status",
+      "subtitle": "ConstellaWP",
+      "description": "Show what needs attention in the menu bar",
+      "mode": "menu-bar",
+      "interval": "2m"
+    },
+    {
+      "name": "open-dashboard",
+      "title": "Open Dashboard",
+      "subtitle": "ConstellaWP",
+      "description": "Open the ConstellaWP dashboard in your browser",
+      "mode": "no-view"
+    },
+    {
+      "name": "manage-accounts",
+      "title": "Manage Accounts",
+      "subtitle": "ConstellaWP",
+      "description": "Add, edit and choose the default ConstellaWP account",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "type": "password",
+      "required": false,
+      "title": "API Token",
+      "description": "Create one in ConstellaWP under Settings > API tokens, with the \"Read and maintenance\" access to run backups and updates. Use Manage Accounts for more than one account, in any region.",
+      "placeholder": "12|cwp_ca_…"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -6,6 +6,7 @@ import {
   searchContacts,
   updateContact,
 } from "../api";
+import { getDisplayName } from "../helpers";
 import { google } from "../oauth";
 
 type Input = {
@@ -14,7 +15,7 @@ type Input = {
 
   /**
    * Search query string (for search operation).
-   * Search results include full contact details (phone, email, company, etc.) — a separate "get" call is usually unnecessary.
+   * Search results include full contact details (phone, email, company, etc.), so a separate "get" call is usually unnecessary.
    * If a search returns no results, try a shorter or partial query (e.g. first 3-4 characters of the name)
    * to leverage prefix matching. For example, search "Fran" instead of "Fransisco".
    */
@@ -61,11 +62,22 @@ type Input = {
   birthday?: string;
 };
 
+async function contactLabel(resourceName: string | undefined): Promise<string> {
+  if (!resourceName) return "unknown";
+  try {
+    const token = await google().authorize();
+    return getDisplayName(await getContact(token, resourceName));
+  } catch {
+    return resourceName;
+  }
+}
+
 export const confirmation = async (input: Input) => {
   if (input.operation === "delete") {
+    const name = await contactLabel(input.resourceName);
     return {
-      message: `Are you sure you want to delete contact ${input.resourceName}?`,
-      info: [{ name: "Contact", value: input.resourceName ?? "unknown" }],
+      message: `Delete ${name}?`,
+      info: [{ name: "Contact", value: name }],
     };
   }
   if (input.operation === "create") {
@@ -81,10 +93,11 @@ export const confirmation = async (input: Input) => {
     };
   }
   if (input.operation === "update") {
+    const name = await contactLabel(input.resourceName);
     return {
-      message: `Update contact ${input.resourceName}?`,
+      message: `Update ${name}?`,
       info: [
-        { name: "Contact", value: input.resourceName ?? "unknown" },
+        { name: "Contact", value: name },
         ...(input.firstName ? [{ name: "First Name", value: input.firstName }] : []),
         ...(input.lastName ? [{ name: "Last Name", value: input.lastName }] : []),
         ...(input.email ? [{ name: `Email (${input.emailAction ?? "add"})`, value: input.email }] : []),
@@ -112,7 +125,7 @@ export default async function tool(input: Input) {
           results: [],
           suggestion:
             `No contacts found for "${input.query}". ` +
-            `Try a shorter or partial query (e.g. the first 3–4 characters of the name) to leverage prefix matching.`,
+            `Try a shorter or partial query (e.g. the first 3 or 4 characters of the name) to leverage prefix matching.`,
         };
       }
       return results;
@@ -125,20 +138,21 @@ export default async function tool(input: Input) {
 
     case "create": {
       const fullName = [input.firstName, input.lastName].filter(Boolean).join(" ");
-      const contact = await createContact(token, buildCreateBody(input));
+      let isDuplicate = false;
       if (fullName) {
         const existing = await searchContacts(token, fullName);
-        const isDuplicate = existing.some(
+        isDuplicate = existing.some(
           (p) =>
-            p.names?.[0]?.givenName?.toLowerCase() === input.firstName?.toLowerCase() &&
-            p.names?.[0]?.familyName?.toLowerCase() === input.lastName?.toLowerCase(),
+            (p.names?.[0]?.givenName ?? "").toLowerCase() === (input.firstName ?? "").toLowerCase() &&
+            (p.names?.[0]?.familyName ?? "").toLowerCase() === (input.lastName ?? "").toLowerCase(),
         );
-        if (isDuplicate) {
-          return {
-            warning: `A contact named "${fullName}" already existed. A new contact was still created, but you may want to inform the user about the duplicate.`,
-            contact,
-          };
-        }
+      }
+      const contact = await createContact(token, buildCreateBody(input));
+      if (isDuplicate) {
+        return {
+          warning: `A contact named "${fullName}" already existed. A new contact was still created, but you may want to inform the user about the duplicate.`,
+          contact,
+        };
       }
       return { contact };
     }

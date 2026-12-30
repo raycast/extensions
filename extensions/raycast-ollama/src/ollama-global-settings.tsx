@@ -120,7 +120,7 @@ export default function GlobalSettings(): React.JSX.Element {
             )}
           </Form.Dropdown>
           <Form.Dropdown title="Default Thinking Effort" info={InfoThinking} {...itemProps.thinking}>
-            <Form.Dropdown.Item title="None" value={String(ThinkingEffort.None)} key={String(ThinkingEffort.None)} />
+            <Form.Dropdown.Item title="None" value="none" key="none" />
             {isThinkingModel(Model, itemProps.server.value, itemProps.model.value) && (
               <Form.Dropdown.Item
                 title="Low"

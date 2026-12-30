@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<KeePassFile>
+	<Meta>
+		<Generator>KeePassXC</Generator>
+		<DatabaseName>Test Database</DatabaseName>
+		<RecycleBinEnabled>True</RecycleBinEnabled>
+		<RecycleBinUUID>AAAAAAAAAAAAAAAAAAAACA==</RecycleBinUUID>
+	</Meta>
+	<Root>
+		<Group>
+			<UUID>AAAAAAAAAAAAAAAAAAAAAQ==</UUID>
+			<Name>Root</Name>
+			<EnableSearching>null</EnableSearching>
+			<Entry>
+				<UUID>AAAAAAAAAAAAAAAAAAAAEQ==</UUID>
+				<String><Key>Title</Key><Value>Root Entry</Value></String>
+				<String><Key>UserName</Key><Value>root.user</Value></String>
+				<String><Key>Password</Key><Value ProtectInMemory="True">root-password</Value></String>
+				<String><Key>URL</Key><Value>https://root.example.com</Value></String>
+				<String><Key>Notes</Key><Value/></String>
+			</Entry>
+			<Group>
+				<UUID>AAAAAAAAAAAAAAAAAAAAAg==</UUID>
+				<Name>Personal</Name>
+				<EnableSearching>null</EnableSearching>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAEg==</UUID>
+					<Times><ExpiryTime>2020-01-01T00:00:00Z</ExpiryTime><Expires>False</Expires></Times>
+					<String><Key>Title</Key><Value>Email</Value></String>
+					<String><Key>UserName</Key><Value>jane.doe@example.com</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">current-password</Value></String>
+					<String><Key>URL</Key><Value>https://mail.example.com</Value></String>
+					<String><Key>Notes</Key><Value>Line one, with a comma
+Line "two" with quotes
+Line three: &amp; &lt;tag&gt; &apos;single&apos;</Value></String>
+					<String><Key>otp</Key><Value ProtectInMemory="True">otpauth://totp/Example:jane?secret=JBSWY3DPEHPK3PXP&amp;period=30&amp;digits=6&amp;issuer=Example</Value></String>
+					<History>
+						<Entry>
+							<UUID>AAAAAAAAAAAAAAAAAAAAEg==</UUID>
+							<String><Key>Title</Key><Value>Email (old)</Value></String>
+							<String><Key>UserName</Key><Value>jane.doe@example.com</Value></String>
+							<String><Key>Password</Key><Value ProtectInMemory="True">old-password</Value></String>
+						</Entry>
+					</History>
+				</Entry>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAGw==</UUID>
+					<Times><ExpiryTime>2020-01-01T00:00:00Z</ExpiryTime><Expires>True</Expires></Times>
+					<String><Key>Title</Key><Value>Legacy TOTP</Value></String>
+					<String><Key>UserName</Key><Value>legacy.user</Value></String>
+					<String><Key>TOTP Seed</Key><Value ProtectInMemory="True">GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ</Value></String>
+					<String><Key>TOTP Settings</Key><Value>60;8</Value></String>
+				</Entry>
+				<Group>
+					<UUID>AAAAAAAAAAAAAAAAAAAAAw==</UUID>
+					<Name>Banking</Name>
+					<EnableSearching>null</EnableSearching>
+					<Entry>
+						<UUID>AAAAAAAAAAAAAAAAAAAAEw==</UUID>
+						<String><Key>Title</Key><Value>Bank</Value></String>
+						<String><Key>UserName</Key><Value>12345678</Value></String>
+						<String><Key>Password</Key><Value ProtectInMemory="True">  spaces around, "quotes" &amp; commas  </Value></String>
+						<String><Key>URL</Key><Value>https://bank.example.com/login?a=1&amp;b=2</Value></String>
+					</Entry>
+					<Entry>
+						<UUID>AAAAAAAAAAAAAAAAAAAAFA==</UUID>
+						<String><Key>Title</Key><Value>Shared</Value></String>
+						<String><Key>UserName</Key><Value>bank.shared</Value></String>
+						<String><Key>Password</Key><Value ProtectInMemory="True">0042</Value></String>
+					</Entry>
+					<Group>
+						<UUID>AAAAAAAAAAAAAAAAAAAACQ==</UUID>
+						<Name>A Very Long Group Name For The Credit Cards</Name>
+						<EnableSearching>null</EnableSearching>
+						<Entry>
+							<UUID>AAAAAAAAAAAAAAAAAAAAHQ==</UUID>
+							<Times><ExpiryTime>2020-01-01T00:00:00Z</ExpiryTime><Expires>True</Expires></Times>
+							<String><Key>Title</Key><Value>A Very Long Title To Check How The List Cuts It When There Is No Room Left</Value></String>
+							<String><Key>UserName</Key><Value>a.very.long.username@a-very-long-domain.example.com</Value></String>
+							<String><Key>Password</Key><Value ProtectInMemory="True">long-password</Value></String>
+							<String><Key>URL</Key><Value>https://a-very-long-domain.example.com/login</Value></String>
+							<String><Key>otp</Key><Value ProtectInMemory="True">otpauth://totp/Example:long?secret=JBSWY3DPEHPK3PXP</Value></String>
+						</Entry>
+					</Group>
+				</Group>
+			</Group>
+			<Group>
+				<UUID>AAAAAAAAAAAAAAAAAAAABA==</UUID>
+				<Name>Work</Name>
+				<EnableSearching>null</EnableSearching>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAFQ==</UUID>
+					<String><Key>Title</Key><Value>Shared</Value></String>
+					<String><Key>UserName</Key><Value>work.shared</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">work-password</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAFg==</UUID>
+					<String><Key>Title</Key><Value>Shared</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">no-username</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAHA==</UUID>
+					<String><Key>Title</Key><Value>References</Value></String>
+					<String><Key>UserName</Key><Value>{REF:U@I:00000000000000000000000000000012}</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">{REF:P@T:Archived Entry}</Value></String>
+					<String><Key>URL</Key><Value>https://{USERNAME}.example.com/{UNKNOWN}</Value></String>
+					<String><Key>Notes</Key><Value>{REF:N@I:FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF}</Value></String>
+				</Entry>
+			</Group>
+			<Group>
+				<UUID>AAAAAAAAAAAAAAAAAAAABQ==</UUID>
+				<Name>Archived</Name>
+				<EnableSearching>false</EnableSearching>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAFw==</UUID>
+					<String><Key>Title</Key><Value>Archived Entry</Value></String>
+					<String><Key>UserName</Key><Value>archived.user</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">archived-password</Value></String>
+				</Entry>
+				<Group>
+					<UUID>AAAAAAAAAAAAAAAAAAAABg==</UUID>
+					<Name>Old</Name>
+					<EnableSearching>null</EnableSearching>
+					<Entry>
+						<UUID>AAAAAAAAAAAAAAAAAAAAGA==</UUID>
+						<String><Key>Title</Key><Value>Old Entry</Value></String>
+						<String><Key>UserName</Key><Value>old.user</Value></String>
+					</Entry>
+				</Group>
+				<Group>
+					<UUID>AAAAAAAAAAAAAAAAAAAABw==</UUID>
+					<Name>Visible</Name>
+					<EnableSearching>true</EnableSearching>
+					<Entry>
+						<UUID>AAAAAAAAAAAAAAAAAAAAGQ==</UUID>
+						<String><Key>Title</Key><Value>Visible Entry</Value></String>
+						<String><Key>UserName</Key><Value>visible.user</Value></String>
+					</Entry>
+				</Group>
+			</Group>
+			<Group>
+				<UUID>AAAAAAAAAAAAAAAAAAAACA==</UUID>
+				<Name>Recycle Bin</Name>
+				<EnableSearching>null</EnableSearching>
+				<Entry>
+					<UUID>AAAAAAAAAAAAAAAAAAAAGg==</UUID>
+					<String><Key>Title</Key><Value>Deleted Entry</Value></String>
+					<String><Key>UserName</Key><Value>deleted.user</Value></String>
+				</Entry>
+			</Group>
+		</Group>
+	</Root>
+</KeePassFile>

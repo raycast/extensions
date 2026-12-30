@@ -1,5 +1,10 @@
 # Changelog
 
+## [Add Widgets] - {PR_MERGE_DATE}
+
+- Add an Unreviewed Changes widget that lists extension changes awaiting review, most urgent first.
+- Add an Extension Risk widget that counts installed extensions at each risk level.
+
 ## Initial Version - 2026-10-29
 
 - Discover extensions across Chrome, Dia, Arc, Brave, Edge, Vivaldi, Chromium, Chrome Beta, and Chrome Canary profiles, and inspect requested, approved, active, withheld, and observable effective access.

@@ -98,6 +98,7 @@ export interface Ability {
   name: string;
   abilitynames: Name[];
   abilityeffecttexts: Effect[];
+  abilityflavortexts?: { flavor_text: string }[];
   generation: Generation;
 }
 
@@ -196,6 +197,7 @@ export interface PokemonFormName {
 
 export interface FlavorText {
   flavor_text: string;
+  version_group_id?: number;
   version: Version;
   versiongroup: VersionGroup;
 }

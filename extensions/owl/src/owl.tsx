@@ -15,7 +15,7 @@ import {
 } from "@raycast/api";
 import { readFileSync } from "node:fs";
 import { callbackLaunchCommand, LaunchOptions } from "raycast-cross-extension";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ViewOWLAction } from "./components/ViewOWLAction";
 import { useCurrentLanguage } from "./hooks/languages";
 import { useInitializeOWLs } from "./hooks/useInitializeOWLs";
@@ -146,8 +146,13 @@ export default function OWLCommand({
     [pushHistory, callbackLaunchOptions],
   );
 
+  // Running an OWL updates its history, which changes `currentOWLs` and re-runs this effect.
+  // Only auto-trigger once per launch, otherwise the text gets pasted twice.
+  const hasAutoTriggered = useRef(false);
+
   useEffect(() => {
-    if (currentOWLs.length === 1) {
+    if (currentOWLs.length === 1 && !hasAutoTriggered.current) {
+      hasAutoTriggered.current = true;
       triggerOWL(currentOWLs[0]);
     }
   }, [currentOWLs]);

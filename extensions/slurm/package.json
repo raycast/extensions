@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "slurm",
   "title": "Slurm",
-  "description": "Monitor Slurm HPC jobs across multiple clusters over SSH, cancel jobs, view node CPU, memory and GPU utilization, and show job counts in the menu bar.",
+  "description": "Monitor Slurm jobs on HPC clusters over SSH: queue position, start estimates, live GPU usage, node utilization and menu bar counts.",
   "icon": "icon.png",
   "author": "p-koenig",
   "license": "MIT",
@@ -32,14 +32,14 @@
       "name": "resources",
       "title": "HPC Info",
       "subtitle": "Slurm",
-      "description": "Hardware information for all active clusters.",
+      "description": "Node types and their allocation across all active clusters.",
       "mode": "view"
     },
     {
       "name": "node-utilization",
       "title": "HPC Util",
       "subtitle": "Slurm",
-      "description": "Live per-node CPU load, memory utilization and GPU availability.",
+      "description": "Live GPU availability and utilization per node, with a per-cluster overview chart.",
       "mode": "view"
     },
     {
@@ -66,15 +66,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.19",
-    "@raycast/utils": "^2.2.6",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "fast-glob": "^3.3.3",
     "ssh-config": "^5.1.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "^25.9.3",
-    "@types/react": "^19.2.17",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "eslint": "^10.4.1",
     "prettier": "^3.8.4",
     "react": "^19.2.7",

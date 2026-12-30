@@ -11,7 +11,10 @@ interface StoredLock {
   expiresAt: number;
 }
 
-/** No command holds a lock longer than this. The work done under one is a storage read and write. */
+/**
+ * No command holds a lock longer than this. The work done under one is a storage read and write, or one request
+ * for the accounts (see `fetchClientInfo`), where a lock that expires mid-request only costs a second request.
+ */
 const LOCK_TTL = 10_000;
 /** How long a new lock waits before reading it back, so a lock written at the same time shows. */
 const SETTLE_DELAY = 50;

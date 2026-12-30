@@ -1,0 +1,10 @@
+mise::config::parse_error
+
+  × Invalid TOML in config file
+   ╭─[~/.config/mise/config.toml:1:1]
+ 1 │ [vars]
+   · ───┬──
+   ·    ╰── `vars.mise` is not supported
+ 2 │ mise.file = "a.env"
+   ╰────
+

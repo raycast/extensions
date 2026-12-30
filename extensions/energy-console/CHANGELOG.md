@@ -1,5 +1,10 @@
 # Energy Console Changelog
 
+## [Battery Levels and Device Watch widgets] - 2026-12-10
+
+- Show battery levels as numbers, rings or dials, with the lowest charge first. Filter devices and choose whether to show power readings.
+- Use Choose Watched Device to pin one device and follow its charge, input and output in Device Watch.
+
 ## [Initial Release] - 2026-11-03
 
 - Monitor every device returned by an EcoFlow Developer Platform account.

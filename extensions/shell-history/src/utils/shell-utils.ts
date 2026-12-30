@@ -9,15 +9,23 @@ import { runAppleScript } from "@raycast/utils";
 import shellQuote from "shell-quote";
 import { showCustomHud, truncate } from "./common-utils";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 
 export const defaultZshHistoryFilePath = path.join(os.homedir(), ".zsh_history");
 export const defaultBashHistoryFilePath = path.join(os.homedir(), ".bash_history");
 export const defaultFishHistoryFilePath = path.join(os.homedir(), ".local/share/fish/fish_history");
+export const defaultNushellAppSupportDir = path.join(os.homedir(), "Library/Application Support/nushell");
+export const defaultNushellConfigDir = path.join(
+  process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
+  "nushell",
+);
+export const defaultNushellHistoryFilePath = path.join(defaultNushellAppSupportDir, "history.txt");
 
 const cacheHistoryFilePaths: Record<Shell, string | undefined> = {
   [Shell.ZSH]: undefined,
   [Shell.BASH]: undefined,
   [Shell.FISH]: undefined,
+  [Shell.NUSHELL]: undefined,
 };
 
 export function getShellHistoryPath(shell: Shell): string | undefined {
@@ -52,14 +60,57 @@ export function getShellHistoryFilePath(shell: Shell) {
     }
   } else if (shell === Shell.FISH) {
     shellHistoryPath = defaultFishHistoryFilePath;
+  } else if (shell === Shell.NUSHELL) {
+    shellHistoryPath = getNushellHistoryFilePath();
   }
   return shellHistoryPath;
+}
+
+function getNushellHistoryFilePath(): string {
+  const nuExecutables = ["nu", "/opt/homebrew/bin/nu", "/usr/local/bin/nu"];
+  for (const executable of nuExecutables) {
+    try {
+      const result = spawnSync(executable, ["-c", "$nu.history-path"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${process.env.PATH || ""}:/opt/homebrew/bin:/usr/local/bin`,
+        },
+      });
+      if (!result.error && result.status === 0) {
+        const historyPath = result.stdout.trim();
+        if (historyPath && fs.existsSync(historyPath)) {
+          return historyPath;
+        }
+      }
+    } catch {
+      // Ignore and fall back to standard locations
+    }
+  }
+
+  const candidates = [
+    path.join(defaultNushellAppSupportDir, "history.sqlite3"),
+    path.join(defaultNushellAppSupportDir, "history.txt"),
+    path.join(defaultNushellConfigDir, "history.sqlite3"),
+    path.join(defaultNushellConfigDir, "history.txt"),
+  ];
+
+  const existing = candidates
+    .filter((candidate) => fs.existsSync(candidate))
+    .map((candidate) => ({
+      path: candidate,
+      mtimeMs: fs.statSync(candidate).mtimeMs,
+    }))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+  return existing[0]?.path ?? defaultNushellHistoryFilePath;
 }
 
 export async function clearShellHistory(shell: Shell) {
   const shellPath = getShellHistoryPath(shell);
   if (shellPath) {
     await trash(shellPath);
+    cacheHistoryFilePaths[shell] = undefined;
   } else {
     console.error("Shell path not found");
   }
@@ -73,6 +124,8 @@ export const getShellIcon = (shell: Shell) => {
       return "bash.png";
     case Shell.FISH:
       return "fish.png";
+    case Shell.NUSHELL:
+      return "nushell.png";
     default:
       return "shell-history-icon.png";
   }
@@ -121,6 +174,118 @@ export async function getShellHistoryFishFromFiles(maxLineCount: number = parseI
     console.error("Error reading fish history file:", e);
   }
   return [];
+}
+
+export type NushellHistorySource =
+  | { type: "none" }
+  | { type: "sqlite"; path: string }
+  | { type: "plain"; path: string };
+
+export type NushellSqliteRow = {
+  command_line?: unknown;
+  start_timestamp?: unknown;
+};
+
+export function getNushellSafeLimit(maxLineCount: number = parseInt(maxLines, 10)): number {
+  return Math.max(1, Math.floor(Number.isFinite(maxLineCount) ? maxLineCount : 500));
+}
+
+export function getNushellHistorySource(): NushellHistorySource {
+  cacheHistoryFilePaths[Shell.NUSHELL] = undefined;
+  const nushellHistoryFilePath = getShellHistoryPath(Shell.NUSHELL);
+  if (!nushellHistoryFilePath || !fs.existsSync(nushellHistoryFilePath)) {
+    return { type: "none" };
+  }
+  return isSqliteHistoryFile(nushellHistoryFilePath)
+    ? { type: "sqlite", path: nushellHistoryFilePath }
+    : { type: "plain", path: nushellHistoryFilePath };
+}
+
+export async function getNushellPlainHistoryFromFile(
+  filePath: string,
+  maxLineCount: number = parseInt(maxLines, 10),
+): Promise<ShellHistory[]> {
+  try {
+    const commands = await readLastLines.read(filePath, getNushellSafeLimit(maxLineCount));
+    const ordered = parseNushellPlainHistory(commands, Shell.NUSHELL).reverse();
+    return removeDuplicates ? removeArrayDuplicates(ordered) : ordered;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return [];
+    }
+    throw e;
+  }
+}
+
+export function buildNushellSqliteQuery(maxLineCount: number = parseInt(maxLines, 10)): string {
+  const safeLimit = getNushellSafeLimit(maxLineCount);
+  return `SELECT command_line, start_timestamp FROM history WHERE command_line IS NOT NULL AND TRIM(command_line) != '' ORDER BY id DESC LIMIT ${safeLimit}`;
+}
+
+export function parseNushellSqliteRows(rows: NushellSqliteRow[], shell: Shell = Shell.NUSHELL): ShellHistory[] {
+  const history: ShellHistory[] = [];
+  for (const row of rows) {
+    const command = typeof row.command_line === "string" ? row.command_line.trim() : "";
+    if (!command) {
+      continue;
+    }
+    const rawTs = typeof row.start_timestamp === "number" ? row.start_timestamp : undefined;
+    const timestamp = rawTs && rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : undefined;
+    history.push({
+      command,
+      timestamp,
+      shell,
+      cli: parseCliTool(command),
+    });
+  }
+  return removeDuplicates ? removeArrayDuplicates(history) : history;
+}
+
+function isSqliteHistoryFile(filePath: string): boolean {
+  if (filePath.endsWith(".sqlite3") || filePath.endsWith(".db")) {
+    return true;
+  }
+  try {
+    const fd = fs.openSync(filePath, "r");
+    try {
+      const header = Buffer.alloc(16);
+      const bytesRead = fs.readSync(fd, header, 0, 16, 0);
+      return bytesRead === 16 && header.toString("utf8") === "SQLite format 3\0";
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return false;
+    }
+    throw e;
+  }
+}
+
+export function decodeNushellPlainEntry(line: string): string {
+  return line.replace(/<(\\+)n>/g, (_, slashes: string) =>
+    slashes.length === 1 ? "\n" : `<${"\\".repeat(slashes.length - 1)}n>`,
+  );
+}
+
+export function parseNushellPlainHistory(content: string, shell: Shell): ShellHistory[] {
+  const history: ShellHistory[] = [];
+  content.split(/\r?\n/).forEach((line) => {
+    if (line.trim() === "") {
+      return;
+    }
+    const command = decodeNushellPlainEntry(line).trim();
+    if (!command) {
+      return;
+    }
+    history.push({
+      command,
+      timestamp: undefined,
+      shell,
+      cli: parseCliTool(command),
+    });
+  });
+  return history;
 }
 
 function parseZshShellHistory(content: string, shell: Shell): ShellHistory[] {

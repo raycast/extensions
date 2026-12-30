@@ -8,10 +8,13 @@
   "contributors": [
     "FezVrasta",
     "pernielsentikaer",
-    "j3lte",
     "xilopaint",
     "xmok",
-    "muhammadrizo"
+    "muhammadrizo",
+    "0xdhrv"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "commands": [

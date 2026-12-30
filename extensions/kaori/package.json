@@ -1,0 +1,108 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "kaori",
+  "title": "Kaori – Semantic Kaomoji Search",
+  "description": "Search Kaori by mood or situation in English, Korean, Japanese, or Chinese, browse new memes, and paste kaomoji into any app.",
+  "icon": "command-icon.png",
+  "author": "byungi",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "kaomoji",
+    "emoticons",
+    "text faces",
+    "semantic search",
+    "memes",
+    "顔文字",
+    "카오모지",
+    "颜文字"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Kaomoji",
+      "subtitle": "Kaori",
+      "description": "Browse recently added memes or describe a mood to find a kaomoji to paste.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiUrl",
+      "title": "API Base URL",
+      "description": "Where to send your search queries. Only use a Kaori server you trust.",
+      "placeholder": "https://kaori.byungi.dev",
+      "type": "textfield",
+      "required": false,
+      "default": "https://kaori.byungi.dev"
+    },
+    {
+      "name": "lang",
+      "title": "Result Language",
+      "description": "Choose the language for meme picks, categories, tags, and captions. Auto uses your search and Mac locale.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Auto",
+          "value": "auto"
+        },
+        {
+          "title": "Korean",
+          "value": "ko"
+        },
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Japanese",
+          "value": "ja"
+        },
+        {
+          "title": "Chinese (Simplified)",
+          "value": "zh-hans"
+        },
+        {
+          "title": "Chinese (Traditional)",
+          "value": "zh-hant"
+        }
+      ]
+    },
+    {
+      "name": "inboxPath",
+      "title": "Local Inbox File",
+      "description": "Save entries to this file with ⌘I. Use an absolute path or start with ~/.",
+      "placeholder": "~/.kaori/inbox.jsonl",
+      "type": "textfield",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"Use the Raycast Store to publish this extension.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
+    "react": "19.3.1",
+    "typescript": "^5.8.2"
+  }
+}

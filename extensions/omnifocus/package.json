@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "omnifocus",
   "title": "OmniFocus",
-  "description": "Add tasks to your OmniFocus inbox or projects with due dates and tags, and list the tasks in your OmniFocus perspectives.",
+  "description": "Add tasks to your OmniFocus inbox or projects with due dates and tags, list the tasks in your perspectives, and see today's tasks in a widget.",
   "icon": "extension-icon.png",
   "author": "nicolas-marien",
   "contributors": [
     "alanwill",
-    "ashish_anant"
+    "ashish_anant",
+    "arjunurs"
   ],
   "categories": [
     "Productivity",
@@ -32,16 +33,16 @@
     },
     {
       "name": "add-task",
-      "title": "Add a Task",
+      "title": "Add Task",
       "subtitle": "OmniFocus",
       "description": "Add a task to OmniFocus.",
       "mode": "view"
     },
     {
       "name": "list-tasks",
-      "title": "List the Tasks of Your Perspectives",
+      "title": "Search Tasks",
       "subtitle": "OmniFocus",
-      "description": "List the tasks of your perspectives",
+      "description": "List the tasks of your perspectives.",
       "mode": "view",
       "preferences": [
         {
@@ -58,7 +59,7 @@
           "type": "textfield",
           "required": false,
           "title": "Default Perspective",
-          "description": "The perspective to show by default when opening the command (defaults to Inbox if not specified)",
+          "description": "The perspective to show when opening the command, such as Inbox. Leave empty to show All Tasks.",
           "placeholder": "Inbox"
         },
         {
@@ -90,17 +91,84 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Your OmniFocus tasks for today, as in Forecast, and your flagged tasks.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "show",
+          "type": "dropdown",
+          "required": false,
+          "title": "Show",
+          "description": "Which tasks the widget shows. Today matches Forecast: tasks due, planned or tagged for today, and overdue tasks",
+          "default": "dueAndFlagged",
+          "data": [
+            {
+              "title": "Today and Flagged",
+              "value": "dueAndFlagged"
+            },
+            {
+              "title": "Today",
+              "value": "due"
+            },
+            {
+              "title": "Flagged",
+              "value": "flagged"
+            },
+            {
+              "title": "Inbox",
+              "value": "inbox"
+            }
+          ]
+        },
+        {
+          "name": "overdueLimit",
+          "type": "dropdown",
+          "required": false,
+          "title": "Overdue Tasks",
+          "description": "Leave out tasks that have been overdue for longer than this, flagged or not, so old ones don't fill the widget",
+          "default": "all",
+          "data": [
+            {
+              "title": "Show All",
+              "value": "all"
+            },
+            {
+              "title": "Up to 1 Week",
+              "value": "7"
+            },
+            {
+              "title": "Up to 1 Month",
+              "value": "30"
+            }
+          ]
+        },
+        {
+          "name": "includeDueSoon",
+          "type": "checkbox",
+          "required": false,
+          "title": "Due Soon",
+          "description": "Also show tasks due within OmniFocus's Due Soon setting, not just tasks due today",
+          "default": false,
+          "label": "Include tasks due soon"
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "1.91.2",
-    "@raycast/utils": "1.18.1"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",

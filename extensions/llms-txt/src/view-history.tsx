@@ -23,7 +23,9 @@ export default function ViewHistory() {
     try {
       await mutate(removeFromHistory(entry), {
         optimisticUpdate(data) {
-          return (data || []).filter((e) => !(e.website.url === entry.website.url && e.timestamp === entry.timestamp));
+          return (data || []).filter(
+            (e) => !(e.website.llmsTxtUrl === entry.website.llmsTxtUrl && e.timestamp === entry.timestamp),
+          );
         },
       });
       toast.style = Toast.Style.Success;
@@ -67,7 +69,7 @@ export default function ViewHistory() {
     <List isLoading={isLoading} searchBarPlaceholder="Search history...">
       {history.map((entry) => (
         <List.Item
-          key={`${entry.website.url}-${entry.timestamp}`}
+          key={`${entry.website.llmsTxtUrl}-${entry.timestamp}`}
           title={entry.website.name}
           subtitle={getActionTitle(entry.action)}
           accessories={[{ text: formatTimestamp(entry.timestamp) }]}

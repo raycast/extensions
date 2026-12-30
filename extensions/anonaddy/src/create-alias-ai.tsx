@@ -67,7 +67,7 @@ const CreateAliasAI = () => {
 
         await Clipboard.copy(response.email);
         await closeMainWindow();
-        await showHUD("Alias copied to clipboard", { popToRootType: PopToRootType.Immediate });
+        await showHUD(response.email, { popToRootType: PopToRootType.Immediate });
       } catch (error) {
         captureException(error);
         const formatted = formatAPIError(error, "Failed to generate alias");

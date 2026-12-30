@@ -5,6 +5,13 @@
   "description": "Search images on the web with the Google Custom Search API and preview, open or copy image results.",
   "icon": "extension-icon.png",
   "author": "talha_balaj",
+  "contributors": [
+    "0xdhrv"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "license": "MIT",
   "commands": [
     {
@@ -41,6 +48,14 @@
       "required": true,
       "title": "API Key",
       "description": "API Key for Google Image Search (https://console.cloud.google.com/apis/credentials)"
+    },
+    {
+      "name": "searchOnEnter",
+      "type": "checkbox",
+      "required": false,
+      "label": "Search only when I press Enter",
+      "description": "Wait for Enter before using a Google search request.",
+      "default": false
     },
     {
       "name": "cxId",

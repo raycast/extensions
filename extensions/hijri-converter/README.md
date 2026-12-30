@@ -1,21 +1,31 @@
 # Hijri Converter
 
-Convert dates between Hijri (Islamic) and Gregorian calendars directly from Raycast.
+Convert dates, check today's Hijri date, and track upcoming Islamic days in Raycast for macOS. All calculations work offline.
 
-## Features
+## Convert a date
 
-- **Convert Hijri to Gregorian** - Enter a Hijri date and get the Gregorian equivalent with live preview
-- **Convert Gregorian to Hijri** - Enter a Gregorian date and get the Hijri equivalent with live preview
-- **Show Today's Date** - View today's date in both Hijri and Gregorian calendars side by side
-- **View Hijri Calendar** - Browse upcoming days in the Hijri calendar (14 days)
-- **Menu Bar Access** - Always see the current Hijri date in your menu bar
+Run **Convert Hijri to Gregorian** or **Convert Gregorian to Hijri**. Choose the day and month and type the year using Latin, Arabic or Persian digits. The preview shows the converted date and the calendar used.
 
-## Usage
+- **⌘↵** copies the preview. **⌘R** returns to today.
+- Changing to a shorter month selects its last day and shows an adjustment notice. Switching back restores the original day unless you chose another.
+- **Show Today's Date** shows both dates and the next observance. Use **⌘⇧H** for Hijri, **⌘G** for Gregorian, or **⌘C** for both. Numeric formats are in the action panel.
 
-All commands default to today's date for convenience. Simply adjust the day, month, or year fields as needed and press Enter to convert and copy the result to your clipboard.
+## Islamic Days
 
-### Keyboard Shortcuts
+Search by date or name, including Arabic and Turkish keywords. The list shows the next occurrence of Islamic New Year, Ashura, Mawlid, the start of Ramadan, Laylat al-Qadr, Eid al-Fitr, the Day of Arafah and Eid al-Adha. **View Hijri Calendar** highlights these events in the next 14 days.
 
-- **Cmd + H** - Copy Hijri date
-- **Cmd + G** - Copy Gregorian date  
-- **Cmd + C** - Copy both dates
+Press **Return** to copy an event and both dates. **Add to Calendar** opens an all-day iCalendar file in Apple Calendar. Choose a calendar and confirm the import there. The extension does not read your calendar or require an account.
+
+Dates can vary with local announcements. Evening entries use the civil date of sunset. Mawlid marks the evening leading into 12 Rabi al-Awwal. Laylat al-Qadr is a reminder for the commonly observed 27th night, beginning at sunset on 26 Ramadan. Check local guidance for observance.
+
+## Calendar settings
+
+Choose **Change Calendar** in the action panel. The preference applies to both converters, the 14-day view, Islamic Days, Today, the widget and the menu bar.
+
+- **Umm al-Qura** is the default. The [conversion library](https://www.npmjs.com/package/hijri-converter) supplies month starts for 1356–1500 AH.
+- **Diyanet (Türkiye)** uses month starts from the [Diyanet annual tables](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=154) from January 4, 2022 through November 30, 2035. For other dates the extension falls back to Umm al-Qura where available.
+- Outside those tables the converter labels the result **Civil estimate**. Gregorian dates before July 19, 622 in the proleptic Gregorian calendar precede 1 AH and are rejected.
+
+## Widget and menu bar
+
+Open **Manage Widgets** and choose **Hijri Date** to see today's date and the next countdown in Raycast. Select the widget to open Islamic Days. **Show Hijri Date in Menu Bar** gives quick access to both dates and the converters. Both refresh every 15 minutes using the Mac's local date.

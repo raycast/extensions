@@ -8,7 +8,8 @@ const AddBrowserTab = () => {
   return (
     <BookmarkForm
       isLoading={isLoading}
-      defaultLink={link}
+      defaultLink={link?.url}
+      defaultValues={link?.title ? { title: link.title } : undefined}
       onWillSave={() => {
         showToast(Toast.Style.Animated, "Adding Link...");
       }}

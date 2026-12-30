@@ -9,19 +9,34 @@ export const Color = {
   Purple: "Purple",
 };
 
-export const Icon = {
-  CheckCircle: "CheckCircle",
-  Circle: "Circle",
-  CircleFilled: "CircleFilled",
-  Calendar: "Calendar",
-  Repeat: "Repeat",
-  CheckList: "CheckList",
-  Trash: "Trash",
-  Filter: "Filter",
-  RotateAntiClockwise: "RotateAntiClockwise",
-  Eye: "Eye",
-  EyeDisabled: "EyeDisabled",
-};
+export const Icon = new Proxy(
+  {
+    CheckCircle: "CheckCircle",
+    Circle: "Circle",
+    CircleFilled: "CircleFilled",
+    Calendar: "Calendar",
+    Repeat: "Repeat",
+    CheckList: "CheckList",
+    Trash: "Trash",
+    Filter: "Filter",
+    RotateAntiClockwise: "RotateAntiClockwise",
+    Eye: "Eye",
+    EyeDisabled: "EyeDisabled",
+    ExclamationMark: "ExclamationMark",
+    AppWindowList: "AppWindowList",
+    Plus: "Plus",
+    Gear: "Gear",
+    Key: "Key",
+    CheckRosette: "CheckRosette",
+    ArrowRight: "ArrowRight",
+    Clock: "Clock",
+  } as Record<string, string>,
+  {
+    get(target, prop: string) {
+      return target[prop] ?? prop;
+    },
+  },
+);
 
 export const Action = Object.assign(() => null, {
   Style: {
@@ -111,3 +126,47 @@ export const Keyboard = {
 export async function popToRoot() {
   return;
 }
+
+export const LaunchType = {
+  UserInitiated: "userInitiated",
+  Background: "background",
+};
+
+export async function launchCommand() {
+  return;
+}
+
+export async function openCommandPreferences() {
+  return;
+}
+
+export async function openExtensionPreferences() {
+  return;
+}
+
+export const Widget = {
+  EmptyState: () => null,
+  Status: () => null,
+  Media: () => null,
+  Timer: () => null,
+  List: Object.assign(() => null, {
+    Item: () => null,
+    Layout: {
+      Tiles: "tiles",
+      Rows: "rows",
+    },
+  }),
+  Stats: Object.assign(() => null, {
+    Item: () => null,
+  }),
+  Gauges: Object.assign(() => null, {
+    Item: () => null,
+    Variant: {
+      Ring: "ring",
+      Dial: "dial",
+    },
+  }),
+  Charts: Object.assign(() => null, {
+    Item: () => null,
+  }),
+};

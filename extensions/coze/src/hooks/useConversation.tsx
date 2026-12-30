@@ -32,7 +32,7 @@ export function useConversation({
   const [deltaAnswer, setDeltaAnswer] = useState<string | undefined>(undefined);
   const [appendMessages, setAppendMessages] = useState<ChatV3Message[]>([]);
   const [error, setError] = useState<Error>();
-  const abortable = useRef<AbortController>();
+  const abortable = useRef<AbortController | undefined>(undefined);
 
   const appendMessagesRef = useRef<ChatV3Message[]>([]);
 

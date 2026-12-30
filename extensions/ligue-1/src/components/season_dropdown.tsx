@@ -1,7 +1,9 @@
 import { Grid, List } from "@raycast/api";
+import { currentSeasonYear } from "../utils";
 
 const startYear = 2023;
-const endYear = new Date().getFullYear();
+// The season under way: from January to June it's still the one that started the year before.
+const endYear = currentSeasonYear();
 
 const seasons: { season: number; title: string }[] = [];
 

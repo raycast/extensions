@@ -57,6 +57,29 @@ export interface BrewProgress {
  */
 export type ProgressCallback = (progress: BrewProgress) => void;
 
+/**
+ * Re-assembles lines from a process's output, which arrives in pieces that can
+ * end mid-line. A carriage return ends a line too: download bars redraw with
+ * one and never print a newline.
+ */
+export class LineSplitter {
+  private rest = "";
+  constructor(private readonly onLine: (line: string) => void) {}
+
+  push(text: string): void {
+    const lines = (this.rest + text).split(/\r\n|\r|\n/);
+    this.rest = lines.pop() ?? "";
+    lines.forEach((line) => this.onLine(line));
+  }
+
+  /** Hands over a last line that never got its newline. */
+  flush(): void {
+    const rest = this.rest;
+    this.rest = "";
+    if (rest) this.onLine(rest);
+  }
+}
+
 /// Progress Parsing
 
 /**
@@ -148,6 +171,8 @@ export interface ExecBrewWithProgressOptions {
   verboseLogging?: boolean;
   /** Extra environment for this invocation only, layered over `execBrewEnv()`. */
   env?: NodeJS.ProcessEnv;
+  /** Raw output as it arrives. The only way to read stdout from a run that then fails. */
+  onOutput?: (text: string, source: "stdout" | "stderr") => void;
 }
 
 /**
@@ -263,42 +288,42 @@ export async function execBrewWithProgress(
     // Report starting
     onProgress?.({ phase: "starting", message: `Running: brew ${cmdText.trim()}` });
 
-    // Helper to process output and update progress
-    const processOutput = (text: string, source: "stdout" | "stderr") => {
-      lastProgressTime = performance.now();
-
-      const lines = text.split("\n");
-      for (const line of lines) {
-        const progress = parseBrewOutput(line);
-        if (progress) {
-          // Track phase transitions for detailed logging
-          if (progress.phase !== currentPhase) {
-            brewLogger.log("Phase transition", {
-              command: cmdText,
-              packageName,
-              from: currentPhase,
-              to: progress.phase,
-              message: progress.message,
-            });
-            currentPhase = progress.phase;
-          }
-          onProgress?.(progress);
-        } else if (verboseLogging && line.trim()) {
-          // Log unparsed output for debugging
-          brewLogger.log(`Unparsed ${source}`, { line: line.trim() });
+    const processLine = (line: string, source: "stdout" | "stderr") => {
+      const progress = parseBrewOutput(line);
+      if (progress) {
+        // Track phase transitions for detailed logging
+        if (progress.phase !== currentPhase) {
+          brewLogger.log("Phase transition", {
+            command: cmdText,
+            packageName,
+            from: currentPhase,
+            to: progress.phase,
+            message: progress.message,
+          });
+          currentPhase = progress.phase;
         }
+        onProgress?.(progress);
+      } else if (verboseLogging && line.trim()) {
+        // Log unparsed output for debugging
+        brewLogger.log(`Unparsed ${source}`, { line: line.trim() });
       }
     };
+    // One per stream: each can stop mid-line while the other writes.
+    const stdoutLines = new LineSplitter((line) => processLine(line, "stdout"));
+    const stderrLines = new LineSplitter((line) => processLine(line, "stderr"));
 
     proc.stdout?.on("data", (data: Buffer) => {
       const text = data.toString();
       stdout += text;
-      processOutput(text, "stdout");
+      options?.onOutput?.(text, "stdout");
+      lastProgressTime = performance.now();
+      stdoutLines.push(text);
     });
 
     proc.stderr?.on("data", (data: Buffer) => {
       const text = data.toString();
       stderr += text;
+      options?.onOutput?.(text, "stderr");
 
       // Check for lock errors
       if (isBrewLockMessage(text)) {
@@ -311,12 +336,15 @@ export async function execBrewWithProgress(
       }
 
       // Parse stderr for progress too (brew outputs some progress to stderr)
-      processOutput(text, "stderr");
+      lastProgressTime = performance.now();
+      stderrLines.push(text);
     });
 
     proc.on("close", (code) => {
       cleanup();
       if (isRejected) return;
+      stdoutLines.flush();
+      stderrLines.flush();
 
       brewLogger.log("Command completed", {
         command: cmdText,

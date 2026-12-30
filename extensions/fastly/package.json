@@ -614,7 +614,8 @@
     "esbuild@0.25.12": true
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

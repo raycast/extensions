@@ -5,13 +5,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useBunqSession, withSessionRefresh, BunqSession } from "./useBunqSession";
-import { hasCompletedSetup, getAllCredentials, clearAll, credentialsMatchPreferences } from "../lib/storage";
-import { performFullSetup } from "../api/auth";
-import { refreshSessionWithFallback, resetSessionManager } from "../lib/session-manager";
+import { hasCompletedSetup, clearAll, credentialsMatchPreferences } from "../lib/storage";
+import { performFullSetupWithMutex, refreshSessionWithFallback, resetSessionManager } from "../lib/session-manager";
 import { BunqApiError } from "../api/client";
 
 vi.mock("../lib/storage");
-vi.mock("../api/auth");
 vi.mock("../lib/session-manager");
 vi.mock("../lib/logger");
 
@@ -73,8 +71,7 @@ describe("useBunqSession", () => {
     it("performs full setup when not configured", async () => {
       vi.mocked(credentialsMatchPreferences).mockResolvedValue(true);
       vi.mocked(hasCompletedSetup).mockResolvedValue(false);
-      vi.mocked(performFullSetup).mockResolvedValue();
-      vi.mocked(getAllCredentials).mockResolvedValue(mockCredentials);
+      vi.mocked(performFullSetupWithMutex).mockResolvedValue(mockCredentials);
 
       const { result } = renderHook(() => useBunqSession());
 
@@ -82,8 +79,8 @@ describe("useBunqSession", () => {
         expect(result.current.isLoading).toBe(false);
       });
 
-      expect(performFullSetup).toHaveBeenCalled();
-      expect(getAllCredentials).toHaveBeenCalled();
+      expect(performFullSetupWithMutex).toHaveBeenCalled();
+      expect(result.current.sessionToken).toBe(mockCredentials.sessionToken);
       expect(result.current.isConfigured).toBe(true);
     });
 
@@ -107,8 +104,7 @@ describe("useBunqSession", () => {
       vi.mocked(credentialsMatchPreferences).mockResolvedValue(false);
       vi.mocked(clearAll).mockResolvedValue();
       vi.mocked(hasCompletedSetup).mockResolvedValue(false);
-      vi.mocked(performFullSetup).mockResolvedValue();
-      vi.mocked(getAllCredentials).mockResolvedValue(mockCredentials);
+      vi.mocked(performFullSetupWithMutex).mockResolvedValue(mockCredentials);
 
       const { result } = renderHook(() => useBunqSession());
 
@@ -222,7 +218,7 @@ describe("useBunqSession", () => {
       expect(result.current.isLoggedOut).toBe(true);
       expect(result.current.isConfigured).toBe(false);
       // Should NOT auto-reconnect
-      expect(performFullSetup).not.toHaveBeenCalled();
+      expect(performFullSetupWithMutex).not.toHaveBeenCalled();
     });
 
     it("does not logout when cancelled", async () => {
@@ -254,8 +250,7 @@ describe("useBunqSession", () => {
       vi.mocked(hasCompletedSetup).mockResolvedValue(true);
       vi.mocked(refreshSessionWithFallback).mockResolvedValue(mockCredentials);
       vi.mocked(clearAll).mockResolvedValue();
-      vi.mocked(performFullSetup).mockResolvedValue();
-      vi.mocked(getAllCredentials).mockResolvedValue(mockCredentials);
+      vi.mocked(performFullSetupWithMutex).mockResolvedValue(mockCredentials);
 
       const { result } = renderHook(() => useBunqSession());
 
@@ -264,7 +259,7 @@ describe("useBunqSession", () => {
       });
 
       // Clear the mock to verify it's called during reconnect
-      vi.mocked(performFullSetup).mockClear();
+      vi.mocked(performFullSetupWithMutex).mockClear();
 
       await act(async () => {
         await result.current.reconnect();
@@ -272,7 +267,7 @@ describe("useBunqSession", () => {
 
       expect(clearAll).toHaveBeenCalled();
       expect(resetSessionManager).toHaveBeenCalled();
-      expect(performFullSetup).toHaveBeenCalled();
+      expect(performFullSetupWithMutex).toHaveBeenCalled();
       expect(result.current.isConfigured).toBe(true);
     });
 

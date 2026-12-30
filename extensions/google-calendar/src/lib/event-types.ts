@@ -19,6 +19,13 @@ export const SCHEDULE_EVENT_TYPES: ListableEventType[] = [
 
 export const BIRTHDAYS_VIEW_CALENDAR_ID = "birthdays";
 
+/** Virtual picker value that lists upcoming events from every visible calendar. */
+export const ALL_CALENDARS_VIEW_ID = "all-calendars";
+
+export function isAllCalendarsView(calendarId?: string | null): boolean {
+  return calendarId === ALL_CALENDARS_VIEW_ID;
+}
+
 export function isContactsBirthdaysCalendar(calendarId?: string | null): boolean {
   const id = calendarId ?? "";
   return id.includes("addressbook#contacts") || id.includes("#contacts@group");

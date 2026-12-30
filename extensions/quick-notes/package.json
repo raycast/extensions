@@ -85,6 +85,112 @@
       "interval": "10m"
     }
   ],
+  "widgets": [
+    {
+      "name": "notes",
+      "title": "Quick Notes",
+      "description": "Your pinned and most recent notes, one per line.",
+      "preferences": [
+        {
+          "name": "show",
+          "title": "Notes to Show",
+          "description": "Which notes appear on the widget.",
+          "type": "dropdown",
+          "required": false,
+          "default": "pinned-then-recent",
+          "data": [
+            {
+              "title": "Pinned Notes, Then Most Recent",
+              "value": "pinned-then-recent"
+            },
+            {
+              "title": "Pinned Notes Only",
+              "value": "pinned"
+            },
+            {
+              "title": "Most Recent Notes",
+              "value": "recent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "note-cards",
+      "title": "Note Cards",
+      "description": "Your pinned and most recent notes as cards, each with its first lines.",
+      "preferences": [
+        {
+          "name": "show",
+          "title": "Notes to Show",
+          "description": "Which notes appear on the widget.",
+          "type": "dropdown",
+          "required": false,
+          "default": "pinned-then-recent",
+          "data": [
+            {
+              "title": "Pinned Notes, Then Most Recent",
+              "value": "pinned-then-recent"
+            },
+            {
+              "title": "Pinned Notes Only",
+              "value": "pinned"
+            },
+            {
+              "title": "Most Recent Notes",
+              "value": "recent"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-notes",
+      "title": "Search Notes",
+      "description": "Find notes by the words in their title, text and tags, or list the notes that have a tag. Returns each note's id, title, tags, dates and an excerpt."
+    },
+    {
+      "name": "get-note",
+      "title": "Get Note",
+      "description": "Read one note in full: its text in Markdown, its title, tags and dates."
+    },
+    {
+      "name": "list-tags",
+      "title": "List Tags",
+      "description": "List the tags of Quick Notes with the number of notes each one is on."
+    },
+    {
+      "name": "create-note",
+      "title": "Create Note",
+      "description": "Create a new note with a title, text in Markdown and tags."
+    },
+    {
+      "name": "append-to-note",
+      "title": "Append to Note",
+      "description": "Add text to the end of a note, keeping everything that is in it."
+    },
+    {
+      "name": "update-note",
+      "title": "Update Note",
+      "description": "Rename a note, replace its text, or add and remove its tags."
+    },
+    {
+      "name": "delete-note",
+      "title": "Delete Note",
+      "description": "Delete one note from Quick Notes."
+    },
+    {
+      "name": "search-note-mentions",
+      "title": "Notes",
+      "description": "Search your notes to mention one in a message to Raycast AI.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "resourceProvider": "read-note",
   "keywords": [
     "notes",
     "markdown",
@@ -100,22 +206,19 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.0",
-    "@raycast/utils": "^2.3.0",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.4.0",
-    "jotai": "^2.20.3",
-    "lodash": "^4.18.1",
-    "marked": "^18.0.11",
-    "slugify": "^1.6.9",
+    "marked": "^18.4.0",
+    "slugify": "1.6.9",
     "striptags": "^3.2.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/lodash": "^4.17.25",
-    "@types/node": "26.4.0",
-    "@types/react": "19.2.18",
-    "eslint": "^10.9.1",
-    "prettier": "^3.9.6",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3"
   },
   "scripts": {

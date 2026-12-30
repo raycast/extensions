@@ -33,6 +33,14 @@ Access thousands of premium Udemy courses for **FREE** with our verified coupon 
 5. Click on any course to view details
 6. Use "Grab Free Coupon" to enroll in the course for free
 
+## New coupon notifications on macOS
+
+Open **Free Udemy Courses**, then choose **Actions → Enable Coupon Notifications**. This runs the first check and won't alert you about courses already listed. To opt out, choose **Disable Coupon Notifications** from the same menu.
+
+When enabled, the extension checks each time you open **Free Udemy Courses** and sends one macOS notification if it finds newly added courses. It doesn't check in the background or alert you about coupon updates on existing courses.
+
+Use **Actions → Send Test Notification** to try a banner without waiting for a new course. If banners are hidden, check macOS **System Settings → Notifications** for the app that delivered it (which may be **Script Editor**).
+
 ## 🎯 Why Choose This Extension?
 
 - **Save Money**: Get premium courses worth $50-$200 for absolutely free

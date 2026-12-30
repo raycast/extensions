@@ -1,6 +1,6 @@
 # QuickForce
 
-Keyboard-driven Salesforce toolkit for developers and admins. Seven commands covering the most common org management, data access, and admin tasks, all without opening a browser.
+Keyboard-driven Salesforce toolkit for developers and admins. Eight commands and six widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ Scratch org expiration dates are shown automatically when detected.
 Pulls org limits, current user info, and installed packages for any org. Each section loads independently, so a failed API call in one area does not block the rest.
 
 - API limits with color-coded usage (green below 70%, orange 70-89%, red 90%+)
-- Org edition and type (Production, Sandbox, Scratch)
+- Org edition and type (Production, Sandbox, Scratch, Developer Edition)
 - Current user profile and role
 - All installed managed and unmanaged packages
 
@@ -101,7 +101,7 @@ Global search across Accounts, Contacts, Opportunities, Leads, and Cases. Type a
 Search users by name, email, or username. View login history and run admin actions directly.
 
 - Last 20 login attempts with IP, browser, and platform
-- Reset password (forces reset on next login)
+- Reset password (Salesforce emails the user a link to set a new one; needs the Author Apex permission)
 - Freeze or unfreeze login access
 - Activate or deactivate user records
 
@@ -119,9 +119,9 @@ Search users by name, email, or username. View login history and run admin actio
 
 ### Setup Quick Links
 
-Jump to any Salesforce Setup page without clicking through menus. Over 40 pages pre-configured across eight categories.
+Jump to any Salesforce Setup page without clicking through menus. 34 pages pre-configured across ten categories.
 
-**Categories:** Administration, Objects and Fields, Automation, Security, Development, Integrations, Data Management, Company Settings
+**Categories:** Administration, Objects and Fields, Automation, Security, Development, Integrations, Data Management, Email Administration, Company Settings, Apps
 
 - Search by page name or keyword
 - Pin pages you access often
@@ -138,6 +138,68 @@ Jump to any Salesforce Setup page without clicking through menus. Over 40 pages 
 ### Create Record
 
 Create common Salesforce records without opening a browser. Supports Lead, Contact, Account, Opportunity, Case, and Task. Required fields are validated before submission, and the last 20 created records are tracked for quick reference.
+
+### Pending Approvals
+
+Approval requests waiting on you or your queues, oldest first. Approve or reject in one keystroke, or add a comment first (a reason is required when rejecting with a comment). Every decision asks for confirmation before it's sent. Flow-based approvals are listed too, and open in Salesforce to decide.
+
+---
+
+## Widgets
+
+Widgets show at the top of Raycast's root search when the search bar is empty. Add them with **Manage Widgets** (Raycast 2.16 or later). Each widget has an **Org** setting: leave it blank to follow your sf CLI default org, or enter an alias, username or the label you gave the org in QuickForce to watch a specific org.
+
+### Org Health
+
+Your org at a glance, as rings: failed Apex jobs from the last 24 hours (red with a count, or a green check when all is well), daily API calls used, how many Setup changes people made today, and data and file storage used. Rings turn orange at 70% and red at 90%. If Salesforce reports an incident or upcoming maintenance for your org's instance, a warning ring comes first, linking to Salesforce Trust. It still shows when your org itself can't be reached during an outage, next to an "Org unreachable" ring. Click a ring to open Apex Jobs, Setup Audit Trail or the matching Setup page. Hover the Setup changes ring to see the latest three and who made them. Rings are ranked by how serious they are (an outage, failed jobs or a nearly full limit first, then warnings, then today's Setup changes), so a small card, which shows one ring at a time, leads with the most urgent.
+
+### My Day
+
+Your overdue and due-today tasks and today's events, in one card: overdue tasks first in red, then events by time, then today's tasks. Click to open the record, signed in. **Mark Complete** closes a task after asking you to confirm.
+
+### Pinned Report
+
+The totals of any report you choose: pipeline, case backlog, lead volume, anything you already have a report for. Paste the report's ID or link into the widget's **Report** setting. Summary reports also show their top groups. Each refresh runs the report, which counts towards your org's report usage (at most four runs an hour while Raycast is closed).
+
+### Pending Approvals
+
+Approval requests waiting on you, oldest first. Approve or Reject straight from the card, after a confirmation, or choose **Approve with Comment** or **Reject with Comment** to open the Pending Approvals command with a comment box.
+
+### My Cases
+
+Your open cases, marked with speech bubbles: breached service milestones first in red, then escalated ones and those due within two hours in orange, then the oldest. The right side shows the time left on the next milestone, or the case's age if your org doesn't use milestones. Click to open the case. **Close Case** sets it to your org's closed status after asking you to confirm.
+
+### My Deals
+
+Your open opportunities closing this month, marked with coins: past-due ones first in red and those closing this week in blue, each with its amount. Click to open the opportunity. **Push Close Date 1 Week** moves the close date a week out after asking you to confirm.
+
+When a card shows several rows, right-click it and pick the action, then the record: Close Case, Push Close Date, Mark Complete, Approve and Reject each list the records on the card.
+
+All widgets refresh about every 15 minutes while Raycast is closed. Org Health and Pinned Report only read from your org. My Day, My Cases, My Deals and Pending Approvals only change something when you click Mark Complete, Close Case, Push Close Date, Approve or Reject and confirm. Org Health's failed jobs and Setup changes need the "View Setup and Configuration" permission.
+
+---
+
+## Ask Raycast AI
+
+QuickForce gives Raycast AI tools to look things up in your orgs. Type `@quickforce` in Raycast AI and ask in plain language:
+
+- "How many open opportunities over 50k close this quarter?"
+- "What fields on Case relate to SLA?"
+- "Did any batch jobs fail in my sandbox today?"
+- "Who changed Setup this week?"
+- "Is Salesforce having issues on my org's instance?"
+- "When did Jane last log in, and did it fail?"
+- "Create a lead for Jane Doe at Acme in my sandbox"
+- "Set case 00001039 to Low priority"
+- "Freeze the user john@acme.com in my sandbox"
+
+The tools list your orgs, find objects and fields, run SOQL (including Tooling API queries), search and fetch records, look up users and their logins, and check limits, failed Apex jobs, Setup changes and Salesforce Trust. Name an org ("in prod", "in my sandbox") or leave it out to use your default org; answers always say which org they came from.
+
+It can also make small changes: create and update records, freeze or unfreeze users, reset a user's password, and open a record or Setup page in your browser. Each change comes with a confirmation showing the org, the record and each field's old and new value. **Whether Raycast shows it depends on your Raycast AI permissions** (Settings → AI → Tools): in **Auto**, the default on paid plans, Raycast decides when to ask and may run a change without asking. To be asked before every change, set Permissions to **Ask**, or add an Auto-review rule that asks first for QuickForce. AI can't delete records, deploy, run Apex or change permissions.
+
+**Production orgs are protected:** AI can't change them unless you turn on **Allow AI to Change Production Orgs** in QuickForce's extension settings. Sandboxes, scratch orgs and Developer Edition orgs work right away. When an org's type can't be checked, it's treated as production.
+
+Queries must be a single `SELECT` and return at most 200 rows. The tools use the same sf CLI logins as everything else, so no new sign-in is needed. Using AI extensions needs Raycast Pro or your own AI provider key.
 
 ---
 

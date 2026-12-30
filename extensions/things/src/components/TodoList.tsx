@@ -1,8 +1,12 @@
+// Extended from upstream TodoList: optional `loadTodos` override and `groupBy: 'dueDate'`.
+// Re-copy from upstream when that file changes, then re-apply these additions.
 import { List, getPreferenceValues, Icon } from '@raycast/api';
 import { useCachedPromise } from '@raycast/utils';
+import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 
 import { getListTodos, getCollections } from '../api';
+import { getLocalToday } from '../helpers';
 import { plural } from '../utils';
 
 import TodoListEmptyView from './TodoListEmptyView';
@@ -13,9 +17,14 @@ import type { CommandListName, TagWithParent, Todo } from '../types';
 type TodoListProps = {
   commandListName: CommandListName;
   displayActivationDates?: boolean;
+  /** Override the default `getListTodos(commandListName)` fetch. */
+  loadTodos?: () => Promise<Todo[]>;
+  /** Sectioning; default follows the groupByProjectOrArea preference. */
+  groupBy?: 'projectOrArea' | 'dueDate' | 'none';
 };
 
 type Section = { title?: string; todos: Todo[] };
+type TodoLoader = () => Promise<Todo[]>;
 
 const ALL_TAGS = 'all';
 const NO_TAG = 'none';
@@ -65,13 +74,32 @@ function buildTagHierarchy(tags: TagWithParent[]) {
   return { ancestorPath, getDescendants };
 }
 
-export default function TodoList({ commandListName, displayActivationDates }: TodoListProps) {
+function dueDateSectionTitle(dueDate: string): string {
+  const diff = dayjs(dueDate).diff(getLocalToday(), 'day');
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  if (diff < -1) return `${-diff} days ago`;
+  if (diff < 15) return dayjs(dueDate).format('dddd, MMM D');
+  return dayjs(dueDate).format('MMM D, YYYY');
+}
+
+export default function TodoList({ commandListName, displayActivationDates, loadTodos, groupBy }: TodoListProps) {
   const preferences = getPreferenceValues<Preferences>();
 
   const [searchText, setSearchText] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>(ALL_TAGS);
 
-  const { data: todos, isLoading, error, mutate } = useCachedPromise((name) => getListTodos(name), [commandListName]);
+  const {
+    data: todos,
+    isLoading,
+    error,
+    mutate,
+  } = useCachedPromise(
+    (listName: CommandListName, loader: (() => Promise<Todo[]>) | undefined) =>
+      loader ? loader() : getListTodos(listName),
+    [commandListName, loadTodos],
+  );
 
   const { data: collections } = useCachedPromise(() => getCollections('tagsWithHierarchy', 'lists'), [], {
     execute: !!todos,
@@ -150,16 +178,24 @@ export default function TodoList({ commandListName, displayActivationDates }: To
     return <ErrorView error={error} onRetry={() => mutate()} />;
   }
 
-  const groupByProjectOrArea = preferences.groupByProjectOrArea !== false;
+  const resolvedGroupBy = groupBy ?? (preferences.groupByProjectOrArea !== false ? 'projectOrArea' : 'none');
 
-  const sections: Record<string, Section> = groupByProjectOrArea
-    ? (filteredTodos?.reduce<Record<string, Section>>((acc, todo) => {
-        const key = todo.project?.id || todo.area?.id || 'no-project-or-area';
-        acc[key] ??= { title: todo.project?.name || todo.area?.name, todos: [] };
-        acc[key].todos.push(todo);
-        return acc;
-      }, {}) ?? {})
-    : { 'no-project-or-area': { title: undefined, todos: filteredTodos ?? [] } };
+  const sections: Record<string, Section> =
+    resolvedGroupBy === 'dueDate'
+      ? (filteredTodos?.reduce<Record<string, Section>>((acc, todo) => {
+          const key = todo.dueDate || 'none';
+          acc[key] ??= { title: todo.dueDate ? dueDateSectionTitle(todo.dueDate) : 'No deadline', todos: [] };
+          acc[key].todos.push(todo);
+          return acc;
+        }, {}) ?? {})
+      : resolvedGroupBy === 'projectOrArea'
+        ? (filteredTodos?.reduce<Record<string, Section>>((acc, todo) => {
+            const key = todo.project?.id || todo.area?.id || 'no-project-or-area';
+            acc[key] ??= { title: todo.project?.name || todo.area?.name, todos: [] };
+            acc[key].todos.push(todo);
+            return acc;
+          }, {}) ?? {})
+        : { 'no-project-or-area': { title: undefined, todos: filteredTodos ?? [] } };
 
   const tags = tagsWithHierarchy?.map((t) => t.name);
 
@@ -196,6 +232,7 @@ export default function TodoList({ commandListName, displayActivationDates }: To
               todo={todo}
               refreshTodos={mutate}
               commandListName={commandListName}
+              loadTodos={loadTodos as TodoLoader | undefined}
               displayActivationDates={displayActivationDates}
               tags={tags}
               lists={lists}
@@ -211,6 +248,7 @@ export default function TodoList({ commandListName, displayActivationDates }: To
                 todo={todo}
                 refreshTodos={mutate}
                 commandListName={commandListName}
+                loadTodos={loadTodos as TodoLoader | undefined}
                 displayActivationDates={displayActivationDates}
                 tags={tags}
                 lists={lists}

@@ -1,0 +1,16 @@
+mise WARN  Error loading settings file ~/.config/mise/config.toml: TOML parse error at line 1, column 7
+  |
+1 | [tools
+  |       ^
+unclosed table, expected `]`
+
+mise::config::parse_error
+
+  × Invalid TOML in config file
+   ╭─[~/.config/mise/config.toml:1:7]
+ 1 │ [tools
+   ·       ▲
+   ·       ╰── unclosed table, expected `]`
+ 2 │ jq = "1"
+   ╰────
+

@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Clipboard, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 
 import { listProjects, listSprints } from "./lib/api/directory";
 import { describeError } from "./lib/api/errors";
@@ -40,8 +40,37 @@ export default function CreateTicketCommand() {
   });
 
   const [dueDate, setDueDate] = useState<Date | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const submissionInFlight = useRef(false);
+  const [submissionError, dispatchSubmit, isSubmitting] = useActionState<string | undefined, FormValues>(
+    async (_previousError, values) => {
+      let ticket;
+      try {
+        ticket = await createTicket({
+          title: values.title.trim(),
+          description: values.description.trim(),
+          type: values.type as TicketType,
+          owningDepartmentId: values.owningDepartmentId,
+          assigneeUserId: values.assigneeUserId || undefined,
+          projectId: values.projectId || undefined,
+          sprintId: values.projectId ? values.sprintId || undefined : undefined,
+          dueDate: values.dueDate ? values.dueDate.toISOString() : undefined,
+          needsResponse: values.needsResponse,
+        });
+      } catch (error) {
+        return describeError(error);
+      } finally {
+        submissionInFlight.current = false;
+      }
+
+      void showToast({ style: Toast.Style.Success, title: "Ticket created", message: ticket.ticketNumber }).catch(
+        () => undefined,
+      );
+      push(<TicketDetail ticketId={ticket.id} />);
+      return undefined;
+    },
+    undefined,
+  );
 
   if (sessionError) {
     return <AuthErrorView error={sessionError} onRetry={retrySession} />;
@@ -49,7 +78,8 @@ export default function CreateTicketCommand() {
 
   const clearError = (field: string) => setErrors((current) => ({ ...current, [field]: undefined }));
 
-  const submit = async (values: FormValues) => {
+  const submit = (values: FormValues) => {
+    if (submissionInFlight.current || isSubmitting) return;
     const nextErrors: Record<string, string | undefined> = {};
 
     if (!values.title.trim()) nextErrors.title = "Give the ticket a title";
@@ -62,41 +92,8 @@ export default function CreateTicketCommand() {
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Creating ticket…" });
-    setIsSubmitting(true);
-
-    try {
-      const ticket = await createTicket({
-        title: values.title.trim(),
-        description: values.description.trim(),
-        type: values.type as TicketType,
-        owningDepartmentId: values.owningDepartmentId,
-        assigneeUserId: values.assigneeUserId || undefined,
-        projectId: values.projectId || undefined,
-        sprintId: values.projectId ? values.sprintId || undefined : undefined,
-        dueDate: values.dueDate ? values.dueDate.toISOString() : undefined,
-        needsResponse: values.needsResponse,
-      });
-
-      toast.style = Toast.Style.Success;
-      toast.title = "Ticket created";
-      toast.message = ticket.ticketNumber;
-      push(<TicketDetail ticketId={ticket.id} />);
-    } catch (error) {
-      const message = describeError(error);
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not create ticket";
-      toast.message = message;
-      toast.primaryAction = {
-        title: "Copy Error",
-        onAction: (shown) => {
-          Clipboard.copy(message);
-          shown.hide();
-        },
-      };
-    } finally {
-      setIsSubmitting(false);
-    }
+    submissionInFlight.current = true;
+    startTransition(() => dispatchSubmit(values));
   };
 
   const derived = derivePriority(dueDate);
@@ -107,6 +104,9 @@ export default function CreateTicketCommand() {
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Ticket" icon={Icon.Plus} onSubmit={submit} />
+          {submissionError && !isSubmitting ? (
+            <Action.CopyToClipboard title="Copy Error" content={submissionError} />
+          ) : null}
           <ActionPanel.Section title="Due Date">
             {[1, 2, 4, 24].map((hours) => (
               <Action
@@ -131,6 +131,9 @@ export default function CreateTicketCommand() {
         </ActionPanel>
       }
     >
+      {submissionError && !isSubmitting ? (
+        <Form.Description title="Could not create ticket" text={submissionError} />
+      ) : null}
       <Form.TextField
         id="title"
         title="Ticket Title"
@@ -143,7 +146,7 @@ export default function CreateTicketCommand() {
         id="description"
         title="Description"
         placeholder="What happened, and what should happen instead"
-        info="Everyone who can read the ticket can read this. Use a comment marked as an internal note for anything sensitive."
+        info="Everyone who can read the ticket can read this description."
         error={errors.description}
         onChange={() => clearError("description")}
         enableMarkdown

@@ -1,5 +1,10 @@
 # Caschys Blog Changelog
 
+## [Latest Headlines widget] - 2026-12-10
+
+- Read recent headlines in Root Search as rows or tiles and filter them by category.
+- Hover for the full headline. Choose whether to include the publication time and categories.
+
 ## [Archive Search and Reliability] - 2026-09-16
 
 - Fixed multi-page loading for small page sizes and when WordPress caps RSS responses.

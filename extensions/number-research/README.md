@@ -19,3 +19,9 @@ Enter any number to check if it has been discovered before. Shows whether you're
 ### Number Stats
 
 View the current number of the day, total numbers discovered, and the top searched numbers leaderboard.
+
+## Widgets
+
+### Number of the Day
+
+Keep the number of the day, the top searched number, and the total numbers discovered in view above Raycast's root search. Select the card to open Number Stats.

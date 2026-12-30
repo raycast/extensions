@@ -17,7 +17,8 @@ async function getMasPath(): Promise<string | null> {
   return null;
 }
 
-export async function scanMasUpdates(): Promise<AppUpdate[]> {
+/** The App Store apps with an update; null when mas could not answer (offline), so a caller keeps what it knew. */
+export async function scanMasUpdates(): Promise<AppUpdate[] | null> {
   const masPath = await getMasPath();
   if (!masPath) return [];
 
@@ -47,6 +48,6 @@ export async function scanMasUpdates(): Promise<AppUpdate[]> {
 
     return updates;
   } catch {
-    return [];
+    return null;
   }
 }

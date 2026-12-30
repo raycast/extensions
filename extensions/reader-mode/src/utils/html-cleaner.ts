@@ -310,6 +310,27 @@ const MIN_TEXT_LENGTH_FOR_DENSITY = 50;
  */
 const MAX_REMOVABLE_TEXT_RATIO = 0.3;
 
+/** Elements whose text a reader never sees. A Next.js payload script can outweigh the article. */
+const INVISIBLE_TEXT_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
+
+/** Length of the text a reader would see in `node`: textContent minus script, style, noscript and template. */
+function visibleTextLength(node: Node): number {
+  if (node.nodeType === 1 && INVISIBLE_TEXT_TAGS.has((node as Element).tagName.toUpperCase())) return 0;
+  // Iterative, in document order, so deeply nested markup can't exhaust the call stack. Each child
+  // list is read once: linkedom rebuilds childNodes on every access, so indexing it is quadratic.
+  const parts: string[] = [];
+  const stack = Array.from(node.childNodes).reverse();
+  while (stack.length) {
+    const current = stack.pop()!;
+    if (current.nodeType === 3) parts.push(current.nodeValue ?? "");
+    else if (current.nodeType === 1 && !INVISIBLE_TEXT_TAGS.has((current as Element).tagName.toUpperCase())) {
+      const children = Array.from(current.childNodes);
+      for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    }
+  }
+  return parts.join("").trim().length;
+}
+
 /**
  * Calculates the link density of an element.
  * Link density = (text length in links) / (total text length)
@@ -508,13 +529,14 @@ export function preCleanHtml(document: LinkedomDocument, url: string): CleaningR
   // "article-metadata-body" or "shared-story-body" matches [class*="meta"] / [class*="share"]
   // and would be deleted along with the whole article. Chrome is small and articles are not,
   // so an element holding a large share of the page's text is treated as content whatever
-  // its class name suggests.
-  const documentTextLength = (document.body?.textContent ?? "").trim().length;
+  // its class name suggests. Both sides count visible text only: an inline JSON payload
+  // would otherwise shrink the article's share below the threshold.
+  const documentTextLength = document.body ? visibleTextLength(document.body) : 0;
   const contentThreshold = documentTextLength * MAX_REMOVABLE_TEXT_RATIO;
 
   /** Would removing this element take a substantial part of the page's text with it? */
   const holdsSubstantialText = (el: Element): boolean =>
-    documentTextLength > 0 && (el.textContent ?? "").trim().length > contentThreshold;
+    documentTextLength > 0 && visibleTextLength(el) > contentThreshold;
 
   /**
    * An element may be removed unless it is an article container, an ancestor of one,

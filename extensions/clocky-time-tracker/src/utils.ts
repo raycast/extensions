@@ -1,4 +1,5 @@
-import { Session, Pause } from "./types";
+import { baseScheduleAt, holidayName, planAt } from "./calendar";
+import { Leave, Session, Pause, WorkCalendar } from "./types";
 
 export function isoNow() {
   return new Date().toISOString();
@@ -25,11 +26,22 @@ export function sumPauses(pauses: Pause[] | undefined, nowIso?: string) {
   }, 0);
 }
 
+export const AUTO_PAUSE_MS = 10 * 60_000;
+
+// A suspended or disabled background command must not turn an unattended Mac into hours of work.
+export function sessionEnd(session: Session, nowIso: string) {
+  if (session.end) return session.end;
+  if (session.lastActivity && !isSessionPaused(session) && msBetween(session.lastActivity, nowIso) >= AUTO_PAUSE_MS) {
+    return session.lastActivity;
+  }
+  return nowIso;
+}
+
 export function getWorkAndBreak(session: Session, nowIso?: string) {
   const start = session.start;
-  const end = session.end ?? nowIso;
-  const totalWork = end ? msBetween(start, end) : msBetween(start, new Date().toISOString());
-  const breaks = sumPauses(session.pauses, nowIso);
+  const end = sessionEnd(session, nowIso ?? isoNow());
+  const totalWork = msBetween(start, end);
+  const breaks = sumPauses(session.pauses, end);
   const net = Math.max(0, totalWork - breaks);
   return { totalWork, breaks, net };
 }
@@ -44,7 +56,7 @@ export function msToClock(ms: number) {
 }
 
 export function formatDelta(ms: number) {
-  const sign = ms >= 0 ? "+" : "-";
+  const sign = ms < 0 && Math.round(Math.abs(ms) / 1000) > 0 ? "-" : "+";
   return `${sign}${msToClock(Math.abs(ms))}`;
 }
 
@@ -56,9 +68,9 @@ export function formatTimeAt(date: Date) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function getEstimatedWorkEnd(now: Date, netMs: number, targetMs: number, isVacation = false) {
-  if (isVacation || targetMs <= 0) return null;
-  return new Date(now.getTime() + Math.max(0, targetMs - netMs));
+export function getEstimatedWorkEnd(now: Date, netMs: number, targetMs: number) {
+  if (netMs >= targetMs) return null;
+  return new Date(now.getTime() + targetMs - netMs);
 }
 
 export function formatDayLabel(date: Date) {
@@ -142,8 +154,8 @@ export type SessionSlice = {
 
 export function getSessionWorkWithinRange(session: Session, rangeStart: Date, rangeEnd: Date, nowIso?: string) {
   const sessionStart = new Date(session.start);
-  const sessionEnd = new Date(session.end ?? nowIso ?? new Date().toISOString());
-  const totalWork = overlapMs(sessionStart, sessionEnd, rangeStart, rangeEnd);
+  const end = new Date(sessionEnd(session, nowIso ?? isoNow()));
+  const totalWork = overlapMs(sessionStart, end, rangeStart, rangeEnd);
   const breaks = sumPausesWithinRange(session.pauses, rangeStart, rangeEnd, nowIso);
   const net = Math.max(0, totalWork - breaks);
   return { totalWork, breaks, net };
@@ -151,13 +163,15 @@ export function getSessionWorkWithinRange(session: Session, rangeStart: Date, ra
 
 export function getSessionSlicesForDay(sessions: Session[], day = new Date(), nowIso?: string): SessionSlice[] {
   const rangeStart = startOfDay(day);
-  const rangeEnd = endOfDay(day);
-  const nowMs = new Date(nowIso ?? new Date().toISOString()).getTime();
+  // Adjacent days share an exclusive boundary, even across daylight saving changes.
+  const rangeEnd = new Date(rangeStart);
+  rangeEnd.setDate(rangeStart.getDate() + 1);
+  const current = nowIso ?? isoNow();
   return sessions
     .map((session) => ({
       session,
       start: new Date(Math.max(new Date(session.start).getTime(), rangeStart.getTime())),
-      end: new Date(Math.min(session.end ? new Date(session.end).getTime() : nowMs, rangeEnd.getTime())),
+      end: new Date(Math.min(Date.parse(sessionEnd(session, current)), rangeEnd.getTime())),
       ...getSessionWorkWithinRange(session, rangeStart, rangeEnd, nowIso),
     }))
     .filter((slice) => slice.totalWork > 0 || slice.breaks > 0);
@@ -200,39 +214,46 @@ export function isWorkDay(day: Date, workDaysPerWeek: number): boolean {
   return (day.getDay() + 6) % 7 < workDayCount;
 }
 
-// Only work days carry the daily target; a vacation on a work day removes it.
-export function getDayTarget(day: Date, workDaysPerWeek: number, targetHours: number, vacationDays: string[]) {
-  const workDay = isWorkDay(day, workDaysPerWeek);
-  const isVacation = workDay && vacationDays.includes(dayKey(day));
-  const targetMs = workDay && !isVacation ? targetHours * 3600 * 1000 : 0;
-  return { isWorkDay: workDay, isVacation, targetMs };
+export function getDayTarget(day: Date, calendar: WorkCalendar) {
+  const key = dayKey(day);
+  const plan = planAt(calendar, key);
+  const { workDaysPerWeek, targetHours } = baseScheduleAt(calendar, key);
+  const scheduledMs = plan?.minutes
+    ? plan.minutes[(day.getDay() + 6) % 7] * 60_000
+    : isWorkDay(day, workDaysPerWeek)
+      ? targetHours * 3_600_000
+      : 0;
+  const workDay = scheduledMs > 0;
+  const manual = calendar.leave[key];
+  const holiday = workDay && !manual ? holidayName(key, plan?.region) : undefined;
+  const leave =
+    !workDay || manual === "Regular Workday" ? undefined : (manual ?? (holiday ? "Public Holiday" : undefined));
+  const targetMs = !leave || leave === "Time Off in Lieu" ? scheduledMs : 0;
+  return { isWorkDay: workDay, leave, targetMs, holiday };
 }
 
-export type WeekDaySummary = {
-  day: Date;
-  isWorkDay: boolean;
-  isVacation: boolean;
-  summary: ReturnType<typeof getDaySummary>;
-  targetMs: number;
-  delta: number;
-};
+export function getDailyProgress(sessions: Session[], day: Date, calendar: WorkCalendar, now: Date) {
+  const target = getDayTarget(day, calendar);
+  const summary = getDaySummary(sessions, day, now.toISOString());
+  const delta = summary.totals.net - target.targetMs;
+  const credit = getDayCredit(day, now, delta, target.leave);
+  return { day, ...target, summary, delta, credit };
+}
 
-export function getWeekSummary(
-  sessions: Session[],
-  weekStart: Date,
-  workDaysPerWeek: number,
-  targetHours: number,
-  vacationDays: string[],
-  nowIso?: string,
-) {
+// An unfinished day can earn overtime, but its remaining hours are not yet a debt.
+function getDayCredit(day: Date, now: Date, delta: number, leave?: Leave) {
+  const key = dayKey(day);
+  const today = dayKey(now);
+  if (key > today) return 0;
+  if (key === today && leave !== "Time Off in Lieu") return Math.max(0, delta);
+  return delta;
+}
+
+export function getWeekSummary(sessions: Session[], weekStart: Date, calendar: WorkCalendar, now = new Date()) {
   const start = startOfDay(weekStart);
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
-  const allDays: WeekDaySummary[] = eachDayOfInterval(start, end).map((day) => {
-    const target = getDayTarget(day, workDaysPerWeek, targetHours, vacationDays);
-    const summary = getDaySummary(sessions, day, nowIso);
-    return { day, ...target, summary, delta: summary.totals.net - target.targetMs };
-  });
+  const allDays = eachDayOfInterval(start, end).map((day) => getDailyProgress(sessions, day, calendar, now));
   const totals = allDays.reduce(
     (acc, d) => ({
       work: acc.work + d.summary.totals.work,
@@ -243,7 +264,7 @@ export function getWeekSummary(
   );
   const targetMs = allDays.reduce((acc, d) => acc + d.targetMs, 0);
   const days = allDays.filter((d) => d.isWorkDay || d.summary.slices.length > 0);
-  return { days, totals, targetMs, delta: totals.net - targetMs };
+  return { days, totals, targetMs, delta: Math.round(days.reduce((sum, day) => sum + day.credit, 0)) };
 }
 
 export function hasAnotherOpenSession(sessions: Session[], excludeId?: string): boolean {
@@ -363,6 +384,7 @@ export function getForgotClockInSuggestion(
 }
 
 export function closeSessionAt(session: Session, endIso: string) {
+  delete session.lastActivity;
   session.end = endIso;
   const endMs = new Date(endIso).getTime();
   // Keep every Pause within the Session: drop Pauses starting at/after the end, clamp the rest.
@@ -371,7 +393,7 @@ export function closeSessionAt(session: Session, endIso: string) {
     .map((pause) => (!pause.end || new Date(pause.end).getTime() > endMs ? { ...pause, end: endIso } : pause));
 }
 
-export function isStatusCommandStale(
+export function isTrackingStale(
   lastSeenIso: string | undefined,
   nowIso: string,
   staleAfterMs = 5 * 60 * 1000,

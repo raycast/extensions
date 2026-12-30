@@ -2,7 +2,7 @@ import { LocalStorage } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { createApiClient } from "../api";
-import type { SupportedLanguage } from "../types";
+import type { SupportedLanguage, SupportedNativeLanguage } from "../types";
 import { queryKeys, readSharedCache, removeSharedCache, writeSharedCache } from "../features/shared/query-keys";
 
 const CURRENT_LANGUAGE_KEY_PREFIX = "currentLanguage";
@@ -12,7 +12,7 @@ function getCurrentLanguageKey(authIdentity: string): string {
   return `${CURRENT_LANGUAGE_KEY_PREFIX}:${authIdentity}`;
 }
 
-export function useUserLanguages(authIdentity: string) {
+export function useUserLanguages(authIdentity: string, isAuthenticated: boolean) {
   const client = createApiClient();
   const currentLanguageKey = getCurrentLanguageKey(authIdentity);
   const [languageListRevision, setLanguageListRevision] = useState(() =>
@@ -59,6 +59,7 @@ export function useUserLanguages(authIdentity: string) {
     },
     [authIdentity, languageListRevision],
     {
+      execute: isAuthenticated,
       initialData: readSharedCache<SupportedLanguage[]>(languageListCacheKey),
       keepPreviousData: false,
     },
@@ -79,7 +80,8 @@ export function useUserLanguages(authIdentity: string) {
     },
     [authIdentity, nativeLanguageRevision],
     {
-      initialData: readSharedCache<SupportedLanguage | null>(nativeLanguageCacheKey),
+      execute: isAuthenticated,
+      initialData: readSharedCache<SupportedNativeLanguage | null>(nativeLanguageCacheKey),
       keepPreviousData: false,
     },
   );

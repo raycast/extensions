@@ -3,11 +3,11 @@
 /**
  * Público API endpoint discovery — a dev-only "spider" for the /api/ namespace.
  *
- * Público's WAF challenges every HTML route (homepage, /pesquisa) with an empty
- * 202, so a classic HTML crawler is useless here. The value lives in the JSON
- * API under https://www.publico.pt/api, which is NOT challenged. This script
- * probes that namespace against a slug wordlist and records what actually works,
- * writing a manifest the extension consumes as its source of truth.
+ * The extension only uses the JSON API under https://www.publico.pt/api. The
+ * HTML pages have been behind a WAF challenge on and off, and robots.txt
+ * disallows /pesquisa, so this script leaves them alone. It probes the API
+ * against a slug wordlist, checks that paging still does what the client
+ * relies on, and records the results.
  *
  * Run locally (your network is unrestricted) — NOT bundled into the extension:
  *   npm run discover
@@ -50,12 +50,13 @@ const SECTION_SLUGS = [
   "media",
   "ambiente",
   "azul",
-  "ecosfera",
+  "ecosfera", // responds, but nothing new since 2023-12 (checked 2026-12)
   "educacao",
   "saude",
   "brasil",
   "parlamento",
-  "gente",
+  "gente", // responds, but all but abandoned; People uses "pessoas"
+  "pessoas",
   "tendencias",
   "viagens",
   "gastronomia",
@@ -191,8 +192,40 @@ async function documentKnown(sampleId) {
   return out;
 }
 
+const idsOf = (r) => (Array.isArray(r.json) ? r.json.map((a) => a?.id) : []);
+
+/** True when both lists have items and the second brings something new. */
+function bringsNew(first, second) {
+  const seen = new Set(idsOf(first));
+  return seen.size > 0 && idsOf(second).some((id) => !seen.has(id));
+}
+
+/**
+ * Check the behaviour src/api/client.ts relies on. A route that ignores its
+ * parameter still answers 200 with articles, so each check compares two
+ * answers instead of looking at one.
+ */
+async function checkBehaviour() {
+  const get = (path) => probe(`${BASE}${path}`);
+  const checks = [
+    {
+      name: "Latest has a second page",
+      works: bringsNew(
+        await get("/list/ultimas"),
+        await get("/list/ultimas?page=2"),
+      ),
+    },
+  ];
+  console.log("\nChecking paging…");
+  for (const check of checks) {
+    console.log(`  ${check.works ? "✓" : "✗"} ${check.name}`);
+  }
+  return checks;
+}
+
 async function main() {
   const sections = await discoverSections();
+  const behaviour = await checkBehaviour();
   const working = sections.filter((s) => s.works);
   const sampleId = working.find((s) => s.sampleId)?.sampleId ?? null;
   const knownEndpoints = await documentKnown(sampleId);
@@ -201,16 +234,14 @@ async function main() {
     generatedAt: new Date().toISOString(),
     base: BASE,
     notes: [
-      "HTML routes (homepage, /pesquisa) are WAF-challenged (HTTP 202, empty body).",
-      "JSON /api/list/{slug} routes are open and return ~10 full article objects.",
-      "List endpoints ignore count/page/limit params — always ~10 items.",
-      "/api/list/pesquisa ignores its query param (returns the science feed).",
+      "JSON /api/list/{slug} routes are open and return 10 full article objects.",
+      "List endpoints accept a size param up to 50; above 50 the response collapses back to 10. /api/list/ultimas ignores size and always returns 10; use page=2, page=3 and so on.",
+      "SEARCH: /api/search?q= filters, but fuzzily: words up to two letters apart match (vulcão brings pulmão), sorted by date. Quotes do not help. Not used.",
+      "/api/list/pesquisa and /api/content/search ignore their query; /api/list/search returns nothing.",
+      "TOPICS: /api/list/{slug} also accepts tag slugs, not just sections " +
+        "(donald-trump, ebola, cinema). Unknown slugs return 0 items. This " +
+        "is how Search News works.",
       "Section label comes from each article's `rubrica` field; `secao` is null.",
-      "SEARCH: /api/list/{slug} also accepts TAG slugs, not just sections. " +
-        "Slugify a query (lowercase, strip accents, spaces->hyphens) and it " +
-        "returns topic-filtered articles (e.g. donald-trump, ebola, benfica). " +
-        "Unknown slugs return 0 items — a clean no-results signal. This is the " +
-        "viable replacement for the WAF-blocked /pesquisa HTML search.",
     ],
     workingSections: working.map(
       ({ slug, endpoint, label, items, paywalledRatio }) => ({
@@ -221,6 +252,7 @@ async function main() {
         paywalledRatio,
       }),
     ),
+    behaviour,
     allProbes: sections,
     knownEndpoints,
   };
@@ -251,6 +283,10 @@ function renderMarkdown(m) {
     "## Notes",
     "",
     ...m.notes.map((n) => `- ${n}`),
+    "",
+    "## Paging",
+    "",
+    ...m.behaviour.map((c) => `- ${c.works ? "✓" : "✗"} ${c.name}`),
     "",
     "## Working section feeds",
     "",

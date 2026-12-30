@@ -11,6 +11,7 @@ const ffmpegInstalled = isFFmpegInstalled();
 
 export function Entrance() {
   const loading = fileState$.loading.use();
+  const loadingDesc = fileState$.loadingDesc.use();
   const filePaths = fileState$.filePaths.use();
   useEffect(() => {
     refreshSelectedFiles();
@@ -20,7 +21,8 @@ export function Entrance() {
     return <TipForInstallFFmpeg />;
   }
 
-  if (loading) {
+  // Full-screen loading only for the first load and for "Only Supported Files" filtering (it shows progress).
+  if (loading && (filePaths.length === 0 || loadingDesc)) {
     return <TipForLoading />;
   }
 

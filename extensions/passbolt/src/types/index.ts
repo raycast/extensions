@@ -2,7 +2,14 @@
  * Shared types for Passbolt resources
  */
 
+export interface PasskeyInfo {
+  domain?: string;
+  prfSupport?: boolean;
+}
+
 export interface Resource {
+  passkey?: PasskeyInfo;
+  canEditPasskey?: boolean;
   id: string;
   name?: string | null;
   username: string;
@@ -13,7 +20,7 @@ export interface Resource {
   modified: string;
   created: string;
   deleted: boolean;
-  favorite?: boolean;
+  favorite?: boolean | { id: string } | null;
   folder_parent_id?: string | null;
   personal?: boolean;
   resource_type_id?: string;

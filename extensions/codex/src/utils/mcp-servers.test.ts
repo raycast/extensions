@@ -204,6 +204,52 @@ test("redacts secret values while retaining safe environment variable names", ()
   });
 });
 
+test("redacts credentials inside URLs and command arguments", () => {
+  const redacted = mcpServers.redactMcpServerConfig({
+    url: "https://user:pass@mcp.example.com/sse?api_key=url-secret&mode=full",
+    args: [
+      "-y",
+      "mcp-remote",
+      "https://mcp.example.com/mcp",
+      "--header",
+      "Cookie: session=header-secret",
+      "--header=Authorization: Bearer inline-flag-secret",
+      "--api-key",
+      "flag-secret",
+      "--token=inline-secret",
+      "Authorization: Bearer inline-header-secret",
+      "-e",
+      "NOTION_KEY=env-secret",
+      "--env=API_KEY=inline-env-secret",
+      "-e=TOKEN=short-env-secret",
+      "https://mcp.example.com/sse?bare-token-secret",
+      "postgresql://db-user:db-secret@localhost/app",
+    ],
+  });
+
+  assert.deepEqual(redacted, {
+    url: "https://••••••••@mcp.example.com/sse?api_key=••••••••&mode=••••••••",
+    args: [
+      "-y",
+      "mcp-remote",
+      "https://mcp.example.com/mcp",
+      "--header",
+      "••••••••",
+      "--header=••••••••",
+      "--api-key",
+      "••••••••",
+      "--token=••••••••",
+      "Authorization: ••••••••",
+      "-e",
+      "NOTION_KEY=••••••••",
+      "--env=API_KEY=••••••••",
+      "-e=TOKEN=••••••••",
+      "https://mcp.example.com/sse?••••••••",
+      "postgresql://••••••••@localhost/app",
+    ],
+  });
+});
+
 test("builds all named mutations without changing unrelated or unknown fields", () => {
   const original = {
     existing: { command: "old", unknown: { keep: true } },
@@ -224,15 +270,18 @@ test("builds all named mutations without changing unrelated or unknown fields", 
     type: "setEnabled",
     name: "existing",
     enabled: false,
+    expectedConfig: edited.existing,
   });
   const enabled = mcpServers.buildUpdatedMcpServerMap(disabled, {
     type: "setEnabled",
     name: "existing",
     enabled: true,
+    expectedConfig: disabled.existing,
   });
   const removed = mcpServers.buildUpdatedMcpServerMap(enabled, {
     type: "remove",
     name: "new_server",
+    expectedConfig: enabled.new_server,
   });
 
   assert.deepEqual(original.existing, {
@@ -263,6 +312,20 @@ test("builds all named mutations without changing unrelated or unknown fields", 
       }),
     /changed since you opened it/,
   );
+  for (const action of [
+    { type: "setEnabled", enabled: false },
+    { type: "remove" },
+  ] as const) {
+    assert.throws(
+      () =>
+        mcpServers.buildUpdatedMcpServerMap(original, {
+          ...action,
+          name: "existing",
+          expectedConfig: { command: "someone-elses" },
+        }),
+      /changed since you opened it/,
+    );
+  }
 });
 
 test("treats inherited object property names as ordinary server names", () => {
@@ -275,7 +338,7 @@ test("treats inherited object property names as ordinary server names", () => {
     () =>
       mcpServers.buildUpdatedMcpServerMap(
         {},
-        { type: "remove", name: "toString" },
+        { type: "remove", name: "toString", expectedConfig: {} },
       ),
     /no longer in this configuration/,
   );
@@ -301,7 +364,6 @@ test("builds stdio and HTTP configs while preserving unknown fields", () => {
     {
       name: "remote",
       transport: "http",
-      enabled: true,
       url: "https://new.example/mcp",
       authentication: "bearerEnvironment",
       bearerTokenEnvironmentName: "MCP_TOKEN",
@@ -315,7 +377,6 @@ test("builds stdio and HTTP configs while preserving unknown fields", () => {
     scopes: ["read"],
     oauth_resource: "https://old.example",
     unknown: { keep: true },
-    enabled: true,
     enabled_tools: ["search", "resolve"],
     bearer_token_env_var: "MCP_TOKEN",
     http_headers: { "x-api-key": "rotated-secret" },
@@ -330,7 +391,6 @@ test("builds stdio and HTTP configs while preserving unknown fields", () => {
     {
       name: "remote",
       transport: "http",
-      enabled: true,
       url: "https://new.example/mcp",
       authentication: "oauth",
       httpHeaders: "",
@@ -345,7 +405,6 @@ test("builds stdio and HTTP configs while preserving unknown fields", () => {
     {
       name: "local",
       transport: "stdio",
-      enabled: false,
       command: "npx",
       arguments: "-y\nserver-package",
       environmentVariables: "API_KEY=secret",
@@ -355,7 +414,6 @@ test("builds stdio and HTTP configs while preserving unknown fields", () => {
   assert.deepEqual(stdio, {
     unknown: { keep: true },
     cwd: "/srv/tool",
-    enabled: false,
     command: "npx",
     args: ["-y", "server-package"],
     env: { API_KEY: "secret" },
@@ -369,33 +427,47 @@ test("accepts package-style server names", () => {
   assert.ok(mcpServers.validateMcpServerName("bad name", []));
 });
 
-test("transport switches remove incompatible config and preserve unrelated options", () => {
+test("form edits preserve enablement while transport switches remove incompatible config", () => {
   const stdio = mcpServers.buildMcpServerConfig(
-    { name: "server", transport: "stdio", enabled: true, command: "node" },
+    { name: "server", transport: "stdio", command: "node" },
     {
       url: "https://example.test/mcp",
       oauth: { client_id: "public-client" },
       http_headers_helper: "get-headers",
+      enabled: false,
       tool_timeout_sec: 60,
     },
   );
   assert.deepEqual(stdio, {
     command: "node",
-    enabled: true,
+    enabled: false,
     tool_timeout_sec: 60,
   });
   const http = mcpServers.buildMcpServerConfig(
     {
       name: "server",
       transport: "http",
-      enabled: true,
       url: "https://example.test/mcp",
     },
     { command: "node", env_vars: ["TOKEN"], tool_timeout_sec: 60 },
   );
   assert.deepEqual(http, {
     url: "https://example.test/mcp",
-    enabled: true,
     tool_timeout_sec: 60,
   });
+});
+
+test("new server configs omit default enablement and survive JSON transport unchanged", () => {
+  const config = mcpServers.buildMcpServerConfig({
+    name: "Keenable",
+    transport: "stdio",
+    command: "npx",
+    arguments: "-y\n@keenable/mcp",
+  });
+
+  assert.deepEqual(config, {
+    command: "npx",
+    args: ["-y", "@keenable/mcp"],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(config)), config);
 });

@@ -1,5 +1,13 @@
 # Raycast Browsers Profiles
 
+## [Add Orion profiles] - 2026-12-20
+
+- Added support for Kagi Orion profiles, which are listed from `~/Applications/Orion/Orion Profiles` and launched as their own apps. Add `Orion` to the "Browsers Filter" preference if you changed it ([#16255](https://github.com/raycast/extensions/issues/16255))
+
+## [Fix browsers filter with spaces] - 2026-12-07
+
+- Trim whitespace and ignore empty entries in the "Browsers Filter" preference, so values like `Chrome, Firefox` match every listed browser
+
 ## [Add Brave Origin browser support] - 2026-09-07
 
 - Adding Brave Origin browser to supported browser list

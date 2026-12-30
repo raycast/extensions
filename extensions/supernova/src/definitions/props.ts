@@ -20,6 +20,7 @@ import {
   LightweightCachedTokenGroup
 } from "../managers/supernova-cache-compute"
 import { SupernovaSDK } from "../managers/supernova-sdk"
+import { JSX } from "react/jsx-runtime"
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Docs

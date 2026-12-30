@@ -1,3 +1,4 @@
+import { matchesPasskeyDomain, passkeyWebsite, externalPasskeyWebsite } from "./passkeys";
 import { getDomain } from "tldts";
 import type { Resource } from "../types";
 
@@ -20,18 +21,29 @@ export interface ActiveWebsite {
 // The current website only needs parsing once per ranking pass instead of once per entry.
 export interface WebsiteMatchContext {
   host: string;
+  passkeySite?: URL;
   domain: string | null;
   title?: string;
 }
 
-export function websiteMatchContext(currentUrl?: string, title?: string): WebsiteMatchContext | undefined {
+export function websiteMatchContext(currentUrl?: string, title?: string, vault?: URL): WebsiteMatchContext | undefined {
   const host = websiteHostname(currentUrl);
   if (!host) return undefined;
-  return { host, domain: getDomain(host, { allowPrivateDomains: true }), title };
+  return {
+    host,
+    passkeySite: vault && currentUrl ? externalPasskeyWebsite(currentUrl, vault) : passkeyWebsite(currentUrl),
+    domain: getDomain(host, { allowPrivateDomains: true }),
+    title,
+  };
 }
 
 export function websiteScore(resource: Resource, context?: WebsiteMatchContext): number {
   if (!context) return 0;
+  if (resource.passkey) {
+    const { domain } = resource.passkey;
+    if (!matchesPasskeyDomain(domain, context.passkeySite)) return 0;
+    return domain === context.host ? 2 : 1;
+  }
   let score = 0;
   for (const uri of [resource.uri, ...(resource.uris ?? [])]) {
     const host = websiteHostname(uri);
@@ -89,6 +101,7 @@ export function websiteRelevanceScore(
   if (!context) return 0;
   const urlScore = websiteScore(resource, context);
   if (urlScore) return urlScore === 2 ? 4 : 3;
+  if (resource.passkey) return 0;
   // Only Oracle's two known registrable domains share a provider alias.
   const oracleDomains = new Set(["oracle.com", "oraclecloud.com"]);
   if (context.domain && oracleDomains.has(context.domain)) {
@@ -108,13 +121,14 @@ export function chooseActiveWebsite<T extends Resource>(
   resources: T[],
   websites: ActiveWebsite[],
   extraLabels: (resource: T) => (string | null | undefined)[] = () => [],
+  vault?: URL,
 ): ActiveWebsite | undefined {
   if (websites.length === 1) return websites[0];
   let chosen: ActiveWebsite | undefined;
   let bestScore = 0;
   let bestCount = 0;
   for (const website of websites) {
-    const context = websiteMatchContext(website.url, website.title);
+    const context = websiteMatchContext(website.url, website.title, vault);
     let score = 0;
     let count = 0;
     for (const resource of resources) {
@@ -132,8 +146,13 @@ export function chooseActiveWebsite<T extends Resource>(
 }
 
 // Score once per entry, sorting only matches so the remaining vault order is preserved.
-export function partitionResourcesByWebsite<T extends Resource>(resources: T[], currentUrl?: string, title?: string) {
-  const context = websiteMatchContext(currentUrl, title);
+export function partitionResourcesByWebsite<T extends Resource>(
+  resources: T[],
+  currentUrl?: string,
+  title?: string,
+  vault?: URL,
+) {
+  const context = websiteMatchContext(currentUrl, title, vault);
   const matching: { resource: T; score: number }[] = [];
   const others: T[] = [];
   for (const resource of resources) {

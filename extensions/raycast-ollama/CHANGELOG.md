@@ -1,5 +1,10 @@
 # raycast-ollama Changelog
 
+## [Fix] - 2026-12-03
+
+- Fixed thinking staying on when "Thinking Effort" is None in "Global Model Settings": the form saved the value as `"false"`, which commands on global defaults sent to Ollama as `think: "false"` instead of `false`. Settings saved that way now read as None without re-saving.
+- Fixed "Wrong value" on Thinking Effort None in the per-command model form, which blocked saving it.
+
 ## [Improvement] - 2026-09-28
 
 - Added per-command model settings with global defaults fallback

@@ -1,0 +1,6 @@
+.npm-cache/
+node_modules/
+assets/*
+!assets/doistbot-stickers.png
+dist/
+raycast-env.d.ts

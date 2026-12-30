@@ -1,6 +1,5 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
 import { type SignOutResult, signOutTeak } from "../lib/oauth";
-import { grandfatheredApiKey } from "../lib/preferences";
 
 // Raycast runs each command fresh, so this lasts until the command closes.
 let signedOutThisRun = false;
@@ -16,10 +15,6 @@ export function SignOutAction({
   beforeSignOut,
   onSignedOut,
 }: SignOutActionProps) {
-  if (grandfatheredApiKey()) {
-    return null;
-  }
-
   return (
     <Action
       icon={Icon.Logout}

@@ -14,6 +14,8 @@ There is no official REST API that serves "atomic time in seconds." The correct 
 
 Both commands follow your system timezone by default. To preview a different zone, set an IANA timezone (e.g. `Europe/Berlin`) in the extension preferences (`Timezone Override`); leave it empty to keep following the system.
 
+To track a second timezone on the analog dial, enable **Show 24-hour GMT hand** in preferences and optionally set **GMT Hand Timezone** (defaults to `UTC`, supporting half-hour and 45-minute zones such as `Asia/Kolkata` and `Asia/Kathmandu`). The blue GMT hand points to the 24-hour inner chapter ring (`24` at the top for midnight, `12` at the bottom for noon).
+
 ## How the offset is calculated
 
 AtomTick sends a minimal SNTP request over UDP (`node:dgram`) and applies the standard NTP offset formula using all four timestamps (client send, server receive, server transmit, client receive), which cancels out most of the network round-trip delay:

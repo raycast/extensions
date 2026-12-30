@@ -4,7 +4,7 @@ use scripting additions
 
 script dataWrapper
 	property commonExtensions : {"png", "jpg", "jpeg", "webp", "pdf"}
-	property uncommonExtensions : {"psd", "tiff", "heif", "heic", "gif", "svg", "icns", "avif", "bmp"}
+	property uncommonExtensions : {"psd", "tiff", "heif", "heic", "gif", "svg", "icns", "avif", "jxl", "bmp"}
 	property veryUncommonExtensions : {"tif", "heifs", "heics", "ico", "astc", "dds", "exr", "ktx", "pbm", "pvr", "tga"}
 	property rareExtensions : {"pgm", "ppm", "pnm", "pfm", "dib", "hif", "acvi", "acvs", "jp2", "j2c", "jpf", "j2k", "jpx"}
 	property imagePaths : {}

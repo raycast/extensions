@@ -12,7 +12,6 @@
     "luisFilipePT",
     "LunaticMuch",
     "jomifepe",
-    "j3lte",
     "litomore",
     "ridemountainpig",
     "dbrooks",
@@ -20,6 +19,9 @@
     "kodie",
     "tim.shilov",
     "tofrankie"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "categories": [

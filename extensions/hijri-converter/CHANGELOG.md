@@ -1,5 +1,14 @@
 # Hijri Converter Changelog
 
+## [1.1.0] - 2026-12-15
+
+- Fixed day selection and validation across Hijri month and year changes, including 30 Shaban and 29 Ramadan 1448. Thanks to @cnkbekir for the report and feature ideas.
+- Added Islamic Days with eight observances, countdowns, multilingual search, and calendar import.
+- Added a Hijri Date widget, upcoming observances in the menu bar and Today view, and highlights in the 14-day calendar.
+- Added optional offline Diyanet dates for Türkiye and named the calendar used in the conversion preview.
+- Corrected civil estimates outside the Umm al-Qura table and rejected Gregorian dates before the Hijri epoch.
+- Added Arabic and Persian year input, a Reset to Today action, and distinct menu bar month abbreviations.
+
 ## [1.0.2] - 2026-01-28
 
 - Expanded valid Hijri year range (removed upper cap; now supports any year ≥ 1).

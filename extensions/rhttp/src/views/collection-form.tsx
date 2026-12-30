@@ -88,7 +88,7 @@ export function CollectionForm({ collectionId }: CollectionFormProps) {
             icon={Icon.HardDrive}
             shortcut={{
               macOS: { modifiers: ["cmd"], key: "s" },
-              windows: { modifiers: ["ctrl"], key: "s" },
+              Windows: { modifiers: ["ctrl"], key: "s" },
             }}
             onSubmit={handleSubmit}
           />
@@ -98,7 +98,7 @@ export function CollectionForm({ collectionId }: CollectionFormProps) {
             onAction={() => setHeaders([...headers, { key: "", value: "" }])}
             shortcut={{
               macOS: { modifiers: ["cmd"], key: "h" },
-              windows: { modifiers: ["ctrl"], key: "h" },
+              Windows: { modifiers: ["ctrl"], key: "h" },
             }}
           />
           {activeIndex !== null && (
@@ -114,7 +114,7 @@ export function CollectionForm({ collectionId }: CollectionFormProps) {
               }}
               shortcut={{
                 macOS: { modifiers: ["ctrl"], key: "h" },
-                windows: { modifiers: ["alt"], key: "h" },
+                Windows: { modifiers: ["alt"], key: "h" },
               }}
             />
           )}

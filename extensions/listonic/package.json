@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "listonic",
+  "title": "Listonic",
+  "description": "Unofficial extension, built independently of Listonic. Browse and edit shopping lists, add items, and check off purchases. Requires a Listonic account.",
+  "icon": "icon.png",
+  "author": "lchimaru",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "lists",
+      "title": "Shopping Lists",
+      "description": "Browse lists, add items, change amounts and categories",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "refreshToken",
+      "title": "Refresh Token",
+      "description": "refreshToken from localStorage (key auth-persist) on app.listonic.com. How to get it: https://github.com/lchimaru/listonic-raycast#refresh-token",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste refreshToken from app.listonic.com"
+    },
+    {
+      "name": "categoryLanguage",
+      "title": "Category Language",
+      "description": "Language of Listonic category names",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "data": [
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Polish",
+          "value": "pl"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

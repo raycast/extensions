@@ -15,14 +15,25 @@ import {
   usePromise,
 } from "@raycast/utils";
 import fsSync from "fs";
+import path from "path";
 import { useState } from "react";
-import { Folder } from "../types";
+import { Folder, FolderSortOrder } from "../types";
 import { t } from "../utils/i18n";
 import {
   isCustomIconFile,
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
-import { getFolders, MAX_SHORTCUT_SLOTS, updateFolder } from "../utils/storage";
+import {
+  decodeClipboardFilePath,
+  IS_WINDOWS,
+  isLocalAbsolutePath,
+} from "../utils/platform";
+import {
+  getFolderEmoji,
+  getFolders,
+  MAX_SHORTCUT_SLOTS,
+  updateFolder,
+} from "../utils/storage";
 
 interface EditFolderFormProps {
   folder: Folder;
@@ -34,6 +45,7 @@ interface EditFolderValues {
   icon: string;
   iconFile: string[];
   previewStyle: string;
+  sortBy: string;
   slot: string;
 }
 
@@ -45,12 +57,13 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
   const hasExistingImageIcon = isCustomIconFile(folder.icon);
   const isAbsoluteExistingFile = Boolean(
     hasExistingImageIcon &&
-    folder.icon?.startsWith("/") &&
+    isLocalAbsolutePath(folder.icon) &&
+    folder.icon &&
     fsSync.existsSync(folder.icon),
   );
 
   const [keepBuiltinAsset, setKeepBuiltinAsset] = useState<boolean>(
-    Boolean(hasExistingImageIcon && !folder.icon?.startsWith("/")),
+    Boolean(hasExistingImageIcon && !isLocalAbsolutePath(folder.icon)),
   );
 
   const { handleSubmit, itemProps } = useForm<EditFolderValues>({
@@ -64,17 +77,21 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
         let finalIcon = "";
         if (values.iconFile.length > 0 && values.iconFile[0]) {
           finalIcon = await prepareCustomFolderIcon(values.iconFile[0]);
-        } else if (values.icon.trim()) {
-          finalIcon = values.icon.trim();
-        } else if (keepBuiltinAsset && folder.icon) {
+        } else if (
+          keepBuiltinAsset &&
+          folder.icon &&
+          isCustomIconFile(folder.icon)
+        ) {
           finalIcon = folder.icon;
         }
 
         await updateFolder(folder.id, {
           name: values.name,
           icon: finalIcon,
+          emoji: values.icon.trim(),
           slot: assignedSlot,
           previewStyle: resolvedPreviewStyle,
+          sortBy: (values.sortBy || "manual") as FolderSortOrder,
         });
 
         await showToast({
@@ -93,12 +110,12 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
     },
     initialValues: {
       name: folder.name,
-      icon:
-        hasExistingImageIcon || folder.icon === "📁" ? "" : folder.icon || "",
+      icon: getFolderEmoji(folder),
       iconFile: isAbsoluteExistingFile && folder.icon ? [folder.icon] : [],
       previewStyle:
         folder.previewStyle ||
         (folder.icon === "default_folder.png" ? "plain" : "auto"),
+      sortBy: folder.sortBy || "manual",
       slot: folder.slot ? String(folder.slot) : "none",
     },
   });
@@ -107,7 +124,6 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
 
   function handleResetIcon() {
     itemProps.iconFile.onChange?.([]);
-    itemProps.icon.onChange?.("");
     itemProps.previewStyle.onChange?.("auto");
     setKeepBuiltinAsset(false);
     showToast({
@@ -124,9 +140,7 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -134,18 +148,17 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
         isCustomIconFile(decodedPath)
       ) {
         itemProps.iconFile.onChange?.([decodedPath]);
-        itemProps.icon.onChange?.("");
         setKeepBuiltinAsset(false);
         await showToast({
           style: Toast.Style.Success,
           title: "Icon Loaded from Clipboard",
-          message: decodedPath.split("/").pop(),
+          message: path.basename(decodedPath),
         });
       } else {
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -184,14 +197,21 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
             onSubmit={handleSubmit}
           />
           <Action
-            title="Paste Icon from Clipboard"
+            title={t.pasteIconAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
           <Action
             title={t.resetToDefaultIcon}
             icon={Icon.RotateAntiClockwise}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "r" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+            }}
             onAction={handleResetIcon}
           />
         </ActionPanel>
@@ -212,20 +232,28 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
         onChange={(files) => {
           itemProps.iconFile.onChange?.(files);
           if (files.length > 0) {
-            itemProps.icon.onChange?.("");
             setKeepBuiltinAsset(false);
           }
         }}
       />
-      <Form.Description text={t.folderIconDesc} />
+      <Form.Description
+        text={
+          keepBuiltinAsset && folder.icon
+            ? `${t.folderIconDesc} (Currently using preset "${folder.icon}" — press ${IS_WINDOWS ? "Ctrl+Shift+R" : "⇧⌘R"} to reset.)`
+            : t.folderIconDesc
+        }
+      />
 
       <Form.Dropdown
         {...itemProps.previewStyle}
         title={t.folderPreviewStyle}
         onChange={(val) => {
+          const prevVal = itemProps.previewStyle.value;
           itemProps.previewStyle.onChange?.(val);
-          itemProps.iconFile.onChange?.([]);
-          setKeepBuiltinAsset(false);
+          if (prevVal !== undefined && val !== prevVal) {
+            itemProps.iconFile.onChange?.([]);
+            setKeepBuiltinAsset(false);
+          }
         }}
       >
         <Form.Dropdown.Item
@@ -246,14 +274,30 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
         title={t.folderIconEmoji}
         placeholder={t.folderIconEmojiPlaceholder}
         info={t.folderIconEmojiInfo}
-        onChange={(val) => {
-          itemProps.icon.onChange?.(val);
-          if (val.trim()) {
-            itemProps.iconFile.onChange?.([]);
-            setKeepBuiltinAsset(false);
-          }
-        }}
       />
+
+      <Form.Dropdown {...itemProps.sortBy} title={t.sortItemsBy}>
+        <Form.Dropdown.Item
+          value="manual"
+          title={t.sortManual}
+          icon={Icon.List}
+        />
+        <Form.Dropdown.Item
+          value="mostUsed"
+          title={t.sortMostUsed}
+          icon={Icon.Star}
+        />
+        <Form.Dropdown.Item
+          value="recent"
+          title={t.sortRecent}
+          icon={Icon.Clock}
+        />
+        <Form.Dropdown.Item
+          value="alphabetical"
+          title={t.sortAlphabetical}
+          icon={Icon.Text}
+        />
+      </Form.Dropdown>
 
       <Form.Dropdown {...itemProps.slot} title={t.shortcutSlot}>
         {slotOptions.map((opt) => (

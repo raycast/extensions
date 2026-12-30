@@ -6,13 +6,14 @@ Compare geolocation across multiple providers.
 
 ## Compare IP Providers
 
-Look up an IP address across six free geolocation and registry providers in parallel to see where they agree or differ:
+Look up an IP address across seven free geolocation and registry providers in parallel to see where they agree or differ:
 
 - [ip-api.com](https://ip-api.com)
 - [ipwho.is](https://ipwho.is)
 - [ipapi.is](https://ipapi.is)
 - [ipinfo.io](https://ipinfo.io)
 - [InternetData](https://internetdata.io)
+- [IP2Location.io](https://www.ip2location.io)
 - [rdap.org](https://rdap.org)
 
 **IP Geolocation** Query Service from [ip-api.com](https://ip-api.com). The following notes are from the official website

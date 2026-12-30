@@ -1,3 +1,4 @@
+import { createServer } from "http"
 import { ApiImpl as NotionApi } from "../notion/api"
 import { NotionAdapter } from "./adapters"
 import { NOTION_INTEGRATION_TEST_API_TOKEN } from "../config"
@@ -6,9 +7,6 @@ import { Api as WebApi } from "../web/api"
 import { WebAdapter } from "../adapters/web/adapter"
 import { URL, URLMetadata } from "../adapters/web/dm"
 import { NewWebAdapter } from "../adapters/web/impl"
-import { RaycastAdapter } from "../adapters/raycast/adapter"
-import { Api as RaycastApi } from "../raycast/api"
-import { NewRaycastAdapter } from "../adapters/raycast/impl"
 
 jest.setTimeout(20 * 1000) // 20s
 
@@ -20,11 +18,6 @@ function getNotionAdapter(): NotionAdapter {
 function getWebAdapter(): WebAdapter {
     const webApi = new WebApi()
     return NewWebAdapter(webApi)
-}
-
-function getRaycastAdapter(): RaycastAdapter {
-    const raycastApi = new RaycastApi()
-    return NewRaycastAdapter(raycastApi)
 }
 
 test("integration_test_notion_adapter_search", async () => {
@@ -79,12 +72,24 @@ test("integration_test_notion_adapter_append_paragraph", async () => {
 })
 
 test("integration_test_web_adapter_get_metadata", async () => {
-    const adapter = getWebAdapter()
+    const server = createServer((_, response) => {
+        response.setHeader("Content-Type", "text/html")
+        response.end("<html><head><title>Memo test page</title></head></html>")
+    })
+    await new Promise<void>((resolve, reject) => {
+        server.once("error", reject)
+        server.listen(0, "127.0.0.1", resolve)
+    })
 
-    const metadata = await adapter.getMetadata(
-        URL.fromString("https://www.npmjs.com/package/html-metadata-parser") as URL
-    )
-
-    expect(metadata instanceof Error).toBeFalsy()
-    expect((metadata as URLMetadata).title).toContain("html-metadata-parser")
+    try {
+        const address = server.address()
+        if (!address || typeof address === "string") throw new Error("Missing test server address")
+        const url = URL.fromString(`http://127.0.0.1:${address.port}/page`)
+        if (url instanceof Error) throw url
+        const metadata = await getWebAdapter().getMetadata(url)
+        expect(metadata).toBeInstanceOf(URLMetadata)
+        expect((metadata as URLMetadata).title).toBe("Memo test page")
+    } finally {
+        server.close()
+    }
 })

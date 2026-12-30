@@ -264,6 +264,10 @@ export function useNetworkServices({ withFavorites = false } = {}) {
       if (isSessionGone(err)) return;
 
       console.error(`Error updating service status for ${service.name}:`, err);
+
+      // A widget cannot show a toast of its own, but Raycast shows one for an error its action throws
+      if (environment.entryPointType === "widget") throw err;
+
       setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
       pendingActions.current.delete(service.id);

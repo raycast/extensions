@@ -18,6 +18,7 @@ export class UnauthorizedError extends ApiError {
 export interface ErrorDetails {
   errorCode?: string;
   existingId?: string;
+  limitReason?: string;
 }
 
 export class BadRequestError extends ApiError {
@@ -33,6 +34,7 @@ export class BadRequestError extends ApiError {
         this.errorDetails = {
           errorCode: parsed.errorCode,
           existingId: parsed.existingId,
+          limitReason: typeof parsed.limitReason === "string" ? parsed.limitReason : undefined,
         };
       }
     } catch {
@@ -61,6 +63,8 @@ export class RestClient {
     return {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      // Without it the server hides languages newer than released versions know.
+      "X-Polidict-Languages": "any",
     };
   }
 

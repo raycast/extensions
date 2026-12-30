@@ -25,13 +25,21 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "mounted-disks",
+      "title": "Mounted Disks",
+      "description": "The volumes Eject Disk lists, with actions to show or eject each one.",
+      "interval": "15m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.103.10",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.1"
   },
   "devDependencies": {
-    "@types/node": "^25.0.10",
-    "@types/react": "^19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "@typescript-eslint/eslint-plugin": "^5.0.0",
     "@typescript-eslint/parser": "^5.0.0",
     "eslint": "^7.32.0",
@@ -51,7 +59,8 @@
     "macOS"
   ],
   "contributors": [
-    "LostViking09"
+    "LostViking09",
+    "0xAdriaTorralba"
   ],
     "categories": ["System"]
 }

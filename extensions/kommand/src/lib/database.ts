@@ -8,18 +8,12 @@
  *   ~/Library/Containers/com.curiouscode.kommand/Data/Library/Application Support/default.store
  */
 
-import { executeSQL, runAppleScript } from "@raycast/utils";
+import { executeSQL } from "@raycast/utils";
 import { existsSync } from "fs";
 import { homedir } from "os";
 import { resolve } from "path";
-import {
-  KommandShortcut,
-  ShortcutRow,
-  ShortcutRowWithApp,
-  ShortcutStep,
-} from "./types";
-
-const KOMMAND_BUNDLE_IDENTIFIER = "com.curiouscode.kommand";
+import { KommandShortcut, ShortcutRow, ShortcutRowWithApp } from "./types";
+import { decodeSteps } from "./steps";
 
 /** Path to Kommand's SwiftData SQLite store */
 export const DB_PATH = resolve(
@@ -30,40 +24,6 @@ export const DB_PATH = resolve(
 /** Check whether Kommand's shortcut library exists locally */
 export function hasKommandLibrary(): boolean {
   return existsSync(DB_PATH);
-}
-
-let _kommandAppPathPromise: Promise<string | null> | null = null;
-
-/** Resolve the installed Kommand app via Launch Services, independent of its path */
-export async function findKommandAppPath(): Promise<string | null> {
-  if (_kommandAppPathPromise) {
-    return _kommandAppPathPromise;
-  }
-
-  _kommandAppPathPromise = (async () => {
-    try {
-      const appPath = await runAppleScript(
-        `
-try
-  POSIX path of (path to application id "${KOMMAND_BUNDLE_IDENTIFIER}")
-on error
-  return ""
-end try
-`,
-      );
-
-      const trimmedPath = appPath.trim();
-      return trimmedPath.length > 0 ? trimmedPath : null;
-    } catch (error) {
-      console.error(
-        "Failed to resolve Kommand app via Launch Services:",
-        error,
-      );
-      return null;
-    }
-  })();
-
-  return _kommandAppPathPromise;
 }
 
 // ── Schema detection ────────────────────────────────────────────────────
@@ -153,42 +113,6 @@ ORDER BY a.ZLOCALIZEDNAME ASC, c.ZISDEFAULT ASC, c.ZNAME ASC, s.ZTITLE ASC
 }
 
 // ── Decoding ────────────────────────────────────────────────────────────
-
-/**
- * Decode the sequenceData blob (JSON-encoded [ShortcutStep]) with
- * fallback to legacy keyCode/modifierFlags columns.
- *
- * Mirrors the Swift logic in Shortcut.swift → `var steps`.
- */
-function decodeSteps(row: ShortcutRow): ShortcutStep[] {
-  // Primary path: decode JSON from sequenceData
-  if (row.sequenceData) {
-    try {
-      const json =
-        typeof row.sequenceData === "string"
-          ? row.sequenceData
-          : row.sequenceData.toString("utf-8");
-
-      if (json.length > 0) {
-        const decoded = JSON.parse(json) as ShortcutStep[];
-        if (Array.isArray(decoded) && decoded.length > 0) {
-          return decoded;
-        }
-      }
-    } catch {
-      // Fall through to legacy path
-    }
-  }
-
-  // Fallback: construct from legacy fields
-  const hasContent = row.legacyKeyCode !== 0 || row.legacyModifierFlags !== 0;
-  if (!hasContent) {
-    return [{ modifierFlags: 0 }];
-  }
-  return [
-    { keyCode: row.legacyKeyCode, modifierFlags: row.legacyModifierFlags },
-  ];
-}
 
 function rowToShortcut(row: ShortcutRow): KommandShortcut {
   return {

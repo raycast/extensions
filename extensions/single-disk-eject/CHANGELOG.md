@@ -1,5 +1,20 @@
 # Single Disk Eject Changelog
 
+## [Add Mounted Disks widget] - 2026-12-17
+
+- Added the Mounted Disks widget: it lists the same volumes as Eject Disk, including the Ignored Volumes preference, with actions to show a volume in Finder (File Explorer on Windows) or eject it
+- Fixed eject on macOS for volume names with quotes, `$` or backticks
+- Eject on macOS now targets the listed volume's mount point, so a volume that shares its name with another one (such as Recovery) is no longer confused with it
+- Updated to Raycast API 2.16
+
+## [Fix empty Ignored Volumes entries on Windows] - 2026-12-06
+
+- Skip blank entries in Ignored Volumes (e.g. a trailing comma) so they no longer hide every removable drive on Windows
+
+## [Trim Ignored Volumes] - 2026-12-01
+
+- Trim each Ignored Volumes entry so "Macintosh HD, Recovery" hides every listed volume on macOS
+
 ## [Windows Ejection Rework] - 2026-04-20
 
 - Replaced deprecated `wmic` command with PowerShell/CIM cmdlets that should work on all modern Windows versions

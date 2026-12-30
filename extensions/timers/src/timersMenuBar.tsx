@@ -1,5 +1,6 @@
 import { Icon, MenuBarExtra, launchCommand, LaunchType, getPreferenceValues } from "@raycast/api";
 import { useEffect } from "react";
+import useRefresh from "./hooks/useRefresh";
 import useTimers from "./hooks/useTimers";
 import { formatTime } from "./backend/formatUtils";
 import { Preferences, Timer } from "./backend/types";
@@ -12,17 +13,11 @@ export default function Command() {
     useTimers();
   const { defaultPresets, defaultVisibles, refreshDefaultVisibles, isLoadingVisibles } = useDefaultPresetVisibles();
 
+  useRefresh(refreshTimers);
   useEffect(() => {
-    refreshTimers();
     refreshDefaultVisibles();
-    setInterval(() => {
-      refreshTimers();
-    }, 1000);
   }, []);
 
-  if (isLoading) {
-    refreshTimers();
-  }
   const prefs = getPreferenceValues<Preferences>();
   if (shortCircuitMenuBar<Timer>(timers, prefs)) return null;
 

@@ -1,5 +1,10 @@
 # Udemy Coupons Changelog
 
+## [macOS coupon notifications] - 2026-12-07
+
+- Enable optional alerts for newly added courses from the **Free Udemy Courses** Actions menu. New courses are checked when you open the command.
+- Use **Send Test Notification** to check macOS delivery without waiting for a new course.
+
 ## [Update] - 2026-08-04
 
 ### Added

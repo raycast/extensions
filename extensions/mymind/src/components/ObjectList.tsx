@@ -1,8 +1,11 @@
-import { Grid, Icon, List, getPreferenceValues } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { getQuotation, textCard } from "../text-card";
+import { usePinnedObjects } from "../use-pins";
+import { Action, ActionPanel, Color, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
+import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getObjectScreenshotUrls, getObjectThumbnailUrls, listObjects } from "../api";
 import {
+  getObjectUrl,
   getObjectListIcon,
   getObjectPreviewSource,
   getObjectSubtitle,
@@ -11,9 +14,42 @@ import {
 } from "../helpers";
 import { getObjectDisplayTitle } from "../display-title";
 import { getErrorEmptyView } from "../error-utils";
-import { buildObjectQuery, TypeFilter } from "../object-query";
+import { buildObjectQuery, matchesLocalFilter, TypeFilter } from "../object-query";
 import { ObjectActions } from "./ObjectActions";
 import { getObjectKind, matchesTypeFilter } from "../object-kind";
+
+// Grid.Fit.Fill applies to every tile. Pad only the favicon, leaving previews full size.
+async function loadGridFavicons(_scope: string, origins: string[]): Promise<Record<string, string>> {
+  const icons: Record<string, string> = {};
+  await Promise.all(
+    origins.map(async (origin) => {
+      const icon = getFavicon(origin);
+      if (
+        typeof icon !== "object" ||
+        !("source" in icon) ||
+        typeof icon.source !== "string" ||
+        !icon.source.startsWith("https://")
+      )
+        return;
+      try {
+        const response = await fetch(icon.source, { signal: AbortSignal.timeout(5000) });
+        const type = response.headers.get("content-type")?.split(";")[0];
+        if (
+          !response.ok ||
+          !type ||
+          !["image/png", "image/jpeg", "image/webp", "image/x-icon", "image/vnd.microsoft.icon"].includes(type)
+        )
+          return;
+        const data = Buffer.from(await response.arrayBuffer()).toString("base64");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="240"><image x="125" y="85" width="70" height="70" xlink:href="data:${type};base64,${data}"/></svg>`;
+        icons[origin] = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      } catch {
+        // Keep the bookmark when the provider is unavailable.
+      }
+    }),
+  );
+  return icons;
+}
 
 const OBJECT_FETCH_LIMIT = 200;
 
@@ -53,6 +89,7 @@ function getTypeFilterIcon(typeFilter: TypeFilter): Icon {
 }
 
 export function ObjectList(props: {
+  topOfMind?: boolean;
   datasetKey?: string;
   hiddenAccessoryTagNames?: string[];
   searchBarPlaceholder: string;
@@ -65,17 +102,18 @@ export function ObjectList(props: {
   errorTitle?: string;
   errorEmptyView?: (error: unknown) => { title: string; description: string } | undefined;
 }) {
-  const datasetKey = props.datasetKey ?? "global";
+  const pins = usePinnedObjects(!!props.topOfMind);
+  const datasetKey = pins.scope + ":" + (props.topOfMind ? "pins" : (props.datasetKey ?? "global"));
   const hiddenAccessoryTagNames = new Set((props.hiddenAccessoryTagNames ?? []).map((name) => name.toLowerCase()));
   const [searchText, setSearchText] = useState("");
   const [selectedType, setSelectedType] = useState<TypeFilter>(props.initialType ?? "all");
   const [deletedObjectIds, setDeletedObjectIds] = useState<Set<string>>(new Set());
 
   const {
-    data: objects = [],
-    isLoading,
-    error,
-    revalidate,
+    data: results = [],
+    isLoading: searching,
+    error: searchError,
+    revalidate: reloadResults,
   } = useCachedPromise(
     async (scopeKey: string, query: string, typeFilter: TypeFilter) => {
       const builtQuery = buildObjectQuery(query, typeFilter);
@@ -95,6 +133,7 @@ export function ObjectList(props: {
     },
     [datasetKey, searchText, selectedType],
     {
+      execute: !props.topOfMind,
       onError: (error) => {
         if (props.errorEmptyView?.(error)) {
           return;
@@ -105,47 +144,88 @@ export function ObjectList(props: {
     },
   );
 
+  const objects = props.topOfMind ? pins.objects : results;
+  const error = props.topOfMind ? pins.error : searchError;
+  const isLoading = props.topOfMind ? pins.isLoading : searching;
+  const revalidate = props.topOfMind ? pins.refresh : reloadResults;
+  const filter = props.topOfMind ? searchText.trim().toLowerCase() : "";
+  const hasFilter = filter || selectedType !== "all";
+  const emptyTitle = props.topOfMind && hasFilter ? "No Matching Items" : props.emptyTitle;
+  const emptyDescription = props.topOfMind && hasFilter ? "Try another search or type filter." : props.emptyDescription;
+  const retry =
+    props.topOfMind && error ? (
+      <ActionPanel>
+        <Action title="Retry" icon={Icon.ArrowClockwise} onAction={pins.refresh} />
+      </ActionPanel>
+    ) : undefined;
+
   async function handleObjectDeleted(objectId: string) {
     setDeletedObjectIds((current) => new Set(current).add(objectId));
-    await revalidate();
+    if (!props.topOfMind) await revalidate();
   }
 
   const filteredObjects = useMemo(
     () =>
       objects.filter(
-        (item) => !item.deleted && !deletedObjectIds.has(item.id) && matchesTypeFilter(item, selectedType),
+        (item) =>
+          !item.deleted &&
+          !deletedObjectIds.has(item.id) &&
+          matchesTypeFilter(item, selectedType) &&
+          (!filter || matchesLocalFilter(item, filter)),
       ),
-    [deletedObjectIds, objects, selectedType],
+    [deletedObjectIds, objects, selectedType, filter],
   );
   const errorEmptyView = error
     ? (props.errorEmptyView?.(error) ?? getErrorEmptyView(error, props.errorTitle ?? "Couldn't load your mymind items"))
     : undefined;
-  const shouldUseGrid = isGridType(selectedType);
+  const shouldUseGrid = props.topOfMind || isGridType(selectedType);
   const mediaGridColumns = getMediaGridColumns();
+  // Keep the preview requests stable while filtering the saved pins locally.
+  const previewObjects = props.topOfMind ? objects : filteredObjects;
   const mediaObjectIds = useMemo(
     () =>
-      filteredObjects
+      previewObjects
         .filter((item) => {
           const kind = getObjectKind(item);
-          return kind === "image" || kind === "video" || kind === "pdf";
+          return (
+            kind === "image" ||
+            kind === "video" ||
+            kind === "pdf" ||
+            (props.topOfMind && kind !== "note" && !getQuotation(item))
+          );
         })
         .map((item) => item.id),
-    [filteredObjects],
+    [previewObjects, props.topOfMind],
   );
-  const { data: thumbnailUrls = {} } = useCachedPromise(
+  const { data: thumbnailUrls = {}, isLoading: loadingThumbnails } = useCachedPromise(
     async (scopeKey: string, ids: string[]) => await getObjectThumbnailUrls(ids, "1000x1000"),
     [datasetKey, mediaObjectIds],
     {
       initialData: {},
     },
   );
-  const { data: screenshotUrls = {} } = useCachedPromise(
+  const { data: screenshotUrls = {}, isLoading: loadingScreenshots } = useCachedPromise(
     async (scopeKey: string, ids: string[]) => await getObjectScreenshotUrls(ids),
     [datasetKey, mediaObjectIds],
     {
       initialData: {},
     },
   );
+  const linkOrigins = useMemo(() => {
+    const origins: Record<string, string> = {};
+    if (props.topOfMind && !loadingThumbnails && !loadingScreenshots) {
+      for (const item of objects) {
+        if (thumbnailUrls[item.id] || screenshotUrls[item.id] || getObjectKind(item) !== "link") continue;
+        const url = getObjectUrl(item);
+        if (url) origins[item.id] = new URL(url).origin;
+      }
+    }
+    return origins;
+  }, [props.topOfMind, objects, loadingThumbnails, loadingScreenshots, thumbnailUrls, screenshotUrls]);
+  const origins = [...new Set(Object.values(linkOrigins))];
+  const { data: favicons = {} } = useCachedPromise(loadGridFavicons, [datasetKey, origins], {
+    execute: origins.length > 0,
+  });
   const dropdown = (
     <List.Dropdown
       tooltip="Filter Results"
@@ -177,31 +257,60 @@ export function ObjectList(props: {
         searchBarAccessory={dropdown}
         throttle
       >
-        {filteredObjects.length === 0 ? (
+        {filteredObjects.length === 0 && !isLoading ? (
           <Grid.EmptyView
-            title={errorEmptyView?.title ?? props.emptyTitle}
-            description={errorEmptyView?.description ?? props.emptyDescription}
+            title={errorEmptyView?.title ?? emptyTitle}
+            actions={retry}
+            description={errorEmptyView?.description ?? emptyDescription}
           />
         ) : null}
         {filteredObjects.map((item) => {
-          const subtitle = getObjectSubtitle(item);
+          const quote = props.topOfMind ? getQuotation(item) : undefined;
+          const note =
+            props.topOfMind && getObjectKind(item) === "note" && typeof item.content?.body === "string"
+              ? item.content.body
+              : undefined;
+          const card = quote ? textCard(quote.body, true) : note ? textCard(note, false) : undefined;
+          const subtitle = quote
+            ? "Quote"
+            : (getObjectSubtitle(item) ?? (props.topOfMind ? getObjectTypeLabel(item) : undefined));
           const userTagNames = getUserTagNames(item, 2).filter(
             (tagName) => !hiddenAccessoryTagNames.has(tagName.toLowerCase()),
           );
 
+          const thumbnailUrl = thumbnailUrls[item.id];
+          const screenshotUrl = screenshotUrls[item.id];
+          const preview = props.topOfMind
+            ? (card ??
+              thumbnailUrl ??
+              screenshotUrl ??
+              favicons[linkOrigins[item.id]] ?? {
+                source: getObjectKind(item) === "note" ? "grid-pencil.svg" : "grid-bookmark.svg",
+                tintColor: Color.SecondaryText,
+              })
+            : getObjectPreviewSource(item, { screenshotUrl, thumbnailUrl });
+
           return (
             <Grid.Item
               key={item.id}
-              content={getObjectPreviewSource(item, {
-                screenshotUrl: screenshotUrls[item.id],
-                thumbnailUrl: thumbnailUrls[item.id],
-              })}
-              title={getObjectDisplayTitle(item)}
+              content={preview}
+              title={quote?.name ?? getObjectDisplayTitle(item)}
               subtitle={subtitle}
               keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}
-              accessory={userTagNames.length > 0 ? { tooltip: userTagNames.join(", ") } : undefined}
+              accessory={
+                !props.topOfMind && pins.ids?.has(item.id)
+                  ? { icon: Icon.Pin, tooltip: ["Top of Mind", ...userTagNames].join(", ") }
+                  : userTagNames.length > 0
+                    ? { tooltip: userTagNames.join(", ") }
+                    : undefined
+              }
               actions={
-                <ObjectActions object={item} onDeleted={() => handleObjectDeleted(item.id)} onRefetch={revalidate} />
+                <ObjectActions
+                  pinned={pins.ids?.has(item.id)}
+                  object={item}
+                  onDeleted={() => handleObjectDeleted(item.id)}
+                  onRefetch={revalidate}
+                />
               }
             />
           );
@@ -220,10 +329,11 @@ export function ObjectList(props: {
       throttle
       searchBarAccessory={dropdown}
     >
-      {filteredObjects.length === 0 ? (
+      {filteredObjects.length === 0 && !isLoading ? (
         <List.EmptyView
-          title={errorEmptyView?.title ?? props.emptyTitle}
-          description={errorEmptyView?.description ?? props.emptyDescription}
+          title={errorEmptyView?.title ?? emptyTitle}
+          actions={retry}
+          description={errorEmptyView?.description ?? emptyDescription}
         />
       ) : null}
       {filteredObjects.map((item) => {
@@ -241,10 +351,18 @@ export function ObjectList(props: {
             })}
             title={getObjectDisplayTitle(item)}
             subtitle={subtitle}
-            accessories={userTagNames.map((tagName) => ({ tag: tagName }))}
+            accessories={[
+              ...userTagNames.map((tagName) => ({ tag: tagName })),
+              ...(!props.topOfMind && pins.ids?.has(item.id) ? [{ icon: Icon.Pin, tooltip: "Top of Mind" }] : []),
+            ]}
             keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}
             actions={
-              <ObjectActions object={item} onDeleted={() => handleObjectDeleted(item.id)} onRefetch={revalidate} />
+              <ObjectActions
+                pinned={pins.ids?.has(item.id)}
+                object={item}
+                onDeleted={() => handleObjectDeleted(item.id)}
+                onRefetch={revalidate}
+              />
             }
           />
         );

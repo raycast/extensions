@@ -1,14 +1,5 @@
 import { runAppleScript } from '@raycast/utils';
-import type {
-  CommandListName,
-  Todo,
-  TodoSummary,
-  TodoDetails,
-  ProjectDetails,
-  AreaDetails,
-  CollectionMap,
-  QuickFindData,
-} from './types';
+import type { CommandListName, Todo, CollectionMap, QuickFindData } from './types';
 import { organizeLists } from './helpers';
 
 export class ThingsError extends Error {
@@ -23,7 +14,7 @@ export class ThingsError extends Error {
   }
 }
 
-export const executeJxa = async (script: string, operation?: string) => {
+export const executeJxa = async (script: string, operation?: string, timeout = 60_000) => {
   try {
     // JSON.stringify runs inside JXA itself (rather than relying on osascript's own
     // object serialization) so undefined-valued keys are dropped per the JSON spec,
@@ -31,7 +22,7 @@ export const executeJxa = async (script: string, operation?: string) => {
     // could mistake for one occurring inside user-authored text (name/notes).
     const result = await runAppleScript(`JSON.stringify((function(){${script}})())`, {
       language: 'JavaScript',
-      timeout: 60 * 1000, // 60 seconds
+      timeout,
     });
 
     // Some calls only update data and don't return anything
@@ -117,21 +108,6 @@ const mapTagWithHierarchyJxa = `tag => {
   };
 }`;
 
-const mapProjectTodoJxa = `todo => {
-  const props = todo.properties();
-  return {
-    id: props.id,
-    name: props.name,
-    status: props.status,
-    notes: props.notes || '',
-    tags: todo.tagNames(),
-    areaTags: null,
-    dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : '',
-    activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : '',
-    creationDate: props.creationDate ? props.creationDate.toISOString() : '',
-  };
-}`;
-
 const mapProjectJxa = `project => {
   const props = project.properties();
   const areaRef = props.area;
@@ -148,24 +124,7 @@ const mapProjectJxa = `project => {
     tags: project.tagNames(),
     dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : '',
     activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : '',
-    area,
-    todos: project.toDos().map(${mapProjectTodoJxa})
-  };
-}`;
-
-const mapAreaTodoJxa = `todo => {
-  const props = todo.properties();
-  return {
-    id: props.id,
-    name: props.name,
-    status: props.status,
-    notes: props.notes || '',
-    tags: todo.tagNames(),
-    areaTags: null,
-    dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : '',
-    activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : '',
-    creationDate: props.creationDate ? props.creationDate.toISOString() : '',
-    isProject: props.pcls === "project",
+    area
   };
 }`;
 
@@ -174,231 +133,40 @@ const mapAreaJxa = `area => {
   return {
     id: props.id,
     name: props.name,
-    tags: area.tagNames(),
-    todos: area.toDos().map(${mapAreaTodoJxa})
+    tags: area.tagNames()
   };
 }`;
 
-/** Build the JXA snippet that defines `todos` for queryTodosJxa, scoped to the given filter. */
-function buildTodosSourceJxa(opts: {
-  listName?: string | null;
-  projectId?: string | null;
-  areaId?: string | null;
-}): string {
-  if (opts.projectId) {
-    const id = escapeJxa(opts.projectId);
-    return `const projectMatches = things.projects.whose({id: '${id}'})();
-  const todos = projectMatches.length ? projectMatches[0].toDos() : [];`;
-  }
-  if (opts.areaId) {
-    const id = escapeJxa(opts.areaId);
-    return `const areaMatches = things.areas.whose({id: '${id}'})();
-  const todos = areaMatches.length ? areaMatches[0].toDos() : [];`;
-  }
-  if (opts.listName) {
-    const listId = commandListNameToListIdMapping[opts.listName as CommandListName] ?? escapeJxa(opts.listName);
-    return `const todos = things.lists.byId('${listId}').toDos();`;
-  }
-  return `const todos = things.toDos();`;
-}
+// Run in the same osascript process as the read so macOS checks the same sender.
+const checkBackgroundAutomation = `
+  ObjC.import('CoreServices');
+  ObjC.import('AppKit');
+  ObjC.bindFunction('AEDeterminePermissionToAutomateTarget', ['int', ['void *', 'unsigned int', 'unsigned int', 'bool']]);
+  const target = $.NSAppleEventDescriptor.descriptorWithBundleIdentifier(appId);
+  const anyEvent = 0x2a2a2a2a; // kAEWildCard ('****')
+  const status = $.AEDeterminePermissionToAutomateTarget(target.aeDesc, anyEvent, anyEvent, false);
+  if (status === -600) throw new Error("Application can't be found among running apps");
+  if (status === -1743 || status === -1744) throw new Error('Automation permission required');
+  if (status !== 0) throw new Error('Automation preflight failed (' + status + ')');
+`;
 
-export async function queryTodosJxa(
+/**
+ * Run a JXA snippet that defines `todos` (an array of Things to-do specifiers) and map each
+ * one to the UI `Todo` shape.
+ */
+const mapTodosViaJxa = (
   appId: string,
-  opts: {
-    listName?: string | null;
-    projectId?: string | null;
-    areaId?: string | null;
-  } = {},
-): Promise<TodoSummary[]> {
+  todosSource: string,
+  operation: string,
+  background = false,
+  timeout?: number,
+): Promise<Todo[]> => {
   return executeJxa(
     `
-  const things = Application('${appId}');
-  ${buildTodosSourceJxa(opts)}
-  return todos.map(todo => {
-    const props = todo.properties();
-    const projectRef = props.project;
-    const areaRef = props.area;
-    const s = props.status;
-    return {
-      id: props.id,
-      name: props.name,
-      status: s !== 'open' ? s : undefined,
-      dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : undefined,
-      dueDateIsRecurring: false,
-      activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : undefined,
-      isRecurring: false,
-      projectName: projectRef ? projectRef.name() : undefined,
-      projectId: projectRef ? projectRef.id() : undefined,
-      areaName: areaRef ? areaRef.name() : undefined,
-      areaId: areaRef ? areaRef.id() : undefined,
-    };
-  });
-`,
-    `Query todos`,
-  );
-}
-
-export async function queryTodoDetailsJxa(appId: string, todoId: string): Promise<TodoDetails | null> {
-  const result = await executeJxa(
-    `
-  const things = Application('${appId}');
-  const matches = things.toDos.whose({id: '${escapeJxa(todoId)}'})();
-  if (!matches.length) return null;
-  const todo = matches[0];
-  const props = todo.properties();
-  const projectRef = props.project;
-  const areaRef = props.area;
-  return {
-    id: props.id,
-    name: props.name,
-    status: props.status,
-    notes: props.notes || '',
-    tags: (todo.tagNames() || '').split(', ').filter(t => t),
-    dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : undefined,
-    dueDateIsRecurring: false,
-    activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : undefined,
-    isRecurring: false,
-    projectName: projectRef ? projectRef.name() : undefined,
-    projectId: projectRef ? projectRef.id() : undefined,
-    areaName: areaRef ? areaRef.name() : undefined,
-    areaId: areaRef ? areaRef.id() : undefined,
-    checklistItems: null,
-  };
-`,
-    `Get todo details`,
-  );
-  if (!result) return null;
-  return result as TodoDetails;
-}
-
-export async function queryTodosDetailsJxa(appId: string, todoIds: string[]): Promise<TodoDetails[]> {
-  if (!todoIds.length) return [];
-  const idList = todoIds.map((id) => `'${escapeJxa(id)}'`).join(', ');
-  const results: TodoDetails[] = await executeJxa(
-    `
-  const things = Application('${appId}');
-  const ids = [${idList}];
-  return ids.map(id => {
-    const matches = things.toDos.whose({id: id})();
-    if (!matches.length) return null;
-    const todo = matches[0];
-    const props = todo.properties();
-    const projectRef = props.project;
-    const areaRef = props.area;
-    return {
-      id: props.id,
-      name: props.name,
-      status: props.status,
-      notes: props.notes || '',
-      tags: (todo.tagNames() || '').split(', ').filter(t => t),
-      dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : undefined,
-      dueDateIsRecurring: false,
-      activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : undefined,
-      isRecurring: false,
-      projectName: projectRef ? projectRef.name() : undefined,
-      projectId: projectRef ? projectRef.id() : undefined,
-      areaName: areaRef ? areaRef.name() : undefined,
-      areaId: areaRef ? areaRef.id() : undefined,
-      checklistItems: null,
-    };
-  }).filter(t => t !== null);
-`,
-    `Get todos details`,
-  );
-  return results ?? [];
-}
-
-export async function searchTodosJxa(appId: string, query: string): Promise<TodoSummary[]> {
-  const escaped = escapeJxa(query);
-  return executeJxa(
-    `
-  const things = Application('${appId}');
-  const q = '${escaped}'.toLowerCase();
-  const todos = things.toDos().filter(todo => {
-    const props = todo.properties();
-    return props.status === 'open' &&
-      ((props.name || '').toLowerCase().includes(q) || (props.notes || '').toLowerCase().includes(q));
-  });
-  return todos.map(todo => {
-    const props = todo.properties();
-    const projectRef = props.project;
-    const areaRef = props.area;
-    return {
-      id: props.id,
-      name: props.name,
-      dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : undefined,
-      dueDateIsRecurring: false,
-      activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : undefined,
-      isRecurring: false,
-      projectName: projectRef ? projectRef.name() : undefined,
-      projectId: projectRef ? projectRef.id() : undefined,
-      areaName: areaRef ? areaRef.name() : undefined,
-      areaId: areaRef ? areaRef.id() : undefined,
-    };
-  });
-`,
-    `Search todos`,
-  );
-}
-
-export async function queryProjectDetailsJxa(appId: string, projectId: string): Promise<ProjectDetails | null> {
-  const result = await executeJxa(
-    `
-  const things = Application('${appId}');
-  const matches = things.projects.whose({id: '${escapeJxa(projectId)}'})();
-  if (!matches.length) return null;
-  const project = matches[0];
-  const props = project.properties();
-  const areaRef = props.area;
-  const todoCount = project.toDos().filter(t => t.status() === 'open').length;
-  return {
-    id: props.id,
-    name: props.name,
-    status: props.status,
-    notes: props.notes || '',
-    tags: (project.tagNames() || '').split(', ').filter(t => t),
-    dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : undefined,
-    activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : undefined,
-    areaId: areaRef ? areaRef.id() : undefined,
-    areaName: areaRef ? areaRef.name() : undefined,
-    todoCount,
-  };
-`,
-    `Get project details`,
-  );
-  if (!result) return null;
-  return result as ProjectDetails;
-}
-
-export async function queryAreaDetailsJxa(appId: string, areaId: string): Promise<AreaDetails | null> {
-  const result = await executeJxa(
-    `
-  const things = Application('${appId}');
-  const matches = things.areas.whose({id: '${escapeJxa(areaId)}'})();
-  if (!matches.length) return null;
-  const area = matches[0];
-  const props = area.properties();
-  const todos = area.toDos().filter(t => t.status() === 'open' && !t.project());
-  const projects = area.projects().filter(p => p.status() === 'open');
-  return {
-    id: props.id,
-    name: props.name,
-    tags: (area.tagNames() || '').split(', ').filter(t => t),
-    projectCount: projects.length,
-    todoCount: todos.length,
-  };
-`,
-    `Get area details`,
-  );
-  if (!result) return null;
-  return result as AreaDetails;
-}
-
-export const getListTodosViaJXA = (appId: string, commandListName: CommandListName): Promise<Todo[]> => {
-  return executeJxa(
-    `
-  const things = Application('${appId}');
-  const todos = things.lists.byId('${commandListNameToListIdMapping[commandListName]}').toDos();
+  const appId = ${JSON.stringify(appId)};
+  ${background ? checkBackgroundAutomation : ''}
+  const things = Application(appId);
+  ${todosSource}
 
   return todos.map(todo => {
     const props = todo.properties();
@@ -445,6 +213,7 @@ export const getListTodosViaJXA = (appId: string, commandListName: CommandListNa
       dueDate: props.dueDate ? ${formatLocalDateJxa}(props.dueDate) : '',
       activationDate: props.activationDate ? ${formatLocalDateJxa}(props.activationDate) : '',
       creationDate: props.creationDate ? props.creationDate.toISOString() : '',
+      completionDate: props.completionDate ? ${formatLocalDateJxa}(props.completionDate) : undefined,
       isProject: props.pcls === "project",
       areaTags: areaTags || null,
       project,
@@ -452,8 +221,147 @@ export const getListTodosViaJXA = (appId: string, commandListName: CommandListNa
     };
   });
 `,
-    `Get ${commandListName} list`,
+    operation,
+    timeout,
   );
+};
+
+/**
+ * Run a JXA snippet that defines `collection` (an unevaluated to-do collection specifier) and map
+ * it to the UI `Todo` shape. Each property is read for the whole collection in one Apple Event
+ * instead of one event per to-do, which is far faster for large lists.
+ */
+const mapCollectionViaJxa = (
+  appId: string,
+  collectionSource: string,
+  operation: string,
+  {
+    onlyOpen = false,
+    background = false,
+    timeout,
+  }: { onlyOpen?: boolean; background?: boolean; timeout?: number } = {},
+): Promise<Todo[]> =>
+  executeJxa(
+    `
+  const appId = ${JSON.stringify(appId)};
+  ${background ? checkBackgroundAutomation : ''}
+  const things = Application(appId);
+  const collection = ${collectionSource};
+  const fmt = ${formatLocalDateJxa};
+
+  const ids = collection.id();
+  if (!ids.length) return [];
+  const names = collection.name();
+  const statuses = collection.status();
+  const notes = collection.notes();
+  const tags = collection.tagNames();
+  const dueDates = collection.dueDate();
+  const activationDates = collection.activationDate();
+  const creationDates = collection.creationDate();
+  const completionDates = collection.completionDate();
+  const projectIds = collection.project.id();
+  const projectNames = collection.project.name();
+  const projectStatuses = collection.project.status();
+  const projectNotes = collection.project.notes();
+  const projectTags = collection.project.tagNames();
+  const projectDueDates = collection.project.dueDate();
+  const projectActivationDates = collection.project.activationDate();
+  const projectAreaIds = collection.project.area.id();
+  const projectAreaNames = collection.project.area.name();
+  const projectAreaTags = collection.project.area.tagNames();
+  const areaIds = collection.area.id();
+  const areaNames = collection.area.name();
+  const areaTags = collection.area.tagNames();
+  const projectIdSet = new Set(things.projects.id());
+
+  const todos = [];
+  for (let i = 0; i < ids.length; i++) {
+    ${onlyOpen ? `if (statuses[i] !== 'open') continue;` : ''}
+    let project = null;
+    let area = null;
+    let tagsOfArea = '';
+    if (projectIds[i]) {
+      let projectArea = null;
+      if (projectAreaIds[i]) {
+        projectArea = { id: projectAreaIds[i], name: projectAreaNames[i] };
+        tagsOfArea = projectAreaTags[i] || '';
+      }
+      project = {
+        id: projectIds[i],
+        name: projectNames[i],
+        status: projectStatuses[i],
+        notes: projectNotes[i] || '',
+        tags: projectTags[i],
+        dueDate: projectDueDates[i] ? fmt(projectDueDates[i]) : '',
+        activationDate: projectActivationDates[i] ? fmt(projectActivationDates[i]) : '',
+        area: projectArea,
+      };
+    } else if (areaIds[i]) {
+      area = { id: areaIds[i], name: areaNames[i] };
+      tagsOfArea = areaTags[i] || '';
+    }
+    todos.push({
+      id: ids[i],
+      name: names[i],
+      status: statuses[i],
+      notes: notes[i] || '',
+      tags: tags[i],
+      dueDate: dueDates[i] ? fmt(dueDates[i]) : '',
+      activationDate: activationDates[i] ? fmt(activationDates[i]) : '',
+      creationDate: creationDates[i] ? creationDates[i].toISOString() : '',
+      completionDate: completionDates[i] ? fmt(completionDates[i]) : undefined,
+      isProject: projectIdSet.has(ids[i]),
+      areaTags: tagsOfArea || null,
+      project,
+      area,
+    });
+  }
+  return todos;
+`,
+    operation,
+    timeout,
+  );
+
+export const getListTodosViaJXA = (
+  appId: string,
+  commandListName: CommandListName,
+  background = false,
+): Promise<Todo[]> =>
+  mapCollectionViaJxa(
+    appId,
+    `things.lists.byId('${commandListNameToListIdMapping[commandListName]}').toDos`,
+    `Get ${commandListName} list`,
+    { background, timeout: background ? 25_000 : undefined },
+  );
+
+export const getOpenTodosViaJXA = (appId: string): Promise<Todo[]> =>
+  mapCollectionViaJxa(appId, 'things.toDos', 'Query todos', { onlyOpen: true });
+
+export const getTodosByIdViaJXA = (appId: string, ids: string[]): Promise<Todo[]> => {
+  const idList = ids.map((id) => `'${escapeJxa(id)}'`).join(', ');
+  return mapTodosViaJxa(
+    appId,
+    `const todos = [${idList}]
+      .map(id => things.toDos.whose({id: id})()[0] || things.projects.whose({id: id})()[0])
+      .filter(t => t);`,
+    'Get details',
+  );
+};
+
+export const getOpenTodoCountsViaJXA = async (appId: string, projectIds: string[]): Promise<Record<string, number>> => {
+  if (!projectIds.length) return {};
+  const idList = projectIds.map((id) => `'${escapeJxa(id)}'`).join(', ');
+  const counts = await executeJxa(
+    `const things = Application('${appId}');
+    const counts = {};
+    [${idList}].forEach(id => {
+      const project = things.projects.whose({id: id})()[0];
+      counts[id] = project ? project.toDos.status().filter(s => s === 'open').length : 0;
+    });
+    return counts;`,
+    'Count open to-dos',
+  );
+  return (counts ?? {}) as Record<string, number>;
 };
 
 const jxaFetches = [
@@ -489,18 +397,37 @@ export const getQuickFindDataJXA = async (appId: string): Promise<QuickFindData>
   return executeJxa(
     `
     const things = Application('${appId}');
-    const areas = things.areas().map(area => ({ id: area.id(), name: area.name() }));
-    const projects = things.projects().map(project => ({
-      id: project.id(), name: project.name(),
-      areaName: project.area() ? project.area().name() : undefined,
+    const areaIds = things.areas.id();
+    const areaNames = things.areas.name();
+    const areas = areaIds.map((id, i) => ({ id, name: areaNames[i] }));
+
+    const projectIds = things.projects.id();
+    const projectNames = things.projects.name();
+    const projectAreaNames = things.projects.area.name();
+    const projects = projectIds.map((id, i) => ({
+      id,
+      name: projectNames[i],
+      areaName: projectAreaNames[i] || undefined,
     }));
-    const todos = things.toDos().filter(t => t.status() === 'open').map(todo => ({
-      id: todo.id(),
-      name: todo.name(),
-      status: 'open',
-      projectName: todo.project() ? todo.project().name() : undefined,
-      areaName: todo.area() ? todo.area().name() : (todo.project() ? todo.project().area()?.name() : undefined),
-    }));
+
+    const todoCollection = things.toDos;
+    const todoIds = todoCollection.id();
+    const todoNames = todoCollection.name();
+    const todoStatuses = todoCollection.status();
+    const todoProjectNames = todoCollection.project.name();
+    const todoAreaNames = todoCollection.area.name();
+    const todoProjectAreaNames = todoCollection.project.area.name();
+    const todos = [];
+    for (let i = 0; i < todoIds.length; i++) {
+      if (todoStatuses[i] !== 'open') continue;
+      todos.push({
+        id: todoIds[i],
+        name: todoNames[i],
+        status: 'open',
+        projectName: todoProjectNames[i] || undefined,
+        areaName: todoAreaNames[i] || todoProjectAreaNames[i] || undefined,
+      });
+    }
     return { areas, projects, todos };
   `,
     'Get quick find data',

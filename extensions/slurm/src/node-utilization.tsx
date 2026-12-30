@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, List, environment, useNavigation, Keyboard } from "@raycast/api";
+import { usePoll } from "./lib/live";
 import { useCachedPromise } from "@raycast/utils";
 import { listJobs, listNodes, type Job, type SlurmNode } from "./lib/slurm";
-import { formatBytesMB, formatPercent, gpuCountFromGres, gpuCountFromTres } from "./lib/format";
+import { fetchGpuDashboard, type DashboardNode, type GpuDashboard } from "./lib/gpu-dashboard";
+import { formatMem, nodeStateColor } from "./lib/format";
+import { allocatedVramPct, gpuAccessories, nodeAccessories } from "./lib/row-ui";
+import { classifySshError } from "./lib/errors";
+import { STATE_TONE, aggregateFigures, nodeFigures, nodesChart, stateCounts } from "./lib/node-chart";
+import { expandHostlist } from "./lib/hostlist";
 import { useActiveHosts, useSlurmUsers } from "./lib/session";
 import { fetchPerCluster, type ClusterResult } from "./lib/multi";
 import { matchesQuery } from "./lib/search";
 import { ClusterAuthRow } from "./lib/components/ClusterAuthRow";
+import { NodeJobsView } from "./lib/components/NodeJobsView";
 import {
   ClusterFilterDropdown,
   FILTER_ALL,
@@ -42,7 +49,7 @@ export default function NodeUtilization() {
     { execute: hosts.length > 0, keepPreviousData: true },
   );
 
-  const { data: jobResults } = useCachedPromise(
+  const { data: jobResults, revalidate: revalidateMine } = useCachedPromise(
     async (key: string) => {
       const pairs = JSON.parse(key) as Array<[string, string]>;
       const list = pairs.map(([h]) => h).filter((h) => h && !!users[h]);
@@ -52,14 +59,33 @@ export default function NodeUtilization() {
     {
       execute: hosts.length > 0 && hosts.some((h) => !!users[h]),
       keepPreviousData: true,
+      onError: () => {},
     },
   );
 
-  useEffect(() => {
-    if (!hosts.length) return;
-    const t = setInterval(() => revalidateNodes(), 30_000);
-    return () => clearInterval(t);
-  }, [hostsKey, revalidateNodes]);
+  // Live GPU telemetry, for the clusters that serve a dashboard. Kept in its own
+  // request rather than folded into listNodes so a slow or missing dashboard
+  // never delays the node list itself — fetchGpuDashboard resolves to null
+  // instead of throwing, so there is no per-cluster error row to render here.
+  const { data: dashboards, revalidate: revalidateDash } = useCachedPromise(
+    async (key: string) => {
+      const list = (JSON.parse(key) as string[]).filter(Boolean);
+      const pairs = await Promise.all(list.map(async (h) => [h, await fetchGpuDashboard(h)] as const));
+      return Object.fromEntries(pairs) as Record<string, GpuDashboard | null>;
+    },
+    [hostsKey],
+    { execute: hosts.length > 0, keepPreviousData: true, onError: () => {} },
+  );
+
+  usePoll(
+    () => {
+      revalidateNodes();
+      revalidateDash();
+      revalidateMine();
+    },
+    30_000,
+    hosts.length > 0,
+  );
 
   // Per-cluster set of nodes the user has running jobs on.
   const myNodeSets = useMemo(() => {
@@ -120,10 +146,10 @@ export default function NodeUtilization() {
 
   return (
     <List
-      isLoading={nodesLoading || hostsLoading}
+      isLoading={hostsLoading || (nodesLoading && !nodeResults)}
       filtering={false}
       onSearchTextChange={setSearchText}
-      navigationTitle={hosts.length ? `HPC Util — ${hosts.join(", ")}` : "HPC Util"}
+      navigationTitle="HPC Util"
       searchBarPlaceholder="Filter nodes…"
       pagination={{
         pageSize: PAGE_SIZE,
@@ -145,20 +171,36 @@ export default function NodeUtilization() {
       )}
 
       {totalNodes === 0 && allFailures.length === 0 && !nodesLoading ? (
-        <List.EmptyView title="No nodes match this filter" icon={Icon.MagnifyingGlass} />
+        <List.EmptyView
+          title={searchText || filter !== FILTER_ALL ? "No nodes match this filter" : "No nodes"}
+          description={searchText || filter !== FILTER_ALL ? "Clear the search or pick another partition." : undefined}
+          icon={Icon.MagnifyingGlass}
+        />
       ) : null}
 
       {okClusters.map((r) => {
         const nodes = shownByHost.get(r.host);
         if (!nodes || nodes.length === 0) return null;
+        const scoped = filter !== FILTER_ALL;
         return (
           <List.Section key={r.host} title={r.host} subtitle={`${matchesPerHost.get(r.host) ?? 0} nodes`}>
+            {searchText ? null : (
+              <OverviewRow
+                host={r.host}
+                nodes={r.data}
+                dash={dashboards?.[r.host] ?? null}
+                names={scoped ? r.data.map((n) => n.name) : null}
+                meUser={users[r.host]}
+              />
+            )}
             {nodes.map((n) => (
               <NodeRow
                 key={`${r.host}:${n.name}`}
                 n={n}
                 host={r.host}
+                meUser={users[r.host]}
                 myJobs={myNodeSets[r.host]?.has(n.name) ?? false}
+                dash={dashboards?.[r.host]?.byNode[n.name] ?? null}
               />
             ))}
           </List.Section>
@@ -168,53 +210,190 @@ export default function NodeUtilization() {
   );
 }
 
-function NodeRow({ n, host, myJobs }: { n: SlurmNode; host: string; myJobs: boolean }) {
-  const usedMem = Math.max(0, n.realMemoryMB - n.freeMemoryMB);
-  const cpuRatio = n.cpuLoad != null && n.cpuTot ? n.cpuLoad / n.cpuTot : null;
-  const cpuColor =
-    cpuRatio == null ? Color.SecondaryText : cpuRatio > 1.0 ? Color.Red : cpuRatio > 0.7 ? Color.Orange : Color.Green;
-  const stateColor = nodeStateColor(n.state);
-  const gpuTotal = gpuCountFromGres(n.gres);
-  const gpuAlloc = gpuCountFromTres(n.allocTres) || gpuCountFromGres(n.gresUsed);
+function NodeRow({
+  n,
+  host,
+  meUser,
+  myJobs,
+  dash,
+}: {
+  n: SlurmNode;
+  host: string;
+  meUser?: string;
+  myJobs: boolean;
+  dash: DashboardNode | null;
+}) {
+  const { push } = useNavigation();
 
-  const accessories: List.Item.Accessory[] = [
-    { tag: { value: shortState(n.state), color: stateColor } },
-    {
-      tag: {
-        value: n.cpuLoad != null ? `cpu ${n.cpuLoad.toFixed(2)}/${n.cpuTot}` : `cpu —/${n.cpuTot}`,
-        color: cpuColor,
-      },
-    },
-    {
-      tag: {
-        value: `mem ${formatBytesMB(usedMem)}/${formatBytesMB(n.realMemoryMB)} (${formatPercent(usedMem, n.realMemoryMB)})`,
-        color: usedMem / Math.max(1, n.realMemoryMB) > 0.85 ? Color.Red : Color.Blue,
-      },
-    },
-  ];
-  if (gpuTotal) {
-    accessories.push({
-      tag: {
-        value: `gpu ${gpuAlloc}/${gpuTotal}`,
-        color: gpuAlloc >= gpuTotal ? Color.Red : gpuAlloc > 0 ? Color.Orange : Color.Green,
-      },
-    });
-  }
+  const accessories: List.Item.Accessory[] = nodeAccessories(n, dash);
   if (myJobs) {
-    accessories.push({ icon: { source: Icon.Person, tintColor: Color.Yellow } });
+    accessories.push({ icon: { source: Icon.Person, tintColor: Color.Yellow }, tooltip: "Your jobs run here" });
   }
 
   return (
     <List.Item
-      title={n.name}
-      subtitle={n.partitions.join(",")}
-      icon={{ source: Icon.Circle, tintColor: stateColor }}
+      title={{ value: n.name, tooltip: [n.state, n.partitions.join(","), n.reason].filter(Boolean).join(" · ") }}
+      icon={{ source: Icon.Circle, tintColor: nodeStateColor(n.state) }}
       keywords={[host, n.state, ...n.partitions, n.features]}
       accessories={accessories}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy Node Name" content={n.name} />
-          {n.reason ? <Action.CopyToClipboard title="Copy Reason" content={n.reason} /> : null}
+          <Action
+            title="Show Running Jobs"
+            icon={Icon.Hammer}
+            onAction={() => push(<NodeJobsView node={n} host={host} meUser={meUser} />)}
+          />
+          <ActionPanel.Section>
+            <Action.CopyToClipboard title="Copy Node Name" content={n.name} />
+            {n.reason ? <Action.CopyToClipboard title="Copy Reason" content={n.reason} /> : null}
+          </ActionPanel.Section>
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+// First row of each cluster section: the whole cluster (or the partition the
+// dropdown narrows to) summarised with the same chips a node row uses; ↵ opens
+// the one-screen chart of every node.
+function OverviewRow({
+  host,
+  nodes,
+  dash,
+  names,
+  meUser,
+}: {
+  host: string;
+  nodes: SlurmNode[];
+  dash: GpuDashboard | null;
+  names: string[] | null;
+  meUser?: string;
+}) {
+  const { push } = useNavigation();
+  const total = aggregateFigures(
+    nodes.map((n) => nodeFigures(n, "load", dash?.byNode[n.name])),
+    nodes,
+    "load",
+  );
+  return (
+    <List.Item
+      title="Overview"
+      icon={{ source: Icon.BarChart, tintColor: Color.Blue }}
+      keywords={[host]}
+      accessories={gpuAccessories({
+        gpuTotal: total.gpuTotal,
+        gpuAlloc: total.gpuAlloc,
+        gpuUtil: total.gpuUtil,
+        vram: dash ? allocatedVramPct(nodes.flatMap((n) => dash.byNode[n.name]?.gpus ?? [])) : null,
+      })}
+      actions={
+        <ActionPanel>
+          <Action
+            title="Show Overview"
+            icon={Icon.BarChart}
+            onAction={() => push(<ClusterOverview host={host} names={names} meUser={meUser} />)}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+// The whole cluster on one screen: per-node bars (or per-shape rows plus a
+// state strip when there are too many nodes), with totals in the sidebar.
+// Fetches on its own so it stays live while open; the node drill-down stays
+// reachable from the action panel.
+function ClusterOverview({ host, names, meUser }: { host: string; names: string[] | null; meUser?: string }) {
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    async (h: string) => {
+      const [nodes, dash] = await Promise.all([listNodes(h), fetchGpuDashboard(h)]);
+      return { nodes, dash };
+    },
+    [host],
+    // Errors render in the body on first load; after that a failed tick just
+    // keeps the last good picture.
+    { keepPreviousData: true, onError: () => {} },
+  );
+  usePoll(revalidate, 30_000);
+
+  const keep = names ? new Set(names) : null;
+  const nodes = (data?.nodes ?? []).filter((n) => !keep || keep.has(n.name));
+  const dash = data?.dash?.byNode ?? null;
+  const total = nodes.length
+    ? aggregateFigures(
+        nodes.map((n) => nodeFigures(n, "load", dash?.[n.name])),
+        nodes,
+        "load",
+      )
+    : null;
+
+  let markdown = "";
+  if (error && !data) {
+    const info = classifySshError(error, host);
+    markdown = `### ${info.title}\n\n${info.hint ?? info.message}`;
+  } else if (data) {
+    markdown = [
+      nodes.length
+        ? nodesChart({
+            nodes,
+            mode: "load",
+            appearance: environment.appearance,
+            dash,
+            totalLabel: "all",
+            title: "Nodes",
+          })
+        : "No nodes.",
+    ].join("\n\n");
+  }
+
+  const realMB = nodes.reduce((a, n) => a + n.realMemoryMB, 0);
+  const usedMB = nodes.reduce((a, n) => a + Math.max(0, n.realMemoryMB - n.freeMemoryMB), 0);
+  const cores = nodes.reduce((a, n) => a + n.cpuTot, 0);
+  const coresAlloc = nodes.reduce((a, n) => a + n.cpuAlloc, 0);
+
+  return (
+    <Detail
+      isLoading={isLoading && !data}
+      navigationTitle={`${host}${names ? " (filtered)" : ""} — Overview`}
+      markdown={markdown}
+      metadata={
+        total ? (
+          <Detail.Metadata>
+            <Detail.Metadata.TagList title={`Nodes · ${nodes.length}`}>
+              {stateCounts(nodes).map((c) => (
+                <Detail.Metadata.TagList.Item key={c.kind} text={`${c.count} ${c.kind}`} color={STATE_TONE[c.kind]} />
+              ))}
+            </Detail.Metadata.TagList>
+            {/* Absolute amounts only — the chart's "all" row has the percentages. */}
+            <Detail.Metadata.Label title="Cores Allocated" text={`${coresAlloc} / ${cores}`} icon={Icon.ComputerChip} />
+            <Detail.Metadata.Label
+              title="Memory"
+              text={`${formatMem(usedMB)} / ${formatMem(realMB)}`}
+              icon={Icon.MemoryStick}
+            />
+          </Detail.Metadata>
+        ) : undefined
+      }
+      actions={
+        <ActionPanel>
+          <Action
+            title="Refresh"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={() => revalidate()}
+          />
+          {nodes.length ? (
+            <ActionPanel.Submenu title="Show Running Jobs on…" icon={Icon.Hammer}>
+              {nodes.map((n) => (
+                <Action.Push
+                  key={n.name}
+                  title={n.name}
+                  icon={{ source: Icon.Circle, tintColor: nodeStateColor(n.state) }}
+                  target={<NodeJobsView node={n} host={host} meUser={meUser} />}
+                />
+              ))}
+            </ActionPanel.Submenu>
+          ) : null}
         </ActionPanel>
       }
     />
@@ -227,21 +406,6 @@ function nodeHaystack(host: string, n: SlurmNode): string {
   return [host, n.name, n.state, ...n.partitions, n.features].join(" ");
 }
 
-function shortState(state: string): string {
-  // scontrol returns "MIXED+DRAIN" etc. Take the leading flag.
-  return state.split("+")[0].split(",")[0];
-}
-
-function nodeStateColor(state: string): Color {
-  const s = state.toLowerCase();
-  if (s.includes("down") || s.includes("drain") || s.includes("fail")) return Color.Red;
-  if (s.includes("alloc")) return Color.Blue;
-  if (s.includes("mix")) return Color.Purple;
-  if (s.includes("idle")) return Color.Green;
-  if (s.includes("reserved") || s.includes("maint")) return Color.Orange;
-  return Color.SecondaryText;
-}
-
 function buildNodeSet(jobs: Job[]): Set<string> {
   const set = new Set<string>();
   for (const j of jobs) {
@@ -249,47 +413,4 @@ function buildNodeSet(jobs: Job[]): Set<string> {
     for (const n of expandHostlist(j.reasonOrNodeList)) set.add(n);
   }
   return set;
-}
-
-function expandHostlist(hl: string): string[] {
-  if (!hl) return [];
-  const out: string[] = [];
-  for (const piece of splitTopLevel(hl, ",")) {
-    const trimmed = piece.trim();
-    if (!trimmed) continue;
-    const m = /^([^[]*)\[([^\]]+)\](.*)$/.exec(trimmed);
-    if (!m) {
-      out.push(trimmed);
-      continue;
-    }
-    const [, prefix, ranges, suffix] = m;
-    for (const r of ranges.split(",")) {
-      const rm = /^(\d+)(?:-(\d+))?$/.exec(r.trim());
-      if (!rm) continue;
-      const start = Number(rm[1]);
-      const end = rm[2] ? Number(rm[2]) : start;
-      const width = rm[1].length;
-      for (let i = start; i <= end; i++) {
-        out.push(`${prefix}${String(i).padStart(width, "0")}${suffix}`);
-      }
-    }
-  }
-  return out;
-}
-
-function splitTopLevel(s: string, sep: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (c === "[") depth++;
-    else if (c === "]") depth--;
-    else if (c === sep && depth === 0) {
-      out.push(s.slice(start, i));
-      start = i + 1;
-    }
-  }
-  out.push(s.slice(start));
-  return out;
 }

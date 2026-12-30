@@ -12,15 +12,18 @@ type LaunchContext = {
     quality?: QualitySettings;
     trim?: TrimOptions;
     stripMetadata?: boolean;
+    removeLocation?: boolean;
+    preserveFileDates?: boolean;
     outputDir?: string;
   };
 };
 
 export default function Command(props: LaunchProps<{ launchContext?: LaunchContext }>) {
-  // For some reason, limiting this to boolean only (and setting it to false) will show HelloPage.tsx during loading, so that's a no no... There's probably an easy workaround though
+  // Do not mount the form until setup and the initial Finder selection are resolved.
   const [hasSeenHelloPage, setHasSeenHelloPage] = useState<boolean | null>(null);
   const [initialFinderFiles, setInitialFinderFiles] = useState<string[]>([]);
   const [ffmpegLostMessage, setFFmpegLostMessage] = useState<string | null>(null);
+  const [ffmpegVersion, setFFmpegVersion] = useState<number | null | undefined>(undefined);
 
   // Load hello page status and selected Finder items
   useEffect(() => {
@@ -28,7 +31,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
       try {
         const seen = await LocalStorage.getItem("hasSeenHelloPage");
         const hasSeenPage = seen === "true";
-        setHasSeenHelloPage(hasSeenPage);
+        let ready = false;
 
         // If user has seen hello page before, check if FFmpeg is still available
         if (hasSeenPage) {
@@ -38,6 +41,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
           if (storedFFmpegPath) {
             // Check if the previously configured FFmpeg is still available
             const currentFFmpeg = await findFFmpegPath();
+            setFFmpegVersion(currentFFmpeg?.version ?? null);
             if (!currentFFmpeg) {
               // FFmpeg was configured before but is now lost
               // Mark that FFmpeg was lost for future reference
@@ -61,8 +65,9 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
               detailedMessage += " Please reconfigure FFmpeg to continue.";
 
               setFFmpegLostMessage(detailedMessage);
-              setHasSeenHelloPage(false); // Force showing HelloPage again
-            } else if (wasFFmpegLostBefore === "true") {
+            }
+            ready = !!currentFFmpeg;
+            if (currentFFmpeg && wasFFmpegLostBefore === "true") {
               // FFmpeg was lost before but is now available again
               // Show success toast and clear the "lost" flag
               await LocalStorage.removeItem("ffmpeg-was-lost");
@@ -76,6 +81,9 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
             // No stored FFmpeg path, but user has seen hello page before
             // Check if FFmpeg is now available (user installed it at a commonPath since)
             const currentFFmpeg = await findFFmpegPath();
+            setFFmpegVersion(currentFFmpeg?.version ?? null);
+            // Opening preferences can mark setup as seen even if the user cancels.
+            ready = !!currentFFmpeg;
             if (currentFFmpeg) {
               // FFmpeg was found! Show success toast
               await showToast({
@@ -88,12 +96,15 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
         }
 
         try {
-          const finderItems = await getSelectedFinderItems();
-          setInitialFinderFiles(finderItems.map((item) => item.path));
+          if (!props.launchContext?.prefill?.inputs) {
+            const finderItems = await getSelectedFinderItems();
+            setInitialFinderFiles(finderItems.map((item) => item.path));
+          }
         } catch (finderError) {
           console.warn("Could not get selected Finder items:", finderError);
           setInitialFinderFiles([]);
         }
+        setHasSeenHelloPage(ready);
       } catch (error) {
         console.error("Error loading initial data (localStorage):", error);
         setHasSeenHelloPage(false);
@@ -101,11 +112,27 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
       }
     }
     loadInitialData();
-  }, []);
+  }, [props.launchContext?.prefill?.inputs]);
+
+  if (hasSeenHelloPage === null) return null;
 
   if (hasSeenHelloPage === false) {
-    return <HelloPage onContinue={() => setHasSeenHelloPage(true)} lostFFmpegMessage={ffmpegLostMessage} />;
+    return (
+      <HelloPage
+        onContinue={() => {
+          setFFmpegVersion(undefined);
+          setHasSeenHelloPage(true);
+        }}
+        lostFFmpegMessage={ffmpegLostMessage}
+      />
+    );
   }
 
-  return <ConverterForm initialFiles={initialFinderFiles} launchContext={props.launchContext} />;
+  return (
+    <ConverterForm
+      initialFiles={initialFinderFiles}
+      launchContext={props.launchContext}
+      ffmpegVersion={ffmpegVersion}
+    />
+  );
 }

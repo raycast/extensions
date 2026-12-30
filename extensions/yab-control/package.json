@@ -1,0 +1,157 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "yab-control",
+  "title": "Yab Control",
+  "description": "Manage tabs, spaces and settings in the Yab browser, run agent tasks, and follow sessions and routines; requires the Yab app and its CLI.",
+  "icon": "extension-icon.png",
+  "author": "eduardo_javier_garcia_lopez",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-tabs",
+      "title": "Search Tabs",
+      "subtitle": "Yab",
+      "description": "Search the tabs open in Yab, then switch to, pin, rename, move or close them.",
+      "mode": "view"
+    },
+    {
+      "name": "spaces",
+      "title": "Switch Space",
+      "subtitle": "Yab",
+      "description": "List Yab's spaces and switch to, rename or create one.",
+      "mode": "view"
+    },
+    {
+      "name": "open-url",
+      "title": "Open URL",
+      "subtitle": "Yab",
+      "description": "Open a web address in your Yab window.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "example.com",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "preferences": [
+        {
+          "name": "openAs",
+          "title": "Open As",
+          "description": "A tab opens in the current window once the page has loaded. A link is handed to Yab as if clicked in another app, so it follows Yab's own link settings and may open a Small Window.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tab",
+          "data": [
+            {
+              "title": "Tab in the Current Window",
+              "value": "tab"
+            },
+            {
+              "title": "Link from Another App",
+              "value": "link"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "title": "Browser Settings",
+      "subtitle": "Yab",
+      "description": "Browse Yab's settings and change them without opening its Settings window.",
+      "mode": "view"
+    },
+    {
+      "name": "run-task",
+      "title": "Run Agent Task",
+      "subtitle": "Yab",
+      "description": "Hand a task to Yab's agent and follow its progress and answer.",
+      "mode": "view"
+    },
+    {
+      "name": "sessions",
+      "title": "Agent Sessions",
+      "subtitle": "Yab",
+      "description": "Monitor running and recent agent tasks, read their output, then reply, steer, queue or stop them.",
+      "mode": "view"
+    },
+    {
+      "name": "routines",
+      "title": "Agent Routines",
+      "subtitle": "Yab",
+      "description": "List, create, run and remove the tasks Yab's agent runs on a schedule.",
+      "mode": "view"
+    },
+    {
+      "name": "skills",
+      "title": "Agent Skills",
+      "subtitle": "Yab",
+      "description": "Browse the site and system skills Yab's agent follows.",
+      "mode": "view"
+    },
+    {
+      "name": "memory",
+      "title": "Search Agent Memory",
+      "subtitle": "Yab",
+      "description": "Search and read what Yab's agent remembers.",
+      "mode": "view"
+    },
+    {
+      "name": "status-menu-bar",
+      "title": "Agent Status",
+      "subtitle": "Yab",
+      "description": "Show in the menu bar whether Yab is running, how many tasks are working, and which ones need you.",
+      "mode": "menu-bar",
+      "interval": "30s"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "yabPath",
+      "title": "Yab Command Path",
+      "description": "Full path to the yab command. Leave empty to find it automatically in ~/.local/bin or inside /Applications/yab.app.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.local/bin/yab"
+    },
+    {
+      "name": "showFavicons",
+      "title": "Tab Icons",
+      "label": "Show website icons",
+      "description": "Load each tab's website icon. This sends the site's hostname to a favicon service. Turn it off to keep hostnames on this Mac.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,7 +1,8 @@
 import { Cache, Color, getPreferenceValues } from "@raycast/api";
+import { createHash } from "node:crypto";
 
 const API_BASE_URL = "https://zenmux.ai/api/v1/management";
-const CACHE_KEY = "zenmux-account-snapshot";
+const CACHE_KEY = "zenmux-account-snapshot-v2";
 const cache = new Cache();
 
 type ApiEnvelope<T> = {
@@ -61,17 +62,23 @@ export type AccountSnapshot = {
   fetchedAt: string;
 };
 
-export async function fetchAccountSnapshot(): Promise<AccountSnapshot> {
-  const { managementApiKey: platformApiKey } = getPreferenceValues<Preferences>();
-  const apiKey = platformApiKey?.trim();
+type CachedAccountSnapshot = { credentialId: string; snapshot: AccountSnapshot };
+
+export class ZenMuxAuthenticationError extends Error {}
+
+export async function fetchAccountSnapshot(options?: {
+  cache?: boolean;
+  signal?: AbortSignal;
+}): Promise<AccountSnapshot> {
+  const apiKey = getPlatformApiKey();
 
   if (!apiKey) {
-    throw new Error("Set your ZenMux Platform API key in extension preferences.");
+    throw new ZenMuxAuthenticationError("Set your ZenMux Platform API key in extension preferences.");
   }
 
   const [subscriptionResult, paygResult] = await Promise.allSettled([
-    requestZenMux<SubscriptionDetail>("/subscription/detail", apiKey),
-    requestZenMux<PaygBalance>("/payg/balance", apiKey),
+    requestZenMux<SubscriptionDetail>("/subscription/detail", apiKey, options?.signal),
+    requestZenMux<PaygBalance>("/payg/balance", apiKey, options?.signal),
   ]);
 
   const warnings: EndpointWarning[] = [];
@@ -104,14 +111,24 @@ export async function fetchAccountSnapshot(): Promise<AccountSnapshot> {
   }
 
   if (!snapshot.subscription && !snapshot.payg) {
-    throw new Error(warnings.map((warning) => `${warning.title}: ${warning.message}`).join("; "));
+    const message = warnings.map((warning) => `${warning.title}: ${warning.message}`).join("; ");
+    const authenticationFailed = [subscriptionResult, paygResult].some(
+      (result) => result.status === "rejected" && result.reason instanceof ZenMuxAuthenticationError,
+    );
+    throw authenticationFailed ? new ZenMuxAuthenticationError(message) : new Error(message);
+  }
+
+  if (options?.cache && !options.signal?.aborted) {
+    const cached: CachedAccountSnapshot = { credentialId: getCredentialId(apiKey), snapshot };
+    cache.set(CACHE_KEY, JSON.stringify(cached));
   }
 
   return snapshot;
 }
 
-async function requestZenMux<T>(path: string, apiKey: string): Promise<T> {
+async function requestZenMux<T>(path: string, apiKey: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    signal,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       Accept: "application/json",
@@ -123,7 +140,11 @@ async function requestZenMux<T>(path: string, apiKey: string): Promise<T> {
 
   if (!response.ok || payload?.success === false) {
     const message = payload?.message || payload?.error || response.statusText || "Request failed";
-    throw new Error(`${response.status} ${message}`.trim());
+    const detail = `${response.status} ${message}`.trim();
+    if (response.status === 401 || response.status === 403) {
+      throw new ZenMuxAuthenticationError(detail);
+    }
+    throw new Error(detail);
   }
 
   if (!payload || !("data" in payload)) {
@@ -146,16 +167,18 @@ function parseJson<T>(value: string): T | undefined {
 }
 
 export function readCachedSnapshot(): AccountSnapshot | undefined {
-  const cached = cache.get(CACHE_KEY);
-  if (!cached) {
-    return undefined;
-  }
-
-  return parseJson<AccountSnapshot>(cached);
+  const apiKey = getPlatformApiKey();
+  const cached = parseJson<CachedAccountSnapshot>(cache.get(CACHE_KEY) ?? "");
+  return apiKey && cached?.credentialId === getCredentialId(apiKey) ? cached.snapshot : undefined;
 }
 
-export function cacheSnapshot(snapshot: AccountSnapshot) {
-  cache.set(CACHE_KEY, JSON.stringify(snapshot));
+function getPlatformApiKey() {
+  const { managementApiKey: platformApiKey } = getPreferenceValues<Preferences>();
+  return platformApiKey?.trim();
+}
+
+function getCredentialId(apiKey: string) {
+  return createHash("sha256").update(apiKey).digest("hex");
 }
 
 export function formatAccountSnapshotForAI(snapshot?: AccountSnapshot): string {

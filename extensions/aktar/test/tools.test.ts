@@ -5,7 +5,7 @@ const RLO = String.fromCharCode(0x202e);
 
 vi.mock("../src/lib/format", () => ({ formatBytes: (bytes: number) => `${bytes} B` }));
 vi.mock("../src/lib/destinations", () => ({
-  findDestination: async () => ({ id: "d1", name: "Main", bucket: "files" }),
+  findDestination: async () => ({ id: "d1", name: "Main", kind: "s3", bucket: "files" }),
 }));
 vi.mock("../src/api/client", () => ({
   listObjects: async () => ({

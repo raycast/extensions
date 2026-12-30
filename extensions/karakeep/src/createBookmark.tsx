@@ -56,6 +56,7 @@ export default function CreateBookmarkView(props: LaunchProps<{ draftValues: Dra
     reachable: apiReachable,
     offline,
     unauthorized,
+    configError,
     isRecovering,
     canStart,
     start,
@@ -228,7 +229,7 @@ export default function CreateBookmarkView(props: LaunchProps<{ draftValues: Dra
         <ActionPanel>
           {/* First = bound to ↵. While offline the form can't submit, so Start
               takes the primary slot and Submit steps down to second. */}
-          <OpenSettingsAction unauthorized={unauthorized} />
+          <OpenSettingsAction unauthorized={unauthorized} configError={configError} />
           <StartKarakeepAction offline={offline} canStart={canStart} isRecovering={isRecovering} onStart={start} />
           <Action.SubmitForm title={t("bookmark.create")} onSubmit={handleSubmit} />
           {/* Titles come only from the Browser Extension, which is absent when it
@@ -262,7 +263,7 @@ export default function CreateBookmarkView(props: LaunchProps<{ draftValues: Dra
         </ActionPanel>
       }
     >
-      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} />
+      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} configError={configError} />
 
       <Form.TextField {...itemProps.url} title={t("bookmark.url")} placeholder={t("bookmark.urlPlaceholder")} />
 

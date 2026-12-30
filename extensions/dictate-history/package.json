@@ -1,0 +1,56 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dictate-history",
+  "title": "Dictate History",
+  "description": "Find what you said with Dictate, newest first, and paste it into any app.",
+  "icon": "icon.png",
+  "author": "mwolfe",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "voice",
+    "speech",
+    "transcript",
+    "dictation"
+  ],
+  "commands": [
+    {
+      "name": "dictate-history",
+      "title": "Dictate History",
+      "description": "Search what you said with Dictate, newest first, and paste it.",
+      "mode": "view",
+      "keywords": [
+        "voice",
+        "speech",
+        "said",
+        "transcript"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3",
+    "@raycast/eslint-config": "2.2.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

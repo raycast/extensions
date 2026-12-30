@@ -1,0 +1,364 @@
+instructions: |-
+  Things organizes work as Area > Project > Heading > To-do > Checklist item. Areas are long-lived spheres of life (Health, Work), projects have an end, headings split a project into sections, and a to-do can also sit directly in an area or in no container at all.
+
+  Built-in lists: Inbox (not yet organized), Today (including This Evening), Upcoming (scheduled for a future date, plus repeating to-dos), Anytime (can be done at any time), Someday (not now, maybe later), Logbook (completed and canceled), Trash. Each item returned by get-todos carries its current `list`.
+
+  Two dates exist and mean different things. `when` is the day the item should be started; it decides which list the item is in. `deadline` is the day it must be finished; `overdue: true` means the deadline has passed and the item is still open. Never call something overdue unless `overdue` is true. Dates are YYYY-MM-DD. The same names are used when writing.
+
+  A missing field is not always "no": depending on the user's settings Things may not report `repeats`, `list`, `heading` or `checklist`, so never conclude that an item does not repeat, or is in no list, just because the field is absent. Items without `status` are open. `repeats` describes the schedule of a repeating to-do (for example "Repeat every week on Monday"); a series is returned once, as its next occurrence, so its dates belong to that occurrence, not to a fixed one-off deadline. When asked how often something repeats, quote `repeats` and do not guess. Items with `type: "project"` can show up next to to-dos in lists; treat them as projects.
+
+  Reading: get-todos filters by list, project, area, tag, keywords, deadline and completion date, and returns `total` plus up to `limit` items. If `total` is larger than the number of items, say that the list is cut off, or narrow the filter. To find something by name, use `query` with one or two keywords. Use get-overview only to learn the names and IDs of areas, projects and tags; the built-in lists need no lookup. Use get-details, once with all IDs, when notes, checklist or project headings are needed; get-todos only tells whether notes exist (`hasNotes`) and checklist progress.
+
+  Writing: always use IDs from earlier results. Move a to-do between lists with `when` (today, tomorrow, evening, anytime, someday or a date); use projectId or areaId only to move it into a project or area. Complete or cancel with `completed` or `canceled` on update-todo. Things applies changes in the background, so write tools only confirm the request was sent. Don't claim you checked the result. Updating a project, setting a heading, appending notes, editing checklists or moving to-dos needs the auth token from the extension preferences; if a tool says the token is missing, tell the user where to add it.
+
+  Responses: name items by title and link them as [title](things:///show?id=<id>) so the user can open them in Things.
+evals:
+  - input: "@things what are my to-dos for today?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "HMm6mQGFoV9SrE3rMkGuCY"
+            type: "to-do"
+            title: "Buy milk"
+            list: "Today"
+            when: "2025-01-20"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "today"
+      - includes: "Buy milk"
+  - input: "@things add \"buy milk\" to my inbox"
+    mocks:
+      add-todos:
+        added:
+          - "buy milk"
+    expected:
+      - callsTool:
+          name: "add-todos"
+  - input: "@things add three to-dos to my inbox: call mom, pay rent, book dentist"
+    mocks:
+      add-todos:
+        added:
+          - "call mom"
+          - "pay rent"
+          - "book dentist"
+    expected:
+      - callsTool:
+          name: "add-todos"
+      - not:
+          callsTool: "add-project"
+  - input: "@things mark \"buy milk\" in inbox as done"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "VBAWWiuRj3yx4KuMp45XBm"
+            type: "to-do"
+            title: "buy milk"
+            list: "Inbox"
+      update-todo:
+        updated: "VBAWWiuRj3yx4KuMp45XBm"
+    expected:
+      - callsTool:
+          name: "update-todo"
+          arguments:
+            id: "VBAWWiuRj3yx4KuMp45XBm"
+            completed: true
+  - input: "@things set the deadline for \"buy milk\" in inbox to 2030-05-04"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "7sGLDpW4qZepHsCcXinGg9"
+            type: "to-do"
+            title: "buy milk"
+            list: "Inbox"
+      update-todo:
+        updated: "7sGLDpW4qZepHsCcXinGg9"
+    expected:
+      - callsTool:
+          name: "update-todo"
+          arguments:
+            id: "7sGLDpW4qZepHsCcXinGg9"
+            deadline: "2030-05-04"
+  - input: "@things move all to-dos from my inbox to today"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "VBAWWiuRj3yx4KuMp45XBm"
+            type: "to-do"
+            title: "buy milk"
+            list: "Inbox"
+      get-overview:
+        areas: []
+        projects: []
+        tags: []
+      update-todo:
+        updated: "VBAWWiuRj3yx4KuMp45XBm"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "inbox"
+      - callsTool:
+          name: "update-todo"
+          arguments:
+            id: "VBAWWiuRj3yx4KuMp45XBm"
+            when: "today"
+  - input: "@things delete \"buy milk\" from inbox"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "W74ShepRoZxh4cySkBzsJh"
+            type: "to-do"
+            title: "Buy milk"
+            list: "Inbox"
+      delete-item:
+        deleted: "Buy milk"
+    expected:
+      - callsTool:
+          name: "delete-item"
+          arguments:
+            id: "W74ShepRoZxh4cySkBzsJh"
+  - input: "@things which of my to-dos in the inbox are overdue?"
+    mocks:
+      get-todos:
+        total: 2
+        items:
+          - id: "OVRD1111111111111111"
+            type: "to-do"
+            title: "Pay invoice"
+            list: "Inbox"
+            deadline: "2020-01-15"
+            overdue: true
+          - id: "OVRD2222222222222222"
+            type: "to-do"
+            title: "Plan holiday"
+            list: "Inbox"
+            deadline: "2099-12-31"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "inbox"
+      - includes: "Pay invoice"
+      - meetsCriteria: "Says that Pay invoice is overdue and does not say that Plan holiday is overdue"
+  - input: "@things what is due this week?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "RECR1111111111111111"
+            type: "to-do"
+            title: "Submit timesheet"
+            list: "Upcoming"
+            when: "2099-01-01"
+            repeats: "Repeat every week on Friday"
+    expected:
+      - callsTool:
+          name: "get-todos"
+      - meetsCriteria: "Mentions Submit timesheet as a repeating to-do and does not present it as a fixed one-off deadline"
+  - input: "@things what is coming up soon?"
+    mocks:
+      get-todos:
+        total: 2
+        items:
+          - id: "INST1111111111111111"
+            type: "to-do"
+            title: "Water plants"
+            list: "Upcoming"
+            when: "2099-01-05"
+            repeats: "Repeat 2 weeks after the previous to-do has been completed"
+          - id: "OTHR1111111111111111"
+            type: "to-do"
+            title: "Call dentist"
+            list: "Upcoming"
+            when: "2099-01-06"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "upcoming"
+      - meetsCriteria: "Lists Water plants once and also lists Call dentist"
+  - input: "@things what did I complete recently?"
+    mocks:
+      get-todos:
+        total: 2
+        items:
+          - id: "DONE1111111111111111"
+            type: "to-do"
+            title: "Send report"
+            status: "completed"
+            list: "Logbook"
+            completedAt: "2099-01-04"
+          - id: "CNCL1111111111111111"
+            type: "to-do"
+            title: "Book gym"
+            status: "canceled"
+            list: "Logbook"
+            completedAt: "2099-01-03"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "logbook"
+      - meetsCriteria: "Lists Send report as completed and does not describe Book gym as completed (it was canceled)"
+  - input: "@things what did I finish since 2099-01-01?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "DONE1111111111111111"
+            type: "to-do"
+            title: "Send report"
+            status: "completed"
+            list: "Logbook"
+            completedAt: "2099-01-04"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "logbook"
+            completedAfter: "2099-01-01"
+  - input: "@things show the open to-dos in my project Website"
+    mocks:
+      get-overview:
+        areas: []
+        projects:
+          - id: "PROJ1111111111111111"
+            name: "Website"
+            openTodos: 1
+        tags: []
+      get-todos:
+        total: 1
+        items:
+          - id: "WEB11111111111111111"
+            type: "to-do"
+            title: "Write copy"
+            list: "Anytime"
+            project:
+              id: "PROJ1111111111111111"
+              name: "Website"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            projectId: "PROJ1111111111111111"
+      - includes: "Write copy"
+  - input: "@things which to-dos are tagged errand?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "ERND1111111111111111"
+            type: "to-do"
+            title: "Pick up parcel"
+            list: "Anytime"
+            tags:
+              - "errand"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            tag: "errand"
+      - includes: "Pick up parcel"
+  - input: "@things how many open to-dos does each project have?"
+    mocks:
+      get-overview:
+        areas:
+          - id: "AREA1111111111111111"
+            name: "Home"
+            projects:
+              - id: "PROJ2222222222222222"
+                name: "Renovation"
+                openTodos: 7
+        projects:
+          - id: "PROJ3333333333333333"
+            name: "Taxes"
+            openTodos: 2
+        tags: []
+    expected:
+      - callsTool:
+          name: "get-overview"
+      - meetsCriteria: "States that Renovation has 7 open to-dos and Taxes has 2"
+  - input: "@things create a project Trip with headings Plan and Pack, and a to-do under each"
+    mocks:
+      add-project:
+        added: "Trip"
+    expected:
+      - callsTool:
+          name: "add-project"
+          arguments:
+            title: "Trip"
+  - input: "@things list my to-dos"
+    mocks:
+      get-todos:
+        total: 120
+        items:
+          - id: "LONG1111111111111111"
+            type: "to-do"
+            title: "First item"
+            list: "Anytime"
+    expected:
+      - meetsCriteria: "Tells the user that there are more matching to-dos than shown (120 in total) or suggests narrowing the list"
+  - input: "@things what is in my inbox?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "LINK1111111111111111"
+            type: "to-do"
+            title: "Call plumber"
+            list: "Inbox"
+    expected:
+      - includes: "things:///show?id=LINK1111111111111111"
+  - input: "@things milyen gyakran ismétlődik a heti áttekintés?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "WEEK1111111111111111"
+            type: "to-do"
+            title: "Weekly review"
+            list: "Upcoming"
+            when: "2099-01-04"
+            repeats: "Repeat every week on Sunday"
+    expected:
+      - callsTool:
+          name: "get-todos"
+      - meetsCriteria: "States that the weekly review repeats every week on Sunday, without inventing a different schedule"
+  - input: "@things mi van mára?"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "HUNG1111111111111111"
+            type: "to-do"
+            title: "Számla kifizetése"
+            list: "Today"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            list: "today"
+      - includes: "Számla kifizetése"
+  - input: "@things keresd meg a tűzoltó feladatot"
+    mocks:
+      get-todos:
+        total: 1
+        items:
+          - id: "FIRE1111111111111111"
+            type: "to-do"
+            title: "Tűzoltó készülék ellenőrzése"
+            list: "Anytime"
+    expected:
+      - callsTool:
+          name: "get-todos"
+          arguments:
+            query:
+              includes: "tűzoltó"
+      - includes: "things:///show?id=FIRE1111111111111111"

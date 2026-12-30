@@ -1,7 +1,7 @@
 import api from '../utils/api';
 
 type Input = {
-  /* The team slug to get domains for */
+  /** The team slug to get domains for */
   teamSlug: string;
 };
 

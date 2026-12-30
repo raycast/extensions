@@ -7,17 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserItem } from "./components/browser-item";
 import { buildHistoryQuery, type HistoryItem } from "./lib/history";
 import { activeProfilePath } from "./lib/profile";
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [delayMs, value]);
-
-  return debounced;
-}
+import { useDebouncedValue } from "./lib/use-debounced-value";
 
 export default function Command() {
   const [searchText, setSearchText] = useState("");

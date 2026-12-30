@@ -1,3 +1,8 @@
+/**
+ * Copy AI Instructions command: copies the app's own instructions for AI assistants
+ * to the clipboard. They come from `mpm prompt`, the app's command-line tool
+ */
+
 import { Clipboard, open, showHUD, showToast, Toast } from "@raycast/api";
 import { execFile } from "child_process";
 import fs from "fs";
@@ -8,10 +13,6 @@ const MPM_PATH = "/Applications/Mac Performance Monitor.app/Contents/MacOS/mpm";
 
 const execFileAsync = promisify(execFile);
 
-/**
- * Copies investigation instructions for an AI assistant to the clipboard.
- * Runs `mpm prompt`, the app's own command that prints ready-made AI instructions.
- */
 export default async function Command() {
   try {
     // MINIMUM_APP_VERSION check for `mpm prompt`
@@ -43,6 +44,6 @@ export default async function Command() {
     await Clipboard.copy(promptText);
     await showHUD("Copied Instructions for Agents to Clipboard");
   } catch (err) {
-    await showHUD(`Failed to copy AI instructions: ${String(err)}`);
+    await showHUD("Failed to copy AI instructions: " + String(err));
   }
 }

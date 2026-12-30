@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
-import fs from "node:fs";
 import { Action, ActionPanel, Clipboard, Color, Icon, Image, Keyboard, List, Toast, showToast } from "@raycast/api";
 import { execa } from "execa";
-import { getHomebrewPath, getSpotdlPath, getWingetPath, isMac, isWindows } from "../utils.js";
-import { getInstalledVersion } from "../lib/managed-binary.js";
+import { getHomebrewPath, getWingetPath, isMac, isWindows } from "../utils.js";
 import { friendlyNameFor, HOMEBREW_FORMULAE, toolInfoFor, WINGET_PACKAGES } from "../lib/tools.js";
-import { checkOutdated, errorMessageOf, upgrade } from "../lib/package-manager.js";
+import { CHECK_TIMEOUT_MS, checkOutdated, errorMessageOf, upgrade } from "../lib/package-manager.js";
 import { isWingetNotInstalled, wingetRow } from "../lib/winget.js";
 import { clearToolCheckCache } from "../lib/tool-updates.js";
 import { displayVersion, PackageIssue, ToolStatus, toolStatus, versionReport } from "../lib/tool-status.js";
 
 type CheckResult = { versions: Record<string, string>; outdated: Record<string, string>; checkIssues: PackageIssue[] };
 
-const packages = (): string[] => [...(isMac ? HOMEBREW_FORMULAE : WINGET_PACKAGES), "spotdl"];
+const packages = (): string[] => (isMac ? HOMEBREW_FORMULAE : WINGET_PACKAGES);
 
 function statusIcon(status: ToolStatus, upgrading: boolean): Image.ImageLike {
   if (upgrading) return { source: Icon.CircleProgress, tintColor: Color.Blue };
@@ -248,16 +246,6 @@ async function check(): Promise<CheckResult> {
   return { versions, outdated, checkIssues: [...versionIssues, ...outdatedIssues] };
 }
 
-async function getSpotdlVersion(): Promise<string> {
-  const spotdlPath = getSpotdlPath();
-  if (!fs.existsSync(spotdlPath)) return "not installed";
-  try {
-    return await getInstalledVersion(spotdlPath);
-  } catch {
-    return "unknown";
-  }
-}
-
 async function getVersions(): Promise<{ versions: Record<string, string>; issues: PackageIssue[] }> {
   const versions: Record<string, string> = {};
   const issues: PackageIssue[] = [];
@@ -285,7 +273,12 @@ async function getVersions(): Promise<{ versions: Record<string, string>; issues
         try {
           // winget exits non-zero for a package that isn't installed — that's an
           // answer, not a failed check, so read the exit code instead of throwing.
-          const { stdout, exitCode } = await execa(wingetPath, ["list", "--id", pkg, "--exact"], { reject: false });
+          const { stdout, exitCode, failed, shortMessage } = await execa(
+            wingetPath,
+            ["list", "--id", pkg, "--exact", "--disable-interactivity"],
+            { reject: false, timeout: CHECK_TIMEOUT_MS, stdin: "ignore" },
+          );
+          if (failed && exitCode === undefined) throw new Error(shortMessage);
           const row = wingetRow(stdout, pkg);
           if (isWingetNotInstalled(exitCode)) {
             versions[pkg] = "not installed";
@@ -305,6 +298,5 @@ async function getVersions(): Promise<{ versions: Record<string, string>; issues
       issues.push({ pkg: "winget", message: errorMessageOf(error) });
     }
   }
-  versions["spotdl"] = await getSpotdlVersion();
   return { versions, issues };
 }

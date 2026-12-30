@@ -1,14 +1,14 @@
 import { recognize } from "node-tesseract-ocr";
 import { getPreferenceValues } from "@raycast/api";
-import { languages } from "./lib/languages";
+import utils from "./utils";
 
 export default async function tesseractOcr(imagePath: string, lang: string) {
   /**
    * If passed language doesn't exist in Tesseract use default language.
    * This is mandatory because we're passing detected language from external library
    */
-  if (!(lang in languages)) {
-    lang = getPreferenceValues<Preferences>().tesseract_lang;
+  if (!utils.isValidLanguage(lang)) {
+    lang = utils.preferredLanguage();
   }
 
   const config = {

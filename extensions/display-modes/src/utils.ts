@@ -4,12 +4,12 @@ import { chmod } from "fs/promises";
 import { join } from "path";
 import { DisplayInfo, Mode, DisplayKind } from "./types";
 
-export async function listDisplays(): Promise<DisplayInfo[] | undefined> {
+export async function listDisplays(timeoutMs?: number): Promise<DisplayInfo[] | undefined> {
   const command = join(environment.assetsPath, "display-modes");
   await chmod(command, "755");
 
   try {
-    const { stdout } = await execa(command, ["list-displays", "--json"]);
+    const { stdout } = await execa(command, ["list-displays", "--json"], { timeout: timeoutMs });
 
     const parsed: DisplayInfo[] = JSON.parse(stdout);
 

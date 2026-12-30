@@ -13,3 +13,6 @@ compiled_raycast_rust
 # misc
 .DS_Store
 .claude
+CONTRIBUTING.md
+AGENTS.md
+TODO.md

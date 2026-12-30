@@ -1,16 +1,10 @@
 import { Color, Icon, type Image, List } from "@raycast/api";
-import type {
-  CodexThread,
-  CodexThreadSource,
-  CodexThreadStatus,
-} from "./app-server";
+import type { CodexThread } from "./app-server";
 import { formatTimestampSeconds } from "./format";
 import { getSystemSubagentKind } from "./threads";
 
-export const agentColor = "#E08FD4";
-const cliColor = "#3DBDB0";
-export const maintenanceColor = "#E8873A";
-const guardianColor = "#9AA8B8";
+export const agentColor = Color.Magenta;
+export const maintenanceColor = Color.Orange;
 export const automationColor = "#8B8CF5";
 
 const capitalize = (value: string) =>
@@ -26,20 +20,23 @@ const modelFamilyColors: Record<string, Color.ColorLike> = {
 // Only xhigh reads wrong when simply capitalized.
 const effortLabels: Record<string, string> = { xhigh: "XHigh" };
 
-// "gpt-5.6-sol" at "high" reads as one "Sol High" tag.
 export function getModelTag(
   model: string,
   reasoningEffort: string | null,
 ): { text: string; color: Color.ColorLike } {
-  const family = model.slice(model.lastIndexOf("-") + 1);
-  const name = family in modelFamilyColors ? capitalize(family) : model;
+  const [, version, family] =
+    /^gpt-(\d+(?:\.\d+)*)-([a-z]+)$/.exec(model) ?? [];
+  const familyColor = Object.hasOwn(modelFamilyColors, family)
+    ? modelFamilyColors[family]
+    : undefined;
+  const name = familyColor ? `${version} ${capitalize(family)}` : model;
   const effort = reasoningEffort
     ? (effortLabels[reasoningEffort] ?? capitalize(reasoningEffort))
     : null;
 
   return {
     text: effort ? `${name} ${effort}` : name,
-    color: modelFamilyColors[family] ?? Color.SecondaryText,
+    color: familyColor ?? Color.SecondaryText,
   };
 }
 export const subagentIcon = {
@@ -55,13 +52,6 @@ export type CodexSourceDescriptor = {
   keywords: string[];
   tooltip: string;
   color: Color.ColorLike;
-  isSubagent: boolean;
-};
-
-export type CodexStatusDescriptor = {
-  label?: string;
-  tintColor: Color.ColorLike;
-  tooltip: string;
 };
 
 const staticSourceDescriptors = {
@@ -70,16 +60,21 @@ const staticSourceDescriptors = {
     label: "CLI",
     keywords: ["cli"],
     tooltip: "Source: CLI",
-    color: cliColor,
-    isSubagent: false,
+    color: Color.Green,
   },
-  vscode: {
+  desktop: {
     icon: { light: "codex-app-light.svg", dark: "codex-app-dark.svg" },
     label: "Codex App",
     keywords: ["codex", "codex app", "chatgpt"],
     tooltip: "Source: Codex App",
     color: Color.Blue,
-    isSubagent: false,
+  },
+  editor: {
+    icon: Icon.Code,
+    label: "VS Code",
+    keywords: ["vs code", "vscode"],
+    tooltip: "Source: VS Code",
+    color: Color.Blue,
   },
   exec: {
     icon: { light: "headless-light.svg", dark: "headless-dark.svg" },
@@ -87,7 +82,6 @@ const staticSourceDescriptors = {
     keywords: ["exec", "headless"],
     tooltip: "Source: Headless",
     color: Color.Purple,
-    isSubagent: false,
   },
   appServer: {
     icon: Icon.AppWindow,
@@ -95,7 +89,6 @@ const staticSourceDescriptors = {
     keywords: ["app server", "appserver"],
     tooltip: "Source: App Server",
     color: Color.Blue,
-    isSubagent: false,
   },
   unknown: {
     icon: Icon.ComputerChip,
@@ -103,7 +96,6 @@ const staticSourceDescriptors = {
     keywords: ["unknown"],
     tooltip: "Source: Unknown",
     color: Color.SecondaryText,
-    isSubagent: false,
   },
 } as const satisfies Record<string, CodexSourceDescriptor>;
 
@@ -128,9 +120,24 @@ const maintenanceSourceDescriptors: Record<
   },
 };
 
-export function getCodexSourceDescriptor(
-  source: CodexThreadSource,
-): CodexSourceDescriptor {
+export function getCodexSourceDescriptor({
+  source,
+  originator,
+}: Pick<CodexThread, "source" | "originator">): CodexSourceDescriptor {
+  // Codex uses the vscode source for several clients, including the terminal.
+  if (source === "vscode") {
+    switch (originator) {
+      case "codex-tui":
+        return staticSourceDescriptors.cli;
+      case "Codex Desktop":
+        return staticSourceDescriptors.desktop;
+      case "codex_vscode":
+        return staticSourceDescriptors.editor;
+      default:
+        return staticSourceDescriptors.unknown;
+    }
+  }
+
   if (typeof source === "string") {
     return staticSourceDescriptors[source] ?? staticSourceDescriptors.unknown;
   }
@@ -142,7 +149,6 @@ export function getCodexSourceDescriptor(
       keywords: ["custom", source.custom],
       tooltip: `Source: ${source.custom}`,
       color: Color.SecondaryText,
-      isSubagent: false,
     };
   }
 
@@ -153,7 +159,6 @@ export function getCodexSourceDescriptor(
       ...maintenanceSourceDescriptors[subAgent],
       icon: Icon.Gear,
       color: maintenanceColor,
-      isSubagent: false,
     };
   }
 
@@ -164,19 +169,17 @@ export function getCodexSourceDescriptor(
       keywords: ["sub-agent", "subagent", "thread spawn"],
       tooltip: "Source: Subagent",
       color: agentColor,
-      isSubagent: true,
     };
   }
 
-  const systemKind = getSystemSubagentKind(subAgent.other);
+  const systemKind = getSystemSubagentKind(source);
   if (systemKind === "guardian") {
     return {
       icon: { light: "guardian-light.svg", dark: "guardian-dark.svg" },
       label: "Guardian",
       keywords: ["guardian", "auto review", "approval"],
       tooltip: "Source: Codex Guardian approval review",
-      color: guardianColor,
-      isSubagent: false,
+      color: Color.Yellow,
     };
   }
   if (systemKind === "automation") {
@@ -186,7 +189,6 @@ export function getCodexSourceDescriptor(
       keywords: ["automation", "agent job", "scheduled"],
       tooltip: "Source: Codex automation",
       color: automationColor,
-      isSubagent: false,
     };
   }
 
@@ -196,50 +198,6 @@ export function getCodexSourceDescriptor(
     keywords: ["sub-agent", "subagent", subAgent.other],
     tooltip: `Source: Subagent (${subAgent.other})`,
     color: agentColor,
-    isSubagent: true,
-  };
-}
-
-const nonActiveStatusDescriptors: Record<
-  "systemError" | "notLoaded" | "idle",
-  CodexStatusDescriptor
-> = {
-  systemError: {
-    label: "Error",
-    tintColor: Color.Red,
-    tooltip: "System error",
-  },
-  notLoaded: { tintColor: Color.SecondaryText, tooltip: "Not loaded" },
-  idle: { tintColor: Color.SecondaryText, tooltip: "Idle" },
-};
-
-export function getCodexStatusDescriptor(
-  status: CodexThreadStatus,
-): CodexStatusDescriptor {
-  if (status.type !== "active") {
-    return nonActiveStatusDescriptors[status.type];
-  }
-
-  if (status.activeFlags.includes("waitingOnApproval")) {
-    return {
-      label: "Approval",
-      tintColor: Color.Orange,
-      tooltip: "Waiting on approval",
-    };
-  }
-
-  if (status.activeFlags.includes("waitingOnUserInput")) {
-    return {
-      label: "Input",
-      tintColor: Color.Blue,
-      tooltip: "Waiting on user input",
-    };
-  }
-
-  return {
-    label: "Running",
-    tintColor: Color.Green,
-    tooltip: "Codex is working on this thread",
   };
 }
 
@@ -247,36 +205,8 @@ export function getThreadIconAccessory(thread: CodexThread): {
   value: Image.ImageLike;
   tooltip: string;
 } {
-  const sourceDescriptor = getCodexSourceDescriptor(thread.source);
-  const statusDescriptor = getCodexStatusDescriptor(thread.status);
-
-  return {
-    value: {
-      source: sourceDescriptor.icon,
-      ...(statusDescriptor.label
-        ? { tintColor: statusDescriptor.tintColor }
-        : {}),
-    },
-    tooltip: sourceDescriptor.tooltip,
-  };
-}
-
-export function getStatusAccessory(
-  thread: CodexThread,
-): List.Item.Accessory | undefined {
-  const statusDescriptor = getCodexStatusDescriptor(thread.status);
-
-  if (!statusDescriptor.label) {
-    return undefined;
-  }
-
-  return {
-    tag: {
-      value: statusDescriptor.label,
-      color: statusDescriptor.tintColor,
-    },
-    tooltip: statusDescriptor.tooltip,
-  };
+  const { icon, color, tooltip } = getCodexSourceDescriptor(thread);
+  return { value: { source: icon, tintColor: color }, tooltip };
 }
 
 export function getBranchSubtitle(

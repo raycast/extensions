@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import {
   ActionPanel,
   Action,
   Grid,
+  Icon,
   Clipboard,
   Toast,
   showToast,
@@ -13,7 +14,8 @@ import { writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { showFailureToast } from "@raycast/utils";
+import { setTimeout as delay } from "node:timers/promises";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { fileTypeFromBuffer } from "file-type";
 
 // Constants
@@ -35,11 +37,6 @@ interface GoogleSearchResponse {
     message: string;
     code: number;
   };
-}
-
-interface Preferences {
-  apiKey: string;
-  cxId: string;
 }
 
 // Utility functions
@@ -87,13 +84,18 @@ const buildSearchUrl = (apiKey: string, cxId: string, query: string): string => 
   return `https://www.googleapis.com/customsearch/v1?${params.toString()}`;
 };
 
-const fetchSearchResults = async (apiKey: string, cxId: string, query: string): Promise<ImageResult[]> => {
+const fetchSearchResults = async (
+  apiKey: string,
+  cxId: string,
+  query: string,
+  signal?: AbortSignal,
+): Promise<ImageResult[]> => {
   if (!query.trim()) {
     return [];
   }
 
   const url = buildSearchUrl(apiKey, cxId, query);
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
 
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -121,28 +123,24 @@ const downloadImageBuffer = async (imageUrl: string): Promise<Buffer> => {
 
 // Main component
 export default function SearchImagesCommand() {
-  const [isLoading, setIsLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [images, setImages] = useState<ImageResult[]>([]);
-
-  const { apiKey, cxId } = getPreferenceValues<Preferences>();
-
-  const searchImages = useCallback(
-    async (query: string) => {
-      setIsLoading(true);
-
-      try {
-        const results = await fetchSearchResults(apiKey, cxId, query);
-        setImages(results);
-      } catch (error) {
-        console.error("Error searching images:", error);
-        await showFailureToast(error, { title: "Failed to search images" });
-        setImages([]);
-      } finally {
-        setIsLoading(false);
-      }
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const { apiKey, cxId, searchOnEnter } = getPreferenceValues<Preferences.SearchImages>();
+  const query = searchOnEnter ? submittedQuery : searchText.trim();
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (term: string) => {
+      if (!term) return [];
+      const signal = abortable.current?.signal;
+      if (!searchOnEnter) await delay(SEARCH_DEBOUNCE_MS, undefined, { signal });
+      return fetchSearchResults(apiKey, cxId, term, signal);
     },
-    [apiKey, cxId],
+    [query],
+    {
+      abortable,
+      // Keep retry in the grid so a toast cannot retry a different query.
+      onError: () => undefined,
+    },
   );
 
   const handleCopyImageToClipboard = useCallback(async (imageUrl: string) => {
@@ -171,27 +169,57 @@ export default function SearchImagesCommand() {
     }
   }, []);
 
-  useEffect(() => {
-    setIsLoading(true);
-    const timeoutId = setTimeout(() => {
-      searchImages(searchText);
-    }, SEARCH_DEBOUNCE_MS);
+  if (query && error && !isLoading) {
+    return (
+      <Grid onSearchTextChange={handleSearchTextChange} searchBarPlaceholder="Search for images...">
+        <Grid.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn’t Search Images"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </Grid>
+    );
+  }
 
-    return () => {
-      clearTimeout(timeoutId);
-      setIsLoading(false);
-    };
-  }, [searchText, searchImages]);
+  function handleSearchTextChange(text: string) {
+    setSearchText(text);
+    setSubmittedQuery("");
+  }
+
+  const images = query && !isLoading ? (data ?? []) : [];
+  const readyToSubmit = searchOnEnter && !submittedQuery && !!searchText.trim();
 
   return (
     <Grid
       columns={GRID_COLUMNS}
       isLoading={isLoading}
       fit={Grid.Fit.Fill}
-      onSearchTextChange={setSearchText}
+      onSearchTextChange={handleSearchTextChange}
+      actions={
+        readyToSubmit ? (
+          <ActionPanel>
+            <Action title="Search Images" onAction={() => setSubmittedQuery(searchText.trim())} />
+          </ActionPanel>
+        ) : undefined
+      }
       searchBarPlaceholder="Search for images..."
     >
-      <Grid.EmptyView title={searchText && !isLoading ? "No images found" : "Start typing to search for images"} />
+      <Grid.EmptyView
+        title={
+          readyToSubmit
+            ? "Press Enter to search"
+            : isLoading
+              ? "Searching…"
+              : query
+                ? "No images found"
+                : "Type an image search"
+        }
+      />
       {images.map((image, index) => (
         <Grid.Item
           key={`${image.link}-${index}`}

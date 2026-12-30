@@ -180,6 +180,16 @@ export async function openInAntigravity(target: string): Promise<void> {
   await open(target, getAntigravityApplicationName());
 }
 
+export async function openAntigravityApp(): Promise<void> {
+  for (const appPath of [...ANTIGRAVITY_IDE_APP_PATHS, ...ANTIGRAVITY_APP_PATHS]) {
+    if (existsSync(appPath)) {
+      await open(appPath);
+      return;
+    }
+  }
+  await open("antigravity://");
+}
+
 export function getAntigravitySupportPath(): string {
   if (hasAntigravityIdeApp()) {
     return path.join(homedir(), "Library/Application Support/Antigravity IDE");

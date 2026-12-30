@@ -1,14 +1,16 @@
 import { Action, ActionPanel, Grid, Icon, Image } from "@raycast/api";
 import { getAvatarIcon } from "@raycast/utils";
-import { getDisplayName, getPhotoUrl, getPrimaryEmail, groupByLetter, isStarred, SortField } from "../helpers";
-import { ContactGroup, Person, ViewMode, VIEW_MODE_OPTIONS } from "../types";
+import { getDisplayName, getPhotoUrl, isStarred, SortField } from "../helpers";
+import { ContactGroup, ContactSection, ViewMode, VIEW_MODE_OPTIONS } from "../types";
 import ContactActions from "./ContactActions";
 import ContactForm from "./ContactForm";
 
 interface ContactGridProps {
-  contacts: Person[];
+  sections: ContactSection[];
   groups: ContactGroup[];
   isLoading: boolean;
+  searchText: string;
+  onSearchTextChange: (text: string) => void;
   viewMode: ViewMode;
   sortField: SortField;
   selectedGroup: string;
@@ -31,9 +33,11 @@ function ViewModeDropdown({ value, onChange }: { value: ViewMode; onChange: (val
 }
 
 export default function ContactGrid({
-  contacts,
+  sections,
   groups,
   isLoading,
+  searchText,
+  onSearchTextChange,
   viewMode,
   sortField,
   selectedGroup,
@@ -44,15 +48,16 @@ export default function ContactGrid({
   onRefresh,
   onFilterByGroup,
 }: ContactGridProps) {
-  const sections = groupByLetter(contacts, sortField);
-
   return (
     <Grid
       isLoading={isLoading}
       columns={5}
       fit={Grid.Fit.Contain}
       navigationTitle="Search Contacts"
-      searchBarPlaceholder="Filter contacts..."
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={onSearchTextChange}
+      searchBarPlaceholder="Search contacts"
       searchBarAccessory={<ViewModeDropdown value={viewMode} onChange={onViewModeChange} />}
     >
       <Grid.EmptyView
@@ -65,12 +70,11 @@ export default function ContactGrid({
           </ActionPanel>
         }
       />
-      {sections.map(([letter, sectionContacts]) => (
-        <Grid.Section key={letter} title={letter}>
+      {sections.map(({ title, contacts: sectionContacts }) => (
+        <Grid.Section key={title ?? "results"} title={title}>
           {sectionContacts.map((contact) => {
             const displayName = getDisplayName(contact);
             const photoUrl = getPhotoUrl(contact);
-            const email = getPrimaryEmail(contact);
             const starred = isStarred(contact);
 
             return (
@@ -78,13 +82,7 @@ export default function ContactGrid({
                 key={contact.resourceName}
                 content={photoUrl ? { source: photoUrl, mask: Image.Mask.Circle } : getAvatarIcon(displayName)}
                 title={displayName}
-                subtitle={starred ? "⭐" : undefined}
-                keywords={[
-                  contact.names?.[0]?.givenName ?? "",
-                  contact.names?.[0]?.familyName ?? "",
-                  email ?? "",
-                  contact.organizations?.[0]?.name ?? "",
-                ]}
+                accessory={starred ? { icon: Icon.Star, tooltip: "Starred" } : undefined}
                 actions={
                   <ContactActions
                     contact={contact}

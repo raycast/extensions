@@ -23,19 +23,41 @@ export const calculateAverageSessionTokens = (sessions: SessionData[]): number =
   return meanBy(sessions, (session) => session.totalTokens);
 };
 
-export const calculateModelUsage = (sessions: SessionData[]): ModelUsage[] => {
-  const sessionsByModel = groupBy(
-    sessions,
-    (session) => session.modelBreakdowns?.[0]?.modelName || session.modelsUsed?.[0] || "unknown",
-  );
+// A session can use several models. Each one gets its own cost and tokens, not the session's.
+const splitSessionByModel = (session: SessionData): Omit<ModelUsage, "sessionCount">[] => {
+  if (session.modelBreakdowns.length === 0) {
+    return [
+      {
+        model: session.modelsUsed[0] || "unknown",
+        inputTokens: session.inputTokens,
+        outputTokens: session.outputTokens,
+        totalTokens: session.totalTokens,
+        totalCost: session.totalCost,
+      },
+    ];
+  }
 
-  const modelUsages = Object.entries(sessionsByModel).map(([model, modelSessions]) => ({
+  return session.modelBreakdowns.map((breakdown) => ({
+    model: breakdown.modelName || "unknown",
+    inputTokens: breakdown.inputTokens,
+    outputTokens: breakdown.outputTokens,
+    totalTokens:
+      breakdown.inputTokens + breakdown.outputTokens + breakdown.cacheCreationTokens + breakdown.cacheReadTokens,
+    totalCost: breakdown.cost,
+  }));
+};
+
+/** Usage of each model. `sessionCount` is the number of sessions that used it, so the counts can overlap. */
+export const calculateModelUsage = (sessions: SessionData[]): ModelUsage[] => {
+  const usagesByModel = groupBy(sessions.flatMap(splitSessionByModel), (usage) => usage.model);
+
+  const modelUsages = Object.entries(usagesByModel).map(([model, usages]) => ({
     model,
-    inputTokens: sumBy(modelSessions, (session) => session.inputTokens || 0),
-    outputTokens: sumBy(modelSessions, (session) => session.outputTokens || 0),
-    totalTokens: sumBy(modelSessions, (session) => session.totalTokens || 0),
-    totalCost: sumBy(modelSessions, (session) => session.totalCost || 0),
-    sessionCount: modelSessions.length,
+    inputTokens: sumBy(usages, (usage) => usage.inputTokens),
+    outputTokens: sumBy(usages, (usage) => usage.outputTokens),
+    totalTokens: sumBy(usages, (usage) => usage.totalTokens),
+    totalCost: sumBy(usages, (usage) => usage.totalCost),
+    sessionCount: usages.length,
   }));
 
   return orderBy(modelUsages, ["totalTokens"], ["desc"]);
@@ -63,21 +85,11 @@ export const calculateEfficiencyMetrics = (
   const averageInputOutputRatio = totalInputTokens > 0 ? totalOutputTokens / totalInputTokens : 0;
   const averageCostPerOutput = totalOutputTokens > 0 ? totalCost / totalOutputTokens : 0;
 
-  const sessionsByModel = groupBy(
-    sessions,
-    (session) => session.modelBreakdowns?.[0]?.modelName || session.modelsUsed?.[0] || "unknown",
-  );
-
-  const modelEfficiencies = Object.entries(sessionsByModel)
-    .map(([model, modelSessions]) => {
-      const totalModelCost = sumBy(modelSessions, (s) => s.totalCost);
-      const totalModelOutput = sumBy(modelSessions, (s) => s.outputTokens);
-
-      return {
-        model,
-        efficiency: totalModelOutput > 0 ? totalModelCost / totalModelOutput : Infinity,
-      };
-    })
+  const modelEfficiencies = calculateModelUsage(sessions)
+    .map(({ model, totalCost, outputTokens }) => ({
+      model,
+      efficiency: outputTokens > 0 ? totalCost / outputTokens : Infinity,
+    }))
     .filter(({ efficiency }) => efficiency !== Infinity);
 
   const mostEfficientModel =
@@ -139,7 +151,6 @@ export const calculateModelAggregates = (models: ModelUsage[]) => {
   return {
     totalTokens: models.reduce((sum, model) => sum + model.totalTokens, 0),
     totalCost: models.reduce((sum, model) => sum + model.totalCost, 0),
-    totalSessions: models.reduce((sum, model) => sum + model.sessionCount, 0),
   };
 };
 

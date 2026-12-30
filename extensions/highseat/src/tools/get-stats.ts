@@ -56,28 +56,28 @@ type Input = {
 }
 
 const REPORT_PATHS = {
-  overview: "/sites/{site}/overview",
-  timeseries: "/sites/{site}/timeseries",
-  realtime: "/sites/{site}/realtime",
-  pages: "/sites/{site}/pages",
-  sources: "/sites/{site}/sources",
-  devices: "/sites/{site}/devices",
-  locations: "/sites/{site}/locations",
-  campaigns: "/sites/{site}/campaigns",
-  events: "/sites/{site}/events",
-  event: "/sites/{site}/events/{name}",
-  properties: "/sites/{site}/properties",
-  goals: "/sites/{site}/goals/conversions",
-  revenue: "/sites/{site}/revenue",
-  products: "/sites/{site}/revenue/products",
-  attribution: "/sites/{site}/revenue/attribution",
-  bots: "/sites/{site}/bots",
-  tool_calls: "/sites/{site}/tool-calls",
+  overview: "/sites/{site}/stats/overview",
+  timeseries: "/sites/{site}/stats/timeseries",
+  realtime: "/sites/{site}/stats/realtime",
+  pages: "/sites/{site}/stats/pages",
+  sources: "/sites/{site}/stats/sources",
+  devices: "/sites/{site}/stats/devices",
+  locations: "/sites/{site}/stats/locations",
+  campaigns: "/sites/{site}/stats/campaigns",
+  events: "/sites/{site}/stats/events",
+  event: "/sites/{site}/stats/events/{event}",
+  properties: "/sites/{site}/stats/properties",
+  goals: "/sites/{site}/stats/conversions",
+  revenue: "/sites/{site}/stats/revenue",
+  products: "/sites/{site}/stats/products",
+  attribution: "/sites/{site}/stats/attribution",
+  bots: "/sites/{site}/stats/bots",
+  tool_calls: "/sites/{site}/stats/tool-calls",
 }
 
 export default withAccessToken(highseat)(async ({ report, site, name, ...query }: Input) => {
   // Only the event report takes the name in its path. The properties report reads it as a filter.
   const route = REPORT_PATHS[report]
-  if (report === "event") return request("get", route, { path: { site, name }, query })
+  if (report === "event") return request("get", route, { path: { site, event: name }, query })
   return request("get", route, { path: { site }, query: { ...query, name } })
 })

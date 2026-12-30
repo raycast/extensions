@@ -159,10 +159,17 @@ describe("discoverLegacyDirModels", () => {
       (m) => m.source === "custom",
     );
     expect(custom.map((m) => m.id).sort()).toEqual([
-      "another.gguf",
-      "my-custom.bin",
+      "another",
+      "my-custom",
       "onnx-model",
     ]);
+  });
+
+  it("uses Handy's id (stem) and tray name for custom model files", () => {
+    writeFileSync(join(MODELS, "whisper-small_belarusian.bin"), "");
+    const [model] = discoverLegacyDirModels(MODELS);
+    expect(model.id).toBe("whisper-small_belarusian");
+    expect(model.name).toBe("Whisper Small Belarusian");
   });
 
   it("does not list a known legacy model as custom", () => {
@@ -186,7 +193,7 @@ describe("getDownloadedModels", () => {
     writeFileSync(join(MODELS, "my-custom.bin"), "");
     const models = getDownloadedModels({ hubDir: HUB, modelsDir: MODELS });
     expect(models.some((m) => m.source === "catalog")).toBe(true);
-    expect(models.some((m) => m.id === "my-custom.bin")).toBe(true);
+    expect(models.some((m) => m.id === "my-custom")).toBe(true);
   });
 
   it("returns [] when nothing is downloaded", () =>

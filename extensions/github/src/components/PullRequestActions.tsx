@@ -390,36 +390,38 @@ export default function PullRequestActions({
 
       {anyMergeActionAvailable && (
         <ActionPanel.Section>
-          {pullRequest.isMergeQueueEnabled && canMerge && !pullRequest.isInMergeQueue && (
-            <Action
-              title="Add to Merge Queue"
-              icon={{
-                source: "pull-request-merged.svg",
-                tintColor: Color.PrimaryText,
-              }}
-              shortcut={{
-                macOS: { modifiers: ["cmd", "shift"], key: "enter" },
-                Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
-              }}
-              onAction={() => addPullRequestToMergeQueue()}
-            />
-          )}
-          {pullRequest.isMergeQueueEnabled && pullRequest.isInMergeQueue && (
-            <Action
-              title="Remove from Merge Queue"
-              icon={{
-                source: "pull-request-merged.svg",
-                tintColor: Color.PrimaryText,
-              }}
-              shortcut={{
-                macOS: { modifiers: ["cmd", "shift"], key: "enter" },
-                Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
-              }}
-              onAction={() => removePullRequestFromMergeQueue()}
-            />
-          )}
-
-          {!pullRequest.isMergeQueueEnabled && canMerge ? (
+          {/* One ternary, so the actions sharing ⌘⇧⏎ are visibly exclusive: queue add/remove, or merge. */}
+          {pullRequest.isMergeQueueEnabled ? (
+            <>
+              {pullRequest.isInMergeQueue ? (
+                <Action
+                  title="Remove from Merge Queue"
+                  icon={{
+                    source: "pull-request-merged.svg",
+                    tintColor: Color.PrimaryText,
+                  }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+                    Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+                  }}
+                  onAction={() => removePullRequestFromMergeQueue()}
+                />
+              ) : canMerge ? (
+                <Action
+                  title="Add to Merge Queue"
+                  icon={{
+                    source: "pull-request-merged.svg",
+                    tintColor: Color.PrimaryText,
+                  }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+                    Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+                  }}
+                  onAction={() => addPullRequestToMergeQueue()}
+                />
+              ) : null}
+            </>
+          ) : canMerge ? (
             <>
               {pullRequest.repository.mergeCommitAllowed ? (
                 <Action

@@ -31,6 +31,8 @@ export interface Article {
   lead?: string;
   body?: string;
   secao?: string;
+  /** Público's kicker label, e.g. "Opinião". May carry leading whitespace. */
+  rubrica?: string;
   time?: string;
   data?: string;
   imagem?: {

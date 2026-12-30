@@ -41,5 +41,8 @@
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish",
     "test": "vitest run"
+  },
+  "overrides": {
+    "flat-cache@3": "4.0.1"
   }
 }

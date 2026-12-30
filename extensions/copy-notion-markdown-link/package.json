@@ -18,7 +18,18 @@
       "title": "Copy as Markdown Link",
       "subtitle": "Notion",
       "description": "Copy the current Notion page as a Markdown link in the format [title](url)",
-      "mode": "no-view"
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "includeWorkspaceName",
+          "type": "checkbox",
+          "required": false,
+          "title": "Link Title",
+          "label": "Include Workspace Name",
+          "description": "Keep the workspace name Notion appends after the page title. Off by default, so the link text is only the page title.",
+          "default": false
+        }
+      ]
     }
   ],
   "dependencies": {

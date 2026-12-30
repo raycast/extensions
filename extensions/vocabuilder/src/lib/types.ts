@@ -64,10 +64,16 @@ export const WordResponseSchema = z.object({
   senses: z.array(WordSenseSchema),
   correctedWord: z.string().optional(),
   notAWord: z.boolean().optional(),
+  inputInTargetLanguage: z.boolean().optional(),
 });
 
+// No `.min(1)` on `translation` here or in WordSenseSchema: the wrong-language
+// verdict is `{ "translation": "", "inputInTargetLanguage": true }`, and one
+// blank word sense should be dropped, not fail the lookup. translation.ts
+// rejects blank glosses after parsing instead.
 export const TextResponseSchema = z.object({
   translation: z.string(),
+  inputInTargetLanguage: z.boolean().optional(),
 });
 
 // Response JSON schemas are written in the Gemini dialect (with `propertyOrdering`);
@@ -83,7 +89,7 @@ export const WordResponseJsonSchema = {
         properties: {
           translation: {
             type: "string",
-            description: "Target-language gloss for this sense.",
+            description: "The one target-language word or phrase that translates this sense.",
           },
           partOfSpeech: {
             type: "string",
@@ -91,13 +97,13 @@ export const WordResponseJsonSchema = {
             description:
               'Part of speech label. Use "phrasal verb", "idiom", or "expression" for multi-word items; "expression" is a catch-all for borderline cases.',
           },
-          example: {
-            type: "string",
-            description: "Natural target-language example sentence.",
-          },
           exampleTranslation: {
             type: "string",
-            description: "Source-language example sentence containing the source item or corrected item.",
+            description: "Typical source-language sentence using the source item or corrected item in this sense.",
+          },
+          example: {
+            type: "string",
+            description: "The target-language sentence a native speaker would say with the same meaning.",
           },
           transcription: {
             type: "string",
@@ -117,11 +123,14 @@ export const WordResponseJsonSchema = {
         },
         required: ["translation", "partOfSpeech", "example", "exampleTranslation"],
         additionalProperties: false,
+        // Models generate fields in this order (Anthropic and OpenAI follow the key order of
+        // `properties` instead). Keep exampleTranslation before example in both: a target
+        // sentence written first gets back-translated into an unnatural source one.
         propertyOrdering: [
           "translation",
           "partOfSpeech",
-          "example",
           "exampleTranslation",
+          "example",
           "transcription",
           "forms",
           "register",
@@ -136,10 +145,15 @@ export const WordResponseJsonSchema = {
       type: "boolean",
       description: "True only when no plausible word or expression correction exists.",
     },
+    inputInTargetLanguage: {
+      type: "boolean",
+      description:
+        "True only when the input is a target-language item and not a source-language one; senses are then empty.",
+    },
   },
   required: ["senses"],
   additionalProperties: false,
-  propertyOrdering: ["senses", "correctedWord", "notAWord"],
+  propertyOrdering: ["senses", "correctedWord", "notAWord", "inputInTargetLanguage"],
 } as const;
 
 export const TextResponseJsonSchema = {
@@ -149,10 +163,15 @@ export const TextResponseJsonSchema = {
       type: "string",
       description: "Translated text in the target language.",
     },
+    inputInTargetLanguage: {
+      type: "boolean",
+      description:
+        "True only when the text is written in the target language rather than the source one; translation is then empty.",
+    },
   },
   required: ["translation"],
   additionalProperties: false,
-  propertyOrdering: ["translation"],
+  propertyOrdering: ["translation", "inputInTargetLanguage"],
 } as const;
 
 export const TranslationSchema = z.object({

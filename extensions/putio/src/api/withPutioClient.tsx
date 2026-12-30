@@ -8,7 +8,7 @@ import { getAuthToken } from "../utils";
 let putioClient: PutioAPI | null = null;
 let accountInfo: IAccountInfo | null = null;
 
-export const withPutioClient = (component: JSX.Element) => {
+export const withPutioClient = (component: React.JSX.Element) => {
   const [x, forceRerender] = useState(0);
 
   useMemo(() => {

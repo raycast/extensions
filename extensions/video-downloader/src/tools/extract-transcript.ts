@@ -1,5 +1,7 @@
+import { getPreferenceValues } from "@raycast/api";
 import { withCache } from "@raycast/utils";
 import extractTranscript from "../transcript.js";
+import { checkToolUrl } from "../lib/tool-url.js";
 
 type Input = {
   /**
@@ -8,16 +10,18 @@ type Input = {
   url: string;
   /**
    * The language code for the transcript (e.g., 'en', 'es', 'fr').
-   * Defaults to 'en' if not specified.
+   * Defaults to 'en'. Local Voz fallback uses the spoken language instead.
    */
   language?: string;
 };
 
 export default async function tool(input: Input) {
-  const { url, language = "en" } = input;
+  const { language = "en" } = input;
+  const url = checkToolUrl(input.url);
 
   const cachedTranscript = withCache(extractTranscript);
-  const { transcript } = await cachedTranscript(url, language);
+  const { useVoz } = getPreferenceValues<Preferences>();
+  const { transcript } = await cachedTranscript(url, language, useVoz);
 
   return transcript;
 }

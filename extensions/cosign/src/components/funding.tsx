@@ -1,8 +1,10 @@
 import { onErrorToast } from "@chrismessina/raycast-kit";
+import { link } from "@chrismessina/raycast-markdown-kit";
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { fetchFunding } from "../lib/api";
 import { day, humanize, money, monthDay, year } from "../lib/format";
+import { escapeMd } from "../lib/inbox";
 import { favicon, host, type Content, type MetaItem } from "../lib/meta";
 import type { FundingRound } from "../lib/types";
 import { OrganizationView, PersonView } from "./entities";
@@ -14,20 +16,26 @@ const roundTitle = (r: FundingRound) => r.stageLabel ?? humanize(r.stage);
 function roundContent(r: FundingRound): Content {
   const amount = money(r.amount);
   const valuation = money(r.valuation);
-  const md = [`# ${roundTitle(r)}`];
+  const md = [`# ${escapeMd(roundTitle(r))}`];
   md.push(
-    [amount ? `**${amount}** raised` : null, valuation ? `at **${valuation}** ${r.valuation?.basis}-money` : null]
+    [
+      amount ? `**${amount}** raised` : null,
+      valuation ? `at **${valuation}** ${escapeMd(r.valuation?.basis ?? "")}-money` : null,
+    ]
       .filter(Boolean)
       .join(" "),
   );
   const leads = r.firms.filter((f) => f.lead);
   const rest = r.firms.filter((f) => !f.lead);
-  if (leads.length) md.push("## Led by", leads.map((f) => `- ${f.name}`).join("\n"));
-  if (rest.length) md.push("## Also participating", rest.map((f) => `- ${f.name}`).join("\n"));
+  if (leads.length) md.push("## Led by", leads.map((f) => `- ${escapeMd(f.name)}`).join("\n"));
+  if (rest.length) md.push("## Also participating", rest.map((f) => `- ${escapeMd(f.name)}`).join("\n"));
   if (r.participants.length) {
-    md.push("## People", r.participants.map((p) => `- ${p.name} (${p.role.replace(/_/g, " ")})`).join("\n"));
+    md.push(
+      "## People",
+      r.participants.map((p) => `- ${escapeMd(p.name)} (${escapeMd(p.role.replace(/_/g, " "))})`).join("\n"),
+    );
   }
-  if (r.sourceUrls.length) md.push("## Sources", r.sourceUrls.map((u) => `- ${u}`).join("\n"));
+  if (r.sourceUrls.length) md.push("## Sources", r.sourceUrls.map((u) => `- ${link(host(u), u)}`).join("\n"));
 
   const meta: MetaItem[] = [];
   if (amount) meta.push({ kind: "label", title: "Amount", text: amount });
@@ -38,8 +46,8 @@ function roundContent(r: FundingRound): Content {
   return { markdown: md.filter(Boolean).join("\n\n"), meta };
 }
 
-export function FundingView({ organizationId, name }: { organizationId: string; name: string }) {
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchFunding, [organizationId], {
+export function FundingView({ organizationIdentityId, name }: { organizationIdentityId: string; name: string }) {
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchFunding, [organizationIdentityId], {
     onError: onErrorToast({ title: "Couldn't load funding" }),
   });
   const { showDetail, viewSection, metadata } = useDetailPane("show-detail-funding");
@@ -83,27 +91,29 @@ export function FundingView({ organizationId, name }: { organizationId: string; 
         detail={<List.Item.Detail markdown={content.markdown} metadata={metadata(content.meta)} />}
         actions={
           <ActionPanel>
-            {r.firms.length ? (
+            {r.firms.some((f) => f.organizationIdentityId) ? (
               <ActionPanel.Submenu title="Investors" icon={Icon.Building}>
-                {r.firms.map((f) => (
-                  <Action.Push
-                    key={f.organizationId}
-                    title={f.lead ? `${f.name} (lead)` : f.name}
-                    target={<OrganizationView organizationId={f.organizationId} />}
-                  />
-                ))}
+                {r.firms.map((f, i) =>
+                  f.organizationIdentityId ? (
+                    <Action.Push
+                      key={i}
+                      title={f.lead ? `${f.name} (lead)` : f.name}
+                      target={<OrganizationView organizationIdentityId={f.organizationIdentityId} />}
+                    />
+                  ) : null,
+                )}
               </ActionPanel.Submenu>
             ) : null}
-            {r.participants.some((p) => p.nomineeId || p.investorOrganizationId) ? (
+            {r.participants.some((p) => p.personIdentityId || p.investorOrganizationIdentityId) ? (
               <ActionPanel.Submenu title="People" icon={Icon.Person}>
                 {r.participants.map((p, i) =>
-                  p.nomineeId ? (
-                    <Action.Push key={i} title={p.name} target={<PersonView nomineeId={p.nomineeId} />} />
-                  ) : p.investorOrganizationId ? (
+                  p.personIdentityId ? (
+                    <Action.Push key={i} title={p.name} target={<PersonView personIdentityId={p.personIdentityId} />} />
+                  ) : p.investorOrganizationIdentityId ? (
                     <Action.Push
                       key={i}
                       title={p.name}
-                      target={<OrganizationView organizationId={p.investorOrganizationId} />}
+                      target={<OrganizationView organizationIdentityId={p.investorOrganizationIdentityId} />}
                     />
                   ) : null,
                 )}

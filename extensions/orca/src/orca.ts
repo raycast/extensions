@@ -23,6 +23,10 @@ export type OrcaTerminal = {
 /** One entry of `worktrees[].agents[]` from `orca worktree ps --json`. */
 export type OrcaAgent = {
   paneKey: string;
+  /** For a terminal agent this is the terminal handle. */
+  address?: string;
+  /** What `orca agent read` takes. A terminal agent has none until it first reports to Orca. */
+  orcaSessionId?: string;
   state: string;
   agentType?: string;
   /** Orca sends an explicit null when the agent is not sitting in a tool. */
@@ -31,12 +35,29 @@ export type OrcaAgent = {
   /** The last thing the user asked this agent, truncated by Orca. */
   prompt?: string | null;
   lastAssistantMessage?: string | null;
+  /** The names Orca may give the agent; a chat has no pane title to fall back on. */
+  conversationName?: string | null;
+  displayName?: string | null;
+  taskTitle?: string | null;
+  updatedAt?: number;
+  /** How Orca shows the agent in its sidebar. */
+  activity?: {
+    /** This agent's own unread dot, where the worktree's covers all its panes. */
+    unread?: boolean | null;
+    title?: string | null;
+  };
 };
 
 export type OrcaWorktree = {
   path: string;
+  worktreeId?: string;
+  branch?: string;
   /** Orca's unread dot. It marks the whole worktree, not one pane in it. */
   unread?: boolean | null;
+  /** The bot it belongs to: its home folder, or a worktree the bot created or took over. */
+  bot?: string | null;
+  /** Set only on the bot's home folder, where its own chats live. */
+  botHome?: boolean | null;
   agents?: OrcaAgent[];
 };
 
@@ -49,11 +70,59 @@ export type AgentRow = OrcaTerminal & {
   lastAssistantMessage?: string | null;
   /** Orca still shows its worktree as unread. */
   unread?: boolean;
+  /** The agent's conversation, readable with `orca agent read`. */
+  orcaSessionId?: string;
+  /**
+   * An Orca chat: an agent with no terminal pane. Its handle is the agent's
+   * `orca_session_id:` address, which `orca terminal switch` does not take.
+   */
+  chat?: true;
+  /** The bot whose home the chat is in, by the name `orca bot` commands take. */
+  bot?: string;
 };
 
 /** An agent that finished and has not been looked at since. */
 export function isUnseen(row: AgentRow): boolean {
   return row.state === "done" && row.unread === true;
+}
+
+/**
+ * Orca's CLI marks a whole worktree as read, which is where a terminal row's
+ * dot comes from. A chat has a dot of its own that no command clears: marking
+ * its worktree would leave the chat unread and clear its neighbours instead.
+ */
+export function canMarkAsRead(row: AgentRow): boolean {
+  return row.unread === true && !row.chat;
+}
+
+/**
+ * The Orca command that shows a row's agent, or null when there is none. A
+ * chat has no pane to switch to, so its worktree is opened instead. A bot's
+ * chat lives in a folder workspace, which `worktree activate` refuses, but
+ * `bot chats open` shows the chat itself.
+ */
+export function focusArgs(row: AgentRow): string[] | null {
+  if (!row.chat)
+    return ["terminal", "switch", "--terminal", row.handle, "--json"];
+  if (row.bot && row.orcaSessionId)
+    return [
+      "bot",
+      "chats",
+      "open",
+      row.orcaSessionId,
+      "--bot",
+      row.bot,
+      "--focus",
+      "--json",
+    ];
+  if (row.worktreeId.startsWith("folder:")) return null;
+  return [
+    "worktree",
+    "activate",
+    "--worktree",
+    `id:${row.worktreeId}`,
+    "--json",
+  ];
 }
 
 /** Which agents the list shows. The dropdown in the list switches it. */
@@ -81,20 +150,30 @@ export function mergeAgents(
   worktrees: OrcaWorktree[],
 ): AgentRow[] {
   const agents = new Map<string, OrcaAgent>();
+  const sessions = new Map<string, string>();
   const unread = new Set<string>();
   for (const worktree of worktrees) {
     if (worktree.unread) unread.add(worktree.path);
     for (const agent of worktree.agents ?? []) {
       agents.set(agent.paneKey, agent);
+      if (agent.address && agent.orcaSessionId) {
+        sessions.set(agent.address, agent.orcaSessionId);
+      }
     }
   }
 
-  return terminals.map((terminal) => {
+  const terminalRows = terminals.map((terminal) => {
     const agent = agents.get(paneKey(terminal));
     const flagged = unread.has(terminal.worktreePath);
-    if (!agent) return { ...terminal, unread: flagged };
+    // A pane Orca restored is listed under a `pty:` tab and leaf id, so its
+    // paneKey finds nothing (Orca keeps the real one in `recordedPaneKey`). The
+    // agent's address is still the terminal handle, and that finds the session.
+    const orcaSessionId = agent?.orcaSessionId ?? sessions.get(terminal.handle);
+    const session = orcaSessionId ? { orcaSessionId } : {};
+    if (!agent) return { ...terminal, unread: flagged, ...session };
     return {
       ...terminal,
+      ...session,
       unread: flagged,
       state: agent.state,
       toolName: agent.toolName,
@@ -103,6 +182,54 @@ export function mergeAgents(
       lastAssistantMessage: agent.lastAssistantMessage,
     };
   });
+
+  // An agent no terminal claims, by pane key or by handle, is an Orca chat:
+  // `terminal list` never reports it, so without its own row it is not listed.
+  const paneKeys = new Set(terminals.map(paneKey));
+  const handles = new Set(terminals.map((terminal) => terminal.handle));
+  const chatRows: AgentRow[] = worktrees.flatMap((worktree) =>
+    (worktree.agents ?? [])
+      .filter(
+        (agent) =>
+          !paneKeys.has(agent.paneKey) &&
+          !(agent.address && handles.has(agent.address)),
+      )
+      .map((agent) => chatRow(agent, worktree)),
+  );
+
+  return [...terminalRows, ...chatRows];
+}
+
+/** A row for an agent that runs in an Orca chat, filled from the agent and its worktree. */
+function chatRow(agent: OrcaAgent, worktree: OrcaWorktree): AgentRow {
+  const session = agent.orcaSessionId
+    ? { orcaSessionId: agent.orcaSessionId }
+    : {};
+  return {
+    chat: true,
+    ...(worktree.botHome && worktree.bot ? { bot: worktree.bot } : {}),
+    handle: agent.address ?? agent.paneKey,
+    worktreePath: worktree.path,
+    worktreeId: worktree.worktreeId ?? "",
+    branch: worktree.branch,
+    title:
+      agent.conversationName ||
+      agent.displayName ||
+      agent.taskTitle ||
+      agent.activity?.title ||
+      null,
+    connected: true,
+    lastOutputAt: agent.updatedAt ?? agent.stateStartedAt ?? null,
+    agentIdentity: agent.agentType,
+    ...session,
+    // A chat has its own unread dot; the worktree's covers every agent in it.
+    unread: agent.activity?.unread ?? worktree.unread === true,
+    state: agent.state,
+    toolName: agent.toolName,
+    stateStartedAt: agent.stateStartedAt,
+    prompt: agent.prompt,
+    lastAssistantMessage: agent.lastAssistantMessage,
+  };
 }
 
 export function filterRows(
@@ -250,6 +377,13 @@ export function buildSections(
     .sort((a, b) => recency(b.items[0]) - recency(a.items[0]));
 
   return [...nonEmpty(sections), ...projects];
+}
+
+/** What needs you, in the list's order: blocked agents, then the ones that finished unseen. */
+export function attentionRows(rows: AgentRow[]): AgentRow[] {
+  return buildSections(rows)
+    .filter(({ kind }) => kind === "waiting" || kind === "unseen")
+    .flatMap(({ items }) => items);
 }
 
 /** Orca prefixes pane titles with a status glyph; it is noise outside the app. */
@@ -421,8 +555,11 @@ type OrcaEnvelope<T> = {
   error?: { code?: string; message?: string };
 };
 
-/** The oldest Orca whose CLI has every command and flag this extension calls. */
-export const MIN_ORCA_VERSION = "1.4.229";
+/**
+ * The oldest Orca whose CLI has every command and flag this extension calls.
+ * `bot list` arrived in 1.4.265, `agent list/show/read` in 1.4.262.
+ */
+export const MIN_ORCA_VERSION = "1.4.265";
 
 /**
  * Orca rejects a command or flag it does not know in so many words, and that
@@ -487,16 +624,47 @@ export function orcaError(error: unknown): Error {
 
 const execFileAsync = promisify(execFile);
 
+/** Orca did not answer before the timeout. What it was asked may still happen. */
+export class OrcaTimeoutError extends Error {
+  constructor() {
+    super("Orca did not answer in time");
+    this.name = "OrcaTimeoutError";
+  }
+}
+
+/** What a call may need beyond Node's defaults: a limit on how long it waits, and on how much it reads. */
+export type ExecOptions = { timeout?: number; maxBuffer?: number };
+
+/**
+ * For the calls that wait on an agent, a launch or the search index: they must
+ * not hang the view, and a conversation or a page of hits can outgrow the 1 MB
+ * Node reads by default.
+ */
+export const SLOW_CALL: ExecOptions = {
+  timeout: 15_000,
+  maxBuffer: 10 * 1024 * 1024,
+};
+
 /** Runs the Orca CLI, failing with what Orca said rather than the raw command line. */
 export async function execOrca(
   orcaPath: string,
   args: string[],
+  options: ExecOptions = {},
 ): Promise<{ stdout: string }> {
   try {
-    return await execFileAsync(orcaPath, args);
+    return await execFileAsync(orcaPath, args, options);
   } catch (error) {
+    // Node kills the process when the timeout runs out, and only then.
+    if (options.timeout && (error as { killed?: boolean }).killed) {
+      throw new OrcaTimeoutError();
+    }
     throw orcaError(error);
   }
+}
+
+/** Brings the Orca app to the front. */
+export async function openOrca(): Promise<void> {
+  await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
 }
 
 /** Runs one Orca CLI command and unwraps its envelope. */
@@ -509,6 +677,15 @@ async function run<T>(
   return unwrap<T>(stdout);
 }
 
+/** Runs one Orca CLI command, `--json` included in `args`, and returns what its envelope carries. */
+export function callOrca<T>(
+  orcaPath: string,
+  args: string[],
+  options?: ExecOptions,
+): Promise<T | undefined> {
+  return run<T>(orcaPath, args, (path, argv) => execOrca(path, argv, options));
+}
+
 /**
  * Asks Orca for its live terminals and for what each agent is doing, then joins them.
  * `terminal list` alone never reports agent state, so both calls are required.
@@ -517,7 +694,7 @@ export async function loadAgents(
   orcaPath: string,
   exec: (path: string, args: string[]) => Promise<{ stdout: string }>,
 ): Promise<AgentRow[]> {
-  const [terminals, worktrees] = await Promise.all([
+  const requests = [
     run<{ terminals: OrcaTerminal[] }>(
       orcaPath,
       ["terminal", "list", "--limit", "100", "--json"],
@@ -528,7 +705,14 @@ export async function loadAgents(
       ["worktree", "ps", "--json"],
       exec,
     ),
-  ]);
+  ] as const;
+  const [terminals, worktrees] = await Promise.all(requests).catch(
+    async (error: unknown) => {
+      // A background command can unload as soon as it returns. Let the other CLI call finish first.
+      await Promise.allSettled(requests);
+      throw error;
+    },
+  );
 
   return mergeAgents(terminals?.terminals ?? [], worktrees?.worktrees ?? []);
 }

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "midi-macros",
+  "title": "MIDI Macros",
+  "description": "Send MIDI to your pedals, synths and other gear from saved macros.",
+  "icon": "extension-icon.png",
+  "author": "matthew_fordham",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "manage-devices",
+      "title": "Manage Devices",
+      "subtitle": "MIDI Macros",
+      "description": "Add, edit and test the MIDI devices your macros send to.",
+      "mode": "view"
+    },
+    {
+      "name": "search-macros",
+      "title": "Search Macros",
+      "subtitle": "MIDI Macros",
+      "description": "Find and fire your saved MIDI macros.",
+      "mode": "view"
+    },
+    {
+      "name": "create-macro",
+      "title": "Create Macro",
+      "subtitle": "MIDI Macros",
+      "description": "Build a MIDI macro from a list of steps.",
+      "mode": "view"
+    },
+    {
+      "name": "fire-macro",
+      "title": "Fire Macro",
+      "subtitle": "MIDI Macros",
+      "description": "Fires a macro from a Quicklink or hotkey. Create one from Search Macros.",
+      "mode": "no-view"
+    },
+    {
+      "name": "panic",
+      "title": "Panic",
+      "subtitle": "MIDI Macros",
+      "description": "Silence every device with All Sound Off and All Notes Off.",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}

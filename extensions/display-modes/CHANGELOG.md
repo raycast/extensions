@@ -1,5 +1,9 @@
 # Display Modes Changelog
 
+## [Add Displays widget] - 2026-12-17
+
+- Add a Displays widget that shows each connected display with its current resolution, scale and refresh rate
+
 ## [Status Menu Bar & Quickly Change Display Mode] - 2025-08-11
 
 - Add a status menu bar

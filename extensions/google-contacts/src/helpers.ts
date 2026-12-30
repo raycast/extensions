@@ -91,7 +91,7 @@ export function contactToFormValues(person: Person): ContactFormValues {
 
 export function buildPersonBody(values: ContactFormValues): Partial<Person> {
   const person: Partial<Person> = {
-    names: [{ givenName: values.firstName, familyName: values.lastName }],
+    names: [{ givenName: values.firstName, familyName: values.lastName || undefined }],
   };
 
   const emails = [values.email, values.email2].filter(Boolean);
@@ -136,26 +136,127 @@ export function buildPersonBody(values: ContactFormValues): Partial<Person> {
 
 export type SortField = "first" | "last";
 
+const collator = new Intl.Collator(undefined, { numeric: true });
+
+function sortKey(person: Person, sortField: SortField): string {
+  const name = person.names?.[0];
+  if (sortField === "last" && name?.familyName) return [name.familyName, name.givenName].filter(Boolean).join(" ");
+  if (sortField === "first" && name?.givenName) return [name.givenName, name.familyName].filter(Boolean).join(" ");
+  return getDisplayName(person);
+}
+
+export function sortContacts(contacts: Person[], sortField: SortField): Person[] {
+  const keyed = contacts.map((person) => ({ person, key: sortKey(person, sortField) }));
+  keyed.sort((a, b) => collator.compare(a.key, b.key));
+  return keyed.map(({ person }) => person);
+}
+
 export function groupByLetter(contacts: Person[], sortField: SortField): [string, Person[]][] {
-  const groups: Record<string, Person[]> = {};
+  const groups = new Map<string, Person[]>();
   for (const contact of contacts) {
-    let key: string;
-    if (sortField === "last") {
-      const lastName = contact.names?.[0]?.familyName;
-      const ch = lastName ? lastName.charAt(0).toUpperCase() : "";
-      key = /[A-Z]/.test(ch) ? ch : "#";
-    } else {
-      const name = getDisplayName(contact);
-      const ch = name.charAt(0).toUpperCase();
-      key = /[A-Z]/.test(ch) ? ch : "#";
-    }
-    (groups[key] ??= []).push(contact);
+    const ch = sortKey(contact, sortField).charAt(0).toLocaleUpperCase();
+    const key = /\p{L}/u.test(ch) ? ch : "#";
+    const group = groups.get(key);
+    if (group) group.push(contact);
+    else groups.set(key, [contact]);
   }
-  return Object.entries(groups).sort(([a], [b]) => {
+  return [...groups.entries()].sort(([a], [b]) => {
     if (a === "#") return 1;
     if (b === "#") return -1;
-    return a.localeCompare(b);
+    return collator.compare(a, b);
   });
+}
+
+// Letters that Unicode normalisation does not split into a base letter and an accent.
+const EXTRA_FOLDS: Record<string, string> = { ł: "l", đ: "d", ø: "o", ß: "ss", æ: "ae", œ: "oe", ı: "i", þ: "th" };
+
+export function foldText(text: string): string {
+  return text
+    .toLocaleLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[łđøßæœıþ]/g, (ch) => EXTRA_FOLDS[ch]);
+}
+
+function words(text: string): string[] {
+  return foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+interface SearchFields {
+  name: string;
+  nameWords: string[];
+  otherWords: string[];
+  phoneDigits: string[];
+}
+
+const searchFieldsCache = new WeakMap<Person, SearchFields>();
+
+function getSearchFields(person: Person): SearchFields {
+  const cached = searchFieldsCache.get(person);
+  if (cached) return cached;
+  const name = person.names?.[0];
+  const nameParts = [getDisplayName(person), name?.givenName, name?.middleName, name?.familyName];
+  const otherParts = [
+    ...(person.emailAddresses?.map((e) => e.value) ?? []),
+    ...(person.organizations?.map((o) => o.name) ?? []),
+  ];
+  const fields: SearchFields = {
+    name: words(getDisplayName(person)).join(" "),
+    nameWords: nameParts.flatMap((part) => (part ? words(part) : [])),
+    otherWords: otherParts.flatMap((part) => (part ? words(part) : [])),
+    phoneDigits: (person.phoneNumbers ?? []).map((p) => (p.value ?? "").replace(/\D/g, "")).filter(Boolean),
+  };
+  searchFieldsCache.set(person, fields);
+  return fields;
+}
+
+function tokenMatches(token: string, fields: SearchFields): "exact" | "name" | "other" | undefined {
+  if (fields.nameWords.includes(token)) return "exact";
+  if (fields.nameWords.some((w) => w.startsWith(token))) return "name";
+  if (fields.otherWords.some((w) => w.startsWith(token))) return "other";
+  if (/^\d{3,}$/.test(token) && fields.phoneDigits.some((d) => d.includes(token))) return "other";
+  return undefined;
+}
+
+/**
+ * Keeps contacts where every word of the query starts a word in the name, email or company,
+ * or appears in a phone number. A query made only of phone characters also matches phone numbers as a whole.
+ * Ignores case and accents. Best matches come first.
+ */
+export function filterContacts(contacts: Person[], query: string): Person[] {
+  const tokens = words(query);
+  if (tokens.length === 0) return contacts;
+  const queryDigits = query.replace(/\D/g, "");
+  const phoneQuery = /^[\d\s+().-]+$/.test(query.trim()) && queryDigits.length >= 3 ? queryDigits : undefined;
+  const phrase = tokens.join(" ");
+
+  const ranked: { person: Person; rank: number }[] = [];
+  for (const person of contacts) {
+    const fields = getSearchFields(person);
+    let allExact = true;
+    let allInName = true;
+    let matched = true;
+    for (const token of tokens) {
+      const where = tokenMatches(token, fields);
+      if (!where) {
+        matched = false;
+        break;
+      }
+      if (where !== "exact") allExact = false;
+      if (where === "other") allInName = false;
+    }
+    if (!matched) {
+      if (!phoneQuery || !fields.phoneDigits.some((d) => d.includes(phoneQuery))) continue;
+      ranked.push({ person, rank: 3 });
+      continue;
+    }
+    const rank = fields.name.startsWith(phrase) ? 0 : allExact ? 1 : allInName ? 2 : 3;
+    ranked.push({ person, rank });
+  }
+  ranked.sort((a, b) => a.rank - b.rank);
+  return ranked.map(({ person }) => person);
 }
 
 export function matchesGroup(person: Person, groupResourceName: string): boolean {

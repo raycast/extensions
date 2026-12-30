@@ -24,7 +24,11 @@ Return ONLY minified JSON:
 ${JSON.stringify(playlistSample)}
 Use exact Spotify song/artist names. No markdown, no explanation.`;
 
-  const answer = AI.ask(prompt, { model: AI.Model["Perplexity_Sonar"] });
+  const answer = AI.ask(prompt, { model: AI.Model["Perplexity_Sonar"] }).catch((error) => {
+    // Raycast doesn't offer every model on every platform (e.g. Windows), so fall back to the default model.
+    if (error instanceof Error && error.message.includes("Model is not supported")) return AI.ask(prompt);
+    throw error;
+  });
 
   await showToast({
     style: Toast.Style.Animated,

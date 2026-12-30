@@ -1,0 +1,147 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bulk-image-upscaler",
+  "title": "Bulk Image Upscaler",
+  "description": "Plan 4K/8K/print scale factors offline for free, and batch upscale images with AI via Bulk Image Upscaler (paid cloud service; 10 free signup credits).",
+  "icon": "extension-icon.png",
+  "author": "sevenery_open",
+  "categories": [
+    "Media",
+    "Productivity",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "image",
+    "upscaler",
+    "4k",
+    "8k",
+    "resolution",
+    "dpi",
+    "batch",
+    "ai",
+    "finder"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "Personal API Key",
+      "description": "Generate a Personal API Key (biu_live_...) in your Bulk Image Upscaler Dashboard at bulkimageupscaler.com/dashboard. Required only for cloud batch upscaling.",
+      "placeholder": "biu_live_..."
+    },
+    {
+      "name": "defaultMode",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default AI Mode",
+      "description": "Default upscaling mode used for scale planning and batch upscaling.",
+      "default": "standard",
+      "data": [
+        {
+          "title": "Standard (2x–8x, 1+ cr)",
+          "value": "standard"
+        },
+        {
+          "title": "Crisp (Auto, 1 cr)",
+          "value": "crisp"
+        },
+        {
+          "title": "SeedVR2 (Auto restoration, 1 cr)",
+          "value": "seedvr2"
+        },
+        {
+          "title": "Portrait (2x–16x, 5+ cr)",
+          "value": "portrait"
+        },
+        {
+          "title": "High Scale (2x/4x/6x, 5+ cr)",
+          "value": "high_scale"
+        },
+        {
+          "title": "Creative (2x/4x/8x/16x, 3 cr/MP)",
+          "value": "creative"
+        }
+      ]
+    },
+    {
+      "name": "defaultTarget",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Resolution Target",
+      "description": "Default target long edge for offline scale planning.",
+      "default": "4k",
+      "data": [
+        {
+          "title": "4K (3840 px)",
+          "value": "4k"
+        },
+        {
+          "title": "8K (7680 px)",
+          "value": "8k"
+        },
+        {
+          "title": "Print 16x20 @ 300 DPI (6000 px)",
+          "value": "print16x20"
+        }
+      ]
+    },
+    {
+      "name": "defaultOutputSubfolder",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Output Subfolder",
+      "description": "Subfolder created next to the first input image when no custom output directory is chosen.",
+      "default": "upscaled",
+      "placeholder": "upscaled"
+    }
+  ],
+  "commands": [
+    {
+      "name": "plan-upscale",
+      "title": "Plan 4K / 8K Resolution",
+      "subtitle": "Bulk Image Upscaler",
+      "description": "Inspect selected images offline to calculate 4K, 8K, or 300 DPI scale factors without an API key.",
+      "mode": "view"
+    },
+    {
+      "name": "upscale-images",
+      "title": "Batch Upscale Images",
+      "subtitle": "Bulk Image Upscaler",
+      "description": "Preview credit quotes and batch upscale JPG, PNG, and WebP images with AI.",
+      "mode": "view"
+    },
+    {
+      "name": "view-modes",
+      "title": "View AI Upscaling Modes",
+      "subtitle": "Bulk Image Upscaler",
+      "description": "Browse active AI upscaling modes, scale ranges, megapixel caps, and credit hints.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1",
+    "bulk-image-upscaler": "^0.1.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,5 +1,5 @@
 import { gmail as gmailclient, auth, gmail_v1 } from "@googleapis/gmail";
-import { authorize, client, OAuthClientId } from "./oauth";
+import { authorize, client, requireOAuthClientId } from "./oauth";
 
 let profile: { data: gmail_v1.Schema$Profile } | undefined;
 
@@ -7,7 +7,7 @@ export async function getAuthorizedGmailClient() {
   await authorize();
   const t = await client.getTokens();
 
-  const oAuth2Client = new auth.OAuth2(OAuthClientId());
+  const oAuth2Client = new auth.OAuth2(requireOAuthClientId());
   oAuth2Client.setCredentials({
     access_token: t?.accessToken,
     refresh_token: t?.refreshToken,

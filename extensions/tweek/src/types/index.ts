@@ -135,6 +135,17 @@ export interface BulkOperationResult {
 export type DateFilterPreset =
   "all" | "today" | "this_week" | "overdue" | "someday" | "upcoming_14_days";
 
+export type TodayWidgetScope =
+  "today_and_overdue" | "today_only" | "this_week" | "upcoming_7_days";
+
+export interface DashboardLaunchContext {
+  calendarId?: string;
+  datePreset?: DateFilterPreset;
+  somedayListId?: string;
+  selectedTaskId?: string;
+  view?: "list" | "month";
+}
+
 export interface TaskFilterState {
   searchText: string;
   calendarId: string;

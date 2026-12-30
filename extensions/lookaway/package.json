@@ -1,13 +1,14 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lookaway",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "title": "Lookaway",
   "description": "Control the LookAway break reminder app on your Mac: start breaks, postpone breaks, and pause or resume work mode.",
   "icon": "lookaway-icon.png",
   "author": "kush",
   "contributors": [
-    "pernielsentikaer"
+    "pernielsentikaer",
+    "radouane-tamouss"
   ],
   "categories": [
     "Applications",
@@ -90,5 +91,8 @@
     "format:check": "prettier --check . --ignore-path .gitignore",
     "format:write": "prettier --write . --ignore-path .gitignore",
     "publish": "ray publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

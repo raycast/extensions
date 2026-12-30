@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "metrix-bar",
-  "description": "Search your local Metrix.Bar dashboards and open their panels or settings.",
+  "description": "Search, control, and refresh local Metrix.Bar dashboards, browse registries, and inspect Plus inboxes.",
   "categories": [
     "Developer Tools",
     "Productivity"
@@ -17,7 +17,10 @@
   },
   "dependencies": {
     "@raycast/api": "^2.12.1",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/utils": "^2.3.3",
+    "es-toolkit": "^1.53.2",
+    "pretty-bytes": "^7.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -33,6 +36,121 @@
     "node": "24.x"
   },
   "packageManager": "npm@11.19.1",
+  "ai": {
+    "instructions": "Always call list-dashboards first to discover actual installed instance IDs before calling control-dashboard; never guess dashboard IDs. Use the local display name (`name`) when talking to the user. For Plus Inboxes, call list-inbox-messages without an inboxId first to discover available inboxes, then pass inboxId to read recent messages.",
+    "evals": [
+      {
+        "input": "@metrix-bar which of my dashboards are disabled or have updates available?",
+        "mocks": {
+          "list-dashboards": [
+            {
+              "id": "instance-1a2b",
+              "dashboard_id": "github-repo",
+              "name": "Work GitHub",
+              "title": "GitHub Repository",
+              "enabled": true,
+              "status": "ok",
+              "pinned": true,
+              "group": "Work",
+              "update_available": true
+            },
+            {
+              "id": "team-calendar",
+              "dashboard_id": "calendar",
+              "name": "Team Calendar",
+              "title": "Calendar",
+              "enabled": false,
+              "status": "idle",
+              "pinned": false,
+              "disabled_reason": "user"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-dashboards"
+          },
+          {
+            "includes": "Work GitHub"
+          },
+          {
+            "includes": "Team Calendar"
+          }
+        ],
+        "usedAsExample": true
+      },
+      {
+        "input": "@metrix-bar open my Work GitHub dashboard in a standalone window",
+        "mocks": {
+          "list-dashboards": [
+            {
+              "id": "instance-1a2b",
+              "dashboard_id": "github-repo",
+              "name": "Work GitHub",
+              "enabled": true,
+              "status": "ok",
+              "pinned": true
+            }
+          ],
+          "control-dashboard": {
+            "id": "instance-1a2b",
+            "action": "window",
+            "open": true,
+            "mode": "window"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-dashboards"
+          },
+          {
+            "callsTool": {
+              "name": "control-dashboard",
+              "arguments": {
+                "id": "instance-1a2b",
+                "action": "window"
+              }
+            }
+          }
+        ],
+        "usedAsExample": true
+      },
+      {
+        "input": "@metrix-bar check recent alerts in my Build Alerts inbox",
+        "mocks": {
+          "list-inbox-messages": {
+            "inboxes": [
+              {
+                "id": "build-alerts",
+                "name": "Build Alerts",
+                "address": "build-alerts@agili-inbox.com",
+                "paused": false,
+                "message_count": 1
+              }
+            ],
+            "messages": [
+              {
+                "seq": 42,
+                "source": "webhook",
+                "sender": "ci@example.com",
+                "subject": "Deploy v0.4.6 succeeded",
+                "received_at": 1796800000000
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-inbox-messages"
+          },
+          {
+            "includes": "Deploy v0.4.6 succeeded"
+          }
+        ],
+        "usedAsExample": true
+      }
+    ]
+  },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents": false
@@ -41,7 +159,25 @@
     {
       "name": "search-dashboards",
       "title": "Search Dashboards",
-      "description": "Open a dashboard panel, configure a disabled dashboard, or create a Quicklink.",
+      "description": "Search, open, refresh, toggle, pin, rename, group, or inspect installed Metrix.Bar dashboards.",
+      "mode": "view"
+    },
+    {
+      "name": "refresh-all-dashboards",
+      "title": "Refresh All Dashboards",
+      "description": "Trigger an immediate refresh for all enabled Metrix.Bar dashboards.",
+      "mode": "no-view"
+    },
+    {
+      "name": "browse-registries",
+      "title": "Browse Registries",
+      "description": "Browse Official, Awesome, and custom Metrix.Bar registries and install dashboards.",
+      "mode": "view"
+    },
+    {
+      "name": "search-inboxes",
+      "title": "Search Inboxes",
+      "description": "Copy Metrix.Bar Plus inbox addresses or webhooks and inspect recent messages.",
       "mode": "view"
     }
   ],
@@ -66,5 +202,22 @@
       "required": true
     }
   ],
-  "title": "Metrix.Bar"
+  "title": "Metrix.Bar",
+  "tools": [
+    {
+      "name": "list-dashboards",
+      "title": "List Dashboards",
+      "description": "List installed local Metrix.Bar dashboard instances, including status, pinned state, group, and update hints."
+    },
+    {
+      "name": "control-dashboard",
+      "title": "Control Dashboard",
+      "description": "Open, close, toggle, switch window mode, refresh, enable, or disable a specific Metrix.Bar dashboard instance."
+    },
+    {
+      "name": "list-inbox-messages",
+      "title": "List Inbox Messages",
+      "description": "List Metrix.Bar Plus cloud inboxes or read recent message metadata for a specific inbox without exposing secrets."
+    }
+  ]
 }

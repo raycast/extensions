@@ -12,6 +12,7 @@ export default defineConfig([
       "unicorn/better-regex": "warn",
       "unicorn/prevent-abbreviations": "off",
       "unicorn/name-replacements": "off",
+      "unicorn/prefer-options-parameter": "off",
     },
   },
 ]);

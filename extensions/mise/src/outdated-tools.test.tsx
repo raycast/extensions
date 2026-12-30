@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +8,8 @@ import { defaultPreferences, Icon, MenuBarExtra, mocks } from "../test/raycast-a
 import { runAppleScript, showFailureToast, useCachedPromiseFixtures } from "../test/raycast-utils";
 import { flush, render } from "../test/render";
 import { listVulnerabilities, parseAudit } from "./mise/audit";
+import * as exec from "./mise/exec";
+import { MiseExitError } from "./mise/exec";
 import { listOutdated, parseOutdated } from "./mise/outdated";
 import * as version from "./mise/version";
 import auditFixture from "./mise/fixtures/audit.json";
@@ -83,6 +86,20 @@ describe("Tools Menu Bar", () => {
     expect(failure?.props.subtitle).toBe("GitHub rate limit exceeded");
     await flush(() => failure?.props.onAction());
     expect(useCachedPromiseFixtures.revalidateOf(listOutdated)).toHaveBeenCalled();
+  });
+
+  it("says which config form mise 2026.12 removed and opens the config file and the docs", async () => {
+    const stderr = readFileSync(join(__dirname, "mise/fixtures/config-env-mise-stderr.txt"), "utf8");
+    useCachedPromiseFixtures.fail(listOutdated, new MiseExitError(["outdated"], 1, stderr));
+    const { root } = await render(<Command />);
+    const items = root.findByType(MenuBarExtra).findAllByType(MenuBarExtra.Item);
+    expect(items.map((n) => n.props.title)).not.toContain("Couldn't check outdated tools");
+    const failure = items.find((n) => n.props.title === "mise config uses removed syntax");
+    expect(failure?.props.subtitle).toBe("~/.config/mise/config.toml: replace env.mise.* with env._.*");
+    await flush(() => failure?.props.onAction());
+    expect(mocks.open).toHaveBeenCalledWith(join(homedir(), ".config/mise/config.toml"));
+    await flush(() => items.find((n) => n.props.title === "Open Config Documentation")?.props.onAction());
+    expect(mocks.open).toHaveBeenLastCalledWith("https://mise.jdx.dev/environments/#deprecated-syntax");
   });
 
   it("keeps loading over a cached list from the previous release, without claiming All tools up to date", async () => {
@@ -202,6 +219,15 @@ describe("Tools Menu Bar vulnerabilities", () => {
       type: "userInitiated",
       context: undefined,
     });
+  });
+
+  it("audits inactive installs with Include Inactive Tools on mise 2026.12.19", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.19" });
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    const miseJson = vi.spyOn(exec, "miseJson").mockImplementation(async (_l, _a, parse) => parse(auditFixture, ""));
+    await render(<Command />);
+    expect(miseJson).toHaveBeenCalledWith(expect.anything(), ["audit", "--inactive"], parseAudit, { okCodes: [1] });
   });
 
   it("stays loading until the audit finishes, so a background refresh isn't unloaded early", async () => {

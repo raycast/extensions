@@ -20,6 +20,7 @@ type ReminderListItemProps = {
   reminder: Reminder;
   mutate: MutatePromise<{ reminders: Reminder[]; lists: TList[] } | undefined>;
   listId?: string;
+  showList?: boolean;
   lists?: TList[];
   displayCompletionDate: boolean;
   viewProps: ViewProps;
@@ -28,6 +29,7 @@ type ReminderListItemProps = {
 export default function ReminderListItem({
   reminder,
   listId,
+  showList,
   lists,
   displayCompletionDate,
   viewProps,
@@ -115,7 +117,7 @@ export default function ReminderListItem({
     keywords.push(...tags.map((t) => `#${t}`), ...tags);
   }
 
-  if (listId === "all" && reminder.list) {
+  if ((showList || listId === "all") && reminder.list) {
     accessories.push({
       icon: { source: Icon.Dot, tintColor: reminder.list.color },
       tooltip: reminder.list.title,

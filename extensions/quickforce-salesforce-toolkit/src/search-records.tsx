@@ -1,7 +1,17 @@
-import { Action, ActionPanel, Icon, LaunchProps, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  closeMainWindow,
+  Icon,
+  LaunchProps,
+  List,
+  PopToRootType,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { useState } from "react";
-import { useCachedPromise } from "@raycast/utils";
-import { searchSalesforce } from "./lib/sfdx";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { openRecordInOrg, searchSalesforce } from "./lib/sfdx";
 import { cmdShortcut } from "./lib/utils";
 import { OrgListDropdown, useDefaultOrgSelection } from "./org-dropdown";
 
@@ -26,6 +36,17 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       execute: searchText.length >= 2 && selectedOrg !== "",
     },
   );
+
+  const handleOpenRecord = async (objectType: string, recordId: string) => {
+    await showToast({ style: Toast.Style.Animated, title: "Opening record…" });
+
+    try {
+      await openRecordInOrg(selectedOrg, objectType, recordId);
+      await closeMainWindow({ popToRootType: PopToRootType.Suspended });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to open record" });
+    }
+  };
 
   return (
     <List
@@ -95,7 +116,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
               accessories={accessories as List.Item.Accessory[]}
               actions={
                 <ActionPanel>
-                  <Action.OpenInBrowser url={recordUrl} title="Open in Salesforce" />
+                  <Action
+                    title="Open in Salesforce"
+                    icon={Icon.Globe}
+                    onAction={() => handleOpenRecord(objectType, recordId)}
+                  />
                   <Action.CopyToClipboard title="Copy Record ID" content={recordId} shortcut={cmdShortcut("i")} />
                   <Action.CopyToClipboard title="Copy URL" content={recordUrl} shortcut={cmdShortcut("u")} />
                   <Action.CopyToClipboard

@@ -13,6 +13,7 @@ Control [Handy](https://handy.computer) — offline speech-to-text — directly 
 | **Add Dictionary Word**    | Quickly add a word to Handy's custom dictionary         |
 | **Manage Dictionary**      | View, add, and delete custom dictionary words           |
 | **Select Model**           | Switch the active transcription model                   |
+| **Select Microphone**      | Switch the audio input device Handy records from        |
 | **Open Recordings Folder** | Open the recordings directory                           |
 
 ## Screenshots

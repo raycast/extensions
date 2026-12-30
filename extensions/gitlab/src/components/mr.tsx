@@ -174,9 +174,7 @@ interface MRListProps {
   project?: Project;
   group?: Group;
   searchBarAccessory?:
-    | React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>>
-    | null
-    | undefined;
+    React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>> | null | undefined;
 }
 
 export function MRList({

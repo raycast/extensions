@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, List, showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useCachedState, usePromise } from "@raycast/utils";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
+  formatBytes,
+  getDownloadSize,
   getModel,
   getModelCard,
   type HfModel,
@@ -65,7 +67,7 @@ export function SearchModels() {
           <List.EmptyView
             icon={Icon.Warning}
             title="Couldn't reach Hugging Face"
-            description={`${exactError.message}. Check your connection and try again.`}
+            description={`${exactError.message.replace(/[.!]$/, "")}; check your connection and try again.`}
           />
         ) : (
           exact && (
@@ -190,9 +192,11 @@ function ModelItem({ model, query, onUse }: { model: HfModel; query: string; onU
   const url = huggingFaceUrl(model.id);
   // Search results are already MLX-filtered; a pasted link may point at something Osaurus can't run.
   const notMlx = model.tags !== undefined && !model.tags.includes("mlx");
+  const { data: size } = useCachedPromise(getDownloadSize, [model.id], { onError: () => {} });
   const accessories: List.Item.Accessory[] = [
     ...(notMlx ? [{ tag: "Not MLX", tooltip: "Osaurus runs MLX models; this one may not load" }] : []),
     ...(model.pipeline_tag ? [{ text: model.pipeline_tag }] : []),
+    ...(size ? [{ icon: Icon.HardDrive, text: formatBytes(size), tooltip: "Download size" }] : []),
     { icon: Icon.Download, text: compact.format(model.downloads ?? 0), tooltip: "Downloads" },
     { icon: Icon.Heart, text: compact.format(model.likes ?? 0), tooltip: "Likes" },
   ];

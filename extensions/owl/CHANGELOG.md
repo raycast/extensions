@@ -1,5 +1,9 @@
 # OWL Changelog
 
+## [Fix Duplicated Text] - 2026-12-24
+
+- Fixed converted text being pasted twice when only one OWL is configured for the current language.
+
 ## [Basic handling for missing keyboard layouts] - 2026-05-19
 
 - Added basic handling for missing keyboard layouts.

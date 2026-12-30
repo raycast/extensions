@@ -103,7 +103,7 @@
   },
   "access": "public",
   "overrides": {
-    "minimatch": "^11.0.4"
+    "minimatch@>=9 <11": "^11.0.13"
   },
   "engines": {
     "node": ">=22.12.0"

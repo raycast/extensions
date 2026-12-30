@@ -1,10 +1,11 @@
-import { startCaffeinate, deviceName } from "../utils";
+import { startCaffeinate, caffeinationReply } from "../utils";
 
 /**
  * Prevents your computer from going to sleep indefinitely until manually disabled
  */
 export default async function () {
-  await startCaffeinate({ menubar: true, status: true }, undefined, "");
+  const { prevention, batteryRefusal } = await startCaffeinate({ menubar: true, status: true }, undefined, "");
+  if (batteryRefusal) return batteryRefusal;
 
-  return `${deviceName()} will stay awake until you manually disable it`;
+  return caffeinationReply("until you manually disable it", prevention);
 }

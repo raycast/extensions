@@ -34,6 +34,17 @@ export function getVaultNameFromPath(vaultPath: string): string | undefined {
   return path.basename(vaultPath);
 }
 
+/** Expands a leading "~" to the user's home folder, the way a shell does for "~/obsidian/Personal". */
+export function expandHomePath(vaultPath: string): string {
+  if (vaultPath === "~") {
+    return homedir();
+  }
+  if (vaultPath.startsWith("~/") || vaultPath.startsWith(`~${path.sep}`)) {
+    return path.join(homedir(), vaultPath.slice(2));
+  }
+  return vaultPath;
+}
+
 export function getVaultsFromPreferences(): ObsidianVault[] {
   const pref: GlobalPreferences = getPreferenceValues();
   // The preference can actually be undefined instead of a string on first install -> default to empty string
@@ -41,7 +52,7 @@ export function getVaultsFromPreferences(): ObsidianVault[] {
 
   return vaultString
     .split(",")
-    .map((vaultPath) => vaultPath.trim())
+    .map((vaultPath) => expandHomePath(vaultPath.trim()))
     .filter((vaultPath) => vaultPath !== "")
     .filter((vaultPath) => fs.existsSync(vaultPath))
     .map((vault) => ({

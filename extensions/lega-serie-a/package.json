@@ -2,12 +2,11 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "serie-a",
   "title": "Lega Serie A",
-  "description": "Follow Italian Serie A football: league table, fixtures, results, live commentary, clubs, Coppa Italia and European matches.",
+  "description": "Follow Italian Serie A football: league table, fixtures and results with live scores, clubs and squads, and the Coppa Italia.",
   "icon": "icon.png",
   "author": "anhthang",
   "license": "MIT",
   "categories": [
-    "Other",
     "Data",
     "Fun"
   ],
@@ -25,7 +24,7 @@
     {
       "name": "result",
       "title": "Fixtures & Results",
-      "description": "Check match results, fixtures, and live commentary for Serie A games.",
+      "description": "Check match results, fixtures and live scores for Serie A games.",
       "mode": "view"
     },
     {
@@ -40,19 +39,135 @@
       "icon": "coppa_icon.png",
       "description": "Follow the latest Coppa Italia fixtures and results.",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "next-match",
+      "title": "Next Match",
+      "description": "Count down to the next Serie A match, of every club or the one you choose, and follow its score live.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "club",
+          "title": "Club",
+          "description": "The club whose next match the widget shows, or All Clubs for the next match of the league.",
+          "required": false,
+          "type": "dropdown",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Clubs",
+              "value": "all"
+            },
+            {
+              "title": "Atalanta",
+              "value": "b5846a2413804c2e8cab8b773b18370a"
+            },
+            {
+              "title": "Bologna",
+              "value": "4af71b35aab34ad5a7d06148abe66ad6"
+            },
+            {
+              "title": "Cagliari",
+              "value": "25aecd0eda3e4453aabd9a9d5e7fba0d"
+            },
+            {
+              "title": "Como",
+              "value": "367e70bf50b346209f8a0f16429850cb"
+            },
+            {
+              "title": "Fiorentina",
+              "value": "5bce12d5bd864c2297695d970f92576d"
+            },
+            {
+              "title": "Frosinone",
+              "value": "b283fcc0aeda401bb081fcd764e290db"
+            },
+            {
+              "title": "Genoa",
+              "value": "8c7aa94d22f44738951748e2ccdf319a"
+            },
+            {
+              "title": "Inter",
+              "value": "b7421caff23448c49134fa4f9095ee09"
+            },
+            {
+              "title": "Juventus",
+              "value": "0ae9210dce6f4f9b9d50aeeb19b0d371"
+            },
+            {
+              "title": "Lazio",
+              "value": "fe6490f2b16e45be9956a1cd04aaf3a2"
+            },
+            {
+              "title": "Lecce",
+              "value": "ced7bf0df3a140dfa48138311122133b"
+            },
+            {
+              "title": "Milan",
+              "value": "d0867ddf777c41789ca282b8276002b0"
+            },
+            {
+              "title": "Monza",
+              "value": "9ba470f39580450fac7654956ba574fa"
+            },
+            {
+              "title": "Napoli",
+              "value": "f791dab8f0e4449e9884dd8dbd42dbcc"
+            },
+            {
+              "title": "Parma",
+              "value": "3294993c79b14d918ccdc78da0fb90c5"
+            },
+            {
+              "title": "Roma",
+              "value": "8ddc09c1aa73448da2dff953edd95d82"
+            },
+            {
+              "title": "Sassuolo",
+              "value": "b70390ba4e3c4bc2947a37617d53e8a3"
+            },
+            {
+              "title": "Torino",
+              "value": "a55dcc2058e94976b572262fc564a74c"
+            },
+            {
+              "title": "Udinese",
+              "value": "630b1e3631db42498d1b7bc94595c5e0"
+            },
+            {
+              "title": "Venezia",
+              "value": "a28236708d214df3a2e2e04ceb7e5c54"
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "international",
-      "title": "International Matches",
-      "description": "Track Italian teams in international competitions.",
-      "mode": "view"
+      "name": "league-table",
+      "title": "League Table",
+      "description": "Keep the current Serie A table in sight, with your favorite club highlighted.",
+      "interval": "1h"
+    },
+    {
+      "name": "matchday",
+      "title": "Matchday",
+      "description": "Follow every match of the current Serie A matchday, with live scores, the minute and kick-off times.",
+      "interval": "15m"
+    },
+    {
+      "name": "my-club",
+      "title": "My Club",
+      "description": "See your favorite club's position, points, next match and recent form at a glance.",
+      "interval": "1h"
     }
   ],
   "preferences": [
     {
       "name": "language",
       "title": "Language",
-      "description": "Select your preferred language for the app interface.",
+      "description": "Language of the legaseriea.it pages the extension opens.",
       "required": false,
       "type": "dropdown",
       "default": "en",
@@ -68,30 +183,116 @@
       ]
     },
     {
-      "name": "apikey",
-      "title": "API Key",
-      "description": "Enter API key to access detailed statistics and data.",
+      "name": "club",
+      "title": "Favorite Club",
+      "description": "The club the League Table and My Club widgets follow.",
       "required": false,
-      "type": "textfield",
-      "default": "6ec86554c866385c5e61216867c1dd3d7fc25cc6"
+      "type": "dropdown",
+      "default": "all",
+      "data": [
+        {
+          "title": "All Clubs",
+          "value": "all"
+        },
+        {
+          "title": "Atalanta",
+          "value": "b5846a2413804c2e8cab8b773b18370a"
+        },
+        {
+          "title": "Bologna",
+          "value": "4af71b35aab34ad5a7d06148abe66ad6"
+        },
+        {
+          "title": "Cagliari",
+          "value": "25aecd0eda3e4453aabd9a9d5e7fba0d"
+        },
+        {
+          "title": "Como",
+          "value": "367e70bf50b346209f8a0f16429850cb"
+        },
+        {
+          "title": "Fiorentina",
+          "value": "5bce12d5bd864c2297695d970f92576d"
+        },
+        {
+          "title": "Frosinone",
+          "value": "b283fcc0aeda401bb081fcd764e290db"
+        },
+        {
+          "title": "Genoa",
+          "value": "8c7aa94d22f44738951748e2ccdf319a"
+        },
+        {
+          "title": "Inter",
+          "value": "b7421caff23448c49134fa4f9095ee09"
+        },
+        {
+          "title": "Juventus",
+          "value": "0ae9210dce6f4f9b9d50aeeb19b0d371"
+        },
+        {
+          "title": "Lazio",
+          "value": "fe6490f2b16e45be9956a1cd04aaf3a2"
+        },
+        {
+          "title": "Lecce",
+          "value": "ced7bf0df3a140dfa48138311122133b"
+        },
+        {
+          "title": "Milan",
+          "value": "d0867ddf777c41789ca282b8276002b0"
+        },
+        {
+          "title": "Monza",
+          "value": "9ba470f39580450fac7654956ba574fa"
+        },
+        {
+          "title": "Napoli",
+          "value": "f791dab8f0e4449e9884dd8dbd42dbcc"
+        },
+        {
+          "title": "Parma",
+          "value": "3294993c79b14d918ccdc78da0fb90c5"
+        },
+        {
+          "title": "Roma",
+          "value": "8ddc09c1aa73448da2dff953edd95d82"
+        },
+        {
+          "title": "Sassuolo",
+          "value": "b70390ba4e3c4bc2947a37617d53e8a3"
+        },
+        {
+          "title": "Torino",
+          "value": "a55dcc2058e94976b572262fc564a74c"
+        },
+        {
+          "title": "Udinese",
+          "value": "630b1e3631db42498d1b7bc94595c5e0"
+        },
+        {
+          "title": "Venezia",
+          "value": "a28236708d214df3a2e2e04ceb7e5c54"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.103.4",
-    "@raycast/utils": "^2.2.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
     "@types/lodash.groupby": "^4.6.9",
-    "axios": "^1.12.2",
-    "date-fns": "^4.1.0",
-    "json2md": "^2.0.3",
+    "axios": "^1.22.0",
+    "date-fns": "^4.4.0",
+    "json2md": "^2.1.0",
     "lodash.groupby": "^4.6.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/json2md": "^1.5.4",
-    "@types/react": "^19.2.2",
-    "eslint": "^9.38.0",
-    "prettier": "^3.6.2",
-    "typescript": "^5.9.3"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",

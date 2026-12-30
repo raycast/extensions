@@ -1,83 +1,103 @@
-import { readFileSync, existsSync } from "fs";
-import { homedir } from "os";
-import { join } from "path";
-import { getPreferenceValues } from "@raycast/api";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import yaml from "js-yaml";
-
-function getDefaultConfigPath(): string {
-  if (process.platform === "win32") {
-    const appData = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
-    const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
-    const candidates = [join(appData, "tabby", "config.yaml"), join(localAppData, "tabby", "config.yaml")];
-    return candidates.find(existsSync) ?? candidates[0];
-  }
-  return join(homedir(), "Library", "Application Support", "tabby", "config.yaml");
-}
-
-export function getConfigPath(): string {
-  const { configPath } = getPreferenceValues<Preferences>();
-  return configPath && configPath.trim().length > 0 ? configPath : getDefaultConfigPath();
-}
 
 export interface TabbyProfile {
   id: string;
   name: string;
   type: string;
   group?: string;
-  icon?: string;
 }
 
-interface TabbyConfig {
-  profiles?: TabbyProfile[];
-  groups?: Array<{ id: string; name: string }>;
+interface ProfileResult {
+  profiles: TabbyProfile[];
+  error?: string;
 }
 
-export function getTabbyProfiles(): TabbyProfile[] {
-  const configPath = getConfigPath();
-  if (!existsSync(configPath)) {
-    console.error("Tabby config file not found at:", configPath);
-    return [];
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export async function getTabbyProfiles(path: string): Promise<ProfileResult> {
+  let content: string;
+  try {
+    content = await readFile(path, "utf8");
+  } catch {
+    return { profiles: [], error: "Cannot read the configuration. Check the Tabby Config Path and file permissions." };
   }
 
+  let config: unknown;
   try {
-    const fileContent = readFileSync(configPath, "utf-8");
-    const config = yaml.load(fileContent) as TabbyConfig;
-
-    if (!config.profiles || !Array.isArray(config.profiles)) {
-      return [];
-    }
-
-    return config.profiles.map((profile) => ({
-      id: profile.id || crypto.randomUUID(),
-      name: profile.name || "Unnamed Profile",
-      type: profile.type || "local",
-      group: profile.group,
-      icon: profile.icon,
-    }));
+    config = yaml.load(content);
   } catch (error) {
-    console.error("Failed to read Tabby profiles:", error);
-    return [];
+    // YAMLException includes source excerpts which may contain credentials.
+    const mark = error instanceof yaml.YAMLException && error.mark;
+    return {
+      profiles: [],
+      error: mark ? `Invalid YAML at line ${mark.line + 1}, column ${mark.column + 1}.` : "Invalid YAML.",
+    };
   }
+
+  if (config == null) return { profiles: [] };
+  if (!isRecord(config) || (config.profiles !== undefined && !Array.isArray(config.profiles))) {
+    return { profiles: [], error: "Expected a Tabby configuration with a list of profiles." };
+  }
+
+  const groups = new Map<string, string>();
+  if (Array.isArray(config.groups)) {
+    for (const group of config.groups) {
+      if (isRecord(group) && hasText(group.id) && hasText(group.name)) groups.set(group.id, group.name);
+    }
+  }
+
+  const profiles = new Map<string, TabbyProfile>();
+  for (const profile of config.profiles ?? []) {
+    if (!isRecord(profile) || !hasText(profile.name)) continue;
+    const type = hasText(profile.type) ? profile.type : "local";
+    const group = hasText(profile.group) ? profile.group : undefined;
+    // Keep storage keys stable across reloads without storing profile names or configuration paths.
+    const key = hasText(profile.id) ? [path, profile.id] : [path, type, group, profile.name];
+    const id = createHash("sha256").update(JSON.stringify(key)).digest("hex");
+    profiles.set(id, { id, name: profile.name, type, group: group ? groups.get(group) : undefined });
+  }
+
+  if (config.profiles?.length && !profiles.size) return { profiles: [], error: "No valid named profiles found." };
+  return { profiles: [...profiles.values()] };
 }
 
-export function getProfileGroups(): Map<string, string> {
-  const configPath = getConfigPath();
-  if (!existsSync(configPath)) {
-    return new Map();
-  }
+export function recordLaunch(recent: string[], id: string) {
+  return [id, ...recent.filter((item) => item !== id)].slice(0, 5);
+}
 
-  try {
-    const fileContent = readFileSync(configPath, "utf-8");
-    const config = yaml.load(fileContent) as TabbyConfig;
-
-    const groupMap = new Map<string, string>();
-    if (config.groups && Array.isArray(config.groups)) {
-      for (const group of config.groups) {
-        groupMap.set(group.id, group.name);
+export function getSections(profiles: TabbyProfile[], favorites: string[], recent: string[]) {
+  const remaining = new Map(profiles.map((profile) => [profile.id, profile]));
+  const sections: { key: string; title: string; profiles: TabbyProfile[] }[] = [];
+  function takeProfiles(key: string, title: string, ids: string[]) {
+    const items: TabbyProfile[] = [];
+    for (const id of ids) {
+      const profile = remaining.get(id);
+      if (profile) {
+        items.push(profile);
+        remaining.delete(id);
       }
     }
-    return groupMap;
-  } catch {
-    return new Map();
+    if (items.length) sections.push({ key, title, profiles: items });
   }
+
+  takeProfiles("favorites", "Favorites", favorites);
+  takeProfiles("recent", "Recently Opened", recent);
+  const groups = new Map<string | undefined, TabbyProfile[]>();
+  for (const profile of remaining.values()) {
+    const items = groups.get(profile.group) ?? [];
+    items.push(profile);
+    groups.set(profile.group, items);
+  }
+  for (const [group, items] of groups) {
+    sections.push({ key: group ? `group:${group}` : "ungrouped", title: group ?? "Ungrouped", profiles: items });
+  }
+  return sections;
 }

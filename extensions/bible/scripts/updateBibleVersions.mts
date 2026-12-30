@@ -10,6 +10,9 @@ const __filename = fileURLToPath(import.meta.url);
  */
 async function versions() {
   const response = await fetch("https://biblegateway.com/passage?interface=print");
+  if (!response.ok) {
+    throw new Error(`Failed to fetch Bible versions: ${response.status} ${response.statusText}`);
+  }
   const $ = cheerio.load(await response.text());
   const versions = $("select.search-dropdown")
     .children("option:not(.lang):not(.spacer)")
@@ -46,8 +49,12 @@ function getContentsOfLastParenthesis(version: string): string {
 }
 
 async function main() {
-  const bibleVersionsFileLocation = path.join(process.cwd(), process.argv[2] || "bible-versions.json");
+  const bibleVersionsFileLocation = path.resolve(process.argv[2] || "bible-versions.json");
   const bibleVersions = await versions();
+  if (bibleVersions.length === 0) {
+    // Don't overwrite the existing list if BibleGateway's markup changed
+    throw new Error("Found no Bible versions on biblegateway.com; leaving the existing file unchanged");
+  }
   await fs.writeFile(bibleVersionsFileLocation, JSON.stringify({ versions: bibleVersions }));
   console.log(`[bible] Wrote ${bibleVersions.length} bible versions to ${bibleVersionsFileLocation}`);
 }

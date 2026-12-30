@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContentIcon } from "../util/icons";
-import { apiAuthorize } from "./auth";
 import { Site } from "./site";
 import { get } from "./util";
 
@@ -41,7 +40,6 @@ export async function fetchHydratedPopularFeed(site: Site): Promise<Content[]> {
 }
 
 export async function fetchSearchByCql(site: Site, cql: string, signal?: AbortSignal, expand?: string, limit?: number) {
-  await apiAuthorize();
   const url = new URL(`https://api.atlassian.com/ex/confluence/${site.id}/rest/api/search`);
 
   url.searchParams.append("cql", cql);
@@ -64,7 +62,6 @@ interface CqlResponse {
 // TODO - note that this API isn't publicly doc'd,but should be. Add to list of things to 'make this possible without 1p'
 // Also scopes are weird, and API response sucks
 export async function fetchPopularFeed(site: Site, limit = 25) {
-  await apiAuthorize();
   return get(
     `https://api.atlassian.com/ex/confluence/${site.id}/analytics/rest/cloud/${site.id}/feed/popular?first=${limit}`,
   );
@@ -85,7 +82,6 @@ export async function fetchUsers(site: Site, text: string, signal?: AbortSignal)
 }
 
 export async function fetchFavouriteSpaces(site: Site) {
-  await apiAuthorize();
   const url = new URL(`https://api.atlassian.com/ex/confluence/${site.id}/rest/api/space`);
 
   url.searchParams.append("favourite", "true");

@@ -1,5 +1,13 @@
 # LaLiga Changelog
 
+## [Matchday Widgets] - 2026-12-11
+
+- Added the Next Match widget: it counts down to the next LaLiga EA Sports match, of every club or the one you choose, and shows the score while it's played.
+- Added the League Table widget: the current standings in Root Search, with your favorite club highlighted and kept on the card.
+- Added the Matchday widget: every match of the current matchday, with live scores, kick-off times and full-time results.
+- Added the My Club widget: your favorite club's position, points, next match and recent form.
+- Added a Favorite Club preference that League Table and My Club follow.
+
 ## [Maintenance & Stability] - 2025-10-27
 
 - Fixed an issue on the club details page where some information was missing.

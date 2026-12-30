@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   aliasNames,
+  airlinePageUrl,
+  alliancePageUrl,
   airlinesUrl,
+  businessModelLabel,
+  formerCodes,
+  iataCode,
+  markColors,
   countryName,
   earlierMarks,
   flagCarrierCountries,
   formerNames,
   getAssetTiles,
+  otherTails,
   tileKind,
   typeSections,
   previewSource,
@@ -27,7 +34,8 @@ import {
 const [major, minor] = DATA_LINE.split(".").map(Number);
 const release = (patch: number) => `${DATA_LINE}.${patch}`;
 const nextLine = `${major}.${minor + 1}.0`;
-const earlierLine = `${major}.${Math.max(minor - 1, 0)}.9`;
+// The line before 1.0 is of the previous major
+const earlierLine = minor > 0 ? `${major}.${minor - 1}.9` : `${major - 1}.9.9`;
 
 const airline = { name: "Vietnam Airlines", slug: "vietnam-airlines", assets: { logo: { color: true, mono: true } } };
 
@@ -86,7 +94,7 @@ describe("getAssetTiles and earlierMarks", () => {
       { since: 1984, assets: { logo: info(true, false), icon: info(true, true) } },
     ],
   };
-  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/assets/korean-air`;
+  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/airlines/korean-air`;
 
   it("lists the current files without a mark", () => {
     assert.deepEqual(
@@ -192,6 +200,88 @@ describe("getAssetTiles and earlierMarks", () => {
   });
 });
 
+describe("other tails", () => {
+  // No airline has other tails yet: a fixture with two, one with every file
+  const jetblue = {
+    ...airline,
+    name: "JetBlue",
+    slug: "jetblue",
+    assets: { logo: { color: true, mono: true }, tail: { color: true, mono: false } },
+    history: [{ since: 2000, assets: { logo: { color: true, mono: false } } }],
+    tails: [
+      { name: "Dots", slug: "dots", assets: { tail: { color: true, mono: true, dark: true, colors: ["#003876"] } } },
+      { name: "Blue Bonnets", slug: "blue-bonnets", assets: { tail: { color: true, mono: false, colors: [] } } },
+    ],
+  };
+  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/airlines/jetblue`;
+
+  it("reads the optional field, empty for data without it", () => {
+    assert.deepEqual(
+      otherTails(jetblue).map((tail) => tail.slug),
+      ["dots", "blue-bonnets"],
+    );
+    assert.deepEqual(otherTails(airline), []);
+  });
+
+  it("lists each tail's files after the airline's own, from its folder", () => {
+    assert.deepEqual(
+      getAssetTiles(jetblue)
+        .slice(3)
+        .map(({ variant, url, fileName, mono, dark, section }) => [variant, url, fileName, mono, dark, section]),
+      [
+        [
+          "tail",
+          `${base}/tails/dots/tail.svg`,
+          "jetblue-dots-tail.svg",
+          false,
+          { url: `${base}/tails/dots/tail-dark.svg`, fileName: "jetblue-dots-tail-dark.svg" },
+          { key: "tails/dots", title: "Tail · Dots", name: "Dots" },
+        ],
+        [
+          "tail-mono",
+          `${base}/tails/dots/tail-mono.svg`,
+          "jetblue-dots-tail-mono.svg",
+          true,
+          undefined,
+          { key: "tails/dots", title: "Tail · Dots", name: "Dots" },
+        ],
+        [
+          "tail",
+          `${base}/tails/blue-bonnets/tail.svg`,
+          "jetblue-blue-bonnets-tail.svg",
+          false,
+          undefined,
+          { key: "tails/blue-bonnets", title: "Tail · Blue Bonnets", name: "Blue Bonnets" },
+        ],
+      ],
+    );
+  });
+
+  it("gives each tail a section of its own after the airline's tail", () => {
+    const sections = (dark: boolean) =>
+      typeSections(getAssetTiles(jetblue), { dark }).map(({ key, title, tiles }) => [
+        key,
+        title,
+        tiles.map((tile) => tileKind(tile.variant).title),
+      ]);
+    assert.deepEqual(sections(true), [
+      ["logo", "Logo", ["Color", "Monochrome"]],
+      ["tail", "Tail", ["Color"]],
+      ["tails/dots", "Tail · Dots", ["Color", "Monochrome", "Dark Background"]],
+      ["tails/blue-bonnets", "Tail · Blue Bonnets", ["Color"]],
+    ]);
+    assert.deepEqual(sections(false)[2], ["tails/dots", "Tail · Dots", ["Color", "Monochrome"]]);
+  });
+
+  it("leaves them out of older marks", () => {
+    const [older] = earlierMarks(jetblue);
+    assert.deepEqual(
+      getAssetTiles(jetblue, older).map((tile) => tile.fileName),
+      ["jetblue-2000-logo.svg"],
+    );
+  });
+});
+
 describe("exact release URLs", () => {
   const korean = { ...airline, name: "Korean Air", slug: "korean-air" };
   const cdn = "https://cdn.jsdelivr.net/npm/soaring-symbols";
@@ -211,11 +301,11 @@ describe("exact release URLs", () => {
 
   it("loads files from the release the list came from", () => {
     setDataVersion(release(1));
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${release(1)}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${release(1)}/dist/airlines/korean-air/logo.svg`);
     setDataVersion(earlierLine);
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/airlines/korean-air/logo.svg`);
     setDataVersion();
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/airlines/korean-air/logo.svg`);
   });
 });
 
@@ -258,6 +348,21 @@ describe("searchKeywords", () => {
     assert.ok(!searchKeywords(airline as never).includes("cargo"));
   });
 
+  it("finds an airline by its country, its hubs and as a flag carrier", () => {
+    const sas = {
+      ...airline,
+      country: "SE",
+      flag_carrier: true,
+      flag_carrier_countries: ["DK", "NO", "SE"],
+      hubs: ["CPH", "ARN"],
+    };
+    const keywords = searchKeywords(sas as never);
+    for (const word of ["Sweden", "Denmark", "Norway", "flag carrier", "CPH", "ARN"]) assert.ok(keywords.includes(word));
+    // The code would mix with the airlines' own
+    assert.ok(!keywords.includes("SE"));
+    assert.ok(!searchKeywords({ ...airline, country: "SE" } as never).includes("flag carrier"));
+  });
+
   it("finds an airline by its aliases", () => {
     const swiss = {
       ...airline,
@@ -268,6 +373,66 @@ describe("searchKeywords", () => {
     assert.ok(searchKeywords(swiss as never).includes("SWISS"));
     assert.deepEqual(aliasNames(swiss as never), ["SWISS"]);
     assert.deepEqual(aliasNames(airline as never), []);
+  });
+});
+
+describe("former codes, IATA duplicates and business models", () => {
+  const hawaiian = {
+    ...airline,
+    name: "Hawaiian Airlines",
+    iata: "AS",
+    former: [
+      { icao: "HAL", callsign: "HAWAIIAN", until: 2025 },
+      { iata: "HA", until: 2026 },
+    ],
+  };
+
+  it("lists the codes an airline flew under before, oldest first", () => {
+    assert.deepEqual(formerCodes(hawaiian as never), ["ICAO HAL, Callsign HAWAIIAN (until 2025)", "IATA HA (until 2026)"]);
+    assert.deepEqual(formerCodes({ ...airline, former: [{ name: "Old Name", until: 2000 }] } as never), []);
+  });
+
+  it("finds an airline by its former codes and its business model", () => {
+    const keywords = searchKeywords({ ...hawaiian, business_model: "full-service" } as never);
+    assert.ok(keywords.includes("HA"));
+    assert.ok(keywords.includes("HAWAIIAN"));
+    assert.ok(keywords.includes("full-service"));
+  });
+
+  it("stars a controlled duplicate IATA code", () => {
+    assert.equal(iataCode({ iata: "SL", iata_duplicate: true }), "SL*");
+    assert.equal(iataCode({ iata: "SL" }), "SL");
+  });
+
+  it("has none for an airline without an IATA code", () => {
+    assert.equal(iataCode({}), undefined);
+  });
+
+  it("labels business models as the website does", () => {
+    assert.equal(businessModelLabel("ultra-low-cost"), "Ultra-low-cost");
+    assert.equal(businessModelLabel("something-new"), "Something-new");
+  });
+});
+
+describe("markColors", () => {
+  it("takes the logo's colors, else the icon's", () => {
+    const logo = { color: true, mono: true, dark: false, colors: ["#002677", "#94aacb"] };
+    const icon = { color: true, mono: true, dark: false, colors: ["#e31837"] };
+    assert.deepEqual(markColors({ ...airline, assets: { logo, icon } } as never), { title: "Logo Colors", colors: logo.colors });
+    assert.deepEqual(markColors({ ...airline, assets: { icon } } as never), { title: "Icon Colors", colors: icon.colors });
+    assert.deepEqual(markColors({ ...airline, assets: {} } as never).colors, []);
+  });
+
+  it("leaves out a mark drawn with gradients", () => {
+    const colors = Array.from({ length: 20 }, (_, i) => `#0000${String(i).padStart(2, "0")}`);
+    assert.deepEqual(markColors({ ...airline, assets: { logo: { colors } } } as never).colors, []);
+  });
+});
+
+describe("website pages", () => {
+  it("links an airline's and an alliance's page by slug", () => {
+    assert.equal(airlinePageUrl(airline), "https://soaringsymbols.org/airlines/vietnam-airlines");
+    assert.equal(alliancePageUrl({ slug: "skyteam" }), "https://soaringsymbols.org/alliances/skyteam");
   });
 });
 

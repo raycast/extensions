@@ -5,8 +5,18 @@ import { ITEM_TYPE_TO_LABEL } from "~/constants/labels";
 import { useFavoritesContext } from "~/context/favorites";
 import { Folder, Item, ItemType, Reprompt } from "~/types/vault";
 import { captureException } from "~/utils/development";
+import { hasPasskey, hasTotp } from "./itemIndicators";
 
 type ListItemAccessory = NonNullable<List.Item.Props["accessories"]>[number];
+
+const TOTP_ACCESSORY: ListItemAccessory = {
+  icon: { source: Icon.Clock, tintColor: Color.SecondaryText },
+  tooltip: "Has TOTP",
+};
+const PASSKEY_ACCESSORY: ListItemAccessory = {
+  icon: { source: Icon.Fingerprint, tintColor: Color.SecondaryText },
+  tooltip: "Has passkey",
+};
 export const ITEM_TYPE_TO_ACCESSORY_MAP: Record<ItemType, ListItemAccessory> = {
   [ItemType.LOGIN]: {
     icon: { source: ITEM_TYPE_TO_ICON_MAP[ItemType.LOGIN], tintColor: Color.Blue },
@@ -58,6 +68,9 @@ export function useItemAccessories(item: Item, folder: Folder | undefined) {
         });
       }
 
+      if (hasTotp(item)) accessories.push(TOTP_ACCESSORY);
+      if (hasPasskey(item)) accessories.push(PASSKEY_ACCESSORY);
+
       if (!ITEM_TYPE_TO_ACCESSORY_MAP[item.type]) {
         throw new Error(`No accessory defined for item ${item.name} with type ${item.type}`);
       }
@@ -68,5 +81,5 @@ export function useItemAccessories(item: Item, folder: Folder | undefined) {
       captureException("Failed to get item accessories", error);
       return [];
     }
-  }, [favoriteOrder, item.favorite, item.reprompt, item.type, folder?.id, folder?.name]);
+  }, [favoriteOrder, item.favorite, item.reprompt, item.type, item.login, folder?.id, folder?.name]);
 }

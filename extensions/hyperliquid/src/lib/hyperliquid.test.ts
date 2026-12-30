@@ -14,6 +14,7 @@ import {
   recomputeSummary,
   sortMarkets,
 } from "./hyperliquid";
+import { toggleFavoriteCoin } from "./storage";
 import type { PortfolioResponse } from "@nktkas/hyperliquid";
 
 import type { MarketRow, PositionRow, Wallet } from "./types";
@@ -239,6 +240,13 @@ describe("Hyperliquid data helpers", () => {
       "ETH",
       "SOL",
     ]);
+  });
+
+  it("prioritizes favorites whose Hyperliquid coin name is not upper case", () => {
+    const favorites = toggleFavoriteCoin(toggleFavoriteCoin([], "kPEPE"), "xyz:TSLA");
+    const markets = [market("BTC"), market("kPEPE"), market("xyz:TSLA")];
+
+    expect(prioritizeFavoriteMarkets(markets, favorites).map((row) => row.coin)).toEqual(["kPEPE", "xyz:TSLA", "BTC"]);
   });
 
   it("maps API candles and computes interval lookback ranges", () => {

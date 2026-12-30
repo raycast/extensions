@@ -12,6 +12,7 @@ import {
   Keyboard,
   confirmAlert,
   Alert,
+  LaunchProps,
 } from "@raycast/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { execFile } from "child_process";
@@ -21,7 +22,7 @@ import { PinnedProjectsView } from "./components/PinnedProjectsView";
 import { CacheManager, RecentResource, ResourceType, ServiceCounts } from "./utils/CacheManager";
 import { authenticateWithBrowser, clearCommandCache, fetchResourceCounts } from "./gcloud";
 import { clearTokenCache } from "./utils/gcpApi";
-import { detectGcloudPath, getInstallInstructions, getPlatform } from "./utils/gcloudDetect";
+import { detectGcloudPath, getDefaultProject, getInstallInstructions, getPlatform } from "./utils/gcloudDetect";
 import DoctorView from "./components/DoctorView";
 
 // Service views
@@ -35,6 +36,7 @@ import { CloudRunView } from "./services/cloudrun";
 import { CloudFunctionsView } from "./services/cloudfunctions";
 import { CloudSqlView } from "./services/cloudsql";
 import { ArtifactRegistryView } from "./services/artifactregistry";
+import { ComposerView, HierarchyLauncher, isHierarchyContext, onPinnedProjectsChange } from "./services/composer";
 import { LogsView } from "./services/logs-service";
 import { StreamerModeAction } from "./components/StreamerModeAction";
 import { CloudShellAction } from "./components/CloudShellAction";
@@ -83,6 +85,13 @@ const SERVICES: ServiceInfo[] = [
     color: Color.Blue,
   },
   {
+    id: "composer",
+    name: "Cloud Composer",
+    description: "Managed Airflow: DAGs, runs, task logs, performance and lineage",
+    icon: Icon.Wind,
+    color: Color.Green,
+  },
+  {
     id: "iam",
     name: "IAM & Admin",
     description: "Identity and access management",
@@ -98,7 +107,13 @@ interface GoogleCloudHubProps {
   initialService?: ViewMode;
 }
 
-export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps = {}) {
+// Saved Composer quicklinks open the hub command with a launchContext naming the level to show.
+export default function Command(props: LaunchProps & GoogleCloudHubProps) {
+  if (isHierarchyContext(props.launchContext)) return <HierarchyLauncher context={props.launchContext} />;
+  return <GoogleCloudHub initialService={props.initialService} />;
+}
+
+function GoogleCloudHub({ initialService }: GoogleCloudHubProps = {}) {
   const configuredGcloudPath = getPreferenceValues<Preferences>().gcloudPath;
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -108,6 +123,8 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
 
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [pinnedProjects, setPinnedProjects] = useState<string[]>(() => CacheManager.getPinnedProjects());
+  // Composer views pin and unpin projects while the hub stays mounted underneath them.
+  useEffect(() => onPinnedProjectsChange(() => setPinnedProjects(CacheManager.getPinnedProjects())), []);
   const [recentResources, setRecentResources] = useState<RecentResource[]>(() => CacheManager.getRecentResources());
   const [serviceCounts, setServiceCounts] = useState<ServiceCounts | null>(null);
   const [isLoadingCounts, setIsLoadingCounts] = useState(false);
@@ -226,10 +243,17 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
       setSessionExpired(false);
       CacheManager.saveAuthStatus(true, stdout.trim());
 
-      // Load cached project
+      // Load cached project, else the active gcloud configuration's project
       const cachedProject = CacheManager.getSelectedProject();
       if (cachedProject) {
         setSelectedProject(cachedProject.projectId);
+      } else {
+        const defaultProject = await getDefaultProject(pathToUse);
+        if (mountCancelledRef.current) return;
+        if (defaultProject) {
+          setSelectedProject(defaultProject);
+          CacheManager.saveSelectedProject(defaultProject);
+        }
       }
 
       setIsLoading(false);
@@ -384,6 +408,15 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
           setIsAuthenticated(true);
           CacheManager.saveAuthStatus(true, "");
           pop();
+          // Same fallback as the startup check: without it, services stop at "No project selected".
+          if (!CacheManager.getSelectedProject()) {
+            void getDefaultProject(gcloudPath).then((defaultProject) => {
+              if (defaultProject && !CacheManager.getSelectedProject()) {
+                setSelectedProject(defaultProject);
+                CacheManager.saveSelectedProject(defaultProject);
+              }
+            });
+          }
         }}
       />,
     );
@@ -602,8 +635,11 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
         }
       >
         {SERVICES.map((service) => {
-          // Logs and Artifact Registry skip eager counts from the Hub.
-          const countKey = service.id === "logs" || service.id === "artifactregistry" ? undefined : service.id;
+          // Logs, Artifact Registry and Composer (regional fan-out) skip eager counts from the Hub.
+          const countKey =
+            service.id === "logs" || service.id === "artifactregistry" || service.id === "composer"
+              ? undefined
+              : service.id;
           const hasCount = countKey !== undefined;
           const count = countKey ? serviceCounts?.[countKey] : undefined;
           return (
@@ -758,6 +794,16 @@ function ServiceViewContainer({
     case "artifactregistry":
       return (
         <ArtifactRegistryView
+          key={currentProjectId}
+          projectId={currentProjectId}
+          gcloudPath={gcloudPath}
+          onProjectChange={handleProjectChange}
+          isRoot={isRoot}
+        />
+      );
+    case "composer":
+      return (
+        <ComposerView
           key={currentProjectId}
           projectId={currentProjectId}
           gcloudPath={gcloudPath}

@@ -11,7 +11,6 @@
   ],
   "categories": [
     "Data",
-    "Other",
     "Fun"
   ],
   "platforms": [
@@ -38,24 +37,138 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "next-match",
+      "title": "Next Match",
+      "description": "Count down to the next Ligue 1 match, of every club or the one you choose, and follow its score live.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "club",
+          "title": "Club",
+          "description": "The club whose next match the widget shows, or All Clubs for the next match of the league.",
+          "required": false,
+          "type": "dropdown",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Clubs",
+              "value": "all"
+            },
+            {
+              "title": "AJ Auxerre",
+              "value": "2"
+            },
+            {
+              "title": "Angers SCO",
+              "value": "37"
+            },
+            {
+              "title": "AS Monaco",
+              "value": "9"
+            },
+            {
+              "title": "ESTAC Troyes",
+              "value": "33"
+            },
+            {
+              "title": "FC Lorient",
+              "value": "7"
+            },
+            {
+              "title": "Havre Athletic Club",
+              "value": "5"
+            },
+            {
+              "title": "Le Mans FC",
+              "value": "26"
+            },
+            {
+              "title": "LOSC Lille",
+              "value": "158"
+            },
+            {
+              "title": "OGC Nice",
+              "value": "30"
+            },
+            {
+              "title": "Olympique de Marseille",
+              "value": "1"
+            },
+            {
+              "title": "Olympique Lyonnais",
+              "value": "159"
+            },
+            {
+              "title": "Paris FC",
+              "value": "90"
+            },
+            {
+              "title": "Paris Saint-Germain",
+              "value": "13"
+            },
+            {
+              "title": "RC Lens",
+              "value": "6"
+            },
+            {
+              "title": "RC Strasbourg Alsace",
+              "value": "15"
+            },
+            {
+              "title": "Stade Brestois 29",
+              "value": "44"
+            },
+            {
+              "title": "Stade Rennais FC",
+              "value": "14"
+            },
+            {
+              "title": "Toulouse FC",
+              "value": "16"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "league-table",
+      "title": "League Table",
+      "description": "Keep the current Ligue 1 standings in sight, with your favorite club highlighted.",
+      "interval": "1h"
+    },
+    {
+      "name": "game-week",
+      "title": "Game Week",
+      "description": "Follow every match of the current Ligue 1 game week, with live scores and kick-off times.",
+      "interval": "15m"
+    },
+    {
+      "name": "my-club",
+      "title": "My Club",
+      "description": "See your favorite club's position, points, next match and recent form at a glance.",
+      "interval": "1h"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.103.6",
-    "@raycast/utils": "^2.2.2",
-    "axios": "^1.13.2",
-    "date-fns": "^4.1.0",
-    "json2md": "^2.0.3",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "axios": "^1.22.0",
+    "date-fns": "^4.4.0",
+    "json2md": "^2.1.0",
     "lodash.groupby": "^4.6.0",
     "lodash.sortby": "^4.7.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/json2md": "^1.5.4",
     "@types/lodash.groupby": "^4.6.9",
     "@types/lodash.sortby": "^4.7.9",
-    "@types/react": "^19.2.2",
-    "eslint": "^9.39.1",
-    "prettier": "^3.6.2",
-    "typescript": "^5.9.3"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",
@@ -64,5 +177,93 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "preferences": [
+    {
+      "name": "club",
+      "title": "Favorite Club",
+      "description": "The club the League Table and My Club widgets follow.",
+      "required": false,
+      "type": "dropdown",
+      "default": "all",
+      "data": [
+        {
+          "title": "All Clubs",
+          "value": "all"
+        },
+        {
+          "title": "AJ Auxerre",
+          "value": "2"
+        },
+        {
+          "title": "Angers SCO",
+          "value": "37"
+        },
+        {
+          "title": "AS Monaco",
+          "value": "9"
+        },
+        {
+          "title": "ESTAC Troyes",
+          "value": "33"
+        },
+        {
+          "title": "FC Lorient",
+          "value": "7"
+        },
+        {
+          "title": "Havre Athletic Club",
+          "value": "5"
+        },
+        {
+          "title": "Le Mans FC",
+          "value": "26"
+        },
+        {
+          "title": "LOSC Lille",
+          "value": "158"
+        },
+        {
+          "title": "OGC Nice",
+          "value": "30"
+        },
+        {
+          "title": "Olympique de Marseille",
+          "value": "1"
+        },
+        {
+          "title": "Olympique Lyonnais",
+          "value": "159"
+        },
+        {
+          "title": "Paris FC",
+          "value": "90"
+        },
+        {
+          "title": "Paris Saint-Germain",
+          "value": "13"
+        },
+        {
+          "title": "RC Lens",
+          "value": "6"
+        },
+        {
+          "title": "RC Strasbourg Alsace",
+          "value": "15"
+        },
+        {
+          "title": "Stade Brestois 29",
+          "value": "44"
+        },
+        {
+          "title": "Stade Rennais FC",
+          "value": "14"
+        },
+        {
+          "title": "Toulouse FC",
+          "value": "16"
+        }
+      ]
+    }
+  ]
 }

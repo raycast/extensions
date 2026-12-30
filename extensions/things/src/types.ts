@@ -2,78 +2,80 @@ export type CommandListName = 'inbox' | 'today' | 'anytime' | 'upcoming' | 'some
 
 // ---------------------------------------------------------------------------
 // Flat AI-friendly types (used by the AI tools, distinct from the nested UI types)
+// Field names follow Things' own vocabulary and match the write tools.
 // ---------------------------------------------------------------------------
 
-/** Checklist item within a to-do. */
-export type ChecklistItem = {
+export type AiList = 'Inbox' | 'Today' | 'This Evening' | 'Anytime' | 'Upcoming' | 'Someday' | 'Logbook' | 'Trash';
+
+/** A to-do or project. Fields without a value are omitted. */
+export type AiItem = {
   id: string;
+  type: 'to-do' | 'project';
   title: string;
-  completed: boolean;
-};
-
-/** Lightweight to-do summary — used by list/search/filter tools. */
-export type TodoSummary = {
-  id: string;
-  name: string;
-  /**
-   * Present only for non-open items (logbook, trash). Absence implies 'open'.
-   * Use this to distinguish completed from cancelled without a follow-up get-todo-details call.
-   */
+  /** Only present for closed items; absence means open. */
   status?: 'completed' | 'canceled';
-  /** ISO 8601 date string (YYYY-MM-DD), or undefined if no due date. */
-  dueDate?: string;
-  /**
-   * true when the due date is dynamically computed from a recurrence rule
-   * (i.e. it will shift each time the task repeats). Do NOT treat it as a
-   * fixed deadline.
-   */
-  dueDateIsRecurring: boolean;
-  /** ISO 8601 date string (YYYY-MM-DD) for when the task becomes active, or undefined. */
-  activationDate?: string;
-  /** true when the task is a recurring task (repeating template or instance). */
-  isRecurring: boolean;
-  projectName?: string;
-  projectId?: string;
-  areaName?: string;
-  areaId?: string;
+  /** The list the item currently belongs to. Omitted when it cannot be determined. */
+  list?: AiList;
+  /** Start date (YYYY-MM-DD) the item is scheduled for. */
+  when?: string;
+  /** Deadline (YYYY-MM-DD). */
+  deadline?: string;
+  /** true when the deadline is in the past and the item is still open. */
+  overdue?: boolean;
+  /** Schedule of a repeating item, for example "Repeat every week on Monday". Omitted for non-repeating items. */
+  repeats?: string;
+  /** Date (YYYY-MM-DD) the item was completed or canceled. */
+  completedAt?: string;
+  tags?: string[];
+  project?: { id: string; name: string };
+  /** Heading inside the project the to-do sits under. */
+  heading?: string;
+  area?: { id: string; name: string };
+  hasNotes?: boolean;
+  /** Checklist progress, for example "2/5" (done/total). */
+  checklist?: string;
 };
 
-/** Full to-do details including notes, tags, and checklist. */
-export type TodoDetails = Omit<TodoSummary, 'status'> & {
-  status: 'open' | 'completed' | 'canceled';
-  notes: string;
-  tags: string[];
-  /**
-   * The to-do's checklist items.
-   * `null` means the checklist is unavailable on the current data source
-   * (the JXA/Apple Events path cannot read checklist items); an empty array
-   * means the to-do genuinely has no checklist items (only distinguishable
-   * on the unofficial database path).
-   */
-  checklistItems: ChecklistItem[] | null;
+export type AiItemList = {
+  /** Number of items matching before `limit` was applied. */
+  total: number;
+  items: AiItem[];
 };
 
-/** Full project details. */
-export type ProjectDetails = {
+export type AiChecklistItem = { title: string; completed: boolean };
+
+/** Item with its notes and, depending on the type, checklist or project structure. */
+export type AiItemDetails = AiItem & {
+  notes?: string;
+  checklistItems?: AiChecklistItem[];
+  /** Project only: names of the headings in the project. */
+  headings?: string[];
+  /** Project only: number of open to-dos in the project. */
+  openTodos?: number;
+};
+
+export type AiOverviewProject = {
   id: string;
   name: string;
-  status: 'open' | 'completed' | 'canceled';
-  notes: string;
-  tags: string[];
-  dueDate?: string;
-  activationDate?: string;
-  areaId?: string;
-  areaName?: string;
-  todoCount: number;
+  when?: string;
+  deadline?: string;
+  tags?: string[];
+  /** Number of open to-dos; omitted when the data source cannot tell. */
+  openTodos?: number;
 };
 
-/** Full area details. */
-export type AreaDetails = {
+export type AiOverviewArea = {
   id: string;
   name: string;
+  tags?: string[];
+  projects: AiOverviewProject[];
+};
+
+export type AiOverview = {
+  areas: AiOverviewArea[];
+  /** Open projects that are not in any area. */
+  projects: AiOverviewProject[];
   tags: string[];
-  projectCount: number;
-  todoCount: number;
 };
 
 export type Todo = {
@@ -91,6 +93,15 @@ export type Todo = {
   isProject?: boolean;
   isRecurring?: boolean;
   dueDateIsRecurring?: boolean;
+  repeats?: string;
+  /** Fields below are only filled by the SQL path and only used by the AI tools. */
+  headingName?: string;
+  completionDate?: string;
+  startKind?: number;
+  startBucket?: number;
+  checklistTotal?: number;
+  checklistOpen?: number;
+  isMasterWithOpenInstance?: boolean;
 };
 
 export type Project = {
@@ -102,14 +113,12 @@ export type Project = {
   activationDate: string;
   notes: string;
   area?: Area;
-  todos?: Todo[];
 };
 
 export type Area = {
   id: string;
   name: string;
   tags?: string;
-  todos?: Todo[];
 };
 
 export type List = { id: string; name: string; type: 'area' | 'project' };

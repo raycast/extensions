@@ -1,4 +1,8 @@
-# Cursor Agents Changelog
+# Grok Build Agents Changelog
+
+## [Rebrand to Grok Build] - 2026-12-07
+
+- Rebranded the extension from Cursor Agents to Grok Build Agents. Existing API keys and the API integration keep working.
 
 ## [Maintenance] - 2026-01-28
 

@@ -3,8 +3,7 @@ import { createRaycastApiMock } from "./raycastApiMock";
 
 mock.module("@raycast/api", () => createRaycastApiMock(false));
 
-const { backlinksMarkdown, cardLinksToText, renderCardLinks } =
-  await import("../lib/cardLinks");
+const { backlinksMarkdown, renderCardLinks } = await import("../lib/cardLinks");
 const { parseCardReference } = await import("../lib/cardReference");
 
 const TARGET = "k17abcdefghij1234567890abcdefghij";
@@ -34,29 +33,6 @@ describe("card links in saved text", () => {
         { id: TARGET, missing: true, title: null, type: null },
       ]),
     ).toBe("_Missing card_");
-  });
-
-  test("leaves tokens inside code alone", () => {
-    const text = `\`${token("inline")}\`\n\n\`\`\`\n${token("fenced")}\n\`\`\``;
-    expect(renderCardLinks(text)).toBe(text);
-  });
-
-  test("leaves a token in an indented code block alone, as Teak does", () => {
-    const text = `Intro\n\n    ${token("Plan")}`;
-    expect(renderCardLinks(text)).toBe(text);
-    expect(cardLinksToText(text)).toBe(text);
-  });
-
-  test("links a token in a list item's indented paragraph", () => {
-    expect(renderCardLinks(`- Item\n\n    ${token("Plan")}`)).toBe(
-      `- Item\n\n    [Plan](https://app.teakvault.com/?card=${TARGET})`,
-    );
-  });
-
-  test("reads a token as its stored title in one-line previews", () => {
-    expect(cardLinksToText(`Start with ${token("Plan")}.`)).toBe(
-      "Start with Plan.",
-    );
   });
 
   test("lists the cards that link here, leaving out missing ones", () => {

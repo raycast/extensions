@@ -12,6 +12,7 @@ import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface ListeningTrainingProps {
   items: MixedTrainingItem[];
@@ -118,9 +119,7 @@ export function ListeningTraining({
   }
 
   return (
-    <List
-      navigationTitle={`Listening (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
-    >
+    <List navigationTitle={`Listening (${formatTrainingProgress(currentIndex, items.length, progress)})`}>
       <List.Section title="Listen and select the correct word">
         {payload.options.map((option, index) => {
           const isSelected = selectedOptionIndex === index;

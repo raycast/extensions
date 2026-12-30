@@ -167,6 +167,17 @@ export async function resolveHost(name: string): Promise<Host | null> {
 }
 
 export async function getActiveHosts(): Promise<string[]> {
+  // Demo mode never touches real clusters, even if some are saved: keep only
+  // the demo clusters the user toggled, or all of them.
+  if (DEMO_MODE) {
+    const saved = await getSavedActiveHosts();
+    const demo = saved.filter((h) => DEMO_HOSTS.some((d) => d.name === h));
+    return demo.length ? demo : DEMO_HOSTS.map((h) => h.name);
+  }
+  return getSavedActiveHosts();
+}
+
+async function getSavedActiveHosts(): Promise<string[]> {
   const raw = await LocalStorage.getItem<string>(ACTIVE_HOSTS_KEY);
   if (typeof raw === "string" && raw.length > 0) {
     try {
@@ -186,7 +197,6 @@ export async function getActiveHosts(): Promise<string[]> {
     await LocalStorage.removeItem(ACTIVE_HOST_KEY);
     return migrated;
   }
-  if (DEMO_MODE) return DEMO_HOSTS.map((h) => h.name);
   return [];
 }
 

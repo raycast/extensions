@@ -6,7 +6,16 @@ export type Me = {
   first_name: string;
   last_name: string;
   email?: string;
-  yc_companies?: Array<{ id: number; name: string; batch: string }>;
+  yc_staff?: boolean;
+  yc_companies?: Array<{
+    id: number;
+    name: string;
+    batch: string;
+    // Added in yc 0.0.32 (absent from 0.0.14 payloads).
+    slug?: string;
+    status?: string;
+    current_founder?: boolean;
+  }>;
 };
 
 // A step the YC agent took while answering (e.g. searching the forum). The CLI
@@ -162,10 +171,7 @@ export type StartupLibraryAttributes = {
 // (id/title/body/description/categories/parents/view_access/root_id). Kept as a
 // distinct alias so the union stays honest and a future shape drift is catchable
 // independently — but `description` can be null here, unlike Startup Library.
-export type KnowledgeBaseAttributes = Omit<
-  StartupLibraryAttributes,
-  "description"
-> & {
+export type KnowledgeBaseAttributes = Omit<StartupLibraryAttributes, "description"> & {
   description: string | null;
 };
 
@@ -214,31 +220,11 @@ export const SEARCH_TYPE_LABELS: Record<SearchItemType, string> = {
   knowledge_base: "Knowledge Base",
 };
 
-// Maps our result-item types to the CLI's `yc search --type <X>` vocabulary,
-// used only for CSV export. The `--type` endpoint returns a different,
-// CSV-oriented envelope (not our rich `items[]`), so it's unsuitable for
-// rendering — but it exposes the full matching set (total_count, not just the
-// displayed page), which makes it a good "export everything that matched" path.
-// `user` → founders and `post` → forum because the CLI names the source table,
-// not our display label. Verified against yc 0.0.14.
-//
-// `null` for the LOSSY siblings: `non_yc_company` and `yc_company` both come
-// from the CLI's `companies` action, and `startup_library`/`knowledge_base`
-// both from `knowledge_base`. Exporting `non_yc_company` via `companies` would
-// silently include YC companies (and vice versa for the library/KB pair), so
-// the export is offered only for the canonical type (yc_company, knowledge_base)
-// — the sibling maps to null and its export action is suppressed.
-export const CLI_SEARCH_TYPE: Record<SearchItemType, string | null> = {
-  user: "founders",
-  yc_company: "companies",
-  non_yc_company: null,
-  school: "alumni_groups",
-  post: "forum",
-  deal: "deals",
-  employer: "staff",
-  startup_library: null,
-  knowledge_base: "knowledge_base",
-};
+// What the type dropdown can select: every result type, plus "staff" (YC
+// partners), which only the typed search returns.
+export type SearchFilter = SearchItemType | "staff";
+
+export const STAFF_LABEL = "YC Staff";
 
 export const SEARCH_TYPE_ICONS: Record<SearchItemType, Icon> = {
   user: Icon.Person,

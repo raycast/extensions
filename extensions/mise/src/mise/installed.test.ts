@@ -16,15 +16,15 @@ describe("parseInstalled", () => {
     expect(node?.versions.filter((v) => v.active)).toEqual([
       {
         version: "24.21.0",
-        installPath: "/Users/lachlan/.local/share/mise/installs/node/24.21.0",
+        installPath: "/Users/me/.local/share/mise/installs/node/24.21.0",
         active: true,
         requestedVersion: "lts",
-        source: { type: "mise.toml", path: "/Users/lachlan/.config/mise/conf.d/tools.toml" },
+        source: { type: "mise.toml", path: "/Users/me/.config/mise/conf.d/tools.toml" },
       },
     ]);
     expect(node?.versions[0]).toEqual({
       version: "22.21.0",
-      installPath: "/Users/lachlan/.local/share/mise/installs/node/22.21.0",
+      installPath: "/Users/me/.local/share/mise/installs/node/22.21.0",
       active: false,
     });
   });
@@ -40,6 +40,17 @@ describe("parseInstalled", () => {
     expect(parsed).toEqual([
       { name: "jq", versions: [{ version: "1.8.2", installPath: "/x/jq/1.8.2", active: false }] },
     ]);
+  });
+
+  it("marks a tool whose configured version is not installed", () => {
+    const source = { type: "mise.toml", path: "/c.toml" };
+    const [jq] = parseInstalled({
+      jq: [
+        { version: "1.6", install_path: "/x/jq/1.6", source, installed: false, active: false },
+        { version: "1.7.1", install_path: "/x/jq/1.7.1", installed: true, active: false },
+      ],
+    });
+    expect(jq).toMatchObject({ missing: true, versions: [{ version: "1.7.1" }] });
   });
 
   it("throws MiseOutputError on a shape mismatch", () => {

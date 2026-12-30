@@ -1,5 +1,13 @@
 # GitLab Changelog
 
+## [Merge Requests on Older GitLab Servers] - 2026-12-23
+
+- Load merge requests on older self-managed GitLab instances, including in the menu bar. Search and filters continue to work when the server lacks newer filter options.
+
+## [Widgets] - 2026-12-18
+
+- Add widget `Open Work`
+
 ## [Keep repository names visible in project lists] - 2026-11-17
 
 - Show the repository name first and its parent namespace as a subtitle, with the full project path in a tooltip.

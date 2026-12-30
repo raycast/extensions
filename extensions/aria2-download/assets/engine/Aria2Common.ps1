@@ -589,7 +589,7 @@ function Test-Aria2AbsolutePath {
             return $false
         }
     }
-    foreach ($invalid in @([char]34, [char]60, [char]62, [char]124, [char]58)) {
+    foreach ($invalid in @([char]34, [char]60, [char]62, [char]124, [char]58, [char]42, [char]63)) {
         if ($remainder.IndexOf($invalid) -ge 0) {
             return $false
         }
@@ -780,6 +780,13 @@ function Test-Aria2Settings {
     if ($proxyMode -ne 'system' -and $proxyMode -ne 'direct' -and $proxyMode -ne 'custom') {
         $errors.Add("proxyMode must be 'system', 'direct' or 'custom' (got '" + $proxyMode + "').")
     }
+    foreach ($singleLineKey in @('downloadDir', 'minSplitSize', 'diskCache', 'allProxy', 'noProxy', 'maxOverallDownloadLimit', 'maxOverallUploadLimit', 'lowestSpeedLimit')) {
+        $rawVal = [string]$Settings[$singleLineKey]
+        if ($rawVal.IndexOf("`r") -ge 0 -or $rawVal.IndexOf("`n") -ge 0) {
+            $errors.Add($singleLineKey + ' must be a single line.')
+        }
+    }
+
     $allProxy = [string]$Settings['allProxy']
     if ($proxyMode -eq 'custom') {
         if ([string]::IsNullOrWhiteSpace($allProxy)) {
@@ -1116,6 +1123,9 @@ function Find-Aria2ExistingExe {
     if ($null -ne $installed) {
         return $installed
     }
+    if ($env:LAT3NCY_ARIA2_NO_SYSTEM_SEARCH -eq '1') {
+        return $null
+    }
     $command = Get-Command -Name 'aria2c.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $command) {
         return [string]$command.Source
@@ -1310,7 +1320,14 @@ function Get-Aria2RuntimeConfTokens {
     $allProxy = ''
     $noProxy = ''
     if ($proxyMode -eq 'custom') {
-        $allProxy = [string]$Settings['allProxy']
+        foreach ($singleLineKey in @('downloadDir', 'minSplitSize', 'diskCache', 'allProxy', 'noProxy', 'maxOverallDownloadLimit', 'maxOverallUploadLimit', 'lowestSpeedLimit')) {
+        $rawVal = [string]$Settings[$singleLineKey]
+        if ($rawVal.IndexOf("`r") -ge 0 -or $rawVal.IndexOf("`n") -ge 0) {
+            $errors.Add($singleLineKey + ' must be a single line.')
+        }
+    }
+
+    $allProxy = [string]$Settings['allProxy']
         $noProxy = [string]$Settings['noProxy']
     }
     # aria2's Windows event hooks are unreliable (CreateProcess failures on
@@ -1429,6 +1446,7 @@ function New-Aria2RuntimeConf {
     }
     $content = ($outputLines -join "`r`n") + "`r`n"
     Write-Aria2Utf8TextAtomic -Path $ConfPath -Content $content
+    $null = Set-Aria2SecretAcl -Path $ConfPath
     return $ConfPath
 }
 
@@ -1516,11 +1534,36 @@ function Invoke-Aria2Rpc {
         }
     } catch [System.Net.WebException] {
         $message = 'RPC request failed'
+        $errorBody = ''
         try {
             if ($null -ne $_.Exception.Response) {
-                $message = $message + ' (HTTP ' + [int]$_.Exception.Response.StatusCode + ')'
+                $statusCode = [int]$_.Exception.Response.StatusCode
+                $message = $message + ' (HTTP ' + $statusCode + ')'
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($null -ne $stream) {
+                    $reader = New-Object System.IO.StreamReader($stream, (New-Object System.Text.UTF8Encoding($false)))
+                    try {
+                        $errorBody = $reader.ReadToEnd()
+                    } finally {
+                        $reader.Dispose()
+                    }
+                }
             }
         } catch {
+        }
+        if (-not [string]::IsNullOrWhiteSpace($errorBody)) {
+            try {
+                $errorParsed = $errorBody | ConvertFrom-Json
+                $errProp = $errorParsed.PSObject.Properties['error']
+                if ($null -ne $errProp -and $null -ne $errProp.Value) {
+                    $errCode = ConvertTo-Aria2InvariantString -Value $errProp.Value.code
+                    $errMsg = [string]$errProp.Value.message
+                    throw ('RPC error ' + $errCode + ': ' + $errMsg)
+                }
+            } catch [System.Management.Automation.RuntimeException] {
+                throw
+            } catch {
+            }
         }
         throw $message
     }
@@ -1620,7 +1663,8 @@ function Get-Aria2RunningProcessIds {
                 $commandLine = [string]$process.CommandLine
             }
             if ($commandLine.Length -eq 0) {
-                $ids.Add([int]$process.ProcessId)
+                # Elevated or other-user aria2c.exe has an unreadable CommandLine;
+                # never mistake it for our managed instance.
                 continue
             }
             $hasConfArgument = $commandLine.IndexOf('--conf-path=', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
@@ -1676,6 +1720,7 @@ function Protect-Aria2Text {
         $result = $result.Replace($Secret, '***')
     }
     $result = [regex]::Replace($result, 'token:[^\s"'']+', 'token:***')
+    $result = [regex]::Replace($result, '(://)[^/\s:@]+:[^/\s@]+@', '$1***@')
     return $result
 }
 
@@ -2076,7 +2121,7 @@ function Start-Aria2Watcher {
             if (Test-Path -LiteralPath $Paths.SecretFile -PathType Leaf) {
                 $secret = Get-Aria2Secret -Path $Paths.SecretFile
             }
-            $initialStopped = @(Invoke-Aria2Rpc -Port $port -Secret $secret -Method 'aria2.tellStopped' -Parameters @(0, 200) -TimeoutMs 3000)
+            $initialStopped = @(Invoke-Aria2Rpc -Port $port -Secret $secret -Method 'aria2.tellStopped' -Parameters @(-1, 200) -TimeoutMs 3000)
             foreach ($initialTask in $initialStopped) {
                 $initialGid = Get-Aria2StatusString -Status $initialTask -Name 'gid'
                 $initialStatus = Get-Aria2StatusString -Status $initialTask -Name 'status'

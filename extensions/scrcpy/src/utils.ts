@@ -1,4 +1,11 @@
 import { getPreferenceValues } from "@raycast/api";
+import { homedir } from "os";
+import { join } from "path";
+
+function expandHome(directory: string): string {
+  if (directory === "~") return homedir();
+  return directory.startsWith("~/") ? join(homedir(), directory.slice(2)) : directory;
+}
 
 type Preferences = {
   adbDir: string;
@@ -8,16 +15,11 @@ type Preferences = {
 export function getAdbDir(): string {
   const { adbDir } = getPreferenceValues<Preferences>();
 
-  if (adbDir) {
-    return adbDir;
-  }
-
-  const home = process.env.HOME;
-  return `${home}/Library/Android/sdk/platform-tools`;
+  return adbDir ? expandHome(adbDir) : join(homedir(), "Library/Android/sdk/platform-tools");
 }
 
 export function getScrcpyDir(): string {
   const { scrcpyDir } = getPreferenceValues<Preferences>();
 
-  return scrcpyDir || (process.arch == "arm64" ? `/opt/homebrew/bin` : `/usr/local/bin`);
+  return scrcpyDir ? expandHome(scrcpyDir) : process.arch === "arm64" ? "/opt/homebrew/bin" : "/usr/local/bin";
 }

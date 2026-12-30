@@ -1,0 +1,125 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rutracker",
+  "title": "RuTracker",
+  "description": "Search RuTracker torrents, browse forum categories, inspect topics and file lists, download .torrent files, and manage bookmarks and private messages.",
+  "icon": "extension-icon.png",
+  "author": "ooodnakov",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-torrents",
+      "title": "Search Torrents",
+      "subtitle": "RuTracker",
+      "description": "Search RuTracker torrents with category filters, sorting, status badges, file lists, and .torrent downloads",
+      "mode": "view"
+    },
+    {
+      "name": "browse-forums",
+      "title": "Browse Forums",
+      "subtitle": "RuTracker",
+      "description": "Browse RuTracker forum categories and subforums, explore topics, inspect details, and download .torrent files",
+      "mode": "view"
+    },
+    {
+      "name": "inspect-topic",
+      "title": "Inspect Topic",
+      "subtitle": "RuTracker",
+      "description": "Look up any RuTracker topic by URL, ID, infohash, or magnet link with API metadata fallback, posts, and file lists",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "topic",
+          "type": "text",
+          "required": false,
+          "placeholder": "Topic URL, ID, infohash, or magnet link"
+        }
+      ]
+    },
+    {
+      "name": "bookmarks-and-pm",
+      "title": "Bookmarks & Messages",
+      "subtitle": "RuTracker",
+      "description": "Manage RuTracker bookmarks, read private messages, inspect session and proxy status, and update session cookies",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sessionCookies",
+      "type": "password",
+      "required": false,
+      "title": "Session Cookies",
+      "placeholder": "bb_session=...; cf_clearance=...",
+      "description": "RuTracker session cookies as a Cookie header, Cookie-Editor JSON, Netscape cookies.txt, or bare bb_session token."
+    },
+    {
+      "name": "cookieFilePath",
+      "type": "file",
+      "required": false,
+      "title": "Cookie File",
+      "description": "Optional local JSON or Netscape cookies.txt file exported from your browser for RuTracker authentication."
+    },
+    {
+      "name": "userAgent",
+      "type": "textfield",
+      "required": false,
+      "title": "Browser User-Agent",
+      "placeholder": "Paste navigator.userAgent from your browser",
+      "description": "Optional User-Agent matching the browser used to obtain cf_clearance cookies."
+    },
+    {
+      "name": "proxyUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "HTTP/HTTPS Proxy URL",
+      "placeholder": "http://127.0.0.1:7890",
+      "description": "Optional HTTP or HTTPS proxy URL used for RuTracker forum and public API requests."
+    },
+    {
+      "name": "siteOrigin",
+      "type": "textfield",
+      "required": false,
+      "default": "https://rutracker.org",
+      "title": "RuTracker Site Origin",
+      "placeholder": "https://rutracker.org",
+      "description": "Base HTTPS origin for RuTracker forum requests (defaults to https://rutracker.org)."
+    },
+    {
+      "name": "downloadDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "Torrent Download Folder",
+      "description": "Optional destination folder for downloaded .torrent files (defaults to your Downloads folder)."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

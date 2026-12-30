@@ -9,7 +9,7 @@ export function usePreferences(scope: string) {
       let map = new Map();
       try {
         map = new Map(JSON.parse(result || "[]"));
-      } catch (e) {
+      } catch {
         //
       }
 

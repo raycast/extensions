@@ -133,7 +133,32 @@ interface ExecutorResult {
   exitCode: number;
 }
 
+/** Target package passed into an elevated batch upgrade run. */
+interface BatchUpgradeTarget {
+  id: string;
+  name: string;
+  source: WingetSource;
+}
+
+/** Per-package raw completion payload from the elevated batch helper. */
+interface BatchUpgradeRawResult {
+  exitCode: number;
+  stdout: string;
+  usedForce?: boolean;
+}
+
+/** Terminal summary of an elevated batch helper invocation. */
+interface BatchUpgradeResult {
+  uacDeclined: boolean;
+  cancelled: boolean;
+  completedCount: number;
+  exitCode: number;
+}
+
 export {
+  type BatchUpgradeRawResult,
+  type BatchUpgradeResult,
+  type BatchUpgradeTarget,
   type ExecutorResult,
   type SpawnWingetOptions,
   type TruncatedField,

@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { runAppleScript as runBackgroundScript } from "@raycast/utils";
 import { Project } from "./project";
 import { Section, Task } from "./task";
 import { runAppleScript } from "run-applescript";
@@ -76,54 +77,61 @@ const errorHandler = (err: unknown) => {
   );
 };
 
+const parseDateList = (result: string): Section[] => {
+  if (result === "missing value") return [];
+  const sections: { id: string; date: number; tasks: Record<string, unknown>[] }[] = JSON.parse(result);
+  return sections.map((section) => {
+    const children = section.tasks.map(taskObject2Task);
+    if (section.id === "note") return { id: "note", name: "Note", children };
+    return {
+      id: `date-${section.date}`,
+      name: section.date === 0 ? "No Date" : getSectionNameByDate(new Date(convertMacTime2JSTime(section.date))),
+      children,
+    };
+  });
+};
+
 const getDateListData = async (command: string): Promise<Section[]> => {
   const installed = await checkAppInstalled();
   if (!installed) return [];
   try {
-    const result = (await runAppleScript(command)) as string;
-    if (result === "missing value") {
-      return [];
-    }
-    const parsedResult = JSON.parse(result);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return parsedResult.map((section: any) => {
-      if (section.id === "note") {
-        return {
-          id: "note",
-          name: "Note",
-          children: section.tasks.map(taskObject2Task),
-        };
-      }
-      return {
-        id: `date-${section.date}`,
-        name: section.date === 0 ? "No Date" : getSectionNameByDate(new Date(convertMacTime2JSTime(section.date))),
-        children: section.tasks.map(taskObject2Task),
-      };
-    });
+    return parseDateList(await runAppleScript(command));
   } catch (e) {
     errorHandler(e);
     return [];
   }
 };
 
-export const getToday = async () => {
-  return await getDateListData(`
-    set result to ""
-    tell application "TickTick"
-      set result to today tasks from "raycast"
-    end tell
-    return result
-  `);
+const smartLists = {
+  today: 'tell application "TickTick" to return today tasks from "raycast"',
+  next7Days: 'tell application "TickTick" to return next7days tasks from "raycast"',
 };
 
-export const getNext7Days = async () => {
-  return await getDateListData(`
-    set result to ""
-    tell application "TickTick"
-      set result to next7days tasks from "raycast"
-    end tell
-    return result
-  `);
+export const getToday = () => getDateListData(smartLists.today);
+export const getNext7Days = () => getDateListData(smartLists.next7Days);
+
+export class TickTickAccessError extends Error {}
+
+export const getWidgetSections = async (list: keyof typeof smartLists) => {
+  // Previews and automatic refreshes must not launch TickTick or prompt for Automation access.
+  const status = await runBackgroundScript(
+    `
+      ObjC.import("CoreServices");
+      ObjC.import("AppKit");
+      ObjC.bindFunction("AEDeterminePermissionToAutomateTarget", ["int", ["void *", "unsigned int", "unsigned int", "bool"]]);
+      const target = $.NSAppleEventDescriptor.descriptorWithBundleIdentifier("com.TickTick.task.mac");
+      const anyEvent = 0x2a2a2a2a; // kAEWildCard
+      $.AEDeterminePermissionToAutomateTarget(target.aeDesc, anyEvent, anyEvent, false);
+    `,
+    { language: "JavaScript" }
+  );
+  if (status === "-600") throw new TickTickAccessError("Open the TickTick Mac app");
+  if (status === "-1743" || status === "-1744") {
+    throw new TickTickAccessError("Open the list and allow Raycast to control TickTick");
+  }
+  if (status !== "0") throw new Error("Could not check TickTick access");
+
+  return parseDateList(await runBackgroundScript(smartLists[list]));
 };
 
 export const getSearchByKeyword = async (keyword: string) => {

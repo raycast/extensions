@@ -1,17 +1,34 @@
 import {
+  Cache,
   closeMainWindow,
+  environment,
+  getApplications,
   open as raycastOpen,
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "child_process";
+import fsSync from "fs";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
 import { AppItem } from "../types";
 import { t } from "./i18n";
+import { getItemType, normalizeUrlInput } from "./itemHelpers";
+import {
+  IS_WINDOWS,
+  isBlockedScriptPath,
+  isLocalAbsolutePath,
+  isWindowsShellAppTarget,
+  normalizePathKey,
+  resolveWindowsLnkTargets,
+  runWinPowerShell,
+  stripAppExtension,
+} from "./platform";
+import { invalidateRunningAppsCache } from "./processControl";
+import { recordItemsLaunched } from "./storage";
 
 const execFileAsync = promisify(execFile);
 
@@ -20,38 +37,489 @@ const SCAN_DIRECTORIES = [
   "/Applications",
   "/System/Applications",
   "/System/Applications/Utilities",
+  "/System/Cryptexes/App/System/Applications",
   "/System/Library/CoreServices",
   path.join(os.homedir(), "Applications"),
 ];
 
+const MAX_SCANNED_DIRECTORIES = 3000;
+
+const SKIP_DIRECTORY_NAMES = new Set([
+  "Contents",
+  "node_modules",
+  "Library",
+  "_CodeSignature",
+  "Frameworks",
+  "PlugIns",
+  "Resources",
+  "SDKs",
+  "Documentation",
+  "Headers",
+  "venv",
+  "site-packages",
+  "htdocs",
+  "vendor",
+  "Caches",
+  "Logs",
+]);
+
+const SKIP_BUNDLE_EXTENSIONS = [
+  ".app",
+  ".framework",
+  ".bundle",
+  ".plugin",
+  ".qlgenerator",
+  ".prefPane",
+  ".saver",
+  ".kext",
+  ".dSYM",
+  ".xcodeproj",
+  ".xcworkspace",
+  ".photoslibrary",
+  ".musiclibrary",
+  ".tvlibrary",
+];
+
+function shouldSkipDirectory(name: string): boolean {
+  if (name.startsWith(".") || SKIP_DIRECTORY_NAMES.has(name)) {
+    return true;
+  }
+  const lower = name.toLowerCase();
+  return SKIP_BUNDLE_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
 /**
- * Builds search keyword variants from an app name.
+ * Builds search keyword variants from an app name and optional extra metadata terms.
  * e.g. "Microsoft PowerPoint" -> ["Microsoft", "PowerPoint", "MicrosoftPowerPoint"]
  */
-function buildSearchKeywords(appName: string): string[] {
-  const words = appName
-    .split(/[\s\-_]+/)
-    .map((w) => w.trim())
-    .filter(Boolean);
-  const compact = appName.replace(/\s+/g, "");
-  return Array.from(new Set([...words, compact]));
+function buildSearchKeywords(
+  appName: string,
+  extraTerms: Array<string | undefined> = [],
+): string[] {
+  const tokens: string[] = [];
+  for (const rawTerm of [appName, ...extraTerms]) {
+    if (!rawTerm) continue;
+    const trimmed = rawTerm.trim();
+    if (!trimmed) continue;
+
+    const words = trimmed
+      .split(/[\s\-_.]+/)
+      .map((w) => w.trim())
+      .filter(Boolean);
+    const compact = trimmed.replace(/\s+/g, "");
+    tokens.push(...words, compact);
+  }
+  return Array.from(new Set(tokens));
+}
+
+const APP_SCAN_CACHE_TTL_MS = 5 * 60_000;
+const APP_SCAN_CACHE_NAMESPACE = "app_scan_mirror_v1";
+const APP_SCAN_CACHE_KEY = "installed_apps_v2";
+let appScanCacheInstance: Cache | null | undefined;
+let cachedAppScan: { timestamp: number; items: AppItem[] } | null = null;
+let pendingAppScanPromise: Promise<AppItem[]> | null = null;
+
+function getAppScanCache(): Cache | null {
+  if (appScanCacheInstance !== undefined) return appScanCacheInstance;
+  try {
+    fsSync.mkdirSync(environment.supportPath, { recursive: true });
+    appScanCacheInstance = new Cache({ namespace: APP_SCAN_CACHE_NAMESPACE });
+  } catch {
+    appScanCacheInstance = null;
+  }
+  return appScanCacheInstance;
+}
+
+/**
+ * Synchronously returns cached installed apps from memory or disk Cache if available.
+ */
+export function getCachedInstalledAppsSync(): {
+  items: AppItem[];
+  isFresh: boolean;
+} | null {
+  const now = Date.now();
+  if (cachedAppScan) {
+    return {
+      items: cachedAppScan.items,
+      isFresh: now - cachedAppScan.timestamp < APP_SCAN_CACHE_TTL_MS,
+    };
+  }
+  try {
+    const raw = getAppScanCache()?.get(APP_SCAN_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        timestamp?: number;
+        items?: AppItem[];
+      };
+      if (
+        parsed &&
+        typeof parsed.timestamp === "number" &&
+        Array.isArray(parsed.items)
+      ) {
+        cachedAppScan = { timestamp: parsed.timestamp, items: parsed.items };
+        return {
+          items: parsed.items,
+          isFresh: now - parsed.timestamp < APP_SCAN_CACHE_TTL_MS,
+        };
+      }
+    }
+  } catch {
+    // Fallback to async scan
+  }
+  return null;
 }
 
 /**
  * Scans all installed .app applications on the macOS system.
- * Traverses 1 level of subdirectories (e.g. /Applications/Setapp) to avoid missing nested apps.
+ * Combines Raycast's LaunchServices application index with unlimited-depth recursive directory scanning
+ * and caches results in memory and disk Cache for 5 minutes to keep AddAppView instant.
  */
-export async function scanInstalledApps(): Promise<AppItem[]> {
-  const discoveredApps: AppItem[] = [];
-  const visitedPaths = new Set<string>();
-  const visitedNames = new Set<string>();
+export async function scanInstalledApps(
+  forceRefresh = false,
+): Promise<AppItem[]> {
+  if (!forceRefresh) {
+    const cached = getCachedInstalledAppsSync();
+    if (cached?.isFresh) {
+      return cached.items;
+    }
+    if (pendingAppScanPromise) {
+      return pendingAppScanPromise;
+    }
+  } else if (pendingAppScanPromise) {
+    // 강제 새로고침 시 이전 비강제 스캔이 끝난 뒤 최신 상태로 다시 스캔합니다.
+    await pendingAppScanPromise.catch(() => {});
+  }
+
+  pendingAppScanPromise = performScanInstalledApps(forceRefresh)
+    .then((items) => {
+      const timestamp = Date.now();
+      cachedAppScan = { timestamp, items };
+      try {
+        getAppScanCache()?.set(
+          APP_SCAN_CACHE_KEY,
+          JSON.stringify({ timestamp, items }),
+        );
+      } catch {
+        // Ignore disk cache write failure
+      }
+      return items;
+    })
+    .finally(() => {
+      pendingAppScanPromise = null;
+    });
+
+  return pendingAppScanPromise;
+}
+
+// Windows 시작 메뉴에서 제거 도구/도움말/문서 링크를 앱 목록에서 걸러내기 위한 패턴
+const WIN_UNINSTALLER_NAME_REGEX =
+  /\b(uninstall|uninst|remove|setup|installer|readme|help|manual|documentation|release notes|visit website)\b|^unins\d+$/i;
+
+/**
+ * Windows Start Apps(Get-StartApps)에서 UWP AppUserModelId(`!<AppId>`) 목록을 조회합니다.
+ */
+async function fetchWindowsStartApps(): Promise<
+  Array<{ name: string; appId: string }>
+> {
+  const psScript = `
+$apps = @(Get-StartApps | Where-Object { $_.AppID -match '!' } | ForEach-Object {
+  [PSCustomObject]@{ name = [string]$_.Name; appId = [string]$_.AppID }
+})
+$apps | ConvertTo-Json -Compress
+`;
+  try {
+    const raw = await runWinPowerShell(psScript);
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    const parsed = JSON.parse(trimmed);
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    return list
+      .filter((x): x is { name: string; appId: string } =>
+        Boolean(x && typeof x.name === "string" && typeof x.appId === "string"),
+      )
+      .map((x) => ({ name: x.name.trim(), appId: x.appId.trim() }))
+      .filter((x) => Boolean(x.name && x.appId));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Windows 환경에서 설치된 앱(`.exe`, `.lnk`, `.appref-ms`, Microsoft Store/UWP)을 스캔합니다.
+ */
+async function performScanInstalledAppsWindows(
+  forceRefresh = false,
+): Promise<AppItem[]> {
+  const startMenuDirs = [
+    path.win32.join(
+      process.env.ProgramData || "C:\\ProgramData",
+      "Microsoft\\Windows\\Start Menu\\Programs",
+    ),
+    path.win32.join(
+      process.env.APPDATA || path.win32.join(os.homedir(), "AppData\\Roaming"),
+      "Microsoft\\Windows\\Start Menu\\Programs",
+    ),
+  ];
+
+  const visitedDirs = new Set<string>();
+  const startMenuFiles: Array<{
+    fullPath: string;
+    name: string;
+    subfolder?: string;
+  }> = [];
+
+  async function collectStartMenu(
+    dir: string,
+    parentSubfolder?: string,
+  ): Promise<void> {
+    const key = normalizePathKey(dir);
+    if (visitedDirs.has(key) || visitedDirs.size >= MAX_SCANNED_DIRECTORIES) {
+      return;
+    }
+    visitedDirs.add(key);
+
+    try {
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      const subdirs: Promise<void>[] = [];
+
+      for (const entry of entries) {
+        if (entry.name.startsWith(".")) continue;
+        const fullPath = path.win32.join(dir, entry.name);
+
+        if (entry.isDirectory()) {
+          const nextParent = parentSubfolder
+            ? `${parentSubfolder} ${entry.name}`
+            : entry.name;
+          subdirs.push(collectStartMenu(fullPath, nextParent));
+        } else if (entry.isFile() && /\.(lnk|appref-ms)$/i.test(entry.name)) {
+          const cleanName = stripAppExtension(entry.name);
+          if (WIN_UNINSTALLER_NAME_REGEX.test(cleanName)) continue;
+          startMenuFiles.push({
+            fullPath,
+            name: cleanName,
+            subfolder: parentSubfolder,
+          });
+        }
+      }
+
+      if (subdirs.length > 0) {
+        await Promise.all(subdirs);
+      }
+    } catch {
+      // 접근 권한이 없거나 존재하지 않는 시작 메뉴 폴더는 무시
+    }
+  }
+
+  const [indexedApps, uwpStartApps] = await Promise.all([
+    getApplications().catch(() => []),
+    fetchWindowsStartApps(),
+    Promise.all(startMenuDirs.map((dir) => collectStartMenu(dir))),
+  ]);
+
+  const familyToFullAppId = new Map<string, string>();
+  for (const { appId } of uwpStartApps) {
+    const family = appId.split("!")[0]?.toLowerCase();
+    if (family && !familyToFullAppId.has(family)) {
+      familyToFullAppId.set(family, appId);
+    }
+  }
+  const coveredFamilies = new Set<string>();
+
+  // .lnk 바로가기의 실제 대상(.exe)을 일괄 해석하여 중복 제거 및 제거 프로그램 필터링에 활용
+  // (Refresh App List 시 indexedApps에 포함된 .lnk도 함께 최신화)
+  const lnkPaths = Array.from(
+    new Set([
+      ...startMenuFiles
+        .filter((f) => /\.lnk$/i.test(f.fullPath))
+        .map((f) => f.fullPath),
+      ...indexedApps
+        .map((app) => app.path?.trim() || "")
+        .filter((p) => /\.lnk$/i.test(p)),
+    ]),
+  );
+  const lnkMap = await resolveWindowsLnkTargets(lnkPaths, forceRefresh);
+
+  const candidates: Array<{ item: AppItem; dedupeKey: string }> = [];
+
+  for (const entry of startMenuFiles) {
+    if (/\.lnk$/i.test(entry.fullPath)) {
+      const info = lnkMap.get(normalizePathKey(entry.fullPath));
+      if (info) {
+        if (/\s\/(?:uninstall|x)\b/i.test(info.arguments)) continue;
+        if (info.targetPath) {
+          const targetBase = stripAppExtension(
+            path.win32.basename(info.targetPath),
+          );
+          if (WIN_UNINSTALLER_NAME_REGEX.test(targetBase)) continue;
+          if (isBlockedScriptPath(info.targetPath)) continue;
+        }
+      }
+      const dedupeTarget =
+        info?.targetPath && !info.arguments ? info.targetPath : entry.fullPath;
+      candidates.push({
+        item: {
+          id: entry.fullPath,
+          name: entry.name,
+          path: entry.fullPath,
+          type: "app",
+          keywords: buildSearchKeywords(entry.name, [entry.subfolder]),
+        },
+        dedupeKey: normalizePathKey(dedupeTarget),
+      });
+    } else {
+      candidates.push({
+        item: {
+          id: entry.fullPath,
+          name: entry.name,
+          path: entry.fullPath,
+          type: "app",
+          keywords: buildSearchKeywords(entry.name, [entry.subfolder]),
+        },
+        dedupeKey: normalizePathKey(entry.fullPath),
+      });
+    }
+  }
+
+  const indexedCandidates = await Promise.all(
+    indexedApps.map(async (app) => {
+      const rawPath = app.path?.trim() || "";
+      const windowsAppId = app.windowsAppId?.trim();
+      const appName =
+        app.name?.trim() ||
+        (rawPath ? stripAppExtension(path.win32.basename(rawPath)) : "");
+      if (!appName || WIN_UNINSTALLER_NAME_REGEX.test(appName)) return null;
+
+      if (
+        rawPath &&
+        /\.(exe|lnk|appref-ms)$/i.test(rawPath) &&
+        !isBlockedScriptPath(rawPath)
+      ) {
+        const exists = await fs.access(rawPath).then(
+          () => true,
+          () => false,
+        );
+        if (exists) {
+          if (windowsAppId) {
+            coveredFamilies.add(windowsAppId.split("!")[0].toLowerCase());
+          }
+          return {
+            item: {
+              id: rawPath,
+              name: appName,
+              path: rawPath,
+              type: "app" as const,
+              windowsAppId,
+              keywords: buildSearchKeywords(appName, [
+                app.localizedName,
+                windowsAppId,
+              ]),
+            },
+            dedupeKey: normalizePathKey(rawPath),
+          };
+        }
+      }
+
+      // .exe 경로가 없거나 접근할 수 없는 UWP/Store 앱은 shell:AppsFolder\<AppUserModelId> 형태로 등록
+      if (windowsAppId) {
+        const fullAppId = windowsAppId.includes("!")
+          ? windowsAppId
+          : (familyToFullAppId.get(windowsAppId.toLowerCase()) ??
+            `${windowsAppId}!App`);
+        coveredFamilies.add(fullAppId.split("!")[0].toLowerCase());
+        const shellTarget = `shell:AppsFolder\\${fullAppId}`;
+        return {
+          item: {
+            id: shellTarget,
+            name: appName,
+            path: shellTarget,
+            type: "app" as const,
+            windowsAppId: fullAppId,
+            keywords: buildSearchKeywords(appName, [
+              app.localizedName,
+              fullAppId,
+            ]),
+          },
+          dedupeKey: normalizePathKey(shellTarget),
+        };
+      }
+      return null;
+    }),
+  );
+  for (const entry of indexedCandidates) {
+    if (entry) candidates.push(entry);
+  }
+
+  for (const uwp of uwpStartApps) {
+    if (
+      WIN_UNINSTALLER_NAME_REGEX.test(uwp.name) ||
+      /!(?:WebExperienceHost|CrossDeviceResume)$/i.test(uwp.appId)
+    ) {
+      continue;
+    }
+    const family = uwp.appId.split("!")[0].toLowerCase();
+    if (coveredFamilies.has(family)) {
+      continue;
+    }
+    const shellTarget = `shell:AppsFolder\\${uwp.appId}`;
+    candidates.push({
+      item: {
+        id: shellTarget,
+        name: uwp.name,
+        path: shellTarget,
+        type: "app",
+        windowsAppId: uwp.appId,
+        keywords: buildSearchKeywords(uwp.name, [uwp.appId]),
+      },
+      dedupeKey: normalizePathKey(shellTarget),
+    });
+  }
+
+  const discovered = new Map<string, AppItem>();
+  for (const { item, dedupeKey } of candidates) {
+    const existing = discovered.get(dedupeKey);
+    if (!existing) {
+      discovered.set(dedupeKey, item);
+    } else {
+      const mergedKeywords = Array.from(
+        new Set([...(existing.keywords ?? []), ...(item.keywords ?? [])]),
+      );
+      discovered.set(dedupeKey, {
+        ...existing,
+        windowsAppId: existing.windowsAppId ?? item.windowsAppId,
+        keywords: mergedKeywords,
+      });
+    }
+  }
+
+  return Array.from(discovered.values()).sort(
+    (a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path),
+  );
+}
+
+async function performScanInstalledApps(
+  forceRefresh = false,
+): Promise<AppItem[]> {
+  if (IS_WINDOWS) {
+    return performScanInstalledAppsWindows(forceRefresh);
+  }
+  const discoveredByCanonicalPath = new Map<string, AppItem>();
+  const visitedRealDirs = new Set<string>();
 
   async function collectDirApps(
     dir: string,
-    depth: number,
+    parentSubfolder?: string,
   ): Promise<AppItem[]> {
     const items: AppItem[] = [];
     try {
+      if (visitedRealDirs.size >= MAX_SCANNED_DIRECTORIES) {
+        return items;
+      }
+      const realDir = await fs.realpath(dir).catch(() => dir);
+      if (visitedRealDirs.has(realDir)) {
+        return items;
+      }
+      visitedRealDirs.add(realDir);
+
       const entries = await fs.readdir(dir, { withFileTypes: true });
       const nestedPromises: Promise<AppItem[]>[] = [];
 
@@ -59,7 +527,15 @@ export async function scanInstalledApps(): Promise<AppItem[]> {
         if (entry.name.startsWith(".")) continue;
         const fullPath = path.join(dir, entry.name);
 
-        if (entry.name.endsWith(".app")) {
+        let isDir = entry.isDirectory();
+        if (!isDir && entry.isSymbolicLink()) {
+          const stat = await fs.stat(fullPath).catch(() => null);
+          isDir = Boolean(stat?.isDirectory());
+        }
+
+        if (!isDir) continue;
+
+        if (entry.name.toLowerCase().endsWith(".app")) {
           const appName = entry.name.replace(/\.app$/i, "");
           // Prevent showing internal CoreServices helper apps (Finder allowed)
           if (dir.includes("CoreServices") && appName !== "Finder") {
@@ -69,15 +545,18 @@ export async function scanInstalledApps(): Promise<AppItem[]> {
             id: fullPath,
             name: appName,
             path: fullPath,
-            keywords: buildSearchKeywords(appName),
+            type: "app",
+            keywords: buildSearchKeywords(appName, [parentSubfolder]),
           });
         } else if (
-          entry.isDirectory() &&
-          depth < 1 &&
-          !dir.includes("CoreServices")
+          !dir.includes("CoreServices") &&
+          !shouldSkipDirectory(entry.name)
         ) {
-          // Scan 1 level deeper inside /Applications (e.g. Setapp, Adobe folders)
-          nestedPromises.push(collectDirApps(fullPath, depth + 1));
+          const cleanFolderName = entry.name.replace(/\.localized$/i, "");
+          const nextParent = parentSubfolder
+            ? `${parentSubfolder} ${cleanFolderName}`
+            : cleanFolderName;
+          nestedPromises.push(collectDirApps(fullPath, nextParent));
         }
       }
 
@@ -93,42 +572,246 @@ export async function scanInstalledApps(): Promise<AppItem[]> {
     return items;
   }
 
-  // Scan all application directories concurrently for faster discovery
-  const dirResults = await Promise.all(
-    SCAN_DIRECTORIES.map((dir) => collectDirApps(dir, 0)),
-  );
+  // Query Raycast's LaunchServices index and scan application directories concurrently
+  const [indexedApps, dirResults] = await Promise.all([
+    getApplications().catch(() => []),
+    Promise.all(SCAN_DIRECTORIES.map((dir) => collectDirApps(dir))),
+  ]);
+
+  const candidates: AppItem[] = [];
 
   for (const dirApps of dirResults) {
-    for (const app of dirApps) {
-      if (visitedPaths.has(app.path)) continue;
-      visitedPaths.add(app.path);
-      if (visitedNames.has(app.name.toLowerCase())) continue;
-      visitedNames.add(app.name.toLowerCase());
-      discoveredApps.push(app);
+    candidates.push(...dirApps);
+  }
+
+  const indexedCandidates = await Promise.all(
+    indexedApps.map(async (app): Promise<AppItem | null> => {
+      if (!app.path || !app.path.toLowerCase().endsWith(".app")) return null;
+      // Exclude nested helper apps inside another .app bundle
+      if (app.path.includes(".app/Contents/")) return null;
+      // Exclude internal /System/Library helpers except Finder
+      if (
+        app.path.startsWith("/System/Library/") &&
+        app.path !== "/System/Library/CoreServices/Finder.app"
+      ) {
+        return null;
+      }
+      const exists = await fs.access(app.path).then(
+        () => true,
+        () => false,
+      );
+      if (!exists) return null;
+
+      const appName =
+        app.name?.trim() || path.basename(app.path).replace(/\.app$/i, "");
+      const bundleTail = app.bundleId?.split(".").pop();
+      return {
+        id: app.path,
+        name: appName,
+        path: app.path,
+        type: "app",
+        keywords: buildSearchKeywords(appName, [app.localizedName, bundleTail]),
+      };
+    }),
+  );
+
+  for (const app of indexedCandidates) {
+    if (app) candidates.push(app);
+  }
+
+  // Resolve canonical paths concurrently without blocking the event loop
+  const canonicalPaths = await Promise.all(
+    candidates.map((app) => fs.realpath(app.path).catch(() => app.path)),
+  );
+
+  // Deduplicate by canonical path only so distinct apps with the same name are preserved
+  for (let i = 0; i < candidates.length; i++) {
+    const app = candidates[i];
+    const canonicalPath = canonicalPaths[i];
+    const existing = discoveredByCanonicalPath.get(canonicalPath);
+    if (!existing) {
+      discoveredByCanonicalPath.set(canonicalPath, app);
+    } else {
+      const mergedKeywords = Array.from(
+        new Set([...(existing.keywords ?? []), ...(app.keywords ?? [])]),
+      );
+      discoveredByCanonicalPath.set(canonicalPath, {
+        ...existing,
+        keywords: mergedKeywords,
+      });
     }
   }
 
-  return discoveredApps.sort((a, b) => a.name.localeCompare(b.name));
+  return Array.from(discoveredByCanonicalPath.values()).sort(
+    (a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path),
+  );
 }
 
 /**
- * Opens a single app path via Raycast API or macOS `open` command without shell interpolation.
+ * Resolves the effective launch target for an item.
+ * Appends `paneType=tab` to `obsidian://open` URIs (or `openmode=tab` to `obsidian://adv-uri`)
+ * unless already specified, so notes open in a new Obsidian tab instead of overwriting the active tab.
  */
-async function openSingleAppPath(appPath: string): Promise<void> {
-  await fs.access(appPath);
+function resolveLaunchTarget(item: AppItem): string {
+  if (getItemType(item) === "url") {
+    const trimmed = item.path.trim();
+    if (
+      /^obsidian:\/\/open\b/i.test(trimmed) &&
+      !/[?&]paneType=/i.test(trimmed)
+    ) {
+      const separator = trimmed.includes("?") ? "&" : "?";
+      return `${trimmed}${separator}paneType=tab`;
+    }
+    if (
+      /^obsidian:\/\/adv-uri\b/i.test(trimmed) &&
+      !/[?&]openmode=/i.test(trimmed)
+    ) {
+      const separator = trimmed.includes("?") ? "&" : "?";
+      return `${trimmed}${separator}openmode=tab`;
+    }
+    return trimmed;
+  }
+  return item.path;
+}
+
+/**
+ * Opens a single app, URL, or Finder/File Explorer folder cleanly on macOS and Windows.
+ */
+async function openSingleItem(item: AppItem): Promise<void> {
+  const itemType = getItemType(item);
+  const target = resolveLaunchTarget(item);
+
+  if (itemType === "url") {
+    const safeUrl = normalizeUrlInput(target);
+    if (!safeUrl) {
+      throw new Error(t.invalidUrlError);
+    }
+    if (IS_WINDOWS) {
+      // &paneType=tab 같은 쿼리 파라미터가 cmd.exe에서 잘리지 않도록 PowerShell Start-Process로 실행
+      if (/^obsidian:\/\//i.test(safeUrl)) {
+        await runWinPowerShell("Start-Process -FilePath $env:TARGET_URI", {
+          TARGET_URI: safeUrl,
+        });
+        return;
+      }
+      try {
+        await raycastOpen(safeUrl);
+      } catch {
+        await runWinPowerShell("Start-Process -FilePath $env:TARGET_URI", {
+          TARGET_URI: safeUrl,
+        });
+      }
+      return;
+    }
+
+    // Pass custom Obsidian URIs directly via macOS `open` so query parameters are preserved verbatim
+    if (/^obsidian:\/\//i.test(safeUrl)) {
+      await execFileAsync("/usr/bin/open", [safeUrl]);
+      return;
+    }
+    try {
+      await raycastOpen(safeUrl);
+    } catch {
+      await execFileAsync("/usr/bin/open", [safeUrl]);
+    }
+    return;
+  }
+
+  if (IS_WINDOWS) {
+    // Windows 설정(ImmersiveControlPanel\SystemSettings.exe)은 직접 실행이 불가하므로 ms-settings: URI로 실행
+    if (/\\immersivecontrolpanel\\systemsettings\.exe$/i.test(target)) {
+      try {
+        await raycastOpen("ms-settings:");
+      } catch {
+        await runWinPowerShell('Start-Process -FilePath "ms-settings:"');
+      }
+      return;
+    }
+
+    // Microsoft Store/UWP 앱(shell:AppsFolder\...)은 AppUserModelId 보정 후 Start-Process로 실행
+    if (isWindowsShellAppTarget(target)) {
+      if (/^shell:AppsFolder\\windows\.immersivecontrolpanel_/i.test(target)) {
+        try {
+          await raycastOpen("ms-settings:");
+        } catch {
+          await runWinPowerShell('Start-Process -FilePath "ms-settings:"');
+        }
+        return;
+      }
+
+      const launchShellScript = `
+$t = $env:SHELL_TARGET
+if ($t -match '^shell:AppsFolder\\\\[^!]+$') {
+  $prefix = $t.Substring(17)
+  $m = Get-StartApps | Where-Object { $_.AppID -like "$prefix!*" } | Select-Object -First 1
+  if ($m -and $m.AppID) {
+    $t = "shell:AppsFolder\\$($m.AppID)"
+  } else {
+    $t = "$t!App"
+  }
+}
+Start-Process -FilePath $t
+`;
+      await runWinPowerShell(launchShellScript, { SHELL_TARGET: target });
+      return;
+    }
+
+    if (!isLocalAbsolutePath(target) || isBlockedScriptPath(target)) {
+      throw new Error(t.invalidAppBundleMessage);
+    }
+    const stat = await fs.stat(target);
+    const isValidWinTarget = stat.isDirectory() || stat.isFile();
+    if (!isValidWinTarget) {
+      throw new Error(t.invalidAppBundleMessage);
+    }
+
+    try {
+      await raycastOpen(target);
+    } catch {
+      if (item.windowsAppId) {
+        try {
+          await raycastOpen(item.windowsAppId);
+          return;
+        } catch {
+          // Fall through to Start-Process
+        }
+      }
+      await runWinPowerShell("Start-Process -FilePath $env:TARGET_PATH", {
+        TARGET_PATH: target,
+      });
+    }
+    return;
+  }
+
+  if (!target.startsWith("/") || isBlockedScriptPath(target)) {
+    throw new Error(t.invalidAppBundleMessage);
+  }
+  const stat = await fs.stat(target);
+  if (!stat.isDirectory() && !stat.isFile()) {
+    throw new Error(t.invalidAppBundleMessage);
+  }
+
   try {
-    await raycastOpen(appPath);
+    await raycastOpen(target);
   } catch {
-    await execFileAsync("open", [appPath]);
+    await execFileAsync("/usr/bin/open", [target]);
   }
 }
 
 /**
- * Launches the selected app and closes the Raycast window.
+ * Launches the selected item, records usage statistics, and closes the Raycast window.
  */
-export async function launchApp(app: AppItem): Promise<boolean> {
+export async function launchApp(
+  app: AppItem,
+  folderId?: string,
+): Promise<boolean> {
   try {
-    await openSingleAppPath(app.path);
+    if (getItemType(app) === "url" && /^obsidian:\/\//i.test(app.path.trim())) {
+      await ensureObsidianReady();
+    }
+    await openSingleItem(app);
+    invalidateRunningAppsCache();
+    await recordItemsLaunched([app.path], folderId).catch(() => {});
     await closeMainWindow();
     return true;
   } catch (error) {
@@ -140,11 +823,150 @@ export async function launchApp(app: AppItem): Promise<boolean> {
 }
 
 /**
- * Launches all apps in a folder at once and reports accurate launch results.
+ * Ensures Obsidian has finished launching AND has an active main window on screen
+ * before sending obsidian:// URIs (handles both cold starts and folders that also launch Obsidian.app).
+ */
+async function ensureObsidianReady(): Promise<void> {
+  if (IS_WINDOWS) {
+    const checkWinObsidianScript = `
+$procs = @(Get-Process -Name "Obsidian" -ErrorAction SilentlyContinue)
+if ($procs.Count -eq 0) {
+  Write-Output "absent"
+  exit 0
+}
+foreach ($p in $procs) {
+  if ($p.MainWindowHandle -ne [IntPtr]::Zero) {
+    Write-Output "window_ready"
+    exit 0
+  }
+}
+Write-Output "launching"
+`;
+    const initialStatus = await runWinPowerShell(checkWinObsidianScript)
+      .then((s) => s.trim())
+      .catch(() => "absent");
+    if (initialStatus === "window_ready") {
+      return;
+    }
+
+    await showToast({
+      style: Toast.Style.Animated,
+      title: t.startingObsidianToast,
+    });
+
+    if (initialStatus === "absent") {
+      const candidateExes = [
+        path.win32.join(
+          process.env.LOCALAPPDATA ||
+            path.win32.join(os.homedir(), "AppData\\Local"),
+          "Programs\\Obsidian\\Obsidian.exe",
+        ),
+        path.win32.join(
+          process.env.ProgramFiles || "C:\\Program Files",
+          "Obsidian\\Obsidian.exe",
+        ),
+      ];
+      const existingExe = candidateExes.find((exe) => fsSync.existsSync(exe));
+      if (existingExe) {
+        await runWinPowerShell("Start-Process -FilePath $env:OBSIDIAN_EXE", {
+          OBSIDIAN_EXE: existingExe,
+        }).catch(() => {});
+      } else {
+        await runWinPowerShell('Start-Process -FilePath "obsidian://"').catch(
+          () => {},
+        );
+      }
+    }
+
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const status = await runWinPowerShell(checkWinObsidianScript)
+        .then((s) => s.trim())
+        .catch(() => "absent");
+      if (status === "window_ready") {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return;
+  }
+
+  const checkReadyScript = `
+ObjC.import("AppKit");
+ObjC.import("CoreGraphics");
+function run() {
+  const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
+  let obsidianPid = null;
+  for (let i = 0; i < apps.count; i++) {
+    const app = apps.objectAtIndex(i);
+    if (app.terminated) continue;
+    const url = app.bundleURL;
+    if (!url || url.isNil()) continue;
+    const p = ObjC.unwrap(url.path);
+    if (p && p.toLowerCase().endsWith("/obsidian.app")) {
+      if (!app.finishedLaunching) return "launching";
+      obsidianPid = Number(app.processIdentifier);
+      break;
+    }
+  }
+  if (!obsidianPid) return "absent";
+
+  const list = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID);
+  const nsArr = ObjC.castRefToObject(list);
+  for (let i = 0; i < nsArr.count; i++) {
+    const w = ObjC.deepUnwrap(nsArr.objectAtIndex(i));
+    if (
+      w &&
+      Number(w.kCGWindowOwnerPID) === obsidianPid &&
+      Number(w.kCGWindowLayer) === 0 &&
+      w.kCGWindowBounds &&
+      Number(w.kCGWindowBounds.Height) > 150
+    ) {
+      return "window_ready";
+    }
+  }
+  return "launching";
+}
+`;
+
+  const initialStatus = await runAppleScript(checkReadyScript, [], {
+    language: "JavaScript",
+  }).catch(() => "absent");
+  if (initialStatus === "window_ready") {
+    return;
+  }
+
+  await showToast({
+    style: Toast.Style.Animated,
+    title: t.startingObsidianToast,
+  });
+
+  if (initialStatus === "absent") {
+    await execFileAsync("/usr/bin/open", ["-a", "Obsidian"]).catch(() => {});
+  }
+
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const status = await runAppleScript(checkReadyScript, [], {
+      language: "JavaScript",
+    }).catch(() => "absent");
+    if (status === "window_ready") {
+      // Allow Obsidian's renderer & URI listener to settle after the window first appears
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
+/**
+ * Launches all items in a folder at once, records usage statistics, and reports accurate launch results.
  */
 export async function launchAllApps(
   apps: AppItem[],
   folderName: string,
+  folderId?: string,
 ): Promise<boolean> {
   if (!apps || apps.length === 0) {
     await showToast({
@@ -154,22 +976,55 @@ export async function launchAllApps(
     return false;
   }
 
-  // Launch all apps concurrently so multi-app folders open immediately
-  const results = await Promise.all(
-    apps.map(async (app) => {
+  const nonUrlItems = apps.filter((item) => getItemType(item) !== "url");
+  const urlItems = apps.filter((item) => getItemType(item) === "url");
+  const obsidianUrlItems = urlItems.filter((item) =>
+    /^obsidian:\/\//i.test(item.path.trim()),
+  );
+  const standardUrlItems = urlItems.filter(
+    (item) => !/^obsidian:\/\//i.test(item.path.trim()),
+  );
+
+  // Launch apps, Finder folders, and standard web URLs concurrently for fast startup
+  const concurrentResults = await Promise.all(
+    [...nonUrlItems, ...standardUrlItems].map(async (item) => {
       try {
-        await openSingleAppPath(app.path);
-        return { ok: true as const, name: app.name };
+        await openSingleItem(item);
+        return { ok: true as const, name: item.name, path: item.path };
       } catch {
-        return { ok: false as const, name: app.name };
+        return { ok: false as const, name: item.name, path: item.path };
       }
     }),
   );
 
-  const openedCount = results.filter((r) => r.ok).length;
+  // If any obsidian:// URIs exist and Obsidian is closed, launch Obsidian first and wait until ready
+  const obsidianResults: Array<{ ok: boolean; name: string; path: string }> =
+    [];
+  if (obsidianUrlItems.length > 0) {
+    await ensureObsidianReady();
+    for (let i = 0; i < obsidianUrlItems.length; i++) {
+      const item = obsidianUrlItems[i];
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      try {
+        await openSingleItem(item);
+        obsidianResults.push({ ok: true, name: item.name, path: item.path });
+      } catch {
+        obsidianResults.push({ ok: false, name: item.name, path: item.path });
+      }
+    }
+  }
+
+  const results = [...concurrentResults, ...obsidianResults];
+
+  const openedPaths = results.filter((r) => r.ok).map((r) => r.path);
+  const openedCount = openedPaths.length;
   const failedApps = results.filter((r) => !r.ok).map((r) => r.name);
 
   if (openedCount > 0) {
+    invalidateRunningAppsCache();
+    await recordItemsLaunched(openedPaths, folderId).catch(() => {});
     await closeMainWindow();
   }
 

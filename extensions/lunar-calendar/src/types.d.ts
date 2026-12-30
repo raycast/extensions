@@ -5,6 +5,7 @@ declare module "lunar-javascript" {
     getFestivals(): string[];
     getDayInChinese(): string;
     getMonthInChinese(): string;
+    getYearInGanZhi(): string;
   }
 
   export class Solar {

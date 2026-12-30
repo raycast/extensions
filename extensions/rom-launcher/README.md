@@ -4,32 +4,43 @@ The ultimate retro gaming companion for Raycast. Browse your local ROM library, 
 
 ## Features
 
-- **Browse & Launch Games:** Instantly search your local ROM directories and launch games directly via your preferred emulator.
-- **Smart Metadata Parsing:** Automatically fetches boxarts, release years, developers, publishers, and ratings using Libretro databases. 
-- **RetroAchievements Integration:** View your unlocked achievements, hardcore status, completion progress, and recent unlocks for supported cores directly in the detail view.
-- **Play Stats Tracking:** Keep track of your most played games and last played dates. Sort your library dynamically based on your gaming habits.
-- **Manage Libraries:** Easily add multiple ROM directories, assign specific console systems, and configure default emulator cores.
-- **Cross-Platform Support:** Adaptive shortcuts and path handling for both macOS and Windows environments.
+- **Browse & Launch Games:** Search your local ROM collection, filter by gaming system, and launch games directly through your configured emulator.
+- **Game Artwork & Metadata:** View cover artwork, release years, developers, publishers, genres, and IGDB ratings where available.
+- **RetroAchievements Integration:** View achievement completion, game points, recent unlocks, earned badges, and hardcore achievement status for supported games and emulator cores.
+- **Play Statistics:** Track play counts and last played dates. Sort your library alphabetically, by most played, or by last played.
+- **Rich Game Details:** A structured, scrollable detail panel featuring achievements, play statistics, game information, and technical information.
+- **Light & Dark Appearance:** Theme-aware cards, icons, text, progress indicators, and artwork placeholders.
+- **Manage Libraries:** Add multiple ROM directories, assign gaming systems, and configure emulator cores.
+- **File Management:** Reveal ROM files in Finder or Windows Explorer and copy their full paths.
+- **Cross-Platform Support:** Platform-specific shortcuts and file handling for macOS and Windows.
 
 ## Setup
 
 To use the full capabilities of the extension, especially the **RetroAchievements** integration, follow these steps:
 
-1. **Configure Emulator:** Ensure you have your preferred emulator (e.g., RetroArch) installed and configured on your system.
-2. **RetroAchievements Account (Optional):** Create an account at [RetroAchievements](https://retroachievements.org/).
-3. **Get API Key:** Go to your RetroAchievements control panel / settings to find your **Web API Key**.
-4. In Raycast, open the extension preferences and fill in:
-   - **RetroAchievements Username** — your RA account username.
-   - **RetroAchievements API Key** — your RA Web API Key.
-   - **Show Details** — toggle to show or hide the right metadata panel by default.
-5. Open the **Manage Libraries** command in the extension to add your local ROM folders and associate them with the correct systems and cores.
+## Setup
+
+1. **Configure Emulator:** Install and configure your preferred emulator, such as RetroArch.
+2. **Configure Extension Preferences:** Set your emulator paths and other available preferences.
+3. **Show Game Details:** Enable or disable the game detail panel using the corresponding extension preference.
+4. **Manage Libraries:** Open the Manage Libraries command, add your local ROM directories, and assign the appropriate gaming systems and emulator cores.
+
+### RetroAchievements (Optional)
+
+1. Create an account at [RetroAchievements](https://retroachievements.org/).
+2. Obtain your Web API Key from your RetroAchievements account settings.
+3. Open the ROM Launcher extension preferences in Raycast.
+4. Enter your RetroAchievements Username and RetroAchievements API Key.
+5. Ensure your selected emulator core supports RetroAchievements.
+
+Achievement information is displayed when a supported game has a valid achievement set.
 
 ## Commands
 
-| Command              | Description                                                                 |
-| :------------------- | :-------------------------------------------------------------------------- |
-| **Browse ROMs** | Look up your local games, view metadata/achievements, and launch them.      |
-| **Manage Libraries** | Add, edit, or remove local ROM folders and assign emulator cores.           |
+| Command              | Description                                                            |
+| :------------------- | :--------------------------------------------------------------------- |
+| **Browse ROMs**      | Look up your local games, view metadata/achievements, and launch them. |
+| **Manage Libraries** | Add, edit, or remove local ROM folders and assign emulator cores.      |
 
 ## Actions
 
@@ -39,20 +50,37 @@ To use the full capabilities of the extension, especially the **RetroAchievement
 
 ### Browse ROMs
 
-- **Cmd+E / Ctrl+E** — Show the ROM file in Finder/Explorer.
-- **Cmd+M / Ctrl+M** — Open the Manage Libraries view.
-- **Cmd+Shift+A / Ctrl+Shift+A** — View all achievements for the selected game (only available for supported RA cores with active achievement sets).
+| Action                    | macOS       | Windows      |
+| ------------------------- | ----------- | ------------ |
+| Play Now                  | Enter       | Enter        |
+| Show in Finder / Explorer | Cmd+E       | Ctrl+E       |
+| View All Achievements     | Cmd+Shift+A | Ctrl+Shift+A |
+| Manage Libraries          | Cmd+M       | Ctrl+M       |
+| Copy Full Path            | Cmd+Shift+C | Ctrl+Shift+C |
 
 ### Achievements View
 
-- **Enter** — View detailed information for a specific achievement.
-- **Cmd+Shift+R / Ctrl+Shift+R** — Open the specific game page on the RetroAchievements website.
+| Action                    | macOS       | Windows      |
+| ------------------------- | ----------- | ------------ |
+| View Achievement Details  | Enter       | Enter        |
+| Open on RetroAchievements | Cmd+Shift+R | Ctrl+Shift+R |
+
+### Manage Libraries
+
+| Action          | macOS | Windows |
+| --------------- | ----- | ------- |
+| Edit Library    | Enter | Enter   |
+| Add New Library | Cmd+N | Ctrl+N  |
+| Remove Library  | Cmd+X | Ctrl+X  |
 
 ## Troubleshooting
 
-- **Achievements stuck on "Loading..." or "Credentials Missing"?** Double-check that you entered your RetroAchievements Web API Key (not your account password) and Username correctly in the extension preferences.
-- **Boxarts not loading?** The extension relies on standard Libretro/No-Intro naming conventions. Ensure your ROM file names closely match the official game titles.
-- **Missing "View All Achievements" action?** This action only appears if the game is associated with a supported RetroAchievements core (e.g., `snes9x_libretro`, `fbneo_libretro`) and actually has an active achievement set on the server.
+- **Achievements not appearing?** Check your RetroAchievements username and Web API Key, internet connection, selected emulator core, and whether the game has a supported achievement set.
+- **Cover artwork not appearing?** Ensure your ROM filenames follow recognized Libretro or No-Intro naming conventions. Some games may not have artwork available.
+- **Cover Unavailable?** The artwork source may be temporarily inaccessible. Check your internet connection and try again later.
+- **Missing game details?** Ensure Show Game Details is enabled in the extension preferences. Individual information fields are only displayed when data is available.
+- **Missing or outdated games?** Open Manage Libraries and use Force Update Metadata to refresh your library.
+- **Unable to locate a ROM file?** Check that the configured ROM directory and selected file still exist and are accessible.
 
 ## Support
 

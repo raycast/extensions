@@ -2,12 +2,11 @@ import { Action, ActionPanel, Detail, Icon, Keyboard, launchCommand, LaunchType 
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { useAnswerModel } from "../hooks/use-answer-model";
-import { useThreads } from "../hooks/use-threads";
 import { buildAnswerMarkdown, getAnswerSources, isTooVague } from "../lib/answers";
 import { DeltaError, extractKeywords, isDeltaError } from "../lib/cli";
-import { askDelta } from "../lib/delta";
+import { askDelta, findThreadsForQuestion } from "../lib/delta";
 import { openThreadInDelta, showDeltaFailure } from "../lib/feedback";
-import { getThreadTitle, pickThreadsForQuestion } from "../lib/threads";
+import { getThreadTitle } from "../lib/threads";
 import { QuerySource } from "../lib/types";
 import { AnswerModelPicker } from "./answer-model-picker";
 import { AskAboutThreads } from "./ask-about-threads";
@@ -40,20 +39,21 @@ export function ThreadAnswer({ question, threads = [], navigationTitle, skipMode
   const keywords = isThreadScoped ? [] : extractKeywords(question);
   const tooVague = isTooVague({ threads, keywords });
 
-  // Delta 0.27 only answers from named threads, so a question across all threads goes to the local
-  // threads that best match its keywords. Wait for a fresh list so a new thread isn't missed.
-  const allThreads = useThreads({ execute: !isThreadScoped && !tooVague });
-  const isPicking = !isThreadScoped && !tooVague && !allThreads.error && (allThreads.isLoading || !allThreads.data);
+  // Delta only answers from threads it's pointed at, so a question across all threads goes to the
+  // local threads that best match it.
+  const needsPicking = !isThreadScoped && !tooVague;
+  const picking = usePromise(findThreadsForQuestion, [question], {
+    execute: needsPicking,
+    onError: (e) => showDeltaFailure(e, "Couldn't search Delta threads"),
+  });
+  const isPicking = needsPicking && !picking.error && (picking.isLoading || !picking.data);
   const scope: QuerySource[] = isThreadScoped
     ? threads
-    : pickThreadsForQuestion(allThreads.data ?? [], keywords).map((thread) => ({
-        id: thread.id,
-        name: getThreadTitle(thread),
-      }));
-  const noMatch = !isThreadScoped && !tooVague && !isPicking && !allThreads.error && scope.length === 0;
+    : (picking.data ?? []).map((thread) => ({ id: thread.id, name: getThreadTitle(thread) }));
+  const noMatch = needsPicking && !isPicking && !picking.error && scope.length === 0;
 
   // Don't spend a call or a model choice on a question no thread can answer.
-  const cannotAsk = tooVague || noMatch || (!isThreadScoped && !!allThreads.error);
+  const cannotAsk = tooVague || noMatch || !!picking.error;
   const needsModelChoice = !cannotAsk && !isPicking && !isLoadingModel && !hasChosen && !skipModelChoice;
   // Threads picked and the stored model loaded (and chosen, when it has to be).
   const isReady = !cannotAsk && !isPicking && !isLoadingModel && !needsModelChoice;
@@ -124,10 +124,7 @@ export function ThreadAnswer({ question, threads = [], navigationTitle, skipMode
         keywords,
         picked: isThreadScoped ? undefined : (askedWith?.scope ?? scope),
         result,
-        error:
-          error ??
-          (isThreadScoped ? undefined : allThreads.error) ??
-          (noMatch ? new DeltaError("no-matching-threads") : undefined),
+        error: error ?? picking.error ?? (noMatch ? new DeltaError("no-matching-threads") : undefined),
       })}
       actions={
         <ActionPanel>

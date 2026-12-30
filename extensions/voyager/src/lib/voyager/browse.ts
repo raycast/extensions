@@ -1,0 +1,72 @@
+import { join, resolve } from "node:path";
+import type { EntryKind, FolderEntry } from "./protocol.ts";
+
+export type BrowseActionId =
+  "push" | "open_in_voyager" | "open_pinned_tab" | "copy_path" | "copy_title" | "open_system" | "details";
+
+export type BrowseShortcut = "cmd+shift+c" | "cmd+i";
+
+export type PlannedAction = { id: BrowseActionId; shortcut?: BrowseShortcut };
+
+export type BrowseRow = {
+  kind: EntryKind | "pinned";
+  hasPath: boolean;
+  hasBrowseTarget?: boolean;
+};
+
+/**
+ * Per-row action panel order. Raycast always shows the first two actions as ⏎ and ⌘⏎,
+ * so neither gets its own shortcut: folders push with ⏎ and open in Voyager with ⌘⏎,
+ * while files and packages open in Voyager with ⏎.
+ */
+export function planRowActions(row: BrowseRow): PlannedAction[] {
+  if (row.kind === "pinned") {
+    const actions: PlannedAction[] = [{ id: "open_pinned_tab" }, { id: "copy_title" }];
+    if (row.hasPath) actions.push({ id: "copy_path" });
+    return actions;
+  }
+  const open: PlannedAction = { id: "open_in_voyager" };
+  if (!row.hasPath) return row.hasBrowseTarget ? [{ id: "push" }, open] : [open];
+  const copy: PlannedAction = { id: "copy_path", shortcut: "cmd+shift+c" };
+  const details: PlannedAction = { id: "details", shortcut: "cmd+i" };
+  if (row.kind === "folder") return [{ id: "push" }, open, details, copy];
+  return [open, { id: "open_system" }, details, copy];
+}
+
+/** Files and packages open their parent folder and get selected; folders open as-is. */
+export function needsReveal(kind: EntryKind): boolean {
+  return kind !== "folder";
+}
+
+/** Narrows by name only, case-insensitively. A blank query returns everything. */
+export function filterEntries<T extends FolderEntry>(entries: readonly T[], query: string): T[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return [...entries];
+  return entries.filter((entry) => entry.name.toLowerCase().includes(needle));
+}
+
+/** Shortens paths under the home folder to ~ for display in the title. */
+export function displayPath(path: string, homeDir: string): string {
+  if (path === homeDir) return "~";
+  return path.startsWith(`${homeDir}/`) ? `~${path.slice(homeDir.length)}` : path;
+}
+
+/** The current bridge exposes the user's Trash as a regular folder, so identify it by path. */
+export function trashLocation(path: string, homeDir: string): "root" | "contents" | undefined {
+  const root = join(homeDir, ".Trash");
+  const folder = resolve(path);
+  if (folder === root) return "root";
+  return folder.startsWith(`${root}/`) ? "contents" : undefined;
+}
+
+/** Parses a modified timestamp. Strings are ISO 8601; numbers are seconds or milliseconds. */
+export function parseModifiedAt(value: string | number | undefined): Date | undefined {
+  if (value === undefined) return undefined;
+  const date = new Date(typeof value === "number" && value < 1e11 ? value * 1000 : value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** Appends the next page. */
+export function appendPage<T>(current: readonly T[], next: readonly T[]): T[] {
+  return [...current, ...next];
+}

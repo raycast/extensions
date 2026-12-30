@@ -2,10 +2,12 @@ import Darwin
 import Foundation
 
 enum FirefoxBridge {
-  // Firefox owns this process. Only framed JSON is written to stdout.
+  // The companion's browser owns this process. Only framed JSON is written to stdout.
   static let maxBytes = 1024 * 1024
   static let timeoutSeconds = 5
   static var directory = ""
+  static var searchOwner: BrowserProcessIdentity?
+  static var label: String { searchOwner == nil ? "Firefox" : "Search" }
   static let session = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(16))
   static var socketPath: String { directory + "/" + session + ".sock" }
 
@@ -57,12 +59,13 @@ enum FirefoxBridge {
 
   static func forward(_ command: [String: Any], client: Int32) {
     if command["command"] as? String == "shutdown" {
-      respond(client, ["data": true])
       unlink(socketPath)
+      respond(client, ["data": true])
       exit(0)
     }
-    guard let name = command["command"] as? String, ["list", "focus", "status"].contains(name) else {
-      respond(client, ["error": "Unsupported Firefox command"])
+    let commands = ["list", "focus", "status"] + (searchOwner == nil ? ["uninstallZenCompanion", "uninstallFirefoxCompanion"] : [])
+    guard let name = command["command"] as? String, commands.contains(name) else {
+      respond(client, ["error": "Unsupported \(label) command"])
       return
     }
     let requestId = UUID().uuidString
@@ -84,7 +87,7 @@ enum FirefoxBridge {
     let sent = writeAll(STDOUT_FILENO, header + body)
     outputLock.unlock()
     guard sent else {
-      respond(client, ["error": "Firefox disconnected"])
+      respond(client, ["error": "\(label) disconnected"])
       return
     }
     let received = reply.semaphore.wait(timeout: .now() + .seconds(timeoutSeconds)) == .success
@@ -94,7 +97,7 @@ enum FirefoxBridge {
     if received, let response = response {
       _ = writeAll(client, response + Data([10]))
     } else {
-      respond(client, ["error": "Firefox request timed out"])
+      respond(client, ["error": "\(label) request timed out"])
     }
   }
 
@@ -113,14 +116,14 @@ enum FirefoxBridge {
       if data.count > maxBytes { break }
       if let newline = data.firstIndex(of: 10) {
         guard let command = (try? JSONSerialization.jsonObject(with: data.prefix(upTo: newline))) as? [String: Any] else {
-          respond(client, ["error": "Invalid Firefox request"])
+          respond(client, ["error": "Invalid \(label) request"])
           return
         }
         forward(command, client: client)
         return
       }
     }
-    respond(client, ["error": "Firefox request is too large"])
+    respond(client, ["error": "\(label) request is too large"])
   }
 
   static func withSocketAddress(
@@ -143,61 +146,6 @@ enum FirefoxBridge {
     }
   }
 
-  private static func peerExecutable(_ fd: Int32) -> URL? {
-    var token = audit_token_t()
-    var length = socklen_t(MemoryLayout.size(ofValue: token))
-    guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else { return nil }
-    var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-    guard proc_pidpath_audittoken(&token, &path, UInt32(path.count)) > 0 else { return nil }
-    return URL(fileURLWithPath: String(cString: path)).resolvingSymlinksInPath()
-  }
-
-  static func stopLegacySessions(args: [String]) throws {
-    guard let legacy = args.first, legacy.hasPrefix("/"),
-      args.dropFirst().allSatisfy({ $0.range(of: #"^[a-f0-9]{16}\.sock$"#, options: .regularExpression) != nil })
-    else { throw POSIXError(.EINVAL) }
-    let legacyDirectory = URL(fileURLWithPath: legacy, isDirectory: true).resolvingSymlinksInPath().path
-    let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().path
-    let extensions = URL(fileURLWithPath: executable)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let previousExecutable = extensions.appendingPathComponent("app-hopper/assets/compiled_raycast_swift/app-hopper-native")
-      .resolvingSymlinksInPath().path
-
-    signal(SIGPIPE, SIG_IGN)
-    for name in args.dropFirst() {
-      let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-      guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-      defer { close(fd) }
-      var timeout = timeval(tv_sec: 1, tv_usec: 0)
-      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-      setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-      let connected = try withSocketAddress(legacy + "/" + name) { Darwin.connect(fd, $0, $1) }
-      if connected != 0 {
-        if errno == ENOENT || errno == ECONNREFUSED { continue }
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-      }
-
-      // Check the kernel's peer identity on this connection before sending any command to a shared socket.
-      guard let peer = peerExecutable(fd) else { continue }
-      let standaloneBridge = peer.deletingLastPathComponent().path == legacyDirectory &&
-        peer.lastPathComponent.range(of: #"^firefox-bridge-[a-f0-9]{12}$"#, options: .regularExpression) != nil
-      guard peer.path == executable || peer.path == previousExecutable || standaloneBridge else { continue }
-
-      guard writeAll(fd, Data("{\"command\":\"shutdown\"}\n".utf8)) else {
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-      }
-      var reply = [UInt8](repeating: 0, count: 128)
-      let count = Darwin.recv(fd, &reply, reply.count, MSG_WAITALL)
-      guard count > 0,
-        let response = try? JSONSerialization.jsonObject(with: Data(reply.prefix(count))) as? [String: Bool],
-        response["data"] == true else {
-        throw NSError(domain: "AppHopper", code: 1, userInfo: [
-          NSLocalizedDescriptionKey: "Could not stop the old Firefox helper. Restart Firefox and try again."
-        ])
-      }
-    }
-  }
-
   static func run() throws {
     signal(SIGPIPE, SIG_IGN)
     umask(0o077)
@@ -213,7 +161,7 @@ enum FirefoxBridge {
     guard chmod(socketPath, 0o600) == 0, listen(listener, 16) == 0 else {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
-    // Remove this session's socket on normal Firefox termination, including SIGTERM.
+    // Remove this session's socket on normal browser termination, including SIGTERM.
     signal(SIGTERM, SIG_IGN)
     let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
     termination.setEventHandler { unlink(socketPath); exit(0) }
@@ -237,8 +185,8 @@ enum FirefoxBridge {
       var response: [String: Any] = [:]
       if let error = message["error"] as? String { response["error"] = error }
       else if let data = message["data"] { response["data"] = data }
-      else { response["error"] = "Invalid Firefox response" }
-      if let browserProcess = browserProcessIdentity(getppid()) {
+      else { response["error"] = "Invalid \(label) response" }
+      if let browserProcess = searchOwner ?? browserProcessIdentity(getppid()) {
         response["browserProcess"] = browserProcess.json
       }
       let encoded = encode(response)
@@ -251,7 +199,12 @@ enum FirefoxBridge {
     }
   }
 
-  static func start(args: [String]) throws {
+  static func start(args: [String], search: Bool = false) throws {
+    if search {
+      // Search reads Chrome's native manifests. Refuse callers from any other browser.
+      guard let owner = browserProcessIdentity(getppid(), search: true) else { throw POSIXError(.EACCES) }
+      searchOwner = owner
+    }
     guard args.count == 2, args[0] == "--directory", args[1].hasPrefix("/") else {
       throw POSIXError(.EINVAL)
     }

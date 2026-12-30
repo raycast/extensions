@@ -1,4 +1,5 @@
 import { environment, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
+import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
@@ -10,7 +11,8 @@ import {
   setSessionUsedAt,
 } from "./cache";
 import { checkCliVersion, ensureCli, preferInstalledCli } from "./cli";
-import { createPassCliAdapter, PassCliAdapter, SessionCheck } from "./core/adapter";
+import { createPassCliAdapter, PassCliAdapter, SessionCheck, SessionLock } from "./core/adapter";
+import { LockChange, lockCodeCommandLine, lockDelayCommandLine, removeLockCommandLine } from "./core/session-lock";
 import { unlockCommandLine, UnlockOutcome } from "./core/unlock";
 import {
   BrowserLoginStatus,
@@ -21,12 +23,32 @@ import {
   savedDetachedLogin,
   startDetachedLogin,
 } from "./core/login";
-import { MOCK_FOLDERS, MOCK_ITEM_DETAILS, MOCK_ITEMS, MOCK_TOTP_CODES, MOCK_VAULTS } from "./mock-data";
+import { saveDownload } from "./download";
+import {
+  MOCK_ATTACHMENT_TEXT,
+  MOCK_FOLDERS,
+  MOCK_ITEM_DETAILS,
+  MOCK_ITEMS,
+  MOCK_TOTP_CODES,
+  MOCK_VAULTS,
+} from "./mock-data";
 import { isSharedWithMe, listedUnder, SHARED_WITH_ME, withoutDuplicates } from "./shared-items";
 import { itemKey } from "./format";
 import { ListedFolders, VaultFolder, vaultFolders, withFolderPaths } from "./folders";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
+import {
+  Attachment,
+  Folder,
+  Item,
+  ItemDetail,
+  PassCliError,
+  PasswordOptions,
+  PasswordScore,
+  Vault,
+  VaultSharing,
+} from "./types";
+
+export type { SessionLock };
 
 const USE_MOCK_DATA = environment.isDevelopment;
 const DEFAULT_CLI_COMMAND = "pass-cli";
@@ -190,6 +212,87 @@ export async function unlockSession(code: string): Promise<UnlockOutcome> {
 /** The command that unlocks the session in a terminal, with the pass-cli the extension runs. */
 export async function unlockCommand(): Promise<string> {
   return unlockCommandLine(await getCliPath());
+}
+
+/** Saves what's known of the session's lock, for the next opening: see waitForSessionCheck. */
+async function saveSessionLock(lock: SessionLock): Promise<void> {
+  hasLockCode = lock.hasLock;
+  // The lock is as it is whether or not it's saved: the next session check saves it again.
+  await setSessionHasLock(lock.hasLock, lock.lockAfterSeconds).catch(() => undefined);
+}
+
+/** The mock data's lock, for its screens. */
+let mockLock: SessionLock = { hasLock: true, lockAfterSeconds: 300 };
+
+/** The session's lock, for Login. Rejects when there's no session, as a locked one still has an answer. */
+export async function getSessionLock(): Promise<SessionLock> {
+  if (USE_MOCK_DATA) {
+    await ensureMockCacheCleared();
+    return mockLock;
+  }
+  const lock = await (await getAdapter()).sessionLock();
+  await saveSessionLock(lock);
+  return lock;
+}
+
+/** Saves what a change left of the lock, removed and created again with `seconds` as its delay. */
+async function saveLockChange(change: LockChange, seconds: number): Promise<LockChange> {
+  if (change.state === "lock_removed") {
+    await saveSessionLock({ hasLock: false });
+    return change;
+  }
+  saveSessionUse();
+  await saveSessionLock({ hasLock: true, lockAfterSeconds: seconds });
+  return change;
+}
+
+/** Changes how long the session may stay unused before it locks. The code goes to pass-cli's own prompts only. */
+export async function changeLockDelay(code: string, seconds: number): Promise<LockChange> {
+  if (USE_MOCK_DATA) {
+    mockLock = { hasLock: true, lockAfterSeconds: seconds };
+    return { state: "changed" };
+  }
+  return saveLockChange(await (await getAdapter()).changeLockDelay(code, seconds), seconds);
+}
+
+/** Changes the lock's code, keeping `seconds` as its delay. The codes go to pass-cli's own prompts only. */
+export async function changeLockCode(code: string, newCode: string, seconds: number): Promise<LockChange> {
+  if (USE_MOCK_DATA) return { state: "changed" };
+  return saveLockChange(await (await getAdapter()).changeLockCode(code, newCode, seconds), seconds);
+}
+
+/** Removes the session's lock. The code goes to pass-cli's own prompt only. */
+export async function removeLock(code: string): Promise<void> {
+  if (USE_MOCK_DATA) {
+    mockLock = { hasLock: false };
+    return;
+  }
+  await (await getAdapter()).removeLock(code);
+  await saveSessionLock({ hasLock: false });
+}
+
+/** Creates a lock for a session without one. The code goes to pass-cli's own prompts only. */
+export async function createLock(code: string, seconds: number): Promise<void> {
+  if (USE_MOCK_DATA) {
+    mockLock = { hasLock: true, lockAfterSeconds: seconds };
+    return;
+  }
+  await (await getAdapter()).createLock(code, seconds);
+  saveSessionUse();
+  await saveSessionLock({ hasLock: true, lockAfterSeconds: seconds });
+}
+
+/** The commands for a terminal, with the pass-cli the extension runs. */
+export async function lockDelayCommand(seconds: number, hasLock: boolean): Promise<string> {
+  return lockDelayCommandLine(await getCliPath(), seconds, hasLock);
+}
+
+export async function lockCodeCommand(seconds: number): Promise<string> {
+  return lockCodeCommandLine(await getCliPath(), seconds);
+}
+
+export async function removeLockCommand(): Promise<string> {
+  return removeLockCommandLine(await getCliPath());
 }
 
 export async function checkAuth(): Promise<boolean> {
@@ -368,11 +471,18 @@ export async function listVaults(): Promise<Vault[]> {
  */
 const totpUris = new Map<string, string>();
 
-async function listItemsFromVault(shareId: string, vaultName: string): Promise<Item[]> {
+async function listItemsFromVault(
+  shareId: string,
+  vaultName: string,
+  onFolders?: (folders: Folder[]) => void,
+): Promise<Item[]> {
   try {
     return await (
       await getAdapter()
-    ).listItems(shareId, vaultName, (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri));
+    ).listItems(shareId, vaultName, {
+      onTotpUri: (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri),
+      onFolders,
+    });
   } catch (error) {
     // Codes stop with the session, ended or locked, and come back with the listing once it's unlocked.
     if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) totpUris.clear();
@@ -409,12 +519,18 @@ async function listFoldersOf(shareId: string, vaultName: string): Promise<VaultF
   }
 }
 
-/** A vault's items, with the path of their folder, and its folders, which pass-cli lists apart, at the same time. */
+/**
+ * A vault's items, with the path of their folder, and its folders. pass-cli prints them with the items from 2.6.0;
+ * otherwise, e.g. with pass-cli 2.5.1, they're listed apart.
+ */
 async function listVaultContents(shareId: string, vaultName: string) {
-  const [items, folders] = await Promise.all([
-    listingCommands(() => listItemsFromVault(shareId, vaultName)),
-    listFoldersOf(shareId, vaultName),
-  ]);
+  let listedFolders: Folder[] | undefined;
+  const items = await listingCommands(() =>
+    listItemsFromVault(shareId, vaultName, (folders) => {
+      listedFolders = folders;
+    }),
+  );
+  const folders = listedFolders ? vaultFolders(shareId, listedFolders) : await listFoldersOf(shareId, vaultName);
   return { items: folders ? withFolderPaths(items, folders) : items, folders };
 }
 
@@ -473,8 +589,8 @@ async function listItemsOfSources(
       return [];
     }
   };
-  // Each command waits for its turn among the listing commands, rather than each vault: a vault lists its items and
-  // its folders at once.
+  // Each command waits for its turn among the listing commands, rather than each vault: one whose folders must be
+  // listed apart frees its turn between its two commands.
   const itemsPerSource = await Promise.all(sources.map(listSource));
   return { items: itemsPerSource.flat(), failedVaults: Array.from(failures.values()), folders };
 }
@@ -578,6 +694,20 @@ export async function getItem(shareId: string, itemId: string, vaultName?: strin
     throw new PassCliError("Item not found", "invalid_output");
   }
   return (await getAdapter()).getItem(shareId, itemId, vaultName);
+}
+
+/**
+ * Downloads an attachment into the Downloads folder and returns the file's path. The file is the attachment decrypted:
+ * from then on it's a file like any other, outside Proton Pass, which nothing removes.
+ */
+export async function downloadAttachment(shareId: string, itemId: string, attachment: Attachment): Promise<string> {
+  return saveDownload(join(homedir(), "Downloads"), attachment.name, async (path) => {
+    if (USE_MOCK_DATA) {
+      await writeFile(path, MOCK_ATTACHMENT_TEXT);
+      return;
+    }
+    await (await getAdapter()).downloadAttachment(shareId, itemId, attachment.id, path);
+  });
 }
 
 export async function getTotpCodes(shareId: string, itemId: string): Promise<Record<string, string>> {

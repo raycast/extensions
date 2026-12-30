@@ -1,12 +1,12 @@
 import { isWindows } from "./binary.js";
 
-export type InstallMethod = "homebrew" | "winget" | "managed-binary";
-export type ToolId = "yt-dlp" | "ffmpeg" | "gallery-dl" | "deno" | "spotdl" | "monolith";
+export type InstallMethod = "homebrew" | "winget";
+export type ToolId = "yt-dlp" | "ffmpeg" | "gallery-dl" | "deno" | "monolith";
 
 export type ToolSpec = {
   id: ToolId;
   installMethod: InstallMethod;
-  /** winget package identifier, for the Windows installer/updater. Absent for managed binaries. */
+  /** winget package identifier, for the Windows installer/updater. */
   wingetId?: string;
 };
 
@@ -18,7 +18,6 @@ export const TOOLS: Record<ToolId, ToolSpec> = {
   ffmpeg: { id: "ffmpeg", installMethod: packageManagerMethod, wingetId: "yt-dlp.FFmpeg" },
   "gallery-dl": { id: "gallery-dl", installMethod: packageManagerMethod, wingetId: "mikf.gallery-dl" },
   deno: { id: "deno", installMethod: packageManagerMethod, wingetId: "DenoLand.Deno" },
-  spotdl: { id: "spotdl", installMethod: "managed-binary" },
   monolith: { id: "monolith", installMethod: packageManagerMethod, wingetId: "Y2Z.Monolith" },
 };
 
@@ -36,11 +35,6 @@ export const WINGET_PACKAGES: string[] = [
   ),
 ];
 
-/** True when `executable` is an extension-managed binary (downloaded, not installed via a package manager). */
-export function isManagedTool(executable: string): boolean {
-  return (TOOLS as Record<string, ToolSpec | undefined>)[executable]?.installMethod === "managed-binary";
-}
-
 /**
  * The winget package ID for an executable. ffprobe ships in ffmpeg's package
  * (yt-dlp.FFmpeg). Unknown names fall back to yt-dlp's package.
@@ -50,7 +44,7 @@ export function wingetIdFor(executable: string): string {
   return (TOOLS as Record<string, ToolSpec | undefined>)[id]?.wingetId ?? "yt-dlp.yt-dlp";
 }
 
-/** The friendly tool name for a winget package ID (e.g. "Y2Z.Monolith" → "monolith"). Returns the input unchanged if it is not a winget package ID (e.g. a Homebrew formula name or "spotdl"). */
+/** The friendly tool name for a winget package ID (e.g. "Y2Z.Monolith" → "monolith"). Returns the input unchanged if it is not a winget package ID (e.g. a Homebrew formula name). */
 export function friendlyNameFor(name: string): string {
   return Object.values(TOOLS).find((tool) => tool.wingetId === name)?.id ?? name;
 }
@@ -82,7 +76,7 @@ export type ToolInfo = { name: string; purpose: string; homepage: string };
 export const TOOL_INFO: Record<ToolId, ToolInfo> = {
   "yt-dlp": {
     name: "yt-dlp",
-    purpose: "Downloads video and audio from YouTube and 1,000+ sites",
+    purpose: "Downloads video and audio from supported sites",
     homepage: "https://github.com/yt-dlp/yt-dlp",
   },
   ffmpeg: {
@@ -93,17 +87,12 @@ export const TOOL_INFO: Record<ToolId, ToolInfo> = {
   "gallery-dl": {
     name: "gallery-dl",
     purpose: "Downloads image galleries from Reddit, Instagram, Pinterest and more",
-    homepage: "https://github.com/mikf/gallery-dl",
+    homepage: "https://codeberg.org/mikf/gallery-dl",
   },
   deno: {
     name: "Deno",
-    purpose: "Runs the JavaScript yt-dlp needs for YouTube",
+    purpose: "Provides the JavaScript runtime used by yt-dlp",
     homepage: "https://deno.com",
-  },
-  spotdl: {
-    name: "spotDL",
-    purpose: "Downloads Spotify tracks, albums and playlists",
-    homepage: "https://github.com/spotDL/spotify-downloader",
   },
   monolith: {
     name: "monolith",
