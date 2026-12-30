@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lomen-analytics",
+    title: "Lomen Analytics",
+    description:
+      "Ask about your own website's traffic: visitors, pages, sources, campaigns, countries, devices, goals and clicks, one period against another, and what changed on a given day. It can also read revenue from payment providers you have connected in Lomen. 24 read-only tools; none can change settings, add sites or touch payment connections. The figures come from Lomen's cookie-free script, which has to be on your site first, and a visitor is counted once per day. Official server run by Lomen Analytics. Hosted Streamable HTTP server at https://lomenanalytics.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key. A Lomen account is required. Free during the public beta; paid plans will follow (https://lomenanalytics.com/pricing).",
+    icon: "https://lomenanalytics.com/icon-512.png",
+    homepage: "https://lomenanalytics.com/?utm_source=raycast&utm_medium=directory&utm_campaign=mcp-directories",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://lomenanalytics.com/mcp"],
+    },
+    remoteUrl: "https://lomenanalytics.com/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:

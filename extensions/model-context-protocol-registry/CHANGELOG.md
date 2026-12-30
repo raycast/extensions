@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lomen Analytics MCP Server] - {PR_MERGE_DATE}
+
+- Add Lomen Analytics to the official registry: ask about your own website's traffic and connected revenue with 24 read-only tools. Hosted Streamable HTTP server at https://lomenanalytics.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
