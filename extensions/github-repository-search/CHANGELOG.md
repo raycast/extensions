@@ -1,6 +1,6 @@
 # Changelog
 
-## [Windows support] - {PR_MERGE_DATE}
+## [Windows support] - 2026-12-30
 
 - Search and clone repositories on Windows with Ctrl-based action shortcuts.
 
