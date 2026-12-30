@@ -1,6 +1,6 @@
 # IATA Code Decoder Changelog
 
-## [Offline Airport and Airline Search] - {PR_MERGE_DATE}
+## [Offline Airport and Airline Search] - 2026-12-30
 
 - "Decode IATA Airport Code" now uses offline data from OurAirports, since the previously used API isn't available any longer
 - Airport searches prioritize whole words and larger airports, and match plain spellings of letters such as ø, æ, and ł.
