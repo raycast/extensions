@@ -88,7 +88,7 @@ function classify(err: unknown, path: string): Error {
     return new NotRunningError();
   }
   if (killed || code === "ETIMEDOUT") return new TimedOutError({ cause: err });
-  return new Error([outText, errText].filter(Boolean).join("\n") || err.message, { cause: err });
+  return new Error(errText || outText || err.message, { cause: err });
 }
 
 function fail(err: unknown, path: string, args: string[], level: "warn" | "debug" = "warn"): never {

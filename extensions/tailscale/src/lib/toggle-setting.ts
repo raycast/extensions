@@ -5,38 +5,33 @@ import { reportWindowlessFailure } from "./errors";
 
 type BooleanSetting = {
   name: string;
-  readingTitle: string;
-  enablingTitle: string;
-  disablingTitle: string;
-  enabledTitle: string;
-  disabledTitle: string;
-  failureTitle: string;
+  label: string;
 };
 
-export async function toggleBooleanSetting(setting: BooleanSetting): Promise<void> {
+export async function toggleBooleanSetting({ name, label }: BooleanSetting): Promise<void> {
   try {
     await showToast({
       style: Toast.Style.Animated,
-      title: setting.readingTitle,
+      title: `Reading ${label} setting`,
     });
 
-    const current = await readBooleanSetting(setting.name);
+    const current = await readBooleanSetting(name);
     const next = current === "true" ? "false" : "true";
 
     await showToast({
       style: Toast.Style.Animated,
-      title: next === "true" ? setting.enablingTitle : setting.disablingTitle,
+      title: `${next === "true" ? "Enabling" : "Disabling"} ${label}`,
     });
 
-    await tailscale(["set", `--${setting.name}=${next}`]);
+    await tailscale(["set", `--${name}=${next}`]);
 
     await showToast({
       style: Toast.Style.Success,
-      title: next === "true" ? setting.enabledTitle : setting.disabledTitle,
-      message: `${setting.name} is now ${next}`,
+      title: `${label} ${next === "true" ? "enabled" : "disabled"}`,
+      message: `${name} is now ${next}`,
     });
   } catch (err) {
-    await reportWindowlessFailure(err, setting.failureTitle);
+    await reportWindowlessFailure(err, `Failed to toggle ${label}`);
   }
 }
 

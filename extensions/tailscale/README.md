@@ -16,7 +16,7 @@
 
 ## Features
 
-- **Devices**: search every device on your tailnet, or just your own, copy its IPv4, IPv6 or MagicDNS name, and ping it to see the reply path or error. Online devices sort first, and Tailscale SSH hosts are tagged.
+- **Devices**: search every device on your tailnet, or just your own, copy its IPv4, IPv6 or MagicDNS name, and ping other devices to see the reply path or error. Online devices sort first, and Tailscale SSH hosts are tagged.
 - **Exit nodes**: switch to any exit node, including Mullvad locations shown with a country flag, with or without LAN access. Turn it off from the same list.
 - **Accounts**: switch between logged-in Tailscale accounts and tailnets.
 - **Menu bar**: shows Tailscale's own menu bar icon, dimmed when you're disconnected. Connect or disconnect, switch accounts, browse devices and pick an exit node without leaving it.

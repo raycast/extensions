@@ -1,5 +1,5 @@
 import { Action, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pingPeer } from "../lib/tailscale";
 import type { Device } from "../lib/types";
 import ErrorEmptyView from "./ErrorEmptyView";
@@ -38,13 +38,25 @@ async function pingWithToast(device: Device, address: string): Promise<void> {
 function PingFailure({ device, address, initialError }: { device: Device; address: string; initialError: unknown }) {
   const [error, setError] = useState(initialError);
   const { pop } = useNavigation();
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
 
   async function retry() {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await pingWithToast(device, address);
-      pop();
+      if (mounted.current) pop();
     } catch (retryError) {
-      setError(retryError);
+      if (mounted.current) setError(retryError);
+    } finally {
+      busy.current = false;
     }
   }
 
