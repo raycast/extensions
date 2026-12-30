@@ -14,6 +14,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
+import { requireBodyVersion } from "./api/compatibility";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type {
   Label,
@@ -28,7 +29,12 @@ import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import { formatRelativeTimestamp, getLocalToday } from "./lib/dates";
-import { safeText } from "./lib/e2ee";
+import {
+  changedText,
+  isEncryptedValue,
+  requireWritableText,
+  safeText,
+} from "./lib/e2ee";
 import {
   expandNoteTemplate,
   extractNoteLinks,
@@ -62,15 +68,19 @@ function NoteForm({
   onSaved: () => Promise<void>;
 }) {
   const { pop } = useNavigation();
+  const titleLocked = isEncryptedValue(note?.title);
+  const descriptionLocked = isEncryptedValue(note?.description);
   const [title, setTitle] = useState(
     note
-      ? safeText(note.title)
+      ? titleLocked
+        ? ""
+        : note.title
       : initialDay
         ? `Daily Note · ${initialDay}`
         : "",
   );
   const [description, setDescription] = useState(
-    note ? safeText(note.description) : "",
+    descriptionLocked ? "" : (note?.description ?? ""),
   );
   const [projectId, setProjectId] = useState(note?.project_id ?? "");
   const [selectedLabels, setSelectedLabels] = useState<string[]>(
@@ -89,7 +99,7 @@ function NoteForm({
   }
 
   async function handleSubmit() {
-    if (!title.trim()) {
+    if (!titleLocked && !title.trim()) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Note title is required",
@@ -115,26 +125,35 @@ function NoteForm({
           ...(initialDay ? { day: initialDay } : {}),
           ...(isTemplate ? { template: true } : {}),
         };
+        requireWritableText(await client.getMe());
         await client.createNote(payload);
         await showToast({
           style: Toast.Style.Success,
           title: initialDay
             ? `Created Daily Note (${initialDay})`
             : "Note Created",
-          message: workspace?.name,
+          message: safeText(workspace?.name),
         });
       } else if (note) {
+        const text = changedText(note, title, description);
+        if (text.title !== undefined || text.description !== undefined) {
+          requireWritableText(await client.getMe());
+        }
         await client.updateNote(
           note.id,
           {
-            title: title.trim(),
-            description,
+            ...text,
             project_id: projectId || null,
             workspace_id: projectId ? null : (writeWsId ?? null),
             labels: selectedLabels,
             template: isTemplate,
           },
-          { ifMatch: note.body_version ?? undefined },
+          {
+            ifMatch:
+              text.description !== undefined
+                ? requireBodyVersion(note.body_version)
+                : undefined,
+          },
         );
         await showToast({ style: Toast.Style.Success, title: "Note Updated" });
       }
@@ -184,21 +203,29 @@ function NoteForm({
           ))}
         </Form.Dropdown>
       )}
-      <Form.TextField
-        id="title"
-        title="Title"
-        placeholder="Note title…"
-        value={title}
-        onChange={setTitle}
-        autoFocus
-      />
-      <Form.TextArea
-        id="description"
-        title="Markdown Body"
-        placeholder="Write Markdown notes, checklists, or [Link](?note=...)…"
-        value={description}
-        onChange={setDescription}
-      />
+      {titleLocked ? (
+        <Form.Description text="Title is encrypted. Edit it in OpenTodo." />
+      ) : (
+        <Form.TextField
+          id="title"
+          title="Title"
+          placeholder="Note title…"
+          value={title}
+          onChange={setTitle}
+          autoFocus
+        />
+      )}
+      {descriptionLocked ? (
+        <Form.Description text="Body is encrypted. Edit it in OpenTodo." />
+      ) : (
+        <Form.TextArea
+          id="description"
+          title="Markdown Body"
+          placeholder="Write Markdown notes, checklists, or [Link](?note=...)…"
+          value={description}
+          onChange={setDescription}
+        />
+      )}
       <Form.Dropdown
         id="project"
         title="Project"
@@ -257,7 +284,9 @@ function AppendNoteForm({
       return;
     }
     try {
-      await getOpenTodoClient().appendNote(note.id, text.trim());
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe(), note.description);
+      await client.appendNote(note.id, text.trim());
       await showToast({
         style: Toast.Style.Success,
         title: `Appended to "${safeText(note.title)}"`,
@@ -335,7 +364,14 @@ export default function NotesCommand() {
   }, [data, partitioner, activeWsId]);
 
   const templates = useMemo(
-    () => allWsNotes.filter((n) => !n.deleted_at && Boolean(n.template)),
+    () =>
+      allWsNotes.filter(
+        (n) =>
+          !n.deleted_at &&
+          n.template &&
+          !isEncryptedValue(n.title) &&
+          !isEncryptedValue(n.description),
+      ),
     [allWsNotes],
   );
 

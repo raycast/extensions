@@ -1,6 +1,7 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
 import { isOpenTodoApiError, ServerUpdateRequiredError } from "../api/errors";
+import type { TimeEntry } from "../api/types";
 import { getOpenTodoClient } from "../api/instance";
 import {
   applyOptimisticCachedSnapshot,
@@ -61,7 +62,7 @@ async function fetchOpenTodoSnapshot(
     views,
     fields,
     notes,
-    runningRes,
+    runningEntry,
   ] = await Promise.all([
     client.getMe(),
     workspaceList,
@@ -75,7 +76,7 @@ async function fetchOpenTodoSnapshot(
       () => client.listNotes({ include_deleted: includeDeleted || undefined }),
       [],
     ),
-    safeCall(() => client.getRunningTimeEntry(), { entry: null }),
+    safeCall(async () => (await client.getRunningTimeEntry()).entry, null),
   ]);
 
   const snapshot: OpenTodoCoreSnapshot = {
@@ -88,7 +89,7 @@ async function fetchOpenTodoSnapshot(
     views,
     fields,
     notes,
-    runningEntry: runningRes.entry ?? null,
+    runningEntry,
   };
   writeCachedSnapshot(
     snapshot,
@@ -102,6 +103,11 @@ async function fetchOpenTodoSnapshot(
 export type OptimisticUpdater = (
   prev: OpenTodoCoreSnapshot,
 ) => OpenTodoCoreSnapshot;
+export function clearRunningEntry(entry: TimeEntry): OptimisticUpdater {
+  return (prev) =>
+    prev.runningEntry?.id === entry.id ? { ...prev, runningEntry: null } : prev;
+}
+
 export type OptimisticMutator = <R>(
   apiPromise: Promise<R>,
   updater: OptimisticUpdater,

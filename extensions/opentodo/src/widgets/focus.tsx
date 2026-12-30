@@ -52,11 +52,11 @@ export default function Focus() {
           projectId: scope.projectId,
         })
       : undefined;
-  const paused =
-    !entry && block
-      ? choices?.tasks.find((t) => t.id === block.taskId)
-      : undefined;
-  const task = entry ? active : (paused ?? selected);
+  const hasPausedBlock = !entry && block?.entryId === null;
+  const paused = hasPausedBlock
+    ? choices?.tasks.find((t) => t.id === block.taskId)
+    : undefined;
+  const task = entry ? active : hasPausedBlock ? paused : selected;
   const title = safeText(task?.title, "Focus");
   const end =
     entry && block ? blockEnd(block, entry) : entry?.focus?.plannedEndAt;
@@ -71,9 +71,11 @@ export default function Focus() {
   }, [block, end, offset, expired]);
   const filterError =
     scope?.error ??
-    (!entry && choices?.disabled
-      ? "Focus or time tracking disabled"
-      : undefined);
+    (hasPausedBlock && !paused
+      ? "Paused task outside filter"
+      : !entry && choices?.disabled
+        ? "Focus or time tracking disabled"
+        : undefined);
   const available = !error && !filterError;
   const pausedAt = available && paused ? Date.now() : undefined;
   const startedAt =
@@ -88,7 +90,7 @@ export default function Focus() {
       : available && active && end
         ? end - offset
         : undefined;
-  const idle = available && !entry && !paused;
+  const idle = available && !entry && !block;
   const refresh = (
     <Action
       title="Refresh Focus"
@@ -107,18 +109,19 @@ export default function Focus() {
       }
     />
   );
-  const choose = choices?.tasks.length ? (
-    <ActionPanel.Submenu title="Choose Task" icon={Icon.List}>
-      {choices.tasks.map((t) => (
-        <Action
-          key={t.id}
-          title={safeText(t.title, "Untitled Task")}
-          icon={Icon.Play}
-          onAction={() => timer.start(t.id, duration)}
-        />
-      ))}
-    </ActionPanel.Submenu>
-  ) : undefined;
+  const choose =
+    idle && choices?.tasks.length ? (
+      <ActionPanel.Submenu title="Choose Task" icon={Icon.List}>
+        {choices.tasks.map((t) => (
+          <Action
+            key={t.id}
+            title={safeText(t.title, "Untitled Task")}
+            icon={Icon.Play}
+            onAction={() => timer.start(t.id, duration)}
+          />
+        ))}
+      </ActionPanel.Submenu>
+    ) : undefined;
   const manage =
     active && entry?.focus ? (
       <Action.OpenInBrowser
@@ -139,11 +142,7 @@ export default function Focus() {
   ) : entry ? (
     (manage ?? tracker)
   ) : paused && block ? (
-    <Action
-      title="Resume Focus"
-      icon={Icon.Play}
-      onAction={() => timer.start(paused.id, block.durationMs, elapsed)}
-    />
+    <Action title="Resume Focus" icon={Icon.Play} onAction={timer.resume} />
   ) : selected ? (
     <Action
       title={duration ? `Start ${prefs.duration} Minutes` : label}
@@ -218,9 +217,9 @@ export default function Focus() {
               />
             </>
           )}
-          {available && paused && (
+          {!error && hasPausedBlock && (
             <Action
-              title="Finish Focus"
+              title="Finish Paused Focus"
               icon={Icon.Stop}
               onAction={() => timer.finish()}
             />

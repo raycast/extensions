@@ -4,6 +4,7 @@ import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
 import {
   requireCurrentApi,
   requireTaskState,
+  requireTimeEntry,
   type ApiDescription,
 } from "./compatibility";
 import {
@@ -92,17 +93,36 @@ export function normalizeServerUrl(raw: string): string {
     throw new OpenTodoApiError({
       status: 0,
       code: "invalid_config",
-      message: `Invalid OpenTodo Server URL: "${trimmed}"`,
+      message: "Invalid OpenTodo Server URL.",
     });
   }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+  if (
+    !/^https?:\/\//i.test(trimmed) ||
+    parsed.username ||
+    parsed.password ||
+    /[\\?#]/.test(trimmed)
+  ) {
     throw new OpenTodoApiError({
       status: 0,
       code: "invalid_config",
-      message: "OpenTodo Server URL must start with http:// or https://",
+      message:
+        "Use the OpenTodo HTTPS URL without credentials, query or fragment.",
     });
   }
-  return trimmed;
+  // URL canonicalizes IP literals before we check the entire hostname.
+  const loopback =
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "[::1]" ||
+    /^127(?:\.\d{1,3}){3}$/.test(parsed.hostname);
+  if (parsed.protocol !== "https:" && !loopback) {
+    throw new OpenTodoApiError({
+      status: 0,
+      code: "invalid_config",
+      message:
+        "Use HTTPS for OpenTodo. HTTP is only allowed on loopback addresses.",
+    });
+  }
+  return parsed.href.replace(/\/+$/, "");
 }
 
 function parseRetryAfter(header: string | null): number | undefined {
@@ -303,7 +323,11 @@ export class OpenTodoClient {
   }
 
   async getMe(signal?: AbortSignal): Promise<MeResponse> {
-    return this.request<MeResponse>("/api/v1/me", { signal });
+    const me = await this.request<MeResponse>("/api/v1/me", { signal });
+    if (typeof me?.encryption?.enabled !== "boolean") {
+      throw new ServerUpdateRequiredError();
+    }
+    return me;
   }
 
   // ---- Workspaces ----
@@ -398,7 +422,17 @@ export class OpenTodoClient {
   }
 
   async getTask(id: string): Promise<Task> {
-    return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(id)}`);
+    const task = await this.request<Task>(
+      `/api/v1/tasks/${encodeURIComponent(id)}`,
+    );
+    if (
+      task?.id !== id ||
+      typeof task.title !== "string" ||
+      (task.description != null && typeof task.description !== "string")
+    ) {
+      throw new ServerUpdateRequiredError();
+    }
+    return task;
   }
 
   async createTask(
@@ -806,22 +840,38 @@ export class OpenTodoClient {
 
   // ---- Time Entries & Focus ----
 
-  async listTimeEntries(params?: {
-    task?: string;
-    from?: string;
-    to?: string;
-    tz?: string;
-    running?: boolean;
+  async listTimeEntries(params: {
+    from: string;
+    to: string;
+    tz: string;
     limit?: number;
-    cursor?: string;
-  }): Promise<{
-    entries: TimeEntry[];
-    nextCursor?: string;
-    serverTime?: number;
-  }> {
-    return this.request("/api/v1/time-entries", {
-      query: params,
-    });
+  }): Promise<{ entries: TimeEntry[] }> {
+    const entries: TimeEntry[] = [];
+    const seen = new Set<string>();
+    const signal = AbortSignal.timeout(this.timeoutMs);
+    let cursor: string | undefined;
+    do {
+      // The API documents cursor pagination but does not publish these
+      // query parameters in OpenAPI. Check each response before using it.
+      const page: { entries: TimeEntry[]; nextCursor?: string } =
+        await this.request("/api/v1/time-entries", {
+          query: { ...params, cursor },
+          signal,
+        });
+      if (!Array.isArray(page?.entries)) throw new ServerUpdateRequiredError();
+      for (const entry of page.entries) entries.push(requireTimeEntry(entry));
+      cursor = page.nextCursor;
+      if (cursor != null && typeof cursor !== "string")
+        throw new ServerUpdateRequiredError();
+      if (cursor) {
+        if (seen.has(cursor))
+          throw new Error(
+            "OpenTodo repeated a time entry cursor. Refresh to try again.",
+          );
+        seen.add(cursor);
+      }
+    } while (cursor);
+    return { entries };
   }
 
   async getTaskTimeEntries(taskId: string): Promise<TimeEntry[]> {
@@ -831,19 +881,30 @@ export class OpenTodoClient {
     return res.entries ?? [];
   }
 
-  async getRunningTimeEntry(): Promise<{
-    entry: TimeEntry | null;
-    serverTime?: number;
-  }> {
-    return this.request("/api/v1/time-entries/running");
+  async getRunningTimeEntry() {
+    const result = await this.request<{
+      entry: TimeEntry | null;
+      serverTime: number;
+    }>("/api/v1/time-entries/running");
+    if (
+      !Number.isFinite(result?.serverTime) ||
+      (result.entry !== null && requireTimeEntry(result.entry).endedAt !== null)
+    ) {
+      throw new ServerUpdateRequiredError();
+    }
+    return result;
   }
 
   async startTimer(taskId: string, note?: string): Promise<TimeEntry> {
-    return this.request<TimeEntry>("/api/v1/time-entries", {
+    const entry = await this.request<TimeEntry>("/api/v1/time-entries", {
       method: "POST",
       body: { taskId, ...(note ? { note } : {}) },
       idempotent: true,
     });
+    if (requireTimeEntry(entry).taskId !== taskId || entry.endedAt !== null) {
+      throw new ServerUpdateRequiredError();
+    }
+    return entry;
   }
 
   async logTimeEntry(input: {
@@ -852,17 +913,35 @@ export class OpenTodoClient {
     endedAt: number;
     note?: string;
   }): Promise<TimeEntry> {
-    return this.request<TimeEntry>("/api/v1/time-entries", {
+    const entry = await this.request<TimeEntry>("/api/v1/time-entries", {
       method: "POST",
       body: input,
       idempotent: true,
     });
+    if (
+      requireTimeEntry(entry).taskId !== input.taskId ||
+      entry.endedAt === null
+    ) {
+      throw new ServerUpdateRequiredError();
+    }
+    return entry;
   }
 
-  async stopTimer(): Promise<TimeEntry> {
-    return this.request<TimeEntry>("/api/v1/time-entries/stop", {
-      method: "POST",
-      body: {},
+  async stopTimer(expected: TimeEntry | "current"): Promise<TimeEntry> {
+    const { entry, serverTime } = await this.getRunningTimeEntry();
+    if (!entry) throw new Error("No OpenTodo timer is running.");
+    if (
+      expected !== "current" &&
+      (entry.id !== expected.id ||
+        entry.taskId !== expected.taskId ||
+        entry.startedAt !== expected.startedAt)
+    ) {
+      throw new Error("The running timer changed. Refresh and try again.");
+    }
+    // Even if another device switches tasks after the check, this PATCH
+    // can never stop the replacement timer.
+    return this.updateTimeEntry(entry.id, {
+      endedAt: Math.max(entry.startedAt, serverTime),
     });
   }
 
@@ -870,13 +949,20 @@ export class OpenTodoClient {
     id: string,
     patch: { startedAt?: number; endedAt?: number; note?: string },
   ): Promise<TimeEntry> {
-    return this.request<TimeEntry>(
+    const entry = await this.request<TimeEntry>(
       `/api/v1/time-entries/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
         body: patch,
       },
     );
+    if (
+      requireTimeEntry(entry).id !== id ||
+      (patch.endedAt !== undefined && entry.endedAt !== patch.endedAt)
+    ) {
+      throw new ServerUpdateRequiredError();
+    }
+    return entry;
   }
 
   async deleteTimeEntry(id: string): Promise<void> {

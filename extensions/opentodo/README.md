@@ -18,8 +18,10 @@ The extension supports macOS and Windows. The menu bar and its configuration are
 Use [OpenTodo v1.29.0](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.29.0) or later, or a development build that includes [the task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). If Raycast asks you to update, upgrade your server and choose **Retry**.
 
 1. In OpenTodo, open **Settings → Integrations → API tokens → New token**. Start with a **workspace-scoped token** (`otw_…`). Choose **Workspaces → Only these** and select the workspaces Raycast needs. Use **Read** if you only browse.
-2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**.
-3. Optionally enter a workspace name or ID in **Default Workspace**. Leave it blank to use your last selection or OpenTodo’s default workspace.
+2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**. HTTP is allowed only for a server on the same machine (`localhost`, `127.0.0.0/8` or `[::1]`).
+3. Optionally enter a workspace name or ID in **Default Workspace**. Leave it blank to use your last selection or OpenTodo’s default workspace. Exact IDs take precedence over names. Use an ID if two workspaces have the same name.
+
+Quick Add and Quick Capture Note check the current workspace list before saving. If you lose access to the selected workspace, switch to another one and try again.
 
 The active workspace, pinned task and menu bar sections are saved separately for each server and token. Changing either starts with fresh settings. Switching back restores your previous settings.
 
@@ -30,6 +32,8 @@ Use an account-wide token (`ot_…`) only for routes that require it. Workspace-
 **My Tasks** and the menu bar load [saved lists](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#a-views-tasks) from OpenTodo. **Search Everywhere → Live Filter Query**, custom menu bar filters and the Get Tasks AI tool send unsaved queries to the same server evaluator. The server returns matches in order and explains unknown names. Trying a query never creates a view.
 
 Single-workspace task lists ask OpenTodo for that workspace’s [task state](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#task-queries). Dependencies outside the selected workspace are excluded. **All Workspaces** includes dependencies visible to your token. Server-side query evaluation is unavailable on end-to-end encrypted accounts.
+
+Encrypted titles and bodies appear as `[Encrypted]`. Use OpenTodo to edit that text. You can still update task metadata such as priority or completion in Raycast. Quick capture and the AI tools check encryption before sending text to the server.
 
 Raycast checks the server’s public `/api/v1/openapi.json` before the first authenticated request. Make sure your reverse proxy serves that path. If required operations or task state are missing, the extension asks you to update the server.
 
@@ -51,7 +55,7 @@ At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘
 
 Focus first looks for a task pinned with **Pin as Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
 
-Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
+Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. If a widget filter hides a paused task, change the filter to resume it or choose **Finish Paused Focus** before starting another block. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
 
 OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
 

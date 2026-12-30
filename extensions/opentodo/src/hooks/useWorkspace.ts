@@ -70,6 +70,7 @@ export interface ActiveWorkspaceState {
   defaultWorkspace: Workspace | undefined;
   /** Switch the active workspace for this connection */
   setActiveWorkspace: (workspaceId: string) => Promise<void>;
+  ambiguousPreference: boolean;
   isLoaded: boolean;
 }
 

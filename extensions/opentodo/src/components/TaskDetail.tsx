@@ -41,7 +41,7 @@ import {
   formatRelativeTimestamp,
   formatSectorLabel,
 } from "../lib/dates";
-import { safeText } from "../lib/e2ee";
+import { isEncryptedValue, requireWritableText, safeText } from "../lib/e2ee";
 import {
   commandShortcut,
   shortcutLabels,
@@ -90,7 +90,9 @@ function AppendTaskNoteForm({
       return;
     }
     try {
-      await getOpenTodoClient().appendTaskNote(taskId, text.trim());
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
+      await client.appendTaskNote(taskId, text.trim());
       await showToast({
         style: Toast.Style.Success,
         title: "Appended to task note",
@@ -839,7 +841,7 @@ export function TaskDetail({
   async function toggleTimer() {
     try {
       if (isRunningThisTask) {
-        await client.stopTimer();
+        await client.stopTimer(runningEntry);
         await showToast({ style: Toast.Style.Success, title: "Timer stopped" });
       } else {
         await client.startTimer(task.id);
@@ -850,6 +852,7 @@ export function TaskDetail({
       }
       await Promise.all([onRefresh(), revalidateExtra()]);
     } catch (err) {
+      void onRefresh();
       await showFailureToast(err, { title: "Timer action failed" });
     }
   }
@@ -1083,14 +1086,16 @@ export function TaskDetail({
                 onAction={toggleTimer}
               />
             )}
-            <Action.Push
-              title="Append to Task Note"
-              icon={Icon.Document}
-              shortcut={commandShortcut("a", "shift")}
-              target={
-                <AppendTaskNoteForm taskId={task.id} onAppended={onRefresh} />
-              }
-            />
+            {!isEncryptedValue(task.description) && (
+              <Action.Push
+                title="Append to Task Note"
+                icon={Icon.Document}
+                shortcut={commandShortcut("a", "shift")}
+                target={
+                  <AppendTaskNoteForm taskId={task.id} onAppended={onRefresh} />
+                }
+              />
+            )}
           </ActionPanel.Section>
 
           <ActionPanel.Section title="Related">

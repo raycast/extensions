@@ -9,12 +9,16 @@ import {
   showHUD,
 } from "@raycast/api";
 import { useMemo } from "react";
-import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "./api/errors";
+import {
+  formatErrorMessage,
+  SERVER_UPDATE_TITLE,
+  ServerUpdateRequiredError,
+} from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { useHabits } from "./hooks/useHabits";
 import type { Task } from "./api/types";
 import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
-import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import { clearRunningEntry, useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
 import {
   clearCompletedFocus,
@@ -487,14 +491,16 @@ export default function MenuBarCommand() {
             subtitle={formatElapsedMs(Date.now() - running.startedAt)}
             icon={Icon.Stop}
             onAction={async () => {
-              await optimisticMutate(
-                getOpenTodoClient().stopTimer(),
-                (prev) => ({
-                  ...prev,
-                  runningEntry: null,
-                }),
-              );
-              await showHUD("OpenTodo timer stopped");
+              try {
+                await optimisticMutate(
+                  getOpenTodoClient().stopTimer(running),
+                  clearRunningEntry(running),
+                );
+                await showHUD("OpenTodo timer stopped");
+              } catch (error) {
+                void core.revalidate();
+                await showHUD(formatErrorMessage(error));
+              }
             }}
           />
           <MenuBarExtra.Item

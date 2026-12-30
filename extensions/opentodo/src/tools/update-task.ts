@@ -1,4 +1,5 @@
 import { Tool } from "@raycast/api";
+import { requireBodyVersion } from "../api/compatibility";
 import { getOpenTodoClient } from "../api/instance";
 import type {
   DayPart,
@@ -6,7 +7,7 @@ import type {
   TaskPatchInput,
   TaskPriority,
 } from "../api/types";
-import { safeText } from "../lib/e2ee";
+import { requireWritableText, safeText } from "../lib/e2ee";
 
 type Input = {
   /** ID of the task to update */
@@ -37,22 +38,75 @@ type Input = {
   estimateMinutes?: number;
 };
 
-export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: `Update OpenTodo task ${input.taskId}?`,
-});
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const changes: string[] = [];
+  if (input.title !== undefined)
+    changes.push(`Replace title with “${safeText(input.title)}”`);
+  if (input.description !== undefined)
+    changes.push(
+      input.description ? "Replace description" : "Clear description",
+    );
+  const field = (label: string, value?: string) => {
+    if (value !== undefined)
+      changes.push(
+        value && value !== "clear"
+          ? `Set ${label} to ${safeText(value)}`
+          : `Clear ${label}`,
+      );
+  };
+  if (input.dueDate === "") changes.push("Clear due date and time");
+  else {
+    field("due date", input.dueDate);
+    field("due time", input.dueTime);
+  }
+  if (input.start === "") changes.push("Clear start date and time");
+  else if (input.start === "someday")
+    changes.push("Set start to Someday and clear start time");
+  else {
+    field("start date", input.start);
+    field("start time", input.startTime);
+  }
+  field("deadline", input.deadline);
+  if (input.priority !== undefined)
+    changes.push(`Set priority to P${input.priority}`);
+  field("day part", input.dayPart);
+  field("energy", input.energy);
+  field("time sector", input.sector);
+  if (input.estimateMinutes !== undefined)
+    changes.push(
+      input.estimateMinutes > 0
+        ? `Set estimate to ${input.estimateMinutes} minutes`
+        : "Clear estimate",
+    );
+  return {
+    message: [`Update OpenTodo task ${input.taskId}?`, ...changes].join("\n"),
+  };
+};
 
 export default async function updateTaskTool(input: Input) {
   const client = getOpenTodoClient();
   const patch: TaskPatchInput = {};
-  if (input.title !== undefined) patch.title = input.title;
-  if (input.description !== undefined) patch.description = input.description;
+  if (input.title !== undefined && !input.title.trim())
+    throw new Error("Provide a task title.");
+  if (input.dueDate === "" && input.dueTime)
+    throw new Error("Provide a due date when setting a due time.");
+  const editText = input.title !== undefined || input.description !== undefined;
   const editDue =
     input.dueDate !== "" &&
     (input.dueDate !== undefined || input.dueTime !== undefined);
   const current =
-    editDue || (input.startTime && input.start === undefined)
+    editText || editDue || (input.startTime && input.start === undefined)
       ? await client.getTask(input.taskId)
       : undefined;
+  if (editText) {
+    requireWritableText(
+      await client.getMe(),
+      input.title !== undefined ? current?.title : undefined,
+      input.description !== undefined ? current?.description : undefined,
+    );
+    if (input.title !== undefined) patch.title = input.title;
+    if (input.description !== undefined) patch.description = input.description;
+  }
   if (input.dueDate === "") {
     patch.due = null;
   } else if (editDue) {
@@ -75,12 +129,15 @@ export default async function updateTaskTool(input: Input) {
   }
   if (input.deadline !== undefined) patch.deadline = input.deadline || null;
   if (input.start !== undefined) patch.start = input.start || null;
-  if (
-    input.priority !== undefined &&
-    input.priority >= 1 &&
-    input.priority <= 4
-  ) {
-    patch.priority = Math.round(input.priority) as TaskPriority;
+  if (input.priority !== undefined) {
+    if (
+      !Number.isInteger(input.priority) ||
+      input.priority < 1 ||
+      input.priority > 4
+    ) {
+      throw new Error("Priority must be a whole number from 1 to 4.");
+    }
+    patch.priority = input.priority as TaskPriority;
   }
   if (input.dayPart === "evening") {
     patch.evening = true;
@@ -100,7 +157,14 @@ export default async function updateTaskTool(input: Input) {
     patch.estimate_minutes =
       input.estimateMinutes > 0 ? input.estimateMinutes : null;
 
-  const updated = await client.updateTask(input.taskId, patch);
+  if (!Object.keys(patch).length)
+    throw new Error("Provide at least one task change.");
+  const updated =
+    patch.description !== undefined
+      ? await client.updateTask(input.taskId, patch, {
+          ifMatch: requireBodyVersion(current?.body_version),
+        })
+      : await client.updateTask(input.taskId, patch);
   return {
     id: updated.id,
     title: safeText(updated.title),

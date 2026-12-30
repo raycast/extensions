@@ -1,7 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
 import { formatDurationMinutes, formatElapsedMs } from "../lib/dates";
-import { safeText } from "../lib/e2ee";
+import { requireWritableText, safeText } from "../lib/e2ee";
 
 type Input = {
   /** Action: status (check running timer), start (start on taskId), or stop (stop running timer) */
@@ -18,7 +18,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     message:
       input.action === "stop"
         ? "Stop the currently running OpenTodo timer?"
-        : `Start OpenTodo timer on task ${input.taskId}?`,
+        : `Start OpenTodo timer on task ${input.taskId}? This will stop any running timer.`,
   };
 };
 
@@ -36,7 +36,7 @@ export default async function manageTimerTool(input: Input) {
     };
   }
   if (input.action === "stop") {
-    const stopped = await client.stopTimer();
+    const stopped = await client.stopTimer("current");
     const mins =
       stopped.minutes ??
       Math.max(
@@ -54,6 +54,7 @@ export default async function manageTimerTool(input: Input) {
   if (!input.taskId) {
     throw new Error("taskId is required when action is 'start'");
   }
+  if (input.note) requireWritableText(await client.getMe());
   const started = await client.startTimer(input.taskId, input.note);
   return { started: true, entryId: started.id, taskId: started.taskId };
 }

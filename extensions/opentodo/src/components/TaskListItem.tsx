@@ -30,7 +30,10 @@ import type {
   TimeEntry,
   Workspace,
 } from "../api/types";
-import type { OptimisticMutator } from "../hooks/useOpenTodoData";
+import {
+  clearRunningEntry,
+  type OptimisticMutator,
+} from "../hooks/useOpenTodoData";
 import { clearCompletedFocus, setFocusedTaskId } from "../hooks/useWorkspace";
 import {
   addDaysYmd,
@@ -476,12 +479,12 @@ export function TaskListItem({
                 onAction={async () => {
                   try {
                     if (isRunning) {
-                      const apiPromise = client.stopTimer();
+                      const apiPromise = client.stopTimer(runningEntry);
                       if (optimisticMutate) {
-                        await optimisticMutate(apiPromise, (prev) => ({
-                          ...prev,
-                          runningEntry: null,
-                        }));
+                        await optimisticMutate(
+                          apiPromise,
+                          clearRunningEntry(runningEntry),
+                        );
                       } else {
                         await apiPromise;
                         void onRefresh();
@@ -524,6 +527,7 @@ export function TaskListItem({
                       });
                     }
                   } catch (err) {
+                    void onRefresh();
                     await showFailureToast(err, { title: "Timer failed" });
                   }
                 }}

@@ -69,12 +69,18 @@ export function useFocusTimer() {
       if (
         current.entry?.id !== entry?.id ||
         current.entry?.startedAt !== entry?.startedAt ||
-        current.block?.taskId !== block?.taskId
+        current.entry?.taskId !== entry?.taskId ||
+        current.block?.taskId !== block?.taskId ||
+        current.block?.entryId !== block?.entryId ||
+        current.block?.durationMs !== block?.durationMs ||
+        current.block?.elapsedMs !== block?.elapsedMs
       )
         throw new Error("Timer changed. Refresh Focus and try again.");
       const saved = await run(Date.now() + current.offset);
       if (saved) cache.set(key, JSON.stringify(saved));
-      else cache.remove(key);
+      // An ordinary timer can be running while a different block is paused.
+      // Only clear a block that this action actually controlled.
+      else if (block) cache.remove(key);
       triggerMenuBarRefresh();
     }
     try {
@@ -88,13 +94,19 @@ export function useFocusTimer() {
     }
   }
 
-  function start(taskId: string, durationMs: number | null, elapsedMs = 0) {
-    const draft: FocusBlock = {
-      entryId: "starting",
-      taskId,
-      durationMs,
-      elapsedMs,
-    };
+  function start(taskId: string, durationMs: number | null) {
+    if (entry || block)
+      throw new Error("Finish the current session before starting another.");
+    return startStretch({ taskId, durationMs, elapsedMs: 0, entryId: null });
+  }
+
+  function resume() {
+    if (!entry && block?.entryId === null) return startStretch(block);
+  }
+
+  function startStretch(session: FocusBlock) {
+    const draft = { ...session, entryId: "starting" };
+    const { taskId } = draft;
     return change(
       {
         entry: {
@@ -140,6 +152,7 @@ export function useFocusTimer() {
     block,
     offset,
     start,
+    resume,
     finish,
     extend,
     revalidate,

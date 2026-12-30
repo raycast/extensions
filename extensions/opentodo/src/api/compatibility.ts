@@ -1,5 +1,5 @@
 import { ServerUpdateRequiredError } from "./errors";
-import type { TaskState } from "./types";
+import type { TaskState, TimeEntry } from "./types";
 
 export interface ApiDescription {
   paths?: Record<
@@ -7,6 +7,7 @@ export interface ApiDescription {
     {
       get?: { parameters?: { name: string }[] };
       post?: object;
+      patch?: object;
     }
   >;
 }
@@ -24,12 +25,38 @@ export function requireCurrentApi(api: ApiDescription): void {
   if (
     !paths?.["/api/v1/tasks/query"]?.post ||
     !paths["/api/v1/views/{id}/tasks"]?.get ||
+    !paths["/api/v1/me"]?.get ||
+    !paths["/api/v1/tasks/{id}"]?.get ||
+    !paths["/api/v1/time-entries"]?.get ||
+    !paths["/api/v1/time-entries"]?.post ||
+    !paths["/api/v1/time-entries/running"]?.get ||
+    !paths["/api/v1/time-entries/{id}"]?.patch ||
     !Array.isArray(params) ||
     !params.some((p) => p?.name === "include_state") ||
     !params.some((p) => p?.name === "workspace_id")
   ) {
     throw new ServerUpdateRequiredError();
   }
+}
+
+export function requireTimeEntry(entry: TimeEntry): TimeEntry {
+  if (
+    typeof entry?.id !== "string" ||
+    !entry.id ||
+    typeof entry.taskId !== "string" ||
+    !entry.taskId ||
+    !Number.isFinite(entry.startedAt) ||
+    (entry.endedAt !== null && !Number.isFinite(entry.endedAt))
+  )
+    throw new ServerUpdateRequiredError();
+  return entry;
+}
+
+export function requireBodyVersion(version: string | null | undefined) {
+  if (typeof version !== "string" || !version.trim()) {
+    throw new ServerUpdateRequiredError();
+  }
+  return version;
 }
 
 export function requireTaskState(

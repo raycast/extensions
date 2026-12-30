@@ -5,7 +5,6 @@ import {
   isTaskInToday,
   isTaskOverdue,
   isTaskSomeday,
-  isTaskUpcoming,
 } from "./dates";
 import {
   ALL_WORKSPACES_ID,
@@ -66,6 +65,7 @@ export function widgetTasks(
   limit = 12,
 ) {
   const tomorrow = addDaysYmd(today, 1);
+  const weekEnd = addDaysYmd(today, 7);
   return tasks
     .filter((t) => {
       if (
@@ -87,7 +87,13 @@ export function widgetTasks(
               t.start === tomorrow)
           );
         case "upcoming":
-          return isTaskUpcoming(t, today, 7);
+          return (
+            !isTaskSomeday(t) &&
+            !isTaskDeferred(t, weekEnd) &&
+            [t.start, t.due?.date, t.deadline].some(
+              (date) => date && date > today && date <= weekEnd,
+            )
+          );
         case "all":
           return true;
       }

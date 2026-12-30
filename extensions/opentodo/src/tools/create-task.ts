@@ -1,7 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
 import type { EnergyLevel, TaskPriority } from "../api/types";
-import { safeText } from "../lib/e2ee";
+import { requireWritableText, safeText } from "../lib/e2ee";
 import { executeQuickAdd } from "../lib/quick-add";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
@@ -49,6 +49,7 @@ export default async function createTaskTool(input: Input) {
     client.listLabels(),
   ]);
 
+  requireWritableText(me);
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
   const partitioner = new WorkspacePartitioner(workspaces, projects, []);
   const wsId = targetWs.id;

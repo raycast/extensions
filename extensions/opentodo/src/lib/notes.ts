@@ -1,6 +1,51 @@
 import { format } from "date-fns";
-import type { Note, Project, Task } from "../api/types";
-import { safeText } from "./e2ee";
+import type { OpenTodoClient } from "../api/client";
+import type { MeResponse, Note, Project, Task, Workspace } from "../api/types";
+import { requireWritableText, safeText } from "./e2ee";
+import {
+  getWriteWorkspaceId,
+  isWorkspaceFeatureEnabled,
+  WorkspacePartitioner,
+} from "./workspaces";
+
+export async function captureNote(
+  client: OpenTodoClient,
+  meta: { me: MeResponse | null; workspaces: Workspace[]; projects: Project[] },
+  workspace: Workspace,
+  { title, body, day }: { title: string; body?: string; day?: string },
+): Promise<{ note: Note; outcome: "created" | "appended" | "exists" }> {
+  if (!isWorkspaceFeatureEnabled(workspace, "notes")) {
+    throw new Error("Notes are disabled in this workspace.");
+  }
+  requireWritableText(meta.me);
+  if (day) {
+    const notes = await client.listNotes();
+    const partitioner = new WorkspacePartitioner(
+      meta.workspaces,
+      meta.projects,
+      [],
+    );
+    const existing = partitioner
+      .filterNotes(notes, workspace.id)
+      .find((n) => !n.deleted_at && n.day === day);
+    if (existing) {
+      if (!body?.trim()) return { note: existing, outcome: "exists" };
+      requireWritableText(meta.me, existing.description);
+      await client.appendNote(existing.id, body);
+      return { note: existing, outcome: "appended" };
+    }
+  }
+  const workspaceId = getWriteWorkspaceId(workspace, {
+    isScopedToken: client.isWorkspaceScopedToken,
+  });
+  const note = await client.createNote({
+    title: day ? `Daily Note · ${day}` : title,
+    ...(day ? { day } : {}),
+    ...(body?.trim() ? { description: body } : {}),
+    ...(workspaceId ? { workspace_id: workspaceId } : {}),
+  });
+  return { note, outcome: "created" };
+}
 
 export interface NoteLinkRef {
   kind: "note" | "task" | "project";

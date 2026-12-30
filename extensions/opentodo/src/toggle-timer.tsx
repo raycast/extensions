@@ -14,7 +14,7 @@ export default async function ToggleTimerCommand() {
   try {
     const { entry } = await client.getRunningTimeEntry();
     if (entry) {
-      const stopped = await client.stopTimer();
+      const stopped = await client.stopTimer(entry);
       const mins =
         stopped.minutes ??
         Math.max(

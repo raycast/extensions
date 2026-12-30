@@ -1,7 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
 import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
-import { safeText } from "../lib/e2ee";
+import { requireWritableText, safeText } from "../lib/e2ee";
 import { getLocalTimeZone } from "../lib/dates";
 
 type Input = {
@@ -22,7 +22,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => ({
 });
 
 export default async function logHabitTool(input: Input) {
-  const res = await getOpenTodoClient().logHabit(input.habitId, {
+  const client = getOpenTodoClient();
+  if (input.note) requireWritableText(await client.getMe());
+  const res = await client.logHabit(input.habitId, {
     ...(input.amount !== undefined
       ? { amount: input.amount }
       : { state: input.state ?? "done" }),

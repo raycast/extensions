@@ -15,6 +15,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
+import { requireBodyVersion } from "./api/compatibility";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type {
   FlowMode,
@@ -28,7 +29,7 @@ import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
-import { safeText } from "./lib/e2ee";
+import { isEncryptedValue, requireWritableText, safeText } from "./lib/e2ee";
 import { projectListTasks } from "./lib/task-lists";
 import { commandShortcut, shortcutLabels, getProjectIcon } from "./lib/ui";
 import { getProjectWebUrl } from "./lib/urls";
@@ -270,14 +271,24 @@ function EditProjectNoteForm({
   onSaved: () => Promise<void>;
 }) {
   const { pop } = useNavigation();
-  const [description, setDescription] = useState(safeText(project.description));
+  const locked = isEncryptedValue(project.description);
+  const [description, setDescription] = useState(
+    locked ? "" : (project.description ?? ""),
+  );
+  if (locked) {
+    return (
+      <Detail markdown="This project note is encrypted. Edit it in OpenTodo." />
+    );
+  }
 
   async function handleSubmit() {
     try {
-      await getOpenTodoClient().updateProject(
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe(), project.description);
+      await client.updateProject(
         project.id,
         { description },
-        { ifMatch: project.body_version ?? undefined },
+        { ifMatch: requireBodyVersion(project.body_version) },
       );
       await showToast({
         style: Toast.Style.Success,
@@ -339,6 +350,7 @@ function QuickAddReusableForm({
     }
     try {
       const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
       let reopened = 0;
       let created = 0;
       for (const line of lines) {

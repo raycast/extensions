@@ -68,15 +68,26 @@ export function resolveDefaultWorkspace(
   return workspaces.find((w) => w.default) ?? workspaces[0];
 }
 
+function workspaceMatches(workspaces: Workspace[], query?: string) {
+  const key = query?.trim();
+  if (!key) return [];
+  const exact = workspaces.find((w) => w.id === key);
+  if (exact) return [exact];
+  const name = key.toLowerCase();
+  return workspaces.filter((w) => w.name.trim().toLowerCase() === name);
+}
+
 export function findWorkspaceByNameOrId(
   workspaces: Workspace[],
   query: string | undefined,
 ): Workspace | undefined {
-  if (!query?.trim()) return undefined;
-  const normalized = query.trim().toLowerCase();
-  return workspaces.find(
-    (w) => w.id === query.trim() || w.name.toLowerCase() === normalized,
-  );
+  const matches = workspaceMatches(workspaces, query);
+  if (matches.length > 1) {
+    throw new Error(
+      `Workspace "${safeText(query)}" is ambiguous. Use its workspace ID.`,
+    );
+  }
+  return matches[0];
 }
 
 export interface WorkspaceSelection {
@@ -91,7 +102,20 @@ export function resolveCommandWorkspace(
   selection: WorkspaceSelection,
   requested?: string,
 ): Workspace {
-  const query = requested?.trim();
+  if (
+    !requested?.trim() &&
+    selection.id &&
+    selection.id !== ALL_WORKSPACES_ID
+  ) {
+    // A stored ID must never become a name match after access is revoked.
+    const stored = workspaces.find((w) => w.id === selection.id);
+    if (!stored)
+      throw new Error(
+        "Selected workspace unavailable. Switch workspaces and try again.",
+      );
+    return stored;
+  }
+  const query = requested?.trim() || selection.preferred?.trim();
   if (query) {
     const matched = findWorkspaceByNameOrId(workspaces, query);
     if (matched) return matched;
@@ -100,10 +124,7 @@ export function resolveCommandWorkspace(
       `Workspace "${safeText(query)}" not found.${available ? ` Available workspaces: ${available}.` : ""}`,
     );
   }
-  const { activeWorkspace } = resolveWorkspaceSelection(workspaces, {
-    id: selection.id === ALL_WORKSPACES_ID ? undefined : selection.id,
-    preferred: selection.preferred,
-  });
+  const activeWorkspace = resolveDefaultWorkspace(workspaces);
   if (!activeWorkspace) throw new Error("No workspace available.");
   return activeWorkspace;
 }
@@ -116,14 +137,15 @@ export function resolveWorkspaceSelection(
 ) {
   const defaultWorkspace = resolveDefaultWorkspace(workspaces);
   const isAllWorkspaces = selection.id === ALL_WORKSPACES_ID;
+  const preferred = workspaceMatches(workspaces, selection.preferred);
+  const stored = workspaces.find((ws) => ws.id === selection.id);
   const activeWorkspace = isAllWorkspaces
     ? defaultWorkspace
-    : (workspaces.find((ws) => ws.id === selection.id) ??
-      findWorkspaceByNameOrId(workspaces, selection.preferred) ??
-      defaultWorkspace);
+    : (stored ?? (preferred.length === 1 ? preferred[0] : defaultWorkspace));
   return {
     activeWorkspace,
     defaultWorkspace,
+    ambiguousPreference: !isAllWorkspaces && !stored && preferred.length > 1,
     isAllWorkspaces,
     selectedId: isAllWorkspaces
       ? ALL_WORKSPACES_ID

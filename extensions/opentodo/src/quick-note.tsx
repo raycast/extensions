@@ -3,16 +3,12 @@ import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
-import { cacheCreatedNote, readCachedMetadata } from "./lib/cache";
+import { cacheCreatedNote } from "./lib/cache";
 import { getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
+import { captureNote } from "./lib/notes";
 import { getNoteWebUrl } from "./lib/urls";
-import {
-  ALL_WORKSPACES_ID,
-  WorkspacePartitioner,
-  getWriteWorkspaceId,
-  resolveCommandWorkspace,
-} from "./lib/workspaces";
+import { ALL_WORKSPACES_ID, resolveCommandWorkspace } from "./lib/workspaces";
 
 export default async function QuickNoteCommand(
   props: LaunchProps<{ arguments: Arguments.QuickNote }>,
@@ -35,11 +31,8 @@ export default async function QuickNoteCommand(
 
   try {
     const client = getOpenTodoClient();
-    const cachedMeta = readCachedMetadata();
     const [meta, storedWsId] = await Promise.all([
-      cachedMeta && cachedMeta.workspaces.length > 0
-        ? Promise.resolve(cachedMeta)
-        : fetchWorkspaceMetadata(),
+      fetchWorkspaceMetadata(client.scope),
       getStoredWorkspaceId(),
     ]);
 
@@ -52,67 +45,23 @@ export default async function QuickNoteCommand(
       selection,
       props.arguments.workspace,
     );
-    const writeWsId = getWriteWorkspaceId(targetWs, {
-      isScopedToken: client.isWorkspaceScopedToken,
-    });
-
-    if (titleArg.toLowerCase() === "daily") {
-      const today = getLocalToday();
-      const notes = await client.listNotes();
-      const partitioner = new WorkspacePartitioner(
-        meta.workspaces,
-        meta.projects,
-        [],
-      );
-      const existingDaily = partitioner
-        .filterNotes(notes, targetWs.id)
-        .find((n) => !n.deleted_at && n.day === today);
-
-      let noteId: string;
-      if (existingDaily) {
-        if (bodyArg) {
-          await client.appendNote(existingDaily.id, bodyArg);
-        }
-        noteId = existingDaily.id;
-        toast.title = bodyArg
-          ? `Appended to Daily Note (${today})`
-          : `Daily Note (${today}) exists`;
-      } else {
-        const created = await client.createNote({
-          title: `Daily Note · ${today}`,
-          day: today,
-          ...(bodyArg ? { description: bodyArg } : {}),
-          ...(writeWsId ? { workspace_id: writeWsId } : {}),
-        });
-        cacheCreatedNote(created, client.scope, selection);
-        noteId = created.id;
-        toast.title = `Created Daily Note (${today})`;
-      }
-
-      const url = getNoteWebUrl(extPrefs.serverUrl, noteId);
-      toast.style = Toast.Style.Success;
-      toast.message = safeText(targetWs.name);
-      toast.primaryAction = {
-        title: "Open in OpenTodo",
-        onAction: () => open(url),
-      };
-      toast.secondaryAction = {
-        title: "Copy Note URL",
-        onAction: () => Clipboard.copy(url),
-      };
-      return;
-    }
-
-    const created = await client.createNote({
+    const day =
+      titleArg.toLowerCase() === "daily" ? getLocalToday() : undefined;
+    const { note, outcome } = await captureNote(client, meta, targetWs, {
       title: titleArg,
-      ...(bodyArg ? { description: bodyArg } : {}),
-      ...(writeWsId ? { workspace_id: writeWsId } : {}),
+      body: bodyArg,
+      day,
     });
-    cacheCreatedNote(created, client.scope, selection);
-
-    const url = getNoteWebUrl(extPrefs.serverUrl, created.id);
+    if (outcome === "created") cacheCreatedNote(note, client.scope, selection);
+    const url = getNoteWebUrl(extPrefs.serverUrl, note.id);
     toast.style = Toast.Style.Success;
-    toast.title = `Saved note: ${safeText(created.title)}`;
+    toast.title = !day
+      ? `Saved note: ${safeText(note.title)}`
+      : outcome === "appended"
+        ? `Appended to Daily Note (${day})`
+        : outcome === "exists"
+          ? `Daily Note (${day}) exists`
+          : `Created Daily Note (${day})`;
     toast.message = safeText(targetWs.name);
     toast.primaryAction = {
       title: "Open in OpenTodo",

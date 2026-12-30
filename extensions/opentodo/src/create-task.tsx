@@ -67,6 +67,7 @@ export default function CreateTaskCommand() {
       initialTitle={initialTitle}
       me={me}
       workspaces={workspaces}
+      requireWorkspaceChoice={wsState.ambiguousPreference}
       activeWorkspaceId={
         wsState.activeWorkspace?.id ?? partitioner.defaultWorkspaceId
       }

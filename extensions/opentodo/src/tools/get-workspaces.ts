@@ -2,7 +2,11 @@ import { getExtensionPreferences, getOpenTodoClient } from "../api/instance";
 import type { Workspace } from "../api/types";
 import { getStoredWorkspaceId } from "../hooks/useWorkspace";
 import { safeText } from "../lib/e2ee";
-import { ALL_WORKSPACES_ID, resolveCommandWorkspace } from "../lib/workspaces";
+import {
+  ALL_WORKSPACES_ID,
+  resolveCommandWorkspace,
+  resolveWorkspaceSelection,
+} from "../lib/workspaces";
 
 export async function resolveToolWorkspace(
   workspaces: Workspace[],
@@ -24,12 +28,10 @@ export default async function getWorkspacesTool() {
     client.listWorkspaces(),
     getStoredWorkspaceId(),
   ]);
-  const active = workspaces.length
-    ? resolveCommandWorkspace(workspaces, {
-        id: storedId,
-        preferred: getExtensionPreferences().defaultWorkspace,
-      })
-    : undefined;
+  const { activeWorkspace: active } = resolveWorkspaceSelection(workspaces, {
+    id: storedId === ALL_WORKSPACES_ID ? undefined : storedId,
+    preferred: getExtensionPreferences().defaultWorkspace,
+  });
   return {
     activeWorkspaceId: active?.id ?? null,
     activeWorkspaceName: active ? safeText(active.name) : null,

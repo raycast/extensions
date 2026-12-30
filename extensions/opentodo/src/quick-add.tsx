@@ -13,8 +13,7 @@ import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
-import { readCachedMetadata } from "./lib/cache";
-import { safeText } from "./lib/e2ee";
+import { requireWritableText, safeText } from "./lib/e2ee";
 import { executeQuickAdd } from "./lib/quick-add";
 import { getTaskWebUrl } from "./lib/urls";
 import { commandShortcut } from "./lib/ui";
@@ -22,8 +21,6 @@ import {
   WorkspacePartitioner,
   resolveCommandWorkspace,
 } from "./lib/workspaces";
-
-const METADATA_STALE_MS = 5 * 60_000;
 
 export default async function QuickAddCommand(
   props: LaunchProps<{ arguments: Arguments.QuickAdd }>,
@@ -52,14 +49,11 @@ export default async function QuickAddCommand(
 
   try {
     const client = getOpenTodoClient();
-    // Use synchronous cached metadata when warm — zero wasted round-trips!
-    const cachedMeta = readCachedMetadata();
     const [meta, storedWsId] = await Promise.all([
-      cachedMeta && cachedMeta.workspaces.length > 0
-        ? Promise.resolve(cachedMeta)
-        : fetchWorkspaceMetadata(),
+      fetchWorkspaceMetadata(client.scope),
       getStoredWorkspaceId(),
     ]);
+    requireWritableText(meta.me);
 
     const targetWorkspace = resolveCommandWorkspace(
       meta.workspaces,
@@ -89,11 +83,6 @@ export default async function QuickAddCommand(
       dayPartsEnabled: Boolean(meta.me?.day_parts),
       defaultReminder: true,
     });
-
-    // Refresh metadata cache silently in background if stale
-    if (cachedMeta && Date.now() - cachedMeta.updatedAt > METADATA_STALE_MS) {
-      void fetchWorkspaceMetadata().catch(() => {});
-    }
 
     const details = [safeText(targetWorkspace.name)];
     if (result.task.reused === "reopened")

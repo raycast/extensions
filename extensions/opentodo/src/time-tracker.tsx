@@ -15,14 +15,15 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
+import { ServerUpdateRequiredError } from "./api/errors";
 import { scopePrefix } from "./lib/cache";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task, TimeEntry } from "./api/types";
 import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
-import { useOpenTodoData } from "./hooks/useOpenTodoData";
-import { useActiveWorkspace } from "./hooks/useWorkspace";
+import { clearRunningEntry, useOpenTodoData } from "./hooks/useOpenTodoData";
+import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import {
   addDaysYmd,
   formatDurationMinutes,
@@ -30,7 +31,7 @@ import {
   getLocalTimeZone,
   getLocalToday,
 } from "./lib/dates";
-import { safeText } from "./lib/e2ee";
+import { requireWritableText, safeText } from "./lib/e2ee";
 import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
 import { shortcutLabels } from "./lib/ui";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
@@ -63,7 +64,9 @@ function LogManualTimeForm({
     try {
       const endedAt = Date.now();
       const startedAt = endedAt - Math.round(mins) * 60_000;
-      await getOpenTodoClient().logTimeEntry({
+      const client = getOpenTodoClient();
+      if (note.trim()) requireWritableText(await client.getMe());
+      await client.logTimeEntry({
         taskId,
         startedAt,
         endedAt,
@@ -182,6 +185,8 @@ export default function TimeTrackerCommand() {
   const tz = getLocalTimeZone();
   const today = getLocalToday();
   const [rangeDays, setRangeDays] = useState<string>("7");
+  const workspace = useWorkspaceSelection();
+  const scope = scopePrefix();
 
   const {
     data: coreData,
@@ -190,7 +195,7 @@ export default function TimeTrackerCommand() {
     revalidate: revalidateCore,
     optimisticMutate,
     partitioner,
-  } = useOpenTodoData();
+  } = useOpenTodoData({ workspace: workspace.selection });
   const {
     data: entriesData,
     isLoading: entriesLoading,
@@ -198,45 +203,45 @@ export default function TimeTrackerCommand() {
     revalidate: revalidateEntries,
     mutate: mutateEntries,
   } = useCachedPromise(
-    async (days: number, zone: string, scope: string) =>
-      getOpenTodoClient(scope).listTimeEntries({
-        from: addDaysYmd(getLocalToday(), -days),
-        to: getLocalToday(),
+    async (days: number, to: string, zone: string, connection: string) => {
+      const { entries } = await getOpenTodoClient(connection).listTimeEntries({
+        from: addDaysYmd(to, 1 - days),
+        to,
         tz: zone,
         limit: 200,
-      }),
-    [Number(rangeDays), tz, scopePrefix()],
+      });
+      return { entries, scope: connection };
+    },
+    [Number(rangeDays), today, tz, scope],
   );
 
   const workspaces = coreData?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, { allowAll: false });
+  const wsState = workspace.resolve(workspaces);
   const activeWs = wsState.activeWorkspace;
-  const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
+  const activeWsId = wsState.isLoaded ? activeWs?.id : undefined;
   const timeEnabled = isWorkspaceFeatureEnabled(activeWs, "time-tracking");
 
-  const wsOpenTasks = useMemo(() => {
-    if (!coreData || !partitioner) return [];
-    return partitioner
-      .filterTasks(coreData.tasks, activeWsId)
-      .filter((t) => !t.deleted_at && !t.completed_at && !t.habit)
-      .slice(0, 100);
+  const wsTasks = useMemo(() => {
+    if (!activeWsId || !coreData || !partitioner) return [];
+    return partitioner.filterTasks(coreData.tasks, activeWsId);
   }, [coreData, partitioner, activeWsId]);
-
-  const wsTaskIdSet = useMemo(() => {
-    if (!coreData || !partitioner) return null;
-    return new Set(
-      partitioner.filterTasks(coreData.tasks, activeWsId).map((t) => t.id),
-    );
-  }, [coreData, partitioner, activeWsId]);
-
-  const running = coreData?.runningEntry ?? null;
+  const wsOpenTasks = useMemo(
+    () =>
+      wsTasks
+        .filter((t) => !t.deleted_at && !t.completed_at && !t.habit)
+        .slice(0, 100),
+    [wsTasks],
+  );
+  const wsTaskIds = useMemo(() => new Set(wsTasks.map((t) => t.id)), [wsTasks]);
+  const accountTimer = coreData?.runningEntry;
+  const running =
+    accountTimer && wsTaskIds.has(accountTimer.taskId) ? accountTimer : null;
 
   const groupedEntries = useMemo(() => {
-    const entries = (entriesData?.entries ?? []).filter((e) => {
-      if (e.endedAt === null) return false;
-      if (wsTaskIdSet && !wsTaskIdSet.has(e.taskId)) return false;
-      return true;
-    });
+    if (entriesData?.scope !== scope || !wsTaskIds.size) return [];
+    const entries = entriesData.entries.filter(
+      (e) => e.endedAt !== null && wsTaskIds.has(e.taskId),
+    );
     const byDay = new Map<string, TimeEntry[]>();
     for (const e of entries) {
       const day = format(new Date(e.startedAt), "yyyy-MM-dd");
@@ -265,17 +270,18 @@ export default function TimeTrackerCommand() {
           entries: list,
         };
       });
-  }, [entriesData?.entries, wsTaskIdSet, today]);
+  }, [entriesData, scope, wsTaskIds, today]);
 
   const refreshAll = async () => {
     await Promise.all([revalidateCore(), revalidateEntries()]);
   };
 
   async function handleStopTimer() {
+    if (!running) return;
     try {
       const stopped = await optimisticMutate(
-        getOpenTodoClient().stopTimer(),
-        (prev) => ({ ...prev, runningEntry: null }),
+        getOpenTodoClient(scope).stopTimer(running),
+        clearRunningEntry(running),
         { revalidateAfter: false },
       );
       const mins =
@@ -293,13 +299,16 @@ export default function TimeTrackerCommand() {
       });
       void revalidateEntries();
     } catch (err) {
+      void revalidateCore();
       await showFailureToast(err, { title: "Failed to stop timer" });
     }
   }
 
   return (
     <List
-      isLoading={(coreLoading || entriesLoading) && !entriesData && !coreData}
+      isLoading={
+        !wsState.isLoaded || coreLoading || (entriesLoading && !entriesData)
+      }
       searchBarPlaceholder={`Search time entries or start a timer… (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
@@ -307,19 +316,25 @@ export default function TimeTrackerCommand() {
           value={rangeDays}
           onChange={setRangeDays}
         >
-          <List.Dropdown.Item title="Today" value="0" />
+          <List.Dropdown.Item title="Today" value="1" />
           <List.Dropdown.Item title="Last 7 Days" value="7" />
           <List.Dropdown.Item title="Last 30 Days" value="30" />
         </List.Dropdown>
       }
     >
-      {(coreError && !coreData) || (error && !entriesData) ? (
+      {(coreError && !coreData) ||
+      (error && !entriesData) ||
+      error instanceof ServerUpdateRequiredError ? (
         <OpenTodoErrorView
-          error={coreError ?? error}
+          error={
+            error instanceof ServerUpdateRequiredError
+              ? error
+              : (coreError ?? error)
+          }
           title="Could not load time entries"
           onRetry={refreshAll}
         />
-      ) : activeWs && !timeEnabled ? (
+      ) : !wsState.isLoaded || !coreData ? null : activeWs && !timeEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}
@@ -399,13 +414,25 @@ export default function TimeTrackerCommand() {
               />
             ) : (
               <List.Item
-                title="No timer currently running"
-                subtitle={`Press Enter to start tracking a task or ${shortcutLabels.create} to log manual time`}
+                title={
+                  accountTimer
+                    ? "A timer is running outside this workspace"
+                    : "No timer currently running"
+                }
+                subtitle={
+                  accountTimer
+                    ? "Starting a new timer will stop it"
+                    : `Press Enter to start tracking a task or ${shortcutLabels.create} to log manual time`
+                }
                 icon={{ source: Icon.Play, tintColor: Color.Blue }}
                 actions={
                   <ActionPanel>
                     <Action.Push
-                      title="Start Timer on a Task"
+                      title={
+                        accountTimer
+                          ? "Switch Timer to a Task Here"
+                          : "Start Timer on a Task"
+                      }
                       icon={Icon.Play}
                       target={
                         <StartTimerPicker
