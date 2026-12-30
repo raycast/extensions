@@ -1,6 +1,6 @@
 # Codex Changelog
 
-## [Custom Usage Metrics and Activity Chart] - {PR_MERGE_DATE}
+## [Custom Usage Metrics and Activity Chart] - 2026-12-30
 
 - Choose four widget readings, change their order, and set what opens on Enter.
 - Track daily token usage with the 14-day Activity Chart widget.
