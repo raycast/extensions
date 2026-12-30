@@ -1,6 +1,6 @@
 # Gopeed Changelog
 
-## [Lighter Widget Updates and Link Validation] - {PR_MERGE_DATE}
+## [Lighter Widget Updates and Link Validation] - 2026-12-30
 
 - Request only unfinished tasks for the widget and keep running downloads first.
 - Reject incomplete magnet links and malformed web addresses before sending them to Gopeed.
