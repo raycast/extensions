@@ -2,7 +2,7 @@
  * Read-only Jamf Pro queries built on jamfGet. Every request here is a GET.
  */
 
-import { jamfGet, scrubSecrets, getBaseUrl, JamfError } from "./jamf";
+import { jamfGet, jamfGetAll, scrubSecrets, getBaseUrl, JamfError } from "./jamf";
 import type {
   ComputerInventory,
   ComputerInventoryPage,
@@ -40,10 +40,13 @@ function projectComputerRow(c: ComputerInventory): ComputerInventory {
       name: g.name,
       lastContactTime: g.lastContactTime,
       remoteManagement: { managed: g.remoteManagement?.managed },
-      site: g.site && { name: g.site.name },
     },
     hardware: h && { model: h.model, serialNumber: h.serialNumber },
-    userAndLocation: loc && { username: loc.username, realname: loc.realname ?? loc.realName },
+    userAndLocation: loc && {
+      username: loc.username,
+      realname: loc.realname ?? loc.realName,
+      buildingId: loc.buildingId,
+    },
   };
 }
 
@@ -141,7 +144,7 @@ function rsqlSafe(q: string): string {
 }
 
 /** Most buildings or departments a search adds to its filter, per type. */
-const MAX_LOCATION_IDS = 25;
+export const MAX_LOCATION_IDS = 25;
 
 export interface LocationMatch {
   /** Building ids whose name matched the query (resolved via /api/v1/buildings). */
@@ -241,10 +244,11 @@ export async function searchComputers(
   let total = Infinity;
   for (let page = 0; scanned < Math.min(total, SITE_SCAN_LIMIT); page++) {
     const res = await fetchPage(page, SITE_SCAN_PAGE);
-    const rows = scrubSecrets(res.results ?? []).map(projectComputerRow);
+    const rows = scrubSecrets(res.results ?? []);
     total = res.totalCount ?? scanned + rows.length;
     scanned += rows.length;
-    matches.push(...rows.filter((c) => c.general?.site?.name === opts.siteName));
+    // Filter on the full rows; the projected rows that get cached carry no site.
+    matches.push(...rows.filter((c) => c.general?.site?.name === opts.siteName).map(projectComputerRow));
     if (rows.length < SITE_SCAN_PAGE || matches.length > RESULT_LIMIT) break;
   }
   return {
@@ -335,19 +339,7 @@ export interface GroupCounts {
  * following pagination so large tenants aren't cut off at one page.
  */
 async function getAllGroups(): Promise<GroupsPage["results"]> {
-  const PAGE_SIZE = 2000;
-  const all: GroupsPage["results"] = [];
-  for (let page = 0; ; page++) {
-    const res = await jamfGet<GroupsPage>("/api/v1/groups", {
-      "page-size": PAGE_SIZE,
-      page,
-      sort: "groupName:asc",
-    });
-    const results = res.results ?? [];
-    all.push(...results);
-    const total = res.totalCount ?? all.length;
-    if (results.length < PAGE_SIZE || all.length >= total) return all;
-  }
+  return jamfGetAll<GroupsPage["results"][number]>("/api/v1/groups", { sort: "groupName:asc" });
 }
 
 /** Count all groups with one paged walk, split by type and smart/static. */
@@ -724,15 +716,18 @@ export async function getUsers(): Promise<UserSummary[]> {
 export async function getComputersForUser(username: string): Promise<ComputerInventory[]> {
   const u = rsqlSafe(username);
   if (!u) return [];
-  const page = await jamfGet<ComputerInventoryPage>("/api/v1/computers-inventory", {
-    section: LIST_SECTIONS,
-    "page-size": 200,
-    page: 0,
-    sort: "general.name:asc",
-    filter: `userAndLocation.username=="${u}"`,
-  });
+  const results = await jamfGetAll<ComputerInventory>(
+    "/api/v1/computers-inventory",
+    {
+      section: LIST_SECTIONS,
+      // id breaks ties so paging never repeats or skips same-named computers.
+      sort: "general.name:asc,id:asc",
+      filter: `userAndLocation.username=="${u}"`,
+    },
+    200,
+  );
   // `*` is a wildcard in RSQL even inside quotes, so keep exact matches only.
-  return scrubSecrets(page.results ?? [])
+  return scrubSecrets(results)
     .map(projectComputerRow)
     .filter((c) => sameUser(c.userAndLocation?.username, username));
 }
@@ -741,14 +736,16 @@ export async function getComputersForUser(username: string): Promise<ComputerInv
 export async function getMobileDevicesForUser(username: string): Promise<MobileDeviceInventory[]> {
   const u = rsqlSafe(username);
   if (!u) return [];
-  const page = await jamfGet<MobileDeviceInventoryPage>("/api/v2/mobile-devices/detail", {
-    section: MOBILE_LIST_SECTIONS,
-    "page-size": 200,
-    page: 0,
-    sort: "displayName:asc",
-    filter: `username=="${u}"`,
-  });
-  return scrubSecrets(page.results ?? [])
+  const results = await jamfGetAll<MobileDeviceInventory>(
+    "/api/v2/mobile-devices/detail",
+    {
+      section: MOBILE_LIST_SECTIONS,
+      sort: "displayName:asc",
+      filter: `username=="${u}"`,
+    },
+    200,
+  );
+  return scrubSecrets(results)
     .map(projectMobileRow)
     .filter((d) => sameUser(d.userAndLocation?.username, username));
 }

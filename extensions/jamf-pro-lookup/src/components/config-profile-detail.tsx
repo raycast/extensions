@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ErrorActions } from "./error-view";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getConfigurationProfileDetail, configurationProfileConsoleUrl } from "../lib/api";
 import { ScopeGroupActions } from "./group-members";
 import { scopeSummary, scopeMarkdown } from "../lib/scope";
@@ -16,7 +16,10 @@ export function ConfigProfileDetail({ id, name }: { id: string; name: string }) 
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise((_tenant: string, arg: string) => getConfigurationProfileDetail(arg), [getBaseUrl(), id]);
+  } = useCachedPromise(
+    (_key: string, arg: string) => getConfigurationProfileDetail(arg),
+    [cacheKey("getConfigurationProfileDetail"), id],
+  );
 
   const g = profile?.general;
   const selfService = g?.distribution_method === "Make Available in Self Service";

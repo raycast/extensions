@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { getUsers, userConsoleUrl } from "./lib/api";
 import { UserDevices } from "./components/user-devices";
 
 export default function SearchUsers() {
-  const { data, isLoading, error, revalidate } = useCachedPromise((_tenant: string) => getUsers(), [getBaseUrl()]);
+  const { data, isLoading, error, revalidate } = useCachedPromise((_key: string) => getUsers(), [cacheKey("getUsers")]);
   const users = data ?? [];
 
   return (

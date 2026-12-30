@@ -1,15 +1,15 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { getMobileDeviceGroups, mobileDeviceGroupConsoleUrl } from "./lib/api";
 import { MobileGroupMembersList } from "./components/mobile-group-members";
 import type { ComputerGroupSummary } from "./lib/types";
 
 export default function BrowseMobileDeviceGroups() {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    (_tenant: string) => getMobileDeviceGroups(),
-    [getBaseUrl()],
+    (_key: string) => getMobileDeviceGroups(),
+    [cacheKey("getMobileDeviceGroups")],
   );
   const groups = data ?? [];
   const smart = groups.filter((g) => g.smart);

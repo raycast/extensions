@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { searchMobileDevices, getRecentMobileDevices, mobileDeviceId } from "./lib/api";
 import { useRecents, type RecentDevice } from "./lib/recents";
 import { MobileCommonActions, type MobileRef } from "./components/actions";
@@ -64,9 +64,10 @@ export default function SearchMobileDevices() {
   const remember = useCallback((d: MobileDeviceInventory) => rememberRecent(toRecent(d)), [rememberRecent]);
 
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    async (_tenant: string, q: string) =>
-      q.length >= MIN_QUERY ? searchMobileDevices(q) : { items: [], capped: false },
-    [getBaseUrl(), trimmed],
+    async (_key: string, q: string) =>
+      // Tagged with the query, so "no devices found" is never shown for an older one.
+      ({ q, ...(q.length >= MIN_QUERY ? await searchMobileDevices(q) : { items: [], capped: false }) }),
+    [cacheKey("searchMobileDevices"), trimmed],
     { keepPreviousData: true },
   );
 
@@ -77,7 +78,7 @@ export default function SearchMobileDevices() {
     isLoading: ciLoading,
     error: ciError,
     revalidate: retryCheckedIn,
-  } = useCachedPromise((_tenant: string) => getRecentMobileDevices(), [getBaseUrl()], {
+  } = useCachedPromise((_key: string) => getRecentMobileDevices(), [cacheKey("getRecentMobileDevices")], {
     execute: wantCheckedIn,
     initialData: [] as MobileDeviceInventory[],
     onError: () => undefined,
@@ -85,7 +86,8 @@ export default function SearchMobileDevices() {
 
   const results = data?.items ?? [];
   const capped = data?.capped ?? false;
-  const busy = idle ? recents === null || (wantCheckedIn && ciLoading) : isLoading;
+  const searching = isLoading || data?.q !== trimmed;
+  const busy = idle ? recents === null || (wantCheckedIn && ciLoading) : searching;
 
   const row = (d: MobileDeviceInventory) => <MobileRow key={mobileDeviceId(d)} device={d} onOpen={remember} />;
 
@@ -100,7 +102,10 @@ export default function SearchMobileDevices() {
       {error ? (
         <ListErrorView title="Search failed" error={error} onRetry={revalidate} />
       ) : !idle ? (
-        results.length === 0 && !isLoading ? (
+        results.length === 0 && searching ? (
+          // With text in the search bar Raycast would show "No Results" while loading.
+          <List.EmptyView icon={Icon.Mobile} title="Searching…" />
+        ) : results.length === 0 ? (
           <List.EmptyView
             icon={Icon.Mobile}
             title="No mobile devices found"
@@ -172,7 +177,7 @@ export function MobileRow({
             : { value: "Unassigned", color: Color.SecondaryText },
           tooltip: loc?.username ? `Assigned user: ${loc.username}` : "No assigned user",
         },
-        g?.osVersion ? { text: g.osVersion, tooltip: "OS version" } : {},
+        ...(g?.osVersion ? [{ text: g.osVersion, tooltip: "OS version" }] : []),
         {
           text: relativeFromNow(g?.lastInventoryUpdateDate),
           icon: Icon.Clock,

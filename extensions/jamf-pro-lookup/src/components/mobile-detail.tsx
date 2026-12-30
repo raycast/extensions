@@ -1,7 +1,7 @@
 import { ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ErrorActions } from "./error-view";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getMobileDeviceDetail } from "../lib/api";
 import { getSites, idNameMap } from "../lib/locations";
 import { MobileCommonActions, type MobileRef } from "./actions";
@@ -45,16 +45,26 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise((_tenant: string, arg: string) => getMobileDeviceDetail(arg), [getBaseUrl(), initial.id]);
+  } = useCachedPromise(
+    (_key: string, arg: string) => getMobileDeviceDetail(arg),
+    [cacheKey("getMobileDeviceDetail"), initial.id],
+  );
 
-  const { data: sites } = useCachedPromise((_tenant: string) => getSites(), [getBaseUrl()], {
+  const { data: sites } = useCachedPromise((_key: string) => getSites(), [cacheKey("getSites")], {
     initialData: [] as never[],
     onError: () => undefined,
   });
 
   const g = device?.general;
   // Some devices (e.g. Apple TV) report a security section with no values.
-  const hasSecurityData = Object.values(device?.security ?? {}).some((v) => v !== undefined && v !== null);
+  // Only fields that render a tag count, so the Security row is never empty.
+  const reported = device?.security;
+  const hasSecurityData =
+    reported?.activationLockEnabled != null ||
+    reported?.passcodePresent != null ||
+    reported?.dataProtected != null ||
+    !!reported?.jailBreakDetected ||
+    !!reported?.lostModeEnabled;
   const h = device?.hardware;
   const sec = device?.security;
   const net = device?.network;
@@ -107,16 +117,25 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
               icon={Icon.Clock}
               text={`${formatDate(g?.lastInventoryUpdateDate)} (${relativeFromNow(g?.lastInventoryUpdateDate)})`}
             />
-            <Detail.Metadata.TagList title="Management">
-              <Detail.Metadata.TagList.Item
-                text={g?.managed ? "Managed" : "Unmanaged"}
-                color={g?.managed ? Color.Green : Color.Red}
-              />
-              <Detail.Metadata.TagList.Item
-                text={g?.supervised ? "Supervised" : "Unsupervised"}
-                color={g?.supervised ? Color.Green : Color.Yellow}
-              />
-            </Detail.Metadata.TagList>
+            {/* A field missing from the response is unknown, not "off", so its tag is left out. */}
+            {g?.managed != null || g?.supervised != null ? (
+              <Detail.Metadata.TagList title="Management">
+                {g?.managed != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={g.managed ? "Managed" : "Unmanaged"}
+                    color={g.managed ? Color.Green : Color.Red}
+                  />
+                ) : null}
+                {g?.supervised != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={g.supervised ? "Supervised" : "Unsupervised"}
+                    color={g.supervised ? Color.Green : Color.Yellow}
+                  />
+                ) : null}
+              </Detail.Metadata.TagList>
+            ) : (
+              <Detail.Metadata.Label title="Management" text="—" />
+            )}
             <Detail.Metadata.Separator />
 
             <Detail.Metadata.Label title="Model" icon={Icon.Mobile} text={orDash(h?.model)} />
@@ -144,15 +163,22 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
               <Detail.Metadata.Label title="Security" text="—" />
             ) : (
               <Detail.Metadata.TagList title="Security">
-                <Detail.Metadata.TagList.Item
-                  text={sec?.activationLockEnabled ? "Activation Lock On" : "Activation Lock Off"}
-                  color={sec?.activationLockEnabled ? Color.Orange : Color.SecondaryText}
-                />
-                <Detail.Metadata.TagList.Item text={passcodeText(sec)} color={passcodeColor(sec)} />
-                <Detail.Metadata.TagList.Item
-                  text={sec?.dataProtected ? "Data Protection" : "No Data Protection"}
-                  color={sec?.dataProtected ? Color.Green : Color.Red}
-                />
+                {/* A field missing from a partial response is unknown, not "off", so its tag is left out. */}
+                {sec?.activationLockEnabled != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={sec.activationLockEnabled ? "Activation Lock On" : "Activation Lock Off"}
+                    color={sec.activationLockEnabled ? Color.Orange : Color.SecondaryText}
+                  />
+                ) : null}
+                {sec?.passcodePresent != null ? (
+                  <Detail.Metadata.TagList.Item text={passcodeText(sec)} color={passcodeColor(sec)} />
+                ) : null}
+                {sec?.dataProtected != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={sec.dataProtected ? "Data Protection" : "No Data Protection"}
+                    color={sec.dataProtected ? Color.Green : Color.Red}
+                  />
+                ) : null}
                 {sec?.jailBreakDetected ? (
                   <Detail.Metadata.TagList.Item text="Jailbreak Detected" color={Color.Red} />
                 ) : null}
@@ -181,10 +207,12 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
 
 function passcodeText(sec?: MobileDeviceInventory["security"]): string {
   if (!sec?.passcodePresent) return "No Passcode";
+  if (sec.passcodeCompliant == null) return "Passcode Set";
   return sec.passcodeCompliant ? "Passcode Compliant" : "Passcode Non-Compliant";
 }
 function passcodeColor(sec?: MobileDeviceInventory["security"]): Color {
   if (!sec?.passcodePresent) return Color.Red;
+  if (sec.passcodeCompliant == null) return Color.SecondaryText;
   return sec.passcodeCompliant ? Color.Green : Color.Yellow;
 }
 

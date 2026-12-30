@@ -1,15 +1,15 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { getComputerGroups, computerGroupConsoleUrl } from "./lib/api";
 import { GroupMembersList } from "./components/group-members";
 import type { ComputerGroupSummary } from "./lib/types";
 
 export default function BrowseComputerGroups() {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    (_tenant: string) => getComputerGroups(),
-    [getBaseUrl()],
+    (_key: string) => getComputerGroups(),
+    [cacheKey("getComputerGroups")],
   );
   const groups = data ?? [];
   const smart = groups.filter((g) => g.smart);

@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ErrorActions } from "./error-view";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getComputerDetail, getCommandQueue } from "../lib/api";
 import { getBuildings, getDepartments, idNameMap } from "../lib/locations";
 import { CommonActions, type ComputerRef } from "./actions";
@@ -104,21 +104,29 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
     isLoading: detailLoading,
     error,
     revalidate,
-  } = useCachedPromise((_tenant: string, arg: string) => getComputerDetail(arg), [getBaseUrl(), initial.id]);
-
-  const { data: queue, isLoading: queueLoading } = useCachedPromise(
-    (_tenant: string, arg: string) => getCommandQueue(arg),
-    [getBaseUrl(), initial.id],
-    {
-      // The command queue is a nice-to-have; a failure here must not blank the view.
-      onError: () => undefined,
-    },
+  } = useCachedPromise(
+    (_key: string, arg: string) => getComputerDetail(arg),
+    [cacheKey("getComputerDetail"), initial.id],
   );
+
+  const {
+    data: queue,
+    isLoading: queueLoading,
+    error: queueError,
+    revalidate: retryQueue,
+  } = useCachedPromise((_key: string, arg: string) => getCommandQueue(arg), [cacheKey("getCommandQueue"), initial.id], {
+    // The command queue is a nice-to-have; a failure here must not blank the view.
+    onError: () => undefined,
+  });
 
   // Resolve numeric building/department ids → names. Degrade to ids on failure.
   const swallow = { initialData: [] as never[], onError: () => undefined };
-  const { data: buildings } = useCachedPromise((_tenant: string) => getBuildings(), [getBaseUrl()], swallow);
-  const { data: departments } = useCachedPromise((_tenant: string) => getDepartments(), [getBaseUrl()], swallow);
+  const { data: buildings } = useCachedPromise((_key: string) => getBuildings(), [cacheKey("getBuildings")], swallow);
+  const { data: departments } = useCachedPromise(
+    (_key: string) => getDepartments(),
+    [cacheKey("getDepartments")],
+    swallow,
+  );
   const buildingId = computer?.userAndLocation?.buildingId;
   const departmentId = computer?.userAndLocation?.departmentId;
   const buildingName = buildingId ? (idNameMap(buildings).get(String(buildingId)) ?? `#${buildingId}`) : undefined;
@@ -149,7 +157,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
 
   const markdown = error
     ? `# ${escapeInline(name)}\n\n> **Failed to load inventory.**\n\n\`\`\`\n${fenceSafe(error.message)}\n\`\`\`\n\nThe API Role may be missing a required **Read** privilege.`
-    : buildMarkdown(name, computer, loc, queue);
+    : buildMarkdown(name, computer, loc, queue, queueError);
 
   const fv = computer ? fileVaultStatus(computer) : undefined;
 
@@ -176,20 +184,31 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
               text={`${formatDate(g?.lastContactTime)} (${relativeFromNow(g?.lastContactTime)})`}
             />
             <Detail.Metadata.Label title="Last Inventory" text={formatDate(g?.reportDate)} />
-            <Detail.Metadata.TagList title="Management">
-              <Detail.Metadata.TagList.Item
-                text={g?.remoteManagement?.managed ? "Managed" : "Unmanaged"}
-                color={boolColor(g?.remoteManagement?.managed)}
-              />
-              <Detail.Metadata.TagList.Item
-                text={g?.supervised ? "Supervised" : "Unsupervised"}
-                color={boolColor(g?.supervised, true)}
-              />
-              <Detail.Metadata.TagList.Item
-                text={g?.mdmCapable?.capable ? "MDM Capable" : "Not MDM Capable"}
-                color={boolColor(g?.mdmCapable?.capable)}
-              />
-            </Detail.Metadata.TagList>
+            {/* A field missing from the response is unknown, not "off", so its tag is left out. */}
+            {[g?.remoteManagement?.managed, g?.supervised, g?.mdmCapable?.capable].some((v) => v != null) ? (
+              <Detail.Metadata.TagList title="Management">
+                {g?.remoteManagement?.managed != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={g.remoteManagement.managed ? "Managed" : "Unmanaged"}
+                    color={boolColor(g.remoteManagement.managed)}
+                  />
+                ) : null}
+                {g?.supervised != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={g.supervised ? "Supervised" : "Unsupervised"}
+                    color={boolColor(g.supervised, true)}
+                  />
+                ) : null}
+                {g?.mdmCapable?.capable != null ? (
+                  <Detail.Metadata.TagList.Item
+                    text={g.mdmCapable.capable ? "MDM Capable" : "Not MDM Capable"}
+                    color={boolColor(g.mdmCapable.capable)}
+                  />
+                ) : null}
+              </Detail.Metadata.TagList>
+            ) : (
+              <Detail.Metadata.Label title="Management" text="—" />
+            )}
             <Detail.Metadata.Label title="Group Memberships" icon={Icon.TwoPeople} text={`${groupCount}`} />
             <Detail.Metadata.Label title="Configuration Profiles" icon={Icon.Document} text={`${profileCount}`} />
             <Detail.Metadata.Separator />
@@ -238,15 +257,11 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
             </Detail.Metadata.TagList>
             <Detail.Metadata.TagList title="Activation Lock">
               <Detail.Metadata.TagList.Item
-                text={
-                  sec?.activationLockEnabled === undefined ? "—" : sec.activationLockEnabled ? "Enabled" : "Disabled"
-                }
-                color={
-                  sec?.activationLockEnabled === undefined ? Color.SecondaryText : boolColor(!sec.activationLockEnabled)
-                }
+                text={sec?.activationLockEnabled == null ? "—" : sec.activationLockEnabled ? "Enabled" : "Disabled"}
+                color={sec?.activationLockEnabled == null ? Color.SecondaryText : boolColor(!sec.activationLockEnabled)}
               />
             </Detail.Metadata.TagList>
-            {sec?.firewallEnabled !== undefined ? (
+            {sec?.firewallEnabled != null ? (
               <Detail.Metadata.TagList title="Firewall">
                 <Detail.Metadata.TagList.Item
                   text={yesNo(sec.firewallEnabled)}
@@ -261,6 +276,15 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
         <ActionPanel>
           {error ? <ErrorActions onRetry={revalidate} /> : null}
           <CommonActions computer={ref} />
+          {/* After the shared actions, so a failed side panel never takes over ↵. */}
+          {!error && queueError ? (
+            <Action
+              title="Retry Command Queue"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={retryQueue}
+            />
+          ) : null}
           <ActionPanel.Section title="Browse">
             {groupCount > 0 ? (
               <Action.Push
@@ -295,6 +319,7 @@ function buildMarkdown(
   c: ComputerInventory | undefined,
   loc: ComputerInventory["userAndLocation"],
   queue: Awaited<ReturnType<typeof getCommandQueue>> | undefined,
+  queueError: Error | undefined,
 ): string {
   if (!c) return `# ${escapeInline(name)}\n\nLoading inventory…`;
 
@@ -310,8 +335,12 @@ function buildMarkdown(
   // Only surface a headline when something needs attention; healthy = no banner.
   if (flags.length) parts.push(`> **Needs attention:** ${flags.join(" · ")}`);
 
-  // MDM command queue first — pending/failed are the key triage signal.
-  if (queue) {
+  // MDM command queue first — pending/failed are the key triage signal. A
+  // failed load is said out loud, so an empty queue never reads as "all clear".
+  if (queueError) {
+    parts.push("## MDM Command Queue");
+    parts.push(`_Couldn't load the command queue: ${escapeInline(queueError.message)}_`);
+  } else if (queue) {
     const { pending, failed, completed } = queue;
     parts.push("## MDM Command Queue");
     if (pending.length === 0 && failed.length === 0) {

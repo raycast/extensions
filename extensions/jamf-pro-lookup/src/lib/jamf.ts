@@ -10,13 +10,14 @@
  *    status only, and key-bearing fields are stripped by scrubSecrets.
  * 3. Tokens, the client secret and Authorization headers are never logged.
  *    Requests need https (plain http only to localhost in development mode),
- *    redirects are refused, and a cached token is only reused for the tenant
- *    and client ID it was issued to.
+ *    redirects are refused, and a cached token is only reused for the tenant,
+ *    client ID and client secret it was issued to.
  * 4. No Raycast AI tools are registered.
  * 5. From USER_AND_LOCATION only the username and real name are shown. Email,
  *    phone and position are dropped before results are cached (api.ts).
  */
 
+import { createHash } from "node:crypto";
 import { environment, getPreferenceValues, LocalStorage } from "@raycast/api";
 
 interface CachedToken {
@@ -26,6 +27,13 @@ interface CachedToken {
   /** Tenant and client the token was issued for, so it's never sent elsewhere. */
   baseUrl?: string;
   clientId?: string;
+  /** Hash of the secret it was issued for, so a changed secret takes effect at once. */
+  secretHash?: string;
+}
+
+/** Short one-way fingerprint of the client secret; the secret itself is never stored. */
+function secretHash(secret: string): string {
+  return createHash("sha256").update(secret).digest("hex").slice(0, 16);
 }
 
 const TOKEN_STORAGE_KEY = "jamf.oauth.token.v2";
@@ -56,12 +64,36 @@ export function getBaseUrl(): string {
   }
 }
 
+/**
+ * Namespace for cached results and local storage: the base URL plus a hash of
+ * the client ID. Switching API clients on the same tenant (e.g. to a role
+ * limited to one site) then never shows records the new client can't read.
+ */
+export function getCacheScope(): string {
+  const clientId = getPreferenceValues<Preferences>().clientId.trim();
+  return `${getBaseUrl()}#${createHash("sha256").update(clientId).digest("hex").slice(0, 16)}`;
+}
+
+/**
+ * First argument of every useCachedPromise: the cache scope plus the query's
+ * name. useCachedPromise namespaces its cache by the fetcher's source text,
+ * which minification can make identical in two commands; the name keeps
+ * different queries from ever sharing an entry.
+ */
+export function cacheKey(name: string): string {
+  return `${getCacheScope()}|${name}`;
+}
+
+/** A request (headers and body) that takes longer than this is abandoned. */
+const REQUEST_TIMEOUT_MS = 30_000;
+const TIMEOUT_MESSAGE = "Jamf Pro didn't respond within 30 seconds. Try again in a moment.";
+
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
  * Base URL for API requests. Requires https so the client secret and bearer
  * token never travel in plain text; plain http to localhost is allowed only in
- * development mode, for the local mock server. Rejects URLs carrying
+ * development mode, for local testing. Rejects URLs carrying
  * credentials, a query or a fragment.
  */
 function getApiBaseUrl(): string {
@@ -83,7 +115,9 @@ function getApiBaseUrl(): string {
 
 /**
  * The only fetch in the extension. Allows GET, plus POST to the token endpoint
- * alone; refuses redirects; turns network failures into a JamfError.
+ * alone; refuses redirects; gives up after REQUEST_TIMEOUT_MS; turns network
+ * failures into a JamfError. Messages name no host, so the tenant doesn't end
+ * up in toasts or error reports.
  */
 async function safeFetch(url: string, init: RequestInit): Promise<Response> {
   const isTokenRequest = url === `${getApiBaseUrl()}/api/oauth/token`;
@@ -93,17 +127,17 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response> {
   try {
     // A redirect could carry the secret or token to another host; Jamf's API
     // doesn't redirect, so treat one as an error.
-    return await fetch(url, { ...init, redirect: "error" });
+    return await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   } catch (err) {
-    const host = new URL(url).host;
+    if (err instanceof Error && err.name === "TimeoutError") throw new JamfError(TIMEOUT_MESSAGE);
     const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
     if (/certificate|cert_|self[- ]signed|unable to verify/i.test(cause)) {
-      throw new JamfError(`${host} presented a TLS certificate that couldn't be verified. Check the Jamf Pro URL.`);
+      throw new JamfError("Jamf Pro presented a TLS certificate that couldn't be verified. Check the Jamf Pro URL.");
     }
     if (/redirect/i.test(cause)) {
-      throw new JamfError(`${host} answered with a redirect, which the extension refuses. Check the Jamf Pro URL.`);
+      throw new JamfError("Jamf Pro answered with a redirect, which the extension refuses. Check the Jamf Pro URL.");
     }
-    throw new JamfError(`Couldn't connect to ${host}. Check the Jamf Pro URL and your network.`);
+    throw new JamfError("Couldn't connect to Jamf Pro. Check the Jamf Pro URL and your network.");
   }
 }
 
@@ -113,11 +147,16 @@ let inFlightToken: Promise<string> | null = null;
 async function readCachedToken(): Promise<string | null> {
   const raw = await LocalStorage.getItem<string>(TOKEN_STORAGE_KEY);
   if (!raw) return null;
-  const clientId = getPreferenceValues<Preferences>().clientId.trim();
+  const prefs = getPreferenceValues<Preferences>();
   try {
     const parsed = JSON.parse(raw) as CachedToken;
-    const sameTenant = parsed.baseUrl === getBaseUrl() && parsed.clientId === clientId;
-    if (sameTenant && parsed.accessToken && parsed.expiresAt > Date.now()) {
+    // A new URL, client ID or secret means new credentials: re-authenticate
+    // instead of reusing a token the old ones earned.
+    const sameCredentials =
+      parsed.baseUrl === getBaseUrl() &&
+      parsed.clientId === prefs.clientId.trim() &&
+      parsed.secretHash === secretHash(prefs.clientSecret.trim());
+    if (sameCredentials && parsed.accessToken && parsed.expiresAt > Date.now()) {
       return parsed.accessToken;
     }
   } catch {
@@ -156,7 +195,8 @@ async function fetchToken(): Promise<string> {
   let json: { access_token?: string; expires_in?: number; token_type?: string };
   try {
     json = (await res.json()) as typeof json;
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") throw new JamfError(TIMEOUT_MESSAGE);
     throw new JamfError("Unexpected non-JSON token response from Jamf Pro.");
   }
   if (!json.access_token) {
@@ -172,6 +212,7 @@ async function fetchToken(): Promise<string> {
     expiresAt: Date.now() + expiresInMs - skewMs,
     baseUrl: base,
     clientId,
+    secretHash: secretHash(clientSecret),
   };
   await LocalStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(cached));
   // Never log json or cached: both contain the bearer token.
@@ -191,8 +232,19 @@ export async function getToken(): Promise<string> {
   return inFlightToken;
 }
 
-/** Force the next getToken() to re-authenticate (used on 401). */
-async function invalidateToken(): Promise<void> {
+/**
+ * Force the next getToken() to re-authenticate (used on 401). Only drops the
+ * cached token if it's still the one that failed, so a request that gets its
+ * 401 late doesn't throw away a token another request already refreshed.
+ */
+async function invalidateToken(failed: string): Promise<void> {
+  const raw = await LocalStorage.getItem<string>(TOKEN_STORAGE_KEY);
+  if (!raw) return;
+  try {
+    if ((JSON.parse(raw) as CachedToken).accessToken !== failed) return;
+  } catch {
+    // unreadable entry: drop it
+  }
   await LocalStorage.removeItem(TOKEN_STORAGE_KEY);
 }
 
@@ -252,8 +304,17 @@ export async function jamfGet<T>(path: string, params?: QueryParams): Promise<T>
 
   if (res.status === 401) {
     // The token may be stale or revoked: discard it, re-auth and retry once.
-    await invalidateToken();
+    await res.body?.cancel().catch(() => undefined);
+    await invalidateToken(token);
     token = await getToken();
+    res = await doFetch(token);
+  }
+
+  for (let attempt = 0; res.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES; attempt++) {
+    // Jamf Cloud rate-limits bursts (e.g. member lookups for a large group): wait and retry.
+    const delay = retryDelayMs(res, attempt);
+    await res.body?.cancel().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, delay));
     res = await doFetch(token);
   }
 
@@ -261,13 +322,51 @@ export async function jamfGet<T>(path: string, params?: QueryParams): Promise<T>
     throw new JamfError(describeHttpError(res.status), res.status);
   }
 
-  // Some classic endpoints can return empty bodies; guard the parse.
-  const text = await res.text();
+  // Some classic endpoints can return empty bodies; guard the parse. The
+  // timeout also covers reading the body.
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (err) {
+    throw new JamfError(
+      err instanceof Error && err.name === "TimeoutError" ? TIMEOUT_MESSAGE : "Jamf Pro's response was cut off.",
+    );
+  }
   if (!text) return {} as T;
   try {
     return JSON.parse(text) as T;
   } catch {
     throw new JamfError("Unexpected non-JSON response from Jamf Pro.");
+  }
+}
+
+/** Retries after a 429, and the longest wait before each. */
+const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RETRY_WAIT_MS = 10_000;
+
+/** The wait a 429 asks for in Retry-After (seconds or an HTTP date), else 1 s then 2 s. */
+function retryDelayMs(res: Response, attempt: number): number {
+  const header = res.headers.get("retry-after");
+  const seconds = header ? Number(header) : NaN;
+  const asked = Number.isFinite(seconds) ? seconds * 1000 : header ? Date.parse(header) - Date.now() : NaN;
+  return Math.min(Number.isFinite(asked) && asked > 0 ? asked : 1000 * 2 ** attempt, MAX_RETRY_WAIT_MS);
+}
+
+/**
+ * Every result of a paginated `/api` list endpoint, following pages until
+ * totalCount is reached so large tenants aren't cut off at one page.
+ */
+export async function jamfGetAll<T>(path: string, params: QueryParams = {}, pageSize = 2000): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 0; ; page++) {
+    const res = await jamfGet<{ totalCount?: number; results?: T[] }>(path, {
+      ...params,
+      "page-size": pageSize,
+      page,
+    });
+    const results = res.results ?? [];
+    all.push(...results);
+    if (results.length < pageSize || all.length >= (res.totalCount ?? all.length)) return all;
   }
 }
 

@@ -1,14 +1,14 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { getConfigurationProfiles, configurationProfileConsoleUrl } from "./lib/api";
 import { ConfigProfileDetail } from "./components/config-profile-detail";
 
 export default function SearchConfigurationProfiles() {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    (_tenant: string) => getConfigurationProfiles(),
-    [getBaseUrl()],
+    (_key: string) => getConfigurationProfiles(),
+    [cacheKey("getConfigurationProfiles")],
   );
   const profiles = (data ?? []).filter((p) => p.name);
 

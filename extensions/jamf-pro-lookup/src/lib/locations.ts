@@ -8,36 +8,23 @@
  * separately as a client-side dropdown because the API can't filter by it.
  */
 
-import { jamfGet } from "./jamf";
+import { jamfGet, jamfGetAll } from "./jamf";
 
 export interface NamedEntity {
   id: string;
   name: string;
 }
 
-interface PagedEntities {
-  totalCount?: number;
-  results?: NamedEntity[];
-}
-
-/** GET /api/v1/buildings — paginated wrapper. */
+/** GET /api/v1/buildings — every page. */
 export async function getBuildings(): Promise<NamedEntity[]> {
-  const page = await jamfGet<PagedEntities>("/api/v1/buildings", {
-    "page-size": 2000,
-    page: 0,
-    sort: "name:asc",
-  });
-  return (page.results ?? []).map(({ id, name }) => ({ id, name }));
+  const results = await jamfGetAll<NamedEntity>("/api/v1/buildings", { sort: "name:asc,id:asc" });
+  return results.map(({ id, name }) => ({ id, name }));
 }
 
-/** GET /api/v1/departments — paginated wrapper. */
+/** GET /api/v1/departments — every page. */
 export async function getDepartments(): Promise<NamedEntity[]> {
-  const page = await jamfGet<PagedEntities>("/api/v1/departments", {
-    "page-size": 2000,
-    page: 0,
-    sort: "name:asc",
-  });
-  return (page.results ?? []).map(({ id, name }) => ({ id, name }));
+  const results = await jamfGetAll<NamedEntity>("/api/v1/departments", { sort: "name:asc,id:asc" });
+  return results.map(({ id, name }) => ({ id, name }));
 }
 
 /** GET /api/v1/sites — returns a bare array, not a paginated wrapper. */
@@ -73,14 +60,17 @@ export interface Locations {
 
 export const EMPTY_LOCATIONS: Locations = { buildings: [], departments: [], sites: [] };
 
-/** Load all three lookups together; a failed part comes back empty. */
-export async function getLocations(): Promise<Locations> {
+/**
+ * Load all three lookups together. A failed part keeps its list from
+ * `previous` (the last good load), so one failure doesn't wipe it from the cache.
+ */
+export async function getLocations(previous: Locations = EMPTY_LOCATIONS): Promise<Locations> {
   const [b, d, s] = await Promise.allSettled([getBuildings(), getDepartments(), getSites()]);
   const failed = [b, d, s].find((r): r is PromiseRejectedResult => r.status === "rejected");
   return {
-    buildings: b.status === "fulfilled" ? b.value : [],
-    departments: d.status === "fulfilled" ? d.value : [],
-    sites: s.status === "fulfilled" ? s.value : [],
+    buildings: b.status === "fulfilled" ? b.value : previous.buildings,
+    departments: d.status === "fulfilled" ? d.value : previous.departments,
+    sites: s.status === "fulfilled" ? s.value : previous.sites,
     error: failed ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason) : undefined,
   };
 }

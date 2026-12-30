@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./error-view";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getComputerGroupMembers } from "../lib/api";
 import { CommonActions, type ComputerRef } from "./actions";
 import { ComputerDetail } from "./computer-detail";
@@ -35,8 +35,8 @@ export function ScopeGroupActions({ scope }: { scope?: PolicyScope }) {
 /** Member computers of a group, filterable by name or serial. */
 export function GroupMembersList({ group }: { group: ComputerGroupSummary }) {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    (_tenant: string, arg: string) => getComputerGroupMembers(arg),
-    [getBaseUrl(), group.id],
+    (_key: string, arg: string) => getComputerGroupMembers(arg),
+    [cacheKey("getComputerGroupMembers"), group.id],
   );
   const members = data ?? [];
 

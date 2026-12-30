@@ -1,7 +1,8 @@
 import { Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getComputersForUser, getMobileDevicesForUser, mobileDeviceId } from "../lib/api";
+import { getBuildings, idNameMap } from "../lib/locations";
 import { ComputerRow } from "../search-computers";
 import { MobileRow } from "../search-mobile-devices";
 import { ListErrorItem, ListErrorView } from "./error-view";
@@ -14,17 +15,28 @@ export function UserDevices({ username }: { username: string }) {
     isLoading: cLoading,
     error: cError,
     revalidate: retryComputers,
-  } = useCachedPromise((_tenant: string, arg: string) => getComputersForUser(arg), [getBaseUrl(), username], swallow);
+  } = useCachedPromise(
+    (_key: string, arg: string) => getComputersForUser(arg),
+    [cacheKey("getComputersForUser"), username],
+    swallow,
+  );
   const {
     data: mobiles,
     isLoading: mLoading,
     error: mError,
     revalidate: retryMobiles,
   } = useCachedPromise(
-    (_tenant: string, arg: string) => getMobileDevicesForUser(arg),
-    [getBaseUrl(), username],
+    (_key: string, arg: string) => getMobileDevicesForUser(arg),
+    [cacheKey("getMobileDevicesForUser"), username],
     swallow,
   );
+
+  // Building names for the rows; without them the rows just leave the building out.
+  const { data: buildings } = useCachedPromise((_key: string) => getBuildings(), [cacheKey("getBuildings")], {
+    initialData: [] as never[],
+    onError: () => undefined,
+  });
+  const buildingNames = idNameMap(buildings);
 
   const comps = computers ?? [];
   const mobs = mobiles ?? [];
@@ -62,7 +74,7 @@ export function UserDevices({ username }: { username: string }) {
           {comps.length > 0 && (
             <List.Section title="Computers" subtitle={`${comps.length}`}>
               {comps.map((c) => (
-                <ComputerRow key={c.id} computer={c} />
+                <ComputerRow key={c.id} computer={c} buildingNames={buildingNames} />
               ))}
             </List.Section>
           )}

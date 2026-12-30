@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "jamf-pro-lookup",
   "title": "Jamf Pro Lookup",
-  "description": "Search Jamf Pro computers, mobile devices, users, groups, policies, and configuration profiles.",
+  "description": "Search computers, mobile devices, users, groups, policies, and configuration profiles on your Jamf Pro server (paid subscription required).",
   "icon": "command-icon.png",
   "author": "daleyvdg",
   "license": "MIT",
@@ -74,7 +74,7 @@
     },
     {
       "name": "jamf-server-info",
-      "title": "Jamf Server Info",
+      "title": "Server Info",
       "subtitle": "Jamf Pro",
       "description": "View Jamf Pro version, organization, device and catalog counts, and enabled features.",
       "mode": "view"

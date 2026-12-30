@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ErrorActions } from "./error-view";
-import { getBaseUrl } from "../lib/jamf";
+import { cacheKey } from "../lib/jamf";
 import { getPolicyDetail, policyConsoleUrl } from "../lib/api";
 import { ScopeGroupActions } from "./group-members";
 import { scopeSummary, scopeMarkdown } from "../lib/scope";
@@ -29,7 +29,7 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise((_tenant: string, arg: string) => getPolicyDetail(arg), [getBaseUrl(), id]);
+  } = useCachedPromise((_key: string, arg: string) => getPolicyDetail(arg), [cacheKey("getPolicyDetail"), id]);
 
   const g = policy?.general;
   const scope = policy?.scope;
@@ -53,7 +53,7 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
           <Detail.Metadata>
             <Detail.Metadata.TagList title="Status">
               <Detail.Metadata.TagList.Item
-                text={g?.enabled ? "Enabled" : "Disabled"}
+                text={g?.enabled == null ? "Unknown" : g.enabled ? "Enabled" : "Disabled"}
                 color={g?.enabled ? Color.Green : Color.SecondaryText}
               />
             </Detail.Metadata.TagList>

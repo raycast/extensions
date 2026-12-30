@@ -1,12 +1,15 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ListErrorView } from "./components/error-view";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey } from "./lib/jamf";
 import { getPolicies, policyConsoleUrl } from "./lib/api";
 import { PolicyDetail } from "./components/policy-detail";
 
 export default function SearchPolicies() {
-  const { data, isLoading, error, revalidate } = useCachedPromise((_tenant: string) => getPolicies(), [getBaseUrl()]);
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    (_key: string) => getPolicies(),
+    [cacheKey("getPolicies")],
+  );
   const policies = (data ?? []).filter((p) => p.name);
 
   return (

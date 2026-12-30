@@ -13,7 +13,7 @@ import {
   getConfigurationProfileCount,
   getUserCount,
 } from "./lib/api";
-import { getBaseUrl } from "./lib/jamf";
+import { cacheKey, getBaseUrl } from "./lib/jamf";
 import { codeSpan, escapeInline, fenceSafe } from "./lib/format";
 
 export default function JamfServerInfo() {
@@ -23,53 +23,94 @@ export default function JamfServerInfo() {
     data: version,
     isLoading: vLoading,
     error: vError,
-    revalidate,
-  } = useCachedPromise((_tenant: string) => getJamfProVersion(), [getBaseUrl()]);
-  const { data: info, isLoading: infoLoading } = useCachedPromise(
-    (_tenant: string) => getJamfProInformation(),
-    [getBaseUrl()],
+    revalidate: rVersion,
+  } = useCachedPromise((_key: string) => getJamfProVersion(), [cacheKey("getJamfProVersion")]);
+  const {
+    data: infoCached,
+    isLoading: infoLoading,
+    error: infoError,
+    revalidate: rInfo,
+  } = useCachedPromise((_key: string) => getJamfProInformation(), [cacheKey("getJamfProInformation")], swallow);
+  const {
+    data: orgCached,
+    isLoading: orgLoading,
+    error: orgError,
+    revalidate: rOrg,
+  } = useCachedPromise((_key: string) => getActivationOrganization(), [cacheKey("getActivationOrganization")], swallow);
+  const {
+    data: computersCached,
+    isLoading: cLoading,
+    error: computersError,
+    revalidate: rComputers,
+  } = useCachedPromise((_key: string) => getComputerCount(), [cacheKey("getComputerCount")], swallow);
+  const {
+    data: managedCached,
+    isLoading: managedLoading,
+    error: managedError,
+    revalidate: rManaged,
+  } = useCachedPromise((_key: string) => getManagedComputerCount(), [cacheKey("getManagedComputerCount")], swallow);
+  const {
+    data: mobilesCached,
+    isLoading: mLoading,
+    error: mobilesError,
+    revalidate: rMobiles,
+  } = useCachedPromise((_key: string) => getMobileDeviceCount(), [cacheKey("getMobileDeviceCount")], swallow);
+  const {
+    data: groupsCached,
+    isLoading: groupsLoading,
+    error: groupsError,
+    revalidate: rGroups,
+  } = useCachedPromise((_key: string) => getGroupCounts(), [cacheKey("getGroupCounts")], swallow);
+  const {
+    data: policiesCached,
+    isLoading: policiesLoading,
+    error: policiesError,
+    revalidate: rPolicies,
+  } = useCachedPromise((_key: string) => getPolicyCount(), [cacheKey("getPolicyCount")], swallow);
+  const {
+    data: profilesCached,
+    isLoading: profilesLoading,
+    error: profilesError,
+    revalidate: rProfiles,
+  } = useCachedPromise(
+    (_key: string) => getConfigurationProfileCount(),
+    [cacheKey("getConfigurationProfileCount")],
     swallow,
   );
-  const { data: org, isLoading: orgLoading } = useCachedPromise(
-    (_tenant: string) => getActivationOrganization(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: computers, isLoading: cLoading } = useCachedPromise(
-    (_tenant: string) => getComputerCount(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: managed, isLoading: managedLoading } = useCachedPromise(
-    (_tenant: string) => getManagedComputerCount(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: mobiles, isLoading: mLoading } = useCachedPromise(
-    (_tenant: string) => getMobileDeviceCount(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: groups, isLoading: groupsLoading } = useCachedPromise(
-    (_tenant: string) => getGroupCounts(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: policies, isLoading: policiesLoading } = useCachedPromise(
-    (_tenant: string) => getPolicyCount(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: profiles, isLoading: profilesLoading } = useCachedPromise(
-    (_tenant: string) => getConfigurationProfileCount(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: users, isLoading: usersLoading } = useCachedPromise(
-    (_tenant: string) => getUserCount(),
-    [getBaseUrl()],
-    swallow,
-  );
+  const {
+    data: usersCached,
+    isLoading: usersLoading,
+    error: usersError,
+    revalidate: rUsers,
+  } = useCachedPromise((_key: string) => getUserCount(), [cacheKey("getUserCount")], swallow);
+
+  // A failed query shows — (or nothing), never the last saved value.
+  const info = infoError ? undefined : infoCached;
+  const org = orgError ? undefined : orgCached;
+  const computers = computersError ? undefined : computersCached;
+  const managed = managedError ? undefined : managedCached;
+  const mobiles = mobilesError ? undefined : mobilesCached;
+  const groups = groupsError ? undefined : groupsCached;
+  const policies = policiesError ? undefined : policiesCached;
+  const profiles = profilesError ? undefined : profilesCached;
+  const users = usersError ? undefined : usersCached;
+
+  // A missing Read privilege fails only its own value; say so instead of a bare "—".
+  const partialFailure = [
+    infoError,
+    orgError,
+    computersError,
+    managedError,
+    mobilesError,
+    groupsError,
+    policiesError,
+    profilesError,
+    usersError,
+  ].some(Boolean);
+
+  // An outage fails every query, so Retry reloads them all, not just the version.
+  const retryAll = () =>
+    [rVersion, rInfo, rOrg, rComputers, rManaged, rMobiles, rGroups, rPolicies, rProfiles, rUsers].forEach((r) => r());
 
   const server = getBaseUrl();
   const num = (n?: number) => (typeof n === "number" ? n.toLocaleString() : "—");
@@ -97,6 +138,7 @@ export default function JamfServerInfo() {
         `- **${num(policies)}** policies · **${num(profiles)}** configuration profiles`,
         `- **${num(computerGroups)}** computer groups · **${num(mobileGroups)}** mobile device groups`,
         `- **${num(users)}** inventory users`,
+        ...(partialFailure ? [``, `> Some details couldn't load. The API role may be missing a Read privilege.`] : []),
       ].join("\n");
 
   const features: Array<[string, boolean | undefined]> = [
@@ -131,9 +173,9 @@ export default function JamfServerInfo() {
       }
       markdown={markdown}
       actions={
-        vError ? (
+        vError || partialFailure ? (
           <ActionPanel>
-            <ErrorActions onRetry={revalidate} />
+            <ErrorActions onRetry={retryAll} />
           </ActionPanel>
         ) : undefined
       }
