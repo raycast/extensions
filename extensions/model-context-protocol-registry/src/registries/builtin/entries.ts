@@ -613,6 +613,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "postey",
+    title: "Postey",
+    description:
+      "Write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, with a separate caption for each network. Reply to comments, read post analytics, configure ongoing comment-to-DM rules on Instagram and X, and manage a storefront, including products, prices, published pages and customer order information. Works through the official APIs of the accounts you connect to Postey. Posts start as drafts; the server instructs the AI client to seek your approval for publishing, scheduling, deleting and replying. Automatic replies may continue after a rule is enabled. Store publishing and resending buyer emails require confirmation; payout setup and withdrawals happen on the website. Official server run by Postey. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Postey account and paid plan are required for MCP access (see https://postey.ai/pricing). The 7-day trial requires a card and starts a paid subscription unless canceled. Scheduled posts still publish after cancellation.",
+    icon: "https://raw.githubusercontent.com/posteyai/skills/main/skills/postey/assets/icon.png",
+    homepage: "https://postey.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postey.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.postey.ai/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
@@ -10679,6 +10692,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
     },
     remoteUrl: "https://api.tickwire.io/mcp",
+  },
+  {
+    name: "baywick-property-market",
+    title: "Baywick Property Market",
+    description:
+      "Look up what homes sold for in England and Wales. Find a home by address, compare recorded sale prices by postcode district or budget, check how flats resold in South London, and read the evidence behind a home estimate, with sources and dates. Sold prices come from HM Land Registry Price Paid Data (Open Government Licence v3.0); other sources and their licenses are documented at https://www.baywick.co.uk/data-sources/. Estimates are research guides, not formal valuations. Read-only, 8 tools, no account or API key. Official server run by Baywick (Kytona Limited). Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://www.baywick.co.uk/icon.png",
+    homepage: "https://www.baywick.co.uk/developers/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.baywick.co.uk/mcp/"],
+    },
+    remoteUrl: "https://www.baywick.co.uk/mcp/",
   },
   {
     name: "pdata-prediction-markets",
