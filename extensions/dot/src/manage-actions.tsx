@@ -7,10 +7,9 @@ import {
   Keyboard,
   List,
   LocalStorage,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { ActionEditor } from "./action-editor";
 import { ActionLibrary, builtins, loadActions, QuickAction, saveAction, SavedAction, setHidden } from "./request";
@@ -44,7 +43,9 @@ export function useActionControls(onChange: Changed) {
       await LocalStorage.removeItem(item.id);
       onChange(await loadActions());
     } catch {
-      await showToast({ style: Toast.Style.Failure, title: "Could not delete the quick action." });
+      await showFailureToast("Reopen the menu to check your saved actions.", {
+        title: "Could not delete the quick action.",
+      });
     }
   }
 
@@ -76,7 +77,9 @@ export function ManageActions({
       setLibrary(next);
       onChange(next, hidden ? id : undefined);
     } catch {
-      await showToast({ style: Toast.Style.Failure, title: "Could not change action visibility." });
+      await showFailureToast("Reopen the menu to check which actions are visible.", {
+        title: "Could not change action visibility.",
+      });
     }
   }
 

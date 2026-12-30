@@ -21,7 +21,7 @@ The extension adds this instruction when you send a request, so existing quick a
 ## Choose what to send
 
 - **Selection to Dot** reads the text you selected in the front app when the command opens. If no text is available, select it again and check Raycast’s Accessibility permission.
-- **Screenshot to Dot** hides Raycast while you drag a rectangle around part of the screen. Allow screen recording for Raycast if macOS asks. Press **Esc** to cancel the picker. A thumbnail appears above the request. If the window stays hidden, press your usual Raycast launcher hotkey once to return to the preview. Press **Space** to inspect the original screenshot in Quick Look. Mail attaches the full-resolution PNG.
+- **Screenshot to Dot** hides Raycast while you drag a rectangle around part of the screen. Allow screen recording for Raycast if macOS asks. Press **Esc** to cancel the picker. A thumbnail appears above the request. If the window stays hidden, press your usual Raycast launcher hotkey once to return to the preview. Press **⌘ Y** to inspect the original screenshot in Quick Look. Mail attaches the full-resolution PNG.
 
 Both commands check the email address format before they capture anything. If your quick actions fail to load, press **Return** to retry with the same capture. Retrying does not send an email.
 

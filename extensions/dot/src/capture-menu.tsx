@@ -12,13 +12,12 @@ import {
   openExtensionPreferences,
   PopToRootType,
   showHUD,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionEditor } from "./action-editor";
-import { DeliveryUnknown, sendMail, validateAddresses } from "./mail";
+import { DeliveryUnknown, MailError, sendMail, validateAddresses } from "./mail";
 import {
   builtins,
   Capture,
@@ -40,7 +39,10 @@ const preferences = <Action title="Open Extension Preferences" icon={Icon.Gear} 
 
 export function SettingsError({ message }: { message: string }) {
   return (
-    <List actions={<ActionPanel>{preferences}</ActionPanel>}>
+    <List
+      searchBarPlaceholder="Check your email addresses in preferences…"
+      actions={<ActionPanel>{preferences}</ActionPanel>}
+    >
       <List.EmptyView icon={Icon.Envelope} title="Check your email settings." description={message} />
     </List>
   );
@@ -140,10 +142,9 @@ export function CaptureMenu({ read, screenshotId }: Props) {
       busy.current = false;
       if (mounted.current) setSending(false);
       else if (screenshotId) await discard(screenshotId);
-      await showToast({
-        style: Toast.Style.Failure,
+      const message = reason instanceof MailError ? reason.message : "Check Apple Mail before retrying.";
+      await showFailureToast(message, {
         title: reason instanceof DeliveryUnknown ? "Mail did not confirm delivery." : "The request was not sent.",
-        message: reason instanceof Error ? reason.message : "Check Apple Mail before retrying.",
       });
       return false;
     }
@@ -186,7 +187,7 @@ export function CaptureMenu({ read, screenshotId }: Props) {
   if (error) return <SettingsError message={error} />;
   if (failed)
     return (
-      <List>
+      <List searchBarPlaceholder={screenshotId ? "Capture a new region…" : "Select text in the front app…"}>
         <List.EmptyView
           icon={screenshotId ? Icon.Camera : Icon.TextCursor}
           title={screenshotId ? "The screenshot is unavailable." : "No selected text was available."}
@@ -201,6 +202,7 @@ export function CaptureMenu({ read, screenshotId }: Props) {
   if (library === null)
     return (
       <List
+        searchBarPlaceholder="Press Return to reload quick actions…"
         actions={
           <ActionPanel>
             <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retry} />
@@ -214,10 +216,10 @@ export function CaptureMenu({ read, screenshotId }: Props) {
         />
       </List>
     );
-  if (!capture || !preview || !library) return <List isLoading />;
+  if (!capture || !preview || !library) return <List isLoading searchBarPlaceholder="Loading quick actions…" />;
 
   const quickLook = capture.kind === "screenshot" ? { path: capture.path } : undefined;
-  const toggleQuickLook = quickLook && <Action.ToggleQuickLook />;
+  const toggleQuickLook = quickLook && <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />;
   const defaults = builtins(settings.reminderTime, silent).filter((item) => !library.hidden.includes(item.id));
   const create = (
     <Action

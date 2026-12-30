@@ -66,6 +66,6 @@ function RegionPicker() {
     );
   }, [id]);
 
-  if (!id) return <List isLoading />;
+  if (!id) return <List isLoading searchBarPlaceholder="Select a screen region…" />;
   return <CaptureMenu screenshotId={id} read={() => readScreenshot(id)} />;
 }

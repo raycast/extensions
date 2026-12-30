@@ -9,7 +9,10 @@ export type MailMessage = {
   attachment?: string;
 };
 
-export class DeliveryUnknown extends Error {
+// Only these fixed messages are safe to include in a user-initiated error report.
+export class MailError extends Error {}
+
+export class DeliveryUnknown extends MailError {
   constructor() {
     super("Check Mail’s Outbox and Sent folders before retrying to avoid duplicates.");
   }
@@ -83,10 +86,10 @@ const errors = new Map([
 
 export async function sendMail(message: MailMessage): Promise<void> {
   const error = validateAddresses(message.from, message.to);
-  if (error) throw new Error(error);
-  if (/[\r\n\0]/.test(message.subject)) throw new Error("Use a single line for the subject.");
+  if (error) throw new MailError(error);
+  if (/[\r\n\0]/.test(message.subject)) throw new MailError("Use a single line for the subject.");
   if (message.attachment !== undefined && (!isAbsolute(message.attachment) || !message.attachment.endsWith(".png"))) {
-    throw new Error("Select a new screenshot before sending.");
+    throw new MailError("Select a new screenshot before sending.");
   }
 
   return new Promise((resolve, reject) => {
@@ -98,7 +101,7 @@ export async function sendMail(message: MailMessage): Promise<void> {
         const status = err ? "unknown" : stdout.trim();
         if (status === "accepted") return resolve();
         const message = errors.get(status);
-        reject(message ? new Error(message) : new DeliveryUnknown());
+        reject(message ? new MailError(message) : new DeliveryUnknown());
       },
     );
     // If osascript exits early, the callback above handles the failure.

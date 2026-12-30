@@ -83,6 +83,7 @@
       "title": "Reminder Time",
       "type": "textfield",
       "required": false,
+      "placeholder": "Friday at 3 PM",
       "default": "Tomorrow at 9 AM",
       "description": "Specify when Dot should remind you, relative to the time you captured the text or screenshot."
     }
@@ -95,6 +96,7 @@
   },
   "dependencies": {
     "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
     "react": "19.3.1"
   },
   "devDependencies": {
