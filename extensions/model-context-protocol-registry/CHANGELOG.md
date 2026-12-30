@@ -4,6 +4,12 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add Yambroz MCP Servers] - 2026-12-30
+
+- Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
+- Add Yambroz Free Tools to the official registry: search free online tools for text, images, PDFs, SEO, calculators, and converters. Hosted Streamable HTTP server with no sign-in or API key.
+
 ## [Add HypePaper MCP Server] - 2026-12-30
 
 - Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -1138,6 +1144,10 @@ Explain how failed requests and successful empty results are billed.
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add IPtorch MCP Server] - 2026-12-30
+
+- Add IPtorch to the official registry: prior-art and invalidity search for mechanical patents, with claim charts that quote the passage. Local server `npx -y iptorch-mcp`, with a direct HTTP connection to https://iptorch.com/mcp in Raycast. Uses an IPtorch API key.
 
 ## [Add Visdenda Free MCP Server] - 2026-12-08
 

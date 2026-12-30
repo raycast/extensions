@@ -21,6 +21,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://altworthy.com/mcp",
   },
   {
+    name: "guest-posting-sites",
+    title: "Guest Posting Sites",
+    description:
+      "Browse a directory of guest-posting sites, with free and paid entries, categories, countries, quoted placement prices and external links. The MCP server is free and read-only; paid placements may cost money outside the server, which cannot place orders or accept payments. No account or API key required.",
+    icon: getFavicon("https://guestposting-yambroz.pages.dev/"),
+    homepage: "https://guestposting-yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-jobs",
+    title: "Yambroz Jobs",
+    description:
+      "Search job listings by keyword and country and open the original application links. Yambroz documents registered employers and official sources, but does not identify the underlying APIs or feeds. Free and read-only; no account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/"),
+    homepage: "https://yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-free-tools",
+    title: "Yambroz Free Tools",
+    description:
+      "Find links to free online tools for text, images, PDFs, SEO, calculators, and converters, organized by category. Free read-only directory search; it does not run the linked tools. No account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/tools/"),
+    homepage: "https://yambroz.pages.dev/tools/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
     name: "hypepaper",
     title: "HypePaper",
     description:
@@ -3433,6 +3472,26 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://trustline.app/api/mcp"],
     },
     remoteUrl: "https://trustline.app/api/mcp",
+  },
+  {
+    name: "iptorch",
+    title: "IPtorch",
+    description:
+      "Prior-art and invalidity search for mechanical patents. Search US granted patents from 1976 and European Patent Office publications from December 1978, read claims and descriptions, and order a claim chart that quotes the passage for each claim limitation. Semantic search and patent text are free; invalidity searches are charged to your IPtorch balance, with an estimate on request. Official server run by IPtorch. An IPtorch account and API key are required.",
+    icon: "https://iptorch.com/apple-touch-icon.png",
+    homepage: "https://iptorch.com/agents",
+    apiKeyUrl: "https://iptorch.com/account#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "iptorch-mcp"],
+      env: {
+        IPTORCH_API_KEY: "ipt_YOUR_KEY",
+      },
+    },
+    remoteUrl: "https://iptorch.com/mcp",
+    headers: {
+      Authorization: "Bearer ipt_YOUR_KEY",
+    },
   },
   {
     name: "spatial-compiler",
