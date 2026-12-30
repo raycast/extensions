@@ -335,7 +335,7 @@ function parseAuthorityUrl(raw: string):
     if (!url.hostname) return undefined;
     const hostname =
       url.hostname.startsWith("[") && url.hostname.endsWith("]") ? url.hostname.slice(1, -1) : url.hostname;
-    if (!isValidHost(hostname)) return undefined;
+    if (url.protocol === "ssh:" ? !normalizeSshDestination(hostname) : !isValidHost(hostname)) return undefined;
     const port = url.port ? normalizePort(url.port) : undefined;
     const username = url.username ? normalizeUsername(decodeURIComponent(url.username)) : undefined;
     return {
@@ -393,7 +393,7 @@ export function detectDirectQuery(
     if (!parsed) return undefined;
     return {
       label: parsed.username ? `${parsed.username}@${parsed.host}` : parsed.host,
-      protocol: protocolOverride ?? "ssh",
+      protocol: "ssh",
       ...parsed,
     };
   }

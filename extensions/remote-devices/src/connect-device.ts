@@ -11,7 +11,7 @@ import {
 } from "./launcher";
 import { detectDirectQuery, normalizeProtocol } from "./protocols";
 import { findRdpProfileByName, readRdpProfiles } from "./rdp-files";
-import { findSshConfigHost, readSshConfigHosts } from "./ssh-config";
+import { findSshConfigHost, readSshConfigHosts, SshConfigHost } from "./ssh-config";
 
 export default async function Command({
   arguments: { query, protocol },
@@ -55,8 +55,9 @@ export default async function Command({
     }
   }
 
-  if (!target && prefs.includeSshConfig !== false) {
-    const sshHosts = await readSshConfigHosts(true);
+  let sshHosts: SshConfigHost[] | undefined = prefs.includeSshConfig === false ? [] : undefined;
+  if (!target && !sshHosts) {
+    sshHosts = await readSshConfigHosts();
     const sshHost = findSshConfigHost(sshHosts, query);
     if (sshHost) {
       target = sshConfigHostToTarget(sshHost);
@@ -84,7 +85,7 @@ export default async function Command({
 
   const launchProtocol = protocolOverride ?? target.protocol;
   if (target.protocol === "ssh" && ["rdp", "vnc", "rustdesk"].includes(launchProtocol)) {
-    const sshHosts = saved && prefs.includeSshConfig !== false ? await readSshConfigHosts(true) : [];
+    sshHosts ??= await readSshConfigHosts();
     target = resolveConnectionTarget(target, launchProtocol, sshHosts);
   }
 
