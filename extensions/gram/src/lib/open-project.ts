@@ -1,8 +1,12 @@
-export async function openProject(open: () => Promise<void>, close: () => Promise<void>): Promise<void> {
-  await open();
-  try {
-    await close();
-  } catch {
-    // The project has already opened; failing to close Raycast is non-fatal.
-  }
+import { popToRoot, PopToRootType, type closeMainWindow } from "@raycast/api";
+
+export async function openProject(open: () => Promise<void>, close: typeof closeMainWindow): Promise<void> {
+  // Keep the command alive while the CLI starts, even when Raycast normally pops to root on close.
+  await Promise.all([
+    open(),
+    close({ popToRootType: PopToRootType.Suspended }).catch(() => {
+      // The project can still open successfully; failing to dismiss Raycast is non-fatal.
+    }),
+  ]);
+  await popToRoot();
 }
