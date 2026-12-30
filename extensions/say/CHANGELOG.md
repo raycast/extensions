@@ -1,5 +1,9 @@
 # Say - Text to Speech Changelog
 
+## [Speaking rate options] - 2026-12-30
+
+- Choose speaking rates in steps of 5 from 50 to 300. Existing rates and the system default remain available.
+
 ## [Bugfix] - 2026-11-20
 
 - Prevent speech from starting if you run Stop Running Say while Auto Detect is identifying the language
