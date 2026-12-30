@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "console",
+  "title": "Console",
+  "description": "Run shell commands and watch live output, keep your working folder, save commands with parameters and run jobs in the background.",
+  "icon": "icon.png",
+  "author": "tahazahit",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "shell",
+    "terminal",
+    "command line",
+    "zsh",
+    "bash"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "run",
+      "title": "Run",
+      "subtitle": "Console",
+      "description": "Type shell commands and see their output next to your earlier runs.",
+      "keywords": [
+        "terminal",
+        "shell",
+        "console",
+        "execute",
+        "exec",
+        "command",
+        "zsh",
+        "bash"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "useShellHistory",
+      "title": "Suggestions",
+      "label": "Suggest commands from my shell history",
+      "description": "Reads your zsh or bash history file. It is only used on this Mac.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "node --test \"tests/*.test.ts\"",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
