@@ -64,13 +64,17 @@
       "type": "checkbox"
     },
     {
-      "default": "newWindow",
-      "description": "Choose how folders open in Finder: a new window, a new tab of the frontmost window, or the current tab of the frontmost window",
+      "default": "system",
+      "description": "Open folders in the default macOS file manager or choose a specific Finder window or tab behavior.",
       "name": "openBehaviour",
       "required": false,
       "title": "Open Behavior",
       "type": "dropdown",
       "data": [
+        {
+          "title": "Open in Default File Manager",
+          "value": "system"
+        },
         {
           "title": "Open in New Finder Window",
           "value": "newWindow"

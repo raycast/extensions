@@ -1,4 +1,4 @@
-import { Toast, showToast } from "@raycast/api";
+import { Clipboard, Toast, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef } from "react";
 import { isAbortError, streamChatCompletion } from "../lib/chat-completions";
@@ -26,6 +26,8 @@ interface UseChatStreamParams {
   models: ModelRef[];
   modelKey: string | null;
   isModelReady: boolean;
+  /** Auto-copy generated answers to the clipboard (Ask AI setting). */
+  autoCopyResult: boolean;
   onSearchTextClear: () => void;
 }
 
@@ -110,6 +112,7 @@ export function useChatStream({
   models,
   modelKey,
   isModelReady,
+  autoCopyResult,
   onSearchTextClear,
 }: UseChatStreamParams) {
   const abortRef = useRef<AbortController | null>(null);
@@ -140,7 +143,7 @@ export function useChatStream({
       try {
         await persistNow();
         void markUsage(model.key);
-        await streamChatCompletion({
+        const result = await streamChatCompletion({
           modelRef: model,
           messages: requestMessages,
           signal: controller.signal,
@@ -158,6 +161,21 @@ export function useChatStream({
             usedTokens = tokens;
           },
         });
+
+        if (result.incompleteReason) {
+          // Keep any partial text visible, but mark it incomplete and suppress success/auto-copy.
+          setMessageResult(
+            conversationId,
+            targetMessageId,
+            received.length > 0
+              ? `${received}\n\n> _Response incomplete: ${result.incompleteReason}_`
+              : `> **Incomplete response**\n>\n> ${result.incompleteReason}`,
+            "Request Error",
+            usedTokens,
+          );
+          await showFailureToast(new Error(result.incompleteReason), { title: "Response incomplete" });
+          return false;
+        }
 
         if (received.length === 0) {
           setMessageResult(
@@ -222,11 +240,18 @@ export function useChatStream({
         }
       }
       if (responseCompleted && saved) {
+        if (autoCopyResult && received.trim()) {
+          try {
+            await Clipboard.copy(received);
+          } catch (error) {
+            await showFailureToast(error, { title: "Failed to copy response" });
+          }
+        }
         await showToast({ style: Toast.Style.Success, title: successTitle });
       }
       return responseCompleted;
     },
-    [appendToMessage, persistNow, setMessageResult],
+    [appendToMessage, autoCopyResult, persistNow, setMessageResult],
   );
 
   const send = useCallback(

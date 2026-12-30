@@ -1,4 +1,4 @@
-import { LocalStorage, showToast, Toast } from "@raycast/api";
+import { LocalStorage } from "@raycast/api";
 import { STORAGE_KEY } from "./types";
 import type { Shortcut } from "./types";
 import { normalizeShortcut } from "./schema";
@@ -13,6 +13,7 @@ export {
   mergeShortcuts,
   isDuplicate,
   resolveCategory,
+  movePinnedShortcut,
 } from "./schema";
 
 const CORRUPT_KEY = `${STORAGE_KEY}.corrupt`;
@@ -22,15 +23,22 @@ export async function loadShortcuts(): Promise<Shortcut[]> {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(normalizeShortcut) : [];
+    if (!Array.isArray(parsed)) throw new Error("Expected a list of shortcuts");
+    const normalized = parsed.map(normalizeShortcut);
+    const needsRepair = parsed.some(
+      (item) =>
+        !(
+          typeof item === "object" &&
+          item !== null &&
+          typeof (item as { id?: unknown }).id === "string" &&
+          (item as { id: string }).id.length > 0
+        )
+    );
+    if (needsRepair) await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    return normalized;
   } catch {
     await LocalStorage.setItem(CORRUPT_KEY, raw);
-    showToast({
-      style: Toast.Style.Failure,
-      title: "Stored shortcuts were unreadable",
-      message: "Raw payload backed up under the shortcuts.corrupt key",
-    });
-    return [];
+    throw new Error(`Stored shortcuts were unreadable. Raw payload backed up under ${CORRUPT_KEY}.`);
   }
 }
 

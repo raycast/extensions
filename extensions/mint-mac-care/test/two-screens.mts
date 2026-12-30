@@ -7,6 +7,7 @@ import * as list from "../src/free-disk-list.ts";
 import * as panes from "../src/free-disk-panes.ts";
 import * as recent from "../src/recent-answer.ts";
 import * as mintSaved from "../src/mint-saved.ts";
+import type { OlderScan } from "../src/older-scan.ts";
 import { bucketsOf, chipsOf, type DiskScan, type OptimizePresent, type OptimizeScan } from "../src/mint-panes.ts";
 import { balanced, evaluate, valueAfter } from "./source-expression.mts";
 import {
@@ -52,6 +53,10 @@ export type Mac = {
   };
   places: mintSaved.SavedPlace[];
   menuBar: { at: number; reclaimableBytes: number };
+  /** Mint's last Scan is past its day (`savedPastItsDay`), and the Scan there is to show then (`readOlderScan`). */
+  older?: OlderScan;
+  /** What was listed before Mint's newer Scan (`readListedBefore`). */
+  listedBefore?: OlderScan;
 };
 
 /** Every pure function the views call, by its own name, and the store as it runs. */
@@ -159,6 +164,9 @@ export function freeDisk(m: Mac, copiesAt: number | undefined, o: FreeDiskOpenin
         : { data: undefined, isLoading: askSaved, error: undefined },
     keptSaved,
     askSaved,
+    pastItsDay: Boolean(m.older),
+    readOlderScan: () => m.older,
+    readListedBefore: () => m.listedBefore,
     scan: { data: undefined, isLoading: false },
     copies: { data: o.copiesData, isLoading: false },
     present: { data: o.presentData },
@@ -235,6 +243,8 @@ export function keepEffect(values: Record<string, unknown>) {
 /** How Mac Status's own read of Mint's last Scan answers when the view asks it: at once, or not yet. */
 export type StatusOpening = {
   savedAsking?: boolean;
+  /** Safe to clean as this command drew it before it read Mint again. */
+  before?: { at: number; safeToCleanBytes: number; parts: list.FigurePart[] };
   /** The Mint it asks (`mint-cli version --json` capabilities); the 1.2.7 walk's by default. */
   version?: { capabilities: string[] };
 };
@@ -252,14 +262,20 @@ export function macStatus(m: Mac, copiesAt: number | undefined, o: StatusOpening
     version: o.version ?? VERSION,
     status: { data: { groups: { ...m.page.groups, scannedAt } } },
     menuBar: m.menuBar,
+    pastItsDay: Boolean(m.older),
+    readOlderScan: () => m.older,
+    readListedBefore: () => m.listedBefore,
     diskRun: undefined,
     runEnded: store.lastRunEnded(),
     copiesAt,
     onFor: [],
+    drawn: { current: o.before },
     FREE_DISK_ANSWER: store.FREE_DISK_ANSWER,
     readDiskRun: () => undefined,
   };
   scope.parsedTime = viewDeclared(statusView, "parsedTime", scope);
+  scope.freeDiskKey = viewDeclared(statusView, "freeDiskKey", scope);
+  scope.lastMintScan = () => m.menuBar;
   scope.newerFreeDiskLook = viewDeclared(statusView, "newerFreeDiskLook", scope);
   // Read once per opening from Mint's files: the Disk page's groups and places, the menu bar's figure.
   let values: Record<string, unknown> = {
@@ -295,7 +311,23 @@ export function macStatus(m: Mac, copiesAt: number | undefined, o: StatusOpening
   values.lastLook = stateInitial<unknown>(statusView, "lastLook", values, MAC_STATUS_BODY);
   values = {
     ...values,
-    ...render(statusView, MAC_STATUS_BODY, ["lastStands", "freshLook", "safe", "safeToClean"], values),
+    ...render(
+      statusView,
+      MAC_STATUS_BODY,
+      ["lastStands", "freshLook", "asking", "showOlder", "older", "lookOfOlder", "olderLook"],
+      values,
+    ),
+  };
+  // Safe to clean as it was before Mint is read: drawn by this command, else listed by either before (walk 9).
+  values.before = stateInitial<unknown>(statusView, "before", values, MAC_STATUS_BODY);
+  values = {
+    ...values,
+    ...render(
+      statusView,
+      MAC_STATUS_BODY,
+      ["cleaned", "holds", "heldLook", "shownLook", "safe", "safeToClean"],
+      values,
+    ),
   };
   const call = statusView.indexOf("= diskTotal(", MAC_STATUS_BODY);
   const total = evaluate<ReturnType<typeof mintSaved.diskTotal>>(

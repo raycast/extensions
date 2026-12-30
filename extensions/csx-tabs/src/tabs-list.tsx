@@ -25,11 +25,12 @@ import {
   Row,
   rowCwd,
   rowKey,
+  rowActivity,
   rowKeywords,
   rowPrompt,
+  rowTerminal,
   rowTitle,
   shortenHome,
-  terminalName,
   toolName,
 } from "./lib/rows";
 
@@ -75,14 +76,16 @@ function originAccessory(origin: Origin): List.Item.Accessory[] {
 function accessories(r: Row): List.Item.Accessory[] {
   const out = [...originAccessory(r.agent?.origin ?? null), ...statusAccessory(r)];
   if (r.agent?.updated_at) out.push(lastActive(r.agent.updated_at));
-  if (r.terminal) out.push({ text: terminalName(r.terminal) });
+  if (r.terminal) out.push({ text: rowTerminal(r) });
   return out;
 }
 
 function subtitle(r: Row): string {
   const parts = [r.agent ? toolName(r.agent.tool) : "", shortenHome(rowCwd(r) ?? "", HOME)];
   const prompt = rowPrompt(r);
+  const activity = rowActivity(r);
   if (prompt) parts.push(`“${prompt}”`);
+  else if (activity) parts.push(activity);
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -113,7 +116,7 @@ function RowActions({ row, reload }: { row: Row; reload: () => void }) {
           shortcut={Keyboard.Shortcut.Common.CopyPath}
         />
       )}
-      {cwd && <Action.ShowInFinder path={cwd} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />}
+      {cwd && !row.host && <Action.ShowInFinder path={cwd} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />}
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}

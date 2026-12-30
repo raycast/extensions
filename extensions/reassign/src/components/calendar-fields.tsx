@@ -172,7 +172,7 @@ export function CalendarFields(props: {
           setMirrors(nextMirrors);
           props.onChange?.({ calendarId, mirrorIds: nextMirrors, mirrorStyle: style });
         }}
-        info="Publish the block to a connected calendar, or keep it in Reassign only."
+        info="Publish the activity to a connected calendar, or keep it in Reassign only."
       >
         {allowDefault && (
           <Form.Dropdown.Item
@@ -270,8 +270,8 @@ export async function readCopySeries(
   if (copies === undefined || sameIdSet(series.data.mirrorCalendarIds ?? [], copies)) return series.data;
   await showToast({
     style: Toast.Style.Failure,
-    title: "This block has its own copies",
-    message: "Edit this block’s copies separately, or change the series’ copy settings in Reassign.",
+    title: "This activity has its own copies",
+    message: "Edit this activity’s copies separately, or change the series’ copy settings in Reassign.",
   });
   return null;
 }

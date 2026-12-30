@@ -1,51 +1,46 @@
-import { Action, ActionPanel, closeMainWindow, Color, Icon, List, open, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import ManagePresets from "./manage-recording-presets";
+import { launchCleanShot, showFailure } from "./utils";
 import {
-  buildRecordURL,
-  DEFAULT_SCREEN,
+  buildRecordParams,
+  DEFAULT_PRESETS,
+  DEFAULT_SCREEN_INFO,
+  describeOverflow,
   formatResolution,
-  getAllPresets,
+  getCustomPresets,
   getScreenInfo,
   Preset,
   presetFitsScreen,
-  ScreenDimensions,
 } from "./presets";
 
 export default function Command() {
-  const { data, isLoading } = useCachedPromise(getAllPresets);
-  const custom = data?.custom ?? [];
-  const defaults = data?.defaults ?? [];
-  const { data: screenInfo = { displays: [DEFAULT_SCREEN], primary: DEFAULT_SCREEN } } = useCachedPromise(() =>
-    Promise.resolve(getScreenInfo()),
-  );
+  const { data: custom = [], isLoading: presetsLoading, revalidate } = useCachedPromise(getCustomPresets);
+  const { data: screenData, isLoading: screenLoading } = useCachedPromise(getScreenInfo);
+  const screenInfo = screenData ?? DEFAULT_SCREEN_INFO;
 
-  function displayForIndex(displayIndex: number): ScreenDimensions {
-    const { displays, primary } = screenInfo;
-    if (displays.length === 0) return primary;
-    return displays[Math.min(displayIndex, displays.length - 1)];
+  // Raycast calls onPop while it is rendering, when setting state is not allowed.
+  function refreshAfterPop() {
+    setTimeout(revalidate, 0);
   }
 
-  async function recordAtPreset(preset: Preset, displayIndex = 0) {
-    const screen = displayForIndex(displayIndex);
+  async function recordAtPreset(preset: Preset, requestedDisplay = 0) {
+    // Read the displays now: one may have been connected or removed since the list opened.
+    const { displays } = await getScreenInfo();
+    const displayIndex = Math.min(requestedDisplay, displays.length - 1);
+    const screen = displays[displayIndex];
     if (!presetFitsScreen(preset, screen)) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Preset exceeds screen size",
-        message: "CleanShot will clip to screen bounds",
-      });
+      await showFailure("Preset exceeds screen size", "CleanShot will clip to screen bounds");
     }
 
-    const url = buildRecordURL(preset, screen, displayIndex);
-    await closeMainWindow();
-    open(url);
+    await launchCleanShot("record-screen", buildRecordParams(preset, screen, displayIndex));
   }
 
   function presetItem(preset: Preset) {
-    const fits = screenInfo.displays.every((display) => presetFitsScreen(preset, display));
+    const overflow = describeOverflow(preset, screenInfo.displays);
     const accessories: List.Item.Accessory[] = [];
-    if (!fits) {
-      accessories.push({ tag: { value: "Exceeds screen", color: Color.Orange }, icon: Icon.ExclamationMark });
+    if (overflow) {
+      accessories.push({ tag: { value: overflow, color: Color.Orange }, icon: Icon.ExclamationMark });
     }
 
     return (
@@ -67,7 +62,7 @@ export default function Command() {
                   onAction={() => recordAtPreset(preset, i)}
                 />
               ))}
-            <Action.Push title="Manage Presets" icon={Icon.Gear} target={<ManagePresets />} />
+            <Action.Push title="Manage Presets" icon={Icon.Gear} target={<ManagePresets />} onPop={refreshAfterPop} />
           </ActionPanel>
         }
       />
@@ -78,9 +73,9 @@ export default function Command() {
   const screenLabel = primary.width > 0 ? `Screen: ${primary.width} × ${primary.height}` : "";
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder={`Search presets... ${screenLabel}`}>
+    <List isLoading={presetsLoading || screenLoading} searchBarPlaceholder={`Search presets... ${screenLabel}`}>
       {custom.length > 0 && <List.Section title="Custom Presets">{custom.map((p) => presetItem(p))}</List.Section>}
-      <List.Section title="Default Presets">{defaults.map((p) => presetItem(p))}</List.Section>
+      <List.Section title="Default Presets">{DEFAULT_PRESETS.map((p) => presetItem(p))}</List.Section>
     </List>
   );
 }

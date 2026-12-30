@@ -104,12 +104,31 @@ export function orderTypesOf(fc: FoodCourt): OrderType[] {
     .filter((t): t is OrderType => t === "DINE_IN" || t === "PICK_UP");
 }
 
+/** The public list can omit modes entirely. Use the detailed food court for cart decisions. */
+export function deliveryOnly(fc: FoodCourt): boolean {
+  const active = fc.orderType?.filter((t) => t.active !== false) ?? [];
+  return active.length > 0 && active.every((t) => t.orderType === "DELIVERY");
+}
+
+export async function requiresDeliveryCheckout(cart: Cart): Promise<boolean> {
+  if (cart.orderType === "DELIVERY") return true;
+  return Boolean(cart.foodCourtId && deliveryOnly(await getFoodCourt(cart.foodCourtId)));
+}
+
 export function orderTypeTitle(t: string | null | undefined): string {
   return t === "PICK_UP" ? "Pick Up" : t === "DELIVERY" ? "Delivery" : "Dine In";
 }
 
+// Keep only order modes observed during this command. Checkout still requires fresh details.
+const knownModes = new Map<string, NonNullable<FoodCourt["orderType"]>>();
+
+export function lastOrderModes(foodCourtId: string) {
+  return knownModes.get(foodCourtId);
+}
+
 export async function getFoodCourt(foodCourtId: string): Promise<FoodCourt> {
   const res = await request<Envelope<FoodCourt>>("GET", `/foodcourt/foodCourt/ist/${seg(foodCourtId)}`);
+  if (res.data?.orderType?.some((mode) => mode.active !== false)) knownModes.set(foodCourtId, res.data.orderType);
   return res.data;
 }
 

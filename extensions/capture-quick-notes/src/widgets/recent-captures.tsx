@@ -6,6 +6,7 @@ import {
   Widget,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { CopyContentAction } from "../copy-content-action";
 import { listCaptures } from "../capture-cli";
 
 export default function RecentCaptures() {
@@ -65,15 +66,7 @@ export default function RecentCaptures() {
                 title="Open in Capture"
                 target={capture.deepLinkURL}
               />
-              <Action.CopyToClipboard
-                title="Copy Content"
-                content={
-                  capture.content ||
-                  capture.urls[0] ||
-                  capture.phoneNumbers?.join("\n") ||
-                  ""
-                }
-              />
+              <CopyContentAction capture={capture} />
             </ActionPanel>
           }
         />

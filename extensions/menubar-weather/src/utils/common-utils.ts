@@ -1,5 +1,4 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
-import { Preferences } from "../types/preferences";
 import { OpenMeteoWeather } from "../types/types";
 import {
   cityName,

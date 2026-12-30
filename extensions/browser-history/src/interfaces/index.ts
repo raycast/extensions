@@ -31,6 +31,7 @@ export enum SupportedBrowsers {
   Comet = "Comet",
   ChatGPTAtlas = "ChatGPTAtlas",
   Zen = "Zen",
+  Roar = "Roar",
 }
 
 export type HistoryQueryFunction = (table: string, date_field: string, terms: string[]) => string;
