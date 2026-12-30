@@ -69,7 +69,6 @@ export function ChooseMusic({ zone, isMuted, items }: Offer) {
 
   return (
     <Grid
-      navigationTitle="Choose Music"
       searchBarPlaceholder={`Choose what to play in ${zone.name}${isMuted ? " (Muted)" : ""}`}
       columns={3}
       aspectRatio="2/3"

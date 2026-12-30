@@ -57,7 +57,9 @@ function useCard(started: Started | undefined, roon: Roon | undefined, playing: 
     const [title, movement] = isTrack ? splitTitle(line1) : [line1];
     const isDark = environment.appearance === "dark";
     const names = { title, movement, artists: line2?.replaceAll(" / ", " · "), album: line3 };
-    return `![](${playerPicture(names, { isDark, cover })})`;
+    // For VoiceOver, which cannot read the text in the picture. An empty line in it would end the image.
+    const spoken = escapeMarkdown(Object.values(names).filter(Boolean).join(", ").replace(/\s+/g, " "));
+    return `![${spoken}](${playerPicture(names, { isDark, cover })})`;
   }, [isTrack, line1, line2, line3, cover]);
   return { card, isTrack };
 }

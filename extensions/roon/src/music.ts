@@ -83,8 +83,10 @@ export async function listMusic(api: BrowseApi, kind: Kind, text: string): Promi
 async function find(api: BrowseApi, { kind, title, subtitle, image, search: text }: Music, zoneId: string) {
   // Only here the line below the title belongs to the name. A playlist has its number of tracks there, which changes.
   const by = kind === "album" || kind === "track" ? (subtitle ?? "") : undefined;
+  // "Rosé" and "Rose" can be two playlists. Only with the same cover may the spelling differ.
+  const spelled = image ? plain : (text: string) => text.normalize("NFC");
   const isSame = (item: BrowseItem) =>
-    plain(item.title) === plain(title) && (by === undefined || plain(item.subtitle ?? "") === plain(by));
+    spelled(item.title) === spelled(title) && (by === undefined || spelled(item.subtitle ?? "") === spelled(by));
   // One name narrows the search down. With a whole cast Roon may find nothing.
   const name = by?.split(/[,/;&]| feat/)[0] ?? "";
   // Roon lists "Goldberg Variations (Album of 1956)" only for a text without the part in brackets.
