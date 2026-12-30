@@ -26,6 +26,7 @@ function context(answers = {}, preferences = {}) {
   const copies = [];
   const huds = [];
   const failures = [];
+  const errors = [];
   const subtitles = [];
   const read = (name, empty) => async () => {
     started.push(name);
@@ -70,6 +71,12 @@ function context(answers = {}, preferences = {}) {
       multiPathSeparator: "\n",
       ...preferences,
     },
+    "@raycast/utils": {
+      showFailureToast: async (error, { title }) => {
+        errors.push(error);
+        failures.push(title);
+      },
+    },
     "@raycast/api": {
       getPreferenceValues: () => ({ useTildeForHome: false }),
       updateCommandMetadata: async ({ subtitle }) => subtitles.push(subtitle),
@@ -81,7 +88,7 @@ function context(answers = {}, preferences = {}) {
     },
     "parse-url": { default: require("parse-url") },
   });
-  return { utils, started, copies, huds, subtitles, failures };
+  return { utils, started, copies, huds, subtitles, failures, errors };
 }
 
 // Runs the part of the command that handles apps other than Finder and QSpace.
@@ -261,10 +268,12 @@ test("aborted Radian copies never write the fallback or show success", async () 
 });
 
 test("a failed formatted copy reports failure without a fallback or success tip", async () => {
-  const copy = async () => { throw new Error("copy failed"); };
+  const error = new Error("copy failed");
+  const copy = async () => { throw error; };
   const c = context({ copyURL: TAB, copy }, { showCopyTip: true, copyUrlContent: "Host" });
   await copyFrom(c.utils, RADIAN);
   assert.deepEqual(c.failures, ["Could not copy the URL"]);
+  assert.equal(c.errors[0], error);
   assert.deepEqual(c.huds, []);
 });
 
@@ -281,6 +290,7 @@ test("Radian skips a stale title or format rewrite without reporting success", a
     assert.deepEqual(c.copies, []);
     assert.deepEqual(c.huds, []);
     assert.deepEqual(c.failures, ["Could not copy the URL"]);
+    assert.equal(c.errors[0]?.message, "stale");
   }
 });
 

@@ -40,6 +40,7 @@ function context({ tip = true, emoji = true, useTilde = true, urls = "", selecte
     huds = [],
     subtitles = [];
   const utils = load("src/utils/common-utils.ts", {
+    "@raycast/utils": {},
     "./path-format": formatting,
     "./picker-selection": { getSelectedPickerPaths: async () => selected },
     "./applescript-utils": {

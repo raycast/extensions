@@ -26,6 +26,7 @@ import {
   updateCommandMetadata,
   getPreferenceValues,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import {
   copyUrlContent,
   copyWhenUnSupported,
@@ -316,8 +317,8 @@ export const copyBrowserTabUrl = async (frontmostApp: Application) => {
         } else if (content !== url) {
           await rewriteRadianCopy(result, content);
         }
-      } catch {
-        await showFailureHUD({ title: "Could not copy the URL", style: Toast.Style.Failure });
+      } catch (error) {
+        await showFailureToast(error, { title: "Could not copy the URL" });
         return null;
       }
     }
