@@ -1,6 +1,6 @@
 # Ghostty Changelog
 
-## [Update Search Ghostty Tabs] - {PR_MERGE_DATE}
+## [Update Search Ghostty Tabs] - 2026-12-30
 
 - Update the list's icon, title, and subtitle to optimize the user experience
 
