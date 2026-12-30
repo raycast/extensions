@@ -24,23 +24,31 @@ function parseDuration(text: string): number | undefined {
   return undefined;
 }
 
-/** "Release #Acme ~2h": the client needs a letter in it, so "#1 priority" stays a title. */
-function takeTracking(text: string): TitleParts {
+/** Which kinds of shorthand to take out of the title. The rest is left in it as typed. */
+export type ReadShorthand = { client: boolean; time: boolean; reminder: boolean };
+
+/** "#Acme" as "Acme". It needs a letter, so the "#1" in "#1 priority" is no client. */
+function clientIn(word: string): string | undefined {
+  return /^#[\p{L}\d][\p{L}\d.\-_/]*$/u.test(word) && /\p{L}/u.test(word) ? word.slice(1) : undefined;
+}
+
+/** "~2h" as 120. No time, or none at all, is not a duration. */
+function minutesIn(word: string): number | undefined {
+  return word.startsWith("~") ? parseDuration(word.slice(1)) || undefined : undefined;
+}
+
+function takeTracking(text: string, read: ReadShorthand): TitleParts {
   let client: string | undefined;
   let minutes: number | undefined;
 
-  const rest = text
-    .replace(/(^|\s)#([\p{L}\d][\p{L}\d.\-_/]*)(?=\s|$)/gu, (whole, lead: string, name: string) => {
-      if (client !== undefined || !/\p{L}/u.test(name)) return whole;
-      client = name;
-      return lead;
-    })
-    .replace(/(^|\s)~(\S+)(?=\s|$)/g, (whole, lead: string, duration: string) => {
-      const parsed = parseDuration(duration);
-      if (minutes !== undefined || !parsed) return whole;
-      minutes = parsed;
-      return lead;
-    });
+  const rest = text.replace(/(^|\s)([#~]\S+)(?=\s|$)/g, (whole, lead: string, word: string) => {
+    const name = read.client && client === undefined ? clientIn(word) : undefined;
+    const duration = read.time && minutes === undefined ? minutesIn(word) : undefined;
+    if (name === undefined && duration === undefined) return whole;
+    client ??= name;
+    minutes ??= duration;
+    return lead;
+  });
 
   if (client === undefined && minutes === undefined) return { title: text };
 
@@ -48,9 +56,21 @@ function takeTracking(text: string): TitleParts {
   return { title: rest.replace(/\s{2,}/g, " ").trim() || text, client, spent_minutes: minutes };
 }
 
+/** Where the title ends when the client and time that were left in it are not counted: "Call at 16:00| #Acme". */
+function endBeforeLeftShorthand(text: string, read: ReadShorthand): number {
+  let end = text.length;
+  for (;;) {
+    const last = text.slice(0, end).match(/\s+(\S+)$/);
+    const left = last && ((!read.client && clientIn(last[1])) || (!read.time && minutesIn(last[1])));
+    if (!left) return end;
+    end = last.index!;
+  }
+}
+
 /** "Call the dentist at 16.00", "@14", "at 4pm" at the end. "at 5" stays a title: it could be morning or evening. */
-function takeReminder(text: string): { title: string; reminder_time?: string } {
-  const match = text.match(/\s(@|at\s+)(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?$/i);
+function takeReminder(text: string, read: ReadShorthand): { title: string; reminder_time?: string } {
+  const end = endBeforeLeftShorthand(text, read);
+  const match = text.slice(0, end).match(/\s(@|at\s+)(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?$/i);
   if (!match) return { title: text };
 
   const [, prefix, hourText, minuteText, meridiem] = match;
@@ -67,15 +87,15 @@ function takeReminder(text: string): { title: string; reminder_time?: string } {
   }
 
   return {
-    title: text.slice(0, match.index).trimEnd(),
+    title: text.slice(0, match.index).trimEnd() + text.slice(end),
     reminder_time: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
   };
 }
 
 /** Split a typed title into the fields Aikoa stores. What is not read stays in the title. */
-export function parseTitle(text: string, read: { tracking: boolean; reminder: boolean }): TitleParts {
-  const tracked = read.tracking ? takeTracking(text) : { title: text };
-  return read.reminder ? { ...tracked, ...takeReminder(tracked.title) } : tracked;
+export function parseTitle(text: string, read: ReadShorthand): TitleParts {
+  const tracked = takeTracking(text, read);
+  return read.reminder ? { ...tracked, ...takeReminder(tracked.title, read) } : tracked;
 }
 
 /** "45m", "2h", "1h 30m" */

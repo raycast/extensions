@@ -79,12 +79,12 @@ export async function addTask(
   const toast = await showToast({ style: Toast.Style.Animated, title: "Adding to Aikoa…" });
 
   // Anytime has no day for a reminder to go off on.
-  const read = { tracking: true, reminder: request.expectDay === true };
+  const read = { client: true, time: true, reminder: request.expectDay === true };
   let sent: TitleParts;
-  let reminderRefused = false;
+  let reminderRefusal: string | undefined;
   let response: Response;
 
-  // A refusal saves nothing, so it is safe to send again. Each pass turns off one kind of shorthand: three at most.
+  // A refusal saves nothing, so it is safe to send again. Each pass turns off at least one kind of shorthand: four at most.
   for (;;) {
     sent = parseTitle(typed, read);
     try {
@@ -114,8 +114,11 @@ export async function addTask(
 
     // With the feature switched off in Aikoa, "#acme" and "at 16:00" are just words in the title, as in the app.
     // So is a value Aikoa cannot store, such as "~2000" in "Order ~2000 stickers".
-    if (read.tracking && (switchedOff === "time_estimate_per_task" || invalid?.client || invalid?.spent_minutes)) {
-      read.tracking = false;
+    const refusedClient = read.client && (switchedOff === "time_estimate_per_task" || invalid?.client);
+    const refusedTime = read.time && (switchedOff === "time_estimate_per_task" || invalid?.spent_minutes);
+    if (refusedClient || refusedTime) {
+      if (refusedClient) read.client = false;
+      if (refusedTime) read.time = false;
       continue;
     }
     if (read.reminder && switchedOff === "task_reminder") {
@@ -124,7 +127,7 @@ export async function addTask(
     }
     if (read.reminder && invalid?.reminder_time) {
       read.reminder = false;
-      reminderRefused = true;
+      reminderRefusal = invalid.reminder_time[0];
       continue;
     }
 
@@ -149,30 +152,36 @@ export async function addTask(
     return;
   }
 
-  // A server older than the `date` field ignores it and files the task in Anytime; say so rather than claim today.
-  if (request.expectDay && created.data) {
-    if (created.data.week_number === null) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Added to Anytime, not today";
-      toast.message = "This Aikoa server can't put a task on a day yet. Move it in the planner.";
-      return;
-    }
-    // Aikoa may pick another day (a hidden weekend goes to Monday): name the day it chose.
-    where = dayName(created.data.date) ?? where;
-  }
-
   // Named from the answer, not from what was sent: this is what Aikoa saved. A server older than a field ignores it,
   // and the text has left the title by then, so name what was lost.
   const saved = created.data;
+  const lost = [
+    reminderRefusal
+      ? `no reminder: ${reminderRefusal.charAt(0).toLowerCase()}${reminderRefusal.slice(1).replace(/\.$/, "")}`
+      : null,
+    saved && sent.client && !saved.client ? `client ${sent.client} not set` : null,
+    saved && sent.spent_minutes && !saved.spent_minutes ? `time ${formatDuration(sent.spent_minutes)} not set` : null,
+    saved && sent.reminder_time && !saved.reminder_time ? `reminder ${sent.reminder_time} not set` : null,
+  ].filter(Boolean);
+
+  // A server older than the `date` field ignores it and files the task in Anytime; say so rather than claim today.
+  if (request.expectDay && saved) {
+    if (saved.week_number === null) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Added to Anytime, not today";
+      toast.message = ["This Aikoa server can't put a task on a day yet. Move it in the planner.", ...lost].join(" · ");
+      return;
+    }
+    // Aikoa may pick another day (a hidden weekend goes to Monday): name the day it chose.
+    where = dayName(saved.date) ?? where;
+  }
+
   const details = [
     sent.title,
     saved?.client,
     saved?.spent_minutes ? formatDuration(saved.spent_minutes) : null,
     saved?.reminder_time,
-    reminderRefused ? "no reminder, that time has passed" : null,
-    saved && sent.client && !saved.client ? `client ${sent.client} not set` : null,
-    saved && sent.spent_minutes && !saved.spent_minutes ? `time ${formatDuration(sent.spent_minutes)} not set` : null,
-    saved && sent.reminder_time && !saved.reminder_time ? `reminder ${sent.reminder_time} not set` : null,
+    ...lost,
   ].filter(Boolean);
 
   await toast.hide();
