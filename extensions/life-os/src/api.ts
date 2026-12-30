@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import type { Busy, LevelTime } from "./availability";
+import type { EpiphanyKind } from "./epiphany-kinds";
 
 // The Life OS quick-add address. `forceFunctionRegion` runs it beside the database, so adding
 // something is one short trip. The key can only add; the one thing it reads is which
@@ -23,7 +24,7 @@ export const CADENCE_WORDS: Record<Cadence, string> = {
 
 type QuickAdd =
   | { action: "morning_page"; text: string; date: string }
-  | { action: "epiphany"; text: string; date: string; lifeArea?: string }
+  | { action: "epiphany"; text: string; date: string; lifeArea?: string; kind?: EpiphanyKind }
   | { action: "big_rock"; title: string; world: World; when: When; date: string; lifeArea?: string; notes?: string }
   | { action: "sop"; kind: "time"; title: string; cadence: Cadence; notes?: string }
   | { action: "sop"; kind: "trigger"; trigger: string; title?: string; area?: string; notes?: string }
