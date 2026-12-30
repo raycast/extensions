@@ -4,6 +4,10 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
+
+- Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
+
 ## [Add Bundle MCP Server] - 2026-12-30
 
 - Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
