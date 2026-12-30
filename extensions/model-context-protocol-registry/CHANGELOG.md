@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add RA Legal MCP Server] - {PR_MERGE_DATE}
+
+- Add RA Legal to the official registry: Turkish citizenship by investment cost calculator, route comparison, document checklist and timeline check. Hosted Streamable HTTP server at https://mcp.ralegal.com.tr/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
