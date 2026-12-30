@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Biking Network and Runmap MCP Servers] - {PR_MERGE_DATE}
+
+- Add four free hosted servers to the official registry: Biking Network Routes (bike route planner), Biking Network Races (bike races and triathlons), Biking Network Bikes (bike catalog with frame sizing) and Runmap (running routes, races and shoes). No account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. The two route planners store planned routes under a random id so that their links open; the other two are read-only.
+
 ## [Add HypePaper MCP Server] - 2026-12-30
 
 - Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
