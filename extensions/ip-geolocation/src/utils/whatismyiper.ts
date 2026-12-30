@@ -53,12 +53,12 @@ export async function getPrivacyLists(ip: string): Promise<PrivacyList[]> {
     return [];
   }
   const data = await getWhatIsMyIPer(ip);
-  if (data.scope !== "public" || !data.privacy) {
+  if (data.scope !== "public") {
     return [];
   }
   return [
-    { title: "Tor Exit", value: listState(data.privacy.tor) },
-    { title: "iCloud Private Relay", value: listState(data.privacy.icloud_private_relay) },
-    { title: "VPN or Datacenter", value: listState(data.privacy.vpn_or_datacenter, "No match") },
+    { title: "Tor Exit", value: listState(data.privacy?.tor) },
+    { title: "iCloud Private Relay", value: listState(data.privacy?.icloud_private_relay) },
+    { title: "VPN or Datacenter", value: listState(data.privacy?.vpn_or_datacenter, "No match") },
   ];
 }

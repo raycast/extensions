@@ -1,13 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 
-interface Preferences {
-  language: string;
-  showIPv6: boolean;
-  coordinatesFormat: "latLon" | "lonLat";
-  showPrivacyLists: boolean;
-}
-
-export const { language, showIPv6, coordinatesFormat, showPrivacyLists } = getPreferenceValues<Preferences>();
+export const { language, showIPv6, coordinatesFormat, showPrivacyLists } =
+  getPreferenceValues<Preferences.MyIpGeolocation>();
 
 export interface CopyIpArguments {
   ipType: string;
