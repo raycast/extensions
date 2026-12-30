@@ -58,6 +58,7 @@ import { showDayInCalendar } from "./calendar-app";
 import { CalendarSet, CalendarSetForm, deleteCalendarSet, loadCalendarSets } from "./calendar-sets";
 import { GRID_WEEKS, gridSize } from "./detail-layout";
 import { createdLogMessage } from "./log-script";
+import { DRAW_FAILED_MARKDOWN, drawFailed, drawKey, drawMonths, type GridSpec } from "./month-draw";
 import { openLogNote, openPeriodicNote, PeriodicKind, vaultIsSet } from "./obsidian";
 import { QuickCreate } from "./quick-create";
 import { idsForArg, SCOPE_KEY, scopeIsValid, scopeToArg } from "./scope";
@@ -160,17 +161,8 @@ function eventMatches(e: CalEvent, words: string[]): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-interface GridSpec {
-  monthKey: string;
-  weekNumbers: number[];
-  cells: RenderCell[];
-}
-
-async function renderAll(specs: GridSpec[], scopeArg: string, dark: boolean) {
-  const grids = await Promise.all(
-    specs.map(async (g) => [g.monthKey, await renderMonthImages(g.weekNumbers, g.cells, dark)] as const),
-  );
-  return { scopeArg, dark, grids };
+function renderAll(specs: GridSpec[], scopeArg: string, dark: boolean) {
+  return drawMonths(specs, scopeArg, dark, renderMonthImages);
 }
 
 /** Position of `d` in its own month's grid image, which starts on the Sunday on or before the 1st. */
@@ -821,6 +813,8 @@ export default function NavigateCalendar() {
   function reloadAll() {
     reloadRef.current();
     reloadCalendars();
+    // Events that come back unchanged start no draw by themselves
+    if (specs.length > 0) redraw();
   }
   const { data, isLoading, error, revalidate } = useCachedPromise(loadWindow, [windowKey, scopeArg], {
     keepPreviousData: true,
@@ -860,11 +854,15 @@ export default function NavigateCalendar() {
     return out;
   }, [usable, windowKey, todayKey]);
 
-  const { data: rendered } = usePromise(renderAll, [specs, scopeArg, dark], {
+  const wantedDraw = useMemo(() => drawKey(specs, scopeArg, dark), [specs, scopeArg, dark]);
+  const {
+    data: rendered,
+    isLoading: drawing,
+    revalidate: redraw,
+  } = usePromise(renderAll, [specs, scopeArg, dark], {
     execute: specs.length > 0,
-    onError: (e) => {
-      if (e instanceof HelperMissingError) return; // shown in the empty view instead
-      showToast({ style: Toast.Style.Failure, title: "Couldn't draw calendar", message: e.message });
+    onData: ({ failed }) => {
+      for (const f of failed) console.error(`Couldn't draw ${f.monthKey}`, f.error);
     },
   });
   // Remember every grid drawn, across launches too: on open, the last images for this month and
@@ -897,7 +895,9 @@ export default function NavigateCalendar() {
     });
   }, [rendered]);
   const gridFor = (d: Date) => gridCache.current?.get(`${scopeArg}|${dark}|${dayKey(firstOfMonth(d))}`);
-  const currentGrid = gridFor(selected);
+  // A month drawn before keeps its last picture, even when drawing it again fails.
+  const couldntDraw = (d: Date) => !gridFor(d) && drawFailed(dayKey(firstOfMonth(d)), wantedDraw, drawing, rendered);
+  const awaitingGrid = !gridFor(selected) && !couldntDraw(selected);
 
   // Live updates: reload when the calendar database changes (an event added, moved, deleted or
   // canceled in any app, or arriving by sync) while the window is open
@@ -1015,7 +1015,8 @@ export default function NavigateCalendar() {
     const nextMeeting = text.meetings.find((e) => new Date(e.end) > new Date());
     // The grid is all the markdown holds: anything under it overflows Raycast's box (see
     // detail-layout.ts). Until it loads, a blank keeps its space, so the rows below don't jump.
-    const markdown = grid ? gridImage(grid, gridIndex(d)) : placeholder;
+    const failed = couldntDraw(d);
+    const markdown = grid ? gridImage(grid, gridIndex(d)) : failed ? DRAW_FAILED_MARKDOWN : placeholder;
     return (
       <List.Item
         key={key}
@@ -1107,7 +1108,12 @@ export default function NavigateCalendar() {
                 shortcut={SHORTCUTS.showDay}
                 onAction={() => showDayInCalendar(d)}
               />
-              <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={SHORTCUTS.refresh} onAction={reloadAll} />
+              <Action
+                title={failed ? "Try Again" : "Refresh"}
+                icon={Icon.ArrowClockwise}
+                shortcut={SHORTCUTS.refresh}
+                onAction={reloadAll}
+              />
             </ActionPanel.Section>
           </ActionPanel>
         }
@@ -1123,7 +1129,7 @@ export default function NavigateCalendar() {
 
   return (
     <List
-      isLoading={searching ? searchLoading : isLoading || !currentGrid}
+      isLoading={searching ? searchLoading : isLoading || awaitingGrid}
       filtering={false}
       searchText={searchText}
       onSearchTextChange={onSearchTextChange}

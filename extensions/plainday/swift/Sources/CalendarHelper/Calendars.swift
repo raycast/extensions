@@ -3,7 +3,26 @@ import EventKit
 import RaycastSwiftMacros
 
 /// A store with calendar access. Exits with "denied" or "timeout" when it can't have it.
-func authorizedStore() -> EKEventStore {
+///
+/// With `mayAsk` false it only reads the access Raycast already has, and exits with "notAsked" when
+/// macOS hasn't asked yet, so its dialog can't appear. A widget has to say false: Raycast doesn't let
+/// one ask for anything unless the user presses something.
+func authorizedStore(mayAsk: Bool = true, wait: Double = 10) -> EKEventStore {
+    guard mayAsk else {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess:
+            return EKEventStore()
+        case .notDetermined, .writeOnly: // macOS can still ask to raise write-only to full access
+            emit([
+                "ok": false,
+                "error": "notAsked",
+                "message": "Raycast hasn't asked for full calendar access yet.",
+            ], exit: 4)
+        default:
+            emitDenied()
+        }
+    }
+
     let store = EKEventStore()
     let sem = DispatchSemaphore(value: 0)
 
@@ -16,22 +35,30 @@ func authorizedStore() -> EKEventStore {
         sem.signal()
     }
 
-    if sem.wait(timeout: .now() + 10) == .timedOut {
+    if sem.wait(timeout: .now() + wait) == .timedOut {
         emit([
             "ok": false,
             "error": "timeout",
-            "message": "EventKit did not answer the authorization request within 10s.",
+            "message": "EventKit did not answer the authorization request within \(Int(wait))s.",
         ], exit: 3)
     }
 
-    guard granted else {
-        emit([
-            "ok": false,
-            "error": "denied",
-            "message": authError ?? "Calendar access was not granted to Raycast.",
-        ], exit: 2)
-    }
+    guard granted else { emitDenied(authError) }
     return store
+}
+
+func emitDenied(_ reason: String? = nil) -> Never {
+    emit([
+        "ok": false,
+        "error": "denied",
+        "message": reason ?? "Calendar access was not granted to Raycast.",
+    ], exit: 2)
+}
+
+/// Asks for calendar access and waits up to `wait` seconds for the answer.
+@raycast func requestAccess(wait: Double) {
+    _ = authorizedStore(wait: wait)
+    emit(["ok": true], exit: 0)
 }
 
 func hexColor(_ c: EKCalendar) -> String {
@@ -64,15 +91,15 @@ func describe(_ c: EKCalendar, defaultId: String) -> [String: Any] {
 }
 
 /// Every event calendar EventKit publishes.
-@raycast func calendars() {
-    let store = authorizedStore()
+@raycast func calendars(mayAsk: Bool) {
+    let store = authorizedStore(mayAsk: mayAsk)
     let defaultId = store.defaultCalendarForNewEvents?.calendarIdentifier ?? ""
     emit(["ok": true, "calendars": store.calendars(for: .event).map { describe($0, defaultId: defaultId) }], exit: 0)
 }
 
 /// Read-only event listing for the month grid. `calendarIds` null = every calendar EventKit publishes.
-@raycast func events(from: Double, to: Double, calendarIds: [String]?) {
-    let store = authorizedStore()
+@raycast func events(from: Double, to: Double, calendarIds: [String]?, mayAsk: Bool) {
+    let store = authorizedStore(mayAsk: mayAsk)
     guard to > from else {
         emit(["ok": false, "error": "usage", "message": "events expects <to> after <from>"], exit: 64)
     }
@@ -203,8 +230,8 @@ func describe(_ c: EKCalendar, defaultId: String) -> [String: Any] {
 /// watcher exits on its own when the window closes, even if the extension is killed.
 ///
 /// Async, so the main thread is free to deliver the notifications.
-@raycast func watch() async {
-    let store = authorizedStore()
+@raycast func watch(mayAsk: Bool) async {
+    let store = authorizedStore(mayAsk: mayAsk)
     setvbuf(stdout, nil, _IOLBF, 0)
     var pending: DispatchWorkItem? // only touched on the main queue
     let observer = NotificationCenter.default.addObserver(

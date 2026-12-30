@@ -12,6 +12,8 @@ export interface ParsedEvent {
   start: Date;
   end: Date;
   allDay: boolean;
+  /** Has times, and the text gave the end a later day of its own. Not for "10pm-1am". */
+  multiDay: boolean;
   /** Raw `/token` (lowercased, without the slash); resolved against calendars by the caller. */
   calendarToken?: string;
   location?: string;
@@ -49,6 +51,11 @@ const TIME_AFTER_DAY_FIRST = new RegExp(
 /** "10-10:30 Nov 18", "at 3 Nov 18", "3pm-4 Nov 18": a time by its colon, "at" or am/pm. Not before "Nov 18-20". */
 const TIME_BEFORE_DATE = new RegExp(
   `(?<![\\w:/.-])(at\\s+)?(${HOUR}(?:[ap]m)?\\s?-\\s?)?(${HOUR})\\s+(${MONTH_DAY}(?:,?\\s+\\d{4}\\b)?)(?!\\s?-)`,
+  "gi",
+);
+/** "9:15 to 10:30 Nov 18", "9 to 10 Nov 18", "4pm to 12am Nov 18" */
+const RANGE_BEFORE_DATE = new RegExp(
+  `(?<![\\w:/.-])(?:at\\s+)?(${HOUR}(?:\\s?[ap]m)?\\s+(?:to|until|till)\\s+${HOUR}(?:\\s?[ap]m)?)\\s+(${MONTH_DAY}(?:,?\\s+\\d{4}\\b)?)(?!\\s?(?:-|[ap]\\.?m))`,
   "gi",
 );
 /**
@@ -106,12 +113,21 @@ const addColons = (text: string) =>
     .replace(DIGITS_AFTER_AT, (_m, at: string, time: string) => at + withColon(time));
 
 const MARK = "\uE000";
+/** What goes before a date moved to after `before`, so chrono doesn't read "Call 555-0134 Nov 18" as the year 134 */
+const apartFrom = (before: string) => (/\d\s*$/.test(before) ? `${MARK} ` : "");
 /** "tomorrow 3-4" */
 const LEADING_TIME = new RegExp(`^,?\\s+(?=${BARE_TIME})`);
 
 /** `text` with the numbers beside its dates in a form chrono reads as times, or leaves alone */
 const timesBesideDates = (text: string) =>
   text
+    // Not "Nov 18 9am to 5pm Nov 20", where the start has a day already, or "Nov 18 to 20 Nov 25"
+    .replace(RANGE_BEFORE_DATE, (whole, range: string, date: string, at: number) => {
+      const before = text.slice(0, at);
+      return ENDS_IN_DATE.test(before) || ENDS_IN_MONTH.test(before)
+        ? whole
+        : `${apartFrom(before)}${date} at ${range}`;
+    })
     .replace(TIME_BEFORE_DATE, (whole, at = "", from = "", to: string, date: string) =>
       at || /:|m/i.test(from + to) ? `${date} at ${from}${to}` : whole,
     )
@@ -119,13 +135,93 @@ const timesBesideDates = (text: string) =>
     .replace(TIME_AFTER_DAY_FIRST, "$1 at ")
     .replace(TIME_AFTER_DATE, "$1 at ");
 
+/** "Fri 9am to Sun 5": the 5, when it's a time and not a range */
+const LEADING_HOUR = new RegExp(`^,?\\s+(?=${HOUR}(?![\\w:/%-]|\\s-|\\.\\d))`);
+/** What chrono takes for a range */
+const RANGE_WORD = "(?:-|\\b(?:to|until|till|through)\\b)";
+const RANGE_WORDS = new RegExp(RANGE_WORD, "gi");
+/**
+ * "Fri 9am to Sun 5pm", "Nov 18-19 9am": the range's second half starts with a day. Not "10pm-1am tomorrow", or
+ * "12pm to 1 Nov 1", where the 1 is a time.
+ */
+const ENDS_ON_A_DAY = new RegExp(
+  `${RANGE_WORD}\\s*(?:(?:this|next)\\s+)?(?!\\d{1,2}\\s+${MONTH}\\s+\\d)${DATE_WORD}(?!\\w)|(?<!\\d(?:st|nd|rd|th)?\\s+)${MONTH_DAY}\\s*${RANGE_WORD}\\s*\\d{1,2}(?![\\w:])(?!\\s?[ap]m)`,
+  "i",
+);
+/** "18 Nov 9am to 20 Nov 5pm": chrono takes "9am to 20" for hours, so the end's month goes first */
+const DAY_FIRST_END = new RegExp(
+  `(?<!\\w)(${DATE_WORD},?\\s+(?:at\\s+)?${HOUR}(?:\\s?[ap]m)?\\s*${RANGE_WORD}\\s*)(\\d{1,2}(?:st|nd|rd|th)?)\\s+(${MONTH})`,
+  "gi",
+);
+// "Midnight" at the end of a range: chrono puts it at the start of a day and moves the range's start back to fit, into
+// last week or last year. It reads "12am" right.
+/** Two digits right after a month are its day, and so is one, but for "18 Nov 9" */
+const NO_TIME = "(?![\\w:]|\\s?[ap]\\.?m)";
+const NOT_A_DAY = `(?<!\\b${MONTH}\\s+(?=\\d\\d${NO_TIME})|(?<!\\d(?:st|nd|rd|th)?\\s+)\\b${MONTH}\\s+(?=\\d${NO_TIME}))(?!\\d{1,2}\\s+${MONTH})`;
+/** The time a range starts at. Not the year in "Nov 18 2027 to". */
+const RANGE_START = `(?<![\\w:/.,$#-])${NOT_A_DAY}(?!(?<=\\b${MONTH_DAY},?\\s+)20\\d\\d)(?:(?:${HOUR}|${DIGITS})(?:\\s?[ap]\\.?m\\.?|[ap])?|noon|midnight)`;
+/** "4pm to midnight", "9am Fri to midnight", "9 to noon". Not "Drive to midnight". */
+const WORD_AFTER_RANGE = new RegExp(
+  `(${RANGE_START})(?:,?\\s+(?:on\\s+)?(${DATE_WORD}))?(\\s*${RANGE_WORD}\\s*)(midnight|noon)\\b`,
+  "gi",
+);
+/** "midnight to 2am", "noon-1", "noon to 5 Nov 18". Not before a day: "noon to 20 Nov", "noon to 11/20". */
+const WORD_BEFORE_RANGE = new RegExp(
+  `\\b(midnight|noon)(?=\\s*${RANGE_WORD}\\s*\\d)(?!\\s*${RANGE_WORD}\\s*\\d{1,2}(?:/|(?:st|nd|rd|th)?\\s+${MONTH}(?!\\s+\\d{1,2}(?![\\w:]|\\s?[ap]\\.?m))))`,
+  "gi",
+);
+const END_DAY = `(?:(?:this|next)\\s+)?${DATE_WORD}(?!\\w)`;
+/** "9am to Sat midnight" */
+const MIDNIGHT_ON_END_DAY = new RegExp(
+  `(${RANGE_START}(?:,?\\s+(?:on\\s+)?${DATE_WORD})?\\s*${RANGE_WORD}\\s*${END_DAY}),?\\s+(?:at\\s+)?midnight\\b`,
+  "i",
+);
+/** "Fri 9am to midnight Sat", "9am Fri to midnight Sat". Not "4pm to midnight Fri", which is one evening. */
+const MIDNIGHT_BEFORE_END_DAY = new RegExp(
+  `((?:(?<!\\w)${DATE_WORD},?\\s+(?:at\\s+)?${RANGE_START}|${RANGE_START},?\\s+(?:on\\s+)?${DATE_WORD})\\s*${RANGE_WORD}\\s*)midnight\\s+(?:on\\s+)?(${END_DAY})`,
+  "i",
+);
+/** "noon to Sat midnight": the noon */
+const WORD_STARTS_RANGE = new RegExp(`\\b(midnight|noon)(?=(?:,?\\s+(?:on\\s+)?${DATE_WORD})?\\s*${RANGE_WORD})`, "gi");
+const clockTime = (word: string) => (word.toLowerCase() === "noon" ? "12pm" : "12am");
+/** `text` with the "midnight" and "noon" of its ranges as 12am and 12pm */
+const wordsToTimes = (text: string) =>
+  text
+    // Chrono also moves "9am Fri to 12am" back, but not "Fri 9am to 12am"
+    .replace(WORD_AFTER_RANGE, (_m, from: string, date: string | undefined, to: string, word: string, at: number) =>
+      [date ? `${apartFrom(text.slice(0, at))}${date} ` : "", from, to, clockTime(word)].join(""),
+    )
+    .replace(WORD_BEFORE_RANGE, clockTime);
+
+/** `rest` with those words back as typed, for a title such as "Sat 2pm Review noon-3 logs" */
+const timesToWords = (rest: string, typed: string) => {
+  const midnight = typed.match(/midnight/i)?.[0];
+  const noon = typed.match(/noon/i)?.[0];
+  if (midnight && !/\b12\s?am?\b/i.test(typed)) rest = rest.replace(/\b12am\b/g, midnight);
+  if (noon && !/\b12\s?pm?\b/i.test(typed)) rest = rest.replace(/\b12pm\b/g, noon);
+  return rest;
+};
+
+/** Further off than this, an end with no year fell before the start and chrono took it for the next year's */
+const TOO_LONG_DAYS = 300;
+
 const AT = /\bat\s+(.+)$/i;
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const onDay = (day: Date, time: Date) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.getHours(), time.getMinutes());
+/** Days from `a` to `b` by the calendar, so a clock change doesn't count */
+const daysBetween = (a: Date, b: Date) =>
+  Math.round(
+    (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) /
+      86400_000,
+  );
+/** With no am or pm, 1 to 6 is the afternoon */
+const inAfternoon = (time: Date) => time.getHours() >= 1 && time.getHours() <= 6;
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+/** 11:59 PM */
+const LAST_MINUTE = 24 * 60 - 1;
 /** `start` in the half of the day that makes the range to `end` shortest: "6-7am", "11-12pm", "10-1pm" */
 function nearestBefore(end: Date, start: Date): Date {
   const morning = minutesOf(start) % 720;
@@ -134,7 +230,33 @@ function nearestBefore(end: Date, start: Date): Date {
   return new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, best);
 }
 
+/**
+ * Whether the text gave the end a day of its own. Chrono's `isCertain` doesn't say: it's as sure of the day in
+ * "Nov 18 9am to 5pm". Nor does an end on another day: that's where it puts the end of "12:30-1:30", and "midnight"
+ * can come out weeks away. With a range of times as well as one of days ("12:30-1:30 Nov 18-20"), the times are the
+ * first day's.
+ */
+function endsOnTypedDay(hit: chrono.ParsedResult): boolean {
+  return !!hit.end && hit.text.match(RANGE_WORDS)?.length === 1 && ENDS_ON_A_DAY.test(hit.text);
+}
+
+/** Chrono swaps the ends of a range typed backwards, such as "tomorrow 9am to today 5pm" */
+function isSwapped(hit: chrono.ParsedResult, now: Date): boolean {
+  const [first] = chrono.parse(hit.text.split(RANGE_WORDS)[0], now, { forwardDate: true });
+  const typed = first?.start.date();
+  return !!typed && !!hit.end && daysBetween(typed, hit.end.date()) === 0 && daysBetween(typed, hit.start.date()) < 0;
+}
+
 export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedEvent {
+  return parse(input, opts, true) ?? (parse(input, opts, false) as ParsedEvent);
+}
+
+/**
+ * With `closeOfDay`, the midnight of "to Sat midnight" is the end of Saturday, where "to Sat 12am" is its start. It's
+ * read as a minute before, which keeps the end on its own day, and the minute is added after. Undefined if the text has
+ * such a midnight but it didn't come out as the end.
+ */
+function parse(input: string, opts: ParseOptions, closeOfDay: boolean): ParsedEvent | undefined {
   const now = opts.now ?? new Date();
   const day = startOfDay(opts.day ?? now);
   const defaultMinutes = opts.defaultMinutes ?? 30;
@@ -160,8 +282,19 @@ export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedE
   let start: Date;
   let end: Date | undefined;
   let allDay: boolean;
-  text = addColons(text);
+  let multiDay = false;
+  let endsAtDaysClose = false;
+  if (closeOfDay) {
+    const dayFirst = text.replace(MIDNIGHT_BEFORE_END_DAY, "$1$2 midnight");
+    text = dayFirst.replace(MIDNIGHT_ON_END_DAY, "$1 at 11:59pm");
+    endsAtDaysClose = text !== dayFirst;
+    if (endsAtDaysClose) text = text.replace(WORD_STARTS_RANGE, clockTime);
+  }
+  text = addColons(wordsToTimes(text));
   text = text.replace(SHORT_MERIDIEM, "$1$2m");
+  text = text.replace(DAY_FIRST_END, "$1$3 $2");
+  // Before "9:15 to 10:30 Nov 18" is turned around, which puts the day right after the "to"
+  const endsOnADay = ENDS_ON_A_DAY.test(text);
   text = timesBesideDates(text);
   let [hit] = chrono.parse(text, now, { forwardDate: true });
   // "tomorrow 3-4": chrono leaves the number behind, so say it's a time and read it again
@@ -173,27 +306,66 @@ export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedE
       [hit] = chrono.parse(text, now, { forwardDate: true });
     }
   }
+  // "Fri 9am to Sun 5": the same for the end's
+  if (hit?.end && endsOnADay && hit.start.isCertain("hour") && !hit.end.isCertain("hour")) {
+    const dateEnd = hit.index + hit.text.length;
+    if (LEADING_HOUR.test(text.slice(dateEnd))) {
+      const retry = text.slice(0, dateEnd) + text.slice(dateEnd).replace(LEADING_HOUR, " at ");
+      const [again] = chrono.parse(retry, now, { forwardDate: true });
+      if (again?.end?.isCertain("hour") && daysBetween(again.start.date(), again.end.date()) > 0) {
+        text = retry;
+        hit = again;
+      }
+    }
+  }
   if (hit) {
     text = text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length);
-    const s = hit.start;
+    const typedEndDay = endsOnADay && endsOnTypedDay(hit);
+    const swapped = typedEndDay && isSwapped(hit, now);
+    const s = swapped && hit.end ? hit.end : hit.start;
+    const e = swapped ? hit.start : hit.end;
     const hasDate = s.isCertain("day") || s.isCertain("weekday") || s.isCertain("month");
     allDay = !s.isCertain("hour");
     let startDate = s.date();
     // A bare time ("9:30", "3pm") goes on the day selected in the navigator, even if it's passed
     if (!hasDate) startDate = allDay ? day : onDay(day, startDate);
-    const endHasMeridiem = hit.end?.isCertain("meridiem") ?? false;
+    const endHasMeridiem = e?.isCertain("meridiem") ?? false;
+    // Days from the start's to the end's, when the text gave the end its own
+    let days = 0;
+    if (e && typedEndDay && !allDay) {
+      // "9am to Sun 5pm" starts on the selected day, so Sunday is the next one from there, not from today
+      const weekday = !hasDate && !e.isCertain("day") ? e.get("weekday") : null;
+      days = weekday === null ? daysBetween(startDate, e.date()) : (weekday - startDate.getDay() + 7) % 7;
+      if (days < 0 || (days > TOO_LONG_DAYS && !e.isCertain("year"))) {
+        warnings.push("The end date is before the start, so it ends on the first day");
+        days = 0;
+      }
+    }
+    multiDay = days > 0;
     if (!allDay && !s.isCertain("meridiem")) {
-      if (hit.end && endHasMeridiem) {
-        startDate = nearestBefore(hit.end.date(), startDate);
-      } else if (startDate.getHours() >= 1 && startDate.getHours() <= 6) {
+      if (e && endHasMeridiem && !multiDay) {
+        startDate = nearestBefore(e.date(), startDate);
+      } else if (inAfternoon(startDate)) {
         // "at 3" with no am/pm: 1–6 o'clock means afternoon
         startDate = new Date(startDate.getTime() + 12 * 3600_000);
       }
     }
     start = allDay ? startOfDay(startDate) : startDate;
-    if (hit.end) {
-      let endDate = hit.end.date();
-      if (!allDay) {
+    if (e) {
+      let endDate = e.date();
+      if (multiDay) {
+        // "Sunday" ends at the start's time, "Sunday evening" at chrono's
+        const hasTime = e.isCertain("hour") || /\b(?:morning|afternoon|evening|night)\b/i.test(hit.text);
+        const time = hasTime ? endDate : start;
+        const later = e.isCertain("hour") && !endHasMeridiem && inAfternoon(time) ? 12 : 0;
+        endDate = new Date(
+          start.getFullYear(),
+          start.getMonth(),
+          start.getDate() + days,
+          time.getHours() + later,
+          time.getMinutes(),
+        );
+      } else if (!allDay) {
         endDate = onDay(start, endDate);
         // "12:30-1:30": chrono reads the end as 1:30 AM. An end that says am or pm is only ever the next day's.
         const step = endHasMeridiem ? 24 : 12;
@@ -203,7 +375,12 @@ export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedE
       }
       end = endDate;
     }
+    if (endsAtDaysClose) {
+      if (!end || minutesOf(end) !== LAST_MINUTE || minutesOf(start) === LAST_MINUTE) return undefined;
+      end = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+    }
   } else {
+    if (endsAtDaysClose) return undefined;
     allDay = true;
     start = day;
     warnings.push("No date or time found, so it's all-day on the selected day");
@@ -216,7 +393,7 @@ export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedE
   } else if (durationMin) {
     warnings.push("Both a time range and a duration: using the range");
   }
-  text = squash(text.split(MARK).join(" "));
+  text = timesToWords(squash(text.split(MARK).join(" ")), input);
 
   // 4. Location: "at …" to the end
   let location: string | undefined;
@@ -231,7 +408,7 @@ export function parseQuickEvent(input: string, opts: ParseOptions = {}): ParsedE
     .replace(/^[\s,-]+/, "");
   if (!title) warnings.push("No title yet");
 
-  return { title, start, end: end as Date, allDay, calendarToken, location, warnings };
+  return { title, start, end: end as Date, allDay, multiDay, calendarToken, location, warnings };
 }
 
 /** "Home" → "home", "Book Club: Ana & José" → "book-club-ana-jose" */

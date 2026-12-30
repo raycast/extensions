@@ -26,14 +26,12 @@ import {
   dayKey,
   displayColor,
   formatRange,
-  formatTime,
   isDeclined,
   isVisibleColor,
   listEvents,
   mdEscape,
   parseDayKey,
   refreshSources,
-  sameDay,
 } from "./events";
 import {
   createMeetEvent,
@@ -59,39 +57,15 @@ import {
   startSigningIn,
   viewLifecycle,
 } from "./create-slot";
-import { parseQuickEvent, slugify } from "./quick-event/parse";
+import { Choice, choicesFor, resolveToken } from "./quick-event/calendars";
+import { parseQuickEvent } from "./quick-event/parse";
+import { whenText } from "./quick-event/when";
 import { CalendarItem } from "./types";
 import { listCalendars } from "./utils";
 
 /* ------------------------------------------------------------------ *
  * Calendars and /tokens
  * ------------------------------------------------------------------ */
-
-interface Choice {
-  cal: CalendarItem;
-  slug: string;
-}
-
-/** Writable calendars with a unique /slug each: the title, plus the account when titles repeat. */
-function choicesFor(calendars: CalendarItem[]): Choice[] {
-  const writable = calendars.filter((c) => c.writable !== false);
-  const count = new Map<string, number>();
-  for (const c of writable) count.set(slugify(c.title), (count.get(slugify(c.title)) ?? 0) + 1);
-  return writable.map((cal) => {
-    const base = slugify(cal.title) || "calendar";
-    return { cal, slug: (count.get(base) ?? 0) > 1 ? `${base}-${slugify(cal.source)}` : base };
-  });
-}
-
-/** Exact slug, else the one slug starting with the token, else the one with a word starting with it. */
-function resolveToken(token: string, choices: Choice[]): { choice?: Choice; matches: Choice[] } {
-  const exact = choices.find((c) => c.slug === token);
-  if (exact) return { choice: exact, matches: [exact] };
-  const prefix = choices.filter((c) => c.slug.startsWith(token));
-  if (prefix.length) return { choice: prefix.length === 1 ? prefix[0] : undefined, matches: prefix };
-  const word = choices.filter((c) => c.slug.split("-").some((w) => w.startsWith(token)));
-  return { choice: word.length === 1 ? word[0] : undefined, matches: word };
-}
 
 /** The Google calendar behind an EventKit calendar, when it is one. */
 function googleTarget(cal: CalendarItem): GoogleTarget | undefined {
@@ -308,7 +282,7 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
       });
       toast.style = Toast.Style.Success;
       toast.title = `Created “${parsed.title}”`;
-      toast.message = `${whenText()} · ${target!.cal.title}`;
+      toast.message = `${whenText(parsed)} · ${target!.cal.title}`;
       release(a);
       onCreated(parsed.start);
       pop();
@@ -442,21 +416,9 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
       result,
       copied,
       title: parsed.title,
-      when: whenText(),
+      when: whenText(parsed),
       calendar: `${cal.title} · ${cal.source}`,
     });
-  }
-
-  function whenText(): string {
-    const date = parsed.start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-    if (parsed.allDay) {
-      if (sameDay(parsed.start, parsed.end)) return `${date}, all day`;
-      const endDate = parsed.end.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-      return `${date} – ${endDate}, all day`;
-    }
-    const mins = Math.round((parsed.end.getTime() - parsed.start.getTime()) / 60000);
-    const dur = `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}`;
-    return `${date}, ${formatTime(parsed.start)} – ${formatTime(parsed.end)} (${dur})`;
   }
 
   function previewMarkdown(): string {
@@ -473,7 +435,7 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
         "⌘↵ creates it in Google Calendar with a Google Meet link (Google calendars only).",
       ].join("\n");
     }
-    const lines = [`### ${mdEscape(parsed.title || "(no title yet)")}`, "", `**${whenText()}**`];
+    const lines = [`### ${mdEscape(parsed.title || "(no title yet)")}`, "", `**${whenText(parsed)}**`];
     const warn = [...parsed.warnings];
     if (parsed.calendarToken && !target) {
       const m = token?.matches ?? [];
@@ -535,7 +497,7 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
       ) : (
         <List.Item
           title={text.trim() ? parsed.title || "(no title yet)" : "New event"}
-          subtitle={text.trim() ? whenText() : "Type the event above"}
+          subtitle={text.trim() ? whenText(parsed) : "Type the event above"}
           icon={{ source: Icon.Plus, tintColor: tint(target?.cal.color) }}
           detail={
             <List.Item.Detail

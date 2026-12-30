@@ -18,9 +18,10 @@ const TIME_FORMAT = "h:mma";
 
 // A running time entry: `line` is the entry's line in the note at `path` (vault-relative). `task` is
 // its task as ⌘T's dropdown shows it; `title` is that without the marks that end the line (⭕, 📝, 🆓);
-// `project` is the note its ⭕ or 🗃️ links, by name.
+// `project` is the note its ⭕ or 🗃️ links, by name; `day` is its note's day, as messages name it.
 export interface Timer {
   path: string;
+  day: string;
   line: number;
   start: string;
   task: string;
@@ -30,6 +31,9 @@ export interface Timer {
   minutes: number;
 }
 
+// A daily note: its path (vault-relative), its day as messages name it, and how many days ago that was
+type DailyNote = Pick<Timer, "path" | "day" | "daysAgo">;
+
 // An open task or event in today's note, as ⌘T's dropdown lists it
 export interface Task {
   line: number;
@@ -37,7 +41,8 @@ export interface Task {
 }
 
 // settings: the vault folder isn't there or isn't a vault; note: no daily note for today; changed: the note changed under us;
-// long: a stop now would make an entry of 12 hours or more; logic: an error from timeReport.js,
+// long: a timer whose end time has to be typed in its note, since a stop now would make an entry of 12 hours
+// or more, or it's from an earlier day and another was to start; logic: an error from timeReport.js,
 // shown as it is
 export type ErrorKind = "settings" | "note" | "changed" | "long" | "logic";
 
@@ -113,8 +118,7 @@ export class Vault {
     return this.notePath(this.clock());
   }
 
-  notePath(day: moment.Moment): string {
-    const { folder, format } = this.dailyOpts();
+  notePath(day: moment.Moment, { folder, format } = this.dailyOpts()): string {
     return `${folder ? folder + "/" : ""}${day.format(format)}.md`;
   }
 
@@ -127,12 +131,12 @@ export class Vault {
   timers(): Timer[] {
     const logic = this.logic();
     const out: Timer[] = [];
-    for (const { rel, daysAgo } of this.days()) {
-      const text = this.read(rel);
+    for (const note of this.days()) {
+      const text = this.read(note.path);
       if (text === null) continue;
       // Most notes have no running entry; skip the ones without anything like a start time
-      if (daysAgo > 0 && !/\d:\d\d\s?[ap]m\s*[-–—]/i.test(text)) continue;
-      out.push(...this.timersIn(logic, text, rel, daysAgo));
+      if (note.daysAgo > 0 && !/\d:\d\d\s?[ap]m\s*[-–—]/i.test(text)) continue;
+      out.push(...this.timersIn(logic, text, note));
     }
     return out;
   }
@@ -151,14 +155,21 @@ export class Vault {
   }
 
   // Starts a timer on a task in today's note, stopping any running there first, so only one ever
-  // runs. The task is found again by its label if lines moved since `tasks()`. Returns what happened.
+  // runs. One left running on an earlier day is refused (kind "long"), however long it has run: its end
+  // time gets typed in its note, and nothing changes here. The task is found again by its label if lines
+  // moved since `tasks()`. Returns what happened.
   start(task: Task): string {
     const logic = this.logic();
-    const rel = this.todayPath();
+    const left = this.timers().find((t) => t.daysAgo > 0);
+    if (left) {
+      const since = `${left.day} ${left.start}`;
+      throw new VaultError("long", `${left.task} has been running since ${since}: type its end time`, left);
+    }
+    const [today] = this.days();
     const now = this.clock().format(TIME_FORMAT);
     let stopped: Timer[] = [];
-    this.edit(rel, (text) => {
-      stopped = this.timersIn(logic, text, rel, 0);
+    this.edit(today.path, (text) => {
+      stopped = this.timersIn(logic, text, today);
       for (const timer of stopped) {
         const r = logic.toggleText(text, timer.line, now, 0, true);
         if (r.jump)
@@ -183,7 +194,7 @@ export class Vault {
     const now = this.clock().format(TIME_FORMAT);
     let minutes = timer.minutes;
     this.edit(timer.path, (text) => {
-      const found = this.timersIn(logic, text, timer.path, timer.daysAgo);
+      const found = this.timersIn(logic, text, timer);
       const current =
         found.find((t) => t.line === timer.line && t.start === timer.start) ??
         found.find((t) => t.start === timer.start && t.task === timer.task);
@@ -200,7 +211,7 @@ export class Vault {
 
   // ---------------------------------------------------------------- helpers
 
-  private timersIn(logic: TimeReport, text: string, rel: string, daysAgo: number): Timer[] {
+  private timersIn(logic: TimeReport, text: string, { path: rel, day, daysAgo }: DailyNote): Timer[] {
     const lines = logic.lines(text);
     const { visible } = logic.scan(lines);
     const now = this.clock();
@@ -216,6 +227,7 @@ export class Vault {
       const mark = logic.lineLinks(logic.classify(taskLine).body).marks[0];
       return {
         path: rel,
+        day,
         line,
         start,
         task,
@@ -248,25 +260,26 @@ export class Vault {
     throw new VaultError("changed", `Couldn't find ${task.label} in today's note any more`);
   }
 
-  // Today's note and the earlier daily notes that exist, newest first
-  private days(): { rel: string; daysAgo: number }[] {
-    const { folder, format } = this.dailyOpts();
+  // Today's note, then the last RECENT_DAYS days' notes, newest first, whether they exist or not. Their
+  // paths come from the vault's format, so the notes can be in dated folders.
+  private days(): DailyNote[] {
+    const opts = this.dailyOpts();
     const today = this.clock().clone().startOf("day");
-    const out = [{ rel: this.todayPath(), daysAgo: 0 }];
-    let names: string[] = [];
-    try {
-      names = fs.readdirSync(path.join(this.root, folder));
-    } catch {
-      return out;
+    const dates = Array.from({ length: RECENT_DAYS + 2 }, (_, n) => today.clone().subtract(n, "days"));
+    const paths = dates.map((date) => this.notePath(date, opts));
+    const out: DailyNote[] = [];
+    for (let n = 0; n <= RECENT_DAYS; n++) {
+      // A note for a week or more counts from its first day, and today's isn't an earlier one too. A
+      // format without a month gives an older day a path that's already listed.
+      const isFirstDay = paths[n] !== paths[n + 1];
+      if (n > 0 && (!isFirstDay || out.some((note) => note.path === paths[n]))) continue;
+      // In dated folders the file's name can be only "20", so its day is written out
+      const isOneDay = isFirstDay && paths[n] !== paths[n - 1];
+      const inFolders = opts.format.includes("/");
+      const day = dates[n].format(inFolders && isOneDay ? "YYYY-MM-DD" : opts.format);
+      out.push({ path: paths[n], day, daysAgo: n });
     }
-    const earlier = names
-      .filter((n) => n.endsWith(".md"))
-      .map((n) => ({ n, day: moment(n.slice(0, -3), format, true) }))
-      .filter(({ day }) => day.isValid())
-      .map(({ n, day }) => ({ rel: `${folder ? folder + "/" : ""}${n}`, daysAgo: today.diff(day, "days") }))
-      .filter(({ daysAgo }) => daysAgo >= 1 && daysAgo <= RECENT_DAYS)
-      .sort((a, b) => a.daysAgo - b.daysAgo);
-    return [...out, ...earlier];
+    return out;
   }
 
   // A note's text without its byte order mark, or null when it doesn't exist

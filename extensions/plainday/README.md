@@ -1,6 +1,6 @@
 # Plainday for Raycast
 
-A keyboard-driven calendar and a task timer in Raycast, the companion to [Plainday](https://github.com/frankreporting/plainday), a plugin for Obsidian. **Mac only.**
+A keyboard-driven calendar and a task timer in Raycast, the companion to [Plainday](https://github.com/frankreporting/plainday), a plugin for Obsidian. **Mac only, macOS 14 or later.**
 
 | To use | You need |
 | --- | --- |
@@ -28,6 +28,7 @@ It also has two widgets, cards above Root Search: [**Timer**](#the-timer-widget)
 ## Navigate Calendar
 
 - One row per day, flowing continuously across months, with a month grid (today ringed in red, the selected day in a solid circle, each circle holding the day's calendar-colored dots, week numbers, light and dark mode, always six weeks tall) and, in the detail pane under it, the date and that day's events in columns
+- If a month's grid can't be drawn, its place says so and ⌘R tries again; the days and their events still work
 - Calendar sets (named groups of calendars) and single-calendar filters, picked from the dropdown by the search bar (⌘P), which also shows the month you're on ("Work · Oct 2026")
 - Search event titles, calendars and locations within ±12 months of where you are. Matching days are listed in date order at full width (date, event, calendar, start time), and a search opens on the first match on or after the day you were on, so ↑ goes back in time and ↓ forward. Clearing the search returns to that day, or stays on the match you moved to. Today, Go to Date and the day, week and month keys leave the search and land on the day you picked
 - Create events from one line of text, with a live preview, `/` calendar picking and conflicts shown for that day, or with a Google Meet link (⌘↵)
@@ -47,6 +48,7 @@ It also has two widgets, cards above Root Search: [**Timer**](#the-timer-widget)
 | ⌘G | Go to Date |
 | ⏎ | Show the day's events (start times in the list, the full time in the detail) |
 | ⌘⏎ | Join the day's next meeting |
+| ⌘R | Refresh, or try again when a month couldn't be drawn |
 | ⌘N | New event (one line: `Lunch Fri 12:30-1:30 at Blossom /home`) |
 | ⌘↵ (in New Event) | Create it in Google Calendar with a Google Meet link |
 | ⇧⌘C / ⌥⌘C / ⌥⇧⌘C (on an event) | Copy its meeting link / title / details |
@@ -55,6 +57,10 @@ It also has two widgets, cards above Root Search: [**Timer**](#the-timer-widget)
 | ⇧⌘D / ⇧⌘W / ⇧⌘M | Open daily / weekly / monthly note |
 
 New Event reads times the short way too: `4p`, `9a`, `6-7am`, `11-12pm`. With no am or pm, a start from 1 to 6 is the afternoon, 7 to 11 the morning, and 12 noon. A number right after a date is a time: `Lunch Nov 18 10-10:30`, `Call tomorrow 3-4`. The colon is optional: one or two digits are the hour, and three or four are the hour and then the minutes, so `10-1030` is 10 to 10:30 and `tomorrow 130` is 1:30. A number on its own, as in `Room 130`, stays in the title.
+
+An event can end on a later day: `Trip Fri 9am to Sun 5pm`. An end day with no time, as in `Trip Fri 9am until Sunday`, ends at the start's time. With no start day, as in `Trip 9am to Sun 5pm`, it starts on the selected day and ends on the next Sunday after it. A range up to midnight ends that night: `Trip Fri 4pm to midnight` ends Friday night, and `Trip Fri 9am to Sat midnight` ends Saturday night. If the end date is before the start, the event stays on its first day, and the preview says so.
+
+In New Event, `/` lists your calendars, each with a short name you can type instead of picking it, such as `/home`. Calendars with the same name get their account added (`/home-icloud`), and a number if that repeats too. Names with no Latin letters or digits are numbered: `/calendar`, `/calendar-2`.
 
 ### Google Meet
 
@@ -87,6 +93,7 @@ A card above Root Search with the event that's on now, or the next one: its titl
 
 - **Click the card, or press `↵` on it,** to join the meeting. With no meeting link, the event opens in Calendar.
 - **`⌘K` on the card** has *Join Meeting*, *Open in Calendar* and *Open Log Note* (`⇧⌘L`).
+- **If Raycast can't read your calendars yet,** the card says *Calendar access needed*. Click it, or press `↵` on it, and macOS asks for permission. The card never brings that up by itself.
 - **It shows the calendars Navigate Calendar is set to:** pick a set or a single calendar in its dropdown (⌘P), and the card follows.
 - **Which event:** the timed event that's on now, or the next to start. All-day, declined and canceled events are skipped, and an event that's on now stays until the next one is 10 minutes away. It looks a week ahead.
 - **Open Log Note with Obsidian closed** opens the vault first. If that takes longer than about 20 seconds, the card says to try again, since Raycast gives a card's action 30 seconds.
@@ -97,12 +104,12 @@ They edit today's daily note the way Plainday's ⌘T (*Toggle time entry*) does:
 
 **If today's note is open in Obsidian,** pause typing for a couple of seconds before you start or stop a timer in Raycast. The timer edits the note's file, and text you've only just typed can conflict with that.
 
-**Only one timer runs at a time.** Starting a timer while another runs switches: the running one ends at this minute and the new one starts at the same minute, so no time is counted twice.
+**Only one timer runs at a time.** Starting a timer while another runs switches: the running one ends at this minute and the new one starts at the same minute, so no time is counted twice. If the running one is from an earlier day, or has run 12 hours or more, its note opens in Obsidian to type the end time, and nothing else changes: the new timer doesn't start.
 
-**Start Timer** lists today's open tasks and events, with any running timer at the top. A sub-task isn't listed: its time is its task's. `↵` on a task starts its timer (stopping the running one), `↵` on a running timer stops it, `⌘O` opens today's note in Obsidian.
+**Start Timer** lists today's open tasks and events, with any running timer at the top. A sub-task isn't listed: its time is its task's. `↵` on a task starts its timer (stopping the running one), `↵` on today's running timer stops it, `⌘O` opens today's note in Obsidian.
 
 - **Keep Timer in view:** in Raycast's root search, mark Timer as a favorite (`⌘⇧F`) and drag it to the top of Favorites, so the running timer shows every time you open Raycast.
-- **A timer left running on an earlier day** (the last month's daily notes are checked) shows as `⚠ Running since 2026-09-19 3:00pm`. Stopping it now would log 12 hours or more, so selecting it opens its note in Obsidian to type the end time, as ⌘T does.
+- **A timer left running on an earlier day** (the last month's daily notes are checked) shows as `⚠ Running since 2026-09-19 3:00pm`. Selecting it, or starting another timer, opens its note in Obsidian to type the end time.
 - **The Timer row shows when the timer started,** not the time so far: Raycast refreshes a command's subtitle at most once a minute, so a running time would fall behind. A start or stop refreshes it right away. The widget shows the time so far.
 - **On a new install,** the first time you select Timer while one is running, it says the timer is still running and leaves it so, since Raycast labels that press “Activate Background Refresh”. From then on, selecting it stops the timer.
 

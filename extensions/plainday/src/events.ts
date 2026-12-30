@@ -1,12 +1,14 @@
-import { type ChildProcess, execFile, spawn } from "child_process";
+import { execFile, spawn } from "child_process";
 import { existsSync, mkdirSync, promises as fs, writeFileSync } from "fs";
 import { deflateSync } from "zlib";
 import { promisify } from "util";
 import { join } from "path";
 import { pathToFileURL } from "url";
 import { environment } from "@raycast/api";
+import { readHelper, watchHelper } from "./calendar-access";
 import { gridSize } from "./detail-layout";
 import { addDays, dayKey, formatTime, isDeclined, sameDay, startOfDay } from "./event-basics";
+import { checkWritten } from "./month-draw";
 import { stopChild } from "./stop-child";
 import { dateSpan } from "./text";
 import { CalendarAccessError, helperPath } from "./utils";
@@ -54,55 +56,28 @@ export interface CalEvent {
   calendarColor: string;
 }
 
-type EventsResult =
-  | { ok: true; events: CalEvent[] }
-  | { ok: false; error: "denied" | "timeout" | "usage" | "internal"; message?: string };
-
 /**
  * Read-only event fetch through the EventKit helper. `calendarIds` undefined = every
  * calendar EventKit publishes; an empty array = nothing (the helper enforces that too).
+ * With no calendar access yet it asks for it, unless `mayAsk` is false.
  */
-export async function listEvents(from: Date, to: Date, calendarIds?: string[]): Promise<CalEvent[]> {
+export async function listEvents(from: Date, to: Date, calendarIds?: string[], mayAsk = true): Promise<CalEvent[]> {
   if (calendarIds && calendarIds.length === 0) return [];
 
-  const bin = helperPath();
   const args = [
     "events",
     String(Math.floor(from.getTime() / 1000)),
     String(Math.ceil(to.getTime() / 1000)),
     JSON.stringify(calendarIds ?? null),
+    String(mayAsk),
   ];
-
-  let stdout: string;
-  try {
-    ({ stdout } = await execFileAsync(bin, args, { timeout: 15000, maxBuffer: 32 * 1024 * 1024 }));
-  } catch (e) {
-    // Non-zero exit still carries the JSON envelope on stdout.
-    const payload = (e as { stdout?: string }).stdout;
-    if (!payload) throw e;
-    stdout = payload;
-  }
-
-  const parsed = JSON.parse(stdout) as EventsResult;
-  if (!parsed.ok) {
-    if (parsed.error === "denied") {
-      throw new CalendarAccessError(
-        "denied",
-        parsed.message ?? "Grant Raycast calendar access in System Settings › Privacy & Security › Calendars.",
-      );
-    }
-    if (parsed.error === "timeout") {
-      throw new CalendarAccessError("timeout", parsed.message ?? "EventKit did not respond in time.");
-    }
-    throw new Error(parsed.message ?? `The calendar helper failed (${parsed.error})`);
-  }
-  return parsed.events;
+  return (await readHelper<{ events: CalEvent[] }>(helperPath(), args, 15000)).events;
 }
 
 /** Yesterday through a week out: enough to cover an event in progress and the next one. */
-export async function loadUpcoming(calendarIds?: string[]): Promise<CalEvent[]> {
+export async function loadUpcoming(calendarIds?: string[], mayAsk = true): Promise<CalEvent[]> {
   const today = startOfDay(new Date());
-  return listEvents(addDays(today, -1), addDays(today, 8), calendarIds);
+  return listEvents(addDays(today, -1), addDays(today, 8), calendarIds, mayAsk);
 }
 
 /**
@@ -477,26 +452,16 @@ function rgbaPng(width: number, height: number, rgba: Buffer): Buffer {
  * ------------------------------------------------------------------ */
 
 /**
- * Runs the helper's `watch` and calls `onChange` whenever the calendar database changes. Returns a
- * stop function. The helper also exits by itself when this process goes away (its stdin closes).
- * Without the helper there are no live updates; the event queries report it missing.
+ * Calls `onChange` whenever the calendar database changes. Returns a stop function. With no calendar
+ * access yet it asks for it, unless `mayAsk` is false; without access there are no live updates.
+ * Without the helper there are none either; the event queries report it missing.
  */
-export function watchCalendars(onChange: () => void): () => void {
-  let child: ChildProcess;
+export function watchCalendars(onChange: () => void, mayAsk = true): () => void {
   try {
-    // A binary that exists but can't run (ENOEXEC) throws here rather than emitting "error".
-    child = spawn(helperPath(), ["watch"], { stdio: ["pipe", "pipe", "ignore"] });
+    return watchHelper(helperPath(), mayAsk, onChange);
   } catch {
     return () => undefined;
   }
-  child.on("error", () => undefined);
-  child.stdout?.on("data", (d: Buffer) => {
-    if (d.toString().includes("changed")) onChange();
-  });
-  return () => {
-    child.stdin?.end();
-    stopChild(child);
-  };
 }
 
 const KEEP_RENDER_SETS = 16; // current month ± 1, across a few calendar scopes
@@ -604,6 +569,7 @@ export async function renderMonthImages(
         renders: files.map((file, selected) => ({ selected, file })),
       }),
     );
+    checkWritten(files.map((f) => join(dir, f)));
     await pruneRenders(root, key);
   }
 

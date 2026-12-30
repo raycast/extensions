@@ -3,6 +3,7 @@
 // opens the event in Calendar when it has no link.
 // It's a Stats card with one item, the event's title as its large value. Raycast's Status card draws its
 // title small and grey, over a bold subtitle.
+// It runs without anyone asking for it, so it never asks for calendar access by itself: only its button does.
 import {
   Action,
   ActionPanel,
@@ -15,7 +16,8 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { askForAccess } from "../calendar-access";
 import { loadCalendarSets } from "../calendar-sets";
 import { type CalEvent, calendarAppUrl, dayKey, loadUpcoming, meetingLink, watchCalendars } from "../events";
 import { nextEventCard, nextUp } from "../next-up";
@@ -23,7 +25,7 @@ import { createdLogMessage } from "../log-script";
 import { openLogNote, vaultIsSet } from "../obsidian";
 import { SCOPE_KEY, idsForArg, scopeIsValid, scopeToArg, storedScope } from "../scope";
 import { everySecond } from "../time-entries/watch";
-import { CALENDAR_PRIVACY_URL, CalendarAccessError, HelperMissingError, listCalendars } from "../utils";
+import { CALENDAR_PRIVACY_URL, CalendarAccessError, HelperMissingError, helperPath, listCalendars } from "../utils";
 import { VaultFolderError } from "../vault-folder.ts";
 
 // Raycast stops a card's action after 30 seconds. All of it gets 27, and Obsidian 20 of those to open,
@@ -34,7 +36,14 @@ const LOG_NOTE_MS = 27000;
 // Raycast stops a card's refresh after 30 seconds too. Reading the events can take 15 of those.
 const CALENDARS_MS = 10000;
 
-type Loaded = { events: CalEvent[] } | { problem: { title: string; subtitle: string; denied: boolean } };
+// How long the button waits for an answer to macOS's dialog, within an action's 30 seconds
+const ASK_SECONDS = 25;
+
+// While Raycast has never been asked, how often the card looks for access given some other way
+const RECHECK_MS = 10000;
+
+type Problem = { title: string; subtitle: string; access?: "denied" | "notAsked" };
+type Loaded = { events: CalEvent[] } | { problem: Problem };
 
 // The choice made in Navigate Calendar. A new Cache each time, so a choice made since is seen.
 function readScope(): string {
@@ -45,19 +54,24 @@ function readScope(): string {
 async function load(scope: string): Promise<Loaded> {
   try {
     const sets = scope.startsWith("set:") ? await loadCalendarSets() : [];
-    const calendars = scope.startsWith("cal:") ? await listCalendars(CALENDARS_MS) : [];
+    const calendars = scope.startsWith("cal:") ? await listCalendars(CALENDARS_MS, false) : [];
     const valid = scopeIsValid(scope, sets, calendars) ? scope : "all";
-    return { events: await loadUpcoming(idsForArg(scopeToArg(valid, sets))) };
+    return { events: await loadUpcoming(idsForArg(scopeToArg(valid, sets)), false) };
   } catch (error) {
-    const denied = error instanceof CalendarAccessError && error.kind === "denied";
-    const title =
-      error instanceof HelperMissingError
-        ? "Calendar helper missing"
-        : denied
-          ? "No calendar access"
-          : "Couldn't read your calendars";
-    return { problem: { title, subtitle: error instanceof Error ? error.message : String(error), denied } };
+    return problemFrom(error);
   }
+}
+
+function problemFrom(error: unknown): { problem: Problem } {
+  const subtitle = error instanceof Error ? error.message : String(error);
+  if (error instanceof HelperMissingError) return { problem: { title: "Calendar helper missing", subtitle } };
+  const kind = error instanceof CalendarAccessError ? error.kind : null;
+  if (kind === "denied") return { problem: { title: "No calendar access", subtitle, access: kind } };
+  if (kind === "notAsked") {
+    const why = "Raycast needs it to show your next event";
+    return { problem: { title: "Calendar access needed", subtitle: why, access: kind } };
+  }
+  return { problem: { title: "Couldn't read your calendars", subtitle } };
 }
 
 async function runLogNote(e: CalEvent) {
@@ -85,24 +99,39 @@ export default function NextEventWidget() {
   const [scope, setScope] = useState(readScope);
   const today = dayKey(now);
 
+  // Goes up to read the events again and start a new watcher: one that had no access has exited
+  const [run, setRun] = useState(0);
+  // The newest read's number. An older read that ends later is dropped.
+  const latest = useRef(0);
+  const asking = useRef(false);
+
   // Reads the events again when the calendars chosen, the day or the calendar database changes
   useEffect(() => {
-    let latest = 0;
+    let stopped = false;
     const reload = async () => {
-      const mine = ++latest;
+      if (stopped) return;
+      const mine = ++latest.current;
       const result = await load(scope);
-      if (mine === latest) {
+      if (!stopped && mine === latest.current) {
         setNow(new Date());
         setLoaded(result);
       }
     };
     void reload();
-    const stopWatching = watchCalendars(() => void reload());
+    const stopWatching = watchCalendars(() => void reload(), false);
     return () => {
-      latest = -1;
+      stopped = true;
       stopWatching();
     };
-  }, [scope, today]);
+  }, [scope, today, run]);
+
+  // Access given some other way (Navigate Calendar, or an answer after the button stopped waiting) sends
+  // the card nothing. Each read that finds none sets the next, so a slow one is never cut off.
+  useEffect(() => {
+    if (!loaded || !("problem" in loaded) || loaded.problem.access !== "notAsked") return;
+    const timer = setTimeout(() => setRun((n) => n + 1), RECHECK_MS);
+    return () => clearTimeout(timer);
+  }, [loaded]);
 
   // The card can come back within seconds of a choice made in Navigate Calendar, before Raycast has
   // stopped it, so it looks for a new choice each second. The countdown moves as each minute begins.
@@ -121,22 +150,40 @@ export default function NextEventWidget() {
   const card = nextEventCard(up, now);
   const link = up && meetingLink(up.event);
 
-  async function retry() {
-    const result = await load(scope);
-    setNow(new Date());
-    setLoaded(result);
+  function startOver() {
+    setLoaded(null);
+    setRun((n) => n + 1);
+  }
+
+  async function allowAccess() {
+    if (asking.current) return;
+    asking.current = true;
+    try {
+      await askForAccess(helperPath(), ASK_SECONDS);
+      startOver();
+    } catch (error) {
+      if (error instanceof CalendarAccessError && error.kind === "timeout") return startOver();
+      latest.current++; // a read still under way doesn't replace the answer
+      setLoaded(problemFrom(error));
+    } finally {
+      asking.current = false;
+    }
   }
 
   return (
     <Widget.Stats
       isLoading={!loaded}
       actions={
-        problem ? (
+        problem?.access === "notAsked" ? (
           <ActionPanel>
-            {problem.denied && (
+            <Action title="Allow Calendar Access" icon={Icon.Calendar} onAction={allowAccess} />
+          </ActionPanel>
+        ) : problem ? (
+          <ActionPanel>
+            {problem.access === "denied" && (
               <Action.Open title="Open Calendar Privacy Settings" icon={Icon.Gear} target={CALENDAR_PRIVACY_URL} />
             )}
-            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={startOver} />
           </ActionPanel>
         ) : up ? (
           <ActionPanel>

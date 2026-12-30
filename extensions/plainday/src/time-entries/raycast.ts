@@ -20,8 +20,7 @@ export function vault(): Vault {
 export function subtitle(timer: Timer | null): string {
   if (!timer) return "No timer running";
   if (timer.daysAgo > 0) {
-    const day = timer.path.split("/").pop()?.replace(/\.md$/, "") ?? "";
-    return `⚠ Running since ${day} ${timer.start} · ${timer.task}`;
+    return `⚠ Running since ${timer.day} ${timer.start} · ${timer.task}`;
   }
   // Its start, not the time so far: Raycast refreshes the row once a minute, so that ran behind the widget
   return `⏱ since ${timer.start} · ${timer.task}`;

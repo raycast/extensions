@@ -1,6 +1,6 @@
 // Start Timer: today's open tasks and events, with any running timer at the top. Enter on a task
-// starts its timer, stopping the one that's running (only one runs at a time); Enter on a running
-// timer stops it.
+// starts its timer, stopping the one that's running today (only one runs at a time); with one left on an
+// earlier day, that one's note opens instead. Enter on today's running timer stops it.
 import {
   Action,
   ActionPanel,
@@ -93,7 +93,7 @@ export default function Command() {
                 key={`${t.path}:${t.line}`}
                 icon={Icon.Warning}
                 title={t.task}
-                subtitle={`running since ${t.path.split("/").pop()?.replace(/\.md$/, "")} ${t.start}`}
+                subtitle={`running since ${t.day} ${t.start}`}
                 accessories={[{ text: "type its end time in Obsidian" }]}
                 actions={
                   <ActionPanel>
