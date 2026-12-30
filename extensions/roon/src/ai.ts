@@ -32,6 +32,10 @@ const NEXT: [RegExp, string][] = [
   [/different scales/, 'Nothing was done. Set one output at a time, or offer "up" or "down" instead.'],
   [/has no output/, "Nothing was done. Use one of these names, or ask which room is meant."],
   [/takes a level/, "Nothing was done. Tell the user this range, and do not pick another level yourself."],
+  [
+    /since its volume was shown/,
+    "Nothing was done. Call get-zones, then try again with a level that is right on the scale it shows.",
+  ],
   [/only supports volume up and down/, 'Nothing was done. Offer "up" or "down" instead.'],
 ];
 
@@ -75,9 +79,14 @@ export async function knownZone(name = ""): Promise<{ zone: Zone; isCurrent: boo
   throw new Error(name ? `${name} was not there when Roon was last asked` : "No zone was named");
 }
 
+const TOLD_KEY = "told-zones";
+// The zones as the AI has seen them last.
+export const loadTold = async (): Promise<Zone[]> => JSON.parse((await LocalStorage.getItem<string>(TOLD_KEY)) ?? "[]");
+
 // The notes say when to ask, because the AI may have a result without the instructions at hand.
 export async function describeZones({ zones }: Roon) {
   const described = await zonesForAI(zones);
+  await LocalStorage.setItem(TOLD_KEY, JSON.stringify(zones));
   const current = zones[described.findIndex(({ isCurrent }) => isCurrent)];
   const where = doubt(zones, current);
   const notes: string[] = [];
@@ -96,8 +105,8 @@ export async function describeZones({ zones }: Roon) {
   return { zones: described, notes };
 }
 
-// A result of find-music with what the AI does not get from it: the addresses of its cover in two sizes, and how many read the same.
-export type Shown = Choice & { id: string; cover?: string; large?: string; alike: number };
+// A result of find-music with what the AI does not get from it: the address of its cover, and how many read the same.
+export type Shown = Choice & { id: string; cover?: string; alike: number };
 
 // Made from all that is known of a recording, so that it means the same one whatever is searched for in between.
 export const idOf = (item: Choice) =>

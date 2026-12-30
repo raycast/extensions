@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, type LaunchProps, List } from "@ra
 import { NotConnected } from "./components/not-connected";
 import { cover } from "./icons";
 import { open, showFailure } from "./run";
+import { readZone } from "./screens";
 import { useQueue } from "./use-queue";
 import { useRoon } from "./use-roon";
 import { formatTime, keywords, QUEUE_LIMIT, type QueueItem, type SavedZone, shortTitle } from "./view";
@@ -10,7 +11,7 @@ import { formatTime, keywords, QUEUE_LIMIT, type QueueItem, type SavedZone, shor
 type Props = LaunchProps<{ launchContext?: { zone?: SavedZone } }>;
 
 export default function Queue({ launchContext }: Props) {
-  const { roon, zone, isConnected, isLoading, empty } = useRoon({ only: launchContext?.zone });
+  const { roon, zone, isConnected, isLoading, empty } = useRoon({ only: readZone(launchContext?.zone) });
   const { queue, isLate, retry } = useQueue({ roon, zone, isConnected });
 
   const [current, ...next] = (roon && zone && queue) || [];

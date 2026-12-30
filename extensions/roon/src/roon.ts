@@ -5,7 +5,7 @@ import RoonApiTransport from "node-roon-api-transport";
 import type { BrowseApi } from "./browse";
 import { applyQueue, isPlaying, type Output, QUEUE_LIMIT, type QueueItem, type Settings, type Zone } from "./view";
 
-export type Control = "playpause" | "previous" | "next" | "play" | "pause";
+export type Control = "playpause" | "previous" | "next" | "play" | "pause" | "stop";
 export type Roon = BrowseApi & {
   zones: Zone[];
   control: (zone: Zone, command: Control) => Promise<void>;
@@ -19,7 +19,7 @@ export type Roon = BrowseApi & {
   watchQueue: (zoneId: string, onChange: (queue: QueueItem[]) => void) => () => void;
   imageUrl: (key: string, size?: number) => string;
 };
-type Address = { host: string; port: number };
+export type Address = { host: string; port: number };
 // The library's own state (tokens), plus the server address that worked last, and what tells this Mac from others.
 type State = { address?: Address; tokens?: object; install?: string };
 export type Store = { load: () => Promise<State>; save: (state: State) => void };
@@ -43,7 +43,7 @@ const done = (send: (callback: (error: string | false) => void) => void) => answ
 
 type Api = Omit<Roon, "zones">;
 
-const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
+export const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
   `http://${host}:${port}/api/image/${encodeURIComponent(key)}?scale=fit&width=${size}&height=${size}&format=image/jpeg`;
 
 // Calls back after every change of a zone, also of its position alone.

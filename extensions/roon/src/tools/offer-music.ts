@@ -29,8 +29,8 @@ export default async function offerMusic({ kind, ids, zone: name }: Input) {
     if (wanted.length < 2) throw new Error("Nothing was shown, because one result is no choice.");
 
     const items = wanted.map((item) => {
-      const { title, subtitle, image, search, large } = item;
-      return { kind, title, subtitle, image, search, about: about(item), cover: large };
+      const { title, subtitle, image, search } = item;
+      return { kind, title, subtitle, image, search, about: about(item) };
     });
     const isMuted = isRecent && isSilent(zone);
     const offer: Offer = { zone: savedZone(zone), isMuted, items };

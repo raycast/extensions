@@ -16,7 +16,8 @@ export async function control(
   const isOn = isPlaying(zone);
   if (isOn === (command === "play")) return isOn ? "Already playing" : "Nothing was playing";
   if (!canPlay(zone)) throw new Error(`Nothing to play in ${zone.display_name}`);
-  // This also stops live radio, which cannot be paused.
-  await roon.control(zone, "playpause");
+  // Not "playpause", which does the opposite when somebody else was faster. Live radio cannot be paused, only stopped.
+  const pause = zone.is_pause_allowed === false ? "stop" : "pause";
+  await roon.control(zone, isOn ? pause : "play");
   return isOn ? "Paused" : "Playing";
 }

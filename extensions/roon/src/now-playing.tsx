@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { playerPicture } from "./picture";
 import type { Roon } from "./roon";
 import { open, showFailure } from "./run";
-import { COVER_SIZE, type Started } from "./screens";
+import { readStarted, type Started } from "./screens";
 import { useCovers } from "./use-covers";
 import { useQueue } from "./use-queue";
 import { connect, useRoon } from "./use-roon";
@@ -36,18 +36,16 @@ type Seen = { line1: string; line2?: string; line3?: string; image?: string };
 // The panel on the right cuts long text off, so everything about the track is on this card, where it wraps.
 function useCard(started: Started | undefined, roon: Roon | undefined, playing: Zone["now_playing"]) {
   const seen = useRef<Seen>(undefined);
-  // The zones saved before the first connection still have the track before the one that has just been started. Once Roon
-  // is gone there are no addresses for covers, so what was there stays.
-  if (playing && (roon || (!started && !seen.current))) {
-    const { image_key: key, three_line } = playing;
-    seen.current = { ...three_line, image: key && roon ? roon.imageUrl(key, COVER_SIZE) : undefined };
+  // The zones saved before the first connection still have the track before the one that has just been started.
+  if (playing && (roon || !started || seen.current)) {
+    seen.current = { ...playing.three_line, image: playing.image_key };
   }
   const isTrack = !!seen.current;
   const { line1, line2, line3, image } = seen.current ?? {
     line1: started?.title ?? "",
     line2: started?.about,
     line3: undefined,
-    image: started?.cover,
+    image: started?.image,
   };
   const [loaded] = useCovers([image]);
   // Nothing yet, and not a track without a cover.
@@ -65,7 +63,7 @@ function useCard(started: Started | undefined, roon: Roon | undefined, playing: 
 }
 
 export default function NowPlaying({ launchContext }: Props) {
-  const started = launchContext?.started;
+  const started = readStarted(launchContext?.started);
   const { roon, zone, control, isConnected, isLoading, empty } = useRoon({ only: started?.zone });
   const { queue } = useQueue({ roon, zone, isConnected });
   const playing = zone?.now_playing;

@@ -20,6 +20,7 @@ export type Zone = {
   is_next_allowed?: boolean;
   is_previous_allowed?: boolean;
   is_play_allowed?: boolean;
+  is_pause_allowed?: boolean;
   // Counts the item that plays.
   queue_items_remaining?: number;
   // Of the whole queue, with what is left of the track that plays. The library keeps this current as well.
@@ -62,7 +63,8 @@ export const isPlaying = (zone?: Zone) => zone?.state === "playing" || zone?.sta
 export const canPlay = (zone: Zone) => isPlaying(zone) || zone.is_play_allowed !== false;
 
 // A zone as it is saved. Grouping outputs gives the zone another id and another name, such as "Study + 1", so it is
-// found again by its first output. The name is for messages, and for outputs that Roon has given a new id.
+// found again by its first output. The name is for messages, and for what has nothing else: a zone that the AI names, or
+// one that an early version saved.
 // Quicklinks hold this too, so fields can only be added.
 export type SavedZone = { name: string; output?: string };
 export const savedZone = ({ display_name: name, outputs }: Zone): SavedZone => ({
@@ -96,12 +98,11 @@ export function followRecent(recent: RecentZone, zones: Zone[], now = Date.now()
 const plainName = (name: string) => name.trim().toLowerCase();
 export function findZone(zones: Zone[], saved?: SavedZone): Zone | undefined {
   if (!saved) return undefined;
+  // While this output is off, another room can have its name.
+  if (saved.output) return zones.find(({ outputs }) => outputs?.some(({ output_id: id }) => id === saved.output));
   const named = zones.filter((zone) => plainName(zone.display_name) === plainName(saved.name));
-  return (
-    zones.find(({ outputs }) => outputs?.some((output) => output.output_id === saved.output)) ??
-    // Two zones may have the same name, which then does not tell which one is meant.
-    (named.length === 1 ? named[0] : undefined)
-  );
+  // Two zones may have the same name, which then does not tell which one is meant.
+  return named.length === 1 ? named[0] : undefined;
 }
 
 // How long music in another room that played already does not take over from the zone used last.

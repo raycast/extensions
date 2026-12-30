@@ -17,6 +17,7 @@ import {
 // A task that is no longer wanted ends at once. It has no connection after that, so nothing more reaches Roon.
 export async function withRoon<T>(task: (roon: Roon) => Promise<T>, isWanted?: () => boolean): Promise<T> {
   let disconnect: (() => void) | undefined;
+  let isOver = false;
   let timeout: NodeJS.Timeout | undefined;
   let check: NodeJS.Timeout | undefined;
   const unwanted = new Promise<never>((_, reject) => {
@@ -31,11 +32,13 @@ export async function withRoon<T>(task: (roon: Roon) => Promise<T>, isWanted?: (
         saveLast({ zones: next.zones, at: Date.now() });
         resolve(next);
       };
-      connectRoon({ store, turn, brief: true, onChange }).then((stop) => (disconnect = stop), reject);
+      const onStart = (stop: () => void) => (isOver ? stop() : (disconnect = stop));
+      connectRoon({ store, turn, brief: true, onChange }).then(onStart, reject);
     });
     const roon = await Promise.race([connected, unwanted]);
     return await Promise.race([task(roon), unwanted]);
   } finally {
+    isOver = true;
     clearInterval(check);
     clearTimeout(timeout);
     disconnect?.();

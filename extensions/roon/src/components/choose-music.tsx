@@ -36,10 +36,10 @@ function Tile({ item, number, cover, actions }: TileProps) {
 /** Shows what fits a request to the AI side by side, and plays the one that is chosen. */
 export function ChooseMusic({ zone, isMuted, items }: Offer) {
   const { push } = useNavigation();
-  const covers = useCovers(items.map(({ cover }) => cover));
+  const covers = useCovers(items.map(({ image }) => image));
   const isStarting = useRef(false);
 
-  const start = async ({ about, cover, ...music }: Item, wanted?: string, done?: string) => {
+  const start = async ({ about, ...music }: Item, wanted?: string, done?: string) => {
     // Roon takes seconds for a search, enough to press again.
     if (isStarting.current) return;
     isStarting.current = true;
@@ -57,7 +57,7 @@ export function ChooseMusic({ zone, isMuted, items }: Offer) {
         toast.message = `${done} in ${zone.name}`;
       } else {
         await toast.hide();
-        push(<NowPlaying launchContext={{ started: { title: music.title, about, cover, zone } }} />);
+        push(<NowPlaying launchContext={{ started: { title: music.title, about, image: music.image, zone } }} />);
       }
       await refreshMenuBar();
     } catch (error) {

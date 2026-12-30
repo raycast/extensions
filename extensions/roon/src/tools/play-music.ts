@@ -2,7 +2,7 @@ import type { Tool } from "@raycast/api";
 import { about, advised, inRoom, isShuffled, knownZone, loadShown } from "../ai";
 import { type Kind, play } from "../music";
 import { showScreen } from "../run";
-import { COVER_SIZE, type Started } from "../screens";
+import type { Started } from "../screens";
 import { savedZone } from "../view";
 import { isSilent } from "../volume";
 
@@ -27,9 +27,7 @@ export default async function playMusic({ zone, ...wanted }: Input) {
     let isMuted = false;
     const message = await inRoom(async (roon, target) => {
       const played = await play(roon, target, music);
-      const { title, image } = music;
-      const cover = image && roon.imageUrl(image, COVER_SIZE);
-      started = { title, about: about(music), cover, zone: savedZone(target) };
+      started = { title: music.title, about: about(music), image: music.image, zone: savedZone(target) };
       isMuted = isSilent(target);
       return played;
     }, zone);

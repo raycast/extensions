@@ -123,16 +123,18 @@ export async function play(api: BrowseApi, zone: Zone, music: Music, wanted?: st
   return `${action === "Shuffle" ? "Shuffling" : "Playing"} ${shorten(music.title)}${items.length > 1 ? ` (first of ${items.length} alike)` : ""}`;
 }
 
-const isText = (value: unknown) => typeof value === "string" && value !== "";
+export const isText = (value: unknown) => typeof value === "string" && value !== "";
+export const isTextOrNone = (value: unknown) => value === undefined || isText(value);
 
 // Raycast hands over whatever the link says. If a part cannot be read, the whole link is refused, because without its
 // zone the music would play in another room, and without its cover it could be another recording.
 export function readLink(context?: Partial<Link>): Link | undefined {
   const { kind, title, subtitle, image, search: text, zone } = context ?? {};
   if (kind !== "album" && kind !== "playlist" && kind !== "station") return undefined;
-  if (!isText(title) || (kind === "album" && !isText(subtitle)) || (zone !== undefined && !isText(zone?.name)))
-    return undefined;
-  if ([subtitle, image, text, zone?.output].some((value) => value !== undefined && !isText(value))) return undefined;
+  if (!isText(title) || (kind === "album" && !isText(subtitle))) return undefined;
+  // The name alone could be that of another room by now.
+  if (zone !== undefined && !(isText(zone?.name) && isText(zone?.output))) return undefined;
+  if (![subtitle, image, text].every(isTextOrNone)) return undefined;
   return { kind, title: title!, subtitle, image, search: text, zone };
 }
 

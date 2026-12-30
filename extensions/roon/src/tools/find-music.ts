@@ -2,7 +2,6 @@ import { advised, describeZones, idOf, inList, saveShown } from "../ai";
 import { itemId, plain } from "../browse";
 import { type Choice, type Kind, listMusic } from "../music";
 import { withRoonForAI } from "../run";
-import { COVER_SIZE } from "../screens";
 
 const MOST = 15;
 
@@ -36,7 +35,6 @@ export default async function findMusic({ kind, query }: Input) {
         ...item,
         id: idOf(item),
         cover: item.image && roon.imageUrl(item.image, 256),
-        large: item.image && roon.imageUrl(item.image, COVER_SIZE),
         alike: all.filter((other) => itemId(other) === itemId(item)).length,
       }));
       // A second search that finds nothing must not take away what the user may choose from.
