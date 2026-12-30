@@ -4,6 +4,10 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add Superscribe MCP Server] - 2026-12-30
+
+- Add Superscribe to the official registry: list, read and search the transcripts and summaries of your own phone calls, meetings and dictations, and get usage reports. Hosted Streamable HTTP server at https://superscribe.io/mcp with an API key in the `x-api-key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Set to Send MCP Server] - 2026-12-30
 
 - Add Set to Send to the official registry: schedule Bluesky and Pinterest posts, with every post approved by the account owner on settosend.com first. Hosted Streamable HTTP server at https://settosend.com/api/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
