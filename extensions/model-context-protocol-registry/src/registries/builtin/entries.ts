@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "frontierbuilder-radar",
+    title: "Frontier Builder Radar",
+    description:
+      "Read-only, no auth. Look up reported pitfalls, pricing and alternatives for AI tools; Frontier Builder's own scan facts for remote MCP servers in the official MCP Registry (auth seen, write/delete-type tools, recent tool changes); compare a server's tool list with the latest scan; check a tool description against known injection-style text patterns; and list announced, dated model and API retirements, shutdowns, and auth and pricing changes. 8 tools, no account or API key. Official server run by Frontier Builder. Hosted Streamable HTTP server at https://mcp.frontierbuilder.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://frontierbuilder.ai/apple-touch-icon.png",
+    homepage: "https://frontierbuilder.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.frontierbuilder.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.frontierbuilder.ai/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
