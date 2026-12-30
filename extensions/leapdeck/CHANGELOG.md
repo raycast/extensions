@@ -1,6 +1,6 @@
 # Leapdeck Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Switch to any Space by name, number or app
 - Send the front window to another Space
