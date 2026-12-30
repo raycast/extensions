@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Fix Wrong and Ambiguous Due Days] - {PR_MERGE_DATE}
+## [Fix Wrong and Ambiguous Due Days] - 2026-12-30
 
 - Fix the **Reminders** widget showing the wrong day for reminders due in the evening west of UTC or early in the morning east of UTC.
 - Show the date instead of only a weekday for reminders a week or more overdue in the widget, and for all-day ones in **My Reminders**.
