@@ -1,5 +1,11 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Yambroz MCP Servers] - 2026-12-30
+
+- Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
+- Add Yambroz Free Tools to the official registry: search free online tools for text, images, PDFs, SEO, calculators, and converters. Hosted Streamable HTTP server with no sign-in or API key.
+
 ## [Add HypePaper MCP Server] - 2026-12-30
 
 - Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
