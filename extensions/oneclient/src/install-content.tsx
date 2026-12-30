@@ -316,24 +316,27 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
         ),
       }))
       .filter(({ builds }) => builds.length);
-    const deleteFrom = (name: string, { i, builds }: (typeof holding)[number]) => (
-      <Action
-        key={i.id}
-        title={name}
-        icon={Icon.Trash}
-        style={Action.Style.Destructive}
-        onAction={async () => {
-          await withToast(
-            `Deleting ${title(d)} from ${i.name}`,
-            `Deleted ${title(d)} from ${i.name}`,
-            `Could not delete ${title(d)}`,
-            async () => (await remove(builds, title(d))) ?? undefined,
-            `${d.hash} ${i.id}`,
-          );
-          revalidate();
-        }}
-      />
-    );
+    const deleteFrom = ({ i, builds }: (typeof holding)[number], menu = false) => {
+      const name = new Set(builds.map((c) => c.name)).size > 1 ? `${builds.length} items` : builds[0].name;
+      return (
+        <Action
+          key={i.id}
+          title={menu ? i.name : `Delete ${name} from ${i.name}`}
+          icon={Icon.Trash}
+          style={Action.Style.Destructive}
+          onAction={async () => {
+            await withToast(
+              `Deleting ${name} from ${i.name}`,
+              `Deleted ${name} from ${i.name}`,
+              `Could not delete ${name}`,
+              async () => (await remove(builds, name)) ?? undefined,
+              `${d.hash} ${i.id}`,
+            );
+            revalidate();
+          }}
+        />
+      );
+    };
     const run = async () => {
       const [result] = (await install([{ download: d, kind, instance: goal, replaces: replaces && [replaces] }])) ?? [];
       revalidate();
@@ -430,10 +433,10 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
             )}
             {holding.length > 1 ? (
               <ActionPanel.Submenu title="Delete from Instance…" icon={Icon.Trash}>
-                {holding.map((h) => deleteFrom(h.i.name, h))}
+                {holding.map((h) => deleteFrom(h, true))}
               </ActionPanel.Submenu>
             ) : (
-              holding.map((h) => deleteFrom(`Delete from ${h.i.name}`, h))
+              holding.map((h) => deleteFrom(h))
             )}
             <ActionPanel.Section>
               <Action.ShowInFinder path={d.path} />

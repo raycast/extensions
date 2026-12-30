@@ -69,7 +69,7 @@ async function runOnce(args: string[], timeout = 5 * 60_000, onOutput?: (text: s
       running.child.stdout?.on("data", onOutput);
       running.child.stderr?.on("data", (text: string) => text.includes(BUSY) || onOutput(text));
     }
-    running.child.stdin?.end();
+    running.child.stdin?.on("error", () => {}).end();
     return (await running).stdout;
   } catch (error) {
     if (error instanceof CliError || signal?.aborted) throw error;

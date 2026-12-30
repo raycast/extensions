@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { getAccounts } from "./accounts";
 import { cluster, isUnusable, oneclient, runCli } from "./cli";
-import { getRunning, getStages, kill } from "./games";
+import { Game, getRunning, getStages, kill } from "./games";
 import { Instance } from "./instances";
 import { getContent, hashes } from "./packages";
 import { databasePath } from "./paths";
@@ -135,6 +135,7 @@ export async function launch(instance: Instance, options: Options = {}) {
   let outdated = false;
   let updating = false;
   let started = false;
+  let game: Game | undefined;
   let inApp = false;
   signal?.addEventListener("abort", () => {
     toast.title = `Canceling ${name}`;
@@ -142,15 +143,19 @@ export async function launch(instance: Instance, options: Options = {}) {
     else toast.message = started && inApp ? "It stops as soon as it starts" : undefined;
     options.onStatus?.("Canceling");
   });
+  const alreadyRunning = async () => {
+    if (!(await findGame(instance))) return false;
+    toast.style = Toast.Style.Success;
+    toast.title = `${name} is already running`;
+    toast.message = undefined;
+    return true;
+  };
   try {
-    if (await findGame(instance)) {
-      toast.style = Toast.Style.Success;
-      toast.title = `${name} is already running`;
-      return;
-    }
+    if (await alreadyRunning()) return;
     try {
-      await inTurn(
+      const launched = await inTurn(
         async () => {
+          if (await alreadyRunning()) return false;
           await restoreAccount();
           const accounts = await getAccounts();
           const usual = accounts.find((a) => a.isDefault);
@@ -180,15 +185,29 @@ export async function launch(instance: Instance, options: Options = {}) {
           }
           say("Starting");
           started = true;
-          if (inApp && player) await launchInApp(instance, player, usual, { ...options, onStatus: say });
-          else {
-            const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
-            await runCli(args, undefined, undefined, inApp ? undefined : signal);
+          try {
+            if (inApp && player) await launchInApp(instance, player, usual, { ...options, onStatus: say });
+            else {
+              const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
+              await runCli(args, undefined, undefined, inApp ? undefined : signal);
+            }
+            for (let tries = 0; tries < 17 && !signal?.aborted; tries++) {
+              game = await findGame(instance);
+              if (game) break;
+              await setTimeout(300);
+            }
+          } finally {
+            if (signal?.aborted) {
+              await killStarted(instance);
+              started = false;
+            }
           }
+          return true;
         },
         () => say("Waiting for another launch"),
         signal,
       );
+      if (!launched) return;
     } catch (error) {
       if (!isUnusable(error) || account || signal?.aborted) throw error;
       await launchWithoutCli(folder_name);
@@ -210,7 +229,7 @@ export async function launch(instance: Instance, options: Options = {}) {
       return;
     }
     try {
-      if (started) await killStarted(instance);
+      if (started) await (game ? kill(game) : killStarted(instance));
       toast.style = Toast.Style.Success;
       toast.title = `Canceled launching ${name}`;
       toast.message = undefined;

@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { pipeline } from "node:stream";
 import { createGunzip, gunzip } from "node:zlib";
 import { promisify } from "node:util";
 import { byGameDir, Instance } from "./instances";
@@ -24,7 +25,7 @@ async function endOf(path: string) {
   if (path.endsWith(".gz")) {
     let end = Buffer.alloc(0);
     let size = 0;
-    const unpacked = createReadStream(path).pipe(createGunzip());
+    const unpacked = pipeline(createReadStream(path), createGunzip(), () => {});
     for await (const chunk of unpacked) {
       size += chunk.length;
       if (size > MAX) break;
