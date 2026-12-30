@@ -64,8 +64,10 @@ export default async function Command({
     }
   }
 
+  let directPort: number | undefined;
   if (!target) {
     target = detectDirectQuery(query, protocolOverride);
+    directPort = target?.port;
   }
 
   if (!target) {
@@ -86,7 +88,7 @@ export default async function Command({
   const launchProtocol = protocolOverride ?? target.protocol;
   if (target.protocol === "ssh" && ["rdp", "vnc", "rustdesk"].includes(launchProtocol)) {
     sshHosts ??= await readSshConfigHosts();
-    target = resolveConnectionTarget(target, launchProtocol, sshHosts);
+    target = resolveConnectionTarget(target, launchProtocol, sshHosts, directPort);
   }
 
   if (await connectToTarget(target, protocolOverride)) {

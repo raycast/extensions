@@ -118,6 +118,7 @@ export function resolveConnectionTarget(
   target: ConnectionTarget,
   protocol: RemoteProtocol,
   sshHosts: SshConfigHost[],
+  directPort?: number,
 ): ConnectionTarget {
   if (target.protocol !== "ssh" || !["rdp", "vnc", "rustdesk"].includes(protocol)) return target;
   if (target.sshAlias) return { ...target, port: undefined };
@@ -129,7 +130,7 @@ export function resolveConnectionTarget(
   return {
     ...target,
     host: match.host,
-    port: undefined,
+    port: directPort,
     username: target.username ?? match.username,
   };
 }
