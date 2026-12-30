@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "hypepaper",
+    title: "HypePaper",
+    description:
+      "Search machine learning papers, compare reported benchmark results, find code and follow citations from arXiv and conference papers, GitHub, Semantic Scholar and OpenAlex (https://hypepaper.app/about). Benchmarks are not independently reproduced; full text is limited to openly licensed papers, with abstracts or short excerpts otherwise. Tools can also add or remove benchmark watches, acknowledge alerts, and save library syntheses. Requires a HypePaper account: 100 monthly credits on the free plan, paid plans offer more, and some AI-powered tools additionally consume AI credits (https://hypepaper.app/docs/mcp). Official server run by HypePaper. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://hypepaper.app/icon-512.png",
+    homepage: "https://hypepaper.app/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.hypepaper.app/api/v1/mcp/oauth"],
+    },
+    remoteUrl: "https://api.hypepaper.app/api/v1/mcp/oauth",
+  },
+  {
     name: "openalternative",
     title: "OpenAlternative",
     description:
