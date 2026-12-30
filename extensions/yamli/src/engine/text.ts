@@ -1,5 +1,5 @@
 /* Running text: which parts are Arabizi words, and Arabic punctuation. */
-import { DECIMAL } from "./normalize.ts";
+import { DECIMAL, looseDecimal } from "./normalize.ts";
 
 const END = `[^\\s.,;:!?'"’)\\]]`;
 // Bounded, so that a long run of dots is not searched again from each of its letters.
@@ -62,13 +62,13 @@ function withArticle({ latin, arabic }: JoinWord, frequency: Frequency): string 
   const plain = /^[\u0621-\u064A]*/.exec(arabic.replace(/[\u064B-\u0652\u0670]/g, "").replace(/^ٱ/, "ا"))![0];
   if (!plain.startsWith(ARTICLE)) return ARTICLE + arabic;
   const rest = frequency(plain.slice(ARTICLE.length));
+  const articled = frequency(ARTICLE + plain);
+  // التهاب has no article, as الالتهاب is the more common word, but الباب has.
   let own: boolean;
   if (!/\p{Script=Latin}/u.test(latin)) {
-    // Typed in Arabic: التهاب has no article, as الالتهاب is the more common word, but الباب has.
-    const articled = frequency(ARTICLE + plain);
     own = articled === 0 || rest > articled;
   } else {
-    own = NO_LATIN_L.test(latin) || ((OWN_ARTICLE.test(latin) || /^l/i.test(latin)) && rest > 0);
+    own = NO_LATIN_L.test(latin) || ((OWN_ARTICLE.test(latin) || /^l/i.test(latin)) && rest > articled);
   }
   // Behind a preposition the alef is silent, so it has no mark.
   return own ? arabic.replace(/^ا[\u064B-\u0652]+/, "ا") : ARTICLE + arabic;
@@ -156,6 +156,26 @@ function parseWord(token: string, quoted: boolean): Word {
 }
 
 /**
+ * The tokens of `text`. A decimal that is a list number and a known word, as in
+ * 1.7abibi, is given as its parts: the number, then what follows it.
+ */
+function tokensOf(text: string, isWord: (latin: string) => boolean): RegExpExecArray[] {
+  const scan = new RegExp(TOKEN);
+  const tokens: RegExpExecArray[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = scan.exec(text))) {
+    const word = match[1] && looseDecimal(match[1]);
+    if (word && isWord(word)) {
+      // The number is kept, and the scan goes on from the separator behind it.
+      match[0] = match[1] = match[0].slice(0, -word.length - 1);
+      scan.lastIndex = match.index + match[0].length;
+    }
+    tokens.push(match);
+  }
+  return tokens;
+}
+
+/**
  * Replaces each Arabizi word by `convert(word)` and , ; ? by ، ؛ ؟; all else
  * stays. An el or al read as ال, and a fel or bel read with its ال, joins the word
  * after it.
@@ -164,8 +184,9 @@ export function transliterateText(
   text: string,
   convert: (word: string) => string,
   frequency: Frequency = () => 0,
+  isWord: (latin: string) => boolean = () => false,
 ): string {
-  const tokens = [...text.matchAll(TOKEN)];
+  const tokens = tokensOf(text, isWord);
   let result = "";
   let end = 0;
   let quoted = false;

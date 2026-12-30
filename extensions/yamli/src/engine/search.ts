@@ -398,7 +398,8 @@ function addNames(found: Map<string, Found>, lexicon: Lexicon, latin: string, di
     let score = Math.min(zipf, name.zipf + NAME_REACH) + NAME_BONUS;
     if (name.zipf < KNOWN_NAME_ZIPF) {
       if (read !== undefined) score -= COST_WEIGHT * Math.max(0, read - FREE_NAME_COST);
-      else score = Math.min(score, best - BEHIND_BEST);
+      // With no other word there is nothing to stay behind.
+      else if (best > -Infinity) score = Math.min(score, best - BEHIND_BEST);
     }
     if (old) old.score = Math.max(old.score, score);
     else {

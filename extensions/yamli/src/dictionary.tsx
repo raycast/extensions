@@ -17,7 +17,7 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 import { useReducer, useRef } from "react";
-import { arabicError, checkImport, type Entry, entries, latinError, saveEntry } from "./lib/dictionary.ts";
+import { arabicError, checkImport, type Entry, entries, latinError, saveEntry, storedText } from "./lib/dictionary.ts";
 import { Failure } from "./failure.tsx";
 import { showFailure } from "./lib/toast.ts";
 import { loadYomli, type Yomli } from "./lib/yomli.ts";
@@ -186,14 +186,16 @@ export default function Command() {
 
   const words = entries(yomli.engine);
 
-  const remove = async ({ latin, arabic }: Entry): Promise<void> => {
+  const remove = async (word: Entry): Promise<void> => {
+    const { latin, arabic, typed } = word;
+    const forgotten = typed ? `that ${latin} was kept as typed` : `${latin} as ${arabic}`;
     const confirmed = await confirmAlert({
       title: "Delete This Word?",
-      message: `Yomli forgets ${latin} as ${arabic}. This cannot be undone.`,
+      message: `Yomli forgets ${forgotten}. This cannot be undone.`,
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await keep({ yomli, refresh }, "Word Deleted", ({ user }) => user.remove(latin, arabic));
+    await keep({ yomli, refresh }, "Word Deleted", ({ user }) => user.remove(latin, storedText(word)));
   };
 
   const removeAll = async (): Promise<void> => {
@@ -274,10 +276,10 @@ export default function Command() {
       ) : (
         words.map((word) => (
           <List.Item
-            key={`${word.latin}:${word.arabic}`}
+            key={`${word.latin}:${storedText(word)}`}
             title={word.latin}
             keywords={[word.arabic]}
-            subtitle={word.arabic}
+            subtitle={word.typed ? "As typed" : word.arabic}
             accessories={[{ text: `${word.count}×` }, { date: new Date(word.lastUsed) }]}
             actions={
               <ActionPanel>

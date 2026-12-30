@@ -195,13 +195,13 @@ export const overrides: ReadonlyMap<string, readonly string[]> = new Map([
 /** Override spellings that msa puts before the Egyptian ones of the same word. */
 const STANDARD: ReadonlySet<string> = new Set(["أنت", "أنتم", "لا", "يا رب"]);
 
-/** Read only as typed: fell, bill and will are other words. */
-const AS_TYPED: ReadonlySet<string> = new Set(["fel", "fil", "bel", "bil", "lel", "lil", "wel", "wil"]);
+/** Words whose doubled letters are kept: fell, bill and will are not fel, bil and wil. */
+const KEEPS_DOUBLES: ReadonlySet<string> = new Set(["fel", "fil", "bel", "bil", "lel", "lil", "wel", "wil"]);
 
 /** A normalised word with doubled letters made single, unless that makes another word of it. */
 export function singled(word: string): string {
   const single = collapseDoubles(word);
-  return AS_TYPED.has(single) ? word : single;
+  return KEEPS_DOUBLES.has(single) ? word : single;
 }
 
 /** The override spellings of a word as typed: as normalised, then with doubled letters made single. */

@@ -1,6 +1,6 @@
 /* Ranking and list composition: picks, overrides, search hits and spelling variants. */
 import { Lexicon } from "./lexicon.ts";
-import { isAmount, normalizeLatin } from "./normalize.ts";
+import { digitsOf, normalizeLatin } from "./normalize.ts";
 import { lookupOverride, splitProclitic } from "./overrides.ts";
 import { createSearcher, type Hit } from "./search.ts";
 import { joinArabic, transliterateText, type JoinWord } from "./text.ts";
@@ -28,6 +28,8 @@ export interface EngineOptions {
 export interface Engine {
   dialect: Dialect;
   readonly user: UserDictionary;
+  /** Whether the digits of `word` are a number, as in 100USD, not letters as in 27med. */
+  isAmount(word: string): boolean;
   /** Arabic candidates for one Latin word, best first, the word itself last. */
   suggest(word: string, options?: { limit?: number; dialect?: Dialect }): Candidate[];
   /** Remembers that `arabic` was chosen for `latin`. */
@@ -42,6 +44,12 @@ const DEFAULT_LIMIT = 10;
 /** The places in the list held for other spellings of the best hit. */
 const GUARANTEED = 5;
 const LATIN_SCORE = 0;
+/*
+ * What makes a hit a known word: a guess, a word taken apart, or a far-fetched
+ * spelling does not outweigh a number.
+ */
+const WORD_COST = 1.2;
+const WORD_SCORE = 2;
 /** Neither a phrase nor a picked Latin word: only these can follow a prefix. */
 const ONE_ARABIC_WORD = /^[\u0621-\u064A]+$/;
 
@@ -102,7 +110,16 @@ const asLimit = (limit: number | undefined, fallback: number): number =>
 export function createEngine(options: EngineOptions): Engine {
   const lexicon = typeof options.lexicon === "string" ? Lexicon.decode(options.lexicon) : options.lexicon;
   const searcher = createSearcher(lexicon);
-  const user = new UserDictionary(options.store);
+  /** Whether `latin` reads as a word of the lexicon; in any dialect, so that pick keys stay. */
+  const isWord = (latin: string): boolean =>
+    searcher
+      .search(normalizeLatin(latin), "both")
+      .some(({ kind, cost, score }) => kind === "lexicon" && cost <= WORD_COST && score >= WORD_SCORE);
+  const isAmount = (word: string): boolean => {
+    const digits = digitsOf(word);
+    return digits === "number" || (digits === "unsure" && !isWord(word));
+  };
+  const user = new UserDictionary(options.store, undefined, isAmount);
   const defaultLimit = asLimit(options.limit, DEFAULT_LIMIT);
 
   /**
@@ -176,6 +193,7 @@ export function createEngine(options: EngineOptions): Engine {
   const engine: Engine = {
     dialect: options.dialect ?? "both",
     user,
+    isAmount,
     suggest(word, { limit, dialect = engine.dialect } = {}) {
       return suggest(word, dialect, asLimit(limit, defaultLimit));
     },
@@ -186,7 +204,8 @@ export function createEngine(options: EngineOptions): Engine {
       return joinArabic(words, frequency);
     },
     transliterate(text) {
-      return transliterateText(text, (word) => engine.suggest(word, { limit: 1 })[0]!.text, frequency);
+      const convert = (word: string): string => engine.suggest(word, { limit: 1 })[0]!.text;
+      return transliterateText(text, convert, frequency, isWord);
     },
   };
   return engine;

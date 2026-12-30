@@ -1,5 +1,5 @@
 /* The choices for one typed word, with the punctuation around it. */
-import { type CandidateSource, type Engine, isAmount } from "../engine/index.ts";
+import { type CandidateSource, type Engine } from "../engine/index.ts";
 
 /** `text` is what gets written, punctuation included; `pick` is what the engine learns, if anything. */
 export interface Choice {
@@ -65,7 +65,7 @@ export function choicesFor(engine: Engine, word: string, limit: number): Choice[
         text: word,
         source: "latin",
         typed: true,
-        ...(!(start && isAmount(core)) && { pick }),
+        ...(!(start && engine.isAmount(core)) && { pick }),
         ...start,
       };
     });
