@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatGp, formatPercent, formatShort } from "../lib/format";
 import { toError } from "../lib/refresh-toast";
 import {
+  cachedTimeseries,
   findItem,
   getItems,
   getLatestPrices,
@@ -65,7 +66,8 @@ async function loadEntries(itemNames: string, range: Range, force = false) {
       const [history, sprite] = await Promise.all([
         getTimeseries(item.id, range.step, force).then(
           (series) => ({ series, error: null }),
-          (error) => ({ series: [], error: toError(error) }),
+          // Keep the cached history on the chart; the failure is still reported.
+          (error) => ({ series: cachedTimeseries(item.id, range.step) ?? [], error: toError(error) }),
         ),
         getSprite(item),
       ]);

@@ -68,13 +68,21 @@ export function cached24hPrices(): Record<string, AveragePrice> | undefined {
   return readCachedJson<{ data: Record<string, AveragePrice> }>("prices:24h")?.data;
 }
 
+function timeseriesKey(id: number, timestep: Timestep) {
+  return `timeseries:${id}:${timestep}`;
+}
+
 export async function getTimeseries(id: number, timestep: Timestep, force = false): Promise<TimeseriesPoint[]> {
   const response = await cachedJson<{ data: TimeseriesPoint[] }>(
-    `timeseries:${id}:${timestep}`,
+    timeseriesKey(id, timestep),
     `${PRICES_API}/timeseries?timestep=${timestep}&id=${id}`,
     { ttl: TIMESERIES_TTL[timestep], cache: timeseriesCache, force },
   );
   return response.data;
+}
+
+export function cachedTimeseries(id: number, timestep: Timestep): TimeseriesPoint[] | undefined {
+  return readCachedJson<{ data: TimeseriesPoint[] }>(timeseriesKey(id, timestep), timeseriesCache)?.data;
 }
 
 export function itemIconUrl(item: Item): string {
