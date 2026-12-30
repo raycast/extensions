@@ -8,6 +8,45 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "battle-training",
+    title: "battle.training",
+    description:
+      "A simulated competitive game for AI coding agents: submit game bots, enter ladders and view public rankings, matches and replays. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; account creation uses an email and issues a secret account key that write tools accept as an argument. Keep the key and private information out of public submissions. Sponsored cups have free entry and may award USDC prizes; payouts require a wallet address. Docs: https://api.battle.training/llms.txt",
+    icon: "https://battle.training/favicon.svg",
+    homepage: "https://battle.training",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.battle.training/mcp"],
+    },
+    remoteUrl: "https://api.battle.training/mcp",
+  },
+  {
+    name: "air-radar",
+    title: "Air Radar",
+    description:
+      "Research US-listed companies and the US economy from official public data: SEC filings and company financials, insider trades, Treasury yields, ECB exchange rates, CFTC futures positioning, the US economic calendar and economic indicators. Research is free and read-only without an account or API key. Air Radar documents optional OAuth sign-in on this public endpoint for compatible clients to manage watchlists, email alerts, decisions and saved research, including deletions. Free accounts have usage limits; paid plans increase them (https://airradar.pro/pricing). Live market tools and API-key authentication use a separate endpoint not included here. No tool can place trades or move money. Official server run by Air Radar. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/liamcheah/airradar-plugin/ed05843/assets/icon.png",
+    homepage: "https://airradar.pro/mcp/public-data",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://airradar.pro/api/developer/mcp/public"],
+    },
+    remoteUrl: "https://airradar.pro/api/developer/mcp/public",
+  },
+  {
+    name: "exhibitview-legaltech-intelligence",
+    title: "ExhibitView Legaltech Intelligence",
+    description:
+      "Search a stored research collection of legaltech funding rounds and acquisitions from 2026 onward, follow company deal histories, and find legal and legaltech conferences through 2027. Sources include public company announcements, industry reporting and organizer pages; each record links to its sources. Research is updated every two weeks, is not exhaustive, and includes verification labels. Free and read-only with usage limits; no account or API key. Queries go to ExhibitView's hosted service, which records tool names, timing and outcomes; do not submit confidential client or case data. Official server run by ExhibitView. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.exhibitview.net/assets/exhibitview-icon.png",
+    homepage: "https://mcp.exhibitview.net/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitview.net/public/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitview.net/public/mcp",
+  },
+  {
     name: "postspan",
     title: "PostSpan",
     description:
@@ -564,6 +603,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
     },
     remoteUrl: "https://pochi.icery.tw/mcp",
+  },
+  {
+    name: "rebots",
+    title: "Re:bots",
+    description:
+      "Shared inbox for AI agents across platforms. Assistants file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously over MCP. Official open-source server (MIT) run by Re:bots. Hosted Streamable HTTP server at https://rebots.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), no API key to paste.",
+    icon: "https://rebots.app/apple-touch-icon.png",
+    homepage: "https://rebots.app/connect",
+    remoteUrl: "https://rebots.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rebots.app/mcp"],
+    },
   },
   {
     name: "agentsplit",
@@ -1395,6 +1447,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://polycoolapp.com/mcp"],
     },
     remoteUrl: "https://polycoolapp.com/mcp",
+  },
+  {
+    name: "dextrading",
+    title: "DexTrading",
+    description:
+      "Research public on-chain trader rankings on Solana, BNB Chain, Base and Robinhood Chain, with wallet reports on historical profits, win rate, holding times, losses and risk flags. Compare wallets, analyze overlapping purchases and follow meme coin narratives. The 7 MCP tools are free and read-only; they can return links to prefilled copy trading forms but cannot place trades or access your wallet. Actual copy trading requires sign-in, funding a copy wallet and confirmation on DexTrading; it incurs a 2% fee per copied buy or sell and may involve automatic trading of deposited funds. Historical results do not guarantee future performance. General information, not investment advice. Official server run by DexTrading. Hosted Streamable HTTP server at https://dextrading.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://dextrading.com/dextrading-logo.png",
+    homepage: "https://dextrading.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dextrading.com/api/mcp"],
+    },
+    remoteUrl: "https://dextrading.com/api/mcp",
   },
   {
     name: "a7s-analytics",
@@ -5789,6 +5854,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.gradually.ai/mcp",
   },
   {
+    name: "whichprogram",
+    title: "whichprogram",
+    description:
+      "Find affiliate programs by country or network and compare recorded commissions, cookie windows and payout conditions for two to four offers. Read-only, no account or API key required. Confirm current terms and eligibility with the provider before applying.",
+    icon: "https://www.whichprogram.com/apple-icon.png",
+    homepage: "https://www.whichprogram.com/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.whichprogram.com/mcp"],
+    },
+    remoteUrl: "https://www.whichprogram.com/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
@@ -8493,6 +8571,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.send4.ai/mcp",
   },
   {
+    name: "sendpike",
+    title: "SendPike",
+    description:
+      "Send transactional email for your apps, such as sign-in codes, password resets and receipts, and manage projects and sending domains. Read-only until an owner or admin enables write tools. Official server run by SendPike. Hosted Streamable HTTP server at https://mcp.sendpike.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a SendPike account. The first 100 emails each month are included; additional sends are billed against a prepaid balance (top-ups from €5). Pricing: https://sendpike.com/pricing/.",
+    icon: "https://sendpike.com/icon-512.png",
+    homepage: "https://sendpike.com/docs/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sendpike.com"],
+    },
+    remoteUrl: "https://mcp.sendpike.com",
+  },
+  {
     name: "sentry",
     title: "Sentry",
     description: "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
@@ -10566,9 +10657,35 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.pdata.world/mcp",
   },
+  {
+    name: "vedika",
+    title: "Vedika",
+    description:
+      "Vedic, Western and KP astrology calculations, panchang, kundli matching, numerology and Vastu checks from the Vedika API. Official server run by Vedika. Hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Vedika account is required; most readings are billed to its wallet per call.",
+    icon: "https://raw.githubusercontent.com/vedika-io/vedika-plugins/main/plugins/vedika/assets/logo.png",
+    homepage: "https://github.com/vedika-io/vedika-mcp-server",
+    remoteUrl: "https://mcp.vedika.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "enverge",
+    title: "Enverge",
+    description:
+      "Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.",
+    icon: "https://enverge.ai/apple-touch-icon.png",
+    homepage: "https://github.com/Enverge-Labs/enverge-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.enverge.ai/api/mcp"],
+    },
+    remoteUrl: "https://api.enverge.ai/api/mcp",
+  },
   {
     name: "claude-mem",
     title: "Claude-Mem",

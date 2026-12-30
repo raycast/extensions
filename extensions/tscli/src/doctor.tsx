@@ -76,7 +76,7 @@ async function runChecks(): Promise<Check[]> {
       title: "tscli binary missing or broken",
       ok: false,
       detail: String(e?.message ?? e),
-      hint: e?.hint ?? "brew install tscli — or set tscli Path in extension preferences",
+      hint: e?.hint ?? "brew tap jaxxstorm/tap && brew install tscli — or set tscli Path in extension preferences",
     });
     checks.push(contextCheck(active));
     checks.push(await surgeCheck());

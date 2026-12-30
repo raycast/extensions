@@ -1,5 +1,9 @@
 # Fastmail Masked Email Changelog
 
+## [Windows support] - 2026-12-30
+
+- Create, list and copy masked addresses on Windows. If copying fails, the extension now shows the newly created address.
+
 ## Add Domain Field - 2025-05-12
 
 - Added domain field to the create command to allow users to specify a domain

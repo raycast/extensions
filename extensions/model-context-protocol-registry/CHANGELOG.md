@@ -1,8 +1,44 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PostSpan MCP Server] - 2026-12-29
+## [Add PostSpan MCP Server] - {PR_MERGE_DATE}
 
 - Add PostSpan to the official registry: plan, write, publish and report on social posts in your brand voice, with one content calendar. Hosted Streamable HTTP server at https://mcp.postspan.io/mcp with OAuth 2.1 sign-in through `mcp-remote`, which requires Node.js. A PostSpan account is required (from US$19/month, with a 7-day trial that needs a card).
+
+## [Add SendPike MCP Server] - 2026-12-30
+
+- Add SendPike to the official registry: send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Vedika MCP Server] - 2026-12-30
+
+- Add Vedika to the official registry: astrology calculations, panchang, matching and Vastu checks through its hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth sign-in.
+
+## [Add Re:bots MCP Server] - 2026-12-30
+
+- Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add battle.training MCP Server] - 2026-12-29
+
+- Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
+
+## [Add Air Radar MCP Server] - 2026-12-29
+
+- Add Air Radar to the official registry for free, read-only research from official public sources. The public endpoint requires no account or API key for research; optional account tools require OAuth-capable clients and sign-in, with free-plan limits and paid upgrades. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add whichprogram MCP Server] - 2026-12-29
+
+- Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
+
+## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
+
+- Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Enverge MCP Server] - 2026-12-29
+
+- Add Enverge to the community registry: Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.
+
+## [Add DexTrading MCP Server] - 2026-12-29
+
+- Add DexTrading to the official registry: read-only on-chain trader rankings, wallet report cards, group comparisons and meme coin narratives. Hosted Streamable HTTP server at https://dextrading.com/api/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Copy trading requires separate sign-in, funding and confirmation on DexTrading and incurs a 2% fee per copied buy or sell.
 
 ## [Clarify OneFeedAPI request charges] - 2026-12-29
 
