@@ -45,14 +45,20 @@ export async function copyRedacted(what: string, read: () => Promise<string>, sh
   }
 }
 
-export const uploadLog = (read: () => Promise<string>) =>
-  withToast("Uploading log", "Link copied", "Could not upload log", async () => {
-    const [text, accounts] = await Promise.all([read(), getAccounts().catch(() => undefined)]);
-    if (!accounts && !(await confirmNameLeft("Upload", "log"))) return false;
-    const url = await upload(redact(text, accounts ?? []));
-    await Clipboard.copy(url);
-    return url;
-  });
+export const uploadLog = (path: string, read = () => readLog(path)) =>
+  withToast(
+    "Uploading log",
+    "Link copied",
+    "Could not upload log",
+    async () => {
+      const [text, accounts] = await Promise.all([read(), getAccounts().catch(() => undefined)]);
+      if (!accounts && !(await confirmNameLeft("Upload", "log"))) return false;
+      const url = await upload(redact(text, accounts ?? []));
+      await Clipboard.copy(url);
+      return url;
+    },
+    path,
+  );
 
 export function CopyLogActions({ name, path }: { name: string; path: string }) {
   const read = () => readLog(path);
@@ -69,7 +75,7 @@ export function CopyLogActions({ name, path }: { name: string; path: string }) {
         icon={Icon.Document}
         onAction={() => copyRedacted("log", read, shownNames(), `${name}.log`)}
       />
-      <Action title="Upload Log to Mclo.gs" icon={Icon.Upload} onAction={() => uploadLog(read)} />
+      <Action title="Upload Log to Mclo.gs" icon={Icon.Upload} onAction={() => uploadLog(path)} />
     </>
   );
 }

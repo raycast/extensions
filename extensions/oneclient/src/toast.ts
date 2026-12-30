@@ -2,18 +2,24 @@ import { open, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { CLI_DOWNLOAD, isUnusable } from "./cli";
 
-const running = new Set<string>();
+const running = new Map<string, Promise<Toast>>();
 
 export async function withToast(
   doing: string,
   done: string,
   failed: string,
   work: (toast: Toast) => Promise<string | false | void>,
+  key = doing,
 ) {
-  if (running.has(doing)) return false;
-  running.add(doing);
+  const same = running.get(key);
+  if (same) {
+    await (await same).show();
+    return false;
+  }
+  const shown = showToast({ style: Toast.Style.Animated, title: doing });
+  running.set(key, shown);
   try {
-    const toast = await showToast({ style: Toast.Style.Animated, title: doing });
+    const toast = await shown;
     const message = await work(toast);
     if (message === false) {
       await toast.hide();
@@ -30,6 +36,6 @@ export async function withToast(
     });
     return false;
   } finally {
-    running.delete(doing);
+    running.delete(key);
   }
 }

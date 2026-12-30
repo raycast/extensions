@@ -77,6 +77,7 @@ export function PackView({ source, instance, onDone }: Props) {
         onDone?.();
         return [where, to && (await offerRestart(toast, [to]))].filter(Boolean).join(" · ");
       },
+      `${JSON.stringify(source)} ${to?.id}`,
     );
 
   const whole = (

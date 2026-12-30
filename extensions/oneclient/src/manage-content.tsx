@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { cluster } from "./cli";
@@ -76,7 +76,10 @@ export function ContentList({ instance, pick }: Props) {
   const updates = shown?.filter((c) => c.enabled && c.update) ?? [];
 
   const once = async (work: () => Promise<unknown>) => {
-    if (changing.current) return;
+    if (changing.current) {
+      await showToast({ style: Toast.Style.Failure, title: "Another change is still running" });
+      return;
+    }
     changing.current = true;
     try {
       await work();

@@ -76,12 +76,19 @@ function ChooseFiles(scope: Scope) {
 }
 
 const useAdd =
-  (name: string, onDone?: () => void) => (where: string, work: () => Promise<unknown>, instance?: Instance) =>
-    withToast(`Installing ${name} in ${where}`, `Installed ${name}`, `Could not install ${name}`, async (toast) => {
-      await work();
-      onDone?.();
-      return [where, instance && (await offerRestart(toast, [instance]))].filter(Boolean).join(" · ");
-    });
+  (name: string, url: string, onDone?: () => void) =>
+  (where: string, work: () => Promise<unknown>, instance?: Instance) =>
+    withToast(
+      `Installing ${name} in ${where}`,
+      `Installed ${name}`,
+      `Could not install ${name}`,
+      async (toast) => {
+        await work();
+        onDone?.();
+        return [where, instance && (await offerRestart(toast, [instance]))].filter(Boolean).join(" · ");
+      },
+      `${url} ${instance?.id}`,
+    );
 
 interface InstallInProps {
   instances: Instance[];
@@ -122,8 +129,8 @@ interface ProjectProps {
 
 function ProjectItem({ project, instances, installed, scope }: ProjectProps) {
   const { id, name, provider, content_type, icon_url, author, summary, downloads } = project;
-  const add = useAdd(name, scope.onDone);
   const url = projectUrl(project);
+  const add = useAdd(name, url, scope.onDone);
   const source = `${provider === "CurseForge" ? "cf" : "mr"}:${id}`;
   const fitting = scope.instance ? [scope.instance] : instances.filter((i) => fitsProject(project, i));
   const has = (i: Instance) => installed.some((c) => c.project === id && c.enabled && c.instance.id === i.id);
@@ -167,7 +174,7 @@ function ProjectItem({ project, instances, installed, scope }: ProjectProps) {
 function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[]; scope: Scope }) {
   const { push } = useNavigation();
   const { url, name } = link;
-  const add = useAdd(name, scope.onDone);
+  const add = useAdd(name, url, scope.onDone);
   return (
     <List.Item
       icon={Icon.Link}
@@ -189,6 +196,7 @@ function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[
                   async () => {
                     path = await download(link);
                   },
+                  url,
                 );
                 if (done)
                   push(
@@ -320,6 +328,7 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
             `Deleted ${title(d)} from ${i.name}`,
             `Could not delete ${title(d)}`,
             async () => (await remove(builds, title(d))) ?? undefined,
+            `${d.hash} ${i.id}`,
           );
           revalidate();
         }}
