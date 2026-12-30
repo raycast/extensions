@@ -1,6 +1,6 @@
 # Google Chrome Changelog
 
-## [Ask for Full Disk Access] - {PR_MERGE_DATE}
+## [Ask for Full Disk Access] - 2026-12-30
 
 - When macOS blocks Raycast from reading Chrome's files, Search History and Search Bookmarks now ask for Full Disk Access with a button to open System Settings, instead of showing "No Results", an unknown error or that Chrome isn't installed.
 - New Tab and Search All keep working without it, and show the request in place of your history and bookmarks.
