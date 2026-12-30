@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { runAppleScript } from "@raycast/utils";
 import { isAbsolute } from "node:path";
 import { assistant } from "./assistant";
 
@@ -38,8 +38,11 @@ export function validateAddresses(from: string, to: string): string | undefined 
   }
 }
 
-// Only fixed status codes and optional numeric timings may reach Raycast.
-const script = `
+function mailScript(input: MailMessage & { startedAt?: number }) {
+  // runAppleScript sends the script over stdin, keeping private data out of process arguments.
+  // The Base64 alphabet cannot break out of the quoted string, even when the selection contains code.
+  const payload = Buffer.from(JSON.stringify(input)).toString("base64");
+  return `
 ObjC.import("Foundation");
 function hasSender(mail, address) {
   // Ask Mail for the enabled accounts' addresses in one Apple event where supported.
@@ -54,7 +57,7 @@ function hasSender(mail, address) {
 }
 
 function run() {
-  const bytes = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  const bytes = $.NSData.alloc.initWithBase64EncodedStringOptions("${payload}", 0);
   const input = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(bytes, $.NSUTF8StringEncoding)));
   let previous = input.startedAt;
   const timings = [];
@@ -120,6 +123,7 @@ function run() {
   }
 }
 `;
+}
 
 const errors = new Map([
   ["permission", "Allow Raycast to control Mail in System Settings > Privacy & Security > Automation."],
@@ -138,27 +142,21 @@ export async function sendMail(message: MailMessage, measure = false): Promise<v
   }
 
   const input = measure ? { ...message, startedAt: Date.now() } : message;
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", script],
-      { timeout: 45000, killSignal: "SIGKILL" },
-      (err, stdout, stderr) => {
-        if (measure && stderr) {
-          // Mail errors can contain private text. Never print raw subprocess output.
-          const pattern =
-            /^MUSE_TIME (startup|account|draft|recipient|fallback|attachment|verification|send) (\d{1,8})$/gm;
-          for (const [, phase, ms] of stderr.matchAll(pattern))
-            console.log(`Mail finished the ${phase} step in ${ms} ms.`);
-        }
-        const status = err ? "unknown" : stdout.trim();
-        if (status === "accepted") return resolve();
-        const message = errors.get(status);
-        reject(message ? new MailError(message) : new DeliveryUnknown());
-      },
-    );
-    // If osascript exits early, the callback above handles the failure.
-    child.stdin?.on("error", () => {});
-    child.stdin?.end(JSON.stringify(input));
-  });
+  const status = await runAppleScript(mailScript(input), {
+    language: "JavaScript",
+    timeout: 45000,
+    parseOutput({ stdout, stderr, error, exitCode, signal, timedOut }) {
+      if (measure && stderr) {
+        // Mail errors can contain private text. Never print raw subprocess output.
+        const pattern =
+          /^MUSE_TIME (startup|account|draft|recipient|fallback|attachment|verification|send) (\d{1,8})$/gm;
+        for (const [, phase, ms] of stderr.matchAll(pattern))
+          console.log(`Mail finished the ${phase} step in ${ms} ms.`);
+      }
+      return error || timedOut || exitCode !== 0 || signal ? "unknown" : stdout.trim();
+    },
+  }).catch(() => "unknown");
+  if (status === "accepted") return;
+  const reason = errors.get(status);
+  throw reason ? new MailError(reason) : new DeliveryUnknown();
 }

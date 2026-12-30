@@ -258,7 +258,7 @@ export function CaptureMenu({ read, screenshotId, settings, initialActions }: Pr
 
   if (status === "accepted")
     return (
-      <List>
+      <List searchText="" searchBarPlaceholder="Press Esc to go back">
         <List.EmptyView icon={Icon.CheckCircle} title="Apple Mail accepted the request." />
       </List>
     );

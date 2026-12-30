@@ -72,7 +72,7 @@ Raycast stores saved actions and hidden defaults locally for this extension. Sel
 
 The extension deletes the temporary image when Mail accepts the request or you close the preview. If a session ends unexpectedly, the next screenshot command clears pending images older than 30 minutes. The extension keeps no capture history.
 
-The extension asks Apple Mail to send in the background without showing a compose window. Mail may open and keep copies in Drafts, Outbox or Sent. Your mail provider and Muse receive what you send. Check the preview for private information and [review Meta’s guidance for Muse Mail](https://www.meta.com/help/superintelligence/1608220770565889/).
+The extension asks Apple Mail to send in the background without showing a compose window. If Raycast stays open after Mail accepts the request, press **Esc** to go back. Mail may open and keep copies in Drafts, Outbox or Sent. Your mail provider and Muse receive what you send. Check the preview for private information and [review Meta’s guidance for Muse Mail](https://www.meta.com/help/superintelligence/1608220770565889/).
 
 The extension checks the addresses and reply preference again before sending. If they changed, reopen the command and review the new settings. Mail must have exactly one recipient and no unexpected attachments. If a check fails, review your Mail account, signature and automatic Cc or Bcc settings.
 
