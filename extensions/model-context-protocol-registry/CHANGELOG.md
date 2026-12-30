@@ -4,6 +4,10 @@
 
 - Add The Jobs API to the official registry for job searches, posting details and job counts. Raycast connects directly with an API key. Other clients use `mcp-remote`.
 
+## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
+
+- Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
+
 ## [Add Bundle MCP Server] - 2026-12-30
 
 - Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
