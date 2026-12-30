@@ -1,0 +1,73 @@
+{
+    "$schema": "https://www.raycast.com/schemas/extension.json",
+    "name": "linkopen",
+    "title": "LinkOpen",
+    "description": "Turn app links like obsidian://, slack:// and vscode:// into web links that stay clickable in Slack, Notion, GitHub and email.",
+    "icon": "icon.png",
+    "author": "inlife",
+    "license": "MIT",
+    "platforms": [
+        "macOS",
+        "Windows"
+    ],
+    "categories": [
+        "Productivity",
+        "Web"
+    ],
+    "keywords": [
+        "deep link",
+        "url scheme",
+        "clickable link"
+    ],
+    "commands": [
+        {
+            "name": "convert-link",
+            "title": "Convert App Link",
+            "subtitle": "LinkOpen",
+            "description": "Paste or type an app link, choose whether it opens the app right away, and copy the web link.",
+            "mode": "view"
+        },
+        {
+            "name": "convert-clipboard",
+            "title": "Convert App Link in Clipboard",
+            "subtitle": "LinkOpen",
+            "description": "Replace the app link in your clipboard with a web link that opens the app right away.",
+            "mode": "no-view"
+        },
+        {
+            "name": "convert-selection",
+            "title": "Convert Selected App Link",
+            "subtitle": "LinkOpen",
+            "description": "Copy a web link for the app link selected in the frontmost app.",
+            "mode": "no-view"
+        },
+        {
+            "name": "search-formats",
+            "title": "Search App Link Formats",
+            "subtitle": "LinkOpen",
+            "description": "Find how Slack, Obsidian, VS Code and other apps write their links, and start from an example.",
+            "mode": "view"
+        }
+    ],
+    "scripts": {
+        "build": "ray build -e dist",
+        "dev": "ray develop",
+        "lint": "ray lint",
+        "fix-lint": "ray lint --fix",
+        "test": "node --test",
+        "publish": "npx @raycast/api@latest publish"
+    },
+    "dependencies": {
+        "@raycast/api": "^2.18.1",
+        "@raycast/utils": "^2.3.3",
+        "linkopen": "^0.1.2"
+    },
+    "devDependencies": {
+        "@raycast/eslint-config": "^2.2.0",
+        "@types/node": "^26.6.5",
+        "@types/react": "^19.3.0",
+        "eslint": "^9.39.5",
+        "prettier": "^3.10.3",
+        "typescript": "^5.9.3"
+    }
+}
