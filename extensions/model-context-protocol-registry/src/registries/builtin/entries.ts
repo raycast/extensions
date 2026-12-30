@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fish-voice-agents",
+    title: "Fish Audio Voice Agents",
+    description:
+      "Build, test, and deploy AI voice agents with Fish Audio voice models. Connect phone numbers, configure call transfers, and review conversations. Requires a Fish Audio account and OAuth sign-in. Calls and phone numbers may incur charges.",
+    icon: getFavicon("https://fish.audio"),
+    homepage: "https://docs.fish.audio/overview/mcp/voice-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.fish.audio/mcp/voice-agents"],
+    },
+    remoteUrl: "https://api.fish.audio/mcp/voice-agents",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
