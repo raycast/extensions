@@ -10,6 +10,7 @@
 - See playtime and streaks for each instance
 - Search older logs and crash reports, and copy or upload them without your name in them
 - Run the other OneClient commands from More Commands
+- Browse Instances is now called Instances
 
 ## [Initial Version] - 2026-12-14
 
