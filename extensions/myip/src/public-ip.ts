@@ -1,7 +1,6 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
-import { promisify } from "node:util";
 import { networkInterfaces } from "node:os";
 import nodeFetch from "node-fetch";
 import { HttpsProxyAgent } from "https-proxy-agent";
@@ -60,7 +59,6 @@ export function createRefreshGate() {
 export const SUCCESS_TTL_MS = 15 * 60 * 1000;
 export const FAILURE_TTL_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 5_000;
-const execFileAsync = promisify(execFile);
 
 const PROXY_ENV_KEYS = [
   "HTTP_PROXY",
@@ -163,53 +161,21 @@ function parseAddress(text: string, family: AddressFamily, provider: Provider): 
   return value;
 }
 
-async function fetchDirect(url: string, family: AddressFamily): Promise<string> {
-  // --disable ignores curlrc, which could silently add redirects or other options.
-  const { stdout } = await execFileAsync(
-    process.platform === "win32" ? "curl.exe" : "curl",
-    [
-      "--disable",
-      "--globoff",
-      "--silent",
-      "--show-error",
-      "--fail",
-      "--noproxy",
-      "*",
-      "--proto",
-      "=https",
-      "--max-time",
-      String(REQUEST_TIMEOUT_MS / 1000),
-      family === "ipv4" ? "-4" : "-6",
-      "--",
-      url,
-    ],
-    { timeout: REQUEST_TIMEOUT_MS + 1_000, maxBuffer: 16 * 1024 },
-  );
-  return stdout;
-}
-
 type RequestOptions = { signal: AbortSignal; redirect: "error"; headers: Record<string, string> };
 type Fetcher = (
   url: string,
   options: RequestOptions,
 ) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
-interface Transport {
-  fetcher?: Fetcher;
-  direct?: (url: string, family: AddressFamily) => Promise<string>;
-}
-
 /** One selected provider, no cross-provider fallback and no redirects. */
 export async function fetchPublicAddress(
   family: AddressFamily,
   provider: Provider,
-  direct: boolean,
-  transport: Transport = {},
+  fetcher: Fetcher = defaultFetch,
   custom?: CustomEndpoints,
 ): Promise<string | undefined> {
   const url = endpointFor(family, provider, custom);
   if (!url) return undefined;
-  if (direct) return parseAddress(await (transport.direct ?? fetchDirect)(url, family), family, provider);
-  const response = await (transport.fetcher ?? defaultFetch)(url, {
+  const response = await fetcher(url, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     redirect: "error",
     headers: { "User-Agent": "raycast-myip/1.0" },
@@ -258,11 +224,23 @@ export interface Storage {
 export interface AddressResult {
   fingerprint: string;
   provider: Provider;
-  direct: boolean;
   fetchedAt: number;
   address?: string;
   status: "ok" | "unavailable" | "unsupported";
 }
+/** A menu title may retain the last successful value only for the same scope during refresh. */
+export function publicMenuAddress(
+  result: (AddressResult & { generation: number }) | undefined,
+  provider: Provider,
+  fingerprint: string,
+  generation: number,
+  pending: boolean,
+): string | undefined {
+  if (result?.status !== "ok" || result.provider !== provider || result.fingerprint !== fingerprint) return undefined;
+  if (result.generation === generation || (pending && result.generation < generation)) return result.address;
+  return undefined;
+}
+
 /** Distinguish a provider limitation from a network/query failure. */
 export function publicAddressStatus(
   family: AddressFamily,
@@ -297,22 +275,21 @@ export const PUBLIC_IP_FAILURE_MESSAGE =
 
 interface ReadOptions {
   provider: Provider;
-  direct: boolean;
   fingerprint: string;
   storage: Storage;
   force?: boolean;
   now?: () => number;
   custom?: CustomEndpoints;
-  query?: (family: AddressFamily, provider: Provider, direct: boolean) => Promise<string | undefined>;
+  query?: (family: AddressFamily, provider: Provider) => Promise<string | undefined>;
 }
 
 // Separate keys prevent one concurrent family from overwriting the other; the
 // fingerprint stored with the value invalidates results when adapters change.
 export async function readPublicAddress(family: AddressFamily, options: ReadOptions): Promise<AddressResult> {
-  const { provider, direct, fingerprint: network, custom, storage, force = false, now = Date.now, query } = options;
+  const { provider, fingerprint: network, custom, storage, force = false, now = Date.now, query } = options;
   const fingerprint = queryFingerprint(network, provider, custom);
-  const key = `public-ip-v3/${provider}/${direct ? "direct" : "default"}/${family}`;
-  const scope = { provider, direct, fingerprint };
+  const key = `public-ip-v4/${provider}/${family}`;
+  const scope = { provider, fingerprint };
   if (!endpointFor(family, provider, custom)) return { ...scope, fetchedAt: now(), status: "unsupported" };
   if (!force) {
     try {
@@ -321,7 +298,6 @@ export async function readPublicAddress(family: AddressFamily, options: ReadOpti
       if (
         cached &&
         cached.provider === provider &&
-        cached.direct === direct &&
         cached.fingerprint === fingerprint &&
         now() >= cached.fetchedAt &&
         ((cached.status === "ok" &&
@@ -338,9 +314,7 @@ export async function readPublicAddress(family: AddressFamily, options: ReadOpti
   }
   let address: string | undefined;
   try {
-    address = query
-      ? await query(family, provider, direct)
-      : await fetchPublicAddress(family, provider, direct, {}, custom);
+    address = query ? await query(family, provider) : await fetchPublicAddress(family, provider, undefined, custom);
   } catch {
     // IPv4 and IPv6 failures are independent; briefly cache negatives.
   }

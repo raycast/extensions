@@ -35,11 +35,29 @@ export default function Command() {
     { name: "Local IPv6", ip: activeAdapter?.ipv6 },
   ];
   const available = options.filter((option) => option.ip);
-  const active = chooseMenuDisplay(options, selectedMenubarOption) ?? options[0];
-  const menuTitle = active.ip ?? (isLoading ? "Loading…" : "—");
-  const menuTooltip = withAdapter(active.name, activeAdapter?.name);
+  // Keep potentially stale data confined to the title: copy actions always use current results.
+  const displayOptions = options.map((option) => ({
+    ...option,
+    ip:
+      option.name === "Public IPv4"
+        ? publicIps.menuIPv4
+        : option.name === "Public IPv6"
+          ? publicIps.menuIPv6
+          : option.ip,
+  }));
+  const active = chooseMenuDisplay(displayOptions, selectedMenubarOption) ?? displayOptions[0];
+  const activeLoading =
+    active.name === "Public IPv4"
+      ? publicIps.ipv4Loading
+      : active.name === "Public IPv6"
+        ? publicIps.ipv6Loading
+        : false;
+  const menuTitle = active.ip ?? (activeLoading ? "Loading…" : "—");
+  const menuTooltip = `${withAdapter(active.name, activeAdapter?.name)}${activeLoading ? " · Refreshing…" : active.ip ? "" : " · Unavailable"}`;
+  const pickerOptions = available.length
+    ? options.filter((option) => option.ip || option.name === active.name)
+    : options;
   const provider = publicIps.provider;
-  const connection = publicIps.directConnection ? "Direct" : "Default";
 
   return (
     <MenuBarExtra title={menuTitle} tooltip={menuTooltip} isLoading={isLoading}>
@@ -71,18 +89,6 @@ export default function Command() {
       <MenuBarExtra.Section>
         <MenuBarExtra.Item title={`Provider · ${provider}`} icon={Icon.Globe} onAction={openExtensionPreferences} />
         <MenuBarExtra.Item title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
-        <MenuBarExtra.Submenu title={`Connection · ${connection}`} icon={Icon.Network}>
-          <MenuBarExtra.Item
-            title="Default (Respect Proxy)"
-            icon={!publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
-            onAction={() => publicIps.setDirect(false)}
-          />
-          <MenuBarExtra.Item
-            title="Direct (Bypass HTTP/SOCKS Proxy)"
-            icon={publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
-            onAction={() => publicIps.setDirect(true)}
-          />
-        </MenuBarExtra.Submenu>
         <MenuBarExtra.Submenu
           title={`Network Adapter${activeAdapter ? ` · ${activeAdapter.name}` : ""}`}
           icon={Icon.Plug}
@@ -102,7 +108,7 @@ export default function Command() {
         </MenuBarExtra.Submenu>
         <MenuBarExtra.Item title="Refresh Public IP" icon={Icon.ArrowClockwise} onAction={refresh} />
         <MenuBarExtra.Submenu title={`Show in Menu Bar · ${active.name}`} icon={Icon.Cog}>
-          {(available.length ? available : options).map((option) => (
+          {pickerOptions.map((option) => (
             <MenuBarExtra.Item
               key={option.name}
               title={option.name}

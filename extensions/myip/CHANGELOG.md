@@ -3,8 +3,8 @@
 ## [Configurable public IP providers and independent address caching] - {PR_MERGE_DATE}
 
 - Default to ipify globally, with IPIP and custom HTTPS endpoints as manual alternatives; show provider guidance if public IP lookup fails.
-- Respect configured HTTP/SOCKS proxies and expose provider settings and route selection in both command menus.
-- Cache IPv4 and IPv6 separately across commands and refresh when the network changes.
+- Respect configured HTTP/SOCKS proxies and expose provider settings in both command menus; use the configured network route.
+- Cache IPv4 and IPv6 separately across commands and refresh when the network changes; keep the selected menu-bar address family stable during refresh.
 - Handle IPv6-only connections while preserving existing command IDs and copy actions.
 - Remove unused provider options and use a supported one-minute background interval.
 - Restore the IP address list view and on-demand IP Lookup details for both public address families; simplify the menu bar with advanced interface diagnostics.

@@ -63,15 +63,6 @@
       "type": "textfield",
       "required": false,
       "placeholder": "https://v6.your-domain.example/ip"
-    },
-    {
-      "name": "directConnection",
-      "title": "Direct Connection",
-      "description": "Explicitly bypass proxy settings for public IP queries using curl. This exposes the direct connection's address to the selected provider.",
-      "type": "checkbox",
-      "required": false,
-      "default": false,
-      "label": "Bypass proxy settings"
     }
   ],
   "commands": [

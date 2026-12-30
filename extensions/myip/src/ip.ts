@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 
-export interface LocalIPv4 {
+export interface LocalAddress {
   address: string;
   interfaceName: string;
 }
@@ -120,32 +120,15 @@ export function chooseMenuDisplay<T extends { name: string; ip?: string }>(
   options: T[],
   preferred?: string | null,
 ): T | undefined {
+  // The display preference names an address family, not merely an available value.
+  const publicOptions = options.filter((option) => option.name.startsWith("Public"));
   return (
-    options.find((option) => option.name === preferred && option.ip) ??
-    options.find((option) => option.ip) ??
     options.find((option) => option.name === preferred) ??
+    publicOptions.find((option) => option.ip) ??
+    publicOptions[0] ??
+    options.find((option) => option.ip) ??
     options[0]
   );
-}
-
-export function isValidIPv4(value: string): boolean {
-  const parts = value.trim().split(".");
-  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
-}
-
-export function isPrivateIPv4(value: string): boolean {
-  if (!isValidIPv4(value)) {
-    return false;
-  }
-
-  const [first, second] = value.split(".").map(Number);
-  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
-}
-
-/** Pull the first valid IPv4 address out of a plain text / HTML response. */
-export function extractIPv4(text: string): string | null {
-  const candidates = text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) ?? [];
-  return candidates.find(isValidIPv4) ?? null;
 }
 
 function interfaceRank(interfaceName: string): number {
@@ -160,52 +143,21 @@ function interfaceRank(interfaceName: string): number {
   return 100;
 }
 
-/**
- * Keep only real, private IPv4 addresses on physical interfaces.
- * `interfaces` is injectable so the filtering rules can be tested directly.
- */
-export function filterLocalIPv4(interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): LocalIPv4[] {
-  const found: LocalIPv4[] = [];
+/** Use the same usable-address rules as menu adapters; omit virtual and link-local addresses. */
+function filterLocalAddresses(
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
+  family: "IPv4" | "IPv6",
+): LocalAddress[] {
+  const found: LocalAddress[] = [];
   const seen = new Set<string>();
+  const usable = family === "IPv4" ? isUsableIPv4 : isUsableIPv6;
 
   for (const [interfaceName, addresses] of Object.entries(interfaces)) {
-    if (!addresses || isVirtualInterface(interfaceName)) {
-      continue;
-    }
-
-    for (const info of addresses) {
-      const family = String(info.family);
-      if (info.internal || (family !== "IPv4" && family !== "4")) {
-        continue;
-      }
-      if (!isPrivateIPv4(info.address) || seen.has(info.address)) {
-        continue;
-      }
-
-      seen.add(info.address);
-      found.push({ address: info.address, interfaceName });
-    }
-  }
-
-  return found.sort((left, right) => {
-    const rank = interfaceRank(left.interfaceName) - interfaceRank(right.interfaceName);
-    return rank !== 0 ? rank : left.interfaceName.localeCompare(right.interfaceName);
-  });
-}
-
-export function getLocalIPv4(): LocalIPv4[] {
-  return filterLocalIPv4();
-}
-
-/** Prefer usable non-link-local IPv6 addresses on physical interfaces. */
-export function getLocalIPv6(): LocalIPv4[] {
-  const found: LocalIPv4[] = [];
-  const seen = new Set<string>();
-  for (const [interfaceName, addresses] of Object.entries(networkInterfaces())) {
     if (!addresses || isVirtualInterface(interfaceName)) continue;
     for (const info of addresses) {
-      if (info.internal || !isUsableIPv6(info.address) || seen.has(info.address)) continue;
-      seen.add(info.address);
+      const key = `${interfaceName}|${info.address}`;
+      if (info.internal || !usable(info.address) || seen.has(key)) continue;
+      seen.add(key);
       found.push({ address: info.address, interfaceName });
     }
   }
@@ -213,4 +165,16 @@ export function getLocalIPv6(): LocalIPv4[] {
     (a, b) =>
       interfaceRank(a.interfaceName) - interfaceRank(b.interfaceName) || a.interfaceName.localeCompare(b.interfaceName),
   );
+}
+
+export function filterLocalIPv4(interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): LocalAddress[] {
+  return filterLocalAddresses(interfaces, "IPv4");
+}
+
+export function getLocalIPv4(): LocalAddress[] {
+  return filterLocalIPv4();
+}
+
+export function getLocalIPv6(): LocalAddress[] {
+  return filterLocalAddresses(networkInterfaces(), "IPv6");
 }

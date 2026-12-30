@@ -29,21 +29,6 @@ export default function Command() {
     <ActionPanel.Section title="IP Settings">
       <Action title={`Public IP Provider · ${provider}`} icon={Icon.Globe} onAction={openExtensionPreferences} />
       <Action title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
-      <ActionPanel.Submenu
-        title={`Connection · ${publicIps.directConnection ? "Direct" : "Default"}`}
-        icon={Icon.Network}
-      >
-        <Action
-          title="Default (Respect Proxy)"
-          icon={!publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
-          onAction={() => publicIps.setDirect(false)}
-        />
-        <Action
-          title="Direct (Bypass HTTP/SOCKS Proxy)"
-          icon={publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
-          onAction={() => publicIps.setDirect(true)}
-        />
-      </ActionPanel.Submenu>
     </ActionPanel.Section>
   );
   const rowActions = (title: string, address?: string, isPublic = false) => (
