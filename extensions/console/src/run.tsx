@@ -123,18 +123,19 @@ export default function Run() {
 
   const chooseFolder = () => push(<FolderPicker start={folder} onPick={(next) => void changeFolder(next)} />);
 
-  async function run(command: string, options: { inBackground?: boolean } = {}) {
+  /** Tells whether the command started. */
+  async function run(command: string, options: { inBackground?: boolean; isFilled?: boolean } = {}): Promise<boolean> {
     const text = command.trim();
-    if (!text) return;
+    if (!text) return false;
     if (text === "clear") {
       // There is no terminal screen to clear, so earlier runs are hidden. Their output is kept.
       await clearedAt.setValue(Date.now());
       setQuery("");
-      return;
+      return true;
     }
-    if (parameters(text).length > 0) {
-      push(<ParameterForm template={text} onRun={(filled) => void run(filled, options)} />);
-      return;
+    if (!options.isFilled && parameters(text).length > 0) {
+      push(<ParameterForm template={text} onRun={(filled) => run(filled, { ...options, isFilled: true })} />);
+      return false;
     }
     const reason = risk(text);
     const isConfirmed =
@@ -145,20 +146,22 @@ export default function Run() {
         icon: { source: Icon.Warning, tintColor: Color.Red },
         primaryAction: { title: "Run", style: Alert.ActionStyle.Destructive },
       }));
-    if (!isConfirmed) return;
+    if (!isConfirmed) return false;
 
     try {
       const job = await startJob(JOBS_FOLDER, text, folder, { notify: options.inBackground });
       if (options.inBackground) {
         await showHUD("Running in the background");
         await closeMainWindow();
-        return;
+        return true;
       }
       setQuery("");
       await refresh();
       setSelectedId(job.id);
+      return true;
     } catch (error) {
       await showFailureToast(error, { title: "Could not run the command" });
+      return false;
     }
   }
 
@@ -190,12 +193,7 @@ export default function Run() {
   const typedActions = (command: string) => (
     <>
       <Action title="Run" icon={Icon.Play} onAction={() => run(command)} />
-      <Action
-        title="Run in Background"
-        icon={Icon.Moon}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
-        onAction={() => run(command, { inBackground: true })}
-      />
+      <Action title="Run in Background" icon={Icon.Moon} onAction={() => run(command, { inBackground: true })} />
     </>
   );
   const reuseAction = (command: string) => (
@@ -356,6 +354,13 @@ export default function Run() {
                 style={Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.Remove}
                 onAction={async () => {
+                  const isConfirmed = await confirmAlert({
+                    title: "Delete this run?",
+                    message: "Its output will be deleted too.",
+                    primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+                    rememberUserChoice: true,
+                  });
+                  if (!isConfirmed) return;
                   if (job.endCwd === folder) await changeFolder(folder);
                   await deleteJob(JOBS_FOLDER, job.id);
                   await refresh();

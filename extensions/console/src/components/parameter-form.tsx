@@ -2,8 +2,14 @@ import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { fillParameters, parameters } from "../lib/commands.ts";
 
+interface Props {
+  template: string;
+  /** Tells whether the command started. If it did not, the form stays open with its values. */
+  onRun: (command: string) => Promise<boolean>;
+}
+
 /** Asks for the values of `{name}` parameters before a command runs. */
-export function ParameterForm({ template, onRun }: { template: string; onRun: (command: string) => void }) {
+export function ParameterForm({ template, onRun }: Props) {
   const { pop } = useNavigation();
   const [values, setValues] = useState<Record<string, string>>({});
   return (
@@ -14,9 +20,8 @@ export function ParameterForm({ template, onRun }: { template: string; onRun: (c
           <Action.SubmitForm
             title="Run Command"
             icon={Icon.Play}
-            onSubmit={() => {
-              pop();
-              onRun(fillParameters(template, values));
+            onSubmit={async () => {
+              if (await onRun(fillParameters(template, values))) pop();
             }}
           />
         </ActionPanel>
