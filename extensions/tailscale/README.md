@@ -20,7 +20,7 @@
 - **Exit nodes**: switch to any exit node, including Mullvad locations shown with a country flag, with or without LAN access. Turn it off from the same list.
 - **Accounts**: switch between logged-in Tailscale accounts and tailnets.
 - **Menu bar**: shows Tailscale's own menu bar icon, dimmed when you're disconnected. Connect or disconnect, switch accounts, browse devices and pick an exit node without leaving it.
-- **Run Doctor**: finds the Tailscale CLI, or installs Tailscale for you, then checks that Tailscale is running and connected. Setup errors in the list commands link to it. Run Doctor also opens when Connect, Disconnect, Toggle Connection, Toggle Tailscale DNS or Toggle Shields up fails, or when a connection, account or exit-node change from the menu bar fails. Setup problems show up in its checks. Any other error is listed with a Copy Error action.
+- **Run Doctor**: finds the Tailscale CLI, or installs Tailscale for you, then checks that Tailscale is running and connected. Setup errors in the list commands link to it. Run Doctor also opens when Connect, Disconnect, Toggle Connection, Toggle Tailscale DNS or Toggle Shields-Up fails, or when a connection, account or exit-node change from the menu bar fails. Setup problems show up in its checks. Any other error is listed with a Copy Error action.
 - **Netcheck and services**: see DERP latencies, NAT and port-mapping details, and the services your tailnet publishes.
 
 ---
@@ -57,7 +57,7 @@
 | Disconnect | `no-view` | `tailscale down` |
 | Toggle Connection | `no-view` | Connect or disconnect, whichever applies |
 | Toggle Tailscale DNS | `no-view` | Turn `accept-dns` on or off |
-| Toggle Shields up | `no-view` | Block or allow incoming connections to this device (`shields-up`) |
+| Toggle Shields-Up | `no-view` | Block or allow incoming connections to this device (`shields-up`) |
 | Status | `no-view` | Shows the connection status as the command's subtitle, refreshed every minute |
 | Admin Console | `no-view` | Opens the admin console (configurable for self-hosted control servers) |
 | Menu Bar Tailscale | `menu-bar` | Status, connect and disconnect, accounts, devices and exit nodes |

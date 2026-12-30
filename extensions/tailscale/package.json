@@ -149,7 +149,7 @@
     },
     {
       "name": "toggle-shields-up",
-      "title": "Toggle Shields up",
+      "title": "Toggle Shields-Up",
       "subtitle": "Tailscale",
       "description": "Toggle whether this device accepts incoming connections (shields-up)",
       "mode": "no-view"
