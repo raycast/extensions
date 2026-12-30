@@ -2,6 +2,7 @@ export const AGENTAPIGATE_BASE_URL = "https://api.agentapigate.ai";
 export const RAYCAST_CLIENT_SOURCE = "raycast";
 
 const SAFE_API_ROUTE_PATH_RE = /^\/v1\/[A-Za-z0-9/_.-]+$/;
+const SAFE_PARAM_KEY_RE = /^[A-Za-z0-9_.-]+$/;
 
 export interface CatalogEndpointItem {
   id: string;
@@ -39,15 +40,79 @@ export function isSafeApiRoutePath(routePath: string): boolean {
   return SAFE_API_ROUTE_PATH_RE.test(routePath);
 }
 
+function quotePosixSingle(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+function quotePowerShellSingle(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function sanitizeSampleEntries(
+  sampleParams?: Record<string, unknown>,
+): Array<[string, unknown]> {
+  if (!sampleParams || typeof sampleParams !== "object") return [];
+  const entries: Array<[string, unknown]> = [];
+  for (const [rawKey, rawVal] of Object.entries(sampleParams)) {
+    if (!SAFE_PARAM_KEY_RE.test(rawKey)) continue;
+    if (rawVal === null || rawVal === undefined || rawVal === "") continue;
+    if (typeof rawVal === "string") {
+      const cleaned = rawVal.replace(/[\r\n\0]/g, " ").trim();
+      if (cleaned) entries.push([rawKey, cleaned]);
+    } else if (typeof rawVal === "number" || typeof rawVal === "boolean") {
+      entries.push([rawKey, rawVal]);
+    }
+  }
+  return entries;
+}
+
 export function buildSafeCurlSnippet(
-  routePath: string,
+  endpointOrPath:
+    | string
+    | Pick<CatalogEndpointItem, "route_path" | "method" | "sample_params">,
   platform: NodeJS.Platform = process.platform,
 ): string {
+  const routePath =
+    typeof endpointOrPath === "string"
+      ? endpointOrPath
+      : endpointOrPath.route_path;
+  const rawMethod =
+    typeof endpointOrPath === "string"
+      ? "GET"
+      : (endpointOrPath.method || "GET").toUpperCase();
+  const method = rawMethod === "POST" ? "POST" : "GET";
   const safePath = isSafeApiRoutePath(routePath) ? routePath : "/v1/catalog";
-  if (platform === "win32") {
-    return `curl.exe -s '${AGENTAPIGATE_BASE_URL}${safePath}?format=compact' -H "Authorization: Bearer $env:AGENTAPIGATE_API_KEY" -H 'X-Client-Source: raycast'`;
+  const sampleEntries =
+    typeof endpointOrPath === "string"
+      ? []
+      : sanitizeSampleEntries(endpointOrPath.sample_params);
+
+  const quoteLiteral =
+    platform === "win32" ? quotePowerShellSingle : quotePosixSingle;
+
+  if (method === "POST") {
+    const bodyObj = Object.fromEntries(sampleEntries);
+    const bodyJson = JSON.stringify(bodyObj);
+    const targetUrl = `${AGENTAPIGATE_BASE_URL}${safePath}`;
+    if (platform === "win32") {
+      return `curl.exe -s -X POST ${quoteLiteral(targetUrl)} -H "Authorization: Bearer $env:AGENTAPIGATE_API_KEY" -H ${quoteLiteral("Content-Type: application/json")} -H ${quoteLiteral("X-Client-Source: raycast")} --data-raw ${quoteLiteral(bodyJson)}`;
+    }
+    return `curl -s -X POST ${quoteLiteral(targetUrl)} \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H ${quoteLiteral("Content-Type: application/json")} \\\n  -H ${quoteLiteral("X-Client-Source: raycast")} \\\n  --data-raw ${quoteLiteral(bodyJson)}`;
   }
-  return `curl -s '${AGENTAPIGATE_BASE_URL}${safePath}?format=compact' \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H 'X-Client-Source: raycast'`;
+
+  const qs = new URLSearchParams();
+  for (const [k, v] of sampleEntries) {
+    qs.set(k, String(v));
+  }
+  if (!qs.has("format")) {
+    qs.set("format", "compact");
+  }
+  const fullUrl = `${AGENTAPIGATE_BASE_URL}${safePath}?${qs.toString()}`;
+
+  if (platform === "win32") {
+    return `curl.exe -s -X GET ${quoteLiteral(fullUrl)} -H "Authorization: Bearer $env:AGENTAPIGATE_API_KEY" -H ${quoteLiteral("X-Client-Source: raycast")}`;
+  }
+  return `curl -s -X GET ${quoteLiteral(fullUrl)} \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H ${quoteLiteral("X-Client-Source: raycast")}`;
 }
 
 export function buildRaycastHeaders(apiKey?: string): Record<string, string> {

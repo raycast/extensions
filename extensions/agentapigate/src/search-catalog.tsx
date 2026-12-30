@@ -25,9 +25,6 @@ export default function SearchCatalogCommand() {
       return endpoints.slice(0, 60);
     },
     [searchText, category, apiKey],
-    {
-      keepPreviousData: true,
-    },
   );
 
   const items = data ?? [];
@@ -60,7 +57,7 @@ export default function SearchCatalogCommand() {
         </List.Dropdown>
       }
     >
-      {error && items.length === 0 ? (
+      {error ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Unable to Load Results"
@@ -82,7 +79,7 @@ export default function SearchCatalogCommand() {
         />
       ) : (
         items.map((item) => {
-          const curlSnippet = buildSafeCurlSnippet(item.route_path);
+          const curlSnippet = buildSafeCurlSnippet(item);
           return (
             <List.Item
               key={item.id}
@@ -108,7 +105,7 @@ export default function SearchCatalogCommand() {
                     content={item.id}
                   />
                   <Action.OpenInBrowser
-                    title="Open Api Docs"
+                    title="Open API Docs"
                     icon={Icon.Globe}
                     url="https://agentapigate.ai/apis"
                   />

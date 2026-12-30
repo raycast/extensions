@@ -35,11 +35,13 @@ export default function ExtractWebpageCommand(
       markdown={markdown}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard
-            title="Copy Markdown"
-            icon={Icon.Clipboard}
-            content={markdown}
-          />
+          {data && !error ? (
+            <Action.CopyToClipboard
+              title="Copy Markdown"
+              icon={Icon.Clipboard}
+              content={data}
+            />
+          ) : null}
           <Action.OpenInBrowser
             title="Open Original URL"
             icon={Icon.Globe}
