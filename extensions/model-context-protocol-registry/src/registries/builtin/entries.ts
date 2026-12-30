@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "telegraph",
+    title: "Telegraph Protocol",
+    description:
+      "Connect your AI assistant to an open marketplace of specialist intelligence through one MCP integration. The telegraph_ask tool selects providers ranked by independently measured task-specific performance and combines specialists to fulfill objectives. Available capabilities and underlying data sources depend on the selected providers. Answers include fulfillment status, provider attribution, costs and any gaps. Capability discovery and provider rankings are free. Intelligence requests are paid from your Anjoman balance, with configurable request and daily spending limits. Official MCP server maintained by Telegraph Protocol. Runs locally via npx with Node.js 20 or later and an Anjoman API key for account-funded requests. Currently on public testnet.",
+    icon: "https://avatars.githubusercontent.com/u/191927346?v=4",
+    homepage: "https://github.com/telegraphprotocol/telegraph-mcp",
+    apiKeyUrl: "https://anjoman.ai/dashboard/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@telegraphprotocol/telegraph-protocol-mcp@latest"],
+      env: {
+        TELEGRAPH_API_KEY: "YOUR_ANJOMAN_API_KEY",
+      },
+    },
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:

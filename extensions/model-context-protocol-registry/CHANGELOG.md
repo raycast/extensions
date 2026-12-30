@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Telegraph MCP Server] - {PR_MERGE_DATE}
+
+- Add Telegraph Protocol to the official registry: an open intelligence marketplace with independently evaluated specialists, multi-provider objective fulfillment, provider attribution, costs and fulfillment gaps. Local stdio via `npx -y @telegraphprotocol/telegraph-protocol-mcp@latest` with an Anjoman API key. Currently on public testnet.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
