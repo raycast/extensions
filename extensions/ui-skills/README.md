@@ -28,10 +28,6 @@ Search the live [UI Skills registry](https://www.ui-skills.com/skills/registry.t
 | Open SKILL.md | `⌘⇧O` | Opens the raw markdown source |
 | Open Repository | — | Opens the hosting GitHub repository |
 
-## Why a separate extension?
-
-[Skills](https://www.raycast.com/keito4/skills) covers the general [skills.sh](https://skills.sh/) marketplace — installing and managing skills across agents, plugins, and package validation. UI Skills is a different, design-engineering-only catalog from [ui-skills.com](https://www.ui-skills.com/) with its own registry, curation, and CLI (`npx ui-skills`). This extension is deliberately search-only: a single command with no preferences, tokens, or install management, built around the UI Skills registry — instant results from a bundled snapshot, install commands derived from each skill's source repository (including alias entries and non-GitHub fallbacks), and one-keystroke copying of the full `SKILL.md`.
-
 ## How it works
 
 - A bundled registry snapshot makes skills available immediately, including offline. The live registry (`https://www.ui-skills.com/skills/registry.txt`) refreshes in the background and is cached by Raycast. Scroll through all matching results.
