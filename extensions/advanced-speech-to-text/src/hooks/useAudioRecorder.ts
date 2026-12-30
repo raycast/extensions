@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { spawn, ChildProcess } from "child_process";
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { join } from "path";
 import {
   ensureTempDirectory,
@@ -92,14 +93,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         setRecordingDuration(Math.floor(elapsed));
       }, 1000);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : ErrorTypes.RECORDING_FAILED;
+      const errorMessage = err instanceof Error ? err.message : ErrorTypes.RECORDING_FAILED;
       setError(errorMessage);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Recording failed",
-        message: errorMessage,
-      });
+      throw err instanceof Error ? err : new Error(errorMessage);
     }
   };
 
@@ -138,14 +134,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         }
       }
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to stop recording";
+      const errorMessage = err instanceof Error ? err.message : "Failed to stop recording";
       setError(errorMessage);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Recording error",
-        message: errorMessage,
-      });
+      await showFailureToast(err, { title: "Recording error" });
     }
   };
 

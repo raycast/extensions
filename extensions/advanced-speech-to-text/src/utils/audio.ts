@@ -17,7 +17,7 @@ export async function ensureTempDirectory(): Promise<string> {
   try {
     await access(TEMP_DIRECTORY);
     return TEMP_DIRECTORY;
-  } catch (error) {
+  } catch {
     try {
       await mkdir(TEMP_DIRECTORY, { recursive: true });
       return TEMP_DIRECTORY;
@@ -89,9 +89,7 @@ export function buildSoxCommand(outputPath: string, soxPath: string): string[] {
   ];
 }
 
-export async function validateAudioFile(
-  filePath: string,
-): Promise<AudioValidationResult> {
+export async function validateAudioFile(filePath: string): Promise<AudioValidationResult> {
   try {
     await access(filePath);
   } catch {
@@ -167,8 +165,7 @@ export async function getAudioDuration(filePath: string): Promise<number> {
   // Fallback: estimate duration from file size
   try {
     const stats = await stat(filePath);
-    const bytesPerSecond =
-      (RECORDING_SAMPLE_RATE * RECORDING_CHANNELS * RECORDING_BITS) / 8;
+    const bytesPerSecond = (RECORDING_SAMPLE_RATE * RECORDING_CHANNELS * RECORDING_BITS) / 8;
     return stats.size / bytesPerSecond;
   } catch (error) {
     console.warn(`Failed to get duration for ${filePath}:`, error);
@@ -176,14 +173,10 @@ export async function getAudioDuration(filePath: string): Promise<number> {
   }
 }
 
-export async function listAudioFiles(
-  directory: string,
-): Promise<TranscriptionFile[]> {
+export async function listAudioFiles(directory: string): Promise<TranscriptionFile[]> {
   try {
     const files = await readdir(directory);
-    const audioFiles = files.filter((file) =>
-      file.endsWith(`.${RECORDING_FORMAT}`),
-    );
+    const audioFiles = files.filter((file) => file.endsWith(`.${RECORDING_FORMAT}`));
 
     const transcriptionFiles: TranscriptionFile[] = [];
 
@@ -209,18 +202,17 @@ export async function listAudioFiles(
       }
     }
 
-    return transcriptionFiles.sort(
-      (a, b) => b.recordedAt.getTime() - a.recordedAt.getTime(),
-    );
+    return transcriptionFiles.sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
   } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return [];
+    }
     console.error("Failed to list audio files:", error);
     return [];
   }
 }
 
-export async function cleanupTempFiles(
-  maxAgeHours: number = 24,
-): Promise<void> {
+export async function cleanupTempFiles(maxAgeHours: number = 24): Promise<void> {
   try {
     const files = await listAudioFiles(TEMP_DIRECTORY);
     const now = new Date();

@@ -1,6 +1,6 @@
 import { showFailureToast } from "@raycast/utils";
-import { ErrorTypes } from "../types";
 import { APIError } from "openai";
+import { ErrorTypes } from "../types";
 
 export class OpenAIError extends Error {
   constructor(
@@ -13,14 +13,14 @@ export class OpenAIError extends Error {
 }
 
 export class APIKeyError extends OpenAIError {
-  constructor(message: string = "Invalid or missing API key") {
+  constructor(message = "Invalid or missing API key") {
     super(message, "invalid_api_key");
     this.name = "APIKeyError";
   }
 }
 
 export class QuotaError extends OpenAIError {
-  constructor(message: string = "API quota exceeded") {
+  constructor(message = "API quota exceeded") {
     super(message, "quota_exceeded");
     this.name = "QuotaError";
   }
@@ -33,7 +33,7 @@ export function getErrorMessage(error: unknown): string {
   return "Unknown error occurred";
 }
 
-export function isOpenAIError(error: unknown): error is OpenAIError | APIError {
+export function isOpenAIError(error: unknown): boolean {
   if (error instanceof OpenAIError || error instanceof APIError) {
     return true;
   }
@@ -43,12 +43,8 @@ export function isOpenAIError(error: unknown): error is OpenAIError | APIError {
   return false;
 }
 
-export async function showErrorToast(
-  title: string,
-  error: unknown,
-): Promise<void> {
-  const message = getErrorMessage(error);
-  await showFailureToast({ title, message });
+export async function showErrorToast(title: string, error: unknown): Promise<void> {
+  await showFailureToast(error, { title });
 }
 
 export function createErrorMessage(type: ErrorTypes, details?: string): string {
