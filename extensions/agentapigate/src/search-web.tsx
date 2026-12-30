@@ -7,7 +7,7 @@ import {
   List,
   openExtensionPreferences,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { searchLiveWebResults } from "./lib/api";
 
@@ -24,9 +24,6 @@ export default function SearchWebCommand(
     [trimmedQuery, apiKey],
     {
       execute: trimmedQuery.length >= 2,
-      onError(err) {
-        void showFailureToast(err, { title: "Web search failed" });
-      },
     },
   );
 
@@ -80,10 +77,19 @@ export default function SearchWebCommand(
               detail={<List.Item.Detail markdown={detailMd} />}
               actions={
                 <ActionPanel>
-                  <Action.OpenInBrowser title="Open Result" url={item.url} />
-                  <Action.CopyToClipboard title="Copy URL" content={item.url} />
+                  <Action.OpenInBrowser
+                    title="Open Result"
+                    icon={Icon.Globe}
+                    url={item.url}
+                  />
+                  <Action.CopyToClipboard
+                    title="Copy URL"
+                    icon={Icon.Link}
+                    content={item.url}
+                  />
                   <Action.CopyToClipboard
                     title="Copy Title & Snippet"
+                    icon={Icon.Clipboard}
                     content={`${item.title}\n${snippet}\n${item.url}`}
                   />
                   <Action

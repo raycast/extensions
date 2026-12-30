@@ -6,7 +6,7 @@ import {
   List,
   openExtensionPreferences,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { buildSafeCurlSnippet, fetchCatalogEndpoints } from "./lib/api";
 
@@ -27,9 +27,6 @@ export default function SearchCatalogCommand() {
     [searchText, category, apiKey],
     {
       keepPreviousData: true,
-      onError(err) {
-        void showFailureToast(err, { title: "Failed to load catalog" });
-      },
     },
   );
 
@@ -102,14 +99,17 @@ export default function SearchCatalogCommand() {
                 <ActionPanel>
                   <Action.CopyToClipboard
                     title="Copy Curl Command"
+                    icon={Icon.Terminal}
                     content={curlSnippet}
                   />
                   <Action.CopyToClipboard
-                    title="Copy Endpoint Id"
+                    title="Copy Endpoint ID"
+                    icon={Icon.Clipboard}
                     content={item.id}
                   />
                   <Action.OpenInBrowser
                     title="Open Api Docs"
+                    icon={Icon.Globe}
                     url="https://agentapigate.ai/apis"
                   />
                   <Action

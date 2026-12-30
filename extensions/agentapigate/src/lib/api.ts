@@ -39,8 +39,14 @@ export function isSafeApiRoutePath(routePath: string): boolean {
   return SAFE_API_ROUTE_PATH_RE.test(routePath);
 }
 
-export function buildSafeCurlSnippet(routePath: string): string {
+export function buildSafeCurlSnippet(
+  routePath: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
   const safePath = isSafeApiRoutePath(routePath) ? routePath : "/v1/catalog";
+  if (platform === "win32") {
+    return `curl.exe -s '${AGENTAPIGATE_BASE_URL}${safePath}?format=compact' -H "Authorization: Bearer $env:AGENTAPIGATE_API_KEY" -H 'X-Client-Source: raycast'`;
+  }
   return `curl -s '${AGENTAPIGATE_BASE_URL}${safePath}?format=compact' \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H 'X-Client-Source: raycast'`;
 }
 

@@ -7,7 +7,7 @@ import {
   LaunchProps,
   openExtensionPreferences,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { extractWebpageToMarkdown } from "./lib/api";
 
 export default function ExtractWebpageCommand(
@@ -23,11 +23,6 @@ export default function ExtractWebpageCommand(
       return `${header}${res.markdown}`;
     },
     [targetUrl, apiKey],
-    {
-      onError(err) {
-        void showFailureToast(err, { title: "Extraction failed" });
-      },
-    },
   );
 
   const markdown = error
@@ -40,8 +35,16 @@ export default function ExtractWebpageCommand(
       markdown={markdown}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy Markdown" content={markdown} />
-          <Action.OpenInBrowser title="Open Original URL" url={targetUrl} />
+          <Action.CopyToClipboard
+            title="Copy Markdown"
+            icon={Icon.Clipboard}
+            content={markdown}
+          />
+          <Action.OpenInBrowser
+            title="Open Original URL"
+            icon={Icon.Globe}
+            url={targetUrl}
+          />
           <Action
             title="Retry"
             icon={Icon.RotateClockwise}
