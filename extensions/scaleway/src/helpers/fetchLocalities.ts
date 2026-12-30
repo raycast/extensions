@@ -13,7 +13,7 @@ type ZoneFetcher<T, R> = (request: R) => Promise<T[]>
  *
  * @internal
  */
-export const fetchAllZones = async <T, R extends { zone?: Zone }>(
+export const fetchAllZones = async <T, R extends { zone?: Zone | null }>(
   zones: Zone[],
   fetcher: ZoneFetcher<T, R>,
   request: R
@@ -29,7 +29,7 @@ export const fetchAllZones = async <T, R extends { zone?: Zone }>(
  *
  * @internal
  */
-export const fetchAllRegions = async <T, R extends { region?: Region }>(
+export const fetchAllRegions = async <T, R extends { region?: Region | null }>(
   regions: Region[],
   fetcher: RegionFetcher<T, R>,
   request: R

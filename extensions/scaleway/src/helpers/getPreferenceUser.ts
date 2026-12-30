@@ -59,7 +59,7 @@ export const showAlertError = async (e: unknown, title: string) => {
 /**
  * Will use the setup preference of the user
  */
-export const getPreferenceUser = () => {
+export const getPreferenceUser = (): Profile => {
   try {
     const { accessKey, secretKey, defaultOrganizationId, defaultRegion, defaultZone, profileName } =
       getPreferenceValues<PreferenceValues>()
@@ -70,8 +70,8 @@ export const getPreferenceUser = () => {
           profileName,
         })
 
-        return config
-      } catch (err) {
+        return config as Profile
+      } catch {
         showAlertError(
           'Your profile is not well configure, check your file ~/.config/scw/config.yaml',
           `Profile Config ${profileName}`
@@ -87,7 +87,7 @@ export const getPreferenceUser = () => {
       defaultOrganizationId,
       defaultRegion,
       defaultZone,
-    }
+    } as Profile
   } catch (e: unknown) {
     showAlertError(getErrorMessage(e), 'Get Preferences').catch(() => {})
 

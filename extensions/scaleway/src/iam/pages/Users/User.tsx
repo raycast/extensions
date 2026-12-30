@@ -34,7 +34,7 @@ export const User = ({ user }: UserProps) => (
 
         <List.Item.Detail.Metadata.Label
           title="Status"
-          text={user.status}
+          text={user.status ?? undefined}
           icon={getStatusIcon(user)}
         />
         <List.Item.Detail.Metadata.Label title="Type" text={user.type} />

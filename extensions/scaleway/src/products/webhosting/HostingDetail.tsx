@@ -21,7 +21,7 @@ export const HostingDetail = ({ hosting }: HostingProps) => (
         <List.Item.Detail.Metadata.Separator />
 
         <List.Item.Detail.Metadata.Label title="ID" text={hosting.id} />
-        <List.Item.Detail.Metadata.Label title="Domain" text={hosting.domain} />
+        <List.Item.Detail.Metadata.Label title="Domain" text={hosting.domain ?? undefined} />
         <List.Item.Detail.Metadata.Label
           title="Region"
           text={hosting.region}

@@ -1,7 +1,11 @@
 import { Color, Icon } from '@raycast/api'
 import { Containerv1beta1 } from '@scaleway/sdk'
 
-export const CONTAINER_STATUSES = Containerv1beta1.CONTAINER_TRANSIENT_STATUSES.reduce(
+type StatusIcon = { source: Icon; tintColor: Color }
+
+export const CONTAINER_STATUSES = Containerv1beta1.CONTAINER_TRANSIENT_STATUSES.reduce<
+  Record<Containerv1beta1.ContainerStatus, StatusIcon>
+>(
   (acc, transientStatus) => ({
     ...acc,
     [transientStatus]: {
@@ -12,13 +16,15 @@ export const CONTAINER_STATUSES = Containerv1beta1.CONTAINER_TRANSIENT_STATUSES.
   }),
   {
     unknown: { source: Icon.QuestionMarkCircle, tintColor: Color.Purple },
-    creating: { source: Icon.CircleProgress100, tintColor: Color.Blue },
-    created: { source: Icon.CircleProgress100, tintColor: Color.Blue },
     ready: { source: Icon.CircleFilled, tintColor: Color.Green },
     deleting: { source: Icon.CircleProgress100, tintColor: Color.Blue },
     error: { source: Icon.CircleFilled, tintColor: Color.Red },
     locked: { source: Icon.Lock, tintColor: Color.Red },
+    creating: { source: Icon.CircleProgress100, tintColor: Color.Blue },
     pending: { source: Icon.CircleProgress100, tintColor: Color.Blue },
+    created: { source: Icon.CircleProgress100, tintColor: Color.Blue },
+    locking: { source: Icon.Lock, tintColor: Color.Red },
+    upgrading: { source: Icon.CircleProgress100, tintColor: Color.Blue },
   }
 )
 

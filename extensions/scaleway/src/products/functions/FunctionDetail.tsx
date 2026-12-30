@@ -64,7 +64,10 @@ export const FunctionDetail = ({ serverlessFunction, namespaces }: FunctionDetai
             text={`${serverlessFunction.minScale} min - ${serverlessFunction.maxScale} max`}
           />
 
-          <List.Item.Detail.Metadata.Label title="Timeout" text={serverlessFunction.timeout} />
+          <List.Item.Detail.Metadata.Label
+            title="Timeout"
+            text={serverlessFunction.timeout ?? undefined}
+          />
 
           <List.Item.Detail.Metadata.Separator />
 

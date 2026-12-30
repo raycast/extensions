@@ -1,9 +1,9 @@
 import { Action, ActionPanel } from '@raycast/api'
-import type { Vpcgwv1 } from '@scaleway/sdk'
+import type { Vpcgwv2 } from '@scaleway/sdk'
 import { getGatewayUrl } from './urls'
 
 type GatewayActionProps = {
-  gateway: Vpcgwv1.Gateway
+  gateway: Vpcgwv2.Gateway
   toggleIsDetailOpen: () => void
 }
 

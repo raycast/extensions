@@ -74,7 +74,7 @@ export const ContainerDetail = ({ container, namespaces }: ContainerDetailProps)
             title="Maximum concurrency"
             text={`${container.maxConcurrency}`}
           />
-          <List.Item.Detail.Metadata.Label title="Timeout" text={container.timeout} />
+          <List.Item.Detail.Metadata.Label title="Timeout" text={container.timeout ?? undefined} />
 
           <List.Item.Detail.Metadata.Separator />
 

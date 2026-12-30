@@ -1,10 +1,10 @@
 import { List } from '@raycast/api'
-import type { Vpcgwv1 } from '@scaleway/sdk'
+import type { Vpcgwv2 } from '@scaleway/sdk'
 import { getIconFromLocality } from '../../helpers/locality'
 import { getGatewayStatusIcon } from './status'
 
 type GatewayProps = {
-  gateway: Vpcgwv1.Gateway
+  gateway: Vpcgwv2.Gateway
 }
 
 export const GatewayDetail = ({ gateway }: GatewayProps) => (
@@ -33,16 +33,16 @@ export const GatewayDetail = ({ gateway }: GatewayProps) => (
           </List.Item.Detail.Metadata.TagList>
         )}
 
-        {gateway.ip ? (
+        {gateway.ipv4 ? (
           <>
             <List.Item.Detail.Metadata.Separator />
             <List.Item.Detail.Metadata.Label
               title="Public IP"
-              text={gateway.ip.address.toString()}
+              text={gateway.ipv4.address.toString()}
             />
             <List.Item.Detail.Metadata.Label
               title="IP Reverse"
-              text={gateway.ip.reverse?.toString()}
+              text={gateway.ipv4.reverse?.toString()}
             />
           </>
         ) : null}
