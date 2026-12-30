@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List, LocalStorage } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
-import { ipDetailSections, readIpDetails } from "./public-ip";
+import { IP_DETAILS_SOURCE, IP_DETAILS_SOURCE_URL, ipDetailSections, readIpDetails } from "./public-ip";
 
 const storage = {
   get: (key: string) => LocalStorage.getItem<string>(key),
@@ -38,7 +38,7 @@ export default function LookUp({ ip }: { ip: string }) {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't Get IP Details"
-          description={error?.message ?? "IP details from ipapi.co are unavailable. Try again later."}
+          description={error?.message ?? "IP details from ipwho.is are unavailable. Try again later."}
           actions={<ActionPanel>{refresh}</ActionPanel>}
         />
       ) : null}
@@ -56,7 +56,7 @@ export default function LookUp({ ip }: { ip: string }) {
                 <ActionPanel>
                   <Action.CopyToClipboard title={`Copy ${item.label}`} content={item.value} />
                   {refresh}
-                  <Action.OpenInBrowser title="Open Data Source" url="https://ipapi.co/" />
+                  <Action.OpenInBrowser title="Open Data Source" url={IP_DETAILS_SOURCE_URL} />
                 </ActionPanel>
               }
             />
@@ -66,12 +66,12 @@ export default function LookUp({ ip }: { ip: string }) {
       {data ? (
         <List.Section title="Source">
           <List.Item
-            title="ipapi.co"
+            title={IP_DETAILS_SOURCE}
             subtitle="IP-based location estimate"
             icon={Icon.Globe}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser title="Open Data Source" url="https://ipapi.co/" />
+                <Action.OpenInBrowser title="Open Data Source" url={IP_DETAILS_SOURCE_URL} />
                 {refresh}
               </ActionPanel>
             }

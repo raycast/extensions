@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { getLocalIPv4, getLocalIPv6 } from "./ip";
 import { usePublicIps } from "./use-public-ips";
 import LookUp from "./lookup";
+import { IP_DETAILS_SOURCE } from "./public-ip";
 
 export default function Command() {
   const {
@@ -84,7 +85,7 @@ export default function Command() {
               <List.Item
                 key={family}
                 title={`IP Lookup (${family})`}
-                subtitle="Details via ipapi.co"
+                subtitle={"Details via " + IP_DETAILS_SOURCE}
                 icon={Icon.Eye}
                 accessories={[{ text: ip }]}
                 actions={

@@ -11,7 +11,7 @@ Displays public IPv4 and IPv6 and each usable local address in separate rows, gr
 - Select an address and press `Enter` to copy it.
 - Press `Cmd+R` (`Ctrl+R` on Windows) to refresh.
 - Use the Action Panel to open provider settings.
-- Select IP Lookup for a public address to view network and approximate location details. The selected IP is queried at ipapi.co only when explicitly opened, not during routine address refreshes. Successful details are cached locally for 15 minutes; manual refresh bypasses the success cache and rate-limit responses are respected. The existing service is retained for compatibility; its published anonymous free offering is limited to evaluation/development, not production deployment ([ipapi.co pricing](https://ipapi.co/pricing/)). Availability and permitted use depend on the provider.
+- Select IP Lookup for a public address to view network and approximate location details from [ipwho.is](https://ipwhois.io/documentation). The address is sent to that service only when explicitly opening or refreshing IP Lookup. Successful details are cached locally for 15 minutes; manual refresh bypasses the success cache and respects the provider’s rate limits. The free endpoint requires no API key and has a daily limit of 1,000 requests per client IP, without an uptime guarantee. No alternate details provider is contacted automatically.
 
 ### IP in Menu Bar
 

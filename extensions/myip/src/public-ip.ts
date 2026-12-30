@@ -145,14 +145,18 @@ export async function fetchPublicAddress(
   return parseAddress(await response.text(), family, provider);
 }
 
+export const IP_DETAILS_SOURCE = "ipwho.is";
+export const IP_DETAILS_SOURCE_URL = "https://ipwhois.io/documentation";
+const IP_DETAILS_API_URL = "https://ipwho.is/";
+
 const IP_DETAIL_FIELDS = {
   Network: {
     ip: "IP Address",
     version: "IP Version",
-    network: "Network",
     asn: "ASN",
     org: "Organization",
-    hostname: "Hostname",
+    isp: "ISP",
+    domain: "AS Domain",
   },
   Location: {
     country_name: "Country",
@@ -169,17 +173,19 @@ const IP_DETAIL_FIELDS = {
   },
 };
 
+function isDetailValue(key: string, value: unknown): value is string | number {
+  return key === "latitude" || key === "longitude"
+    ? typeof value === "number" && Number.isFinite(value)
+    : typeof value === "string" && value.trim() !== "";
+}
+
 export function ipDetailSections(details: Record<string, unknown>) {
   return Object.entries(IP_DETAIL_FIELDS)
     .map(([title, fields]) => ({
       title,
       items: Object.entries(fields).flatMap(([key, label]) => {
         const value = details[key];
-        return (typeof value === "string" && value.trim() !== "") ||
-          typeof value === "number" ||
-          typeof value === "boolean"
-          ? [{ key, label, value: String(value) }]
-          : [];
+        return isDetailValue(key, value) ? [{ key, label, value: String(value) }] : [];
       }),
     }))
     .filter((section) => section.items.length);
@@ -197,27 +203,94 @@ function normalizeIp(ip: unknown): string | undefined {
   }
 }
 
+function asRecord(data: unknown): Record<string, unknown> | undefined {
+  return typeof data === "object" && data !== null && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : undefined;
+}
+
 function validateDetails(data: unknown, target: string): Record<string, unknown> {
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
-    throw new Error("ipapi.co returned an invalid response. Try again later.");
-  }
-  const details = data as Record<string, unknown>;
-  if (details.error) {
-    if (details.reason === "Reserved IP Address")
-      throw new Error("IP details are unavailable for reserved IP addresses.");
-    if (details.reason === "Invalid IP Address") throw new Error("Invalid IP address.");
-    throw new Error("IP details from ipapi.co are unavailable. Try again later.");
-  }
-  if (normalizeIp(details.ip) !== target) throw new Error("ipapi.co response does not match the selected IP address.");
+  const details = asRecord(data);
+  if (!details) throw new Error("ipwho.is returned an invalid response. Try again later.");
+  if (normalizeIp(details.ip) !== target) throw new Error("ipwho.is response does not match the selected IP address.");
   return details;
 }
+
+function selectDetails(details: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.values(IP_DETAIL_FIELDS).flatMap((fields) =>
+      Object.keys(fields).flatMap((key) => {
+        const value = details[key];
+        return isDetailValue(key, value) ? [[key, value]] : [];
+      }),
+    ),
+  );
+}
+
+// Keep the view model independent of the provider's nested response.
+function parseIpWhoisDetails(data: unknown, target: string): Record<string, unknown> {
+  const raw = asRecord(data);
+  if (!raw || typeof raw.success !== "boolean") {
+    throw new Error("ipwho.is returned an invalid response. Try again later.");
+  }
+  if (!raw.success) {
+    if (raw.message === "Reserved range") throw new Error("IP details are unavailable for reserved IP addresses.");
+    if (raw.message === "Invalid IP address") throw new Error("Invalid IP address.");
+    throw new Error("IP details from ipwho.is are unavailable. Try again later.");
+  }
+  validateDetails(raw, target);
+  const connection = asRecord(raw.connection);
+  const timezone = asRecord(raw.timezone);
+  const asn = connection?.asn;
+  return selectDetails({
+    ip: target,
+    version: isIP(target) === 4 ? "IPv4" : "IPv6",
+    asn: typeof asn === "number" && Number.isSafeInteger(asn) && asn > 0 ? `AS${asn}` : undefined,
+    org: connection?.org,
+    isp: connection?.isp,
+    domain: connection?.domain,
+    country_name: raw.country,
+    country_code: raw.country_code,
+    region: raw.region,
+    city: raw.city,
+    timezone: timezone?.id,
+    utc_offset: timezone?.utc,
+    postal: raw.postal,
+    latitude: raw.latitude,
+    longitude: raw.longitude,
+  });
+}
+
+const IP_DETAILS_RESPONSE_FIELDS = [
+  "ip",
+  "success",
+  "message",
+  "type",
+  "country",
+  "country_code",
+  "region",
+  "city",
+  "postal",
+  "latitude",
+  "longitude",
+  "connection.asn",
+  "connection.org",
+  "connection.isp",
+  "connection.domain",
+  "timezone.id",
+  "timezone.utc",
+].join(",");
 
 class IpDetailsRateLimitError extends Error {
   readonly retryAt: number;
 
   constructor(retryAt: number, now: number) {
     const minutes = Math.max(1, Math.ceil((retryAt - now) / 60_000));
-    super(`ipapi.co rate limit reached. Retry in about ${minutes} minute${minutes === 1 ? "" : "s"}.`);
+    const duration =
+      minutes >= 60
+        ? Math.ceil(minutes / 60) + (minutes === 60 ? " hour" : " hours")
+        : minutes + (minutes === 1 ? " minute" : " minutes");
+    super("ipwho.is rate limit reached. Retry in about " + duration + ".");
     this.retryAt = retryAt;
   }
 }
@@ -232,7 +305,7 @@ function retryAtFor(header: string | null | undefined, now: number) {
     const at = Date.parse(value);
     if (Number.isFinite(at) && at > now) return at;
   }
-  return now + FAILURE_TTL_MS;
+  return now + 60 * 60 * 1000;
 }
 
 /** IP details are fetched only after the user explicitly opens IP Lookup. */
@@ -245,37 +318,31 @@ export async function fetchIpDetails(
   if (!target) throw new Error("Invalid IP address.");
   let response: Awaited<ReturnType<Fetcher>>;
   try {
-    response = await fetcher(`https://ipapi.co/${encodeURIComponent(target)}/json/`, {
+    const url = new URL(IP_DETAILS_API_URL + target);
+    url.searchParams.set("fields", IP_DETAILS_RESPONSE_FIELDS);
+    response = await fetcher(url.href, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       redirect: "error",
       headers: { "User-Agent": "raycast-myip/1.0" },
     });
   } catch {
-    throw new Error("Could not connect to ipapi.co. Check your connection and try again.");
+    throw new Error("Could not connect to ipwho.is. Check your connection and try again.");
   }
   const limited = () => {
     const time = now();
     return new IpDetailsRateLimitError(retryAtFor(response.headers?.get("retry-after"), time), time);
   };
   if (response.status === 429) throw limited();
-  if (!response.ok) throw new Error(`ipapi.co returned HTTP ${response.status}. Try again later.`);
+  if (!response.ok) throw new Error(`ipwho.is returned HTTP ${response.status}. Try again later.`);
   let data: unknown;
   try {
     data = JSON.parse(await response.text());
   } catch {
-    throw new Error("ipapi.co returned an invalid response. Try again later.");
+    throw new Error("ipwho.is returned an invalid response. Try again later.");
   }
-  if (
-    data &&
-    typeof data === "object" &&
-    "error" in data &&
-    data.error &&
-    "reason" in data &&
-    data.reason === "RateLimited"
-  ) {
-    throw limited();
-  }
-  return validateDetails(data, target);
+  const raw = asRecord(data);
+  if (raw?.success === false && raw.message === "Rate limit exceeded") throw limited();
+  return parseIpWhoisDetails(data, target);
 }
 
 interface IpDetailsOptions {
@@ -291,8 +358,8 @@ interface CachedIpDetails {
   details: Record<string, unknown>;
 }
 
-const DETAILS_CACHE_KEY = "ip-details-v1/success";
-const DETAILS_RATE_LIMIT_KEY = "ip-details-v1/retry-at";
+const DETAILS_CACHE_KEY = "ip-details-v2/ipwho.is/success";
+const DETAILS_RATE_LIMIT_KEY = "ip-details-v2/ipwho.is/retry-at";
 
 /** Small local cache, only for explicit lookups; preserve no extra provider fields and respect Retry-After. */
 export async function readIpDetails(ip: string, options: IpDetailsOptions): Promise<Record<string, unknown>> {
@@ -318,7 +385,7 @@ export async function readIpDetails(ip: string, options: IpDetailsOptions): Prom
     // A corrupt or inaccessible cache does not block an explicit lookup.
   }
   const cached = entries.find((entry) => entry.target === target);
-  if (!force && cached) return cached.details;
+  if (!force && cached) return selectDetails(cached.details);
 
   let retryAt = 0;
   try {
@@ -330,18 +397,7 @@ export async function readIpDetails(ip: string, options: IpDetailsOptions): Prom
 
   try {
     const details = validateDetails(await (query ? query(target) : fetchIpDetails(target, undefined, now)), target);
-    const selected = Object.fromEntries(
-      Object.values(IP_DETAIL_FIELDS).flatMap((fields) =>
-        Object.keys(fields).flatMap((key) => {
-          const value = details[key];
-          return (typeof value === "string" && value.trim() !== "") ||
-            (typeof value === "number" && Number.isFinite(value)) ||
-            typeof value === "boolean"
-            ? [[key, value]]
-            : [];
-        }),
-      ),
-    );
+    const selected = selectDetails(details);
     try {
       await storage.set(
         DETAILS_CACHE_KEY,

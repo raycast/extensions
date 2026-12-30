@@ -1,13 +1,13 @@
 # MyIP Changelog
 
-## [Configurable public IP providers and independent address caching] - {PR_MERGE_DATE}
+## [Improve IP lookup and address overview] - {PR_MERGE_DATE}
 
-- Default to ipify globally, with IPIP and custom HTTPS endpoints as manual alternatives; show provider guidance if public IP lookup fails.
-- Use Raycast's native proxy support and expose provider settings in both command menus, without custom proxy routing.
-- Cache IPv4 and IPv6 separately for five minutes across commands and refresh when the network changes; keep the selected menu-bar address family stable during refresh, and show user-initiated refresh progress and completion feedback.
-- Handle IPv6-only connections while preserving existing command IDs and copy actions.
-- Remove unused provider options and use a supported one-minute background interval.
-- Restore the IP address list view and on-demand grouped IP Lookup details for both public address families, with target validation, a short cache and rate-limit handling; keep all four address categories visible, with clear unavailable states and advanced interface diagnostics.
+- Display public and local IPv4 and IPv6 in a native list, with copy actions and clear unavailable states.
+- Choose ipify, IPIP, or a custom HTTPS endpoint for public IP lookup, with guidance when a lookup fails.
+- Respect Raycast proxy settings and improve IPv6-only network support.
+- Refresh public addresses independently using a five-minute cache and one-minute background checks; keep the selected menu bar address family stable and show manual refresh feedback.
+- Restore on-demand IP Lookup for both public address families using ipwho.is, with grouped network and approximate location details and rate-limit handling.
+- View additional adapters and addresses in the Advanced menu.
 
 ## [Rewrite the IP view] - 2026-12-15
 
