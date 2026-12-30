@@ -333,7 +333,11 @@ function Generated({ article, kind }: { article: Article; kind: "summary" | "tra
 function Similar({ article }: { article: Article }) {
   const { data, isLoading, error, revalidate } = usePromise((id: number) => readApi().similar(id), [article.id]);
   return (
-    <List isLoading={isLoading} navigationTitle={`Similar to ${article.title}`}>
+    <List
+      isLoading={isLoading}
+      navigationTitle={`Similar to ${article.title}`}
+      searchBarPlaceholder="Filter similar articles"
+    >
       <Empty error={error} title="No Similar Articles" />
       {data?.map((item) => (
         <ArticleItem key={item.id} article={item} reload={revalidate} />

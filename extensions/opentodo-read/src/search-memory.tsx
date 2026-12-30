@@ -108,6 +108,7 @@ function KeptActions({ kept, reload, onForgotten }: { kept: Kept; reload: () => 
               <Action
                 key={mark.id}
                 title={mark.quote.slice(0, 60)}
+                style={Action.Style.Destructive}
                 onAction={async () => {
                   if (!(await confirm("Remove this highlight?", mark.quote.slice(0, 200), "Remove"))) return;
                   if ((await run("Removing", () => readApi().removeMark(mark.id), "Highlight removed")).ok) reload();

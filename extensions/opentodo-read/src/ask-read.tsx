@@ -11,14 +11,14 @@ export default function AskRead(props: LaunchProps<{ arguments: Arguments.AskRea
   const { question, scope } = props.arguments;
   const memory = scope === "memory";
   const { data, isLoading, error, revalidate } = usePromise(
-    async (words: string) => {
-      if (!memory) return readApi().ask(words);
+    async (words: string, inMemory: boolean) => {
+      if (!inMemory) return readApi().ask(words);
       const known = await readApi().askMemory(words);
       const found = known.kept.map((kept, i) => ({ id: kept.id, n: i + 1, title: kept.title, source: kept.source }));
       const answer = known.answer ?? `${known.kept.length} kept articles match. The AI gave no answer.`;
       return { answer, sources: known.cited ?? found };
     },
-    [question],
+    [question, memory],
   );
   const sources = data?.sources ?? [];
   const cited = sources.map((s) => `${s.n}. ${escapeMarkdown(s.title)} – _${escapeMarkdown(s.source)}_`).join("\n");
