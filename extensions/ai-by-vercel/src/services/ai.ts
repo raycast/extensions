@@ -33,13 +33,18 @@ export async function streamAIResponse(
 export async function askMultipleModels(
   messages: Message[],
   models: string[],
-  onUpdateModel: (model: string, text: string) => void,
+  onUpdateModel?: (model: string, text: string) => void,
   effort?: string,
 ): Promise<ModelResponse[]> {
   return Promise.all(
     models.map(async (model): Promise<ModelResponse> => {
       try {
-        const { fullResponse } = await streamAIResponse(messages, (text) => onUpdateModel(model, text), model, effort);
+        const { fullResponse } = await streamAIResponse(
+          messages,
+          (text) => onUpdateModel?.(model, text),
+          model,
+          effort,
+        );
         return { model, response: fullResponse, status: "completed" };
       } catch (error) {
         return {

@@ -17,6 +17,7 @@ import { hasTaskTag, hideTaskTag, withTaskTag } from "./taskTag";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
+import { NotePlace, placeOf } from "./areas";
 import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
 
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
@@ -38,12 +39,29 @@ export function followUpDate(days: number, from: Date = new Date()): Date {
   return (d.weekday > 5 ? d.plus({ days: 8 - d.weekday }) : d).toJSDate();
 }
 
-/** Title without the `#waiting` tag, for display. */
+/** Title without the `#waiting` tag. */
 export function withoutWaitingTag(title: string): string {
   return title.replace(new RegExp(WAITING_REGEX.source, "gi"), " ").replace(/\s+/g, " ").trim();
 }
 
-export interface MarkdownTask {
+/** Doing: a plain `#doing` tag in the title marks the one task being worked on now. */
+export const DOING_TAG = "#doing";
+const DOING_REGEX = /(^|\s)#doing(?![\w/-])/i;
+
+export function hasDoingTag(title: string): boolean {
+  return DOING_REGEX.test(title);
+}
+
+export function withoutDoingTag(title: string): string {
+  return title.replace(new RegExp(DOING_REGEX.source, "gi"), " ").replace(/\s+/g, " ").trim();
+}
+
+/** Title without the `#waiting` and `#doing` tags, for display; both are shown as icons instead. */
+export function withoutStatusTags(title: string): string {
+  return withoutDoingTag(withoutWaitingTag(title));
+}
+
+export interface MarkdownTask extends NotePlace {
   /** Task text without the checkbox and date markers */
   title: string;
   /** Exact line as read from disk, used to find the line again before writing */
@@ -53,6 +71,8 @@ export interface MarkdownTask {
   completed: boolean;
   /** Tagged #waiting: someone else has the ball */
   waiting: boolean;
+  /** Tagged #doing: the task being worked on now */
+  doing: boolean;
   priority?: Priority;
   start?: string;
   scheduled?: string;
@@ -110,14 +130,18 @@ export function childNotes(task: Pick<MarkdownTask, "children" | "indent">): str
   });
 }
 
-/** The whole task as Markdown for pasting elsewhere: title, full notes and subtasks, then project and deadline. */
+/** The whole task as Markdown for pasting elsewhere: title, full notes and subtasks, then area, project and deadline. */
 export function taskMarkdown(task: MarkdownTask): string {
   const minIndent = Math.min(...task.children.map(indentWidth));
   const notes = task.children.map((l) => " ".repeat(indentWidth(l) - minIndent) + l.trim()).join("\n");
-  const context = [task.inProject ? `Project: ${task.note}` : "", task.due ? `Deadline: ${task.due}` : ""]
+  const context = [
+    task.area ? `Area: ${task.area}` : "",
+    task.inProject ? `Project: ${task.note}` : "",
+    task.due ? `Deadline: ${task.due}` : "",
+  ]
     .filter(Boolean)
     .join("\n");
-  return [withoutWaitingTag(task.title), notes, context].filter(Boolean).join("\n\n");
+  return [withoutStatusTags(task.title), notes, context].filter(Boolean).join("\n\n");
 }
 
 export function taskUrls(task: MarkdownTask): string[] {
@@ -125,7 +149,12 @@ export function taskUrls(task: MarkdownTask): string[] {
 }
 
 /** Parses tasks out of one note's content, skipping code fences. */
-export function parseTasks(content: string, relativePath: string, inProject: boolean): MarkdownTask[] {
+export function parseTasks(
+  content: string,
+  relativePath: string,
+  inProject: boolean,
+  place: NotePlace = {}
+): MarkdownTask[] {
   const lines = content.split(/\r?\n/);
   const note = path.basename(relativePath, path.extname(relativePath));
   const tasks: MarkdownTask[] = [];
@@ -149,6 +178,7 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
       completed: status !== "open",
       // From the full title: a hidden task tag must not change which list the task is in.
       waiting: hasWaitingTag(fullTitle),
+      doing: hasDoingTag(fullTitle),
       priority: readPriority(body),
       start: readMarker(body, "start"),
       scheduled: readMarker(body, "scheduled"),
@@ -160,10 +190,16 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
       relativePath,
       note,
       inProject,
+      ...place,
       indent: indentWidth(raw),
     });
   });
   return tasks;
+}
+
+/** The area part of a task, for re-parsing it: a line alone doesn't say which note it came from. */
+function placeOfTask({ area, areaNote }: MarkdownTask): NotePlace {
+  return { area, areaNote };
 }
 
 /**
@@ -172,7 +208,7 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
  */
 export function applyLineEdit(task: MarkdownTask, edit: (line: string) => string): MarkdownTask {
   const raw = edit(task.raw);
-  const [parsed] = parseTasks(raw, task.relativePath, task.inProject);
+  const [parsed] = parseTasks(raw, task.relativePath, task.inProject, placeOfTask(task));
   if (!parsed) return task;
   return { ...parsed, line: task.line, children: task.children, note: task.note, indent: task.indent };
 }
@@ -188,8 +224,10 @@ export async function scanTasks(
     files.map(async (file) => {
       const content = await fs.readFile(file, "utf8");
       if (!/\[[ xX-]\]/.test(content)) return [];
-      const inProject = content.startsWith("---") && isOpenProject(parsedYAMLFrontmatter(content), query);
-      return parseTasks(content, path.relative(rootPath, file), inProject);
+      const relativePath = path.relative(rootPath, file);
+      const frontmatter = content.startsWith("---") ? parsedYAMLFrontmatter(content) : undefined;
+      const place = placeOf(frontmatter, relativePath, query);
+      return parseTasks(content, relativePath, isOpenProject(frontmatter, query), place);
     })
   );
   return perFile.flat();
@@ -213,7 +251,7 @@ export function groupOf(task: MarkdownTask, now = today()): TaskGroup {
 
 /**
  * Things' "active": available to work on now, i.e. no future When date.
- * Anytime shows every active task, including today's, overdue, and deadline-only ones.
+ * Anytime shows every active task outside the Inbox, including today's, overdue, and deadline-only ones.
  * A waiting task only becomes active on its follow-up (When) date; without one it stays in Waiting For.
  */
 export function isActive(task: MarkdownTask, now = today()): boolean {
@@ -229,11 +267,18 @@ export function inList(task: MarkdownTask, list: TaskListName, inbox: string, no
   const group = groupOf(task, now);
   if (list === "today") return group === "today" || group === "overdue";
   if (list === "upcoming") return group === "upcoming";
-  // Things: Anytime holds every active task; Inbox loses a task once it gets a When date (a deadline alone keeps it).
-  if (list === "anytime") return isActive(task, now);
-  if (list === "inbox") return task.relativePath === inbox && !whenOf(task) && !task.waiting;
+  // Things: Inbox loses a task once it gets a When date (a deadline alone keeps it).
+  const inInbox = task.relativePath === inbox && !whenOf(task) && !task.waiting;
+  if (list === "inbox") return inInbox;
+  // Anytime holds every active task that has left the Inbox.
+  if (list === "anytime") return isActive(task, now) && !inInbox;
   if (list === "waiting") return task.waiting;
   return true;
+}
+
+/** Open tasks being worked on now (normally one), highest priority first. */
+export function doingTasks(tasks: MarkdownTask[]): MarkdownTask[] {
+  return tasks.filter((t) => t.status === "open" && t.doing).sort(comparePriorityFirst);
 }
 
 /** Open tasks in a list, overdue first, then by earliest date. Used by the widgets. */
@@ -288,13 +333,22 @@ function setStatusChar(line: string, char: " " | "x" | "-"): string {
   return line.replace(/\[[ xX-]\]/, `[${char}]`);
 }
 
+/** The line with `#doing` removed from its title; unchanged when it has none. */
+function clearDoing(line: string): string {
+  const match = line.match(TASK_LINE);
+  if (!match) return line;
+  const title = stripMarkers(match[4]);
+  return hasDoingTag(title) ? lineEdits.setTitle(line, withoutDoingTag(title)) : line;
+}
+
 /** Pure line edits, exported for tests. */
 export const lineEdits = {
+  /** Completing or cancelling also stops doing the task, so a closed task never stays "now". */
   complete(line: string, on = today()): string {
-    return setMarker(setMarker(setStatusChar(line, "x"), "cancelled", null), "done", on, lineFormat(line));
+    return setMarker(setMarker(setStatusChar(clearDoing(line), "x"), "cancelled", null), "done", on, lineFormat(line));
   },
   cancel(line: string, on = today()): string {
-    return setMarker(setMarker(setStatusChar(line, "-"), "done", null), "cancelled", on, lineFormat(line));
+    return setMarker(setMarker(setStatusChar(clearDoing(line), "-"), "done", null), "cancelled", on, lineFormat(line));
   },
   reopen(line: string): string {
     return setMarker(setMarker(setStatusChar(line, " "), "done", null), "cancelled", null);
@@ -306,14 +360,34 @@ export const lineEdits = {
   setWhen(line: string, date: Date | null): string {
     return setMarker(setMarker(line, "start", null), "scheduled", date ? toISO(date) : null, lineFormat(line));
   },
-  /** Adds or removes the #waiting tag. Removing it also clears the follow-up date so the task is active again. */
+  /**
+   * Adds or removes the #waiting tag. Removing it also clears the follow-up date so the task is active again.
+   * Waiting and doing exclude each other: waiting on someone else stops doing the task.
+   */
   setWaiting(line: string, waiting: boolean, followUp?: Date | null): string {
     const match = line.match(TASK_LINE);
     if (!match) return line;
     const title = stripMarkers(match[4]);
     if (!waiting) return lineEdits.setWhen(lineEdits.setTitle(line, withoutWaitingTag(title)), null);
-    const tagged = hasWaitingTag(title) ? line : lineEdits.setTitle(line, `${title} ${WAITING_TAG}`);
+    const plain = withoutDoingTag(title);
+    const tagged =
+      hasWaitingTag(title) && plain === title
+        ? line
+        : lineEdits.setTitle(line, `${withoutWaitingTag(plain)} ${WAITING_TAG}`);
     return followUp === undefined ? tagged : lineEdits.setWhen(tagged, followUp);
+  },
+  /**
+   * Adds or removes the #doing tag. Doing a waiting task stops waiting (and clears its follow-up date).
+   * Only edits this line: use startDoing to keep a single doing task across notes.
+   */
+  setDoing(line: string, doing: boolean): string {
+    const match = line.match(TASK_LINE);
+    if (!match) return line;
+    if (!doing) return clearDoing(line);
+    const title = stripMarkers(match[4]);
+    const active = hasWaitingTag(title) ? lineEdits.setWaiting(line, false) : line;
+    const current = stripMarkers(active.match(TASK_LINE)?.[4] ?? "");
+    return hasDoingTag(current) ? active : lineEdits.setTitle(active, `${current} ${DOING_TAG}`);
   },
   /** Replaces the title text, keeping indent, status, priority, markers and the task tag. */
   setTitle(line: string, title: string): string {
@@ -416,7 +490,7 @@ export async function convertAllDates(
 /** Re-reads a task after an edit: same line if it is still a task there, else the first task with the same title. */
 export async function refetchTask(rootPath: string, task: MarkdownTask): Promise<MarkdownTask | undefined> {
   const file = await resolveNote(rootPath, task.relativePath);
-  const tasks = parseTasks(await fs.readFile(file, "utf8"), task.relativePath, task.inProject);
+  const tasks = parseTasks(await fs.readFile(file, "utf8"), task.relativePath, task.inProject, placeOfTask(task));
   return tasks.find((t) => t.line === task.line) ?? tasks.find((t) => t.title === task.title);
 }
 

@@ -2,14 +2,16 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { TaskRoot } from "../../api/taskRoot";
 import { Project } from "../../api/captureTask.service";
+import { Area, withAreaNames } from "../../api/areas";
 import { MarkdownTask } from "../../api/tasks.service";
-import { getTaskSettings, getTaskRoot, loadProjects, loadTasks, TaskSettings } from "../../api/taskSettings";
+import { getTaskSettings, getTaskRoot, loadPlaces, loadTasks, TaskSettings } from "../../api/taskSettings";
 
 export interface TaskData {
   settings: TaskSettings;
   root?: TaskRoot;
   tasks: MarkdownTask[];
   projects: Project[];
+  areas: Area[];
   loading: boolean;
   /** Set when the last load failed; views show it instead of an empty list. */
   error?: Error;
@@ -31,8 +33,8 @@ export function useTaskData(initialTasks: MarkdownTask[] = [], onLoaded?: (tasks
     async () => {
       const root = rootRef.current ?? (await getTaskRoot(settings));
       rootRef.current = root;
-      const [tasks, projects] = await Promise.all([loadTasks(root, settings), loadProjects(root, settings)]);
-      return { root, tasks, projects };
+      const [tasks, places] = await Promise.all([loadTasks(root, settings), loadPlaces(root, settings)]);
+      return { root, tasks: withAreaNames(tasks, places.areas), ...places };
     },
     [],
     {
@@ -68,6 +70,7 @@ export function useTaskData(initialTasks: MarkdownTask[] = [], onLoaded?: (tasks
     root: data?.root,
     tasks,
     projects: data?.projects ?? [],
+    areas: data?.areas ?? [],
     loading: isLoading,
     error: error && !isUnload(error) ? error : undefined,
     reload,
