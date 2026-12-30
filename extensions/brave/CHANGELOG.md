@@ -1,6 +1,6 @@
 # Brave Changelog
 
-## [Brave Origin Beta support] - {PR_MERGE_DATE}
+## [Brave Origin Beta support] - 2026-12-30
 
 - Select Brave Origin Beta in preferences to open its windows and search its own profiles, bookmarks and history.
 
