@@ -2,7 +2,7 @@
 
 ## [Add OpenApps MCP Server] - {PR_MERGE_DATE}
 
-- Add OpenApps to the official registry: charts, launches, featuring and MCP tools across the ChatGPT, Claude, Grok Build, Grok Bot, Perplexity and Muse app stores, 12 tools. Hosted Streamable HTTP server at https://theopenapps.com/mcp/directory with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add OpenApps to the official registry: charts, launches, featuring and MCP tools across the ChatGPT, Claude, Grok Build, Grok Bot, Perplexity and Muse app stores, 12 tools. Hosted Streamable HTTP server at https://theopenapps.com/mcp/directory with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Signed out, answers cover United States charts and the top 200 rows of each list.
 
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
