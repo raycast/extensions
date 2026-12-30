@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addSubtasks } from "../lib/sunsama-client";
 import { runWithToast } from "../lib/errors";
 import { parseSubtasks } from "../lib/time";
@@ -14,9 +14,13 @@ interface Props {
 export function AddSubtasksForm({ task, onSaved }: Props) {
   const { pop } = useNavigation();
   const [submitting, setSubmitting] = useState(false);
+  // A second submit would add the subtasks twice.
+  const inFlight = useRef(false);
 
   const { handleSubmit, itemProps } = useForm<{ subtasks: string }>({
     async onSubmit(values) {
+      if (inFlight.current) return;
+      inFlight.current = true;
       const subtasks = parseSubtasks(values.subtasks);
       setSubmitting(true);
       const ok = await runWithToast(
@@ -28,6 +32,7 @@ export function AddSubtasksForm({ task, onSaved }: Props) {
         () => addSubtasks(task.id, subtasks),
       );
       setSubmitting(false);
+      inFlight.current = false;
       if (ok) {
         onSaved();
         pop();

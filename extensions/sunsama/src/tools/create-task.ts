@@ -1,5 +1,6 @@
 import { createTask, rememberLastChannel } from "../lib/sunsama-client";
-import { todayString } from "../lib/date";
+import { dayOrToday, parseDay } from "../lib/date";
+import { checkMinutes } from "../lib/time";
 
 type Input = {
   /**
@@ -31,6 +32,17 @@ type Input = {
   url?: string;
   /** Where the task lands in the day. Defaults to the top. */
   position?: "top" | "bottom";
+  /**
+   * true to run the task in Parallel, alongside other Parallel tasks. Only set
+   * it when the user asks for that; tasks are Focused by default.
+   */
+  parallel?: boolean;
+  /** Priority for the day. Only set it when the user gives one. */
+  priority?: "urgent" | "important" | "normal" | "low";
+  /** A deadline as YYYY-MM-DD, not the day the task is planned for. */
+  dueDate?: string;
+  /** The weekly objective to link it to, by id from get-objectives. */
+  objectiveId?: string;
 };
 
 /**
@@ -46,10 +58,13 @@ export default async function tool(input: Input) {
 
   const created = await createTask({
     title: input.title,
-    day: input.day?.trim() || todayString(),
+    day: dayOrToday(input.day),
     notes: input.notes,
     channel: input.channel,
-    timeEstimate: input.timeEstimate,
+    timeEstimate:
+      typeof input.timeEstimate === "number"
+        ? checkMinutes(input.timeEstimate)
+        : undefined,
     subtasks: input.subtasks
       ?.split("\n")
       .map((title) => title.trim())
@@ -57,6 +72,10 @@ export default async function tool(input: Input) {
       .map((title) => ({ title })),
     url: input.url,
     position: input.position,
+    parallel: input.parallel,
+    priority: input.priority,
+    dueDate: input.dueDate?.trim() ? parseDay(input.dueDate) : undefined,
+    objectiveId: input.objectiveId?.trim() || undefined,
   });
 
   await rememberLastChannel(input.channel || created.channel || "");

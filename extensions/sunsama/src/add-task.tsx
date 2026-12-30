@@ -10,7 +10,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { FormValidation, useCachedPromise, useForm } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   createTask,
   getDefaultChannel,
@@ -22,12 +22,14 @@ import { warmUp } from "./lib/mcp";
 import { ChannelPickState, nextChannelPickState } from "./lib/channels";
 import { toDayString } from "./lib/date";
 import { reportError } from "./lib/errors";
+import { isPriority } from "./lib/priority";
 import { parseDuration, parseSubtasks } from "./lib/time";
 import {
   ChannelDropdown,
   RefreshChannelsAction,
   useChannels,
 } from "./components/channel-dropdown";
+import { PlanningFields } from "./components/planning-fields";
 
 interface FormValues {
   task: string;
@@ -36,6 +38,10 @@ interface FormValues {
   channel: string;
   position: string;
   timeEstimate: string;
+  mode: string;
+  priority: string;
+  dueDate: Date | null;
+  objective: string;
   subtasks: string;
 }
 
@@ -45,6 +51,8 @@ const TIME_HINT = "1h 30m · 90 · 1:15 · 45m";
 
 export default function AddTask() {
   const [submitting, setSubmitting] = useState(false);
+  // A second submit would create the task twice.
+  const inFlight = useRef(false);
   const { defaultPosition, rememberChannelMinutes } =
     getPreferenceValues<Preferences.AddTask>();
   const rememberFor = Number(rememberChannelMinutes) || 0;
@@ -79,6 +87,10 @@ export default function AddTask() {
       channel: startingChannel ?? "",
       position: defaultPosition,
       timeEstimate: "",
+      mode: "focused",
+      priority: "",
+      dueDate: null,
+      objective: "",
       subtasks: "",
     },
     validation: {
@@ -108,6 +120,9 @@ export default function AddTask() {
   }, [startingChannel, channelPick.touched, setValue]);
 
   async function submit(values: FormValues) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+
     const entry = values.task.trim();
 
     // The single field supports three shapes; the server handles the link
@@ -151,6 +166,10 @@ export default function AddTask() {
         position: values.position === "bottom" ? "bottom" : "top",
         timeEstimate,
         subtasks: parseSubtasks(values.subtasks),
+        parallel: values.mode === "parallel",
+        priority: isPriority(values.priority) ? values.priority : undefined,
+        dueDate: values.dueDate ? toDayString(values.dueDate) : undefined,
+        objectiveId: values.objective || undefined,
       });
 
       // No automation fired — fall back to the default/recent channel so a
@@ -200,6 +219,7 @@ export default function AddTask() {
       await reportError(error, "Failed to create task");
     } finally {
       setSubmitting(false);
+      inFlight.current = false;
     }
   }
 
@@ -259,6 +279,13 @@ export default function AddTask() {
         {...itemProps.timeEstimate}
         title="Time Estimate"
         placeholder={TIME_HINT}
+      />
+      <PlanningFields
+        mode={itemProps.mode}
+        priority={itemProps.priority}
+        dueDate={itemProps.dueDate}
+        objective={itemProps.objective}
+        day={toDayString(itemProps.day.value ?? new Date())}
       />
       <Form.TextArea
         {...itemProps.subtasks}

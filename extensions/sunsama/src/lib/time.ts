@@ -59,11 +59,63 @@ export function elapsedSeconds(
     : Math.max(0, Math.floor((now - start) / 1000));
 }
 
+/**
+ * A task's tracked seconds as of `now`. Sunsama's total already counts the
+ * running session up to when it was read, so only the time since then is
+ * added — or since the timer started, if that came later. Parallel timers
+ * split the time, so each gains a share of it.
+ */
+export function liveTrackedSeconds(
+  task: {
+    trackedSeconds: number;
+    trackedAt?: number;
+    timerStart?: string;
+    timerShare?: number;
+  },
+  now: number,
+): number {
+  const sinceStart = elapsedSeconds(task.timerStart, now);
+  const sinceRead =
+    task.trackedAt === undefined
+      ? sinceStart
+      : Math.max(0, Math.floor((now - task.trackedAt) / 1000));
+  return (
+    task.trackedSeconds +
+    Math.floor(Math.min(sinceStart, sinceRead) / (task.timerShare ?? 1))
+  );
+}
+
 /** Format elapsed seconds as "h:mm:ss". */
 export function formatElapsed(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
+/** Check the minutes an AI tool was given, before anything is changed. */
+export function checkMinutes(minutes: number, min = 0, max = Infinity): number {
+  if (!Number.isInteger(minutes) || minutes < min || minutes > max) {
+    throw new Error(
+      max === Infinity
+        ? `Give whole minutes, ${min} or more.`
+        : `Give whole minutes from ${min} to ${max}.`,
+    );
+  }
+  return minutes;
+}
+
+/**
+ * The readable part of a tool's reply: its `message` when it answers in JSON,
+ * the text itself otherwise.
+ */
+export function replyText(reply: string): string | undefined {
+  try {
+    const message = (JSON.parse(reply) as { message?: unknown } | null)
+      ?.message;
+    return typeof message === "string" ? message : undefined;
+  } catch {
+    return reply.trim() || undefined;
+  }
 }
 
 /** Split a textarea into one subtask per non-empty line. */

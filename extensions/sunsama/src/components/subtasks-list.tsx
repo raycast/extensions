@@ -1,14 +1,25 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Icon,
+  Keyboard,
+  List,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   completeSubtask,
-  getActiveTimer,
+  convertSubtaskToTask,
+  deleteSubtask,
+  getActiveTimers,
   getTask,
   startTimer,
   stopTimer,
   uncompleteSubtask,
-  withActiveTimer,
+  withActiveTimers,
 } from "../lib/sunsama-client";
 import { reportError, runWithToast } from "../lib/errors";
 import { elapsedSeconds, formatElapsed } from "../lib/time";
@@ -17,6 +28,7 @@ import { Subtask, Task } from "../lib/types";
 import { EditSubtaskForm } from "./edit-subtask-form";
 import { AddSubtasksForm } from "./add-subtasks-form";
 import { SetTimeForm } from "./set-time-form";
+import { TrackTimeForm } from "./track-time-form";
 
 interface Props {
   task: Task;
@@ -54,13 +66,13 @@ export function SubtasksList({ task, onChanged }: Props) {
     },
   );
   // Fetched separately so the subtask list isn't gated on it.
-  const { data: timer, revalidate: revalidateTimer } = useCachedPromise(
-    getActiveTimer,
+  const { data: timers, revalidate: revalidateTimer } = useCachedPromise(
+    getActiveTimers,
     [],
     { onError: () => undefined },
   );
 
-  const current = withActiveTimer([data ?? task], timer ?? null)[0];
+  const current = withActiveTimers([data ?? task], timers ?? [])[0];
   const subtasks = current.subtasks;
 
   const [now, setNow] = useState(() => Date.now());
@@ -121,6 +133,36 @@ export function SubtasksList({ task, onChanged }: Props) {
     );
   }
 
+  async function onConvert(subtask: Subtask) {
+    await run(
+      {
+        pending: "Converting…",
+        success: "Converted to a task",
+        failure: "Failed to convert subtask",
+      },
+      () => convertSubtaskToTask(task.id, subtask.id),
+    );
+  }
+
+  async function onDelete(subtask: Subtask) {
+    const confirmed = await confirmAlert({
+      title: "Delete subtask?",
+      message: subtask.title,
+      icon: { source: Icon.Trash, tintColor: Color.Red },
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+
+    await run(
+      {
+        pending: "Deleting…",
+        success: "Subtask deleted",
+        failure: "Failed to delete subtask",
+      },
+      () => deleteSubtask(task.id, subtask.id),
+    );
+  }
+
   const doneCount = subtasks.filter((s) => s.completed).length;
 
   return (
@@ -132,12 +174,13 @@ export function SubtasksList({ task, onChanged }: Props) {
       <List.EmptyView
         icon={Icon.PlusCircle}
         title="No subtasks"
-        description="Add subtasks with ⌘N."
+        description="Add one to break this task into steps."
         actions={
           <ActionPanel>
             <Action.Push
               title="Add Subtasks"
               icon={Icon.PlusCircle}
+              shortcut={Keyboard.Shortcut.Common.New}
               target={<AddSubtasksForm task={current} onSaved={refresh} />}
             />
           </ActionPanel>
@@ -215,6 +258,30 @@ export function SubtasksList({ task, onChanged }: Props) {
                       onSaved={refresh}
                     />
                   }
+                />
+                <Action.Push
+                  title="Add Tracked Time"
+                  icon={Icon.Stopwatch}
+                  shortcut={xShortcut("t", "shift")}
+                  target={
+                    <TrackTimeForm
+                      task={current}
+                      subtaskId={subtask.id}
+                      onSaved={refresh}
+                    />
+                  }
+                />
+                <Action
+                  title="Convert to Task"
+                  icon={Icon.ArrowUpCircle}
+                  onAction={() => onConvert(subtask)}
+                />
+                <Action
+                  title="Delete Subtask"
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  onAction={() => onDelete(subtask)}
                 />
               </ActionPanel.Section>
             </ActionPanel>

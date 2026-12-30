@@ -8,8 +8,9 @@
  * `state` param in the authorize URL, hence `state()`.
  */
 import { randomUUID } from "node:crypto";
-import { LocalStorage, OAuth } from "@raycast/api";
+import { environment, LaunchType, LocalStorage, OAuth } from "@raycast/api";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InvalidGrantError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
@@ -19,11 +20,12 @@ import type {
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { AuthRequiredError, RateLimitError } from "./errors";
+import { shareRefresh } from "./share-refresh";
 
 const MCP_URL = "https://api.sunsama.com/mcp";
 const REDIRECT_URL = "https://raycast.com/redirect?packageName=Extension";
 const CLIENT_INFO_KEY = "sunsama-mcp-client-info";
-const CODE_VERIFIER_KEY = "sunsama-mcp-code-verifier";
+const TOKEN_ISSUER_KEY = "sunsama-mcp-token-issuer";
 
 const oauthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
@@ -32,6 +34,45 @@ const oauthClient = new OAuth.PKCEClient({
   providerId: "sunsama",
   description: "Connect your Sunsama account to Raycast.",
 });
+
+/**
+ * Whether this run may open the browser to sign in. Widgets always launch in
+ * the background, where Raycast only allows it from an explicit action — see
+ * `signIn`.
+ */
+let mayPrompt = environment.launchType !== LaunchType.Background;
+
+/**
+ * Raycast stops a widget's refresh or action after 30 seconds, but the MCP SDK
+ * waits 60 for each request. At worst an action connects, makes its change, and
+ * reloads, so these add up to 28. Elsewhere the SDK's default stands.
+ */
+const CONNECT_LIMIT = 8_000;
+const REQUEST_LIMIT = 10_000;
+
+/** Give up on `work` after `limit` ms when running in the background. */
+async function withLimit<T>(limit: number, work: Promise<T>): Promise<T> {
+  if (mayPrompt) return work;
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            "Sunsama took too long to answer. A change may still have gone through.",
+          ),
+        ),
+      limit,
+    );
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const refreshes = shareRefresh(fetch);
 
 class RaycastOAuthProvider implements OAuthClientProvider {
   /** Resolves with the authorization code once the user finishes the browser hop. */
@@ -42,6 +83,13 @@ class RaycastOAuthProvider implements OAuthClientProvider {
    * for a flow they already completed.
    */
   private prompted = false;
+  /**
+   * The registration and verifier this sign-in started with. Kept here rather
+   * than read back from storage, because a widget refreshing in its own process
+   * could replace them while the user is still in the browser.
+   */
+  private client: OAuthClientInformationMixed | undefined;
+  private verifier: string | undefined;
 
   get redirectUrl(): string {
     return REDIRECT_URL;
@@ -66,13 +114,16 @@ class RaycastOAuthProvider implements OAuthClientProvider {
   }
 
   async clientInformation(): Promise<OAuthClientInformationMixed | undefined> {
+    if (this.client) return this.client;
     const raw = await LocalStorage.getItem<string>(CLIENT_INFO_KEY);
-    return raw ? (JSON.parse(raw) as OAuthClientInformationMixed) : undefined;
+    if (raw) this.client = JSON.parse(raw) as OAuthClientInformationMixed;
+    return this.client;
   }
 
   async saveClientInformation(
     info: OAuthClientInformationMixed,
   ): Promise<void> {
+    this.client = info;
     await LocalStorage.setItem(CLIENT_INFO_KEY, JSON.stringify(info));
   }
 
@@ -84,10 +135,19 @@ class RaycastOAuthProvider implements OAuthClientProvider {
       token_type: "Bearer",
       refresh_token: set.refreshToken,
       scope: set.scope,
+      // Which server issued them, so the SDK never sends them to another one.
+      issuer: await LocalStorage.getItem<string>(TOKEN_ISSUER_KEY),
     };
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
+    // Tokens only refresh under the registration they were issued to, so store
+    // the two together in case another process has registered since.
+    if (this.client) await this.saveClientInformation(this.client);
+    // Raycast's token set has no place for the issuer.
+    if (tokens.issuer) {
+      await LocalStorage.setItem(TOKEN_ISSUER_KEY, tokens.issuer);
+    }
     await oauthClient.setTokens({
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
@@ -97,6 +157,14 @@ class RaycastOAuthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    if (!mayPrompt) {
+      // The SDK also ends up here when a refresh fails for a passing reason,
+      // such as no connection. A refused sign-in has had its tokens removed.
+      if ((await oauthClient.getTokens())?.refreshToken) {
+        throw new Error("Couldn't reach Sunsama. Try again in a moment.");
+      }
+      throw new AuthRequiredError();
+    }
     if (this.prompted) throw new AuthRequiredError();
     this.prompted = true;
 
@@ -128,7 +196,7 @@ class RaycastOAuthProvider implements OAuthClientProvider {
     });
     // The token exchange must use Raycast's verifier, not the one the SDK
     // generated for the URL we discarded.
-    await this.saveCodeVerifier(request.codeVerifier);
+    this.saveCodeVerifier(request.codeVerifier);
     // Kick off the browser hop. The code is consumed via takeAuthCode() after
     // the transport surfaces UnauthorizedError; the rejection is handled there,
     // so swallow it here only to avoid an unhandled rejection warning.
@@ -144,30 +212,51 @@ class RaycastOAuthProvider implements OAuthClientProvider {
     return code;
   }
 
-  async saveCodeVerifier(codeVerifier: string): Promise<void> {
-    await LocalStorage.setItem(CODE_VERIFIER_KEY, codeVerifier);
+  saveCodeVerifier(codeVerifier: string): void {
+    this.verifier = codeVerifier;
   }
 
-  async codeVerifier(): Promise<string> {
-    const raw = await LocalStorage.getItem<string>(CODE_VERIFIER_KEY);
-    if (!raw) throw new AuthRequiredError();
-    return raw;
+  codeVerifier(): string {
+    if (!this.verifier) throw new AuthRequiredError();
+    return this.verifier;
+  }
+
+  /** Whether another process has stored newer tokens, or is about to. */
+  private async wasRefreshedElsewhere(): Promise<boolean> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 250));
+      const stored = (await oauthClient.getTokens())?.refreshToken;
+      if (stored && stored !== refreshes.refusedToken()) return true;
+    }
+    return false;
   }
 
   async invalidateCredentials(
     scope: "all" | "client" | "tokens" | "verifier",
   ): Promise<void> {
+    // Widgets and commands run as separate processes on the same tokens. When
+    // two refresh at once the slower one is refused, but the faster one has
+    // stored a good set: keep it, and the SDK's retry picks it up.
+    if (scope === "tokens" && (await this.wasRefreshedElsewhere())) return;
     if (scope === "all" || scope === "tokens") await oauthClient.removeTokens();
-    if (scope === "all" || scope === "client")
+    if (scope === "all" || scope === "client") {
+      this.client = undefined;
       await LocalStorage.removeItem(CLIENT_INFO_KEY);
-    if (scope === "all" || scope === "verifier")
-      await LocalStorage.removeItem(CODE_VERIFIER_KEY);
+    }
+    if (scope === "all" || scope === "verifier") this.verifier = undefined;
   }
 }
 
 let clientPromise: Promise<Client> | null = null;
+/** The client `clientPromise` resolved to. */
+let currentClient: Client | undefined;
 
 async function connect(): Promise<Client> {
+  // Signed out with no way to ask: stop before the SDK registers a client or
+  // starts a sign-in that can't finish.
+  if (!mayPrompt && !(await oauthClient.getTokens())?.accessToken) {
+    throw new AuthRequiredError();
+  }
   const provider = new RaycastOAuthProvider();
   // First attempt uses stored tokens (refreshing if needed); on Unauthorized
   // the SDK has already sent the user through the browser via the provider, so
@@ -176,13 +265,17 @@ async function connect(): Promise<Client> {
     const client = new Client({ name: "raycast-sunsama", version: "1.0.0" });
     const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
       authProvider: provider,
+      fetch: refreshes.fetch,
     });
     try {
       await client.connect(transport);
+      currentClient = client;
       return client;
     } catch (error) {
       const pending = provider.takeAuthCode();
-      if (error instanceof UnauthorizedError && pending && attempt === 0) {
+      // Any error counts: the SDK gives up on the request after a minute, which
+      // signing in can easily take, while the user is still in the browser.
+      if (pending && attempt === 0) {
         // The user just completed (or dismissed) the browser hop. A dismissal
         // rejects `pending`, which means sign-in didn't happen — surface that
         // as an auth error rather than the raw Raycast rejection.
@@ -203,7 +296,7 @@ async function connect(): Promise<Client> {
 
 async function getClient(): Promise<Client> {
   if (!clientPromise) {
-    clientPromise = connect().catch((error) => {
+    clientPromise = withLimit(CONNECT_LIMIT, connect()).catch((error) => {
       clientPromise = null; // don't cache a failed connection
       throw error;
     });
@@ -227,6 +320,8 @@ export function warmUp(): void {
 function mapError(error: unknown): never {
   const text = error instanceof Error ? error.message : String(error);
   if (error instanceof UnauthorizedError || /401|unauthorized/i.test(text)) {
+    // Reconnect next time, since this connection has used up its one prompt.
+    clientPromise = null;
     throw new AuthRequiredError();
   }
   if (/429|too many requests/i.test(text)) throw new RateLimitError();
@@ -259,7 +354,10 @@ export async function callTool(
   const client = await getClient();
   let result;
   try {
-    result = await client.callTool({ name, arguments: args });
+    result = await withLimit(
+      REQUEST_LIMIT,
+      client.callTool({ name, arguments: args }),
+    );
   } catch (error) {
     mapError(error);
   }
@@ -284,12 +382,42 @@ export async function callToolJson<T>(
   return parseJson<T>(await callTool(name, args), name);
 }
 
+/**
+ * Whether a request lost out to another one renewing the sign-in. The SDK
+ * allows one renewal at a time per connection, so a request turned away just
+ * after it fails even though the new sign-in is fine.
+ */
+function missedRenewal(error: unknown): boolean {
+  return (
+    error instanceof InvalidGrantError ||
+    (error instanceof Error &&
+      error.message.includes("401 after successful authentication"))
+  );
+}
+
+/** Read a resource, once more on a new connection after a missed renewal. */
+async function readWithRetry(client: Client, uri: string) {
+  try {
+    return await client.readResource({ uri });
+  } catch (error) {
+    if (!missedRenewal(error)) throw error;
+    // Reading again is safe. The first request here drops the connection, and
+    // the others share its replacement.
+    if (currentClient === client) {
+      currentClient = undefined;
+      clientPromise = null;
+    }
+    return (await getClient()).readResource({ uri });
+  }
+}
+
 /** Read an MCP resource and parse its JSON content. */
 export async function readResourceJson<T>(uri: string): Promise<T> {
   const client = await getClient();
   let result;
   try {
-    result = await client.readResource({ uri });
+    // One limit for both tries, so a retry can't outlast a widget's run.
+    result = await withLimit(REQUEST_LIMIT, readWithRetry(client, uri));
   } catch (error) {
     mapError(error);
   }
@@ -297,6 +425,17 @@ export async function readResourceJson<T>(uri: string): Promise<T> {
     .map((c) => ("text" in c ? String(c.text) : ""))
     .join("\n");
   return parseJson<T>(text, uri);
+}
+
+/** Sign in from an explicit widget action; widgets can't prompt by themselves. */
+export async function signIn(): Promise<void> {
+  mayPrompt = true;
+  clientPromise = null;
+  try {
+    await getClient();
+  } finally {
+    mayPrompt = environment.launchType !== LaunchType.Background;
+  }
 }
 
 /** Drop all stored credentials (used when auth is irrecoverably broken). */

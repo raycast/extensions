@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
+  checkMinutes,
   elapsedSeconds,
   formatDuration,
   formatElapsed,
+  liveTrackedSeconds,
   parseDuration,
   parseSubtasks,
+  replyText,
 } from "./time";
 
 describe("parseDuration", () => {
@@ -82,5 +85,73 @@ describe("elapsedSeconds", () => {
     expect(elapsedSeconds(undefined, now)).toBe(0);
     expect(elapsedSeconds("nope", now)).toBe(0);
     expect(elapsedSeconds("2026-09-21T10:01:00Z", now)).toBe(0);
+  });
+});
+
+describe("liveTrackedSeconds", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const now = at("2026-12-30T10:30:00Z");
+
+  it("adds only the time since the total was read", () => {
+    // Started at 10:00 and read at 10:20, so 20 minutes are already counted.
+    const task = {
+      trackedSeconds: 1200,
+      trackedAt: at("2026-12-30T10:20:00Z"),
+      timerStart: "2026-12-30T10:00:00Z",
+    };
+    expect(liveTrackedSeconds(task, now)).toBe(1800);
+  });
+
+  it("counts from the start when the timer began after the read", () => {
+    const task = {
+      trackedSeconds: 60,
+      trackedAt: at("2026-12-30T10:00:00Z"),
+      timerStart: "2026-12-30T10:29:00Z",
+    };
+    expect(liveTrackedSeconds(task, now)).toBe(120);
+  });
+
+  it("gives a shared timer its share", () => {
+    const task = {
+      trackedSeconds: 0,
+      trackedAt: at("2026-12-30T10:20:00Z"),
+      timerStart: "2026-12-30T10:00:00Z",
+      timerShare: 2,
+    };
+    expect(liveTrackedSeconds(task, now)).toBe(300);
+  });
+
+  it("stays at the total without a known start", () => {
+    expect(liveTrackedSeconds({ trackedSeconds: 90, trackedAt: 0 }, now)).toBe(
+      90,
+    );
+  });
+});
+
+describe("checkMinutes", () => {
+  it("accepts whole minutes in range", () => {
+    expect(checkMinutes(0)).toBe(0);
+    expect(checkMinutes(1440, 1, 1440)).toBe(1440);
+  });
+
+  it("rejects fractions, negatives, and out of range", () => {
+    expect(() => checkMinutes(22.5)).toThrow("whole minutes");
+    expect(() => checkMinutes(-5)).toThrow("0 or more");
+    expect(() => checkMinutes(0, 1, 1440)).toThrow("1 to 1440");
+  });
+});
+
+describe("replyText", () => {
+  it("reads a plain or JSON reply", () => {
+    expect(replyText("Saved 20 minutes")).toBe("Saved 20 minutes");
+    expect(replyText('{"message":"Saved 20 minutes"}')).toBe(
+      "Saved 20 minutes",
+    );
+  });
+
+  it("is empty when there is nothing to read", () => {
+    expect(replyText("")).toBeUndefined();
+    expect(replyText('{"success":true}')).toBeUndefined();
+    expect(replyText("null")).toBeUndefined();
   });
 });

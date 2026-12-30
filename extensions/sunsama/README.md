@@ -40,8 +40,9 @@ proper linked task with the provider's icon and a click-through to the original,
 not just a URL sitting in the notes. Sunsama does the lookup on its end, so
 there's no API key for you to go dig up.
 
-You can also set notes, a channel, a time estimate, subtasks, and whether the
-task lands at the top or bottom of the day.
+You can also set notes, a channel, a time estimate, Focused or Parallel mode, a
+priority, a due date, a weekly objective, subtasks, and whether the task lands at
+the top or bottom of the day.
 
 ### View Today's Tasks
 
@@ -49,20 +50,49 @@ Today's tasks in Sunsama's own order. From here you can start and stop timers,
 mark things complete, edit a task, set planned time, snooze to another day, move
 tasks around, open the linked item, manage subtasks, and delete.
 
-Turn on **Show task details** in the command's preferences to open a side pane
-with the selected task's notes, subtasks, channel, planned and tracked time,
-calendar slots, the linked item (Trello, Google Tasks, ...), and
-where a calendar event came from.
+Turn on **Show Task Details** in the preferences of this command or View This
+Week to open a side pane with the selected task's notes, subtasks, channel,
+objective, priority, due date, focus mode, planned and tracked time, calendar
+slots, the linked item (Trello, Google Tasks, ...), and where a calendar event
+came from.
 
 Timers work on subtasks too. If a subtask timer is running — even one you started
 in the Sunsama web app — hitting Stop Timer on the parent task stops the right
 one.
+
+You can also set a task to **Focused** or **Parallel**, give it a priority or a
+due date, link it to one of the week's objectives, and add time you worked
+without a timer. Two Parallel tasks can have timers running together, and Sunsama
+splits the time between them.
+
+### View This Week
+
+The week's objectives, then its tasks day by day, with the same actions as
+View Today's Tasks. Add and complete objectives from here too.
+
+If your week in Sunsama doesn't start on Monday, change **Week Starts On** in the
+extension's preferences.
 
 ### Set Default Channel
 
 Picks the channel new tasks default to. Sunsama has no "list all channels"
 endpoint, only search, so this list is search-driven — start typing and it
 narrows.
+
+## Widgets
+
+Add these to the top of Raycast's Root Search from Manage Widgets:
+
+- **Tasks** — what's left this week, with running timers and today's tasks
+  first. Its settings can narrow it to today.
+- **Weekly Objectives** — the week's objectives and which ones are done.
+
+If you add a widget before signing in, use its **Sign in to Sunsama** action.
+
+Click a task to open it in Sunsama, or use its actions to start a timer, complete
+it, or switch it between Focused and Parallel. Without a workspace URL or deep
+links set up in the extension's preferences, clicking opens View This Week
+instead.
 
 ## Ask Raycast AI
 
@@ -74,13 +104,17 @@ The extension is also an AI Extension. Mention it in Raycast AI Chat with
 - `@sunsama mark 'Write release notes' as done`
 - `@sunsama start the timer on Write release notes`
 - `@sunsama push Write release notes to Monday`
+- `@sunsama run Write release notes in parallel`
+- `@sunsama what are my objectives this week?`
 
 The AI can list a day's tasks and channels, add tasks (with notes, a channel,
-planned time, subtasks, or a pasted link), edit, complete, reschedule, and
-delete tasks, add subtasks, and start or stop timers. Editing, completing,
-rescheduling, or deleting a task asks you to confirm first, and deleting is
-marked as destructive. Adding tasks or subtasks and starting or stopping a
-timer run straight away.
+planned time, subtasks, Focused or Parallel mode, a priority, a due date, an
+objective, or a pasted link), edit, complete, reschedule, and
+delete tasks, add subtasks, start or stop timers, log time, and list, add, or
+complete weekly objectives. Editing, completing, rescheduling, or deleting a
+task, logging time, or adding or completing an objective asks you to confirm
+first, and deleting is marked as destructive. Adding tasks or subtasks and
+starting or stopping a timer run straight away.
 
 ## Time input
 
@@ -98,54 +132,3 @@ One thing worth knowing: if a task has subtasks with their own planned times,
 Sunsama adds those up to get the task's time. So setting a time on the parent
 means clearing the subtask times first. The extension asks you before it does
 that.
-
-## Development
-
-You'll need Node 22+ and Raycast.
-
-```bash
-npm install
-npm run dev
-```
-
-`npm run dev` loads the commands into Raycast and reloads them when you change a
-file. They'll show up in Raycast's root search while it's running.
-
-Before you commit anything, run all three of these:
-
-```bash
-npm test         # unit tests
-npm run lint     # eslint + prettier
-npm run build    # the build Raycast actually publishes
-```
-
-The AI tools have evals in `package.json` under `ai.evals`. They run on
-Raycast's servers, so sign in once with `npx ray login`, then:
-
-```bash
-npx ray evals
-```
-
-The tests cover the pure logic — duration parsing, day math, and the HTML to
-Markdown conversion for notes. Sunsama sends task notes as HTML but takes
-Markdown back when you save them, so that conversion has to survive a round trip
-and it's worth testing on its own. Everything that touches the network gets
-tested by running the extension against a real account.
-
-## Project layout
-
-```
-src/
-  add-task.tsx            Add Task command
-  view-today.tsx          View Today's Tasks command
-  set-default-channel.tsx Set Default Channel command
-  components/             Forms and lists pushed onto the navigation stack
-  tools/                  AI Extension tools (one file per tool)
-  lib/
-    mcp.ts                OAuth, MCP transport, tool and resource calls
-    sunsama-client.ts     Tasks, subtasks, channels, timers
-    notes.ts              Sunsama notes HTML to Markdown (tested)
-    time.ts               Duration parsing (tested)
-    date.ts               Day string helpers (tested)
-    open-integration.ts   Opens a linked item, preferring the desktop app
-```

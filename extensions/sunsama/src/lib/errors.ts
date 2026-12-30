@@ -52,19 +52,22 @@ export async function reportError(
  * Run an action behind a progress toast: animated while it runs, success when
  * it lands, and the shared error reporting when it throws. Returns whether the
  * action succeeded, so callers can refresh or navigate only on success.
+ * `detail` adds a second line to the success toast from the action's result.
  */
-export async function runWithToast(
+export async function runWithToast<T>(
   labels: { pending: string; success: string; failure: string },
-  action: () => Promise<unknown>,
+  action: () => Promise<T>,
+  detail?: (result: T) => string | undefined,
 ): Promise<boolean> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: labels.pending,
   });
   try {
-    await action();
+    const result = await action();
     toast.style = Toast.Style.Success;
     toast.title = labels.success;
+    toast.message = detail?.(result);
     return true;
   } catch (error) {
     await toast.hide();

@@ -8,8 +8,9 @@ type Input = {
 };
 
 /**
- * Start the timer on a task or one of its subtasks. Sunsama runs one timer at
- * a time, so this stops whatever else was running.
+ * Start the timer on a task or one of its subtasks. This stops any other
+ * running timer, unless both tasks are Parallel: those run together and split
+ * the time.
  */
 export default async function tool(input: Input) {
   await startTimer(input.taskId, input.subtaskId);

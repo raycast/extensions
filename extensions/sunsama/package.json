@@ -13,14 +13,14 @@
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
-    "@raycast/api": "^1.103.0",
-    "@raycast/utils": "^2.2.1"
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
@@ -100,7 +100,39 @@
           "required": false,
           "default": false,
           "label": "Show Task Details",
-          "description": "Open a side pane with the selected task's notes, subtasks, times, and linked item."
+          "description": "Open a side pane with the selected task's notes, subtasks, times, objective, priority, due date, and linked item."
+        }
+      ]
+    },
+    {
+      "mode": "view",
+      "name": "view-week",
+      "title": "View This Week",
+      "description": "View this week's objectives and tasks, day by day",
+      "subtitle": "Sunsama",
+      "icon": "extension-icon.png",
+      "keywords": [
+        "objectives",
+        "goals",
+        "weekly",
+        "plan"
+      ],
+      "preferences": [
+        {
+          "name": "showCompleted",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "label": "Show completed tasks",
+          "description": "Show the week's completed tasks under their days."
+        },
+        {
+          "name": "showDetails",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "label": "Show Task Details",
+          "description": "Open a side pane with the selected task's notes, subtasks, times, objective, priority, due date, and linked item."
         }
       ]
     },
@@ -113,11 +145,41 @@
       "icon": "extension-icon.png"
     }
   ],
+  "widgets": [
+    {
+      "name": "tasks",
+      "title": "Tasks",
+      "description": "Unfinished Sunsama tasks for the week or just today, with running timers first",
+      "icon": "extension-icon.png",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "range",
+          "type": "dropdown",
+          "required": false,
+          "default": "week",
+          "title": "Show Tasks For",
+          "description": "Which tasks the widget lists. This week puts today's tasks first.",
+          "data": [
+            { "title": "This week", "value": "week" },
+            { "title": "Today", "value": "today" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "objectives",
+      "title": "Weekly Objectives",
+      "description": "This week's Sunsama objectives and which ones are done",
+      "icon": "extension-icon.png",
+      "interval": "30m"
+    }
+  ],
   "tools": [
     {
       "name": "get-tasks",
       "title": "Get Tasks",
-      "description": "List the tasks on a day (today by default) with their ids, planned and tracked time, channel, notes, and subtasks"
+      "description": "List the tasks on a day (today by default) with their ids, planned and tracked time, channel, notes, subtasks, Focused or Parallel mode, priority, due date, and objective"
     },
     {
       "name": "get-channels",
@@ -127,7 +189,7 @@
     {
       "name": "create-task",
       "title": "Create Task",
-      "description": "Add a task to a day, optionally with notes, a channel, planned time, subtasks, or a link to Trello, GitHub, Todoist, ClickUp, and more"
+      "description": "Add a task to a day, optionally with notes, a channel, planned time, subtasks, Focused or Parallel mode, a priority, a due date, an objective, or a link to Trello, GitHub, Todoist, ClickUp, and more"
     },
     {
       "name": "complete-task",
@@ -142,7 +204,7 @@
     {
       "name": "edit-task",
       "title": "Edit Task",
-      "description": "Change a task's title, notes, planned time, or channel"
+      "description": "Change a task's title, notes, planned time, channel, Focused or Parallel mode, priority, due date, or objective"
     },
     {
       "name": "add-subtasks",
@@ -157,16 +219,36 @@
     {
       "name": "stop-timer",
       "title": "Stop Timer",
-      "description": "Stop the running timer"
+      "description": "Stop the timer on a task, or every running timer"
     },
     {
       "name": "delete-task",
       "title": "Delete Task",
       "description": "Delete a task permanently"
+    },
+    {
+      "name": "log-time",
+      "title": "Log Time",
+      "description": "Add time already worked to a task or one of its subtasks"
+    },
+    {
+      "name": "get-objectives",
+      "title": "Get Objectives",
+      "description": "List a week's objectives (this week by default) with their ids and whether they are done"
+    },
+    {
+      "name": "create-objective",
+      "title": "Create Objective",
+      "description": "Add a weekly objective, optionally with notes and a channel"
+    },
+    {
+      "name": "complete-objective",
+      "title": "Complete Objective",
+      "description": "Mark a weekly objective as completed, or as incomplete again"
     }
   ],
   "ai": {
-    "instructions": "Sunsama is a daily planner: every task lives on a day (YYYY-MM-DD, in the user's local timezone) or in the backlog. Tasks belong to at most one channel (a project or area, like 'Work' or 'Client X'); categories group channels. Planned time and tracked time are in minutes. Every tool that changes a task needs its id, so call get-tasks for the right day first and match the task by title. Only call get-channels when the user names a channel and you need its exact spelling. 'Today', 'tomorrow' and weekday names resolve against the current date. A pasted link (Trello card, GitHub issue, Todoist task, ...) should go in create-task's url, not the title — Sunsama titles the task from the item.",
+    "instructions": "Sunsama is a daily planner: every task lives on a day (YYYY-MM-DD, in the user's local timezone) or in the backlog. Tasks belong to at most one channel (a project or area, like 'Work' or 'Client X'); categories group channels. Planned time and tracked time are in minutes. Every tool that changes a task needs its id, so call get-tasks for the right day first and match the task by title. A task is Focused by default, or Parallel, meaning it runs alongside other Parallel tasks; two Parallel tasks can have timers running together. Weekly objectives are goals for a week that tasks can be linked to: call get-objectives for their ids. A due date is a deadline, not the day a task is planned for. Only call get-channels when the user names a channel and you need its exact spelling. 'Today', 'tomorrow' and weekday names resolve against the current date. A pasted link (Trello card, GitHub issue, Todoist task, ...) should go in create-task's url, not the title — Sunsama titles the task from the item.",
     "evals": [
       {
         "input": "@sunsama what's on my plate today?",
@@ -278,6 +360,116 @@
         ]
       },
       {
+        "input": "@sunsama run Write release notes in parallel",
+        "mocks": {
+          "get-tasks": {
+            "day": "2026-09-10",
+            "tasks": [
+              {
+                "id": "t1",
+                "title": "Write release notes",
+                "completed": false,
+                "trackedMinutes": 0,
+                "parallel": false,
+                "timerRunning": false,
+                "subtasks": []
+              }
+            ]
+          },
+          "edit-task": { "changed": ["parallel"], "failed": [] }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "edit-task",
+              "arguments": { "taskId": "t1", "parallel": true }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sunsama what are my objectives this week?",
+        "mocks": {
+          "get-objectives": {
+            "objectives": [
+              { "id": "o1", "title": "Ship the new website", "completed": false }
+            ]
+          }
+        },
+        "expected": [
+          { "callsTool": "get-objectives" },
+          { "includes": "Ship the new website" }
+        ]
+      },
+      {
+        "input": "@sunsama log 30 minutes on Write release notes",
+        "mocks": {
+          "get-tasks": {
+            "day": "2026-09-10",
+            "tasks": [
+              {
+                "id": "t1",
+                "title": "Write release notes",
+                "completed": false,
+                "trackedMinutes": 0,
+                "timerRunning": false,
+                "subtasks": []
+              }
+            ]
+          },
+          "log-time": {
+            "day": "2026-09-10",
+            "requestedMinutes": 30,
+            "reply": "Saved 30 minutes"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "log-time",
+              "arguments": { "taskId": "t1", "minutes": 30 }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sunsama add an objective for this week: Ship the new website",
+        "mocks": {
+          "create-objective": {
+            "title": "Ship the new website",
+            "weekStartDay": "2026-09-07"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-objective",
+              "arguments": { "title": { "includes": "website" } }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sunsama mark my objective 'Ship the new website' as done",
+        "mocks": {
+          "get-objectives": {
+            "objectives": [
+              { "id": "o1", "title": "Ship the new website", "completed": false }
+            ]
+          },
+          "complete-objective": { "completed": true }
+        },
+        "expected": [
+          { "callsTool": "get-objectives" },
+          {
+            "callsTool": {
+              "name": "complete-objective",
+              "arguments": { "objectiveId": "o1" }
+            }
+          }
+        ]
+      },
+      {
         "input": "@sunsama push Write release notes to Monday",
         "mocks": {
           "get-tasks": {
@@ -323,6 +515,19 @@
       "title": "Open Tasks",
       "label": "Use Deep Links",
       "description": "Open tasks in the Sunsama desktop app (sunsama://) instead of the website. Needs the app installed."
+    },
+    {
+      "name": "weekStartsOn",
+      "type": "dropdown",
+      "required": false,
+      "default": "1",
+      "title": "Week Starts On",
+      "description": "Match this to the first day of the week in Sunsama.",
+      "data": [
+        { "title": "Monday", "value": "1" },
+        { "title": "Sunday", "value": "0" },
+        { "title": "Saturday", "value": "6" }
+      ]
     }
   ],
   "title": "Sunsama",

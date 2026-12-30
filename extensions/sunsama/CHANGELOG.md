@@ -1,5 +1,33 @@
 # Sunsama Changelog
 
+## [Widgets, Weekly View, and Parallel Tasks] - {PR_MERGE_DATE}
+
+- Add two widgets for Root Search: **Tasks** lists what's left this week or just
+  today, and **Weekly Objectives** lists the week's objectives. Open, complete,
+  and time tasks straight from the card.
+- Add **View This Week**, with the week's objectives and tasks day by day. Add
+  and complete objectives there, and link tasks to them.
+- Set a task to Focused or Parallel when you add or edit it, or from its
+  actions. Parallel tasks can have timers running together, and each one shows.
+- Set a task's priority, due date, and objective, add time you already worked,
+  and mark a completed task as incomplete (⌘↩ on macOS, Ctrl+↩ on Windows).
+- Set "Week Starts On" in the extension preferences if your Sunsama week doesn't
+  start on Monday.
+- Delete a subtask, or convert it to a task of its own.
+- Ask `@sunsama` in Raycast AI to list, add, or complete weekly objectives, log
+  time, or set a task's priority, due date, objective, or Parallel mode.
+- Asking Raycast AI to stop the timer without naming a task now stops every
+  running timer.
+- Show an error with a Retry action when tasks can't load, instead of a list
+  that never finishes loading.
+- Update the icon to Sunsama's new logo.
+- Clearing a task's time estimate in Edit Task now removes it.
+- Signing out no longer opens the sign-in page again.
+- Fix being signed out when several requests renewed the sign-in at once, and
+  sign-ins failing when they took more than a minute.
+- Fix a running timer counting its current session twice.
+- Fix submitting Add Task or Add Subtasks twice in a row creating duplicates.
+
 ## [Fix Sign-In Crash] - 2026-10-29
 
 - Fixed every command failing with "crypto is not defined" on some Macs when
