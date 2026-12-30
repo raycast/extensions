@@ -1,6 +1,6 @@
 # Fastmail Masked Email Changelog
 
-## [Windows support] - {PR_MERGE_DATE}
+## [Windows support] - 2026-12-30
 
 - Create, list and copy masked addresses on Windows. If copying fails, the extension now shows the newly created address.
 
