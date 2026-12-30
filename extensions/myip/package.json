@@ -29,15 +29,11 @@
     {
       "name": "publicIpProvider",
       "title": "Public IP Provider",
-      "description": "Auto selects IPIP for system region CN and ipify elsewhere. Only the selected HTTPS provider receives requests.",
+      "description": "Choose the HTTPS public IP service. ipify is the default; IPIP is an IPv4-only alternative.",
       "type": "dropdown",
       "required": false,
-      "default": "auto",
+      "default": "ipify",
       "data": [
-        {
-          "title": "Auto (System Region)",
-          "value": "auto"
-        },
         {
           "title": "ipify (IPv4 and IPv6)",
           "value": "ipify"
@@ -49,10 +45,6 @@
         {
           "title": "Custom HTTPS Endpoint",
           "value": "custom"
-        },
-        {
-          "title": "IPW (Retired — choose another provider)",
-          "value": "ipw"
         }
       ]
     },

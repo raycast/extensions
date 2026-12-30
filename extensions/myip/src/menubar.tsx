@@ -2,7 +2,7 @@ import { MenuBarExtra, Icon, Clipboard, showHUD, openExtensionPreferences } from
 import { useCachedState } from "@raycast/utils";
 import { summarizeAdapters, selectMenuAdapter, chooseMenuDisplay, getInterfaceMenuItems } from "./ip";
 import { usePublicIps } from "./use-public-ips";
-import { PROVIDER_CHOICES, providerLabel } from "./provider-selection";
+import { PUBLIC_IP_FAILURE_MESSAGE } from "./public-ip";
 
 type OptionName = "Public IPv4" | "Public IPv6" | "Local IPv4" | "Local IPv6";
 type MenubarOption = { name: OptionName; ip?: string };
@@ -38,12 +38,7 @@ export default function Command() {
   const active = chooseMenuDisplay(options, selectedMenubarOption) ?? options[0];
   const menuTitle = active.ip ?? (isLoading ? "Loading…" : "—");
   const menuTooltip = withAdapter(active.name, activeAdapter?.name);
-  const provider =
-    publicIps.providerChoice === "auto"
-      ? `Auto (${publicIps.provider})`
-      : publicIps.provider === "ipw"
-        ? "IPW (Retired)"
-        : publicIps.provider;
+  const provider = publicIps.provider;
   const connection = publicIps.directConnection ? "Direct" : "Default";
 
   return (
@@ -64,26 +59,18 @@ export default function Command() {
         {!publicIps.ipv4 && !publicIps.ipv6 ? (
           <MenuBarExtra.Item
             title="Public IP"
-            subtitle={isLoading ? "Fetching…" : publicIps.ipv4Status}
+            subtitle={
+              isLoading ? "Fetching…" : publicIps.lookupFailed ? "Try another IP service" : publicIps.ipv4Status
+            }
+            tooltip={publicIps.lookupFailed ? PUBLIC_IP_FAILURE_MESSAGE : undefined}
+            onAction={publicIps.lookupFailed ? openExtensionPreferences : undefined}
             icon={Icon.Globe}
           />
         ) : null}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
-        <MenuBarExtra.Submenu title={`Provider · ${provider}`} icon={Icon.Globe}>
-          {PROVIDER_CHOICES.map((choice) => (
-            <MenuBarExtra.Item
-              key={choice.value}
-              title={choice.value === "auto" ? providerLabel(choice.value, publicIps.region) : choice.title}
-              icon={choice.value === publicIps.providerChoice ? Icon.CheckCircle : Icon.Circle}
-              onAction={async () => {
-                await publicIps.selectProvider(choice.value);
-                if (choice.value === "custom" && !publicIps.customConfigured) await openExtensionPreferences();
-              }}
-            />
-          ))}
-          <MenuBarExtra.Item title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
-        </MenuBarExtra.Submenu>
+        <MenuBarExtra.Item title={`Provider · ${provider}`} icon={Icon.Globe} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
         <MenuBarExtra.Submenu title={`Connection · ${connection}`} icon={Icon.Network}>
           <MenuBarExtra.Item
             title="Default (Respect Proxy)"

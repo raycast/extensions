@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } f
 import { usePromise } from "@raycast/utils";
 import { getLocalIPv4, getLocalIPv6 } from "./ip";
 import { usePublicIps } from "./use-public-ips";
-import { PROVIDER_CHOICES, providerLabel } from "./provider-selection";
+import LookUp from "./lookup";
 
 export default function Command() {
   const {
@@ -24,22 +24,10 @@ export default function Command() {
       }}
     />
   );
-  const provider = publicIps.providerChoice === "auto" ? `Auto (${publicIps.provider})` : publicIps.provider;
+  const provider = publicIps.provider;
   const settingsActions = (
     <ActionPanel.Section title="IP Settings">
-      <ActionPanel.Submenu title={`Public IP Provider · ${provider}`} icon={Icon.Globe}>
-        {PROVIDER_CHOICES.map((choice) => (
-          <Action
-            key={choice.value}
-            title={choice.value === "auto" ? providerLabel(choice.value, publicIps.region) : choice.title}
-            icon={choice.value === publicIps.providerChoice ? Icon.CheckCircle : Icon.Circle}
-            onAction={async () => {
-              await publicIps.selectProvider(choice.value);
-              if (choice.value === "custom" && !publicIps.customConfigured) await openExtensionPreferences();
-            }}
-          />
-        ))}
-      </ActionPanel.Submenu>
+      <Action title={`Public IP Provider · ${provider}`} icon={Icon.Globe} onAction={openExtensionPreferences} />
       <Action title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
       <ActionPanel.Submenu
         title={`Connection · ${publicIps.directConnection ? "Direct" : "Default"}`}
@@ -58,11 +46,12 @@ export default function Command() {
       </ActionPanel.Submenu>
     </ActionPanel.Section>
   );
-  const rowActions = (title: string, address?: string) => (
+  const rowActions = (title: string, address?: string, isPublic = false) => (
     <ActionPanel>
       {address ? (
         <ActionPanel.Section>
           <Action.CopyToClipboard title={`Copy ${title}`} content={address} />
+          {isPublic ? <Action.Push title="IP Lookup" icon={Icon.Eye} target={<LookUp ip={address} />} /> : null}
         </ActionPanel.Section>
       ) : null}
       <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
@@ -73,19 +62,58 @@ export default function Command() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter IP addresses">
       <List.Section title="Public IP Addresses">
+        {publicIps.lookupFailed ? (
+          <List.Item
+            title="Couldn't Get Your Public IP"
+            subtitle="Try another IP service in the extension settings"
+            icon={Icon.Warning}
+            actions={
+              <ActionPanel>
+                <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                {refreshAction}
+              </ActionPanel>
+            }
+          />
+        ) : null}
+
         <List.Item
           title={publicIps.ipv4 ?? publicIps.ipv4Status}
           subtitle="Public IPv4"
           icon={Icon.Globe}
-          actions={rowActions("Public IPv4", publicIps.ipv4)}
+          actions={rowActions("Public IPv4", publicIps.ipv4, true)}
         />
         <List.Item
           title={publicIps.ipv6 ?? publicIps.ipv6Status}
           subtitle="Public IPv6"
           icon={Icon.Globe}
-          actions={rowActions("Public IPv6", publicIps.ipv6)}
+          actions={rowActions("Public IPv6", publicIps.ipv6, true)}
         />
       </List.Section>
+      {publicIps.ipv4 || publicIps.ipv6 ? (
+        <List.Section title="IP Details">
+          {(
+            [
+              ["IPv4", publicIps.ipv4],
+              ["IPv6", publicIps.ipv6],
+            ] as const
+          ).map(([family, ip]) =>
+            ip ? (
+              <List.Item
+                key={family}
+                title={`IP Lookup (${family})`}
+                subtitle="Details via ipapi.co"
+                icon={Icon.Eye}
+                accessories={[{ text: ip }]}
+                actions={
+                  <ActionPanel>
+                    <Action.Push title="IP Lookup" icon={Icon.Eye} target={<LookUp ip={ip} />} />
+                  </ActionPanel>
+                }
+              />
+            ) : null,
+          )}
+        </List.Section>
+      ) : null}
       <List.Section title="Local Network Addresses">
         {local.ipv4.map((item) => (
           <List.Item

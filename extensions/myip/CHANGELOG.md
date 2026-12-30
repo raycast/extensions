@@ -2,12 +2,12 @@
 
 ## [Configurable public IP providers and independent address caching] - {PR_MERGE_DATE}
 
-- Auto selects IPIP for system region CN and ipify elsewhere, with persistent explicit provider choices and optional proxy bypass.
-- Respect configured HTTP/SOCKS proxies and expose provider and route selection in both command menus.
+- Default to ipify globally, with IPIP and custom HTTPS endpoints as manual alternatives; show provider guidance if public IP lookup fails.
+- Respect configured HTTP/SOCKS proxies and expose provider settings and route selection in both command menus.
 - Cache IPv4 and IPv6 separately across commands and refresh when the network changes.
 - Handle IPv6-only connections while preserving existing command IDs and copy actions.
-- Add configurable custom HTTPS endpoints, remove IPW from active choices, and use a supported one-minute background interval.
-- Restore the IP address list view and simplify the menu bar, with advanced interface diagnostics and explicit connection and address-family status.
+- Remove unused provider options and use a supported one-minute background interval.
+- Restore the IP address list view and on-demand IP Lookup details for both public address families; simplify the menu bar with advanced interface diagnostics.
 
 ## [Rewrite the IP view] - 2026-12-15
 

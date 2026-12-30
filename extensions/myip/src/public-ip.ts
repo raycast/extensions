@@ -10,14 +10,12 @@ import { getProxyForUrl } from "proxy-from-env";
 import { Agent as HttpsAgent } from "node:https";
 
 export type AddressFamily = "ipv4" | "ipv6";
-export type Provider = "ipify" | "ipip" | "custom" | "ipw";
+export type Provider = "ipify" | "ipip" | "custom";
 export type CustomEndpoints = Partial<Record<AddressFamily, string>>;
 const ENDPOINTS: Record<Provider, Partial<Record<AddressFamily, string>>> = {
   ipify: { ipv4: "https://api.ipify.org", ipv6: "https://api6.ipify.org" },
   ipip: { ipv4: "https://myip.ipip.net" },
   custom: {},
-  // Keep legacy selections inert rather than silently contacting another service.
-  ipw: {},
 };
 
 /** Custom endpoints are explicitly entered by the user. HTTPS, no embedded credentials or fragment. */
@@ -205,6 +203,24 @@ export async function fetchPublicAddress(
   return parseAddress(await response.text(), family, provider);
 }
 
+/** IP details are fetched only after the user explicitly opens IP Lookup. */
+export async function fetchIpDetails(ip: string, fetcher: Fetcher = defaultFetch): Promise<Record<string, unknown>> {
+  if (!isIP(ip)) throw new Error("Invalid IP address");
+  const response = await fetcher(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    redirect: "error",
+    headers: { "User-Agent": "raycast-myip/1.0" },
+  });
+  if (!response.ok) throw new Error(`IP lookup failed (HTTP ${response.status})`);
+  const data: unknown = JSON.parse(await response.text());
+  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Error("Invalid IP details response");
+  const details = data as Record<string, unknown>;
+  if (details.error || typeof details.ip !== "string" || !isIP(details.ip)) {
+    throw new Error("IP details unavailable");
+  }
+  return details;
+}
+
 export interface Storage {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
@@ -225,13 +241,29 @@ export function publicAddressStatus(
   result?: Pick<AddressResult, "status" | "address">,
 ): string {
   if (result?.address) return result.address;
-  if (provider === "ipw") return "IPW is retired";
   if (!endpointFor(family, provider, custom)) {
     if (provider === "custom") return `Custom ${family === "ipv4" ? "IPv4" : "IPv6"} URL not configured`;
     return `Not supported by ${provider.toUpperCase()}`;
   }
   return result?.status === "unavailable" ? "Unavailable" : "Fetching…";
 }
+
+/** An unavailable optional family alone is not a failed public IP lookup. */
+export function publicLookupFailed(
+  ipv4?: Pick<AddressResult, "status">,
+  ipv6?: Pick<AddressResult, "status">,
+): boolean {
+  return Boolean(
+    ipv4 &&
+    ipv6 &&
+    ipv4.status !== "ok" &&
+    ipv6.status !== "ok" &&
+    (ipv4.status === "unavailable" || ipv6.status === "unavailable"),
+  );
+}
+
+export const PUBLIC_IP_FAILURE_MESSAGE =
+  "Couldn't get your public IP. Try another IP service in the extension settings.";
 
 interface ReadOptions {
   provider: Provider;
