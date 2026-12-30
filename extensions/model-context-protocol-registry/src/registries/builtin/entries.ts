@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://altworthy.com/mcp",
   },
   {
+    name: "hypepaper",
+    title: "HypePaper",
+    description:
+      "Search machine learning papers, compare reported benchmark results, find code and follow citations from arXiv and conference papers, GitHub, Semantic Scholar and OpenAlex (https://hypepaper.app/about). Benchmarks are not independently reproduced; full text is limited to openly licensed papers, with abstracts or short excerpts otherwise. Tools can also add or remove benchmark watches, acknowledge alerts, and save library syntheses. Requires a HypePaper account: 100 monthly credits on the free plan, paid plans offer more, and some AI-powered tools additionally consume AI credits (https://hypepaper.app/docs/mcp). Official server run by HypePaper. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://hypepaper.app/icon-512.png",
+    homepage: "https://hypepaper.app/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.hypepaper.app/api/v1/mcp/oauth"],
+    },
+    remoteUrl: "https://api.hypepaper.app/api/v1/mcp/oauth",
+  },
+  {
     name: "openalternative",
     title: "OpenAlternative",
     description:
@@ -10731,6 +10744,30 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
     },
     remoteUrl: "https://api.tickwire.io/mcp",
+  },
+  {
+    name: "strata-solana-tools",
+    title: "Strata Solana Tools",
+    description:
+      "Research Solana tokens and public wallet addresses: mint and freeze authority, Token-2022 extensions, holder concentration, indicative safety scores, and market data from public Solana RPC, Dexscreener and Jupiter. Also provides text readability, web page extraction, prompt-injection scanning and academic paper search. Research tools do not execute trades; scores are informational, not investment advice. The hosted service logs IP addresses for up to 30 days (https://strataagent.pythonanywhere.com/privacy). No account or key for 500 free calls per IP per day; additional calls and the premium token report cost 0.01 USDC via x402, requiring a payment transaction. Separate card-paid API plans are advertised from $9/month (https://strataagent.pythonanywhere.com/docs). Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://strataagent.pythonanywhere.com/icon.png",
+    homepage: "https://github.com/qhuanwrites/strata-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://strataagent.pythonanywhere.com/mcp"],
+    },
+    remoteUrl: "https://strataagent.pythonanywhere.com/mcp",
+  },
+  {
+    name: "askserp",
+    title: "AskSERP",
+    description:
+      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Data comes from the official Google Search Console, Google Analytics Admin and Data, and Bing Webmaster APIs; page speed checks use the PageSpeed Insights API. The Google Search Console permission allows reading and submitting sitemaps; Analytics is optional and read-only. It can also submit page addresses to Bing and IndexNow on request. Closed source: 15 free lookups without a card, then a one-time US$59 purchase plus applicable taxes, with account and usage limits (https://askserp.com/docs/limits). Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with AskSERP account sign-in and separate Google authorization. Google's app verification is pending, and direct Raycast OAuth is not supported yet.",
+    homepage: "https://askserp.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.askserp.com/mcp"],
+    },
   },
   {
     name: "iprwise",
