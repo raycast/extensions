@@ -2,7 +2,7 @@
 
 ## [Add Privacy Lists] - {PR_MERGE_DATE}
 
-- Show Tor exit, iCloud Private Relay and VPN or datacenter list matches from whatismyiper.com in Query IP Geolocation and My IP Geolocation
+- Show Tor exit, iCloud Private Relay and VPN or datacenter list matches from whatismyiper.com in Query IP Geolocation and My IP Geolocation, when turned on with the "Show Privacy Lists" preference
 - Add WhatIsMyIPer to Compare IP Providers
 
 ## [Look up hosts from pasted URLs] - 2026-12-20

@@ -20,7 +20,7 @@ Look up an IP address across eight free geolocation and registry providers in pa
 
 ## Privacy Lists
 
-Query IP Geolocation and My IP Geolocation also show whether the address is on these public lists, checked through the free [whatismyiper.com API](https://whatismyiper.com/api):
+Turn on **Show Privacy Lists** in the extension preferences (off by default) and Query IP Geolocation and My IP Geolocation also show whether the address is on these public lists. The address is then sent to the free [whatismyiper.com API](https://whatismyiper.com/api):
 
 - **Tor Exit**: the Tor Project's exit list
 - **iCloud Private Relay**: Apple's published egress ranges

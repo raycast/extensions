@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { showPrivacyLists } from "../types/preferences";
 import { PrivacyList } from "../types/whatismyiper";
 import { whatIsMyIPerPage } from "../utils/whatismyiper";
 import { ActionOpenExtensionPreferences } from "./action-open-extension-preferences";
@@ -12,7 +13,8 @@ const icons: Record<string, Icon> = {
 export function PrivacyListsSection(props: { ip: string | undefined; lists: PrivacyList[] | undefined }) {
   const { ip, lists } = props;
 
-  if (!ip || !lists || lists.length === 0) {
+  // The preference is checked here too, so a cached result is not shown after it is turned off.
+  if (!showPrivacyLists || !ip || !lists || lists.length === 0) {
     return null;
   }
 

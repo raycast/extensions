@@ -167,6 +167,15 @@
       ],
       "required": false,
       "default": "latLon"
+    },
+    {
+      "name": "showPrivacyLists",
+      "type": "checkbox",
+      "required": false,
+      "title": "Privacy Lists",
+      "label": "Show Privacy Lists",
+      "description": "Check looked-up IP addresses against Tor, iCloud Private Relay and VPN lists. Sends the address to whatismyiper.com.",
+      "default": false
     }
   ],
   "dependencies": {
