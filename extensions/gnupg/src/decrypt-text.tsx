@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Clipboard, Detail, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Detail,
+  Form,
+  Icon,
+  popToRoot,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { gpgConfig } from "./lib/config";
@@ -12,6 +23,7 @@ type Values = {
 
 export default function DecryptText() {
   const [message, setMessage] = useState("");
+  const [passphrase, setPassphrase] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { push } = useNavigation();
 
@@ -33,8 +45,11 @@ export default function DecryptText() {
 
     setIsSubmitting(true);
     try {
-      const plaintext = await decryptText(gpgConfig(), values.message, values.passphrase || undefined);
+      const plaintext = await decryptText(gpgConfig(), values.message, passphrase || undefined);
       await Clipboard.copy(plaintext);
+      // The form stays mounted under the pushed result; clear the passphrase so
+      // "Decrypt Another" never reuses it for a different message or key.
+      setPassphrase("");
       push(<DecryptedMessage plaintext={plaintext} />);
       showToast({ style: Toast.Style.Success, title: "Decrypted and copied" });
     } catch (error) {
@@ -66,6 +81,8 @@ export default function DecryptText() {
         id="passphrase"
         title="Passphrase"
         placeholder="Leave empty if gpg-agent remembers it"
+        value={passphrase}
+        onChange={setPassphrase}
         info="Passed to GnuPG through a pipe, never written to disk. gpg-agent caches it for 10 minutes."
       />
       <Form.Description text="OpenPGP messages usually start with -----BEGIN PGP MESSAGE-----." />

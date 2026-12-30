@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, getSelectedFinderItems, Icon, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, getSelectedFinderItems, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { FileResult, FileResults } from "./components/FileResults";
@@ -17,8 +17,8 @@ type Values = {
 export default function EncryptFiles() {
   const { data: keys = [], isLoading: isLoadingKeys } = usePromise(listKeys, [gpgConfig()]);
   const [files, setFiles] = useState<string[]>([]);
-  const [results, setResults] = useState<FileResult[]>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { push } = useNavigation();
 
   useEffect(() => {
     getSelectedFinderItems()
@@ -41,42 +41,52 @@ export default function EncryptFiles() {
     const collected: FileResult[] = [];
     let trustAlways = false;
 
-    for (const file of files) {
-      const output = encryptedPath(file);
-      try {
-        await encryptFile(config, file, output, { recipients: values.recipients, trustAlways });
-        collected.push({ path: output, source: file, ok: true });
-      } catch (error) {
-        if (error instanceof GpgError && error.isUntrustedKey && !trustAlways) {
-          if (await confirmUntrustedKey(error)) {
-            trustAlways = true;
-            try {
-              await encryptFile(config, file, output, { recipients: values.recipients, trustAlways });
-              collected.push({ path: output, source: file, ok: true });
-              continue;
-            } catch (retryError) {
-              collected.push({ path: output, source: file, ok: false, message: errorMessage(retryError) });
+    try {
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        const output = encryptedPath(file);
+        try {
+          await encryptFile(config, file, output, { recipients: values.recipients, trustAlways });
+          collected.push({ path: output, source: file, ok: true });
+        } catch (error) {
+          if (error instanceof GpgError && error.isUntrustedKey && !trustAlways) {
+            if (await confirmUntrustedKey(error)) {
+              trustAlways = true;
+              try {
+                await encryptFile(config, file, output, { recipients: values.recipients, trustAlways });
+                collected.push({ path: output, source: file, ok: true });
+              } catch (retryError) {
+                collected.push({ path: output, source: file, ok: false, message: errorMessage(retryError) });
+              }
               continue;
             }
+
+            // Cancelled: record this file and the remaining ones as not encrypted
+            // and finish normally so the form stops loading and shows the results.
+            for (const skipped of files.slice(index)) {
+              collected.push({
+                path: encryptedPath(skipped),
+                source: skipped,
+                ok: false,
+                message: "Cancelled because the key is not trusted.",
+              });
+            }
+            break;
           }
-          return;
+          collected.push({ path: output, source: file, ok: false, message: errorMessage(error) });
         }
-        collected.push({ path: output, source: file, ok: false, message: errorMessage(error) });
       }
+
+      push(<FileResults results={collected} />);
+
+      const succeeded = collected.filter((result) => result.ok).length;
+      showToast({
+        style: succeeded === collected.length ? Toast.Style.Success : Toast.Style.Failure,
+        title: `${succeeded} of ${collected.length} encrypted`,
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setResults(collected);
-    setIsSubmitting(false);
-
-    const succeeded = collected.filter((result) => result.ok).length;
-    showToast({
-      style: succeeded === collected.length ? Toast.Style.Success : Toast.Style.Failure,
-      title: `${succeeded} of ${collected.length} encrypted`,
-    });
-  }
-
-  if (results) {
-    return <FileResults results={results} />;
   }
 
   return (

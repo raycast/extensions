@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "gnupg",
   "title": "GnuPG",
-  "description": "Find public keys, inspect your keyring and encrypt or decrypt text and files without touching the command line.",
+  "description": "Inspect your local GnuPG keyring and encrypt or decrypt text and files without the command line. Requires GnuPG installed.",
   "icon": "icon.png",
   "author": "samu2165",
   "license": "MIT",
@@ -110,17 +110,15 @@
       "name": "gpgPath",
       "title": "GnuPG Binary",
       "description": "Path to the gpg executable. Leave empty to use Homebrew, GnuPG.org or /usr/bin.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "/opt/homebrew/bin/gpg"
+      "type": "file",
+      "required": false
     },
     {
       "name": "gnupgHome",
       "title": "GnuPG Home",
       "description": "Custom GNUPGHOME. Leave empty to use ~/.gnupg.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "~/.gnupg"
+      "type": "directory",
+      "required": false
     }
   ],
   "dependencies": {

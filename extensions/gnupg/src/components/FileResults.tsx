@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, popToRoot } from "@raycast/api";
 import { basename, dirname } from "node:path";
 
 export type FileResult = {
@@ -26,6 +26,7 @@ export function FileResults({ results }: Props) {
             <ActionPanel>
               {result.ok ? <Action.ShowInFinder path={result.path} /> : null}
               <Action.CopyToClipboard title="Copy Path" content={result.path} icon={Icon.Clipboard} />
+              <Action title="Done" icon={Icon.CheckCircle} onAction={popToRoot} />
             </ActionPanel>
           }
         />

@@ -1,18 +1,15 @@
-import { Action, ActionPanel, Form, getSelectedFinderItems, Icon, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, getSelectedFinderItems, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { FileResult, FileResults } from "./components/FileResults";
 import { gpgConfig } from "./lib/config";
 import { decryptedPath } from "./lib/files";
 import { decryptFile } from "./lib/operations";
 
-type Values = {
-  passphrase?: string;
-};
-
 export default function DecryptFiles() {
   const [files, setFiles] = useState<string[]>([]);
-  const [results, setResults] = useState<FileResult[]>();
+  const [passphrase, setPassphrase] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { push } = useNavigation();
 
   useEffect(() => {
     getSelectedFinderItems()
@@ -20,7 +17,7 @@ export default function DecryptFiles() {
       .catch(() => undefined);
   }, []);
 
-  async function handleSubmit(values: Values) {
+  async function handleSubmit() {
     if (!files.length) {
       showToast({ style: Toast.Style.Failure, title: "Choose at least one file" });
       return;
@@ -30,33 +27,35 @@ export default function DecryptFiles() {
     const config = gpgConfig();
     const collected: FileResult[] = [];
 
-    for (const file of files) {
-      const output = decryptedPath(file);
-      try {
-        await decryptFile(config, file, output, values.passphrase || undefined);
-        collected.push({ path: output, source: file, ok: true });
-      } catch (error) {
-        collected.push({
-          path: output,
-          source: file,
-          ok: false,
-          message: error instanceof Error ? error.message : String(error),
-        });
+    try {
+      for (const file of files) {
+        const output = decryptedPath(file);
+        try {
+          await decryptFile(config, file, output, passphrase || undefined);
+          collected.push({ path: output, source: file, ok: true });
+        } catch (error) {
+          collected.push({
+            path: output,
+            source: file,
+            ok: false,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       }
+
+      // The form stays mounted under the pushed result; clear the passphrase so
+      // "Decrypt Another" never reuses it for a different file or key.
+      setPassphrase("");
+      push(<FileResults results={collected} />);
+
+      const succeeded = collected.filter((result) => result.ok).length;
+      showToast({
+        style: succeeded === collected.length ? Toast.Style.Success : Toast.Style.Failure,
+        title: `${succeeded} of ${collected.length} decrypted`,
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setResults(collected);
-    setIsSubmitting(false);
-
-    const succeeded = collected.filter((result) => result.ok).length;
-    showToast({
-      style: succeeded === collected.length ? Toast.Style.Success : Toast.Style.Failure,
-      title: `${succeeded} of ${collected.length} decrypted`,
-    });
-  }
-
-  if (results) {
-    return <FileResults results={results} />;
   }
 
   return (
@@ -81,6 +80,8 @@ export default function DecryptFiles() {
         id="passphrase"
         title="Passphrase"
         placeholder="Leave empty if gpg-agent remembers it"
+        value={passphrase}
+        onChange={setPassphrase}
         info="Passed to GnuPG through a pipe, never written to disk. gpg-agent caches it for 10 minutes."
       />
       <Form.Description text="Decrypted copies are written next to the originals with the .gpg extension removed." />
