@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "imagera",
+    title: "Imagera",
+    description:
+      "Make and edit pictures, videos, voice and music from your assistant: product photos, ads, photo to video, talking presenters, captions and cuts, video translation, voiceovers, songs and 3D models. Official server run by Imagera. Hosted Streamable HTTP server at https://mcp.imagera.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. An Imagera account with a paid plan or bought credits is required, and runs spend credits from it; the `estimate_cost` tool gives an estimate first and is free to call. See https://imagera.ai/mcp.",
+    icon: "https://imagera.ai/icons/icon-512.png",
+    homepage: "https://imagera.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imagera.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.imagera.ai/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
