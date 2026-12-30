@@ -10720,6 +10720,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.tickwire.io/mcp",
   },
   {
+    name: "askserp",
+    title: "AskSERP",
+    description:
+      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Data comes from the official Google Search Console, Google Analytics Admin and Data, and Bing Webmaster APIs; page speed checks use the PageSpeed Insights API. The Google Search Console permission allows reading and submitting sitemaps; Analytics is optional and read-only. It can also submit page addresses to Bing and IndexNow on request. Closed source: 15 free lookups without a card, then a one-time US$59 purchase plus applicable taxes, with account and usage limits (https://askserp.com/docs/limits). Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with AskSERP account sign-in and separate Google authorization. Google's app verification is pending, and direct Raycast OAuth is not supported yet.",
+    homepage: "https://askserp.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.askserp.com/mcp"],
+    },
+  },
+  {
     name: "iprwise",
     title: "IPRwise",
     description:

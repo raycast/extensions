@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AskSERP MCP Server] - 2026-12-30
+
+- Add AskSERP to the official registry: Google Search Console, Google Analytics 4 and Bing Webmaster data from a hosted server at https://mcp.askserp.com/mcp, connected through `mcp-remote`.
+
 ## [Add OpenAlternative MCP Server] - 2026-12-30
 
 - Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by license policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
