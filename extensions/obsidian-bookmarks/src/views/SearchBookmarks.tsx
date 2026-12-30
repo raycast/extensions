@@ -1,11 +1,11 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import Fuse from "fuse.js";
 import { useEffect, useMemo, useState } from "react";
 import useFiles from "../hooks/use-files";
 import { getFavorites, isFavorite } from "../helpers/favorites";
 import { completeTag, matchesTags, parseSearchQuery } from "../helpers/search-query";
 import { comparableUrl } from "../helpers/url-sanitizer";
-import { File } from "../types";
+import { File, Preferences } from "../types";
 import FileListItem from "./FileListItem";
 import path from "node:path";
 
@@ -21,6 +21,16 @@ function midnight(daysAgo: number): Date {
   const date = new Date(Date.now() - daysAgo * ONE_DAY_IN_MS);
   date.setHours(0, 0, 0, 0);
   return date;
+}
+
+function webSearchUrl(text: string) {
+  const template = getPreferenceValues<Preferences>().webSearchUrl?.trim() || "https://duckduckgo.com/?q=%s";
+  try {
+    const url = new URL(template.replace("%s", encodeURIComponent(text)));
+    if (url.protocol === "https:" && template.includes("%s")) return url.href;
+  } catch {
+    // Offer a shortcut to correct invalid preferences.
+  }
 }
 
 export default function SearchBookmarks() {
@@ -134,6 +144,8 @@ export default function SearchBookmarks() {
     setFileResult(filteredItems);
   }, [text, searchTags, filter, urlFuse, contentFuse, files]);
 
+  const showWebSearch = !loading && fileResult.length === 0 && !tagSuggestions.length && !!text && pendingTag === null;
+  const searchUrl = showWebSearch ? webSearchUrl(text) : undefined;
   const actionProps = { showDetail, setShowDetail, onFileUpdated: updateFile, onFileDeleted: deleteFile };
   const favoriteResults = getFavorites(fileResult);
   const otherResults = fileResult.filter((file) => !isFavorite(file));
@@ -175,6 +187,22 @@ export default function SearchBookmarks() {
       onSearchTextChange={(text) => setSearch(text)}
       throttle
     >
+      {showWebSearch && (
+        <List.EmptyView
+          icon={Icon.Globe}
+          title="No Matching Bookmarks"
+          description={searchUrl ? text : "Set an HTTPS search URL containing %s in preferences."}
+          actions={
+            <ActionPanel>
+              {searchUrl ? (
+                <Action.OpenInBrowser title="Search the Web" url={searchUrl} />
+              ) : (
+                <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+              )}
+            </ActionPanel>
+          }
+        />
+      )}
       {tagSuggestions.length > 0 && (
         <List.Section title="Tags">
           {tagSuggestions.map(([tag, count]) => (

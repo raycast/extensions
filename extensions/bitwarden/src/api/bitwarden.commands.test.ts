@@ -1,8 +1,9 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { execa } from "execa";
 import { Bitwarden } from "~/api/bitwarden";
 import { Item } from "~/types/vault";
 import { SendType } from "~/types/send";
+import { NotLoggedInError } from "~/utils/errors";
 
 jest.mock("execa", () => ({ execa: jest.fn() }));
 
@@ -74,5 +75,46 @@ describe("CLI processes started by write commands", () => {
     expect(decode(create![2]!)).toMatchObject(values);
     expect(edit!.slice(0, 2)).toEqual(["send", "edit"]);
     expect(decode(edit![2]!)).toEqual(values);
+  });
+
+  it.each([
+    ["locked", []],
+    ["unauthenticated", []],
+    ["unlocked", [["lock"]]],
+  ])("when the last saved status is %s, locking on launch starts %j", async (status, expected) => {
+    const onLock = jest.fn();
+    bitwarden.setActionListener("lock", onLock);
+    jest.mocked(LocalStorage.getItem).mockResolvedValueOnce(status);
+    await bitwarden.lock({ reason: "Timeout", immediate: true, skipIfLocked: true });
+
+    expect(startedCommands()).toEqual(expected);
+    expect(onLock).toHaveBeenCalledWith("Timeout");
+  });
+
+  it("does not skip locking when a session token exists despite a stale saved status", async () => {
+    bitwarden.setSessionToken("fixture-token");
+    jest.mocked(LocalStorage.getItem).mockResolvedValue("locked");
+    await bitwarden.lock({ immediate: true, skipIfLocked: true });
+    expect(startedCommands()).toEqual([["lock"]]);
+    jest.mocked(LocalStorage.getItem).mockReset();
+  });
+
+  it("locks directly when no saved vault status exists", async () => {
+    jest.mocked(LocalStorage.getItem).mockResolvedValueOnce(undefined);
+    await bitwarden.lock({ immediate: true, skipIfLocked: true });
+    expect(startedCommands()).toEqual([["lock"]]);
+  });
+
+  it("always locks when not asked to skip", async () => {
+    await bitwarden.lock();
+    expect(startedCommands()).toEqual([["lock"]]);
+  });
+
+  it("reports that login is needed from the unlock command itself", async () => {
+    execaMock.mockRejectedValueOnce(Object.assign(new Error("failed"), { stderr: "You are not logged in." }));
+    const { error } = await bitwarden.unlock("password");
+
+    expect(error).toBeInstanceOf(NotLoggedInError);
+    expect(startedCommands()).toHaveLength(1);
   });
 });

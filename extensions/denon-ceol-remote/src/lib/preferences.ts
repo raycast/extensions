@@ -13,7 +13,7 @@ function parseIntegerPreference(
   const effectiveValue = value?.trim() ? value.trim() : String(defaultValue);
 
   if (!/^\d+$/.test(effectiveValue)) {
-    throw new Error(`${name} must be a decimal whole number`);
+    throw new Error(`Enter a whole number for ${name}.`);
   }
 
   const parsed = Number(effectiveValue);
@@ -31,7 +31,9 @@ export function parseControlPreferences(
   const host = raw.host?.trim();
 
   if (!host) {
-    throw new Error("Set the Denon CEOL receiver host in Raycast preferences");
+    throw new Error(
+      "Open Raycast preferences and enter your receiver’s address under Host.",
+    );
   }
 
   const port = parseIntegerPreference("Port", raw.port, 23);

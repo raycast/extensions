@@ -1,5 +1,6 @@
 import { Action, environment, Icon, LocalStorage, OAuth, showToast, Toast } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
+import { createHash } from "node:crypto";
 
 // Apple Music authentication via Raycast's OAuth proxy. The auth handshake
 // below follows the reference implementation the Raycast team supplied.
@@ -52,9 +53,13 @@ export function registerAccountCacheClearer(clear: AccountCacheClearer): void {
   accountCacheClearers.push(clear);
 }
 
+async function clearAccountCaches(): Promise<void> {
+  for (const clear of accountCacheClearers) await clear();
+}
+
 async function discardTokens(): Promise<void> {
   await client.removeTokens();
-  for (const clear of accountCacheClearers) await clear();
+  await clearAccountCaches();
 }
 
 async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: string): Promise<OAuth.TokenResponse> {
@@ -89,6 +94,12 @@ async function authorize(): Promise<string> {
     await discardTokens();
   }
 
+  return signInToAppleMusic();
+}
+
+// A feed can reject a token even when /me/storefront accepts it. An explicit
+// widget sign-in must open OAuth and keep the old session if the user cancels.
+export async function signInToAppleMusic(): Promise<string> {
   const authRequest = await client.authorizationRequest({
     endpoint: `${PROXY_BASE_URL}/authorize`,
     clientId: CLIENT_ID,
@@ -97,6 +108,7 @@ async function authorize(): Promise<string> {
   const { authorizationCode } = await client.authorize(authRequest);
   const tokens = await fetchTokens(authRequest, authorizationCode);
   await client.setTokens(tokens);
+  await clearAccountCaches();
   return tokens.access_token;
 }
 
@@ -137,6 +149,23 @@ async function authorizeAndValidate(): Promise<string> {
   debugLog("Apple rejected the stored user token; clearing it and signing in again");
   await discardTokens();
   return authorize();
+}
+
+async function getActiveUserToken() {
+  const tokens = await client.getTokens();
+  if (tokens?.accessToken && !tokens.isExpired()) return tokens.accessToken;
+}
+
+// Bind the cache key and every request (including retries) to the same token.
+// Automatic widget renders may read the session but cannot start OAuth.
+export async function getAppleMusicSession() {
+  const token = await getActiveUserToken();
+  if (!token) return;
+  return {
+    fingerprint: createHash("sha256").update(token).digest("hex"),
+    fetch: (path: string, init?: RequestInit) => appleMusicRequest(path, token, init),
+    isCurrent: async () => (await getActiveUserToken()) === token,
+  };
 }
 
 /** Wraps a command so the sign-in flow runs before the command body does —
@@ -182,7 +211,7 @@ type CachedDeveloperToken = { token: string; expiresAtMs: number };
  * re-requesting it per API call is pure latency — ~140ms each, which a paging
  * scan pays once per page. Cached in LocalStorage so it survives across
  * command launches too. */
-async function getDeveloperToken(): Promise<string> {
+async function getDeveloperToken(signal?: RequestInit["signal"]): Promise<string> {
   const cachedRaw = await LocalStorage.getItem<string>(DEVELOPER_TOKEN_KEY);
   if (cachedRaw) {
     try {
@@ -193,7 +222,7 @@ async function getDeveloperToken(): Promise<string> {
     }
   }
 
-  const response = await fetch(`${PROXY_BASE_URL}/developer-token`);
+  const response = await fetch(`${PROXY_BASE_URL}/developer-token`, { signal });
   if (!response.ok) {
     console.error("fetch developer token error:", await response.text());
     throw new Error(response.statusText);
@@ -218,7 +247,7 @@ async function getDeveloperToken(): Promise<string> {
 
 /** One authenticated call to api.music.apple.com with an explicit user token. */
 async function appleMusicRequest(path: string, userToken: string, init?: RequestInit): Promise<Response> {
-  const developerToken = await getDeveloperToken();
+  const developerToken = await getDeveloperToken(init?.signal);
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {

@@ -59,6 +59,7 @@ import {
   CalendarFields,
   CalendarFormValues,
   CalendarWriteFields,
+  CALENDAR_NONE,
   calendarCreateFields,
   calendarIcon,
   calendarTitle,
@@ -160,7 +161,7 @@ async function prepareSubmit(
   } catch (error) {
     await showToast({
       style: Toast.Style.Failure,
-      title: "Check the block times",
+      title: "Check the activity times",
       message: error instanceof Error ? error.message : "Choose valid times.",
     });
     return null;
@@ -344,9 +345,9 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
     setPlanningDate((current) => (draft.start ? todayISO(draft.start) : current));
     setHasNamedDate((current) => Boolean(draft.start) || current);
     setDetails({ areaId: draft.areaId, activityTypeId: draft.activityTypeId, kind: draft.kind, notes: draft.notes });
-    if (draft.calendarId) {
+    if (draft.calendarId !== undefined) {
       // Keep the mirrors and the copy style that the user chose. Only the new home cannot be a mirror.
-      const home = draft.calendarId;
+      const home = draft.calendarId ?? CALENDAR_NONE;
       setCalendarValues((current) => ({
         ...current,
         calendarId: home,
@@ -455,7 +456,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
       await showToast({
         style: Toast.Style.Failure,
         title: "A group cannot go to the Inbox",
-        message: "Choose the start and the end of the group, or choose another type.",
+        message: "Choose the start and the end of the group, or choose another time use.",
       });
       return;
     }
@@ -529,8 +530,8 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
         }
       >
         <Form.Description
-          title="Repeating blocks"
-          text="You can set a repeat rule (“every …”) only on the web. Open Reassign to make this block."
+          title="Repeating activities"
+          text="You can set a repeat rule (“every …”) only on the web. Open Reassign to make this activity."
         />
       </Form>
     );
@@ -538,7 +539,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
 
   const scheduleAction = (
     <Action.SubmitForm
-      title={findsTime ? "Find a Time" : "Schedule Block"}
+      title={findsTime ? "Find a Time" : "Schedule Activity"}
       icon={Icon.Calendar}
       onSubmit={(values: SubmitValues) => submitOnce(values, handleSchedule)}
     />
@@ -594,7 +595,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
         value={start}
         max={hasEndTime && end ? new Date(end.getTime() - 60_000) : undefined}
         onChange={changeStart}
-        info="For example, tomorrow at 10am. A date without a time stays an Inbox idea, or a day to find a slot."
+        info="For example, tomorrow at 10am. A date without a time stays an Inbox activity, or a day to find a slot."
       />
       <Form.DatePicker
         id="end"
@@ -618,7 +619,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
       )}
       <Form.Checkbox
         id="showDetails"
-        label={isGroup ? "Show the type, shield, and notes" : "Show priority, project, area, calendar, and notes"}
+        label={isGroup ? "Show the time use, shield, and notes" : "Show priority, project, area, calendar, and notes"}
         value={showDetails}
         onChange={setShowDetails}
       />
@@ -683,7 +684,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
               </Form.Dropdown>
               <Form.Dropdown
                 id="activityTypeId"
-                title="Activity"
+                title="Activity Type"
                 value={details.activityTypeId}
                 onChange={(activityTypeId) => setDetails((current) => ({ ...current, activityTypeId }))}
               >
@@ -696,7 +697,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
           )}
           <Form.Dropdown
             id="kind"
-            title="Type"
+            title="Time Use"
             value={details.kind}
             onChange={(kind) => setDetails((current) => ({ ...current, kind }))}
           >
@@ -707,7 +708,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
           </Form.Dropdown>
           {isGroup && (
             <>
-              <Form.Description text="A group holds the blocks inside its time. It takes no time itself, and it has no calendar of its own." />
+              <Form.Description text="A group holds the activities inside its time. It takes no time itself, and it has no calendar of its own." />
               <ShieldFields
                 areas={areas}
                 activityTypes={activityTypes}
@@ -749,7 +750,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
           <Form.TextArea
             id="notes"
             title="Notes"
-            placeholder="Optional details for this block"
+            placeholder="Optional details for this activity"
             value={details.notes}
             onChange={(notes) => setDetails((current) => ({ ...current, notes }))}
           />
@@ -788,7 +789,7 @@ function refsOf(refs: { projectId: string; priority: string }): AiRefs {
   return out;
 }
 
-/** The one create op of Add Block for an exact time. */
+/** The one create op of Add Activity for an exact time. */
 function createOp(name: string, span: { start: string; end: string }, fields: CreateFields): CreateOp {
   return { op: "create", start: span.start, end: span.end, name, ...fields };
 }
@@ -1020,7 +1021,7 @@ function SlotsList(props: {
       <List.EmptyView
         icon={Icon.Calendar}
         title="No open slots"
-        description="Nothing free fits this block. Go back and try another day or a shorter block."
+        description="Nothing free fits this activity. Go back and try another day or a shorter activity."
       />
       {slots.map((slot) => (
         <List.Item

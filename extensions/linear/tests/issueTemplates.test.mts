@@ -108,6 +108,64 @@ test("pre-fills description from templateData.descriptionData when there is no m
   }
 });
 
+const convert = (...content: unknown[]) =>
+  getCreateIssueValuesFromTemplate({
+    id: "tpl_convert",
+    name: "Convert",
+    type: "issue",
+    templateData: { descriptionData: { type: "doc", content } },
+  }).description;
+
+test("skips malformed nodes in templateData.descriptionData", () => {
+  const ok = { type: "paragraph", content: [null, { type: "text", text: "ok", marks: [null] }] };
+
+  assert.equal(convert(null, "text", ok, { type: "paragraph", content: "text" }), "ok");
+  assert.equal(convert({ type: "bullet_list", content: [null, { type: "list_item", content: [null, ok] }] }), "- ok");
+});
+
+test("limits heading levels to the ones Markdown has", () => {
+  const heading = (level: unknown) =>
+    convert({ type: "heading", attrs: { level }, content: [{ type: "text", text: "A" }] });
+
+  assert.equal(heading(-1), "# A");
+  assert.equal(heading(3), "### A");
+  assert.equal(heading(9), "###### A");
+  assert.equal(heading("x"), "# A");
+});
+
+test("escapes Markdown in plain text", () => {
+  const cases: [text: string, expected: string][] = [
+    ["**literal** and _literal_", "\\*\\*literal\\*\\* and \\_literal\\_"],
+    ["Run `npm test` ~~now~~", "Run \\`npm test\\` \\~\\~now\\~\\~"],
+    ["[text](url) and <your name>", "[text\\](url) and \\<your name>"],
+    ["# Not a heading", "\\# Not a heading"],
+    ["- Not a list", "\\- Not a list"],
+    ["1. Not a list", "1\\. Not a list"],
+    ["> Not a quote", "\\> Not a quote"],
+    ["---", "\\---"],
+    // These have no meaning in Markdown, so they stay readable.
+    ["snake_case, 2 * 3, [Describe it], C:\\Users, #1, 1.5", "snake_case, 2 * 3, [Describe it], C:\\Users, #1, 1.5"],
+    ["See https://linear.app/_docs_/*", "See https://linear.app/_docs_/*"],
+  ];
+
+  for (const [text, expected] of cases) {
+    assert.equal(convert({ type: "paragraph", content: [{ type: "text", text }] }), expected);
+  }
+});
+
+test("keeps backticks inside code", () => {
+  const code = (text: string) =>
+    convert({ type: "paragraph", content: [{ type: "text", text, marks: [{ type: "code" }] }] });
+
+  assert.equal(code("a * b"), "`a * b`");
+  assert.equal(code("a`b"), "``a`b``");
+  assert.equal(code("`a`"), "`` `a` ``");
+  assert.equal(
+    convert({ type: "code_block", attrs: { language: "md" }, content: [{ type: "text", text: "```ts\na\n```" }] }),
+    "````md\n```ts\na\n```\n````",
+  );
+});
+
 test("ignores empty or malformed templateData.descriptionData", () => {
   for (const descriptionData of [null, "not json", {}, { type: "doc", content: [{ type: "paragraph" }] }]) {
     const values = getCreateIssueValuesFromTemplate({

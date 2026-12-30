@@ -1,0 +1,102 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "leapdeck",
+  "title": "Leapdeck",
+  "description": "Search your Mac's Spaces by name or app, switch to one and send windows between them (needs the Leapdeck app, and Leapdeck Pro to switch).",
+  "icon": "icon.png",
+  "author": "baris_celik",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "spaces",
+    "desktops",
+    "virtual desktops",
+    "mission control",
+    "full screen",
+    "window management"
+  ],
+  "commands": [
+    {
+      "name": "switch-space",
+      "title": "Switch Space",
+      "subtitle": "Leapdeck",
+      "description": "Search your Spaces by name, number or app, full-screen apps included, and go straight to one.",
+      "mode": "view"
+    },
+    {
+      "name": "send-window",
+      "title": "Send Window to Space",
+      "subtitle": "Leapdeck",
+      "description": "Send the front window to another Space, and go with it or stay.",
+      "mode": "view"
+    },
+    {
+      "name": "jump-back",
+      "title": "Jump Back",
+      "subtitle": "Leapdeck",
+      "description": "Return to the Space your last Leapdeck switch left. Run it again to go back.",
+      "mode": "no-view"
+    },
+    {
+      "name": "next-space",
+      "title": "Next Space",
+      "subtitle": "Leapdeck",
+      "description": "Go one Space to the right.",
+      "mode": "no-view"
+    },
+    {
+      "name": "previous-space",
+      "title": "Previous Space",
+      "subtitle": "Leapdeck",
+      "description": "Go one Space to the left.",
+      "mode": "no-view"
+    },
+    {
+      "name": "put-windows-back",
+      "title": "Put Windows Back",
+      "subtitle": "Leapdeck",
+      "description": "Return every window to the Space Leapdeck remembers for it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "remember-windows",
+      "title": "Remember Window Arrangement",
+      "subtitle": "Leapdeck",
+      "description": "Remember the Space every window is on now as the one it belongs on.",
+      "mode": "no-view"
+    },
+    {
+      "name": "panic",
+      "title": "Panic",
+      "subtitle": "Leapdeck",
+      "description": "Jump to your Safe Space and run the shortcut you named Leapdeck Panic.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

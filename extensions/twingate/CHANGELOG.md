@@ -1,5 +1,11 @@
 # Twingate Changelog
 
+## [Fix Out of Memory Crashes] - 2026-12-29
+
+- Show at most 100 resources at a time in Search Resources; search still covers all resources
+- Stop loading resources when the API returns a page cursor that does not advance
+- Wait and continue when the Twingate API rate limit is reached, so large networks finish loading
+
 ## [Initial Release] - 2025-08-11
 
 - **Search Resources**: Browse and search all Twingate resources with multi-term support

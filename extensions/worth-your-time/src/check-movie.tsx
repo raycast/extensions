@@ -113,7 +113,7 @@ ${result.similarTo.length > 0 ? `\n**Similar to:** ${result.similarTo.join(", ")
   async function handleAddToWatchlist() {
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: "Adding to watchlist...",
+      title: "Saving to watchlist...",
     });
     try {
       await addToWatchlist({
@@ -126,10 +126,10 @@ ${result.similarTo.length > 0 ? `\n**Similar to:** ${result.similarTo.join(", ")
         posterUrl: result.posterUrl ?? undefined,
       });
       toast.style = Toast.Style.Success;
-      toast.title = "Added to watchlist";
+      toast.title = "In your watchlist";
     } catch (err) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Failed to add";
+      toast.title = "Couldn't save";
       toast.message = err instanceof Error ? err.message : "Unknown error";
     }
   }
@@ -176,7 +176,7 @@ ${result.similarTo.length > 0 ? `\n**Similar to:** ${result.similarTo.join(", ")
           />
           <Detail.Metadata.Label
             title="Type"
-            text={result.type === "series" ? "TV Series" : "Movie"}
+            text={result.type === "series" ? "TV show" : "Movie"}
           />
           <Detail.Metadata.Label title="Year" text={String(result.year)} />
           {result.similarTo.length > 0 && (
@@ -201,7 +201,7 @@ ${result.similarTo.length > 0 ? `\n**Similar to:** ${result.similarTo.join(", ")
               onAction={handleWatchTrailer}
             />
             <Action
-              title="Add to Watchlist"
+              title="Save to Watchlist"
               icon={Icon.Plus}
               onAction={handleAddToWatchlist}
               shortcut={{
@@ -210,7 +210,7 @@ ${result.similarTo.length > 0 ? `\n**Similar to:** ${result.similarTo.join(", ")
               }}
             />
           </ActionPanel.Section>
-          <ActionPanel.Section title="Rate Movie">
+          <ActionPanel.Section title="I've seen it">
             {RATING_OPTIONS.map((opt) => (
               <Action
                 key={opt.value}
@@ -284,7 +284,7 @@ function MovieCheckView({ movie }: { movie: SearchResult }) {
 
 ${movie.posterUrl ? `![Loading...](${movie.posterUrl})` : ""}
 
-*${movie.type === "series" ? "TV Series" : "Movie"}*
+*${movie.type === "series" ? "TV show" : "Movie"}*
 
 ---
 
@@ -319,7 +319,9 @@ export default function Command() {
   if (isAuthError) {
     return (
       <Detail
-        markdown="# API Key Required\n\nPlease configure your API key in the extension preferences.\n\nGet your API key from [worthyourtime.xyz/settings](https://worthyourtime.xyz/settings)"
+        markdown={
+          "# API Key Required\n\nPlease configure your API key in the extension preferences.\n\nGet your API key from [worthyourtime.xyz/settings](https://worthyourtime.xyz/settings)"
+        }
         actions={
           <ActionPanel>
             <Action
@@ -359,7 +361,7 @@ export default function Command() {
           <List.Item
             key={`${movie.title}-${movie.year}-${movie.type}`}
             title={movie.title}
-            subtitle={movie.type === "series" ? "TV Series" : "Movie"}
+            subtitle={movie.type === "series" ? "TV show" : "Movie"}
             accessories={[{ text: String(movie.year) }]}
             icon={
               movie.posterUrl
@@ -385,7 +387,7 @@ export default function Command() {
 
       {searchText.length < 2 && (
         <List.EmptyView
-          title="Search for a Movie"
+          title="Search for a movie or TV show"
           description="Type at least 2 characters to search"
           icon={Icon.MagnifyingGlass}
         />
@@ -417,7 +419,7 @@ export default function Command() {
         results.length === 0 && (
           <List.EmptyView
             title="No Results"
-            description={`No movies found for "${searchText}"`}
+            description={`No movies or TV shows found for "${searchText}"`}
             icon={Icon.Video}
           />
         )}

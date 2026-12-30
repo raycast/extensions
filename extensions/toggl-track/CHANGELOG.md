@@ -1,5 +1,10 @@
 # Toggl Track Changelog
 
+## [Timer actions] - 2026-12-29
+
+- On Windows, press Ctrl+Enter to resume a time entry and keep your search. Enter still resumes and clears the search.
+- Get guidance when the menu bar cannot open Start/Stop Time Entry.
+
 ## [Quickstop Timer] - 2026-09-16
 
 - Added a "Quickstop Timer" command that stops the running time entry with no UI, so it can be bound to a global hotkey

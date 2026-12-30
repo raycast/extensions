@@ -10,7 +10,7 @@ import {
   type Image,
   Keyboard,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { BIBLE_BOOKS_DE, type BibleBook } from "./bible-books";
 import {
@@ -26,6 +26,8 @@ import {
   type ChapterSearchOptions,
   type Publication,
 } from "./publications";
+import { SELECT_MEETINGS_TAB } from "./meeting-tab";
+import { resolveMeeting } from "./meetings";
 import { bookmarkDestination } from "./bookmarks";
 import { readSnapshotPage } from "./pagination";
 import { clearLibraryCache, isCancellation, loadLibrary, queryBookmarks, queryChapters, type Library } from "./library";
@@ -62,6 +64,17 @@ async function openInJWLibrary(url: string): Promise<void> {
   }
 }
 
+async function openMeetingsTab(): Promise<void> {
+  try {
+    await runAppleScript(SELECT_MEETINGS_TAB);
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could not select Meetings",
+      message: "Select Meetings in JW Library or check Raycast’s Accessibility and Automation permissions.",
+    });
+  }
+}
+
 function toBibleItem(query: string): ResultItem[] {
   const parsed = parseBibleReference(query);
   if (!parsed) {
@@ -86,14 +99,6 @@ function toBibleItem(query: string): ResultItem[] {
   const url = `jwlibrary:///finder?bible=${book}${chapter}${verse}${endVerse}`;
   const display = `${parsed.book.longName} ${parsed.chapter}:${parsed.verseStart}${parsed.verseEnd ? `-${parsed.verseEnd}` : ""}`;
   return [{ id: `bible-${query}`, title: `Open ${display}`, subtitle: url, url, icon: Icon.Book }];
-}
-
-function getMeetingsItem(): ResultItem {
-  const today = new Date();
-  const date = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}`;
-  const labelDate = `${String(today.getDate()).padStart(2, "0")}.${String(today.getMonth() + 1).padStart(2, "0")}.${today.getFullYear()}`;
-  const url = `jwlibrary:///finder?srcid=jwlshare&wtlocale=X&prefer=lang&alias=meetings&date=${date}`;
-  return { id: "meetings", title: `Open Meetings (${labelDate})`, subtitle: url, url, icon: Icon.Calendar };
 }
 
 function findMatchingBibleBooks(query: string): BibleBook[] {
@@ -142,10 +147,6 @@ function buildGeneralSearch(query: string, publications: Publication[]): ResultI
         ]
       : [];
 
-  if (MEETINGS_ALIASES.has(normalizeText(query))) {
-    items.push(getMeetingsItem());
-  }
-
   const books = findMatchingBibleBooks(query).map((book) => ({
     id: `book-${book.id}`,
     title: book.longName,
@@ -192,7 +193,10 @@ async function chapterItems(
 
 async function buildResults(query: string, library: Library | null, signal: AbortSignal): Promise<ResultItem[]> {
   if (isBibleReference(query)) return toBibleItem(query);
-  if (MEETINGS_ALIASES.has(normalizeText(query))) return [getMeetingsItem()];
+  if (MEETINGS_ALIASES.has(normalizeText(query))) {
+    const meeting = await resolveMeeting(library, new Date(), signal);
+    return [{ id: "meetings", icon: Icon.Calendar, ...meeting }];
+  }
   if (/^(v|version)$/i.test(query))
     return [
       {
@@ -335,8 +339,7 @@ export default function Command() {
     { abortable: libraryAbortable, failureToastOptions: { title: "Could not read JW Library data" } },
   );
   const query = searchText.trim();
-  const independent =
-    isBibleReference(query) || MEETINGS_ALIASES.has(normalizeText(query)) || /^(v|version)$/i.test(query);
+  const independent = isBibleReference(query) || /^(v|version)$/i.test(query);
   const {
     data: results,
     isLoading: resultsLoading,
@@ -353,7 +356,7 @@ export default function Command() {
             cursor,
             async () => {
               const items =
-                input.failure && !input.independent
+                input.failure && !input.independent && !MEETINGS_ALIASES.has(normalizeText(input.query))
                   ? [errorItem(new Error(input.failure)), ...buildGeneralSearch(input.query, [])]
                   : await buildResults(input.query, input.library, signal);
               const warnings: ResultItem[] =
@@ -458,6 +461,9 @@ export default function Command() {
               <ActionPanel>
                 {url ? (
                   <Action title="Open in JW Library" icon={Icon.Book} onAction={() => openInJWLibrary(url)} />
+                ) : null}
+                {item.id === "meetings" ? (
+                  <Action title="Open Meetings Tab in JW Library" icon={Icon.Calendar} onAction={openMeetingsTab} />
                 ) : null}
                 {fill ? (
                   <Action title="Use in Search" icon={Icon.MagnifyingGlass} onAction={() => setSearchText(fill)} />

@@ -7,12 +7,8 @@ type Props = {
 };
 
 const Tracklist = ({ tracklist }: Props) => {
-  const getSanitizedTrackInformation = (track: EpisodeTracklistResult, target: string): string => {
-    const whitespace = target === "spotify" ? "%20" : "+";
-    const sanitizedTitle = track.title.replace(/\s+/g, whitespace);
-    const sanitizedArtist = track.artist.replace(/\s+/g, whitespace);
-    return `${sanitizedTitle}${whitespace}${sanitizedArtist}`;
-  };
+  const getEncodedTrackQuery = (track: EpisodeTracklistResult): string =>
+    encodeURIComponent(`${track.title} ${track.artist}`.replace(/\s+/g, " "));
 
   return (
     <List>
@@ -27,19 +23,19 @@ const Tracklist = ({ tracklist }: Props) => {
               <Action.OpenInBrowser
                 title="Search for Track on Spotify"
                 icon={getFavicon("https://www.spotify.com") || Icon.Globe}
-                url={`https://open.spotify.com/search/${getSanitizedTrackInformation(track, "spotify")}`}
+                url={`https://open.spotify.com/search/${getEncodedTrackQuery(track)}`}
                 shortcut={{ modifiers: ["cmd"], key: "s" }}
               />
               <Action.OpenInBrowser
                 title="Search for Track on Discogs"
                 icon={getFavicon("https://www.discogs.com") || Icon.Globe}
-                url={`https://www.discogs.com/en/search/?q=${getSanitizedTrackInformation(track, "discogs")}&type=all`}
+                url={`https://www.discogs.com/en/search/?q=${getEncodedTrackQuery(track)}&type=all`}
                 shortcut={{ modifiers: ["cmd"], key: "d" }}
               />
               <Action.OpenInBrowser
                 title="Search for Track on Youtube"
                 icon={getFavicon("https://www.youtube.com") || Icon.Globe}
-                url={`https://www.youtube.com/results?search_query=${getSanitizedTrackInformation(track, "youtube")}`}
+                url={`https://www.youtube.com/results?search_query=${getEncodedTrackQuery(track)}`}
                 shortcut={{ modifiers: ["cmd"], key: "y" }}
               />
               <Action.CopyToClipboard

@@ -21,7 +21,7 @@ Run **Export Snippets** on each computer. In **Import Raycast Snippets**, press 
 ## Setup
 
 1. Open any Slashtype command in Raycast and press Return to **Connect in Browser**. Raycast shows a code and opens slashtype.co.
-2. Make your free library there (or sign in), check that the page shows the same code, and choose **Connect Raycast**. The command goes on by itself. There is no key to copy.
+2. Make your free library there (or sign in), type the code Raycast shows, and choose **Connect Raycast**. The command goes on by itself. There is no key to copy.
 
 Prefer a key? Make one on your library's [Raycast & Alfred page](https://slashtype.co/app/keys?app=raycast&utm_source=raycast) and paste it in the extension's preferences.
 

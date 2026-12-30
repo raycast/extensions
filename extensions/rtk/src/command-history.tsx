@@ -2,7 +2,15 @@ import { Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ReportActions } from "./actions";
 import { getHistory } from "./rtk";
-import { exact, percent } from "./stats";
+import { exact, outputChange, tokenCount, type Entry } from "./stats";
+
+function changeTooltip(entry: Entry) {
+  if (!entry.input) return "No input tokens to compare";
+  const change = outputChange(entry);
+  return (
+    change.value + (change.increased ? " output increase" : " output reduction")
+  );
+}
 
 export default function CommandHistory() {
   const { data, isLoading, error, revalidate } = usePromise(getHistory, [], {
@@ -26,10 +34,10 @@ export default function CommandHistory() {
               accessories={[
                 {
                   text: {
-                    value: exact.format(entry.saved) + " tokens",
+                    value: tokenCount(entry.saved),
                     color: entry.saved < 0 ? Color.Orange : Color.Green,
                   },
-                  tooltip: percent(entry) + " output reduction",
+                  tooltip: changeTooltip(entry),
                 },
                 { date: new Date(entry.timestamp) },
               ]}
