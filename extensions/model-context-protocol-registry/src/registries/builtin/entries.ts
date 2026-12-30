@@ -600,6 +600,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "postey",
+    title: "Postey",
+    description:
+      "Write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, with a separate caption for each network. Reply to comments, read post analytics, configure ongoing comment-to-DM rules on Instagram and X, and manage a storefront, including products, prices, published pages and customer order information. Works through the official APIs of the accounts you connect to Postey. Posts start as drafts; the server instructs the AI client to seek your approval for publishing, scheduling, deleting and replying. Automatic replies may continue after a rule is enabled. Store publishing and resending buyer emails require confirmation; payout setup and withdrawals happen on the website. Official server run by Postey. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Postey account and paid plan are required for MCP access (see https://postey.ai/pricing). The 7-day trial requires a card and starts a paid subscription unless canceled. Scheduled posts still publish after cancellation.",
+    icon: "https://raw.githubusercontent.com/posteyai/skills/main/skills/postey/assets/icon.png",
+    homepage: "https://postey.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postey.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.postey.ai/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
@@ -611,6 +624,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
     },
     remoteUrl: "https://pochi.icery.tw/mcp",
+  },
+  {
+    name: "bundle",
+    title: "Bundle",
+    description:
+      "Read and work with your Bundle team workspace: channels, pages, tasks, calendar, mail and sales. Choose one workspace and grant permissions by area at sign-in. Reads are enabled by default; write access, sending mail and sales access require opt-in. Granted write permissions can send, edit or delete messages, change calendar events and manage mail and sales records. Writes appear in the workspace audit log, and connections can be revoked in account settings. Official server run by BigSmall, the maker of Bundle. Hosted Streamable HTTP server at https://app.bundle.direct/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a Bundle workspace (14-day free trial without a card, then $49.99/month per workspace; extra storage and AI usage may cost more).",
+    icon: "https://bundle.direct/favicon.svg",
+    homepage: "https://bundle.direct/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.bundle.direct/mcp"],
+    },
+    remoteUrl: "https://app.bundle.direct/mcp",
   },
   {
     name: "rebots",
@@ -8260,6 +8286,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "ramen",
+    title: "RAMen",
+    description:
+      "Gives Raycast AI the same memory as your other AI apps, such as ChatGPT, Claude and Gemini: facts, preferences and project details you save in one app can be recalled in the others, and a long chat saved in one can be continued in another. The tools can add and delete your own notes and save chats to your RAMen account; they don't touch anything else. Official server run by RAMen. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback; OAuth 2.1 sign-in with PKCE and dynamic client registration, no API key. Needs a RAMen account: the free plan keeps 50 notes, connects 2 apps and saves 3 chats a month; the paid Pro plan has no such limits.",
+    icon: "https://getramenai.com/apple-touch-icon.png",
+    homepage: "https://getramenai.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ramen-online.matthewsleibel.workers.dev/mcp"],
+    },
+    remoteUrl: "https://ramen-online.matthewsleibel.workers.dev/mcp",
+  },
+  {
     name: "razuna",
     title: "Razuna",
     description:
@@ -10114,7 +10153,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "thejobsapi",
     title: "The Jobs API",
     description:
-      "Search employer postings, read full descriptions, get application links and check job counts. Requires an API key. Calls count toward your organization's plan limits. After the free 14-day trial, plans start at $15 per month.",
+      "Search jobs collected from public employer career pages and public applicant tracking system APIs, read full descriptions, get application links and check job counts. Requires an API key. Calls count toward your organization's plan limits. After the free 14-day trial, plans start at $15 per month.",
     icon: "https://thejobsapi.com/icon-192.png",
     homepage: "https://thejobsapi.com/docs/mcp",
     apiKeyUrl: "https://thejobsapi.com/dashboard/keys",
@@ -10688,6 +10727,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
     },
     remoteUrl: "https://api.tickwire.io/mcp",
+  },
+  {
+    name: "maako",
+    title: "Maako",
+    description:
+      "Set up games and draws for a group from chat: live leaderboards, fair teams, tournament brackets (single and double elimination, round robin), trivia, Secret Santa name draws, White Elephant order, handing out a list, and squares grids. Each game comes with a link that opens it ready to run; everyone else follows or joins on their own device. 11 tools; none deletes a game. Free to use. Games are retained by Maako for up to 90 days, and anyone with the organizer link can manage the game. Keep organizer links private. See https://maako.app/privacy/. Official server run by Woest, the maker of Maako. Hosted Streamable HTTP server at https://maako.app/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key.",
+    icon: "https://maako.app/icons/icon-512.png",
+    homepage: "https://maako.app/agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maako.app/mcp/"],
+    },
+    remoteUrl: "https://maako.app/mcp/",
+  },
+  {
+    name: "baywick-property-market",
+    title: "Baywick Property Market",
+    description:
+      "Look up what homes sold for in England and Wales. Find a home by address, compare recorded sale prices by postcode district or budget, check how flats resold in South London, and read the evidence behind a home estimate, with sources and dates. Sold prices come from HM Land Registry Price Paid Data (Open Government Licence v3.0); other sources and their licenses are documented at https://www.baywick.co.uk/data-sources/. Estimates are research guides, not formal valuations. Read-only, 8 tools, no account or API key. Official server run by Baywick (Kytona Limited). Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://www.baywick.co.uk/icon.png",
+    homepage: "https://www.baywick.co.uk/developers/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.baywick.co.uk/mcp/"],
+    },
+    remoteUrl: "https://www.baywick.co.uk/mcp/",
   },
   {
     name: "pdata-prediction-markets",

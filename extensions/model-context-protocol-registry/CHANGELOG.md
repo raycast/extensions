@@ -4,6 +4,26 @@
 
 - Add The Jobs API to the official registry for job searches, posting details and job counts. Raycast connects directly with an API key. Other clients use `mcp-remote`.
 
+## [Add Bundle MCP Server] - 2026-12-30
+
+- Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
+
+## [Add Maako MCP Server] - 2026-12-30
+
+- Add Maako to the official registry: live leaderboards, fair teams, tournament brackets, trivia and name draws for a group, set up from chat. Hosted Streamable HTTP server at https://maako.app/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add RAMen MCP Server] - 2026-12-30
+
+- Add RAMen to the official registry: one memory shared by Raycast AI and other AI apps, with tools to recall, add and delete your own notes and to save and continue long chats. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback.
+
+## [Add Baywick Property Market MCP Server] - 2026-12-30
+
+- Add Baywick Property Market to the official registry: recorded sale prices for homes in England and Wales, budget and postcode comparisons, and the evidence behind home estimates. Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Postey MCP Server] - 2026-12-30
+
+- Add Postey to the official registry: write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, reply to comments, read analytics and send automatic comment-to-DM replies. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Superscribe MCP Server] - 2026-12-30
 
 - Add Superscribe to the official registry: list, read and search the transcripts and summaries of your own phone calls, meetings and dictations, and get usage reports. Hosted Streamable HTTP server at https://superscribe.io/mcp with an API key in the `x-api-key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
