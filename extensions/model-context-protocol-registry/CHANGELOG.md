@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Bundle MCP Server] - {PR_MERGE_DATE}
+## [Add Bundle MCP Server] - 2026-12-30
 
 - Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
 
