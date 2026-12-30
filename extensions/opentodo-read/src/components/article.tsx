@@ -89,7 +89,20 @@ async function change(article: Article, what: Change, done: string, reload: Relo
   return true;
 }
 
-export function ArticleActions({ article, reload }: { article: Article; reload: Reload }) {
+function MarkAsRead({ article, reload }: { article: Article; reload: Reload }) {
+  return (
+    <Action
+      title="Mark as Read"
+      icon={Icon.CheckCircle}
+      shortcut={shortcut("m")}
+      onAction={() => change(article, { do: "read" }, "Read", reload)}
+    />
+  );
+}
+
+/** `opened`: the article is on the screen, where marking it as read is the first action already. */
+export function ArticleActions(props: { article: Article; reload: Reload; opened?: boolean }) {
+  const { article, reload, opened } = props;
   const { url } = article;
   const isWeb = /^https?:/i.test(url);
   const act = async (title: string, action: () => Promise<unknown>, done: string, now: Partial<Article> = {}) => {
@@ -106,14 +119,15 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
         />
       </ActionPanel.Section>
       <ActionPanel.Section title="Decide">
-        <Action
-          title={article.read ? "Mark as Unread" : "Mark as Read"}
-          icon={article.read ? Icon.Circle : Icon.CheckCircle}
-          shortcut={shortcut("m")}
-          onAction={() =>
-            change(article, { do: article.read ? "new" : "read" }, article.read ? "Unread" : "Read", reload)
-          }
-        />
+        {!article.read && !opened && <MarkAsRead article={article} reload={reload} />}
+        {(article.read || article.state === "started") && (
+          <Action
+            title="Mark as Unread"
+            icon={Icon.Circle}
+            shortcut={shortcut("u")}
+            onAction={() => change(article, { do: "new" }, "Unread", reload)}
+          />
+        )}
         <ActionPanel.Submenu title="Read Later" icon={Icon.Clock} shortcut={shortcut("l")}>
           {(["someday", "tomorrow", "weekend", "week"] as const).map((when) => (
             <Action
@@ -278,12 +292,8 @@ export function ArticleDetail({ id }: { id: number }) {
         <ActionPanel>
           {data && (
             <>
-              <Action
-                title="Mark as Read"
-                icon={Icon.CheckCircle}
-                onAction={() => change(data, { do: "read" }, "Read", reload)}
-              />
-              <ArticleActions article={data} reload={reload} />
+              {!data.read && <MarkAsRead article={data} reload={reload} />}
+              <ArticleActions article={data} reload={reload} opened />
               <Action
                 title="Load Full Page"
                 icon={Icon.Download}
