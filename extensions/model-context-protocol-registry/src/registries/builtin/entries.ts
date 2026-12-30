@@ -54,6 +54,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "biking-network-routes",
+    title: "Biking Network Routes",
+    description:
+      "Plan bike routes on real roads anywhere in the world: from place to place, round rides, multi-day tours. Shows climbs, surface, water and cafes on the way, an interactive map link, and GPX, TCX and FIT files. Free, no account or API key. Planned routes are stored under a random id so that their link opens the map; anyone with the link can open it. Roads come from OpenStreetMap, riding times are estimates. Official server run by Biking Network. Hosted Streamable HTTP server at https://biking.network/mcp/routes with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://biking.network/og/logo.png",
+    homepage: "https://biking.network/gpx/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://biking.network/mcp/routes"],
+    },
+    remoteUrl: "https://biking.network/mcp/routes",
+  },
+  {
+    name: "biking-network-races",
+    title: "Biking Network Races",
+    description:
+      "Find bike races and triathlons around the world by place, date, distance and climbing, plan a season, and study a course climb by climb with a finish-time and gearing estimate. Every date says how well it is confirmed; check the organizer's site before booking. Free and read-only, no account or API key. Official server run by Biking Network. Hosted Streamable HTTP server at https://biking.network/mcp/races with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://biking.network/og/logo.png",
+    homepage: "https://biking.network/races/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://biking.network/mcp/races"],
+    },
+    remoteUrl: "https://biking.network/mcp/races",
+  },
+  {
+    name: "biking-network-bikes",
+    title: "Biking Network Bikes",
+    description:
+      "Look up road, gravel, triathlon, mountain and e-bikes size by size: geometry, frame size from rider height, position matching between bikes, parts, torque values from makers' manuals, open recalls, tire pressure and gearing. Free and read-only, no account or API key. A missing value means that the maker does not publish it. Official server run by Biking Network. Hosted Streamable HTTP server at https://biking.network/mcp/bikes with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://biking.network/og/logo.png",
+    homepage: "https://biking.network/bikes/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://biking.network/mcp/bikes"],
+    },
+    remoteUrl: "https://biking.network/mcp/bikes",
+  },
+  {
+    name: "runmap",
+    title: "Runmap",
+    description:
+      "Plan runs on real streets and paths anywhere: loops by distance or time, a run to a place and back, splits for a target time, water and toilets on the way, GPX and FIT files. Also finds running races and compares running shoes. Free, no account or API key. Planned runs are stored under a random id so that their link opens the map; anyone with the link can open it. Street lighting and closures are not on the map. Official server run by Runmap. Hosted Streamable HTTP server at https://runmap.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://runmap.app/icon-512.png",
+    homepage: "https://runmap.app/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://runmap.app/mcp"],
+    },
+    remoteUrl: "https://runmap.app/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
