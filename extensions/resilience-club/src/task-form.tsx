@@ -122,11 +122,7 @@ export default function TaskForm(props: {
       ) : (
         <Form.Dropdown title="List" {...itemProps.taskListId}>
           {(values.taskListId ? (taskLists ?? []) : []).map((taskList) => (
-            <Form.Dropdown.Item
-              key={taskList.id}
-              title={taskList.name.toLocaleUpperCase()}
-              value={String(taskList.id)}
-            />
+            <Form.Dropdown.Item key={taskList.id} title={taskList.name} value={String(taskList.id)} />
           ))}
         </Form.Dropdown>
       )}

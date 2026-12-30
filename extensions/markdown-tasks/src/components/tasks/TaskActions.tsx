@@ -1,6 +1,10 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, LaunchType, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { startDoing } from "../../api/doing";
+import { completeFocusFor, focusDurations, FOCUS_STILL_RUNNING, startFocus } from "../../api/focus";
 import { TaskRoot } from "../../api/taskRoot";
-import { ensureNote, Project } from "../../api/captureTask.service";
+import { Area } from "../../api/areas";
+import { Project } from "../../api/captureTask.service";
 import {
   applyLineEdit,
   childNotes,
@@ -9,6 +13,7 @@ import {
   followUpDate,
   lineEdits,
   moveTask,
+  taskMarkdown,
   taskUrls,
   MarkdownTask,
 } from "../../api/tasks.service";
@@ -16,11 +21,14 @@ import { TaskSettings } from "../../api/taskSettings";
 import { lastUndo } from "../../api/taskUndo";
 import { runUndoable, UNDO_SHORTCUT, undoAndReload } from "./undoUi";
 import { EditTaskForm } from "./EditTaskForm";
-import { launchSafely } from "./launch";
+import { launchSafely, refreshMenuBar } from "./launch";
 import { SearchTasks } from "./SearchTasks";
 import {
   displayTitle,
+  doingIcon,
+  moveDestinations,
   nextMonday,
+  noDateItem,
   openNoteTitle,
   openNoteUrl,
   showTaskTitle,
@@ -36,16 +44,18 @@ import {
   SCHEDULE_SHORTCUT,
   TODAY_SHORTCUT,
   PRIORITY_SHORTCUT,
+  DOING_SHORTCUT,
 } from "./taskUi";
 
 export interface TaskActionContext {
   root: TaskRoot;
   settings: TaskSettings;
   projects: Project[];
+  areas: Area[];
   reload: () => Promise<void>;
   /** Current search text, carried into global search and new tasks */
   searchText?: string;
-  /** Project the list is filtered to, preselected for new tasks */
+  /** Project path or area value the list is filtered to, preselected for new tasks */
   project?: string;
   /** Optimistic list update; lists that pass it change instantly */
   patch?: (update: (tasks: MarkdownTask[]) => MarkdownTask[]) => void;
@@ -53,7 +63,7 @@ export interface TaskActionContext {
   detail?: { showing: boolean; toggle: () => void };
 }
 
-/** Cmd+N: opens Capture Task with the search text as the title (and the filtered project, if any). */
+/** Cmd+N: opens Capture Task with the search text as the title (and the filtered project or area, if any). */
 export function AddTaskAction(props: { text?: string; project?: string }) {
   const text = props.text?.trim();
   return (
@@ -94,7 +104,7 @@ function followUpLabel(days: number, lower = false): string {
 
 export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext }) {
   const { task, ctx } = props;
-  const { root, settings, projects, reload } = ctx;
+  const { root, settings, projects, areas, reload } = ctx;
 
   const after = async (ok: boolean) => {
     if (ok) await reload();
@@ -116,23 +126,63 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
   };
   const editLine = async (fn: (l: string) => string, title: string) => {
     optimistic((t) => applyLineEdit(t, fn));
-    return after(await run(() => editTaskLine(root.path, task, fn), title));
+    const ok = await run(() => editTaskLine(root.path, task, fn), title);
+    await after(ok);
+    return ok;
+  };
+  /** Edits that can stop doing the task also update the menu bar, and end a Focus session started from it. */
+  const editDoingLine = async (fn: (l: string) => string, title: string, endFocus = false) => {
+    if (!(await editLine(fn, title)) || !task.doing) return;
+    if (endFocus) {
+      try {
+        await completeFocusFor(task);
+      } catch (error) {
+        await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+      }
+    }
+    await refreshMenuBar();
+  };
+  /** Makes this the doing task (clearing any other), optionally starting a Focus session for it. */
+  const doNow = async (focus?: { minutes?: number }) => {
+    if (!task.doing) {
+      ctx.patch?.((all) =>
+        all.map((t) =>
+          taskKey(t) === key
+            ? applyLineEdit(t, (l) => lineEdits.setDoing(l, true))
+            : t.doing
+            ? applyLineEdit(t, (l) => lineEdits.setDoing(l, false))
+            : t
+        )
+      );
+      const ok = await run(async () => {
+        await startDoing(root, settings, task);
+      }, "Doing Now");
+      if (!ok) return;
+    }
+    if (focus) {
+      try {
+        await startFocus(task, focus.minutes);
+      } catch (error) {
+        await showFailureToast(error, { title: "Couldn't start Focus" });
+      }
+    }
+    await refreshMenuBar();
+    await reload();
   };
   const undo = lastUndo();
   const schedule = (date: Date | null, title: string) =>
     editLine((l) => lineEdits.setWhen(l, date), task.waiting ? title.replace("Scheduled", "Follow-up") : title);
-  const markWaiting = (date: Date | null, title: string) => editLine((l) => lineEdits.setWaiting(l, true, date), title);
+  const markWaiting = (date: Date | null, title: string) =>
+    editDoingLine((l) => lineEdits.setWaiting(l, true, date), title);
   const defaultDays = settings.waitingFollowUpDays;
   const waitingShortcut: Keyboard.Shortcut = {
     macOS: { modifiers: ["cmd", "shift"], key: "w" },
     Windows: { modifiers: ["ctrl", "shift"], key: "w" },
   };
 
-  const destinations = [
-    { title: "Inbox", relativePath: settings.inboxNotePath, icon: Icon.Tray },
-    ...projects.map((p) => ({ title: p.title, relativePath: p.relativePath, icon: Icon.List })),
-  ].filter((d) => d.relativePath !== task.relativePath);
+  const destinations = moveDestinations(settings, projects, areas, task.relativePath);
 
+  const noDate = noDateItem(task, settings.inboxNotePath);
   const urls = taskUrls(task);
   const notes = childNotes(task).join("\n");
   const taskUrl = openTaskUrl(root, task);
@@ -151,8 +201,34 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
           <Action
             title="Mark as Completed"
             icon={statusIcons.completed}
-            onAction={() => editLine((l) => lineEdits.complete(l), "Marked as Completed")}
+            onAction={() => editDoingLine((l) => lineEdits.complete(l), "Marked as Completed", true)}
           />
+        ) : null}
+        {task.status === "open" && !task.doing ? (
+          <Action title="Start Doing" icon={doingIcon} shortcut={DOING_SHORTCUT} onAction={() => doNow()} />
+        ) : null}
+        {task.status === "open" && task.doing ? (
+          <Action
+            title="Stop Doing"
+            icon={Icon.Stop}
+            shortcut={DOING_SHORTCUT}
+            onAction={() => editDoingLine((l) => lineEdits.setDoing(l, false), "Stopped Doing")}
+          />
+        ) : null}
+        {task.status === "open" ? (
+          <ActionPanel.Submenu
+            title={task.doing ? "Start Focus Session" : "Start Doing with Focus"}
+            icon={Icon.BullsEye}
+          >
+            {focusDurations().map((d) => (
+              <Action
+                key={d.title}
+                title={d.title}
+                icon={d.minutes ? Icon.Clock : Icon.BullsEye}
+                onAction={() => doNow({ minutes: d.minutes })}
+              />
+            ))}
+          </ActionPanel.Submenu>
         ) : null}
         {task.status !== "cancelled" ? (
           <Action
@@ -162,7 +238,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
               macOS: { modifiers: ["opt", "cmd"], key: "k" },
               Windows: { modifiers: ["alt", "ctrl"], key: "k" },
             }}
-            onAction={() => editLine((l) => lineEdits.cancel(l), "Marked as Canceled")}
+            onAction={() => editDoingLine((l) => lineEdits.cancel(l), "Marked as Canceled", true)}
           />
         ) : null}
         {task.status !== "open" ? (
@@ -251,11 +327,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
               onAction={() => schedule(null, "Removed follow-up date")}
             />
           ) : (
-            <Action
-              {...scheduleItems.anytime}
-              shortcut={ANYTIME_SHORTCUT}
-              onAction={() => schedule(null, "Moved to Anytime")}
-            />
+            <Action {...noDate.item} shortcut={ANYTIME_SHORTCUT} onAction={() => schedule(null, noDate.success)} />
           )}
         </ActionPanel.Submenu>
         <ActionPanel.Submenu
@@ -266,29 +338,25 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
             Windows: { modifiers: ["ctrl", "shift"], key: "m" },
           }}
         >
-          {destinations.map((d) => (
-            <Action
-              key={d.relativePath}
-              title={d.title}
-              icon={d.icon}
-              onAction={async () => {
-                optimistic((t) => ({
-                  ...t,
-                  relativePath: d.relativePath,
-                  note: d.title,
-                  inProject: d.relativePath !== settings.inboxNotePath,
-                  line: -1,
-                }));
-                // Create a missing Inbox before the undo snapshot is taken. On failure, moveTask reports it.
-                await ensureNote(root.path, d.relativePath).catch(() => undefined);
-                return after(
-                  await run(
-                    () => moveTask(root.path, task, d.relativePath, settings.heading, settings.position),
-                    `Moved to ${d.title}`
-                  )
-                );
-              }}
-            />
+          {destinations.map((section) => (
+            <ActionPanel.Section key={section.key}>
+              {section.items.map((d) => (
+                <Action
+                  key={d.relativePath}
+                  title={d.title}
+                  icon={d.icon}
+                  onAction={async () => {
+                    optimistic((t) => ({ ...t, ...d.place, relativePath: d.relativePath, line: -1 }));
+                    return after(
+                      await run(async () => {
+                        await d.ensure(root.path);
+                        await moveTask(root.path, task, d.relativePath, settings.heading, settings.position);
+                      }, `Moved to ${d.title}`)
+                    );
+                  }}
+                />
+              ))}
+            </ActionPanel.Section>
           ))}
         </ActionPanel.Submenu>
         <Action.Push
@@ -377,6 +445,11 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
       ) : null}
 
       <ActionPanel.Section>
+        <Action.CopyToClipboard
+          title="Copy Task"
+          content={taskMarkdown(task)}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+        />
         <Action.CopyToClipboard
           title="Copy Formatted Task Link"
           content={{ html: `<a href="${taskUrl}" title="${task.title}">${task.title}</a>`, text: task.title }}

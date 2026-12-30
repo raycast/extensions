@@ -6,8 +6,6 @@ import dayjs from "dayjs";
 import fs from "fs";
 import untildify from "untildify";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-function
-export const noop = () => {};
 export const prependStr = (leading: string) => (val: string) => leading + val;
 export const appendStr = (toAppend: string) => (val: string) => val + toAppend;
 
@@ -92,16 +90,6 @@ export const getTodayJournalPath = () => {
   return buildJournalPath(getUserConfiguredGraphPath());
 };
 
-const createFileIfNotExist = (filePath: string) => {
-  return fs.promises.access(filePath).catch((e) => {
-    if (e.code === "ENOENT") {
-      return fs.promises.writeFile(filePath, "");
-    }
-
-    throw e;
-  });
-};
-
 export const showGraphPathInvalidToast = () => {
   showToast({
     style: Toast.Style.Failure,
@@ -112,9 +100,9 @@ export const showGraphPathInvalidToast = () => {
 
 export const appendContentToFile = (content: string, filePath: string) => {
   const isOrgMode = filePath.endsWith(".org");
-  return validateFolderPath(path.dirname(filePath))
-    .then(() => createFileIfNotExist(filePath))
-    .then(() => fs.promises.appendFile(filePath, generateContentToAppend(content, isOrgMode)));
+  return validateFolderPath(path.dirname(filePath)).then(() =>
+    fs.promises.appendFile(filePath, generateContentToAppend(content, isOrgMode))
+  );
 };
 
 export const getFilesInDir = async (dirPath: string) => {

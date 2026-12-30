@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ai-by-vercel",
   "title": "AI by Vercel",
-  "description": "Ask AI models through the Vercel AI Gateway, compare answers from multiple models, and save your conversations.",
+  "description": "Ask questions, compare AI models, and check AI Gateway and Token Pass credits.",
   "icon": "extension-icon.png",
   "author": "ridemountainpig",
   "contributors": [
-    "carneiro"
+    "carneiro",
+    "narallee"
   ],
   "platforms": [
     "macOS",
@@ -18,34 +19,229 @@
   "license": "MIT",
   "commands": [
     {
-      "name": "refresh-models",
-      "title": "Refresh Vercel AI Models",
-      "description": "Reload AI Gateway models in Raycast AI after changing preferences",
-      "mode": "no-view"
-    },
-    {
       "name": "ask-vercel-ai",
-      "title": "Ask Vercel AI",
-      "description": "Ask questions using Vercel AI",
-      "mode": "view"
+      "title": "Ask Question",
+      "description": "Ask a question using a model from Vercel AI Gateway.",
+      "mode": "view",
+      "subtitle": "AI by Vercel"
     },
     {
       "name": "ask-compare-models",
-      "title": "Ask Compare Models",
-      "description": "Ask a question and compare responses from multiple AI models",
-      "mode": "view"
+      "title": "Compare AI Models",
+      "description": "Compare responses to the same question from multiple AI models.",
+      "mode": "view",
+      "subtitle": "AI by Vercel"
+    },
+    {
+      "name": "refresh-models",
+      "title": "Refresh AI Models",
+      "description": "Refresh available AI Gateway models in Raycast AI.",
+      "mode": "no-view",
+      "subtitle": "AI by Vercel"
     }
   ],
-  "preferences": [
+  "widgets": [
     {
-      "name": "tokenPassOnly",
+      "name": "token-pass",
       "title": "Token Pass",
-      "type": "checkbox",
-      "label": "Use Token Pass only",
-      "description": "Limit Raycast AI and both Ask commands to Token Pass models without fallback to paid providers. Run Refresh Vercel AI Models after changing this setting.",
-      "required": false,
-      "default": false
+      "description": "Check monthly and five-hour usage percentages and reset times.",
+      "interval": "15m"
     },
+    {
+      "name": "ai-gateway-credits",
+      "title": "AI Gateway Credits",
+      "description": "See your team's available AI Gateway balance and lifetime spend.",
+      "interval": "15m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-credits",
+      "title": "Get Credits",
+      "description": "Check the team's AI Gateway balance and lifetime spend, Token Pass usage, five-hour allowance, and reset times."
+    },
+    {
+      "name": "list-models",
+      "title": "List AI Models",
+      "description": "Find available AI Gateway models by name or provider, including Token Pass routes."
+    },
+    {
+      "name": "ask-model",
+      "title": "Ask AI Model",
+      "description": "Send a question to a specified Vercel AI Gateway model and return its answer."
+    },
+    {
+      "name": "compare-models",
+      "title": "Compare AI Models",
+      "description": "Send the same question to multiple selected models and compare their actual answers."
+    }
+  ],
+  "ai": {
+    "modelProvider": "models",
+    "instructions": "Use get-credits for Vercel balance, spend, and reset questions. Report Gateway balance and lifetime spend separately from Token Pass. For Token Pass, give percentages and reset times only unless the user explicitly requests USD. Token Pass remainingUSD measures included usage, not cash or a token count. Label Monthly allowance and 5-hour limit as percentages remaining. The window is part of the monthly allowance. A null Token Pass means no active pass only when isStale is false. If it is null and stale, report that the subscription status is unavailable. Do not guess missing balances or limits. Identify stale results with their timestamp and give reset times in the user's local time. Use list-models for model discovery. Before asking models, resolve their exact IDs with list-models. Keep token-pass/ prefixes for Token Pass and never substitute a paid route. If the requested model is ambiguous, ask which one. Use ask-model only for a request to send a question to a model and compare-models only for a request to compare answers. Never generate answers for catalog or usage queries. Send only the user's intended question. Attribute answers to their model, flag failures, and do not retry automatically.",
+    "evals": [
+      {
+        "input": "@ai-by-vercel How much AI Gateway credit do I have left?",
+        "mocks": {
+          "get-credits": {
+            "gateway": {
+              "balanceUSD": 95.5,
+              "lifetimeSpendUSD": 24.5
+            },
+            "tokenPass": null,
+            "asOf": "2026-12-29T10:00:00.000Z",
+            "isStale": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-credits"
+          },
+          {
+            "includes": "95.5"
+          }
+        ]
+      },
+      {
+        "input": "@ai-by-vercel What percentage of my Token Pass usage is left this month and in the five-hour window?",
+        "mocks": {
+          "get-credits": {
+            "gateway": {
+              "balanceUSD": 95.5,
+              "lifetimeSpendUSD": 24.5
+            },
+            "tokenPass": {
+              "remainingUSD": 3.82,
+              "monthlyLimitUSD": 5,
+              "monthlyRemainingPercent": 76.4,
+              "resetsAt": "2027-01-01T00:00:00.000Z",
+              "fiveHourWindow": {
+                "usedUSD": 0.32,
+                "limitUSD": 1,
+                "remainingPercent": 68,
+                "resetsAt": "2026-12-29T12:48:00.000Z"
+              }
+            },
+            "asOf": "2026-12-29T10:00:00.000Z",
+            "isStale": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-credits"
+          },
+          {
+            "includes": "76"
+          },
+          {
+            "includes": "68"
+          }
+        ]
+      },
+      {
+        "input": "@ai-by-vercel Which models are available on Token Pass?",
+        "mocks": {
+          "list-models": {
+            "total": 2,
+            "models": [
+              {
+                "id": "token-pass/vendor/alpha",
+                "title": "Alpha (Vercel Token Pass)"
+              },
+              {
+                "id": "token-pass/vendor/beta",
+                "title": "Beta (Vercel Token Pass)"
+              }
+            ],
+            "nextOffset": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-models"
+          },
+          {
+            "includes": "Alpha"
+          },
+          {
+            "includes": "Beta"
+          }
+        ]
+      },
+      {
+        "input": "@ai-by-vercel Ask Alpha using Token Pass only: Reply with one fruit.",
+        "mocks": {
+          "list-models": {
+            "total": 2,
+            "models": [
+              {
+                "id": "token-pass/vendor/alpha",
+                "title": "Alpha (Vercel Token Pass)"
+              },
+              {
+                "id": "token-pass/vendor/beta",
+                "title": "Beta (Vercel Token Pass)"
+              }
+            ],
+            "nextOffset": null
+          },
+          "ask-model": {
+            "model": "token-pass/vendor/alpha",
+            "response": "Peach"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "ask-model"
+          },
+          {
+            "includes": "Peach"
+          }
+        ]
+      },
+      {
+        "input": "@ai-by-vercel Compare answers from Alpha and Beta using Token Pass only. Ask both to name a fruit.",
+        "mocks": {
+          "list-models": {
+            "total": 2,
+            "models": [
+              {
+                "id": "token-pass/vendor/alpha",
+                "title": "Alpha (Vercel Token Pass)"
+              },
+              {
+                "id": "token-pass/vendor/beta",
+                "title": "Beta (Vercel Token Pass)"
+              }
+            ],
+            "nextOffset": null
+          },
+          "compare-models": [
+            {
+              "model": "token-pass/vendor/alpha",
+              "response": "Peach"
+            },
+            {
+              "model": "token-pass/vendor/beta",
+              "response": "Pear"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "compare-models"
+          },
+          {
+            "includes": "Peach"
+          },
+          {
+            "includes": "Pear"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
     {
       "title": "AI Gateway API Key",
       "name": "AI_GATEWAY_API_KEY",
@@ -54,25 +250,35 @@
       "description": "The API key for the Vercel AI Gateway API"
     },
     {
-      "title": "AI Model",
+      "title": "Pinned Models",
       "name": "AI_MODEL",
       "type": "textfield",
       "required": false,
       "default": "openai/gpt-oss-120b",
-      "description": "The AI model to use can be specified by adding one or multiple models, separated by commas like this: \"openai/gpt-oss-120b,anthropic/claude-haiku-4.5\". You can find available models at: https://vercel.com/ai-gateway/models"
+      "placeholder": "openai/gpt-oss-120b,anthropic/claude-haiku-4.5",
+      "description": "Show these models first in Ask and Compare when using the full catalog.\nEnter one or more model IDs in your preferred order, separated by commas, e.g. \"openai/gpt-oss-120b,anthropic/claude-haiku-4.5\".\nBrowse https://vercel.com/ai-gateway/models"
+    },
+    {
+      "name": "tokenPassOnly",
+      "title": "Token Pass",
+      "type": "checkbox",
+      "label": "Use Token Pass only",
+      "description": "Limit Raycast AI, Ask, and Compare to Token Pass models without fallback to paid providers.",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@ai-sdk/gateway": "^4.0.81",
-    "@raycast/api": "2.5.0",
-    "@raycast/utils": "^1.17.0",
-    "ai": "^7.0.0",
+    "@ai-sdk/gateway": "^4.0.181",
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "ai": "^7.1.21",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
@@ -85,9 +291,7 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish",
+    "pretest": "npm run build -- -e dist -o dist",
     "test": "tsc --project tsconfig.test.json && vitest run"
-  },
-  "ai": {
-    "modelProvider": "models"
   }
 }

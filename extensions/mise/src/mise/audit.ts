@@ -4,6 +4,10 @@ import { compareVersions } from "./version";
 
 // mise 2026.11.12 added `mise audit` and `mise upgrade --vulnerable`.
 export const AUDIT_SINCE = "2026.11.12";
+// mise 2026.12.19 (jdx/mise#17555) added `mise audit --inactive`.
+export const AUDIT_INACTIVE_SINCE = "2026.12.19";
+
+export type AuditOptions = { inactive?: boolean };
 
 export type Severity = "low" | "medium" | "high" | "critical";
 
@@ -32,6 +36,8 @@ export type VulnerableTool = {
   score?: number;
   // The config file that requested this version. mise 2026.12.2 (jdx/mise#16400) added it.
   sourcePath?: string;
+  // An installed version no config asks for, which only `--inactive` lists.
+  inactive?: boolean;
 };
 
 // `unchecked` lists the versions mise has no advisory source for, such as most core tools; it isn't shown.
@@ -47,7 +53,10 @@ export function parseAudit(raw: unknown): VulnerableTool[] {
     }
     const key = `${entry.tool}@${entry.version}`;
     let tool = byVersion.get(key);
-    if (!tool) byVersion.set(key, (tool = { tool: entry.tool, version: entry.version, advisories: [] }));
+    if (!tool) {
+      const inactive = isRecord(entry.source) && entry.source.type === "unknown";
+      byVersion.set(key, (tool = { tool: entry.tool, version: entry.version, advisories: [], inactive }));
+    }
     const advisory = parseAdvisory(entry);
     tool.advisories.push(advisory);
     tool.severity = highest(tool.severity, advisory.severity);
@@ -110,6 +119,6 @@ export function fixedVersion({
 }
 
 // `mise audit` exits 1 when it finds advisories, with the report on stdout all the same.
-export function listVulnerabilities(location: MiseLocation): Promise<VulnerableTool[]> {
-  return miseJson(location, ["audit"], parseAudit, { okCodes: [1] });
+export function listVulnerabilities(location: MiseLocation, options: AuditOptions = {}): Promise<VulnerableTool[]> {
+  return miseJson(location, ["audit", ...(options.inactive ? ["--inactive"] : [])], parseAudit, { okCodes: [1] });
 }
