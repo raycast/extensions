@@ -3,6 +3,7 @@
   "include": ["src/**/*", "raycast-env.d.ts"],
   "compilerOptions": {
     "lib": ["esnext"],
+    "types": ["node"],
     "module": "commonjs",
     "target": "es2020",
     "strict": true,
