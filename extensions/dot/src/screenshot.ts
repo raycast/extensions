@@ -69,7 +69,9 @@ export async function readScreenshot(id: string) {
       throw new Error("The screenshot is too large, missing, or expired.");
     }
     const image = await file.readFile();
-    const pixels = image.readUInt32BE(16) * image.readUInt32BE(20);
+    const width = image.readUInt32BE(16);
+    const height = image.readUInt32BE(20);
+    const pixels = width * height;
     if (
       image.subarray(0, 16).toString("hex") !== "89504e470d0a1a0a0000000d49484452" ||
       image.subarray(-12).toString("hex") !== "0000000049454e44ae426082" ||
@@ -82,6 +84,8 @@ export async function readScreenshot(id: string) {
       kind: "screenshot" as const,
       id,
       path,
+      width,
+      height,
       captured: stat.mtime,
       digest: createHash("sha256").update(image).digest("hex"),
     };

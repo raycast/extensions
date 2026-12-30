@@ -2,6 +2,8 @@ import { Action, ActionPanel, Form, Icon, showToast, Toast } from "@raycast/api"
 import { useRef, useState } from "react";
 import { maxInstruction, QuickAction } from "./request";
 
+const namePlaceholder = "Summarize in English";
+
 type Props = {
   initial?: QuickAction;
   delivery?: string;
@@ -67,7 +69,7 @@ export function ActionEditor({ initial, delivery, submit, saveAs }: Props) {
           id="title"
           title="Name"
           defaultValue={initial?.title}
-          placeholder="Summarize in Chinese"
+          placeholder={namePlaceholder}
           error={errors.title}
           autoFocus
         />
@@ -83,7 +85,7 @@ export function ActionEditor({ initial, delivery, submit, saveAs }: Props) {
       {saveAs && (
         <Form.Checkbox id="saveCopy" label="Save as a new quick action" value={saveCopy} onChange={setSaveCopy} />
       )}
-      {saveCopy && <Form.TextField id="title" title="Name" placeholder="Summarize in Chinese" error={errors.title} />}
+      {saveCopy && <Form.TextField id="title" title="Name" placeholder={namePlaceholder} error={errors.title} />}
       <Form.Description
         text={
           sending

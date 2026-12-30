@@ -3,6 +3,7 @@ import {
   ActionPanel,
   Alert,
   closeMainWindow,
+  Color,
   confirmAlert,
   getPreferenceValues,
   Icon,
@@ -24,8 +25,7 @@ import {
   compose,
   deliveryFor,
   maskAddress,
-  preview,
-  previewSource,
+  previewFor,
   QuickAction,
   SavedAction,
   loadActions,
@@ -53,7 +53,7 @@ export function CaptureMenu({ read, screenshotId }: Props) {
   const error = validateAddresses(from, to);
   const { push } = useNavigation();
   const [capture, setCapture] = useState<Capture>();
-  const source = useMemo(() => (capture ? previewSource(capture) : ""), [capture]);
+  const preview = useMemo(() => capture && previewFor(capture), [capture]);
   const [failed, setFailed] = useState(false);
   const [library, setLibrary] = useState<ActionLibrary | null>();
   const [attempt, setAttempt] = useState(0);
@@ -214,9 +214,11 @@ export function CaptureMenu({ read, screenshotId }: Props) {
         />
       </List>
     );
-  if (!capture || !library) return <List isLoading />;
+  if (!capture || !preview || !library) return <List isLoading />;
 
-  const file = capture.kind === "screenshot" ? capture.path : undefined;
+  const quickLook = capture.kind === "screenshot" ? { path: capture.path } : undefined;
+  const toggleQuickLook = quickLook && <Action.ToggleQuickLook />;
+  const defaults = builtins(settings.reminderTime, silent).filter((item) => !library.hidden.includes(item.id));
   const create = (
     <Action
       title="New Quick Action"
@@ -236,18 +238,28 @@ export function CaptureMenu({ read, screenshotId }: Props) {
     />
   );
 
-  function detail(instruction: string) {
-    return <List.Item.Detail markdown={preview(source, instruction, delivery, showAddresses)} />;
-  }
+  const metadata = (
+    <List.Item.Detail.Metadata>
+      <List.Item.Detail.Metadata.Label title="From" text={showAddresses ? from : maskAddress(from)} />
+      <List.Item.Detail.Metadata.Label title="To" text={showAddresses ? to : maskAddress(to)} />
+      <List.Item.Detail.Metadata.TagList title="Reply preference">
+        <List.Item.Detail.Metadata.TagList.Item text={reply.label} icon={reply.icon} color={reply.color} />
+      </List.Item.Detail.Metadata.TagList>
+    </List.Item.Detail.Metadata>
+  );
+
+  const detail = (instruction: string, heading?: string) => (
+    <List.Item.Detail markdown={preview(instruction, heading)} metadata={metadata} />
+  );
 
   function row(item: SavedAction, icon: Icon, custom = false) {
     return (
       <List.Item
         key={item.id}
         id={item.id}
-        icon={icon}
+        icon={{ source: icon, tintColor: custom ? Color.Purple : Color.Blue }}
         title={item.title}
-        quickLook={file ? { path: file } : undefined}
+        quickLook={quickLook}
         detail={detail(item.instruction)}
         actions={
           <ActionPanel>
@@ -259,7 +271,7 @@ export function CaptureMenu({ read, screenshotId }: Props) {
                 shortcut={Keyboard.Shortcut.Common.Edit}
                 onAction={() => editRequest(item)}
               />
-              {file && <Action.ToggleQuickLook />}
+              {toggleQuickLook}
               {toggleAddresses}
             </ActionPanel.Section>
             <ActionPanel.Section>
@@ -311,23 +323,25 @@ export function CaptureMenu({ read, screenshotId }: Props) {
         </ActionPanel>
       }
     >
-      <List.Section title="Quick Actions">
-        {builtins(settings.reminderTime, silent)
-          .filter((item) => !library.hidden.includes(item.id))
-          .map((item) => row(item, item.icon))}
-        {library.saved.map((item) => row(item, Icon.Bookmark, true))}
-      </List.Section>
+      {defaults.length > 0 && (
+        <List.Section title="Quick Actions">{defaults.map((item) => row(item, item.icon))}</List.Section>
+      )}
+      {library.saved.length > 0 && (
+        <List.Section title="My Actions">{library.saved.map((item) => row(item, Icon.Bookmark, true))}</List.Section>
+      )}
       <List.Section title="More">
         <List.Item
           id="new"
           title="New Quick Action…"
           icon={Icon.PlusCircle}
+          quickLook={quickLook}
           keywords={["custom", "save", "create"]}
-          detail={detail("Save a named request for both commands. You can send it after reviewing it here.")}
+          detail={detail("Save a request for both commands. Saving it does not send this capture.", "New Quick Action")}
           actions={
             <ActionPanel>
               {create}
               {manageActions}
+              {toggleQuickLook}
               {toggleAddresses}
             </ActionPanel>
           }
@@ -336,12 +350,14 @@ export function CaptureMenu({ read, screenshotId }: Props) {
           id="once"
           title="One-Time Request…"
           icon={Icon.Pencil}
+          quickLook={quickLook}
           keywords={["custom", "once"]}
-          detail={detail("Type or dictate a request for this capture only.")}
+          detail={detail("Type or dictate a request for this capture only.", "One-Time Request")}
           actions={
             <ActionPanel>
               <Action title="Write Request" icon={Icon.Pencil} onAction={() => editRequest()} />
               {create}
+              {toggleQuickLook}
               {toggleAddresses}
             </ActionPanel>
           }

@@ -1,4 +1,4 @@
-import { Icon, LocalStorage } from "@raycast/api";
+import { Color, Icon, LocalStorage } from "@raycast/api";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { readScreenshot } from "./screenshot";
@@ -74,28 +74,44 @@ export async function setHidden(id: string, hidden: boolean) {
 
 // Selected text and custom requests can contain Markdown images that would load remote content.
 function plain(text: string) {
-  return text.replace(/[\\\x60*_[\]()!<>|~#]/g, "\\$&").replace(/\r\n|[\r\n\u2028\u2029]/g, "  \n");
+  return text
+    .replace(/[\\\x60*_[\]()!<>|~#&]/g, "\\$&")
+    .replace(/^([ \t]*(?:\d{1,9})?)([-+=.])/gm, "$1\\$2")
+    .replace(/\r\n|[\r\n\u2028\u2029]/g, "  \n");
 }
 
-export function previewSource(capture: Capture) {
-  if (capture.kind === "selection") return "**Selected text**\n\n" + plain(capture.text);
-  const url = pathToFileURL(capture.path).href.replaceAll("(", "%28").replaceAll(")", "%29");
-  return "![Selected region](" + url + ")";
+function previewSource(capture: Capture) {
+  if (capture.kind === "selection") {
+    const quote = plain(capture.text).replaceAll("\n", "\n> ");
+    return "### Selected Text\n\n> " + quote;
+  }
+  // Only the inline preview is scaled. Quick Look and Mail use the original file.
+  const scale = Math.min(1, 360 / capture.width, 108 / capture.height);
+  const url = pathToFileURL(capture.path);
+  url.searchParams.set("raycast-width", String(Math.max(1, Math.round(capture.width * scale))));
+  url.searchParams.set("raycast-height", String(Math.max(1, Math.round(capture.height * scale))));
+  return `![Screenshot](${url.href.replaceAll("(", "%28").replaceAll(")", "%29")})`;
 }
 
 const replies = {
   chatgpt: {
     label: "ChatGPT",
+    icon: Icon.SpeechBubble,
+    color: Color.Green,
     instruction:
       "For this request, send your answer and any questions, updates or reminders only in our private chat in ChatGPT. If you need time, let me know in that chat when you start. Do not reply by email or send an email copy.",
   },
   email: {
     label: "Email",
+    icon: Icon.Envelope,
+    color: Color.Blue,
     instruction:
       "Reply only to me in this email thread. Keep any questions, updates and reminders for this request in this thread.",
   },
   silent: {
     label: "Silent",
+    icon: Icon.BellDisabled,
+    color: Color.Purple,
     instruction:
       "Complete this task silently. Do not reply to me by email, in ChatGPT or through any other channel. Skip acknowledgments, progress updates, follow-up questions and completion notices. Still deliver any reminders I explicitly requested at their scheduled time. If a step requires clarification or approval, leave that step pending.",
   },
@@ -128,11 +144,12 @@ export function maskAddress(address: string) {
   return `${maskPart(name)}@${host}`;
 }
 
-export function preview(source: string, instruction: string, { from, to, reply }: Delivery, showAddresses = false) {
-  const recipient = plain(showAddresses ? to : maskAddress(to));
-  const sender = plain(showAddresses ? from : maskAddress(from));
-  const header = `**To**  ${recipient}  \n**From**  ${sender}  \n**Reply preference**  ${reply.label}`;
-  return [header, plain(instruction), source].join("\n\n");
+export function previewFor(capture: Capture) {
+  const source = previewSource(capture);
+  return (instruction: string, heading = "Request for Dot") => {
+    if (capture.kind === "screenshot") return [source, `### ${heading}`, plain(instruction)].join("\n\n");
+    return [`## ${heading}`, plain(instruction), "---", source].join("\n\n");
+  };
 }
 
 export async function compose(

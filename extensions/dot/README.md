@@ -21,13 +21,15 @@ The extension adds this instruction when you send a request, so existing quick a
 ## Choose what to send
 
 - **Selection to Dot** reads the text you selected in the front app when the command opens. If no text is available, select it again and check Raycast’s Accessibility permission.
-- **Screenshot to Dot** hides Raycast while you drag a rectangle around part of the screen. Allow screen recording for Raycast if macOS asks. Press **Esc** to cancel the picker. The same command shows your preview and quick actions. If the window stays hidden, press your usual Raycast launcher hotkey once to return to the preview. Press **Space** for Quick Look.
+- **Screenshot to Dot** hides Raycast while you drag a rectangle around part of the screen. Allow screen recording for Raycast if macOS asks. Press **Esc** to cancel the picker. A thumbnail appears above the request. If the window stays hidden, press your usual Raycast launcher hotkey once to return to the preview. Press **Space** to inspect the original screenshot in Quick Look. Mail attaches the full-resolution PNG.
 
 Both commands check the email address format before they capture anything. If your quick actions fail to load, press **Return** to retry with the same capture. Retrying does not send an email.
 
 The preview and request editor mask both email addresses. To verify the exact sender and recipient, press **⌘ K** in the preview and choose **Show Email Addresses**. The preview hides them again after 15 seconds or when you choose **Hide Email Addresses**. Mail always uses the full addresses. If you share a preview, check the selected text, screenshot and action names separately for personal details.
 
-Check the sender, recipient and preview. Use the arrow keys or search for a quick action. **Return sends a built-in or saved action immediately through Apple Mail.** Press **⌘ E** to change the request for this capture only. Press **Esc** to back out before sending.
+Use the arrow keys or search to choose a built-in action under **Quick Actions** or a saved one under **My Actions**. When you switch actions, the instruction under **Request for Dot** changes. The quoted text or screenshot stays the same. Check the sender, recipient and reply preference at the bottom of the preview.
+
+**Return sends a built-in or saved action immediately through Apple Mail.** Press **⌘ E** to change the request for this capture only. Press **Esc** to back out before sending.
 
 | Quick action | What does the request ask Dot to do? |
 | --- | --- |
@@ -42,7 +44,7 @@ To test **Silent**, send a harmless selection with **Add to My Notes**. Check yo
 
 ## Save and manage quick actions
 
-1. Choose **New Quick Action…** or press **⌘ N** in either capture menu. Give your action a name such as “Summarize in Chinese” and write what Dot should do.
+1. Choose **New Quick Action…** or press **⌘ N** in either capture menu. Give your action a name such as “Summarize in English” and write what Dot should do.
 2. Press **⌘ Return** to save the name and request. The menu highlights your new action below the defaults. Both commands keep it for future captures. Saving does not send an email or store the current capture with the action.
 3. Check the preview and press **Return** to send the current capture with this action, or press **Esc** to leave without sending.
 
