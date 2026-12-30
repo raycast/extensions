@@ -1,0 +1,30 @@
+mise by @jdx – resolving 2 tools
+mise ✓ jq      1ms
+mise ✓ cowsay  1ms
+mise ████████████████ 2/2 · resolved 2 tools in 2ms
+mise by @jdx – resolving 2 tools
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/cowsay.toml attempt 1 failed after 4.7ms (transient): error sending request; retrying in 100.817039ms
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/index.v1.json attempt 1 failed after 4.6ms (transient): error sending request; retrying in 101.209107ms
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/index.v1.json attempt 2 failed after 2.4ms (transient): error sending request; retrying in 680.181916ms
+mise WARN  mise-versions endpoint=version_list tool=cowsay outcome=failed status=0 fallback=true error="error sending request"
+mise ✓ npm:cowsay@1.5.0      474ms
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/index.v1.json attempt 3 failed after 562µs (transient): error sending request; retrying in 2.187316629s
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/jq.toml attempt 1 failed after 949µs (transient): error sending request; retrying in 135.522927ms
+mise ████████░░░░░░░░ 1/2 · 3.0s
+  aqua:jqlang/jq@1.7.1  resolving · retrying mise-versions.jdx.dev (attempt 2, 0.1s backoff)  3.0s
+mise WARN  mise-versions endpoint=version_list tool=jq outcome=failed status=0 fallback=true error="error sending request"
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/github/jqlang/jq/releases.json attempt 1 failed after 516µs (transient): error sending request; retrying in 139.003804ms
+mise WARN  HTTP GET https://mise-versions.jdx.dev/api/github/repos/jqlang/jq/releases?page=1 attempt 1 failed after 474µs (transient): error sending request; retrying in 116.440404ms
+mise WARN  HTTP GET https://api.github.com/repos/jqlang/jq/releases?per_page=100 attempt 1 failed after 224µs (transient): error sending request; retrying in 173.436339ms
+mise WARN  HTTP GET https://api.github.com/repos/jqlang/jq/releases?per_page=100 attempt 2 failed after 599µs (transient): error sending request; retrying in 998.12223ms
+mise WARN  HTTP GET https://api.github.com/repos/jqlang/jq/releases?per_page=100 attempt 3 failed after 514µs (transient): error sending request; retrying in 2.849109647s
+mise ████████░░░░░░░░ 1/2 · 6.0s
+  aqua:jqlang/jq@1.7.1  resolving · retrying api.github.com (attempt 4, 2.8s backoff)  6.0s
+mise WARN  Remote versions cannot be fetched for jqlang/jq: failed to read GitHub releases of jqlang/jq from mise-versions.jdx.dev (error sending request: client error (Connect): tunnel error: unsuccessful), and from api.github.com after it: error sending request: client error (Connect): tunnel error: unsuccessful
+mise ✓ aqua:jqlang/jq@1.7.1  7.4s
+mise ████████████████ 2/2 · resolved 2 tools in 7.4s
+mise by @jdx – installing 1 tool
+mise ✓ cowsay@1.6.0  1.1s
+mise ████████████████ 1/1 · installed 1 tool in 1.1s
+mise checking tracked configs resolving tracked configs
+mise checking tracked configs ✓ done

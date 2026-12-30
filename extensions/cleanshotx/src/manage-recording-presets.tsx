@@ -5,11 +5,13 @@ import {
   confirmAlert,
   Form,
   Icon,
+  Keyboard,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailure } from "./utils";
 import { useCachedPromise } from "@raycast/utils";
 import {
   createPreset,
@@ -51,6 +53,15 @@ export default function Command() {
     revalidate();
   }
 
+  const createPresetAction = (
+    <Action.Push
+      title="Create New Preset"
+      icon={Icon.Plus}
+      shortcut={Keyboard.Shortcut.Common.New}
+      target={<PresetForm onSave={revalidate} />}
+    />
+  );
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search presets...">
       <List.Section title="Custom Presets">
@@ -71,14 +82,14 @@ export default function Command() {
                   title="Delete Preset"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={() => deletePreset(preset)}
                 />
                 {idx > 0 && (
                   <Action
                     title="Move Up"
                     icon={Icon.ArrowUp}
-                    shortcut={{ modifiers: ["cmd", "opt"], key: "arrowUp" }}
+                    shortcut={Keyboard.Shortcut.Common.MoveUp}
                     onAction={() => movePreset(preset, "up")}
                   />
                 )}
@@ -86,16 +97,11 @@ export default function Command() {
                   <Action
                     title="Move Down"
                     icon={Icon.ArrowDown}
-                    shortcut={{ modifiers: ["cmd", "opt"], key: "arrowDown" }}
+                    shortcut={Keyboard.Shortcut.Common.MoveDown}
                     onAction={() => movePreset(preset, "down")}
                   />
                 )}
-                <Action.Push
-                  title="Create New Preset"
-                  icon={Icon.Plus}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
-                  target={<PresetForm onSave={revalidate} />}
-                />
+                {createPresetAction}
               </ActionPanel>
             }
           />
@@ -110,16 +116,7 @@ export default function Command() {
             subtitle={formatResolution(preset)}
             icon={Icon.Video}
             accessories={[{ tag: "Built-in" }]}
-            actions={
-              <ActionPanel>
-                <Action.Push
-                  title="Create New Preset"
-                  icon={Icon.Plus}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
-                  target={<PresetForm onSave={revalidate} />}
-                />
-              </ActionPanel>
-            }
+            actions={<ActionPanel>{createPresetAction}</ActionPanel>}
           />
         ))}
       </List.Section>
@@ -129,11 +126,7 @@ export default function Command() {
           <List.Item
             title="Create New Preset"
             icon={Icon.Plus}
-            actions={
-              <ActionPanel>
-                <Action.Push title="Create New Preset" icon={Icon.Plus} target={<PresetForm onSave={revalidate} />} />
-              </ActionPanel>
-            }
+            actions={<ActionPanel>{createPresetAction}</ActionPanel>}
           />
         </List.Section>
       )}
@@ -150,11 +143,11 @@ function PresetForm({ preset, onSave }: { preset?: Preset; onSave: () => void })
     const height = Number(values.height);
 
     if (!name) {
-      await showToast({ style: Toast.Style.Failure, title: "Name is required" });
+      await showFailure("Name is required");
       return;
     }
     if (isNaN(width) || width <= 0 || isNaN(height) || height <= 0) {
-      await showToast({ style: Toast.Style.Failure, title: "Width and height must be positive numbers" });
+      await showFailure("Width and height must be positive numbers");
       return;
     }
 

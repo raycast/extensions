@@ -1,5 +1,5 @@
 import type { Tool } from "@raycast/api"
-import { nohead, scheduleOf } from "../lib/nohead"
+import { nohead } from "../lib/nohead"
 import { scheduleSummary } from "../lib/schedule"
 import { projectAllowing, recordToConfirm } from "../lib/tools"
 import { explain, nextSchedule } from "../lib/tool-values"
@@ -27,7 +27,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     recordToConfirm(input.projectId, input.recordId, {
       allowing: ["records:publish"],
     }),
-    scheduleOf(input.projectId, input.recordId),
+    nohead(input.projectId).records.getSchedule(input.recordId),
   ])
   const next = scheduleSummary(nextSchedule(current, input, Boolean(record.published_at)))
   return {
@@ -48,10 +48,7 @@ export default async function tool(input: Input) {
   await projectAllowing(input.projectId, ["records:publish"])
   const records = nohead(input.projectId).records
   try {
-    const [record, current] = await Promise.all([
-      records.get(input.recordId),
-      scheduleOf(input.projectId, input.recordId),
-    ])
+    const [record, current] = await Promise.all([records.get(input.recordId), records.getSchedule(input.recordId)])
     const next = nextSchedule(current, input, Boolean(record.published_at))
     const schedule =
       next.publish_at || next.unpublish_at

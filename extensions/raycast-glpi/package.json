@@ -25,8 +25,15 @@
       "description": "View GLPI Ticket"
     }
   ],
+  "widgets": [
+    {
+      "name": "tickets",
+      "title": "Tickets",
+      "description": "Active GLPI tickets (New, Processing, Approval) from the selected server."
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.7"
   },
   "devDependencies": {

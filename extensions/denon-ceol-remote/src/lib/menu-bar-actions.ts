@@ -16,9 +16,17 @@ export interface MenuBarCommandAction {
 
 export const MENU_BAR_FAVORITE_INPUTS_SECTION_TITLE = "Favorite Inputs";
 
+export const CONTROL_TITLES = {
+  powerOn: "Power On",
+  volumeUp: "Volume Up",
+  volumeDown: "Volume Down",
+  muteOn: "Mute On",
+  muteOff: "Mute Off",
+} as const;
+
 export const MENU_BAR_CONTROL_ACTIONS: MenuBarCommandAction[] = [
   {
-    title: "Power on",
+    title: CONTROL_TITLES.powerOn,
     command: DENON_COMMANDS.powerOn,
     successTitle: "Power on sent",
   },
@@ -28,24 +36,24 @@ export const MENU_BAR_CONTROL_ACTIONS: MenuBarCommandAction[] = [
     successTitle: "Standby sent",
   },
   {
-    title: "Volume up",
+    title: CONTROL_TITLES.volumeUp,
     command: DENON_COMMANDS.volumeUp,
     successTitle: "Volume up sent",
   },
   {
-    title: "Volume down",
+    title: CONTROL_TITLES.volumeDown,
     command: DENON_COMMANDS.volumeDown,
     successTitle: "Volume down sent",
   },
   {
-    title: "Mute on",
+    title: CONTROL_TITLES.muteOn,
     command: DENON_COMMANDS.muteOn,
-    successTitle: "Mute on sent",
+    successTitle: "Mute request sent",
   },
   {
-    title: "Mute off",
+    title: CONTROL_TITLES.muteOff,
     command: DENON_COMMANDS.muteOff,
-    successTitle: "Mute off sent",
+    successTitle: "Unmute request sent",
   },
 ];
 

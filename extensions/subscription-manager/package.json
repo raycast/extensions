@@ -112,6 +112,26 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "upcoming-bills",
+      "title": "Upcoming Bills",
+      "description": "Your next subscription bills, soonest first",
+      "interval": "1h"
+    },
+    {
+      "name": "monthly-spend",
+      "title": "Monthly Spend",
+      "description": "This month's total, upcoming bills and yearly forecast",
+      "interval": "1h"
+    },
+    {
+      "name": "spending-by-category",
+      "title": "Spending by Category",
+      "description": "How your monthly subscription spend splits across categories",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "primaryCurrency",
@@ -313,13 +333,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.16",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

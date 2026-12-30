@@ -1,12 +1,12 @@
 # Worth Your Time
 
-Check whether a film or TV series fits your taste without leaving Raycast.
+Check whether a movie or TV show fits your taste without leaving Raycast.
 
 ## Commands
 
-- **Check Movie**: Search for a movie or TV series and get a Watch, Maybe, or Skip verdict with an estimated taste match score, explanation, trailer link, watchlist action, and 0.5-to-5 star rating.
-- **Mood Recommendations**: Pick a preset mood or enter your own to get personalized picks with match scores, reasons, and streaming availability.
-- **My Watchlist**: Browse and sort your saved titles, open trailers, mark titles as watched with a rating, or remove items from your list.
+- **Check Movie**: Search for a movie or TV show and get a Watch, Maybe, or Skip verdict with an estimated taste match score, explanation, trailer link, save to watchlist, and 0.5-to-5 star rating.
+- **Mood Recommendations**: Pick a preset mood or enter your own to get personalized picks with estimated taste match scores, reasons, and streaming availability.
+- **Watchlist**: Browse and sort your saved titles, open trailers, mark titles as watched with a rating, or remove items from your list.
 
 ## Setup
 
