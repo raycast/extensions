@@ -1,6 +1,6 @@
 # Crossly Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Search Listings: search-as-you-type across title, brand, SKU, barcode and marketplace URLs, status filter, detail pane with every marketplace the listing is live on, delist (everywhere or one marketplace) and crosspost to more marketplaces.
 - Search Inventory: quantity, cost, storage location and labels for every item.
