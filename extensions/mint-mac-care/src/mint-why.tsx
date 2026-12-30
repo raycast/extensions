@@ -7,7 +7,6 @@ import {
   Keyboard,
   LaunchType,
   List,
-  environment,
   launchCommand,
   useNavigation,
 } from "@raycast/api";
@@ -16,6 +15,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { useRef, useState } from "react";
+import { appearanceNow } from "./appearance";
 import { formatCompact, formatSignedCompact, openMint, runMintSurface, shortPath } from "./mint-cli";
 import {
   AtlasHistoryLine,
@@ -129,7 +129,7 @@ function DiskGrowth({ cli }: { cli: string }) {
   if (!model && growth.error) {
     return <ByApp notice={growthNotice({ status: "historyUnreadable", message: growth.error.message })} />;
   }
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const shown = (model?.buckets ?? []).filter((bucket) => filter === "all" || bucket.key === filter);
   return (
     <List
@@ -372,7 +372,7 @@ function AppParts({
   indexed: () => Promise<GrowthIndex | undefined>;
 }) {
   const found = usePromise(async () => (await indexed())?.ownerParts(app));
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const owned = found.data;
   const colorOf = (key: GrowthKey) =>
     model.buckets.find((bucket) => bucket.key === key) ?? { ...emptyBucket(key), key };
@@ -445,7 +445,7 @@ function ByApp({ notice }: { notice: { title: string; description: string } }) {
   const lines = growth.data?.lines ?? [];
   const rows = growers(lines, view, WINDOW_DAYS);
   const start = lines.length ? lines[windowStartIndex(lines, WINDOW_DAYS)] : undefined;
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const color = accent(appearance);
 
   const sections: Array<{ title: string; rows: Grower[] }> = [

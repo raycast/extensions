@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Widget, openExtensionPreferences } fr
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { getVideoExtras } from "../lib/config.js";
+import { settleOnStart } from "../lib/jobs/env.js";
 import { limitLines } from "../lib/limits.js";
 import { youTubeBudget } from "../lib/rate-limit.js";
 import { openCommand } from "../lib/command-actions.js";
@@ -20,8 +21,11 @@ export default function DownloadLimits() {
     error,
     revalidate,
   } = usePromise(
-    async () =>
-      limitStats(await youTubeBudget({ cookiesFromBrowser: getVideoExtras().cookiesFromBrowser }), limitLines()),
+    async () => {
+      // At every refresh: downloads that ended since the last one, with no command open, count from now on.
+      await settleOnStart();
+      return limitStats(await youTubeBudget({ cookiesFromBrowser: getVideoExtras().cookiesFromBrowser }), limitLines());
+    },
     [],
     { onError: console.error },
   );

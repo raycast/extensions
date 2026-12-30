@@ -81,7 +81,7 @@ export const voiceNameToEmojiFlag = (voices: Voice[], voiceName?: string) => {
 };
 
 export const getRates = () => {
-  const step = 25;
+  const step = 5;
   const rates = [];
   for (let i = minRate; i <= maxRate; i += step) {
     rates.push(i);

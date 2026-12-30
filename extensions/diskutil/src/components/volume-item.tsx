@@ -15,7 +15,7 @@ export const VolumeItem = ({
   deleted: string[];
   setDeleted: (deleted: string[]) => void;
 }) => {
-  const { volume: data } = useVolumeInfo(volume.VolumeName!);
+  const { volume: data } = useVolumeInfo(volume.MountPoint!);
   const sizeIcon = getSizeIcon(data?.CapacityInUse ?? 0, data?.TotalSize ?? 0);
 
   const deleteVolume = async () => {
@@ -97,7 +97,7 @@ export const VolumeItem = ({
       }
       actions={
         <ActionPanel>
-          <Action.Push title="Show Details" icon={Icon.Eye} target={<VolumeDetails name={volume.VolumeName!} />} />
+          <Action.Push title="Show Details" icon={Icon.Eye} target={<VolumeDetails name={volume.MountPoint!} />} />
           {data && <VolumeActions volume={data} />}
           <ActionPanel.Section>
             <Action
