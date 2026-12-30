@@ -10,7 +10,6 @@ import {
   buildSshUrl,
   buildVncUrl,
   formatHostForAuthority,
-  isValidHost,
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
   normalizeRustDeskTarget,
@@ -20,7 +19,7 @@ import {
 } from "./protocols";
 import { RdpProfile } from "./rdp-files";
 import { recordRecent, RecentConnection } from "./recents";
-import { findSshConfigHost, SshConfigHost } from "./ssh-config-logic";
+import { SshConfigHost } from "./ssh-config-logic";
 
 export type ConnectionTarget = {
   label: string;
@@ -120,21 +119,12 @@ export function resolveConnectionTarget(
   protocol: RemoteProtocol,
   sshHosts: SshConfigHost[],
 ): ConnectionTarget {
-  if (protocol === "ssh" || protocol === "anydesk" || protocol === "url") {
-    return target;
-  }
+  if (target.protocol !== "ssh" || !["rdp", "vnc", "rustdesk"].includes(protocol)) return target;
+  if (target.sshAlias) return { ...target, port: undefined };
 
-  const lookup = target.sshAlias ?? target.host;
-  if (!lookup) return target;
-
-  const match = findSshConfigHost(sshHosts, lookup);
+  const alias = target.host?.toLowerCase();
+  const match = sshHosts.find((entry) => entry.alias.toLowerCase() === alias);
   if (!match) return target;
-
-  const hostIsAlias =
-    Boolean(target.sshAlias) ||
-    (target.host !== undefined && target.host.toLowerCase() === match.alias.toLowerCase()) ||
-    (target.host !== undefined && !isValidHost(target.host));
-  if (!hostIsAlias) return target;
 
   return {
     ...target,

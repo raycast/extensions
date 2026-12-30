@@ -1,4 +1,4 @@
-import { normalizeHost, normalizePort, normalizeUsername } from "./protocols";
+import { normalizeHost, normalizePort, normalizeSshDestination, normalizeUsername } from "./protocols";
 
 export type SshConfigHost = {
   alias: string;
@@ -37,16 +37,6 @@ function splitDirective(line: string): { key: string; value: string } | undefine
   return value ? { key, value } : undefined;
 }
 
-function isLiteralAlias(pattern: string): boolean {
-  return (
-    pattern.length > 0 &&
-    !pattern.includes("*") &&
-    !pattern.includes("?") &&
-    !pattern.startsWith("!") &&
-    !pattern.startsWith("-")
-  );
-}
-
 export function parseSshConfig(content: string): SshConfigHost[] {
   const entries = new Map<string, MutableEntry>();
   let currentAliases: string[] = [];
@@ -61,7 +51,7 @@ export function parseSshConfig(content: string): SshConfigHost[] {
         .split(/\s+/)
         .map((item) => item.trim())
         .filter(Boolean);
-      currentAliases = patterns.filter(isLiteralAlias);
+      currentAliases = patterns.filter((alias) => normalizeSshDestination(alias) !== undefined);
       for (const alias of currentAliases) {
         if (!entries.has(alias)) {
           entries.set(alias, { alias });

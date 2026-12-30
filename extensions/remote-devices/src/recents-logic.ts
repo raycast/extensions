@@ -6,6 +6,7 @@ import {
   normalizePort,
   normalizeProtocol,
   normalizeRustDeskTarget,
+  normalizeSshDestination,
   normalizeUsername,
   RemoteProtocol,
 } from "./protocols";
@@ -49,7 +50,8 @@ export function parseRecentValue(key: string, value: unknown): RecentConnection 
       return undefined;
     }
 
-    const host = typeof parsed.host === "string" ? normalizeHost(parsed.host) : undefined;
+    const normalizeDestination = protocol === "ssh" ? normalizeSshDestination : normalizeHost;
+    const host = typeof parsed.host === "string" ? normalizeDestination(parsed.host) : undefined;
     const port =
       typeof parsed.port === "number" || typeof parsed.port === "string" ? normalizePort(parsed.port) : undefined;
     const username = typeof parsed.username === "string" ? normalizeUsername(parsed.username) : undefined;

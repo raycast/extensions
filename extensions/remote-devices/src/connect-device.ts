@@ -83,8 +83,8 @@ export default async function Command({
   }
 
   const launchProtocol = protocolOverride ?? target.protocol;
-  if (launchProtocol === "rdp" || launchProtocol === "vnc" || launchProtocol === "rustdesk") {
-    const sshHosts = await readSshConfigHosts(true);
+  if (target.protocol === "ssh" && ["rdp", "vnc", "rustdesk"].includes(launchProtocol)) {
+    const sshHosts = saved && prefs.includeSshConfig !== false ? await readSshConfigHosts(true) : [];
     target = resolveConnectionTarget(target, launchProtocol, sshHosts);
   }
 

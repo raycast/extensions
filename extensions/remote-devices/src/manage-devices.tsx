@@ -125,8 +125,7 @@ export default function Command() {
 
   async function launch(target: ConnectionTarget, protocolOverride?: RemoteProtocol) {
     const protocol = protocolOverride ?? target.protocol;
-    const hosts = sshHosts.length > 0 ? sshHosts : await readSshConfigHosts(true);
-    const resolved = resolveConnectionTarget(target, protocol, hosts);
+    const resolved = resolveConnectionTarget(target, protocol, sshEnabled ? sshHosts : []);
     if (await connectToTarget(resolved, protocolOverride)) {
       await revalidateStorage();
       await closeMainWindow();

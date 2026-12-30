@@ -164,7 +164,7 @@ export function normalizeHost(value: string | undefined): string | undefined {
   return isValidHost(raw) ? raw : undefined;
 }
 
-const sshAliasPattern = /^[a-z0-9](?:[a-z0-9._-]{0,251}[a-z0-9])?$/i;
+const sshAliasPattern = /^[a-z0-9_](?:[a-z0-9._-]{0,251}[a-z0-9_])?$/i;
 
 export function normalizeSshDestination(value: string | undefined): string | undefined {
   const raw = value?.trim();
