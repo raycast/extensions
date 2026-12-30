@@ -5,7 +5,7 @@ import { showFailureToast } from "@raycast/utils";
 
 const CACHE_KEY = "websites-data";
 const CACHE_TIMESTAMP_KEY = "websites-data-timestamp";
-const MAX_RETRY_DEPTH = 1; // Prevent infinite recursion
+let pendingDownload: Promise<WebsiteData> | undefined;
 export const DEFAULT_ACTION: ActionType = "view_llms";
 
 interface Preferences {
@@ -33,21 +33,33 @@ class ValidationError extends Error {
   }
 }
 
+function isWebUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function isValidWebsite(w: unknown): w is Website {
   if (!w || typeof w !== "object") return false;
   const website = w as Partial<Website>;
 
   return (
     typeof website.name === "string" &&
-    typeof website.domain === "string" &&
+    isWebUrl(website.domain) &&
     typeof website.description === "string" &&
-    typeof website.llmsTxtUrl === "string" &&
+    isWebUrl(website.llmsTxtUrl) &&
+    (!website.llmsFullTxtUrl || isWebUrl(website.llmsFullTxtUrl)) &&
+    (!website.favicon || isWebUrl(website.favicon)) &&
     typeof website.category === "string"
   );
 }
 
 function isValidWebsiteData(data: unknown): data is WebsiteData {
-  return Array.isArray(data) && data.every(isValidWebsite);
+  return Array.isArray(data) && data.length > 0 && data.every(isValidWebsite);
 }
 
 async function clearCache(): Promise<void> {
@@ -83,15 +95,11 @@ async function validateAndParseCache(cachedData: string, timestamp: number, ttl:
   }
 }
 
-export async function fetchWebsitesData(forceRefresh = false, retryDepth = 0): Promise<WebsiteData> {
+export async function fetchWebsitesData(forceRefresh = false): Promise<WebsiteData> {
   const preferences = getPreferenceValues<Preferences>();
   const parsedDuration = Number.parseInt(preferences.cacheDuration ?? "24", 10);
-  const CACHE_TTL = Math.max(1, parsedDuration) * 60 * 60 * 1000;
-
-  // Prevent infinite recursion
-  if (retryDepth > MAX_RETRY_DEPTH) {
-    throw new Error("Max retry depth exceeded while fetching website data");
-  }
+  const hours = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 24;
+  const CACHE_TTL = hours * 60 * 60 * 1000;
 
   // Check cache first unless force refresh
   if (!forceRefresh) {
@@ -124,7 +132,13 @@ export async function fetchWebsitesData(forceRefresh = false, retryDepth = 0): P
     }
   }
 
-  // Fetch fresh data
+  pendingDownload ??= downloadDirectory(preferences).finally(() => {
+    pendingDownload = undefined;
+  });
+  return pendingDownload;
+}
+
+async function downloadDirectory(preferences: Preferences): Promise<WebsiteData> {
   const { githubToken } = preferences;
   const headers: Record<string, string> = {
     Accept: "application/vnd.github.v3.raw",
@@ -135,7 +149,7 @@ export async function fetchWebsitesData(forceRefresh = false, retryDepth = 0): P
   }
 
   try {
-    const response = await fetch(websites, { headers });
+    const response = await fetch(websites, { headers, signal: AbortSignal.timeout(10000) });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch data: HTTP ${response.status} - ${response.statusText}`);
@@ -155,11 +169,12 @@ export async function fetchWebsitesData(forceRefresh = false, retryDepth = 0): P
       throw new ValidationError("Invalid data format received from the server");
     }
 
-    // Update cache
-    await Promise.all([
-      LocalStorage.setItem(CACHE_KEY, JSON.stringify(data)),
-      LocalStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString()),
-    ]);
+    try {
+      await LocalStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      await LocalStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString());
+    } catch {
+      console.debug("Directory downloaded but could not be cached");
+    }
 
     return data;
   } catch (error) {
@@ -170,7 +185,7 @@ export async function fetchWebsitesData(forceRefresh = false, retryDepth = 0): P
 
       if (cachedData && cachedTimestamp) {
         const timestamp = Number.parseInt(cachedTimestamp, 10);
-        if (!Number.isNaN(timestamp)) {
+        if (Number.isFinite(timestamp) && timestamp > 0 && timestamp <= Date.now()) {
           const parsed = JSON.parse(cachedData);
           if (isValidWebsiteData(parsed)) {
             console.debug("Falling back to cached data after fetch failure");
@@ -273,12 +288,7 @@ export async function handleWebsiteAction(website: Website, action: ActionType):
 
     // If we have a URL to open, try to open it
     if (url) {
-      try {
-        await open(url);
-      } catch {
-        // Fallback to system default browser
-        await open(url); // Let the system handle it
-      }
+      await open(url);
     }
 
     // Add to history

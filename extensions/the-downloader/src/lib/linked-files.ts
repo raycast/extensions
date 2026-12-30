@@ -2,12 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "./charset.js";
-import { safeDeviceName } from "./platform-paths.js";
+import { lastSegment, safeFileName } from "./download-name.js";
 import { markdownLinks, rewriteLinkTargets } from "./markdown-text.js";
 import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
-import { safeDownload, safeFetch } from "./safe-fetch.js";
+import { type AsVisitor, safeDownload, safeFetch } from "./safe-fetch.js";
 import { TEXT_TYPES, isMarkdownFile, slimHtml } from "./sources/page.js";
+import type { Visitor } from "./visitor.js";
 
 // The files a web page links to — a paper's PDF, its slides, a data archive —
 // saved beside the page. monolith and the Markdown mode keep what a page
@@ -47,13 +48,6 @@ const FILE_EXTENSIONS = new Set(
   ].flatMap((group) => group.split(" ")),
 );
 
-/** Characters no file name may hold on Windows (which covers macOS too), and control characters. */
-// eslint-disable-next-line no-control-regex
-const UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
-/** Names Windows reserves, with or without an extension. */
-/** Leaves room in a 255-byte file name for a ` (99)` copy number. */
-const MAX_NAME_BYTES = 200;
-
 /** Two host names of one site: the same name, with or without `www.`. */
 function sameSite(a: string, b: string): boolean {
   const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
@@ -62,24 +56,7 @@ function sameSite(a: string, b: string): boolean {
 
 /** A safe file name for `address`: its last path part, decoded, with its extension kept. */
 export function linkedFileName(address: URL): string {
-  let raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
-  try {
-    raw = decodeURIComponent(raw);
-  } catch {
-    /* a stray % — keep it as it is */
-  }
-  const ext = path.extname(raw);
-  let stem = raw
-    .slice(0, raw.length - ext.length)
-    .replace(UNSAFE, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^[. ]+|[. ]+$/g, "");
-  const safeExt = ext.replace(UNSAFE, "").toLowerCase();
-  // Cut on a code point, within the bytes a file name may have.
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
-  // Windows keeps these names for devices, whatever the extension.
-  return `${safeDeviceName(stem) || "file"}${safeExt}`;
+  return safeFileName(lastSegment(address));
 }
 
 /**
@@ -145,9 +122,13 @@ export function findLinkedFilesInMarkdown(markdown: string, fileUrl: string): Li
  * `findLinkedFiles`) or a Markdown file's. A plain text file has no links to
  * read. Rejects when the link is neither.
  */
-export async function loadLinkedFiles(url: string, options: { signal?: AbortSignal } = {}): Promise<LinkedFile[]> {
+export async function loadLinkedFiles(
+  url: string,
+  options: { signal?: AbortSignal; visitor?: AsVisitor } = {},
+): Promise<LinkedFile[]> {
   const response = await safeFetch(url, {
     signal: options.signal,
+    visitor: options.visitor,
     accept: ["text/html", "application/xhtml+xml"],
     acceptAlso: TEXT_TYPES,
   });
@@ -167,8 +148,14 @@ export type LinkedFilesProgress = { index: number; total: number; name: string }
 
 type SaveOptions = {
   signal?: AbortSignal;
+  visitor?: AsVisitor;
   /** Collects the files as they are saved, so a caller can take back exactly those. */
   written?: string[];
+  /**
+   * Called with each file's path before its download starts, once: the file is written under its final name as it
+   * arrives, so a worker that dies mid-download must already have listed it for the next command to remove.
+   */
+  onWritten?: (file: string) => void;
   onProgress?: (progress: LinkedFilesProgress) => void;
 };
 
@@ -209,9 +196,11 @@ export async function saveLinkedFiles(
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
+    options.onWritten?.(path.resolve(dir, name));
     try {
       const { bytes } = await safeDownload(file.url, path.join(dir, name), {
         signal: options.signal,
+        visitor: options.visitor,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"],
       });
@@ -244,6 +233,8 @@ export type LinkedFilesResult = {
   dir?: string;
   /** Why the page's files couldn't be listed, when they had to be looked for and that failed. */
   unlisted?: string;
+  /** Why the note's links still go to the web although the files are saved: the note could not be rewritten. */
+  unlinked?: string;
 };
 
 /** An address as a Markdown link carries it, to match a link in a note against a saved file. */
@@ -281,7 +272,11 @@ function removeIfEmpty(folder: string): void {
 export async function attachLinkedFiles(
   page: SavedPage,
   files: LinkedFile[] | undefined,
-  options: Pick<SaveOptions, "signal" | "onProgress"> & { pageUrl?: string } = {},
+  options: Pick<SaveOptions, "signal" | "onProgress" | "onWritten"> & {
+    pageUrl?: string;
+    /** The person to read the page as, and its files. */
+    visitor?: Visitor;
+  } = {},
 ): Promise<LinkedFilesResult> {
   const folder = path.dirname(page.filePath);
   const written: string[] = [];
@@ -294,7 +289,8 @@ export async function attachLinkedFiles(
   try {
     if (!files) {
       try {
-        files = options.pageUrl ? await loadLinkedFiles(options.pageUrl, { signal: options.signal }) : [];
+        const { pageUrl, signal, visitor } = options;
+        files = pageUrl ? await loadLinkedFiles(pageUrl, { signal, visitor }) : [];
       } catch (error) {
         if (options.signal?.aborted) throw new AbortError();
         return { saved: 0, total: 0, failed: [], unlisted: error instanceof Error ? error.message : String(error) };
@@ -306,44 +302,54 @@ export async function attachLinkedFiles(
       reserved = reserveAssetsDir(folder, path.basename(page.filePath, path.extname(page.filePath)));
     }
     const assets = page.assets ?? (reserved as { dir: string; name: string });
-    const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
+    const visitor = await options.visitor?.partsOf(options.pageUrl ?? files[0].url, options.signal);
+    const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, visitor, written });
     if (saved.size === 0) {
       // Nothing to keep: no empty folders left behind.
       dropOwnFolders();
       return { saved: 0, total: files.length, failed };
     }
     if (page.markdown) {
-      const local = new Map(
-        [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])]),
-      );
-      const note = fs.readFileSync(page.filePath, "utf8");
-      // By the address alone, whatever the link's text is (a picture that links to the paper has brackets
-      // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
-      // Not inside code: an example that shows such a link is part of the article and stays as it was written.
-      // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
-      const linked = new Set<string>();
-      let pointed = rewriteLinkTargets(note, ({ address, html }) => {
-        const copy = html ? undefined : local.get(linkKey(address));
-        if (!copy) return undefined;
-        linked.add(copy);
-        // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
-        const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
-        return `${copy}${place}`;
-      });
-      // A file the note has no link to: the page links it from outside the article (a sidebar,
-      // a list of downloads the reader view leaves out). Listed at the end, or nothing in the
-      // note would say that it was saved, or where.
-      const unlinked = files
-        .filter((file) => saved.has(file.url) && !linked.has(local.get(linkKey(file.url)) ?? ""))
-        .map((file) => {
-          const name = saved.get(file.url) as string;
-          const label = file.label && file.label.toLowerCase() !== file.name.toLowerCase() ? file.label : "";
-          return `- [${escapeLinkText(name)}](${local.get(linkKey(file.url))})${label ? ` — ${escapeLinkText(label)}` : ""}`;
+      try {
+        const local = new Map(
+          [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])]),
+        );
+        const note = fs.readFileSync(page.filePath, "utf8");
+        // By the address alone, whatever the link's text is (a picture that links to the paper has brackets
+        // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
+        // Not inside code: an example that shows such a link is part of the article and stays as it was written.
+        // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
+        const linked = new Set<string>();
+        let pointed = rewriteLinkTargets(note, ({ address, html }) => {
+          const copy = html ? undefined : local.get(linkKey(address));
+          if (!copy) return undefined;
+          linked.add(copy);
+          // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
+          const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
+          return `${copy}${place}`;
         });
-      if (unlinked.length > 0)
-        pointed = `${pointed.replace(/\s+$/, "")}\n\n## Linked Files\n\n${unlinked.join("\n")}\n`;
-      // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
-      if (pointed !== note) replaceFile(page.filePath, pointed);
+        // A file the note has no link to: the page links it from outside the article (a sidebar,
+        // a list of downloads the reader view leaves out). Listed at the end, or nothing in the
+        // note would say that it was saved, or where.
+        const unlinked = files
+          .filter((file) => saved.has(file.url) && !linked.has(local.get(linkKey(file.url)) ?? ""))
+          .map((file) => {
+            const name = saved.get(file.url) as string;
+            const label = file.label && file.label.toLowerCase() !== file.name.toLowerCase() ? file.label : "";
+            return `- [${escapeLinkText(name)}](${local.get(linkKey(file.url))})${label ? ` — ${escapeLinkText(label)}` : ""}`;
+          });
+        if (unlinked.length > 0)
+          pointed = `${pointed.replace(/\s+$/, "")}\n\n## Linked Files\n\n${unlinked.join("\n")}\n`;
+        // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
+        if (pointed !== note) replaceFile(page.filePath, pointed);
+      } catch (error) {
+        // A full disk gets its room back (below). A note held by another app (an editor, a sync) is no reason to throw
+        // away files that are whole: they stay beside it, and its links go to the web as before.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOSPC" || code === "EDQUOT") throw error;
+        const unlinked = error instanceof Error ? error.message : String(error);
+        return { saved: saved.size, total: files.length, failed, dir: assets.dir, unlinked };
+      }
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
@@ -363,22 +369,4 @@ export async function attachLinkedFiles(
   }
 }
 
-/**
- * What a toast adds about the linked files: `4 linked files saved`, or `3 of 4
- * linked files saved` followed by the first one that wasn't and why (it stays
- * a link to the web); empty when none were asked for.
- */
-export function linkedFilesNote(
-  result:
-    (Pick<LinkedFilesResult, "saved" | "total" | "unlisted"> & Partial<Pick<LinkedFilesResult, "failed">>) | undefined,
-): string {
-  if (result?.unlisted) return `linked files couldn't be listed (${result.unlisted})`;
-  if (!result || result.total === 0) return "";
-  const noun = `linked file${result.total === 1 ? "" : "s"}`;
-  if (result.saved === result.total) return `${result.total} ${noun} saved`;
-  const [first, ...others] = result.failed ?? [];
-  const why = first
-    ? ` · not saved: ${first.name} (${first.reason.replace(/\.$/, "")})${others.length ? ` and ${others.length} more` : ""}`
-    : "";
-  return `${result.saved} of ${result.total} ${noun} saved${why}`;
-}
+export { linkedFilesNote } from "./save-notes.js";

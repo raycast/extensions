@@ -1,0 +1,61 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "endurance-hunters",
+  "title": "Endurance Hunters",
+  "description": "Plan running pace and aid station stops for a target finish time and copy arrival and departure splits to a spreadsheet.",
+  "icon": "pace.png",
+  "author": "igor_dream",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "calculate-pace",
+      "title": "Plan Race Splits and Stops",
+      "description": "Budget regular or individual aid station stops and calculate running splits for a target finish time.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "distance",
+          "type": "text",
+          "placeholder": "Distance (km)",
+          "required": true
+        },
+        {
+          "name": "time",
+          "type": "text",
+          "placeholder": "MM:SS or H:MM:SS",
+          "required": true
+        },
+        {
+          "name": "stops",
+          "type": "text",
+          "placeholder": "Stops: km/sec (5/20)",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist --exit-on-error",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10",
+    "prettier": "^3",
+    "typescript": "^5.9"
+  },
+  "type": "module"
+}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "journal-metrics",
+  "title": "Journal Metrics",
+  "description": "Search OpenAlex journals by title or ISSN and view metrics, indexing, topics, and history with a free OpenAlex account and API key.",
+  "icon": "extension-icon.png",
+  "author": "carneiro",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "journal",
+    "journals",
+    "issn",
+    "openalex",
+    "metrics",
+    "periodical",
+    "periodicals",
+    "research",
+    "scientific",
+    "scholarly",
+    "h-index",
+    "citations"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "OpenAlex API Key",
+      "description": "Get a free key at openalex.org → Settings → API key.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste your OpenAlex API key"
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-journals",
+      "title": "Search Journals",
+      "subtitle": "Journal Metrics",
+      "description": "Search OpenAlex for journals by name or ISSN and view their metrics, indexing, topics, and history.",
+      "mode": "view",
+      "keywords": [
+        "journal",
+        "issn",
+        "openalex",
+        "metrics",
+        "periodical"
+      ]
+    },
+    {
+      "name": "look-up-selected-issn",
+      "title": "Look Up Selected ISSN",
+      "subtitle": "Journal Metrics",
+      "description": "Read the selected text in the frontmost app, extract an ISSN, and view its journal metrics.",
+      "mode": "view",
+      "keywords": [
+        "journal",
+        "issn",
+        "openalex",
+        "metrics",
+        "selected",
+        "text"
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier --write .",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish the Raycast Store instead, run \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.19.17",
+    "@types/react": "^19.0.10",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  }
+}
