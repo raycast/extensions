@@ -79,7 +79,12 @@ export const checkFile = (id: string, upload: string, facts: FileFacts) =>
 
 export async function listLimits(): Promise<PlatformLimit[]> {
   const { covered } = await ask<{ covered: string[] }>("get_platform_limit", { platform: EVERYTHING });
-  return Promise.all(covered.map((platform) => ask<PlatformLimit>("get_platform_limit", { platform })));
+  const settled = await Promise.allSettled(
+    covered.map((platform) => ask<PlatformLimit>("get_platform_limit", { platform })),
+  );
+  const limits = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (!limits.length && settled.length) throw (settled[0] as PromiseRejectedResult).reason;
+  return limits;
 }
 
 /** Free tools only: Raycast extensions may not advertise paid products. */

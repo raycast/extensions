@@ -1,15 +1,14 @@
-import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { open } from "node:fs/promises";
 import { Action, ActionPanel, Detail, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { type CheckResult, type Requirements, checkFile } from "./api";
-import { pixelSize } from "./image";
+import { HEADER_BYTES, detectFormat, pixelSize } from "./image";
 
 const HEADINGS = { fits: "It Fits", does_not_fit: "It Does Not Fit", check_source: "Check the Official Form" };
 const MARKS = { fits: "✅", does_not_fit: "❌", check_source: "⚠️" };
 
-/** Reads the file here and sends only its size, format, and pixel dimensions. */
+/** Reads only the start of the file here and sends just its size, format, and pixel dimensions. Never the name. */
 export function CheckFile({ form }: { form: Requirements }) {
   const { push } = useNavigation();
   const [isLoading, setIsLoading] = useState(false);
@@ -22,11 +21,21 @@ export function CheckFile({ form }: { form: Requirements }) {
     }
     setIsLoading(true);
     try {
-      const bytes = await readFile(files[0]);
+      const handle = await open(files[0], "r");
+      let size: number;
+      let header: Buffer;
+      try {
+        size = (await handle.stat()).size;
+        const buffer = Buffer.alloc(Math.min(size, HEADER_BYTES));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+        header = buffer.subarray(0, bytesRead);
+      } finally {
+        await handle.close();
+      }
       const result = await checkFile(form.id, upload, {
-        size_kb: Math.round(bytes.length / 10) / 100,
-        format: extname(files[0]).slice(1) || undefined,
-        ...pixelSize(bytes),
+        size_kb: size / 1000,
+        format: detectFormat(header),
+        ...pixelSize(header),
       });
       push(<Result result={result} />);
     } catch (error) {
