@@ -15,7 +15,7 @@ Displays public IPv4 and IPv6 and each usable local address in separate rows, gr
 
 ### IP in Menu Bar
 
-Displays the chosen IPv4 or IPv6 address in the menu bar. Click an address to copy it. The selected address family remains selected while refreshing or unavailable; a public address never temporarily changes to a LAN address. During a same-network refresh, the title retains the last valid selected public IP until the new result arrives; if unavailable, it shows a placeholder. Copy actions only use current results. Manual refresh uses the native loading indicator and shows a completion or failure HUD; background refreshes do not show notifications. The main menu displays usable addresses; the Advanced submenu includes provider status and all interfaces, including link-local and virtual adapters.
+Displays the chosen IPv4 or IPv6 address in the menu bar. Click an address to copy it. The selected address family remains selected while refreshing or unavailable; a public address never temporarily changes to a LAN address. During a same-network refresh, the title retains the last valid selected public IP until the new result arrives; if unavailable, it shows a placeholder. Copy actions only use current results. Manual refresh uses the native loading indicator and shows a completion or failure HUD; background refreshes do not show notifications. The main menu always displays the four public/local IPv4 and IPv6 categories, with a status for unavailable addresses. Link-local IPv6 is labeled as such; exact link-local and virtual interface addresses remain in Advanced.
 
 ## Preferences
 

@@ -1,12 +1,16 @@
 import { MenuBarExtra, Icon, Clipboard, showHUD, openExtensionPreferences } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { summarizeAdapters, selectMenuAdapter, chooseMenuDisplay, getInterfaceMenuItems } from "./ip";
+import {
+  summarizeAdapters,
+  selectMenuAdapter,
+  chooseMenuDisplay,
+  getInterfaceMenuItems,
+  menuAddressOptions,
+  type MenuAddressName,
+} from "./ip";
 import { usePublicIps } from "./use-public-ips";
 import { PUBLIC_IP_FAILURE_MESSAGE, publicRefreshFeedback } from "./public-ip";
-
-type OptionName = "Public IPv4" | "Public IPv6" | "Local IPv4" | "Local IPv6";
-type MenubarOption = { name: OptionName; ip?: string };
 
 async function copyIp(label: string, ip: string | undefined) {
   if (!ip) return showHUD("Not available");
@@ -19,7 +23,7 @@ function withAdapter(name: string, adapterName: string | undefined) {
 }
 
 export default function Command() {
-  const [selectedMenubarOption, setMenubarOption] = useCachedState<OptionName | null>("menubarOption", null);
+  const [selectedMenubarOption, setMenubarOption] = useCachedState<MenuAddressName | null>("menubarOption", null);
   const [selectedLocalAdapter, setLocalAdapter] = useCachedState<string | null>("localAdapter", null);
   const allAdapters = summarizeAdapters();
   const activeAdapter = selectMenuAdapter(allAdapters, selectedLocalAdapter);
@@ -29,13 +33,11 @@ export default function Command() {
   const pickerAdapters = activeAdapter?.virtual ? [...physicalAdapters, activeAdapter] : physicalAdapters;
   const publicIps = usePublicIps();
   const { isLoading, refresh } = publicIps;
-  const options: MenubarOption[] = [
-    { name: "Public IPv4", ip: publicIps.ipv4 },
-    { name: "Public IPv6", ip: publicIps.ipv6 },
-    { name: "Local IPv4", ip: activeAdapter?.ipv4 },
-    { name: "Local IPv6", ip: activeAdapter?.ipv6 },
-  ];
-  const available = options.filter((option) => option.ip);
+  const options = menuAddressOptions(
+    { address: publicIps.ipv4, status: publicIps.ipv4Status },
+    { address: publicIps.ipv6, status: publicIps.ipv6Status },
+    activeAdapter,
+  );
   // Keep potentially stale data confined to the title: copy actions always use current results.
   const displayOptions = options.map((option) => ({
     ...option,
@@ -71,37 +73,33 @@ export default function Command() {
       .finally(() => setReportedRefresh(manualRefreshId));
   }, [manualRefreshId, isLoading, feedbackPending, active.name, ipv4, ipv6, ipv4Status, ipv6Status]);
   const menuTitle = active.ip ?? (activeLoading ? "Loading…" : "—");
-  const menuTooltip = `${withAdapter(active.name, activeAdapter?.name)}${manualRefreshing ? " · Refreshing public IP…" : activeLoading ? " · Loading…" : active.ip ? "" : " · Unavailable"}`;
-  const pickerOptions = available.length
-    ? options.filter((option) => option.ip || option.name === active.name)
-    : options;
+  const menuTooltip = `${withAdapter(active.name, activeAdapter?.name)}${manualRefreshing ? " · Refreshing public IP…" : activeLoading ? " · Loading…" : active.ip ? "" : ` · ${active.status}`}`;
 
   return (
     <MenuBarExtra title={menuTitle} tooltip={menuTooltip} isLoading={isLoading || feedbackPending}>
       <MenuBarExtra.Section title="Addresses · click to copy">
-        {available.map((option) => {
+        {options.map((option) => {
           const label = withAdapter(option.name, activeAdapter?.name);
+          const publicFailure = option.name.startsWith("Public") && !option.ip && publicIps.lookupFailed;
           return (
             <MenuBarExtra.Item
               key={option.name}
               title={label}
-              subtitle={option.ip}
+              subtitle={option.ip ?? option.status}
               icon={option.name.startsWith("Local") ? Icon.Network : Icon.Globe}
-              onAction={() => copyIp(label, option.ip)}
+              tooltip={
+                publicFailure
+                  ? PUBLIC_IP_FAILURE_MESSAGE
+                  : option.status === "Link-local only"
+                    ? "Link-local addresses are listed in Advanced"
+                    : undefined
+              }
+              onAction={
+                option.ip ? () => copyIp(label, option.ip) : publicFailure ? openExtensionPreferences : undefined
+              }
             />
           );
         })}
-        {!publicIps.ipv4 && !publicIps.ipv6 ? (
-          <MenuBarExtra.Item
-            title="Public IP"
-            subtitle={
-              isLoading ? "Fetching…" : publicIps.lookupFailed ? "Try another IP service" : publicIps.ipv4Status
-            }
-            tooltip={publicIps.lookupFailed ? PUBLIC_IP_FAILURE_MESSAGE : undefined}
-            onAction={publicIps.lookupFailed ? openExtensionPreferences : undefined}
-            icon={Icon.Globe}
-          />
-        ) : null}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
@@ -110,10 +108,11 @@ export default function Command() {
           onAction={feedbackPending ? undefined : refresh}
         />
         <MenuBarExtra.Submenu title={`Show in Menu Bar · ${active.name}`} icon={Icon.Cog}>
-          {pickerOptions.map((option) => (
+          {options.map((option) => (
             <MenuBarExtra.Item
               key={option.name}
               title={option.name}
+              subtitle={!option.ip ? option.status : undefined}
               icon={option.name === (selectedMenubarOption ?? active.name) ? Icon.CheckCircle : Icon.Circle}
               onAction={() => setMenubarOption(option.name)}
             />
@@ -140,8 +139,6 @@ export default function Command() {
       <MenuBarExtra.Section>
         <MenuBarExtra.Submenu title="Advanced" icon={Icon.Gear}>
           <MenuBarExtra.Item title="Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          <MenuBarExtra.Item title="Public IPv4 status" subtitle={publicIps.ipv4Status} />
-          <MenuBarExtra.Item title="Public IPv6 status" subtitle={publicIps.ipv6Status} />
           <MenuBarExtra.Submenu title="All Network Interfaces" icon={Icon.Plug}>
             {getInterfaceMenuItems(allAdapters).map((item) => (
               <MenuBarExtra.Item

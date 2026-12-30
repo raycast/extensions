@@ -116,6 +116,33 @@ export function selectMenuAdapter(adapters: MenuAdapter[], preferred?: string | 
   );
 }
 
+export type MenuAddressName = "Public IPv4" | "Public IPv6" | "Local IPv4" | "Local IPv6";
+
+interface MenuAddressOption {
+  name: MenuAddressName;
+  ip?: string;
+  status: string;
+}
+
+/** Keep all address families visible even when a provider or adapter has no usable address. */
+export function menuAddressOptions(
+  ipv4: { address?: string; status: string },
+  ipv6: { address?: string; status: string },
+  adapter?: MenuAdapter,
+): MenuAddressOption[] {
+  const hasLinkLocalIPv6 = adapter?.addresses.some((entry) => entry.family === "IPv6" && /^fe80:/i.test(entry.address));
+  return [
+    { name: "Public IPv4", ip: ipv4.address, status: ipv4.status },
+    { name: "Public IPv6", ip: ipv6.address, status: ipv6.status },
+    { name: "Local IPv4", ip: adapter?.ipv4, status: adapter?.ipv4 ?? "Unavailable" },
+    {
+      name: "Local IPv6",
+      ip: adapter?.ipv6,
+      status: adapter?.ipv6 ?? (hasLinkLocalIPv6 ? "Link-local only" : "Unavailable"),
+    },
+  ];
+}
+
 export function chooseMenuDisplay<T extends { name: string; ip?: string }>(
   options: T[],
   preferred?: string | null,
