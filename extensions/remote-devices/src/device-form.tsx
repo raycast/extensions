@@ -1,22 +1,7 @@
 import { useState } from "react";
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  popToRoot,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
-import {
-  nicknameMaxLength,
-  normalizeNickname,
-  SavedDevice,
-  tagMaxLength,
-  upsertDevice,
-} from "./devices";
+import { nicknameMaxLength, normalizeNickname, SavedDevice, tagMaxLength, upsertDevice } from "./devices";
 import {
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
@@ -66,19 +51,13 @@ export function DeviceForm({
   onSave?: () => Promise<unknown>;
 }) {
   const { pop } = useNavigation();
-  const [protocol, setProtocol] = useState<RemoteProtocol>(
-    initial?.protocol ?? seed?.protocol ?? "rdp",
-  );
+  const [protocol, setProtocol] = useState<RemoteProtocol>(initial?.protocol ?? seed?.protocol ?? "rdp");
 
   const { handleSubmit, itemProps } = useForm<DeviceFormValues>({
     initialValues: {
       nickname: initial?.nickname ?? seed?.nickname ?? "",
       host: initial?.host ?? seed?.host ?? "",
-      port: initial?.port
-        ? String(initial.port)
-        : seed?.port
-          ? String(seed.port)
-          : "",
+      port: initial?.port ? String(initial.port) : seed?.port ? String(seed.port) : "",
       username: initial?.username ?? seed?.username ?? "",
       rdpFile: initial?.rdpFile ?? seed?.rdpFile ?? "",
       rustdeskId: initial?.rustdeskId ?? seed?.rustdeskId ?? "",
@@ -93,15 +72,11 @@ export function DeviceForm({
           : `Use 1–${nicknameMaxLength} characters: letters, numbers, spaces, . _ : -`,
       host: (value) => {
         if (!value?.trim()) return undefined;
-        return normalizeHost(value)
-          ? undefined
-          : "Enter a valid IPv4, IPv6, or hostname.";
+        return normalizeHost(value) ? undefined : "Enter a valid IPv4, IPv6, or hostname.";
       },
       port: (value) => {
         if (!value?.trim()) return undefined;
-        return normalizePort(value)
-          ? undefined
-          : "Enter a port between 1 and 65535.";
+        return normalizePort(value) ? undefined : "Enter a port between 1 and 65535.";
       },
       username: (value) => {
         if (!value?.trim()) return undefined;
@@ -109,21 +84,15 @@ export function DeviceForm({
       },
       rustdeskId: (value) => {
         if (!value?.trim()) return undefined;
-        return normalizeRustDeskTarget(value)
-          ? undefined
-          : "Enter a 6–12 digit RustDesk ID or host/IP.";
+        return normalizeRustDeskTarget(value) ? undefined : "Enter a 6–12 digit RustDesk ID or host/IP.";
       },
       anydeskId: (value) => {
         if (protocol !== "anydesk" && !value?.trim()) return undefined;
-        return normalizeAnyDeskTarget(value)
-          ? undefined
-          : "Enter a 6–12 digit AnyDesk ID or alias (e.g. office@ad).";
+        return normalizeAnyDeskTarget(value) ? undefined : "Enter a 6–12 digit AnyDesk ID or alias (e.g. office@ad).";
       },
       customUrl: (value) => {
         if (protocol !== "url" && !value?.trim()) return undefined;
-        return normalizeCustomUrl(value)
-          ? undefined
-          : "Enter a valid remote URL (e.g. parsec://… or anydesk:…).";
+        return normalizeCustomUrl(value) ? undefined : "Enter a valid remote URL (e.g. parsec://… or anydesk:…).";
       },
       tag: (value) =>
         !value?.trim() || value.trim().length <= tagMaxLength
@@ -149,20 +118,14 @@ export function DeviceForm({
         });
       } catch (caught) {
         await showFailureToast(caught, {
-          title:
-            mode === "add"
-              ? "Could Not Save Device"
-              : "Could Not Update Device",
+          title: mode === "add" ? "Could Not Save Device" : "Could Not Update Device",
         });
         return false;
       }
 
       await showToast({
         style: Toast.Style.Success,
-        title:
-          mode === "add"
-            ? `Saved ${saved.nickname}`
-            : `Updated ${saved.nickname}`,
+        title: mode === "add" ? `Saved ${saved.nickname}` : `Updated ${saved.nickname}`,
       });
 
       if (onSave) {
@@ -177,18 +140,10 @@ export function DeviceForm({
   });
 
   const hostField = (
-    <Form.TextField
-      title="Host / IP"
-      placeholder="192.168.1.50 or workstation.local"
-      {...itemProps.host}
-    />
+    <Form.TextField title="Host / IP" placeholder="192.168.1.50 or workstation.local" {...itemProps.host} />
   );
   const rdpField = (
-    <Form.TextField
-      title=".rdp File Path"
-      placeholder="/path/to/profile.rdp (optional)"
-      {...itemProps.rdpFile}
-    />
+    <Form.TextField title=".rdp File Path" placeholder="/path/to/profile.rdp (optional)" {...itemProps.rdpFile} />
   );
   const rustdeskField = (
     <Form.TextField
@@ -198,43 +153,17 @@ export function DeviceForm({
     />
   );
   const anydeskField = (
-    <Form.TextField
-      title="AnyDesk ID / Alias"
-      placeholder="123 456 789 or office@ad"
-      {...itemProps.anydeskId}
-    />
+    <Form.TextField title="AnyDesk ID / Alias" placeholder="123 456 789 or office@ad" {...itemProps.anydeskId} />
   );
   const customUrlField = (
-    <Form.TextField
-      title="Remote URL"
-      placeholder="parsec://peer/… or https://…"
-      {...itemProps.customUrl}
-    />
+    <Form.TextField title="Remote URL" placeholder="parsec://peer/… or https://…" {...itemProps.customUrl} />
   );
-  const usernameField = (
-    <Form.TextField
-      title="Username"
-      placeholder="Optional (e.g. alex)"
-      {...itemProps.username}
-    />
-  );
-  const portField = (
-    <Form.TextField
-      title="Port"
-      placeholder="Optional override"
-      {...itemProps.port}
-    />
-  );
+  const usernameField = <Form.TextField title="Username" placeholder="Optional (e.g. alex)" {...itemProps.username} />;
+  const portField = <Form.TextField title="Port" placeholder="Optional override" {...itemProps.port} />;
 
   return (
     <Form
-      navigationTitle={
-        isRootCommand
-          ? undefined
-          : mode === "add"
-            ? "Add Device"
-            : "Edit Device"
-      }
+      navigationTitle={isRootCommand ? undefined : mode === "add" ? "Add Device" : "Edit Device"}
       actions={
         <ActionPanel>
           <Action.SubmitForm

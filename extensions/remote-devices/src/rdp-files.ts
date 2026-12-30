@@ -19,9 +19,7 @@ function expandHome(input: string): string {
   return input;
 }
 
-export async function readRdpProfiles(
-  folderPreference?: string,
-): Promise<RdpProfile[]> {
+export async function readRdpProfiles(folderPreference?: string): Promise<RdpProfile[]> {
   const raw = folderPreference?.trim();
   if (!raw) return [];
 
@@ -29,8 +27,9 @@ export async function readRdpProfiles(
   let entries;
   try {
     entries = await readdir(folderPath, { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not read .rdp folder: ${message}`);
   }
 
   const profiles: RdpProfile[] = [];
@@ -60,10 +59,7 @@ export async function readRdpProfiles(
   return profiles.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function findRdpProfileByName(
-  profiles: RdpProfile[],
-  query: string | undefined,
-): RdpProfile | undefined {
+export function findRdpProfileByName(profiles: RdpProfile[], query: string | undefined): RdpProfile | undefined {
   const needle = query?.trim().toLowerCase();
   if (!needle) return undefined;
   return profiles.find((profile) => profile.name.toLowerCase() === needle);

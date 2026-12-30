@@ -31,9 +31,7 @@ export type SavedDevice = {
 
 export type SavedDeviceRecord = Omit<SavedDevice, "nickname">;
 
-export function normalizeNickname(
-  value: string | undefined,
-): string | undefined {
+export function normalizeNickname(value: string | undefined): string | undefined {
   const nickname = value?.trim().replace(/\s+/g, " ").toLowerCase();
   if (!nickname || nickname.length > nicknameMaxLength) return undefined;
   if (!/^[a-z0-9][a-z0-9 ._:-]{0,39}$/i.test(nickname)) return undefined;
@@ -46,9 +44,7 @@ export function normalizeTag(value: string | undefined): string | undefined {
   return tag;
 }
 
-export function normalizeRdpFilePath(
-  value: string | undefined,
-): string | undefined {
+export function normalizeRdpFilePath(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
   return raw;
@@ -77,47 +73,23 @@ export function hasValidPrimaryTarget(record: {
   }
 }
 
-export function parseDeviceValue(
-  value: unknown,
-): SavedDeviceRecord | undefined {
+export function parseDeviceValue(value: unknown): SavedDeviceRecord | undefined {
   if (typeof value !== "string") return undefined;
 
   try {
     const parsed = JSON.parse(value) as Record<string, unknown>;
-    const protocol =
-      typeof parsed.protocol === "string"
-        ? normalizeProtocol(parsed.protocol)
-        : undefined;
+    const protocol = typeof parsed.protocol === "string" ? normalizeProtocol(parsed.protocol) : undefined;
     if (!protocol || typeof parsed.pinned !== "boolean") return undefined;
 
-    const host =
-      typeof parsed.host === "string" ? normalizeHost(parsed.host) : undefined;
+    const host = typeof parsed.host === "string" ? normalizeHost(parsed.host) : undefined;
     const port =
-      typeof parsed.port === "number" || typeof parsed.port === "string"
-        ? normalizePort(parsed.port)
-        : undefined;
-    const username =
-      typeof parsed.username === "string"
-        ? normalizeUsername(parsed.username)
-        : undefined;
-    const rdpFile =
-      typeof parsed.rdpFile === "string"
-        ? normalizeRdpFilePath(parsed.rdpFile)
-        : undefined;
-    const rustdeskId =
-      typeof parsed.rustdeskId === "string"
-        ? normalizeRustDeskTarget(parsed.rustdeskId)
-        : undefined;
-    const anydeskId =
-      typeof parsed.anydeskId === "string"
-        ? normalizeAnyDeskTarget(parsed.anydeskId)
-        : undefined;
-    const customUrl =
-      typeof parsed.customUrl === "string"
-        ? normalizeCustomUrl(parsed.customUrl)
-        : undefined;
-    const tag =
-      typeof parsed.tag === "string" ? normalizeTag(parsed.tag) : undefined;
+      typeof parsed.port === "number" || typeof parsed.port === "string" ? normalizePort(parsed.port) : undefined;
+    const username = typeof parsed.username === "string" ? normalizeUsername(parsed.username) : undefined;
+    const rdpFile = typeof parsed.rdpFile === "string" ? normalizeRdpFilePath(parsed.rdpFile) : undefined;
+    const rustdeskId = typeof parsed.rustdeskId === "string" ? normalizeRustDeskTarget(parsed.rustdeskId) : undefined;
+    const anydeskId = typeof parsed.anydeskId === "string" ? normalizeAnyDeskTarget(parsed.anydeskId) : undefined;
+    const customUrl = typeof parsed.customUrl === "string" ? normalizeCustomUrl(parsed.customUrl) : undefined;
+    const tag = typeof parsed.tag === "string" ? normalizeTag(parsed.tag) : undefined;
 
     const record: SavedDeviceRecord = {
       protocol,
@@ -162,11 +134,7 @@ export function nicknameFromStorageKey(key: string): string | undefined {
 }
 
 export function sortDevices(devices: SavedDevice[]): SavedDevice[] {
-  return [...devices].sort(
-    (a, b) =>
-      Number(b.pinned) - Number(a.pinned) ||
-      a.nickname.localeCompare(b.nickname),
-  );
+  return [...devices].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.nickname.localeCompare(b.nickname));
 }
 
 export function collectDevices(items: Record<string, unknown>): SavedDevice[] {
@@ -181,10 +149,7 @@ export function collectDevices(items: Record<string, unknown>): SavedDevice[] {
   return sortDevices(devices);
 }
 
-export function findDeviceByNickname(
-  devices: SavedDevice[],
-  query: string | undefined,
-): SavedDevice | undefined {
+export function findDeviceByNickname(devices: SavedDevice[], query: string | undefined): SavedDevice | undefined {
   const nickname = normalizeNickname(query);
   if (!nickname) return undefined;
   return devices.find((device) => device.nickname === nickname);
@@ -193,39 +158,21 @@ export function findDeviceByNickname(
 export function deviceSummary(device: SavedDeviceRecord): string {
   if (device.protocol === "url" && device.customUrl) return device.customUrl;
   if (device.protocol === "anydesk" && device.anydeskId) {
-    return device.host
-      ? `${device.anydeskId} · ${device.host}`
-      : device.anydeskId;
+    return device.host ? `${device.anydeskId} · ${device.host}` : device.anydeskId;
   }
   if (device.protocol === "rustdesk" && device.rustdeskId) {
-    return device.host
-      ? `${device.rustdeskId} · ${device.host}`
-      : device.rustdeskId;
+    return device.host ? `${device.rustdeskId} · ${device.host}` : device.rustdeskId;
   }
   if (device.protocol === "rdp" && device.rdpFile && !device.host) {
     return device.rdpFile;
   }
-  const base =
-    device.host ??
-    device.rdpFile ??
-    device.rustdeskId ??
-    device.anydeskId ??
-    "";
-  const withPort =
-    device.port && base && !base.includes(":")
-      ? `${base}:${device.port}`
-      : base;
-  return device.username && withPort
-    ? `${device.username}@${withPort}`
-    : withPort;
+  const base = device.host ?? device.rdpFile ?? device.rustdeskId ?? device.anydeskId ?? "";
+  const withPort = device.port && base && !base.includes(":") ? `${base}:${device.port}` : base;
+  return device.username && withPort ? `${device.username}@${withPort}` : withPort;
 }
 
 export function deviceSearchHaystack(device: SavedDevice): string[] {
-  const terms = [
-    device.nickname,
-    device.protocol,
-    protocolLabel(device.protocol),
-  ];
+  const terms = [device.nickname, device.protocol, protocolLabel(device.protocol)];
   if (device.host) terms.push(device.host);
   if (device.username) terms.push(device.username);
   if (device.rustdeskId) terms.push(device.rustdeskId);

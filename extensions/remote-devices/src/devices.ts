@@ -32,21 +32,13 @@ export {
   tagMaxLength,
 } from "./devices-logic";
 
-async function readDeviceRecord(
-  nickname: string,
-): Promise<SavedDeviceRecord | undefined> {
+async function readDeviceRecord(nickname: string): Promise<SavedDeviceRecord | undefined> {
   const value = await LocalStorage.getItem(devicePrefix + nickname);
   return parseDeviceValue(value);
 }
 
-async function writeDeviceRecord(
-  nickname: string,
-  record: SavedDeviceRecord,
-): Promise<void> {
-  await LocalStorage.setItem(
-    devicePrefix + nickname,
-    serializeDeviceValue(record),
-  );
+async function writeDeviceRecord(nickname: string, record: SavedDeviceRecord): Promise<void> {
+  await LocalStorage.setItem(devicePrefix + nickname, serializeDeviceValue(record));
 }
 
 export async function readDevices(): Promise<SavedDevice[]> {
@@ -76,17 +68,10 @@ export async function upsertDevice(input: {
   const previous = normalizeNickname(input.previousNickname);
   const existing = previous ? await readDeviceRecord(previous) : undefined;
   if (input.previousNickname !== undefined && !existing) {
-    throw new Error(
-      "The original nickname no longer exists. Refresh and try again.",
-    );
+    throw new Error("The original nickname no longer exists. Refresh and try again.");
   }
-  if (
-    previous !== nickname &&
-    (await LocalStorage.getItem(devicePrefix + nickname)) !== undefined
-  ) {
-    throw new Error(
-      "That nickname is already in use. Choose another nickname.",
-    );
+  if (previous !== nickname && (await LocalStorage.getItem(devicePrefix + nickname)) !== undefined) {
+    throw new Error("That nickname is already in use. Choose another nickname.");
   }
 
   const host = normalizeHost(input.host);
@@ -112,9 +97,7 @@ export async function upsertDevice(input: {
   };
 
   if (!hasValidPrimaryTarget(record)) {
-    throw new Error(
-      "Provide a valid host, .rdp file path, RustDesk ID, AnyDesk ID, or URL.",
-    );
+    throw new Error("Provide a valid host, .rdp file path, RustDesk ID, AnyDesk ID, or URL.");
   }
 
   await writeDeviceRecord(nickname, record);
@@ -125,10 +108,7 @@ export async function upsertDevice(input: {
   return { nickname, ...record };
 }
 
-export async function setDevicePinned(
-  nickname: string,
-  pinned: boolean,
-): Promise<void> {
+export async function setDevicePinned(nickname: string, pinned: boolean): Promise<void> {
   const key = normalizeNickname(nickname);
   if (!key) return;
   const existing = await readDeviceRecord(key);

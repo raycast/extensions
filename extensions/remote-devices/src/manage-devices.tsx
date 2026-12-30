@@ -31,12 +31,7 @@ import {
 } from "./launcher";
 import { buildSshCommand, protocolLabel, RemoteProtocol } from "./protocols";
 import { RdpProfile, readRdpProfiles } from "./rdp-files";
-import {
-  clearRecents,
-  readRecents,
-  RecentConnection,
-  removeRecent,
-} from "./recents";
+import { clearRecents, readRecents, RecentConnection, removeRecent } from "./recents";
 import { readSshConfigHosts, SshConfigHost } from "./ssh-config";
 
 type FilterValue = "all" | "saved" | "rdp" | "ssh" | "recents";
@@ -82,14 +77,8 @@ export default function Command() {
 
   const devicesState = usePromise(readDevices);
   const recentsState = usePromise(readRecents);
-  const rdpProfilesState = usePromise(
-    (folder?: string) => readRdpProfiles(folder),
-    [rdpFolder],
-  );
-  const sshHostsState = usePromise(
-    (enabled: boolean) => readSshConfigHosts(enabled),
-    [sshEnabled],
-  );
+  const rdpProfilesState = usePromise((folder?: string) => readRdpProfiles(folder), [rdpFolder]);
+  const sshHostsState = usePromise((enabled: boolean) => readSshConfigHosts(enabled), [sshEnabled]);
 
   const devices = devicesState.data ?? [];
   const recents = recentsState.data ?? [];
@@ -97,10 +86,7 @@ export default function Command() {
   const sshHosts = sshHostsState.data ?? [];
 
   const isLoading =
-    devicesState.isLoading ||
-    recentsState.isLoading ||
-    rdpProfilesState.isLoading ||
-    sshHostsState.isLoading;
+    devicesState.isLoading || recentsState.isLoading || rdpProfilesState.isLoading || sshHostsState.isLoading;
 
   const showSaved = filter === "all" || filter === "saved";
   const showRdp = filter === "all" || filter === "rdp";
@@ -136,10 +122,7 @@ export default function Command() {
     await revalidateStorage();
   }
 
-  async function launch(
-    target: ConnectionTarget,
-    protocolOverride?: RemoteProtocol,
-  ) {
+  async function launch(target: ConnectionTarget, protocolOverride?: RemoteProtocol) {
     if (await connectToTarget(target, protocolOverride)) {
       await revalidateStorage();
       await closeMainWindow();
@@ -169,10 +152,7 @@ export default function Command() {
       },
     });
     if (!confirmed) return;
-    await runUpdate(
-      () => removeDevice(device.nickname),
-      "Could Not Remove Device",
-    );
+    await runUpdate(() => removeDevice(device.nickname), "Could Not Remove Device");
   }
 
   async function confirmRemoveRecent(recent: RecentConnection) {
@@ -223,18 +203,10 @@ export default function Command() {
           onAction={() => launch(target, primary)}
         />
         {primary !== "rdp" && (host || target.rdpFile) && (
-          <Action
-            title="Connect Using RDP"
-            icon={Icon.Monitor}
-            onAction={() => launch(target, "rdp")}
-          />
+          <Action title="Connect Using RDP" icon={Icon.Monitor} onAction={() => launch(target, "rdp")} />
         )}
         {primary !== "rustdesk" && (target.rustdeskId || host) && (
-          <Action
-            title="Connect Using RustDesk"
-            icon={Icon.AppWindow}
-            onAction={() => launch(target, "rustdesk")}
-          />
+          <Action title="Connect Using RustDesk" icon={Icon.AppWindow} onAction={() => launch(target, "rustdesk")} />
         )}
         {primary !== "anydesk" && target.anydeskId && (
           <Action
@@ -244,25 +216,13 @@ export default function Command() {
           />
         )}
         {primary !== "ssh" && host && (
-          <Action
-            title="Connect Using SSH"
-            icon={Icon.Terminal}
-            onAction={() => launch(target, "ssh")}
-          />
+          <Action title="Connect Using SSH" icon={Icon.Terminal} onAction={() => launch(target, "ssh")} />
         )}
         {primary !== "vnc" && host && (
-          <Action
-            title="Connect Using VNC"
-            icon={Icon.Desktop}
-            onAction={() => launch(target, "vnc")}
-          />
+          <Action title="Connect Using VNC" icon={Icon.Desktop} onAction={() => launch(target, "vnc")} />
         )}
         {primary !== "url" && target.customUrl && (
-          <Action
-            title="Open Custom URL"
-            icon={Icon.Link}
-            onAction={() => launch(target, "url")}
-          />
+          <Action title="Open Custom URL" icon={Icon.Link} onAction={() => launch(target, "url")} />
         )}
         {sshCmd && (
           <Action.CopyToClipboard
@@ -280,22 +240,13 @@ export default function Command() {
 
   function savedDeviceActions(device: SavedDevice) {
     const target = savedDeviceToTarget(device);
-    const copyValue =
-      device.customUrl ??
-      device.host ??
-      device.rustdeskId ??
-      device.anydeskId ??
-      device.rdpFile;
+    const copyValue = device.customUrl ?? device.host ?? device.rustdeskId ?? device.anydeskId ?? device.rdpFile;
     return (
       <ActionPanel>
         <ActionPanel.Section>
           {protocolActions(target, device.protocol)}
           {copyValue && (
-            <Action.CopyToClipboard
-              title="Copy Address"
-              content={copyValue}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
+            <Action.CopyToClipboard title="Copy Address" content={copyValue} shortcut={Keyboard.Shortcut.Common.Copy} />
           )}
           <Action.CopyToClipboard
             title="Copy Nickname"
@@ -308,23 +259,14 @@ export default function Command() {
             title="Edit Device"
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
-            target={
-              <DeviceForm
-                mode="edit"
-                initial={device}
-                onSave={revalidateStorage}
-              />
-            }
+            target={<DeviceForm mode="edit" initial={device} onSave={revalidateStorage} />}
           />
           <Action
             title={device.pinned ? "Unpin Device" : "Pin Device"}
             icon={device.pinned ? Icon.PinDisabled : Icon.Pin}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() =>
-              runUpdate(
-                () => setDevicePinned(device.nickname, !device.pinned),
-                "Could Not Update Device",
-              )
+              runUpdate(() => setDevicePinned(device.nickname, !device.pinned), "Could Not Update Device")
             }
           />
           <Action
@@ -387,11 +329,7 @@ export default function Command() {
       <ActionPanel>
         <ActionPanel.Section>
           {protocolActions(target, "ssh")}
-          <Action.CopyToClipboard
-            title="Copy Host"
-            content={entry.host}
-            shortcut={Keyboard.Shortcut.Common.Copy}
-          />
+          <Action.CopyToClipboard title="Copy Host" content={entry.host} shortcut={Keyboard.Shortcut.Common.Copy} />
           <Action.CopyToClipboard
             title="Copy Alias"
             content={entry.alias}
@@ -409,7 +347,7 @@ export default function Command() {
                 seed={{
                   nickname: entry.alias,
                   protocol: "ssh",
-                  host: entry.host,
+                  host: entry.alias,
                   port: entry.port,
                   username: entry.username,
                 }}
@@ -488,11 +426,28 @@ export default function Command() {
           description="Try loading your saved remote devices again."
           actions={
             <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={revalidateAll}
-              />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateAll} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
+  if (rdpProfilesState.error && (filter === "all" || filter === "rdp")) {
+    return (
+      <List isLoading={isLoading}>
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Read .rdp Folder"
+          description={
+            rdpProfilesState.error instanceof Error
+              ? rdpProfilesState.error.message
+              : "Check the .rdp Files Folder preference and try again."
+          }
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateAll} />
             </ActionPanel>
           }
         />
@@ -595,13 +550,9 @@ export default function Command() {
               title={profile.name}
               subtitle={profile.host ?? profile.filePath}
               icon={{ source: Icon.Monitor, tintColor: Color.Blue }}
-              keywords={[
-                profile.name,
-                profile.host ?? "",
-                profile.username ?? "",
-                "rdp",
-                "windows app",
-              ].filter(Boolean)}
+              keywords={[profile.name, profile.host ?? "", profile.username ?? "", "rdp", "windows app"].filter(
+                Boolean,
+              )}
               accessories={[{ tag: { value: "RDP", color: Color.Blue } }]}
               actions={rdpProfileActions(profile)}
             />
@@ -622,12 +573,7 @@ export default function Command() {
                 title={entry.alias}
                 subtitle={subtitle}
                 icon={{ source: Icon.Terminal, tintColor: Color.Green }}
-                keywords={[
-                  entry.alias,
-                  entry.host,
-                  entry.username ?? "",
-                  "ssh",
-                ].filter(Boolean)}
+                keywords={[entry.alias, entry.host, entry.username ?? "", "ssh"].filter(Boolean)}
                 accessories={[{ tag: { value: "SSH", color: Color.Green } }]}
                 actions={sshHostActions(entry)}
               />
@@ -645,12 +591,7 @@ export default function Command() {
               title={recent.label}
               subtitle={recent.target}
               icon={Icon.Clock}
-              keywords={[
-                recent.label,
-                recent.target,
-                recent.protocol,
-                protocolLabel(recent.protocol),
-              ]}
+              keywords={[recent.label, recent.target, recent.protocol, protocolLabel(recent.protocol)]}
               accessories={[
                 {
                   tag: {

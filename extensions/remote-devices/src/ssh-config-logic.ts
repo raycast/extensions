@@ -19,9 +19,7 @@ function stripComment(line: string): string {
   return hashIndex === -1 ? line : line.slice(0, hashIndex);
 }
 
-function splitDirective(
-  line: string,
-): { key: string; value: string } | undefined {
+function splitDirective(line: string): { key: string; value: string } | undefined {
   const trimmed = line.trim();
   if (!trimmed) return undefined;
 
@@ -32,8 +30,7 @@ function splitDirective(
   let value = match[2].trim();
   if (
     value.length >= 2 &&
-    ((value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'")))
+    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
   ) {
     value = value.slice(1, -1).trim();
   }
@@ -125,15 +122,8 @@ export function parseSshConfig(content: string): SshConfigHost[] {
   return hosts.sort((a, b) => a.alias.localeCompare(b.alias));
 }
 
-export function findSshConfigHost(
-  hosts: SshConfigHost[],
-  query: string | undefined,
-): SshConfigHost | undefined {
+export function findSshConfigHost(hosts: SshConfigHost[], query: string | undefined): SshConfigHost | undefined {
   const needle = query?.trim().toLowerCase();
   if (!needle) return undefined;
-  return hosts.find(
-    (entry) =>
-      entry.alias.toLowerCase() === needle ||
-      entry.host.toLowerCase() === needle,
-  );
+  return hosts.find((entry) => entry.alias.toLowerCase() === needle || entry.host.toLowerCase() === needle);
 }

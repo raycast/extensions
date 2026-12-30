@@ -89,6 +89,7 @@
     {
       "name": "manage-devices",
       "title": "Remote Devices",
+      "subtitle": "Remote Devices",
       "description": "Search saved devices, .rdp profiles, SSH config hosts, and recent connections.",
       "mode": "view",
       "keywords": [
@@ -105,6 +106,7 @@
     {
       "name": "connect-device",
       "title": "Connect to Device",
+      "subtitle": "Remote Devices",
       "description": "Connect to a saved device, .rdp profile, SSH config host, or direct address.",
       "mode": "no-view",
       "keywords": [
@@ -159,6 +161,7 @@
     {
       "name": "add-device",
       "title": "Add Remote Device",
+      "subtitle": "Remote Devices",
       "description": "Save a new remote computer with one or more connection protocols.",
       "mode": "view",
       "keywords": [

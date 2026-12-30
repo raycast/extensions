@@ -1,5 +1,4 @@
-export type RemoteProtocol =
-  "rdp" | "rustdesk" | "anydesk" | "ssh" | "vnc" | "url";
+export type RemoteProtocol = "rdp" | "rustdesk" | "anydesk" | "ssh" | "vnc" | "url";
 export type RustDeskUriStyle = "connection-new" | "direct";
 
 export type DirectConnection = {
@@ -24,9 +23,7 @@ export function hasControlChar(value: string): boolean {
 
 const hostnameLabelPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
-export function normalizeProtocol(
-  value: string | undefined,
-): RemoteProtocol | undefined {
+export function normalizeProtocol(value: string | undefined): RemoteProtocol | undefined {
   const raw = value?.trim().toLowerCase();
   if (!raw) return undefined;
   switch (raw) {
@@ -71,9 +68,7 @@ export function protocolLabel(protocol: RemoteProtocol): string {
   }
 }
 
-export function normalizePort(
-  value: string | number | undefined,
-): number | undefined {
+export function normalizePort(value: string | number | undefined): number | undefined {
   if (value === undefined) return undefined;
   const raw = typeof value === "number" ? String(value) : value.trim();
   if (!raw || !/^\d{1,5}$/.test(raw)) return undefined;
@@ -82,9 +77,7 @@ export function normalizePort(
   return port;
 }
 
-export function normalizeUsername(
-  value: string | undefined,
-): string | undefined {
+export function normalizeUsername(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || raw.length > 64) return undefined;
   if (hasControlChar(raw)) return undefined;
@@ -122,9 +115,7 @@ function isValidHostname(value: string): boolean {
   return labels.every((label) => hostnameLabelPattern.test(label));
 }
 
-export function splitHostAndPort(
-  value: string,
-): { host: string; port?: number } | undefined {
+export function splitHostAndPort(value: string): { host: string; port?: number } | undefined {
   const raw = value.trim();
   if (!raw || /\s/.test(raw) || hasControlChar(raw)) return undefined;
   if (raw.startsWith("-")) return undefined;
@@ -173,9 +164,7 @@ export function normalizeHost(value: string | undefined): string | undefined {
   return isValidHost(raw) ? raw : undefined;
 }
 
-export function normalizeRustDeskTarget(
-  value: string | undefined,
-): string | undefined {
+export function normalizeRustDeskTarget(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
 
@@ -185,12 +174,9 @@ export function normalizeRustDeskTarget(
   return normalizeHost(raw);
 }
 
-const anydeskAliasPattern =
-  /^[a-z0-9][a-z0-9._-]{0,63}@[a-z0-9][a-z0-9._-]{0,63}$/i;
+const anydeskAliasPattern = /^[a-z0-9][a-z0-9._-]{0,63}@[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-export function normalizeAnyDeskTarget(
-  value: string | undefined,
-): string | undefined {
+export function normalizeAnyDeskTarget(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
 
@@ -201,9 +187,7 @@ export function normalizeAnyDeskTarget(
   return undefined;
 }
 
-export function normalizeCustomUrl(
-  value: string | undefined,
-): string | undefined {
+export function normalizeCustomUrl(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw || /\s/.test(raw) || hasControlChar(raw)) return undefined;
   const schemeMatch = raw.match(/^([a-z][a-z0-9+.-]*:)/i);
@@ -220,10 +204,7 @@ export function formatHostForAuthority(host: string, port?: number): string {
   return effectivePort ? `${bracketed}:${effectivePort}` : bracketed;
 }
 
-export function buildRustDeskUrl(
-  target: string,
-  style: RustDeskUriStyle = "connection-new",
-): string {
+export function buildRustDeskUrl(target: string, style: RustDeskUriStyle = "connection-new"): string {
   const normalized = normalizeRustDeskTarget(target);
   if (!normalized) {
     throw new Error("Invalid RustDesk target");
@@ -240,33 +221,20 @@ export function buildAnyDeskUrl(target: string): string {
   return `anydesk:${normalized}`;
 }
 
-export function buildSshUrl(
-  host: string,
-  options: { username?: string; port?: number } = {},
-): string {
+export function buildSshUrl(host: string, options: { username?: string; port?: number } = {}): string {
   const parsed = splitHostAndPort(host);
   if (!parsed) throw new Error("Invalid SSH host");
-  const username = options.username
-    ? normalizeUsername(options.username)
-    : undefined;
+  const username = options.username ? normalizeUsername(options.username) : undefined;
   if (options.username && !username) throw new Error("Invalid SSH username");
   const auth = username ? `${encodeURIComponent(username)}@` : "";
   return `ssh://${auth}${formatHostForAuthority(parsed.host, options.port ?? parsed.port)}`;
 }
 
-export function buildSshCommand(
-  host: string,
-  options: { username?: string; port?: number } = {},
-): string | undefined {
+export function buildSshCommand(host: string, options: { username?: string; port?: number } = {}): string | undefined {
   const parsed = splitHostAndPort(host);
   if (!parsed) throw new Error("Invalid SSH host");
-  const username = options.username
-    ? normalizeUsername(options.username)
-    : undefined;
-  if (
-    options.username &&
-    (!username || !/^[a-z0-9_][a-z0-9_.-]*$/i.test(username))
-  ) {
+  const username = options.username ? normalizeUsername(options.username) : undefined;
+  if (options.username && (!username || !/^[a-z0-9_][a-z0-9_.-]*$/i.test(username))) {
     return undefined;
   }
   const effectivePort = options.port ?? parsed.port;
@@ -274,30 +242,20 @@ export function buildSshCommand(
   return effectivePort ? `ssh -p ${effectivePort} ${target}` : `ssh ${target}`;
 }
 
-export function buildVncUrl(
-  host: string,
-  options: { username?: string; port?: number } = {},
-): string {
+export function buildVncUrl(host: string, options: { username?: string; port?: number } = {}): string {
   const parsed = splitHostAndPort(host);
   if (!parsed) throw new Error("Invalid VNC host");
-  const username = options.username
-    ? normalizeUsername(options.username)
-    : undefined;
+  const username = options.username ? normalizeUsername(options.username) : undefined;
   if (options.username && !username) throw new Error("Invalid VNC username");
   const auth = username ? `${encodeURIComponent(username)}@` : "";
   return `vnc://${auth}${formatHostForAuthority(parsed.host, options.port ?? parsed.port)}`;
 }
 
-export function buildRdpFileContent(options: {
-  host: string;
-  port?: number;
-  username?: string;
-}): string {
+export function buildRdpFileContent(options: { host: string; port?: number; username?: string }): string {
   const parsed = splitHostAndPort(options.host);
   if (!parsed) throw new Error("Invalid RDP host");
 
-  const effectivePort =
-    options.port !== undefined ? normalizePort(options.port) : parsed.port;
+  const effectivePort = options.port !== undefined ? normalizePort(options.port) : parsed.port;
   if (options.port !== undefined && !effectivePort) {
     throw new Error("Invalid RDP port");
   }
@@ -362,14 +320,10 @@ function parseAuthorityUrl(raw: string):
     const url = new URL(raw);
     if (!url.hostname) return undefined;
     const hostname =
-      url.hostname.startsWith("[") && url.hostname.endsWith("]")
-        ? url.hostname.slice(1, -1)
-        : url.hostname;
+      url.hostname.startsWith("[") && url.hostname.endsWith("]") ? url.hostname.slice(1, -1) : url.hostname;
     if (!isValidHost(hostname)) return undefined;
     const port = url.port ? normalizePort(url.port) : undefined;
-    const username = url.username
-      ? normalizeUsername(decodeURIComponent(url.username))
-      : undefined;
+    const username = url.username ? normalizeUsername(decodeURIComponent(url.username)) : undefined;
     return {
       host: hostname,
       ...(port ? { port } : {}),
@@ -387,9 +341,17 @@ export function detectDirectQuery(
   const raw = query?.trim();
   if (!raw || hasControlChar(raw)) return undefined;
 
-  const rustdeskMatch = raw.match(
-    /^rustdesk:\/\/(?:connection\/new\/)?([^/?#]+)/i,
-  );
+  if (protocolOverride === "url") {
+    const customUrl = normalizeCustomUrl(raw);
+    if (!customUrl) return undefined;
+    return {
+      label: customUrl,
+      protocol: "url",
+      customUrl,
+    };
+  }
+
+  const rustdeskMatch = raw.match(/^rustdesk:\/\/(?:connection\/new\/)?([^/?#]+)/i);
   if (rustdeskMatch) {
     const target = normalizeRustDeskTarget(rustdeskMatch[1]);
     if (!target) return undefined;
@@ -416,9 +378,7 @@ export function detectDirectQuery(
     const parsed = parseAuthorityUrl(raw);
     if (!parsed) return undefined;
     return {
-      label: parsed.username
-        ? `${parsed.username}@${parsed.host}`
-        : parsed.host,
+      label: parsed.username ? `${parsed.username}@${parsed.host}` : parsed.host,
       protocol: protocolOverride ?? "ssh",
       ...parsed,
     };
@@ -431,16 +391,6 @@ export function detectDirectQuery(
       label: parsed.host,
       protocol: protocolOverride ?? "vnc",
       ...parsed,
-    };
-  }
-
-  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
-    const customUrl = normalizeCustomUrl(raw);
-    if (!customUrl) return undefined;
-    return {
-      label: customUrl,
-      protocol: "url",
-      customUrl,
     };
   }
 
@@ -480,23 +430,25 @@ export function detectDirectQuery(
     };
   }
 
-  if (protocolOverride === "url") {
+  // Host:port must be parsed before generic URI schemes. Otherwise
+  // workstation.local:3390 is treated as a custom URL and loses its host.
+  const parsedHost = splitHostAndPort(raw);
+  if (parsedHost) {
+    if (!protocolOverride) return undefined;
+    return {
+      label: parsedHost.host,
+      protocol: protocolOverride,
+      ...parsedHost,
+    };
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
     const customUrl = normalizeCustomUrl(raw);
     if (!customUrl) return undefined;
     return {
       label: customUrl,
       protocol: "url",
       customUrl,
-    };
-  }
-
-  if (protocolOverride) {
-    const parsed = splitHostAndPort(raw);
-    if (!parsed) return undefined;
-    return {
-      label: parsed.host,
-      protocol: protocolOverride,
-      ...parsed,
     };
   }
 

@@ -1,11 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import { RemoteProtocol } from "./protocols";
-import {
-  collectRecents,
-  RecentConnection,
-  recentPrefix,
-  recentStorageKey,
-} from "./recents-logic";
+import { collectRecents, RecentConnection, recentPrefix, recentStorageKey } from "./recents-logic";
 
 export type { RecentConnection };
 
@@ -43,9 +38,7 @@ export async function recordRecent(entry: {
 
   await LocalStorage.setItem(key, JSON.stringify(payload));
   const { staleKeys } = collectRecents(await LocalStorage.allItems());
-  await Promise.all(
-    staleKeys.map((staleKey) => LocalStorage.removeItem(staleKey)),
-  );
+  await Promise.all(staleKeys.map((staleKey) => LocalStorage.removeItem(staleKey)));
 }
 
 export async function removeRecent(key: string): Promise<void> {

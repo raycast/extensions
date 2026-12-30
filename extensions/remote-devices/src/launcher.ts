@@ -15,6 +15,7 @@ import {
   normalizeRustDeskTarget,
   RemoteProtocol,
   RustDeskUriStyle,
+  splitHostAndPort,
 } from "./protocols";
 import { RdpProfile } from "./rdp-files";
 import { recordRecent, RecentConnection } from "./recents";
@@ -66,6 +67,16 @@ function getRustDeskStyle(prefs: Preferences): RustDeskUriStyle {
   return prefs.rustdeskUriStyle === "direct" ? "direct" : "connection-new";
 }
 
+function rustdeskLaunchTarget(target: ConnectionTarget): string | undefined {
+  const base = normalizeRustDeskTarget(target.rustdeskId ?? target.host);
+  if (!base) return undefined;
+  if (/^\d{6,12}$/.test(base) || !target.port) return base;
+
+  const parsed = splitHostAndPort(base);
+  if (!parsed || parsed.port) return base;
+  return formatHostForAuthority(parsed.host, target.port);
+}
+
 export function savedDeviceToTarget(device: SavedDevice): ConnectionTarget {
   return {
     label: device.nickname,
@@ -95,7 +106,7 @@ export function sshConfigHostToTarget(entry: SshConfigHost): ConnectionTarget {
   return {
     label: entry.alias,
     protocol: "ssh",
-    host: entry.host,
+    host: entry.alias,
     port: entry.port,
     username: entry.username,
   };
@@ -115,14 +126,8 @@ export function recentToTarget(recent: RecentConnection): ConnectionTarget {
   };
 }
 
-function computeRecentKeyTarget(
-  protocol: RemoteProtocol,
-  target: ConnectionTarget,
-): string {
-  const host =
-    target.host && target.port
-      ? formatHostForAuthority(target.host, target.port)
-      : target.host;
+function computeRecentKeyTarget(protocol: RemoteProtocol, target: ConnectionTarget): string {
+  const host = target.host && target.port ? formatHostForAuthority(target.host, target.port) : target.host;
   switch (protocol) {
     case "rdp":
       return target.rdpFile ?? host ?? target.label;
@@ -132,25 +137,26 @@ function computeRecentKeyTarget(
       return target.anydeskId ?? target.label;
     case "ssh":
     case "vnc":
-      return target.username && host
-        ? `${target.username}@${host}`
-        : (host ?? target.label);
+      return target.username && host ? `${target.username}@${host}` : (host ?? target.label);
     case "url":
       return target.customUrl ?? target.label;
   }
 }
 
-export async function connectToTarget(
-  target: ConnectionTarget,
-  protocolOverride?: RemoteProtocol,
-): Promise<boolean> {
+export async function connectToTarget(target: ConnectionTarget, protocolOverride?: RemoteProtocol): Promise<boolean> {
   const protocol = protocolOverride ?? target.protocol;
   const prefs = getPreferenceValues<Preferences>();
 
   try {
     switch (protocol) {
       case "rdp": {
-        if (target.rdpFile && (await fileExists(target.rdpFile))) {
+        if (target.rdpFile) {
+          if (!(await fileExists(target.rdpFile))) {
+            await showFailureToast(new Error(`Profile not found: ${target.rdpFile}`), {
+              title: "Could Not Find .rdp File",
+            });
+            return false;
+          }
           await open(target.rdpFile, prefs.rdpApp);
           break;
         }
@@ -163,29 +169,16 @@ export async function connectToTarget(
           await open(cachedPath, prefs.rdpApp);
           break;
         }
-        if (target.rdpFile) {
-          await showFailureToast(
-            new Error(`Profile not found: ${target.rdpFile}`),
-            { title: "Could Not Find .rdp File" },
-          );
-          return false;
-        }
-        await showFailureToast(
-          new Error("Provide a host or .rdp file path for RDP."),
-          { title: "Missing RDP Target" },
-        );
+        await showFailureToast(new Error("Provide a host or .rdp file path for RDP."), { title: "Missing RDP Target" });
         return false;
       }
 
       case "rustdesk": {
-        const rustdeskTarget = normalizeRustDeskTarget(
-          target.rustdeskId ?? target.host,
-        );
+        const rustdeskTarget = rustdeskLaunchTarget(target);
         if (!rustdeskTarget) {
-          await showFailureToast(
-            new Error("Provide a RustDesk ID or host address."),
-            { title: "Missing RustDesk Target" },
-          );
+          await showFailureToast(new Error("Provide a RustDesk ID or host address."), {
+            title: "Missing RustDesk Target",
+          });
           return false;
         }
         await open(buildRustDeskUrl(rustdeskTarget, getRustDeskStyle(prefs)));
@@ -195,10 +188,9 @@ export async function connectToTarget(
       case "anydesk": {
         const anydeskTarget = normalizeAnyDeskTarget(target.anydeskId);
         if (!anydeskTarget) {
-          await showFailureToast(
-            new Error("Provide a valid AnyDesk ID or alias."),
-            { title: "Missing AnyDesk Target" },
-          );
+          await showFailureToast(new Error("Provide a valid AnyDesk ID or alias."), {
+            title: "Missing AnyDesk Target",
+          });
           return false;
         }
         await open(buildAnyDeskUrl(anydeskTarget));

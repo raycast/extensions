@@ -1,7 +1,5 @@
 # Remote Devices
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
 Connect to computers over **Windows App / RDP**, **RustDesk**, **AnyDesk**, **SSH**, **VNC / Screen Sharing**, and **custom remote URLs** from one Raycast launcher on macOS and Windows.
 
 Use your existing remote desktop clients over your local network or VPN. Each client handles its own connection and sign-in.
@@ -119,11 +117,4 @@ All standard actions use Raycast's built-in cross-platform `Common` shortcuts so
 - **RustDesk direct IP connection fails:** Make sure **Settings > Security > Enable direct IP access** is turned on inside RustDesk on the remote machine, and that both computers can reach each other over LAN or VPN.
 - **An SSH host does not show up:** Wildcard entries (`Host *`, `Host dev-*`) and entries with invalid hostnames are intentionally skipped. Save them directly with **Add Remote Device** if needed.
 - **On Windows with a custom `.rdp` folder:** Make sure the directory contains `.rdp` or `.rdpw` files directly (subfolders are not scanned).
-
-## Development
-
-Use Node.js 22.22.2 or later and npm. Clone this repository, run `npm ci`, then run `npm run dev` to load the extension in Raycast.
-
-Run `npm run build -- --output ./dist`, `npm run typecheck`, and `npm run lint` to check your changes. Run `npm test` on the [`dev` branch](https://github.com/krxshp/raycast-remote-devices/tree/dev).
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests. Released under the [MIT License](LICENSE).
+- **The `.rdp` folder cannot be read:** Confirm the folder still exists and that Raycast can access it, then refresh the list.

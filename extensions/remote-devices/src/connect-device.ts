@@ -1,10 +1,4 @@
-import {
-  closeMainWindow,
-  getPreferenceValues,
-  LaunchProps,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { closeMainWindow, getPreferenceValues, LaunchProps, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { findDeviceByNickname, readDevices } from "./devices";
 import {
@@ -47,11 +41,16 @@ export default async function Command({
     target = savedDeviceToTarget(saved);
   }
 
+  let rdpFolderError: unknown;
   if (!target) {
-    const profiles = await readRdpProfiles(prefs.rdpFolder);
-    const profile = findRdpProfileByName(profiles, query);
-    if (profile) {
-      target = rdpProfileToTarget(profile);
+    try {
+      const profiles = await readRdpProfiles(prefs.rdpFolder);
+      const profile = findRdpProfileByName(profiles, query);
+      if (profile) {
+        target = rdpProfileToTarget(profile);
+      }
+    } catch (error) {
+      rdpFolderError = error;
     }
   }
 
@@ -68,11 +67,16 @@ export default async function Command({
   }
 
   if (!target) {
+    if (rdpFolderError) {
+      await showFailureToast(rdpFolderError, {
+        title: "Could Not Read .rdp Folder",
+      });
+      return;
+    }
     await showToast({
       style: Toast.Style.Failure,
       title: "Device Not Found",
-      message:
-        "Enter a saved nickname, .rdp profile name, SSH config host, remote URL, or host with a protocol.",
+      message: "Enter a saved nickname, .rdp profile name, SSH config host, remote URL, or host with a protocol.",
     });
     return;
   }
