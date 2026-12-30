@@ -1,6 +1,6 @@
 # CLIProxyAPI Changelog
 
-## [Show Cached Quotas During Refresh] - {PR_MERGE_DATE}
+## [Show Cached Quotas During Refresh] - 2026-12-30
 
 - Show cached accounts and quotas while the loading bar tracks the refresh.
 - Keep the last available readings visible and label timeouts in the Provider Quota widget.
