@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Vedika MCP Server] - {PR_MERGE_DATE}
+## [Add Vedika MCP Server] - 2026-12-30
 
 - Add Vedika to the official registry: astrology calculations, panchang, matching and Vastu checks through its hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth sign-in.
 
