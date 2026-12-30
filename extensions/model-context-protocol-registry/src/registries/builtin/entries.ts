@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "kokonutui",
+    title: "Kokonut UI",
+    description:
+      "Find and install Kokonut UI's open-source React components from your AI assistant: AI chat inputs, model pickers, tool call rows, cards, buttons, inputs, text effects and backgrounds. Describe what you need, and it returns matching components with their props, dependencies and the shadcn CLI command that adds the source to your project. 2 read-only tools, free, no account or API key; components are MIT. Projects need React 19 and Tailwind CSS v4. Official server run by Kokonut UI. Hosted Streamable HTTP server at https://kokonutui.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://kokonutui.com/mcp/icon.png",
+    homepage: "https://kokonutui.com/docs/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://kokonutui.com/mcp"],
+    },
+    remoteUrl: "https://kokonutui.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:

@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Kokonut UI MCP Server] - {PR_MERGE_DATE}
+
+- Add Kokonut UI to the official registry: search open-source React components and get their props and shadcn CLI install command. Hosted Streamable HTTP server at https://kokonutui.com/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Re:bots MCP Server] - 2026-12-30
 
 - Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
