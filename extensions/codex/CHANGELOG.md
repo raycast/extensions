@@ -1,5 +1,12 @@
 # Codex Changelog
 
+## [Custom Usage Metrics and Activity Chart] - 2026-12-30
+
+- Choose four widget readings, change their order, and set what opens on Enter.
+- Track daily token usage with the 14-day Activity Chart widget.
+- See a weekly usage forecast in Usage Stats. The widget refreshes after a plan reset and marks outdated readings when a refresh fails.
+- Dials no longer request recent threads. Session tokens fit on the default full-width card alongside credits and plan readings.
+
 ## [Root Search Usage Widget] - 2026-12-11
 
 - Added the Codex Usage widget with Nested Rings, Dials, and Numbers Only styles.

@@ -1,0 +1,234 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "clipmark",
+  "title": "Clipmark - Copy Links, Markdown & Files",
+  "description": "Copy links and Markdown or save copies of webpages, Mail messages, Calendar events and local Codex chats.",
+  "icon": "icon.png",
+  "author": "ViGeng",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "finder",
+    "preview",
+    "pdf",
+    "mail",
+    "photos",
+    "quicktime",
+    "markdown",
+    "obsidian",
+    "safari",
+    "highlight"
+  ],
+  "commands": [
+    {
+      "name": "copy-link",
+      "title": "Copy Link",
+      "subtitle": "Clipmark",
+      "description": "Copy a link to the current item. When launched from a Clipmark URL, this command opens the linked item.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-markdown-link",
+      "title": "Copy Markdown Link",
+      "subtitle": "Clipmark",
+      "description": "Copy Markdown using the template for the current item.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-link-as",
+      "title": "Copy Link as…",
+      "subtitle": "Clipmark",
+      "description": "Preview links and choose a format to copy. You can also choose a local Codex chat by title.",
+      "mode": "view"
+    },
+    {
+      "name": "save-a-copy",
+      "title": "Save Copy…",
+      "subtitle": "Clipmark",
+      "description": "Save a webpage, email, calendar event or local Codex chat to a folder or copy the file to the clipboard.",
+      "mode": "view",
+      "keywords": [
+        "archive",
+        "singlefile",
+        "webloc",
+        "eml",
+        "ics",
+        "codex",
+        "file"
+      ],
+      "preferences": [
+        {
+          "name": "copySavedMarkdown",
+          "title": "After Saving",
+          "type": "checkbox",
+          "label": "Copy a Markdown link to the saved file",
+          "description": "Use the File Template and Base for Relative Paths from Clipmark preferences.",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "singleFileFolder",
+          "title": "SingleFile Download Folder",
+          "type": "directory",
+          "description": "Choose the folder where the SingleFile browser extension saves HTML files. Clipmark checks Downloads by default.",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "itemTemplate",
+      "type": "textfield",
+      "title": "App Item Template",
+      "description": "Use {title}, {url}, or {app} for music, apps, notes, events, tasks, projects, and chats.",
+      "required": false,
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
+    },
+    {
+      "name": "appleMusicCatalog",
+      "type": "checkbox",
+      "title": "Apple Music Catalog",
+      "label": "Look up songs without a direct link",
+      "description": "When enabled, Clipmark sends the song title and artist to Apple’s iTunes Search API. It checks the album and duration locally and copies only a unique match.",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "tickTickLinkFormat",
+      "type": "dropdown",
+      "title": "TickTick Links",
+      "description": "Automatic keeps links supplied by the app and prefers an app link for local matches. Choose your account's service to always copy HTTPS links.",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Automatic",
+          "value": "auto"
+        },
+        {
+          "title": "Dida365 (HTTPS)",
+          "value": "dida365.com"
+        },
+        {
+          "title": "TickTick (HTTPS)",
+          "value": "ticktick.com"
+        }
+      ]
+    },
+    {
+      "name": "fileTemplate",
+      "type": "textfield",
+      "title": "File Template",
+      "description": "Use {filename}, {absolutePath}, {relativePath}, {relativeUrl}, {url}, {title}, or {app}.",
+      "required": false,
+      "default": "[{filename}]({url})",
+      "placeholder": "[{filename}]({url})"
+    },
+    {
+      "name": "folderTemplate",
+      "type": "textfield",
+      "title": "Folder Template",
+      "description": "Use {filename}, {absolutePath}, {relativePath}, {relativeUrl}, {url}, {title}, or {app}.",
+      "required": false,
+      "default": "[{filename}]({url})",
+      "placeholder": "[{filename}]({url})"
+    },
+    {
+      "name": "relativeBase",
+      "type": "directory",
+      "title": "Base for Relative Paths",
+      "description": "Choose a vault or project folder. Clipmark uses your home folder by default.",
+      "required": false
+    },
+    {
+      "name": "officeWebFolder",
+      "type": "textfield",
+      "title": "Office Web Folder",
+      "description": "Optional. Enter the direct HTTPS folder URL that corresponds to Office Local Folder. Leave out sharing links and query parameters.",
+      "required": false,
+      "placeholder": "https://example.sharepoint.com/sites/Research/Shared%20Documents"
+    },
+    {
+      "name": "officeLocalFolder",
+      "type": "directory",
+      "title": "Office Local Folder",
+      "description": "Optional. Choose the synced folder in Finder if automatic detection misses your SharePoint library.",
+      "required": false
+    },
+    {
+      "name": "mailTemplate",
+      "type": "textfield",
+      "title": "Apple Mail Template",
+      "description": "Format whole messages using {title}, {subject}, {sender}, {date}, {url}, or {app}.",
+      "required": false,
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
+    },
+    {
+      "name": "mailSelectionTemplate",
+      "type": "textfield",
+      "title": "Apple Mail Selection Template",
+      "description": "Use {selection} for the quote and {subject} and {url} for its source. You can also use {sender}, {date}, {title}, and {app}. Type \\n for a line break.",
+      "required": false,
+      "default": "> {selection}\\n>\\n> **Email:** [{subject}]({url})",
+      "placeholder": "> {selection}\\n>\\n> **Email:** [{subject}]({url})"
+    },
+    {
+      "name": "photoTemplate",
+      "type": "textfield",
+      "title": "Apple Photos Template",
+      "description": "Use {title}, {filename}, {url} (Mac), {searchUrl} (Photos search), or {app}.",
+      "required": false,
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
+    },
+    {
+      "name": "pageTemplate",
+      "type": "textfield",
+      "title": "Webpage Template",
+      "description": "Use {title}, {source}, {url}, {domain}, or {app}.",
+      "required": false,
+      "default": "[{title}]({url})",
+      "placeholder": "[{title}]({url})"
+    },
+    {
+      "name": "selectionTemplate",
+      "type": "textfield",
+      "title": "Web Selection Template",
+      "description": "Use {selection}, {source}, {highlightUrl}, {url} (page), {title}, {domain}, or {app}. Type \\n for a line break.",
+      "required": false,
+      "default": "> {selection} -- [Quoted from {source}]({highlightUrl})",
+      "placeholder": "> {selection} -- [Quoted from {source}]({highlightUrl})"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.0.3",
+    "mdast-util-from-markdown": "^2.1.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.3"
+  }
+}

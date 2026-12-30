@@ -12,9 +12,9 @@ import * as fs from "fs";
 import path from "path";
 
 import { environment, getPreferenceValues } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
 import { optimize as svgoOptimize } from "svgo";
 
+import { batchQualities } from "../utilities/optimizationQuality";
 import { getAVIFEncPaths, losslessAvifEncArgs } from "../utilities/avif";
 import {
   expandTilde,
@@ -24,48 +24,13 @@ import {
   moveImageResultsToFinalDestination,
 } from "../utilities/utils";
 
-/**
- * Optimizes a JPEG image by applying lossy compression.
- *
- * @param jpegPath The path of the JPEG image to optimize.
- * @param newPath The path to save the optimized JPEG image to.
- * @param amount The amount of compression to apply to the JPEG image.
- */
-const optimizeJPEG = async (jpegPath: string, newPath: string, amount: number) => {
-  return runAppleScript(`use framework "Foundation"
-  
-    -- Load JPEG image from file
-    set jpegData to current application's NSData's alloc()'s initWithContentsOfFile:"${jpegPath}"
-    
-    -- Create bitmap image representation from image
-    set bitmapRep to current application's NSBitmapImageRep's imageRepWithData:jpegData
-    
-    -- Compress bitmap representation
-    set compressionFactor to ${1.0 - amount / 100.0}
-    set compressedData to bitmapRep's representationUsingType:(current application's NSBitmapImageFileTypeJPEG) |properties|:{NSImageCompressionFactor:compressionFactor}
-    
-    -- Save compressed data to file
-    set compressedFilePath to "${newPath}"
-    compressedData's writeToFile:compressedFilePath atomically:false`);
-};
-
-/**
- * Optimizes a WebP image by applying lossless compression (if the amount is less than 75) or lossy compression (if the amount is 75 or greater).
- *
- * @param webpPath The path of the WebP image to optimize.
- * @param amount The amount of compression to apply to the JPEG image.
- * @returns The path of the optimized WebP image.
- */
-const optimizeWEBP = async (webpPath: string, amount: number) => {
-  const preferences = getPreferenceValues<Preferences>();
+const optimizeWEBP = async (webpPath: string, quality?: number) => {
   const optimizedPath = `${path.dirname(webpPath)}/${path.basename(webpPath, path.extname(webpPath))}-optimized.webp`;
   const newPath = (await getDestinationPaths([optimizedPath]))[0];
 
   const [, cwebpPath] = await getWebPBinaryPath();
   execFileSync(cwebpPath, [
-    ...(preferences.useLosslessConversion ? ["-lossless"] : []),
-    "-q",
-    String(amount),
+    ...(quality === undefined ? ["-lossless"] : ["-q", String(quality)]),
     webpPath,
     "-o",
     newPath,
@@ -92,85 +57,46 @@ const optimizeSVG = async (svgPath: string) => {
   return newPath;
 };
 
-const optimizePNG = async (pngPath: string, optimizationAmount: number) => {
-  const strategy = Math.floor(5 - optimizationAmount / 20);
+const optimizePNG = async (pngPath: string) => {
   const optimizedPath = `${path.dirname(pngPath)}/${path.basename(pngPath, path.extname(pngPath))}-optimized.png`;
   const newPath = (await getDestinationPaths([optimizedPath]))[0];
 
   const pngoutPath = `${environment.assetsPath}/pngout/pngout`;
   execFileSync("chmod", ["+x", pngoutPath]);
-  execFileSync(pngoutPath, [`-s${strategy}`, "-y", "-force", pngPath, newPath]);
+  execFileSync(pngoutPath, ["-s2", "-y", "-force", pngPath, newPath]);
   return newPath;
 };
 
-/**
- * Optimize images using format-specific strategies, storing the results according to the user's preferences.
- *
- * @param sourcePaths The paths of the images to optimize.
- * @param amount The level of optimization to apply, from 0 to 100.
- * @returns A promise that resolves when optimization is complete.
- */
-export default async function optimize(sourcePaths: string[], amount: number) {
-  const expandedPaths = sourcePaths.map((path) => expandTilde(path));
+export default async function optimize(sourcePaths: string[], quality?: number) {
+  const expandedPaths = sourcePaths.map((file) => expandTilde(file));
+  const qualities = batchQualities(expandedPaths, quality, getPreferenceValues<Preferences>().useLosslessConversion);
   const newPaths = await getDestinationPaths(expandedPaths);
-
-  const resultPaths = [];
-  for (const imgPath of expandedPaths) {
-    if (imgPath.toLowerCase().endsWith("webp")) {
-      // Convert to JPEG, optimize, and restore to WebP
-      resultPaths.push(await optimizeWEBP(imgPath, amount));
-    } else if (imgPath.toLowerCase().endsWith("svg")) {
-      // Optimize SVG using SVGO
+  const resultPaths: string[] = [];
+  for (const [index, imgPath] of expandedPaths.entries()) {
+    const fileQuality = qualities[index];
+    const ext = path.extname(imgPath).toLowerCase();
+    if (ext === ".webp") {
+      resultPaths.push(await optimizeWEBP(imgPath, fileQuality));
+    } else if (ext === ".svg") {
       resultPaths.push(await optimizeSVG(imgPath));
-    } else if (imgPath.toLowerCase().endsWith("jpg") || imgPath.toLowerCase().endsWith("jpeg")) {
-      // Optimize JPEG images using NSBitmapImageRep compression
-      let newPath = newPaths[expandedPaths.indexOf(imgPath)];
-      newPath = path.join(path.dirname(newPath), path.basename(newPath, path.extname(newPath)) + "-optimized.jpeg");
-      resultPaths.push(newPath);
-      await optimizeJPEG(imgPath, newPath, amount);
-    } else if (imgPath.toLowerCase().endsWith("avif")) {
-      // Optimize AVIF images using avifenc
-      const preferences = getPreferenceValues<Preferences>();
-      const { encoderPath, decoderPath } = await getAVIFEncPaths();
-
-      // Convert to JPEG
-      await using jpegFile = await getScopedTempFile("tmp", "jpeg");
-      execFileSync(decoderPath, ["-q", String(amount), imgPath, jpegFile.path]);
-
-      // Convert back to AVIF
-      let newPath = newPaths[expandedPaths.indexOf(imgPath)];
-      newPath = path.join(path.dirname(newPath), path.basename(newPath, path.extname(newPath)) + "-optimized.avif");
-      resultPaths.push(newPath);
-      execFileSync(encoderPath, [
-        ...(preferences.useLosslessConversion ? losslessAvifEncArgs : []),
-        jpegFile.path,
-        newPath,
-      ]);
-    } else if (imgPath.toLowerCase().endsWith("pdf")) {
-      // PDF -> JPEG -> PDF
-      throw new Error(
-        "PDF optimization is not yet supported in this version of the extension, but it will be added in a future update.",
-      );
-    } else if (
-      imgPath.toLowerCase().endsWith("png") ||
-      imgPath.toLowerCase().endsWith("gif") ||
-      imgPath.toLowerCase().endsWith("bmp") ||
-      imgPath.toLowerCase().endsWith("tga")
-    ) {
-      resultPaths.push(await optimizePNG(imgPath, amount));
+    } else if ([".png", ".gif", ".bmp", ".tga"].includes(ext)) {
+      resultPaths.push(await optimizePNG(imgPath));
     } else {
-      // Optimize any other SIPS-compatible image type
-      await using jpegFile = await getScopedTempFile("tmp", "jpeg");
-      let newPath = newPaths[expandedPaths.indexOf(imgPath)];
-      newPath = path.join(
-        path.dirname(newPath),
-        path.basename(newPath, path.extname(newPath)) + "-optimized" + path.extname(newPath),
-      );
+      const { dir, name } = path.parse(newPaths[index]);
+      const format = ext === ".jpg" ? "jpeg" : ext === ".tif" ? "tiff" : ext.slice(1);
+      const newPath = path.join(dir, name + "-optimized." + format);
+      if (format === "avif") {
+        const { encoderPath, decoderPath } = await getAVIFEncPaths();
+        await using png = await getScopedTempFile("tmp", "png");
+        execFileSync(decoderPath, [imgPath, png.path]);
+        const options = fileQuality === undefined ? losslessAvifEncArgs : ["--qcolor", String(Math.round(fileQuality))];
+        execFileSync(encoderPath, [...options, png.path, newPath]);
+      } else {
+        // Encode directly to avoid a second lossy pass through a temporary JPEG.
+        const options = fileQuality === undefined ? "lzw" : String(Math.round(fileQuality));
+        execFileSync("sips", ["-s", "format", format, "-s", "formatOptions", options, imgPath, "--out", newPath]);
+      }
       resultPaths.push(newPath);
-
-      await optimizeJPEG(imgPath, jpegFile.path, amount);
-      const format = path.extname(newPath).slice(1).toLowerCase();
-      execFileSync("sips", ["--setProperty", "format", format, jpegFile.path, "--out", newPath]);
     }
   }
   await moveImageResultsToFinalDestination(resultPaths);

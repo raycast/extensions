@@ -1,6 +1,7 @@
 import { closeMainWindow, showHUD, LaunchProps, LaunchType, open, confirmAlert, Icon } from "@raycast/api";
 import { crossLaunchCommand } from "raycast-cross-extension";
 import { count } from "./lib/count";
+import { formatCount } from "./utils";
 
 type LaunchContext = {
   text?: string;
@@ -18,14 +19,12 @@ export default async function Command({ launchContext }: LaunchProps<{ launchCon
     }
 
     const result = count(text, true);
-    const number = (value: number) => value.toLocaleString();
-    const plural = (n: number, s: string, p: string) => (n === 1 ? s : p);
-
     const stats = [
-      `${number(result.characters)} ${plural(result.characters, "char", "chars")}`,
-      `${number(result.words)} ${plural(result.words, "word", "words")}`,
-      `${number(result.sentences)} ${plural(result.sentences, "sentence", "sentences")}`,
-      `${number(result.paragraphs)} ${plural(result.paragraphs, "paragraph", "paragraphs")}`,
+      formatCount(result.characters, "char"),
+      formatCount(result.letters, "letter"),
+      formatCount(result.words, "word"),
+      formatCount(result.sentences, "sentence"),
+      formatCount(result.paragraphs, "paragraph"),
     ];
 
     await showHUD(`📊 ${stats.join(" · ")}`);

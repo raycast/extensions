@@ -20,7 +20,7 @@ By default it shows the metrics on your first project's dashboard, in the same o
 
 ![Choosing the widget's metrics](media/choose-metrics.png)
 
-Pick the widget's metrics and their order, from one project or several. Choose a project in the menu at the top right, then press Enter on a metric to show or hide it, and use ⌘⌥↑ and ⌘⌥↓ to move it. When the widget mixes projects, each metric shows its project's name.
+Pick the widget's metrics and their order, from one project or several. Choose a project in the menu at the top right, then press Enter on a metric to show or hide it, and use ⌘⌥↑ and ⌘⌥↓ (Ctrl+Alt+↑ and Ctrl+Alt+↓ on Windows) to move it. When the widget mixes projects, each metric shows its project's name.
 
 ## Sign-in
 
