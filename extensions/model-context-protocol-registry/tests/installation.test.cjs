@@ -51,6 +51,20 @@ test("WA Smart Sender keeps its favicon and direct HTTP registry configuration",
   assert.equal(server.url, entry.remoteUrl);
 });
 
+test("Atomic Mail is searchable by inbox use case and connects without embedding credentials", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "atomicmail");
+  assert.ok(entry);
+  for (const query of ["Atomic Mail", "atomicmail", "email inbox", "AI agent"]) {
+    assert.ok(matchesRegistrySearch(entry, query), query);
+  }
+
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, "https://mcp.atomicmail.ai/mcp");
+  assert.equal(server.headers, undefined);
+  assert.deepEqual(entry.configuration, { command: "npx", args: ["-y", "mcp-remote@0.21.1", server.url] });
+});
+
 test("Terno uses the local bridge bundled with the Mac app", () => {
   const entry = OFFICIAL_ENTRIES.find((item) => item.name === "terno");
   assert.ok(entry);

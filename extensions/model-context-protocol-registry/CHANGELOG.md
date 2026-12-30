@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Atomic Mail MCP Server] - {PR_MERGE_DATE}
+
+- Search and read email in Atomic Mail agent inboxes. Raycast connects directly over HTTP with OAuth, and other clients use `mcp-remote`.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
