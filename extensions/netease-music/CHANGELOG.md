@@ -2,7 +2,7 @@
 
 ## [Adaptive App Icon] - {PR_MERGE_DATE}
 
-- The extension and all its commands now use the light or dark NeteaseMusic icon to match Raycast’s theme.
+- The NeteaseMusic icon now follows Raycast’s theme and keeps its original size across all commands.
 
 ## [Fix App Startup and Command Feedback] - 2026-11-18
 

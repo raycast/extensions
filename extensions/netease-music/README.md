@@ -4,7 +4,7 @@ This extension controls the installed macOS NeteaseMusic app from Raycast. Comma
 
 You can control playback, adjust volume, and manage track likes and lyrics.
 
-The NeteaseMusic icon follows Raycast’s theme. It shows a white logo on red in light mode and a silver logo on charcoal in dark mode. To switch automatically with macOS, enable **Follow System Appearance** in Raycast Settings under **General**.
+All commands use the same full-size NeteaseMusic icon. Raycast shows a white logo on red in light mode and a silver logo on charcoal in dark mode. To switch automatically with macOS, enable **Follow System Appearance** in Raycast Settings under **General**.
 
 Each success message names the command that completed, such as "Play command completed." or "Next Track command completed."
 
