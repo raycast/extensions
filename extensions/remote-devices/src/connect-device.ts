@@ -1,0 +1,83 @@
+import {
+  closeMainWindow,
+  getPreferenceValues,
+  LaunchProps,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { findDeviceByNickname, readDevices } from "./devices";
+import {
+  ConnectionTarget,
+  connectToTarget,
+  rdpProfileToTarget,
+  savedDeviceToTarget,
+  sshConfigHostToTarget,
+} from "./launcher";
+import { detectDirectQuery, normalizeProtocol } from "./protocols";
+import { findRdpProfileByName, readRdpProfiles } from "./rdp-files";
+import { findSshConfigHost, readSshConfigHosts } from "./ssh-config";
+
+export default async function Command({
+  arguments: { query, protocol },
+}: LaunchProps<{ arguments: Arguments.ConnectDevice }>) {
+  const protocolOverride = normalizeProtocol(protocol);
+  if (protocol?.trim() && !protocolOverride) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Unknown Protocol",
+      message: "Choose rdp, rustdesk, anydesk, ssh, vnc, or url.",
+    });
+    return;
+  }
+
+  let savedDevices;
+  try {
+    savedDevices = await readDevices();
+  } catch (error) {
+    await showFailureToast(error, { title: "Could Not Load Saved Devices" });
+    return;
+  }
+
+  const prefs = getPreferenceValues<Preferences>();
+  let target: ConnectionTarget | undefined;
+
+  const saved = findDeviceByNickname(savedDevices, query);
+  if (saved) {
+    target = savedDeviceToTarget(saved);
+  }
+
+  if (!target) {
+    const profiles = await readRdpProfiles(prefs.rdpFolder);
+    const profile = findRdpProfileByName(profiles, query);
+    if (profile) {
+      target = rdpProfileToTarget(profile);
+    }
+  }
+
+  if (!target && prefs.includeSshConfig !== false) {
+    const sshHosts = await readSshConfigHosts(true);
+    const sshHost = findSshConfigHost(sshHosts, query);
+    if (sshHost) {
+      target = sshConfigHostToTarget(sshHost);
+    }
+  }
+
+  if (!target) {
+    target = detectDirectQuery(query, protocolOverride);
+  }
+
+  if (!target) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Device Not Found",
+      message:
+        "Enter a saved nickname, .rdp profile name, SSH config host, remote URL, or host with a protocol.",
+    });
+    return;
+  }
+
+  if (await connectToTarget(target, protocolOverride)) {
+    await closeMainWindow();
+  }
+}

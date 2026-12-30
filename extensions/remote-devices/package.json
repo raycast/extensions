@@ -1,0 +1,196 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "remote-devices",
+  "title": "Remote Devices",
+  "description": "Connect to computers via Windows App / RDP, RustDesk, AnyDesk, SSH, VNC, and custom remote URLs from one launcher.",
+  "icon": "remote-devices.png",
+  "author": "krxshp",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "keywords": [
+    "remote desktop",
+    "rdp",
+    "windows app",
+    "rustdesk",
+    "anydesk",
+    "ssh",
+    "vnc",
+    "screen sharing",
+    "mstsc",
+    "parsec",
+    "moonlight",
+    "devices"
+  ],
+  "preferences": [
+    {
+      "name": "rdpApp",
+      "title": "RDP App",
+      "description": "App to open .rdp connections (e.g. Windows App on macOS). Leave blank for the system default.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "rdpFolder",
+      "title": ".rdp Files Folder",
+      "description": "Optional folder containing .rdp or .rdpw files to list automatically (non-recursive).",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "sshApp",
+      "title": "SSH / Terminal App",
+      "description": "Optional app to open ssh:// links (e.g. Terminal, iTerm, Ghostty). Leave blank for the system default.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "vncApp",
+      "title": "VNC / Screen Sharing App",
+      "description": "Optional app to open vnc:// links. Leave blank for the system default (Screen Sharing on macOS).",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "includeSshConfig",
+      "title": "SSH Config Hosts",
+      "description": "Automatically list non-wildcard hosts from your local ~/.ssh/config file (read-only).",
+      "label": "List hosts from ~/.ssh/config",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "rustdeskUriStyle",
+      "title": "RustDesk Link Style",
+      "description": "URI format used when launching RustDesk sessions.",
+      "type": "dropdown",
+      "required": false,
+      "default": "connection-new",
+      "data": [
+        {
+          "title": "rustdesk://connection/new/<target>",
+          "value": "connection-new"
+        },
+        {
+          "title": "rustdesk://<target>",
+          "value": "direct"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "manage-devices",
+      "title": "Remote Devices",
+      "description": "Search saved devices, .rdp profiles, SSH config hosts, and recent connections.",
+      "mode": "view",
+      "keywords": [
+        "remote",
+        "desktop",
+        "rdp",
+        "windows app",
+        "rustdesk",
+        "anydesk",
+        "ssh",
+        "vnc"
+      ]
+    },
+    {
+      "name": "connect-device",
+      "title": "Connect to Device",
+      "description": "Connect to a saved device, .rdp profile, SSH config host, or direct address.",
+      "mode": "no-view",
+      "keywords": [
+        "rdp",
+        "rustdesk",
+        "anydesk",
+        "ssh",
+        "vnc",
+        "connect"
+      ],
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "Nickname, host, ID, or URL",
+          "required": true
+        },
+        {
+          "name": "protocol",
+          "type": "dropdown",
+          "placeholder": "Protocol (optional)",
+          "required": false,
+          "data": [
+            {
+              "title": "RDP (Windows App / mstsc)",
+              "value": "rdp"
+            },
+            {
+              "title": "RustDesk",
+              "value": "rustdesk"
+            },
+            {
+              "title": "AnyDesk",
+              "value": "anydesk"
+            },
+            {
+              "title": "SSH",
+              "value": "ssh"
+            },
+            {
+              "title": "VNC / Screen Sharing",
+              "value": "vnc"
+            },
+            {
+              "title": "Custom URL",
+              "value": "url"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add-device",
+      "title": "Add Remote Device",
+      "description": "Save a new remote computer with one or more connection protocols.",
+      "mode": "view",
+      "keywords": [
+        "add",
+        "new",
+        "save",
+        "remote",
+        "rdp",
+        "rustdesk",
+        "anydesk",
+        "ssh",
+        "vnc"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
