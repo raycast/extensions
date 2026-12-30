@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import { fillParameters, parameters } from "../lib/commands.ts";
 
 interface Props {
@@ -11,31 +11,27 @@ interface Props {
 /** Asks for the values of `{name}` parameters before a command runs. */
 export function ParameterForm({ template, onRun }: Props) {
   const { pop } = useNavigation();
-  const [values, setValues] = useState<Record<string, string>>({});
+  const names = parameters(template);
+  const { handleSubmit, itemProps, values } = useForm<Record<string, string>>({
+    onSubmit: async (filled) => {
+      if (await onRun(fillParameters(template, filled))) pop();
+    },
+    // A blank value could change what a command does, as in `rm -r {folder}/*`.
+    validation: Object.fromEntries(
+      names.map((name) => [name, (value?: string) => (value?.trim() ? undefined : "Enter a value")]),
+    ),
+  });
   return (
     <Form
       navigationTitle="Fill in Parameters"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Run Command"
-            icon={Icon.Play}
-            onSubmit={async () => {
-              if (await onRun(fillParameters(template, values))) pop();
-            }}
-          />
+          <Action.SubmitForm title="Run Command" icon={Icon.Play} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      {parameters(template).map((name) => (
-        <Form.TextField
-          key={name}
-          id={name}
-          title={name}
-          placeholder={`Value for ${name}`}
-          value={values[name] ?? ""}
-          onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
-        />
+      {names.map((name) => (
+        <Form.TextField {...itemProps[name]} key={name} title={name} placeholder={`Value for ${name}`} />
       ))}
       <Form.Description title="Command" text={fillParameters(template, values)} />
     </Form>
