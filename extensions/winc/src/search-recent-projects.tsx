@@ -75,7 +75,7 @@ export default function SearchRecentProjects() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search by alias, project name, or path…">
-      {error ? (
+      {isLoading ? null : error ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Load Recent Projects"
