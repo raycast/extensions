@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Areas and Doing] - {PR_MERGE_DATE}
+## [Areas and Doing] - 2026-12-30
 
 - Group projects into areas, like Things: add `area: Work` to a project's frontmatter. Lists grouped by project now show each area's tasks with no project, then its projects
 - Filter Today and every other list, and the menu bar, by area
