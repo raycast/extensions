@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agents Can Buy MCP Server] - 2026-12-30
+
+- Add Agents Can Buy to the official registry: check whether AI agents can shop on an online store, see what is missing and get the steps to fix it. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
