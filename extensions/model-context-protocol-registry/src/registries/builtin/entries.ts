@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "exhibitday",
+    title: "ExhibitDay",
+    description:
+      "Plan trade shows and conferences with your ExhibitDay workspace: find and update events, tasks, booth services, staff travel, shipments, booth assets, budgets and ROI. Sign in with your ExhibitDay account (OAuth); no API key. The server follows each user's ExhibitDay permissions, and a workspace can be set to read-only. Works on every plan, including the free one, with a daily number of AI actions for each plan (https://www.exhibitday.com/Plans). Official server run by ExhibitDay. Hosted Streamable HTTP server at https://mcp.exhibitday.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/exhibitday/exhibitday-mcp/c0baa03/assets/icon.png",
+    homepage: "https://mcp.exhibitday.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitday.com/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitday.com/mcp",
+  },
+  {
     name: "telegraph",
     title: "Telegraph Protocol",
     description:
