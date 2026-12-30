@@ -107,13 +107,13 @@ class Config:
         if not valid_gateway(self.gateway):
             raise RuntimeError("Set an HTTPS gateway URL without credentials, query, or fragment.")
 
-    @property
-    def client(self):
-        return [find("openconnect"), "--protocol=anyconnect"]
+        # Check both dependencies before asking the gateway to authenticate.
+        self.client = [find("openconnect"), "--protocol=anyconnect"]
+        self.proxy = find("ocproxy")
 
     @property
     def script(self):
-        return f"{find('ocproxy')} -D {self.port}"
+        return f"{self.proxy} -D {self.port}"
 
     def login_command(self):
         args = [*self.client, "--authenticate", f"--user={self.username}"]
@@ -303,14 +303,18 @@ def checked_status(reply):
     return " ".join(parts)
 
 
+def check_control_directory():
+    st = BASE.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+        raise RuntimeError("Unsafe permissions on the local control directory.")
+
+
 @contextmanager
 def control_socket():
     """Keep one lock and one control socket for the lifetime of a user session."""
     os.umask(0o077)
     BASE.mkdir(mode=0o700, exist_ok=True)
-    st = BASE.lstat()
-    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
-        raise RuntimeError("Unsafe permissions on the local control directory.")
+    check_control_directory()
     with (BASE / "lock").open("a") as lock, socket.socket(socket.AF_UNIX) as control:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -516,10 +520,33 @@ def idle(control, config, session, identity):
                 continue
             if args == [b"status"]:
                 reply("saved " + identity)
-            elif args in ([b"logout"], [b"replace"]):
+                continue
+            elif args == [b"logout"]:
                 session.clear()
                 reply("stopped")
                 return
+            elif args == [b"connect"]:
+                # Borrow the launcher's input pipe, never the saved cookie. Keep the
+                # original session and its expiry until both CSTP and SOCKS5 are ready.
+                try:
+                    peer.sendall(b"ready\n")
+                    candidate, key, credentials = receive_login(peer)
+                except RuntimeError as err:
+                    reply(str(err))
+                    continue
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    reply("Invalid sign-in request.")
+                    continue
+                pending = {}
+
+                def connected(message):
+                    nonlocal config, identity, session
+                    if message == "OK":
+                        session.clear()
+                        config, identity, session = candidate, key, pending
+                    reply(message)
+
+                command, target, active, respond = "connect", candidate, pending, connected
             elif len(args) == 3 and args[0] == b"resume":
                 if (
                     args[1] != identity.encode()
@@ -529,16 +556,57 @@ def idle(control, config, session, identity):
                     reply("AUTH_REQUIRED")
                     continue
                 config.port = int(args[2])
-                notify_views()
-                try:
-                    supervise(control, config, session, "resume", {}, reply)
-                except RuntimeError as err:
-                    reply(str(err))
-                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
-                    reply("Could not resume the VPN session.")
-                else:
+                command, target, active, credentials, respond = "resume", config, session, {}, reply
+            else:
+                continue
+
+            notify_views()
+            try:
+                supervise(control, target, active, command, credentials, respond)
+            except RuntimeError as err:
+                reply(str(err))
+            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+                reply("Could not establish the VPN session.")
+            else:
+                if active is session:
                     deadline = time.time() + IDLE_TIMEOUT
+            finally:
+                if active is not session:
+                    active.clear()
+                credentials.clear()
                 notify_views()
+
+
+def receive_login(peer):
+    # Node supplies either a pipe or a socket. Limit both input size and wait
+    # time so a stalled launcher cannot block the existing session.
+    _, fds, _, _ = socket.recv_fds(peer, 1, 1)
+    if not fds:
+        raise ValueError()
+    with os.fdopen(fds[0], "rb", buffering=0) as stream:
+        mode = os.fstat(stream.fileno()).st_mode
+        if not (stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)):
+            raise ValueError()
+        deadline = time.monotonic() + 1
+        data = bytearray()
+        while len(data) < 16384:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([stream], [], [], remaining)[0]:
+                raise ValueError()
+            chunk = stream.read(16384 - len(data))
+            if not chunk:
+                break
+            data.extend(chunk)
+            if b"\n" in chunk:
+                break
+        return read_login(data)
+
+
+def read_login(raw):
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError()
+    return Config(data), profile(data), read_credentials(data)
 
 
 def request(command, settings):
@@ -546,6 +614,11 @@ def request(command, settings):
     with socket.socket(socket.AF_UNIX) as ctl:
         ctl.settimeout(45 if command == "resume" else 5 if command == "status" else 8)
         try:
+            if command == "connect":
+                check_control_directory()
+                st = CONTROL.lstat()
+                if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
+                    raise RuntimeError("Unsafe local control socket.")
             ctl.connect(str(CONTROL))
         except (FileNotFoundError, ConnectionRefusedError):
             return None
@@ -555,6 +628,14 @@ def request(command, settings):
         ctl.sendall(message.encode() + b"\n")
         with ctl.makefile("rb") as stream:
             reply = stream.readline(8192).decode().strip()
+        if command == "connect":
+            if reply != "ready":
+                raise RuntimeError("Proxy already running. Disconnect first.")
+            ctl.settimeout(110)
+            socket.send_fds(ctl, [b"i"], [sys.stdin.fileno()])
+            sys.stdin.close()
+            with ctl.makefile("rb") as stream:
+                return stream.readline(8192).decode().strip() or "Sign-in interrupted."
         if command == "status":
             if reply.startswith("saved "):
                 return "saved" if reply == "saved " + profile(settings) else "empty"
@@ -562,8 +643,6 @@ def request(command, settings):
         if command == "resume":
             return reply or "Proxy already running."
         if reply != "stopped":
-            if command == "replace":
-                raise RuntimeError("Proxy already running. Disconnect first.")
             raise RuntimeError("Disconnect was not confirmed.")
         return "SIGNED_OUT" if command == "logout" else "STOPPED"
 
@@ -572,11 +651,9 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else "connect"
     if command not in ("status", "stop", "logout", "connect", "resume"):
         raise RuntimeError("Unknown proxy command.")
-    raw = sys.stdin.readline(16384)
-    sys.stdin.close()
-    data = json.loads(raw) if raw else {}
-    del raw
     if command != "connect":
+        data = json.loads(sys.stdin.readline(16384) or "{}")
+        sys.stdin.close()
         reply = request(command, data)
         if reply is not None:
             return report(reply)
@@ -586,16 +663,11 @@ def main():
             return report("empty" if data else "offline")
         return report("SIGNED_OUT" if command == "logout" else "AUTH_REQUIRED")
 
-    credentials = read_credentials(data)
-    config = Config(data)
-    identity = profile(data)
-    del data
-    if request("replace", {}):
-        # Wait for the old helper to release its socket and session lock.
-        for _ in range(50):
-            if not CONTROL.exists():
-                break
-            time.sleep(0.01)
+    reply = request("connect", {})
+    if reply is not None:
+        return report(reply)
+    with sys.stdin:
+        config, identity, credentials = read_login(sys.stdin.readline(16384))
     with control_socket() as control:
         session = {}
         supervise(control, config, session, "connect", credentials)
