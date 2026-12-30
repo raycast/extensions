@@ -1,6 +1,6 @@
 # Soaring Symbols Changelog
 
-## [Cruising Altitude] - {PR_MERGE_DATE}
+## [Cruising Altitude] - 2026-12-30
 
 - Airline Information shows each airline's business model (full-service, low-cost, charter…), its brand color and its logo's colors, which copy their hex code when selected, and a link to its brand guidelines when the airline publishes them.
 - Codes and callsigns an airline flew under before are listed as "Former Codes", and search finds them: HA still finds Hawaiian Airlines. Searching "low-cost" or "charter" lists the airlines of that model.
