@@ -49,14 +49,13 @@ const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
 // Calls back after every change of a zone, also of its position alone.
 type WatchZone = (zoneId: string, onChange: (zone: Zone) => void) => () => void;
 
-// Roon queues a classical work as one item. How much of the queue is left tells whether a later movement of it plays. The
-// lengths are rounded, so their sum can be some seconds off in a long queue.
-const ROUNDING = 10;
+// Roon queues a classical work as one item. How much of the queue is left tells whether a later movement of it plays. Roon
+// counts in whole seconds throughout, so this is exact, also for a short first movement and in a long queue.
 function isInLaterMovement({ now_playing: playing, queue_time_remaining: left }: Zone, queue: QueueItem[]) {
   const { length = 0 } = queue[0];
   if (!playing?.length || left == null || length <= playing.length) return false;
   const total = queue.reduce((sum, item) => sum + (item.length ?? 0), 0);
-  return total - left - (playing.seek_position ?? 0) > ROUNDING;
+  return total - left - (playing.seek_position ?? 0) > 0;
 }
 
 function createApi(
