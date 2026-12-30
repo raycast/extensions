@@ -160,40 +160,45 @@ function classify(message: string, code?: string): RelicErrorKind {
   return "failed";
 }
 
-function toError(message: string, code: string | undefined, redact: string[]): RelicError {
+/** Looks for a value as it is, as single lines, and as it reads inside JSON. */
+function mentions(message: string, secret: string): boolean {
+  return [secret, ...secret.split(/\r?\n/)]
+    .flatMap((text) => [text, text.replace(ANSI, "")])
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .some((text) => message.includes(text) || message.includes(JSON.stringify(text).slice(1, -1)));
+}
+
+function toError(message: string, code: string | undefined, secrets: string[]): RelicError {
   const kind = classify(message, code);
   if (kind === "outdated") {
     return new RelicError(kind, "This extension needs a newer Relic CLI.");
   }
-  // Before any trimming, and longest first, so no part of a value is left over.
-  const values = redact.flatMap((value) => [value, value.trim()]).filter(Boolean);
-  let safe = message;
-  for (const value of values.sort((a, b) => b.length - a.length)) {
-    safe = safe.replaceAll(value, "[redacted]");
-  }
-  safe = safe.replace(ANSI, "").trim();
-  return new RelicError(kind, safe || "Relic could not finish the command.");
+  const plain = message.replace(ANSI, "").trim();
+  // Raycast can put an error in a public issue, so one that holds a submitted value is dropped whole.
+  const isSafe = plain && !secrets.some((secret) => mentions(plain, secret));
+  return new RelicError(kind, isSafe ? plain : "Relic could not finish the command.");
 }
 
 /** Throws the CLI's own error. Never includes stdout, which can hold a decrypted value. */
-export function assertSuccess(result: CliResult, redact: string[] = []): void {
+export function assertSuccess(result: CliResult, secrets: string[] = []): void {
   if (result.exitCode === 0) return;
-  throw toError(result.stderr, undefined, redact);
+  throw toError(result.stderr, undefined, secrets);
 }
 
-export function parseJson<T>(result: CliResult, redact: string[] = []): T {
+export function parseJson<T>(result: CliResult, secrets: string[] = []): T {
   let data: unknown;
   try {
     // The first run of a new CLI install prints a welcome text above the JSON.
     data = JSON.parse(result.stdout.slice(Math.max(0, result.stdout.search(/^[[{]/m))));
   } catch {
-    assertSuccess(result, redact);
+    assertSuccess(result, secrets);
     throw new RelicError("failed", "Relic returned an unexpected response.");
   }
   if (typeof data === "object" && data !== null && "error" in data) {
     const { code, message } = data.error as { code?: string; message?: string };
-    throw toError(message ?? "", code, redact);
+    throw toError(message ?? "", code, secrets);
   }
-  assertSuccess(result, redact);
+  assertSuccess(result, secrets);
   return data as T;
 }

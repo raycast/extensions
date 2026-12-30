@@ -35,7 +35,7 @@ function VaultFields({ item }: { item: VaultItem }) {
                 <Action
                   title="Copy Reveal Command"
                   icon={Icon.Clipboard}
-                  onAction={() => copyCommand(["vault", "reveal", item.id, field]).catch(showError)}
+                  onAction={() => copyCommand(["vault", "reveal", "--", item.id, field]).catch(showError)}
                 />
               </ActionPanel>
             }
