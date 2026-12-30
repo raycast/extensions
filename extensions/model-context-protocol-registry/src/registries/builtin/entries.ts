@@ -10720,6 +10720,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.tickwire.io/mcp",
   },
   {
+    name: "strata-solana-tools",
+    title: "Strata Solana Tools",
+    description:
+      "Research Solana tokens and public wallet addresses: mint and freeze authority, Token-2022 extensions, holder concentration, indicative safety scores, and market data from public Solana RPC, Dexscreener and Jupiter. Also provides text readability, web page extraction, prompt-injection scanning and academic paper search. Research tools do not execute trades; scores are informational, not investment advice. The hosted service logs IP addresses for up to 30 days (https://strataagent.pythonanywhere.com/privacy). No account or key for 500 free calls per IP per day; additional calls and the premium token report cost 0.01 USDC via x402, requiring a payment transaction. Separate card-paid API plans are advertised from $9/month (https://strataagent.pythonanywhere.com/docs). Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://strataagent.pythonanywhere.com/icon.png",
+    homepage: "https://github.com/qhuanwrites/strata-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://strataagent.pythonanywhere.com/mcp"],
+    },
+    remoteUrl: "https://strataagent.pythonanywhere.com/mcp",
+  },
+  {
     name: "askserp",
     title: "AskSERP",
     description:

@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Strata Solana Tools MCP Server] - 2026-12-30
+
+- Add Strata Solana Tools to the official registry: Solana token due diligence for AI agents — mint and freeze authority, Token-2022 extensions, top-10 holder share, indicative safety scores, DEX market data, public wallet portfolios, text readability, web extraction and academic paper search. Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key; free tier 500 calls per IP per day, then 0.01 USDC per call via x402, with a separately paid premium report and card-paid API plans from $9/month.
+
 ## [Add AskSERP MCP Server] - 2026-12-30
 
 - Add AskSERP to the official registry: Google Search Console, Google Analytics 4 and Bing Webmaster data from a hosted server at https://mcp.askserp.com/mcp, connected through `mcp-remote`.
