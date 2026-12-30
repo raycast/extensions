@@ -51,7 +51,7 @@ function render(file, { preview = true, showingDetail = true, layout = "list", s
     addedAt: new Date(0),
     birthAt: new Date(0),
   };
-  const state = [[download], false, false, 0, selected ? path : null];
+  const state = [[download], false, false, 0, selected ? path : null, []];
   const preferences = { downloadsFolder: directory, showPreview: preview };
   const api = {
     Action,

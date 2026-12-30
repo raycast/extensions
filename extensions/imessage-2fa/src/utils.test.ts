@@ -57,6 +57,57 @@ describe("Testing matching logic", () => {
     expect(extractCode("O seu codigo: 87654321")).toBe("87654321");
   });
 
+  test.each<[string, string | null]>([
+    [
+      "Enter this code on the challenge page to continue:\n\n7261834\nLogin details\nSan Francisco, CA 94107",
+      "7261834",
+    ],
+    ["Order 12345. Enter your verification code to sign in: 09271834.", "09271834"],
+    ["Type this code to verify your account:7261834", "7261834"],
+    ["Enter the code to sign in: 0071", "0071"],
+    ["Your code is 7261834.", "7261834"],
+    ["Enter the code 7261834 to continue.", "7261834"],
+    ["Your login PIN, ID 12345", "12345"],
+    ["Your Login Pin, ID 12345", "12345"],
+    ["Your code is 10MIN old. Login PIN 012345", "012345"],
+    ["Enter this code on the challenge page\nto continue:\n7261834", "7261834"],
+    ["Account access granted. 123 Main St, Mountain View, CA 94043, USA", null],
+    ["Your code is 10min old. Login PIN 012345", "012345"],
+    ["Your code is 10min old. Enter this code to continue: 7261834", "7261834"],
+    ["Enter this code to continue or call support: 7261834", null],
+    ["Enter this code on the sign-in page: 7261834", "7261834"],
+    ["Enter your code on the login screen:\n7261834", "7261834"],
+    ["Enter this code on the sign-in page or call support: 7261834", null],
+    ["Security alert. SAN FRANCISCO, CA 94107", null],
+    ["Mountain View,\nCA 94043, USA", null],
+    ["NEW YORK, NY\n10001-1234", null],
+    ["YOUR ONE-TIME PASSWORD, ID 12345", "12345"],
+    ["Temporary Password,\nID 12345", "12345"],
+    ["Temporary Password, ID 08321\nBoise, ID 83702", "08321"],
+    ["LOGIN TOKEN, ID 08321", "08321"],
+    ["LOGIN PIN, NO 01234", "01234"],
+    ["PASSWORD RESET IN SEATTLE, WA 98101", null],
+    ["NEW LOGIN IN BOISE,\nID 83702", null],
+    ["Password reset in San Francisco, CA 94107\nTemporary Password, ID 01234", "01234"],
+    ["Password reset. BOISE, ID 83702", null],
+    ["YOUR LOGIN PIN, ID 12345", "12345"],
+    ["Enter this code on the challenge page: 7261834", "7261834"],
+    ["Enter this code to continue: ABC123", "ABC123"],
+    ["Your code is 94107. Mountain View, CA 94043, USA", "94107"],
+    ["San Francisco, CA 94107\nLogin PIN 012345", "012345"],
+    ["Security alert. Mountain View, CA 94043, USA", null],
+    ["Access granted. San Francisco, CA 94107-1234", null],
+    ["Didn't request a code? Call support: 555-0199.", null],
+    ["Your code is valid for 5 minutes. Use this code to log in: 7261834", "7261834"],
+    ["Your code is expired. Call support: 7261834", null],
+    ["Enter this code later. Call us: 7261834", null],
+    ["Enter this code to continue: 123-456", "123456"],
+    ["Enter this code to continue: 555-555-1234", null],
+    ["Enter this code to continue: 7261834A", "7261834A"],
+  ])("Code detection in %s", (message, expected) => {
+    expect(extractCode(message)).toBe(expected);
+  });
+
   test("Codes with dash", () => {
     expect(extractCode("123-456")).toBe("123456");
     expect(extractCode("Your Stripe verification code is: 719-839.")).toBe("719839");

@@ -1,3 +1,5 @@
+import { getPreferenceValues } from "@raycast/api";
+import { imageMetadataPolicy } from "../utils/imageMetadata";
 import { convertMedia, ConvertOptions } from "../utils/converter";
 import {
   type QualitySettings,
@@ -62,6 +64,10 @@ type Input = {
   outputDir?: string;
   /** Remove EXIF/GPS/tags from output. */
   stripMetadata?: boolean;
+  /** Remove image location tags using ExifTool. Strip Metadata takes precedence. */
+  removeLocation?: boolean;
+  /** Keep the source modification date independently of metadata. Defaults to the preset, then preferences. */
+  preserveFileDates?: boolean;
   /** Trim start time, e.g. "0:10" or "10.5" (seconds). */
   trimStart?: string;
   /** Trim end time, e.g. "1:30" or "90" (seconds). */
@@ -140,6 +146,31 @@ type Input = {
   vp9Quality?: "best" | "good" | "realtime";
 };
 
+async function resolveSettings(input: Input) {
+  const preset = input.presetId ? await findPreset(input.presetId) : undefined;
+  if (input.presetId && !preset) throw new Error("Preset not found: " + input.presetId);
+  const prefs = getPreferenceValues<Preferences>();
+  const settings: Input = {
+    ...input,
+    outputFileType: (preset?.outputFormat ?? input.outputFileType) as Input["outputFileType"],
+    outputDir: input.outputDir ?? preset?.outputDir,
+    stripMetadata: input.stripMetadata ?? preset?.stripMetadata,
+    removeLocation: input.removeLocation ?? preset?.removeLocation,
+    preserveFileDates: input.preserveFileDates ?? preset?.preserveFileDates ?? prefs.preserveFileDates !== false,
+    trimStart: input.trimStart ?? preset?.trim?.start,
+    trimEnd: input.trimEnd ?? preset?.trim?.end,
+  };
+  if (getOutputCategory(settings.outputFileType) === "image") {
+    const mode = imageMetadataPolicy(settings, prefs);
+    settings.stripMetadata = mode === "strip";
+    settings.removeLocation = mode === "location";
+  } else {
+    settings.stripMetadata ??= Boolean(prefs.defaultStripMetadata);
+    settings.removeLocation = false;
+  }
+  return { settings, presetQuality: preset?.quality };
+}
+
 export default async function ConvertMedia(input: Input) {
   const startedAt = Date.now();
   const installed = await findFFmpegPath();
@@ -150,27 +181,12 @@ export default async function ConvertMedia(input: Input) {
     };
   }
 
-  // If a preset is specified, apply its settings on top of `input` before any processing.
-  let effectiveInput: Input = input;
+  let effectiveInput: Input;
   let presetQuality: QualitySettings | undefined;
-  if (input.presetId) {
-    try {
-      const preset = await findPreset(input.presetId);
-      if (!preset) {
-        return { type: "error", message: `Preset not found: ${input.presetId}` };
-      }
-      presetQuality = preset.quality;
-      effectiveInput = {
-        ...input,
-        outputFileType: preset.outputFormat as Input["outputFileType"],
-        outputDir: input.outputDir ?? preset.outputDir,
-        stripMetadata: input.stripMetadata ?? preset.stripMetadata,
-        trimStart: input.trimStart ?? preset.trim?.start,
-        trimEnd: input.trimEnd ?? preset.trim?.end,
-      };
-    } catch (error) {
-      return { type: "error", message: `Failed to load preset: ${String(error)}` };
-    }
+  try {
+    ({ settings: effectiveInput, presetQuality } = await resolveSettings(input));
+  } catch (error) {
+    return { type: "error", message: String(error) };
   }
 
   const {
@@ -179,6 +195,8 @@ export default async function ConvertMedia(input: Input) {
     quality,
     outputDir,
     stripMetadata,
+    removeLocation,
+    preserveFileDates,
     trimStart,
     trimEnd,
     targetSizeMb,
@@ -260,6 +278,8 @@ export default async function ConvertMedia(input: Input) {
       const outputPath = await convertMedia(fullPath, ".gif", gifQuality, {
         outputDir: resolvedOutputDir,
         stripMetadata,
+        removeLocation,
+        preserveFileDates,
         trim,
       });
       await recordHistoryBestEffort({
@@ -270,6 +290,8 @@ export default async function ConvertMedia(input: Input) {
         mediaType: "gif",
         trim,
         stripMetadata,
+        removeLocation,
+        preserveFileDates,
         outputDir: resolvedOutputDir,
         durationMs: Date.now() - startedAt,
       });
@@ -286,6 +308,8 @@ export default async function ConvertMedia(input: Input) {
   const convertOpts: ConvertOptions = {
     outputDir: resolvedOutputDir,
     stripMetadata,
+    removeLocation,
+    preserveFileDates,
     trim,
   };
 
@@ -362,6 +386,8 @@ export default async function ConvertMedia(input: Input) {
       mediaType,
       trim,
       stripMetadata,
+      removeLocation,
+      preserveFileDates,
       outputDir: resolvedOutputDir,
       durationMs: Date.now() - startedAt,
     });
@@ -388,18 +414,35 @@ async function recordHistoryBestEffort(params: Parameters<typeof recordConversio
 
 export const confirmation: Tool.Confirmation<Input> = async (params: Input) => {
   try {
+    const { settings } = await resolveSettings(params);
+    const directory = resolveExistingDirectory(settings.outputDir);
+    if (directory.error) throw new Error(directory.error);
     const resolvedInput = resolveExistingFile(params.inputPath);
     if (!resolvedInput.path) throw new Error(resolvedInput.error);
     const fullPath = resolvedInput.path;
     const mediaType = getMediaType(path.extname(fullPath));
-    const message = "This will create a new file in the same directory.";
+    const message = "Create a new file and keep the original.";
     const info: { name: string; value: string }[] = [
       { name: "Input Path", value: fullPath },
       { name: "Input Media Type", value: mediaType || "Unknown" },
-      { name: "Output File Type", value: params.outputFileType },
+      { name: "Output Folder", value: directory.path ?? path.dirname(fullPath) },
+      { name: "Output File Type", value: settings.outputFileType },
+      {
+        name: "Metadata",
+        value: settings.stripMetadata
+          ? "Strip"
+          : settings.removeLocation
+            ? "Remove Location"
+            : "Preserve where supported",
+      },
+      { name: "Modification Date", value: settings.preserveFileDates ? "Keep original" : "Use conversion date" },
     ];
 
-    // Add simple quality if present
+    if (settings.presetId) info.push({ name: "Preset", value: settings.presetId });
+    if (settings.trimStart || settings.trimEnd)
+      info.push({ name: "Trim", value: (settings.trimStart || "Start") + " – " + (settings.trimEnd || "End") });
+    if (settings.targetSizeMb && settings.outputFileType !== ".gif")
+      info.push({ name: "Target Size", value: settings.targetSizeMb + " MB" });
     if (params.quality) info.push({ name: "Quality (simple)", value: String(params.quality) });
 
     // Add advanced options summary if present

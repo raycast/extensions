@@ -3,11 +3,12 @@ import { useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
 import type { Alliance } from "soaring-symbols";
 import { operatingYears } from "./utils";
-import { allianceCount, allianceMark } from "./utils/airlines";
+import { allianceCount, allianceMark, alliancePageUrl } from "./utils/airlines";
 import { fetchAirlines, fetchAlliances } from "./utils/fetch";
 import AirlineGrid from "./components/airline-grid";
 import { AllianceAssets } from "./components/assets";
 import { allianceIcon } from "./components/alliances";
+import { OpenOnSoaringSymbolsAction } from "./components/actions";
 
 export default function BrowseAlliances() {
   const { isLoading, data: alliances = [] } = useCachedPromise(fetchAlliances);
@@ -48,6 +49,7 @@ export default function BrowseAlliances() {
                 />
               )}
               {alliance.website && <Action.OpenInBrowser title="Open Website" url={alliance.website} />}
+              <OpenOnSoaringSymbolsAction url={alliancePageUrl(alliance)} />
             </ActionPanel.Section>
           </ActionPanel>
         }

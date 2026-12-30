@@ -8,6 +8,7 @@ import { defaultPreferences, Icon, MenuBarExtra, mocks } from "../test/raycast-a
 import { runAppleScript, showFailureToast, useCachedPromiseFixtures } from "../test/raycast-utils";
 import { flush, render } from "../test/render";
 import { listVulnerabilities, parseAudit } from "./mise/audit";
+import * as exec from "./mise/exec";
 import { MiseExitError } from "./mise/exec";
 import { listOutdated, parseOutdated } from "./mise/outdated";
 import * as version from "./mise/version";
@@ -218,6 +219,15 @@ describe("Tools Menu Bar vulnerabilities", () => {
       type: "userInitiated",
       context: undefined,
     });
+  });
+
+  it("audits inactive installs with Include Inactive Tools on mise 2026.12.19", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.19" });
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated(outdatedFixture));
+    const miseJson = vi.spyOn(exec, "miseJson").mockImplementation(async (_l, _a, parse) => parse(auditFixture, ""));
+    await render(<Command />);
+    expect(miseJson).toHaveBeenCalledWith(expect.anything(), ["audit", "--inactive"], parseAudit, { okCodes: [1] });
   });
 
   it("stays loading until the audit finishes, so a background refresh isn't unloaded early", async () => {

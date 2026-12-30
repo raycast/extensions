@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import os from "node:os";
 import { promisify } from "node:util";
-import { Battery, parseBattery, parseBootTime, parseSleepDisabled } from "./parse";
+import { Battery, parseBattery, parseBootId, parseSleepDisabled } from "./parse";
 import { runWithPrivileges } from "../sudoSupport";
 
 const execFileAsync = promisify(execFile);
@@ -48,9 +48,11 @@ export async function getBattery(): Promise<Battery> {
   return parseBattery(stdout);
 }
 
-export async function getBootTime(): Promise<number | null> {
-  const { stdout } = await execFileAsync(SYSCTL, ["-n", "kern.boottime"]);
-  return parseBootTime(stdout);
+// An ID macOS creates once per boot. kern.boottime is not used because macOS moves it whenever it corrects the clock,
+// which looked like a restart and disabled Doorstopper while the Mac was still running.
+export async function getBootId(): Promise<string | null> {
+  const { stdout } = await execFileAsync(SYSCTL, ["-n", "kern.bootsessionuuid"]);
+  return parseBootId(stdout);
 }
 
 export async function setSleepDisabled(on: boolean, options: { allowPrompt?: boolean } = {}): Promise<void> {

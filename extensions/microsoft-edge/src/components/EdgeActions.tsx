@@ -1,11 +1,26 @@
 import { ReactElement } from "react";
-import { Action, ActionPanel, closeMainWindow, getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  closeMainWindow,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { openNewTab, setActiveTab } from "../actions";
 import { Preferences, SettingsProfileOpenBehaviour, Tab, Workspace } from "../types/interfaces";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { DEFAULT_PROFILE_ID } from "../constants";
-import { getAppExecutablePath, getCurrentProfileCacheKey } from "../utils/appUtils";
+import { getAppExecutablePath, getCurrentProfileCacheKey, isWindows } from "../utils/appUtils";
+import { launchWindowsEdge } from "../utils/windowsUtils";
 import { execSync } from "child_process";
+
+const COPY_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "c" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+};
 
 export class EdgeActions {
   public static NewTab = NewTabActions;
@@ -76,7 +91,7 @@ function HistoryItemActions({
           title={"Open in Original Profile"}
         />
       </ActionPanel.Section>
-      <Action.CopyToClipboard title="Copy URL" content={url} shortcut={{ modifiers: ["cmd"], key: "c" }} />
+      <Action.CopyToClipboard title="Copy URL" content={url} shortcut={COPY_SHORTCUT} />
     </ActionPanel>
   );
 }
@@ -91,7 +106,11 @@ function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; pr
     });
 
     try {
-      execSync(command);
+      if (isWindows) {
+        await launchWindowsEdge([`--profile-directory=${profile}`, `--launch-workspace=${workspace.id}`]);
+      } else {
+        execSync(command);
+      }
       toast.style = Toast.Style.Success;
       toast.title = "Workspace launched";
       await closeMainWindow();
@@ -106,19 +125,19 @@ function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; pr
   return (
     <ActionPanel>
       <Action icon={Icon.Compass} title="Open" onAction={() => launchWorkspace(profile, workspace)} />
-      <Action.CopyToClipboard
-        content={workspace.connectionUrl}
-        title="Copy Share Link"
-        shortcut={{ modifiers: ["cmd"], key: "c" }}
-      />
+      <Action.CopyToClipboard content={workspace.connectionUrl} title="Copy Share Link" shortcut={COPY_SHORTCUT} />
     </ActionPanel>
   );
 }
 
 function GoToTab(props: { tab: Tab }) {
   async function handleAction() {
-    await setActiveTab(props.tab);
-    await closeMainWindow();
+    try {
+      await setActiveTab(props.tab);
+      await closeMainWindow();
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not open tab" });
+    }
   }
 
   return <Action title="Open Tab" icon={{ source: Icon.Eye }} onAction={handleAction} />;

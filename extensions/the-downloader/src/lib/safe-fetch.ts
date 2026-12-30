@@ -119,6 +119,12 @@ export function isBlockedHostname(host: string): boolean {
 
 export type Resolver = (host: string) => Promise<{ address: string; family: 4 | 6 }[]>;
 
+/** Asks as the person's own browser would (see `Visitor`). */
+export type AsVisitor = {
+  /** The headers that browser sends to `url`; undefined to ask as without it. */
+  headers(url: URL, signal: AbortSignal): Promise<http.OutgoingHttpHeaders | undefined>;
+};
+
 export type SafeFetchOptions = {
   signal?: AbortSignal;
   /** For the whole request, redirects included. Default 15 s. */
@@ -134,8 +140,10 @@ export type SafeFetchOptions = {
    * several forms still sends the one in `accept`.
    */
   acceptAlso?: string[];
-  /** Send this User-Agent instead of a browser's (some sites throttle a browser name over HTTP/1.1). */
+  /** Send this User-Agent, and no other, instead of a browser's (see `OWN_USER_AGENT`). */
   userAgent?: string;
+  /** Ask as this person. For a link they opened themselves, never for one an AI picked. */
+  visitor?: AsVisitor;
   /** For tests: how names resolve. Defaults to the system resolver. */
   resolve?: Resolver;
   /** For tests: which resolved addresses may be reached. Defaults to anything `isBlockedAddress` allows. */
@@ -149,6 +157,15 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_MAX_REDIRECTS = 5;
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+/**
+ * Who asks. Some sites turn away a browser's name that no browser sends (Wikipedia and the Internet Archive with HTTP
+ * 429, Medium with 403) and answer a reader that says what it is.
+ */
+export const OWN_USER_AGENT = "Mozilla/5.0 (compatible; TheDownloader; Raycast extension)";
+/** The hosts that answered to it after they had turned the browser's name away: asked under it from the start. */
+const knowsOwnName = new Set<string>();
+/** True for an answer that may have to do with the name the request gave. */
+const turnsNameAway = (status: number) => status === 403 || status === 429;
 
 const systemResolve: Resolver = async (host) =>
   (await dns.promises.lookup(host, { all: true, verbatim: true })).map((a) => ({
@@ -227,7 +244,8 @@ export async function assertPublicHost(
   }
 }
 
-function decoder(encoding: string | undefined): Transform | undefined {
+/** What unpacks a transfer sent with this `Content-Encoding`; undefined for the bytes as they are. */
+export function decoder(encoding: string | undefined): Transform | undefined {
   switch ((encoding ?? "").trim().toLowerCase()) {
     case "gzip":
     case "x-gzip":
@@ -241,14 +259,18 @@ function decoder(encoding: string | undefined): Transform | undefined {
   }
 }
 
-type Hop = { status: number; location?: string; contentType: string; response: http.IncomingMessage };
+type Hop = {
+  status: number;
+  location?: string;
+  contentType: string;
+  headers: http.IncomingHttpHeaders;
+  body: Readable;
+};
 
-function request(
-  url: URL,
-  targets: Target[],
-  headers: { accept: string; userAgent: string; acceptEncoding: string },
-  signal: AbortSignal,
-) {
+/** What a resumed download adds to its request: the bytes it still needs, and the file version they must be of. */
+export type RangeHeaders = { range?: string; ifRange?: string };
+
+function request(url: URL, targets: Target[], headers: http.OutgoingHttpHeaders, signal: AbortSignal) {
   const client = url.protocol === "https:" ? https : http;
   return new Promise<Hop>((resolve, reject) => {
     const req = client.request(
@@ -258,12 +280,7 @@ function request(
         port: url.port || undefined,
         path: `${url.pathname}${url.search}`,
         method: "GET",
-        headers: {
-          "user-agent": headers.userAgent,
-          accept: headers.accept,
-          "accept-encoding": headers.acceptEncoding,
-          "accept-language": "en;q=0.9, *;q=0.5",
-        },
+        headers,
         // Connect only to addresses that were checked — never a fresh lookup. All of
         // them, so Node can fall back from a dead one (Happy Eyeballs).
         lookup: (_host, options, callback) => {
@@ -277,7 +294,8 @@ function request(
           status: response.statusCode ?? 0,
           location: response.headers.location,
           contentType: String(response.headers["content-type"] ?? ""),
-          response,
+          headers: response.headers,
+          body: response,
         }),
     );
     req.on("error", reject);
@@ -286,9 +304,9 @@ function request(
 }
 
 async function readBody(hop: Hop, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
-  const unzip = decoder(hop.response.headers["content-encoding"]);
-  const stream: Readable = unzip ? hop.response.pipe(unzip) : hop.response;
-  if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
+  const unzip = decoder(hop.headers["content-encoding"]);
+  const stream: Readable = unzip ? hop.body.pipe(unzip) : hop.body;
+  if (unzip) hop.body.on("error", (error) => unzip.destroy(error));
   const chunks: Buffer[] = [];
   let size = 0;
   try {
@@ -299,10 +317,23 @@ async function readBody(hop: Hop, maxBytes: number, signal: AbortSignal): Promis
       chunks.push(chunk as Buffer);
     }
   } finally {
-    hop.response.destroy();
+    hop.body.destroy();
     unzip?.destroy();
   }
   return Buffer.concat(chunks);
+}
+
+/**
+ * A redirect's address as the server meant it. Node reads a header as Latin-1, so letters sent as plain UTF-8
+ * (`Location: /článek`) come out as other letters, and the address would lead nowhere.
+ */
+function readableLocation(location: string): string {
+  if (!/[\x80-\xff]/.test(location)) return location;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(location, "latin1"));
+  } catch {
+    return location;
+  }
 }
 
 /**
@@ -317,6 +348,10 @@ async function reach(
   signal: AbortSignal,
   /** What the server may compress the answer with; `identity` asks for the bytes as they are. */
   acceptEncoding = "gzip, deflate, br",
+  /** Sent on every hop: a redirect to a signed address still asks for the same bytes. */
+  range: RangeHeaders = {},
+  /** Runs what is no wait for the site (the browser's cookies being read), so that it doesn't count as one. */
+  aside: <T>(work: () => Promise<T>) => Promise<T> = (work) => work(),
 ): Promise<{ hop: Hop; url: URL }> {
   const resolve = options.resolve ?? systemResolve;
   const allow = options.allowAddress ?? ((ip: string) => !isBlockedAddress(ip));
@@ -333,34 +368,91 @@ async function reach(
     // The deadline and a stop end the wait too: `signal` stops for both.
     const targets = await untilStopped(checkedAddresses(host, resolve, allow), signal);
     if (signal.aborted) throw abortError();
-    const hop = await request(
-      current,
-      targets,
-      { accept: acceptHeader, userAgent: options.userAgent ?? USER_AGENT, acceptEncoding },
-      signal,
-    );
+    const { host: site } = current;
+    const { visitor } = options;
+    const known = knowsOwnName.has(site);
+    let asPerson = visitor && (await aside(() => untilStopped(visitor.headers(current, signal), signal)));
+    // A site that has turned the browser's name away and doesn't know the person isn't asked under it every time.
+    if (known && !asPerson?.cookie) asPerson = undefined;
+    const ask = (as: http.OutgoingHttpHeaders) =>
+      request(
+        current,
+        targets,
+        {
+          accept: acceptHeader,
+          "accept-language": "en;q=0.9, *;q=0.5",
+          ...as,
+          "accept-encoding": acceptEncoding,
+          ...(range.range ? { range: range.range } : {}),
+          ...(range.range && range.ifRange ? { "if-range": range.ifRange } : {}),
+        },
+        signal,
+      );
+    const knownName = known ? OWN_USER_AGENT : USER_AGENT;
+    let hop = await ask(asPerson ?? { "user-agent": options.userAgent ?? knownName });
+    if (turnsNameAway(hop.status) && options.userAgent === undefined && (asPerson || !known)) {
+      hop.body.destroy();
+      const again = await ask({ "user-agent": OWN_USER_AGENT }).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+        return undefined;
+      });
+      if (again && again.status < 400) knowsOwnName.add(site);
+      hop = again ?? hop;
+    }
 
     if (hop.status >= 300 && hop.status < 400 && hop.location) {
       // Close it: draining would read an endless or huge body with no cap or deadline.
-      hop.response.destroy();
+      hop.body.destroy();
       if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
-      current = new URL(hop.location, current);
+      current = new URL(readableLocation(hop.location), current);
       continue;
     }
     if (hop.status >= 400 || hop.status < 200) {
       // Close it: draining would read an endless or huge body with no cap or deadline.
-      hop.response.destroy();
+      hop.body.destroy();
       throw new HttpError(hop.status, host);
     }
     const type = hop.contentType.split(";")[0].trim().toLowerCase();
     const accepted = [...(options.accept ?? []), ...(options.acceptAlso ?? [])];
     if (options.accept?.length && !accepted.some((a) => (a.endsWith("/") ? type.startsWith(a) : type === a))) {
       // Close it: draining would read an endless or huge body with no cap or deadline.
-      hop.response.destroy();
+      hop.body.destroy();
       throw new Error(`This link isn't a web page (${type || "unknown type"}).`);
     }
     return { hop, url: current };
   }
+}
+
+/** An answer whose body is still to read (see `openFileResponse`). */
+export type FileResponse = {
+  /** The address that answered, after redirects. */
+  url: URL;
+  status: number;
+  contentType: string;
+  headers: http.IncomingHttpHeaders;
+  body: Readable;
+};
+
+/**
+ * GET `url` for a file to be written as it arrives, through the same guard as `safeFetch` (every hop checked and its
+ * checked address pinned, redirects followed by hand, http(s) only, an error status thrown as `HttpError`), asking for
+ * the bytes as they are. `range` asks for the rest of a file (a resume). The body is the caller's to read or destroy;
+ * `signal` ends the request at any point, the body's reading included. No deadline of its own.
+ */
+export async function openFileResponse(
+  url: string,
+  options: Pick<SafeFetchOptions, "maxRedirects" | "userAgent" | "visitor" | "resolve" | "allowAddress">,
+  signal: AbortSignal,
+  range: RangeHeaders = {},
+): Promise<FileResponse> {
+  const { hop, url: reached } = await reach(url, options, signal, "identity", range);
+  return {
+    url: reached,
+    status: hop.status,
+    contentType: hop.contentType,
+    headers: hop.headers,
+    body: hop.body,
+  };
 }
 
 /**
@@ -370,16 +462,29 @@ async function reach(
 export async function safeFetch(url: string, options: SafeFetchOptions = {}): Promise<SafeResponse> {
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
+  let left = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  let since = Date.now();
+  const expire = () => {
     timedOut = true;
     controller.abort();
-  }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  };
+  let timer = setTimeout(expire, left);
+  const aside = async <T>(work: () => Promise<T>): Promise<T> => {
+    clearTimeout(timer);
+    left -= Date.now() - since;
+    try {
+      return await work();
+    } finally {
+      since = Date.now();
+      timer = setTimeout(expire, Math.max(left, 1));
+    }
+  };
   const stop = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   options.signal?.addEventListener("abort", stop);
 
   try {
-    const { hop, url: reached } = await reach(url, options, controller.signal);
+    const { hop, url: reached } = await reach(url, options, controller.signal, undefined, undefined, aside);
     const body = await readBody(hop, options.maxBytes ?? DEFAULT_MAX_BYTES, controller.signal);
     return { url: reached.toString(), status: hop.status, contentType: hop.contentType, body };
   } catch (error) {
@@ -394,7 +499,7 @@ export async function safeFetch(url: string, options: SafeFetchOptions = {}): Pr
 
 export type SafeDownloadOptions = Pick<
   SafeFetchOptions,
-  "signal" | "maxRedirects" | "userAgent" | "resolve" | "allowAddress"
+  "signal" | "maxRedirects" | "userAgent" | "visitor" | "resolve" | "allowAddress"
 > & {
   /** Largest file to write, after decompression. */
   maxBytes: number;
@@ -448,26 +553,26 @@ export async function safeDownload(
     const type = hop.contentType.split(";")[0].trim().toLowerCase();
     if (options.refuse?.includes(type)) {
       // Close it: draining would read an endless or huge body with no cap or deadline.
-      hop.response.destroy();
+      hop.body.destroy();
       throw new Error(`This link isn't a file (${type}).`);
     }
     const tooLarge = () => new Error(`The file is larger than ${formatSize(options.maxBytes)}.`);
     // A server that compressed the transfer anyway is unpacked. But `data.tar.gz` sent as
     // "gzip-encoded" (Apache's AddEncoding does that to .gz files) is the file itself: unpacking
     // it would save a tar under a .gz name.
-    const encoding = String(hop.response.headers["content-encoding"] ?? "")
+    const encoding = String(hop.headers["content-encoding"] ?? "")
       .trim()
       .toLowerCase();
     const gzipFile = /\.(gz|tgz)$/i.test(filePath) && (encoding === "gzip" || encoding === "x-gzip");
     const unzip = gzipFile ? undefined : decoder(encoding);
     // The size the server announces, when it is the file's own (not a compressed transfer's).
-    const announced = Number(hop.response.headers["content-length"]);
+    const announced = Number(hop.headers["content-length"]);
     if (!unzip && Number.isFinite(announced) && announced > options.maxBytes) {
-      hop.response.destroy();
+      hop.body.destroy();
       throw tooLarge();
     }
-    const stream: Readable = unzip ? hop.response.pipe(unzip) : hop.response;
-    if (unzip) hop.response.on("error", (error) => unzip.destroy(error));
+    const stream: Readable = unzip ? hop.body.pipe(unzip) : hop.body;
+    if (unzip) hop.body.on("error", (error) => unzip.destroy(error));
     const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
     let bytes = 0;
     try {
@@ -483,7 +588,7 @@ export async function safeDownload(
         arm(idleMs);
       }
     } finally {
-      hop.response.destroy();
+      hop.body.destroy();
       unzip?.destroy();
     }
     await handle.close();

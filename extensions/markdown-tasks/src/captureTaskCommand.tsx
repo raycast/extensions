@@ -13,13 +13,24 @@ import {
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { captureTask, cleanProjectName, createProject, ensureNote, Project } from "./api/captureTask.service";
-import { getTaskSettings, getTaskRoot, loadProjects } from "./api/taskSettings";
+import {
+  captureTask,
+  cleanProjectName,
+  createProject,
+  ensureArea,
+  ensureNote,
+  Project,
+} from "./api/captureTask.service";
+import { areaFor, areaFromValue, areaValue, groupByArea } from "./api/areas";
+import { getTaskSettings, getTaskRoot, loadPlaces } from "./api/taskSettings";
 import { isPriority } from "./api/priority";
 import { PriorityDropdown } from "./components/tasks/EditTaskForm";
+import { areaIcon } from "./components/tasks/taskUi";
 
 const INBOX = "__inbox__";
 const NEW_PROJECT = "__new_project__";
+const NEW_AREA = "__new_area__";
+const NO_AREA = "";
 const cache = new Cache();
 const LAST_PROJECT_KEY = "capture-task-last-project";
 
@@ -28,6 +39,9 @@ interface FormValues {
   notes: string;
   project: string;
   newProject?: string;
+  /** Area value for a new project */
+  projectArea?: string;
+  newArea?: string;
   when: Date | null;
   due: Date | null;
   priority?: string;
@@ -55,17 +69,29 @@ export default function CaptureTaskCommand(
   // Projects created from this form, shown before the loaded ones.
   const [created, setCreated] = useState<Project[]>([]);
   const [newProjectError, setNewProjectError] = useState<string>();
+  const [newAreaError, setNewAreaError] = useState<string>();
+  // Starts as the area the form was opened from, if any.
+  const [projectArea, setProjectArea] = useState<string>(
+    () => draft?.projectArea ?? (areaFromValue(project) !== undefined ? project : NO_AREA)
+  );
+  const namesArea = project === NEW_AREA || (project === NEW_PROJECT && projectArea === NEW_AREA);
 
   const { data, isLoading: loading } = usePromise(
     async () => {
       const root = await getTaskRoot(settings);
-      return { root, projects: await loadProjects(root, settings) };
+      return { root, ...(await loadPlaces(root, settings)) };
     },
     [],
     { failureToastOptions: { title: "Couldn't load projects" } }
   );
   const root = data?.root;
   const projects = [...created, ...(data?.projects ?? [])];
+  const areas = data?.areas ?? [];
+  /** The area a dropdown value stands for: a listed one, or the name typed for a new one. */
+  const pickedArea = (value: string | undefined, newName: string | undefined) =>
+    value === NEW_AREA
+      ? areaFor(newName ?? "", areas, settings.areasFolder)
+      : areas.find((a) => a.key === areaFromValue(value));
 
   async function submit(values: FormValues) {
     if (!root) {
@@ -80,17 +106,30 @@ export default function CaptureTaskCommand(
         return;
       }
     }
+    if (namesArea && !values.newArea?.trim()) {
+      setNewAreaError("Enter an area name.");
+      return;
+    }
     let target = values.project === INBOX ? settings.inboxNotePath : values.project;
     let label = projects.find((p) => p.relativePath === target)?.title ?? "Inbox";
     try {
       if (values.project === INBOX) await ensureNote(root.path, target);
+      const area = pickedArea(values.project, values.newArea);
+      if (area) {
+        await ensureArea(root.path, area, settings.query, settings.heading);
+        target = area.relativePath;
+        label = area.name;
+      } else if (areaFromValue(values.project) !== undefined) {
+        throw new Error("That area no longer exists. Pick another.");
+      }
       if (values.project === NEW_PROJECT) {
         const project = await createProject(
           root.path,
           values.newProject ?? "",
           settings.query,
           settings.heading,
-          settings.projectsFolder
+          settings.projectsFolder,
+          pickedArea(values.projectArea, values.newArea)?.name
         );
         // Keep it selectable if adding the task below fails.
         setCreated((current) => [project, ...current]);
@@ -112,7 +151,12 @@ export default function CaptureTaskCommand(
         settings.heading,
         settings.position
       );
-      if (prefs.rememberProject) cache.set(LAST_PROJECT_KEY, values.project === NEW_PROJECT ? target : values.project);
+      if (prefs.rememberProject) {
+        cache.set(
+          LAST_PROJECT_KEY,
+          area ? areaValue(area.key) : values.project === NEW_PROJECT ? target : values.project
+        );
+      }
       await showToast({ style: Toast.Style.Success, title: `Added to ${label}` });
       await popToRoot();
       await closeMainWindow();
@@ -147,23 +191,29 @@ export default function CaptureTaskCommand(
       />
       <Form.Dropdown
         id="project"
-        title="Project"
-        placeholder="Type to search projects"
+        title="List"
+        placeholder="Type to search projects and areas"
         value={project}
         onChange={setProject}
       >
         <Form.Dropdown.Item value={INBOX} title="Inbox" icon={Icon.Tray} />
-        {projects.map((p) => (
-          <Form.Dropdown.Item
-            key={p.relativePath}
-            value={p.relativePath}
-            title={p.title}
-            icon={Icon.List}
-            keywords={p.aliases}
-          />
+        {groupByArea(projects, areas).map(({ area, items }) => (
+          <Form.Dropdown.Section key={area?.key ?? ""}>
+            {area ? <Form.Dropdown.Item value={areaValue(area.key)} title={area.name} icon={areaIcon} /> : null}
+            {items.map((p) => (
+              <Form.Dropdown.Item
+                key={p.relativePath}
+                value={p.relativePath}
+                title={p.title}
+                icon={Icon.List}
+                keywords={area ? [...p.aliases, area.name] : p.aliases}
+              />
+            ))}
+          </Form.Dropdown.Section>
         ))}
         <Form.Dropdown.Section>
           <Form.Dropdown.Item value={NEW_PROJECT} title="New Project…" icon={Icon.PlusCircle} />
+          <Form.Dropdown.Item value={NEW_AREA} title="New Area…" icon={Icon.PlusCircle} />
         </Form.Dropdown.Section>
       </Form.Dropdown>
       {project === NEW_PROJECT && (
@@ -179,12 +229,31 @@ export default function CaptureTaskCommand(
           }<name>.md, marked as a project.`}
         />
       )}
+      {project === NEW_PROJECT && (
+        <Form.Dropdown id="projectArea" title="Area" value={projectArea} onChange={setProjectArea}>
+          <Form.Dropdown.Item value={NO_AREA} title="None" icon={Icon.Minus} />
+          {areas.map((a) => (
+            <Form.Dropdown.Item key={a.key} value={areaValue(a.key)} title={a.name} icon={areaIcon} />
+          ))}
+          <Form.Dropdown.Item value={NEW_AREA} title="New Area…" icon={Icon.PlusCircle} />
+        </Form.Dropdown>
+      )}
+      {namesArea && (
+        <Form.TextField
+          id="newArea"
+          title="Area Name"
+          placeholder="Personal"
+          defaultValue={draft?.newArea}
+          error={newAreaError}
+          onChange={() => setNewAreaError(undefined)}
+        />
+      )}
       <Form.DatePicker
         id="when"
         title="When"
         type={Form.DatePicker.Type.Date}
         defaultValue={draft?.when ? new Date(draft.when) : undefined}
-        info="The day you plan to do it (scheduled). Leave empty for Anytime."
+        info="The day you plan to do it (scheduled). Leave empty for no date."
       />
       <Form.DatePicker
         id="due"
