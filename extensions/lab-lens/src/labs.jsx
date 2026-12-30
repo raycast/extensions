@@ -215,7 +215,7 @@ export default function LabResults({ launchContext, arguments: args }) {
               title={title}
               subtitle={
                 context.omitted
-                  ? context.omitted + " tests without tables"
+                  ? context.omitted + " unavailable in this panel"
                   : "Select a test"
               }
             >

@@ -52,6 +52,12 @@ export function matchesBand(label, a) {
   const hi = compare(a, age(end, v));
   return (op === ">" ? lo > 0 : lo >= 0) && (exclusive ? hi < 0 : hi <= 0);
 }
+function matchesWeek(label, week) {
+  if (week === null) return true;
+  const band = label.match(/^Weeks? (\d+)(?:–(\d+))?$/);
+  return !band || (week >= +band[1] && week <= +(band[2] || band[1]));
+}
+
 export function specialist(input) {
   const parsed = adultAge(normalise(input));
   let q = orderLab(parsed.input);
@@ -116,7 +122,18 @@ export function specialist(input) {
       return {};
     const table = preg ? pregnancyTables : children;
     const included = panel ? search(keyForPanel || panel).items : candidates;
-    const items = included.filter((l) => table[l.id]);
+    const supported = included.filter((lab) => table[lab.id]);
+    const items = supported.filter((lab) =>
+      table[lab.id].rows.some(([label]) => matchesWeek(label, gestWeek)),
+    );
+    if (supported.length && !items.length) {
+      const bands = supported.flatMap((lab) =>
+        table[lab.id].rows.map(([label]) => label.replace(/^Weeks? /, "")),
+      );
+      return {
+        message: `No ranges for week ${gestWeek} · Available weeks: ${[...new Set(bands)].join(", ")}`,
+      };
+    }
     const context = [
       ...ages.map(([token]) => token),
       ...(q.match(child) || []),
@@ -159,10 +176,7 @@ export function specialist(input) {
         "Age outside child lookup · Use the adult reference if appropriate",
     };
   let rows = group.rows.filter(([label]) => {
-    if (gestWeek !== null) {
-      const w = label.match(/^Weeks? (\d+)(?:–(\d+))?$/);
-      if (w) return gestWeek >= +w[1] && gestWeek <= +(w[2] || w[1]);
-    }
+    if (!matchesWeek(label, gestWeek)) return false;
     if (stage.length && /^Trimester /.test(label))
       return label.includes(stage[0]);
     if (

@@ -119,7 +119,7 @@ function splitNames(q) {
         key === "mg" &&
         seen &&
         /\d$/.test(tokens[i - 1]) &&
-        !/^[<>≤≥]?(?:\d|\.)/.test(tokens[i + 1] || "")
+        !/^[=<>≤≥]?(?:\d|\.)/.test(tokens[i + 1] || "")
       )
         continue;
       if (seen) {
@@ -150,16 +150,28 @@ function batch(parts, policy) {
     )
   )
     return [failure("Check age", "Supported ages are up to 120 years.")];
-  const gestationalWeek = /\b\d+\s*(?:weeks?|wks?)\b/;
+  const weekPattern = /\b\d+\s*(?:weeks?|wks?)\b/g;
   const entries = parts.map((part) => {
     const gestationalContext =
       /\b(?:hcg|bhcg|pregnant|pregnancy|trimester|t[123])\b/.test(part) &&
       !/\burine hcg\b/.test(part);
-    const week = gestationalContext
-      ? part.match(gestationalWeek)?.[0]
-      : undefined;
-    return { text: week ? part.replace(gestationalWeek, " ") : part, week };
+    const weeks = part.match(weekPattern) || [];
+    const week = gestationalContext ? weeks[0] : undefined;
+    return { text: week ? part.replace(weekPattern, " ") : part, week, weeks };
   });
+  if (entries.some((entry) => entry.week)) {
+    const weeks = entries.flatMap((entry) => entry.weeks);
+    if (
+      entries.some(({ week, weeks }) => weeks.length > (week ? 1 : 0)) ||
+      new Set(weeks.map((token) => parseInt(token, 10))).size > 1
+    )
+      return [
+        failure(
+          "Conflicting weeks",
+          "Use one gestational week and enter infant results separately.",
+        ),
+      ];
+  }
   const found = entries.flatMap(({ text }) => text.match(modifier) || []);
   const sexes = new Set(
     found.filter((x) => /^(?:male|female|m|f)$/.test(x)).map((x) => x[0]),
