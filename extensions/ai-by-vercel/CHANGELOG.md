@@ -1,6 +1,6 @@
 # AI by Vercel Changelog
 
-## [Credit Widgets and AI Tools] - {PR_MERGE_DATE}
+## [Credit Widgets and AI Tools] - 2026-12-30
 
 - Add separate **Token Pass** and **AI Gateway Credits** widgets with manual refresh and links to the dashboard.
 - Show monthly and five-hour usage together in Token Pass, including on narrow cards.
