@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Postey MCP Server] - 2026-12-30
+
+- Add Postey to the official registry: write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, reply to comments, read analytics and send automatic comment-to-DM replies. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Superscribe MCP Server] - 2026-12-30
 
 - Add Superscribe to the official registry: list, read and search the transcripts and summaries of your own phone calls, meetings and dictations, and get usage reports. Hosted Streamable HTTP server at https://superscribe.io/mcp with an API key in the `x-api-key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
