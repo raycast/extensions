@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { existsSync, lstatSync, readFileSync } from "fs";
 import { parseJsonImport, saveShortcuts, mergeShortcuts, loadShortcuts } from "./data";
@@ -24,7 +24,7 @@ export function ImportForm({ mutate }: { mutate: () => void }) {
       isLoading={importing}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Import & Merge" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Import & Merge" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
       navigationTitle="Import Shortcuts"
@@ -56,7 +56,7 @@ async function runImport(values: ImportValues, mutate: () => void, done: () => v
     const dupNote = skipped > 0 ? ` (skipped ${skipped} duplicate${skipped === 1 ? "" : "s"})` : "";
     showToast({ style: Toast.Style.Success, title: `Imported ${added.length} shortcuts${dupNote}` });
   } catch (e) {
-    showToast({ style: Toast.Style.Failure, title: "Import failed", message: (e as Error).message });
+    await showFailureToast(e, { title: "Import failed" });
   } finally {
     done();
   }

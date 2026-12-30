@@ -1,4 +1,13 @@
-import { Cache, LaunchType, LocalStorage, Toast, environment, getPreferenceValues, showToast } from "@raycast/api";
+import {
+  Cache,
+  LaunchType,
+  LocalStorage,
+  Toast,
+  environment,
+  getPreferenceValues,
+  showHUD,
+  showToast,
+} from "@raycast/api";
 import { createHash } from "crypto";
 import uniqWith from "lodash.uniqwith";
 import { FetcherArgs, FetcherResponse, TimeEntry, Project, Task, User, Workspace } from "./types";
@@ -215,10 +224,9 @@ export function dateDiffToString(a: Date, b: Date): string {
 
 export function getElapsedTime(entry: TimeEntry): string {
   if (entry?.timeInterval?.start) {
-    return dateDiffToString(
-      entry?.timeInterval?.end ? new Date(entry.timeInterval.end) : new Date(),
-      new Date(entry.timeInterval.start),
-    );
+    const start = new Date(entry.timeInterval.start);
+    const end = entry.timeInterval.end ? new Date(entry.timeInterval.end) : new Date();
+    return dateDiffToString(end < start ? start : end, start);
   }
 
   return ``;
@@ -369,7 +377,11 @@ export async function stopCurrentTimer(callback?: () => void): Promise<void> {
       callback();
     }
   } else {
-    notify(Toast.Style.Failure, "No timer running");
+    if (environment.launchType === LaunchType.Background) await showHUD("Could not stop timer");
+    else
+      await showFailureToast(error ?? new Error("Check the active timer in Clockify"), {
+        title: "Could not stop timer",
+      });
   }
 }
 

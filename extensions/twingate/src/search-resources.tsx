@@ -18,6 +18,10 @@ import { ResourceListItem } from "./components/ResourceListItem";
 import { useFavorites } from "./hooks/useFavorites";
 import { parseShortcut, DEFAULT_SHORTCUTS } from "./utils/shortcuts";
 
+// Every row carries its own action panel, so rendering thousands of resources
+// exceeds the worker's memory limit. Search still runs on the full list.
+const MAX_VISIBLE_RESOURCES = 100;
+
 // Helper function for error toast configuration
 function getErrorToastConfig(error: TwingateError): {
   title: string;
@@ -206,6 +210,13 @@ export default function SearchResourcesCommand() {
     return sortWithFavorites(filtered, (a, b) => a.name.localeCompare(b.name));
   }, [resources, searchText, favorites, sortWithFavorites]);
 
+  const visibleResources = filteredResources?.slice(0, MAX_VISIBLE_RESOURCES);
+  const totalMatches = filteredResources?.length ?? 0;
+  const sectionTitle =
+    totalMatches > MAX_VISIBLE_RESOURCES
+      ? `Showing ${MAX_VISIBLE_RESOURCES} of ${totalMatches} – search to narrow down`
+      : undefined;
+
   const openResource = async (resource: ResourceData) => {
     try {
       // Track resource access
@@ -324,26 +335,30 @@ export default function SearchResourcesCommand() {
           }
         />
       ) : (
-        filteredResources?.map((resource) => (
-          <ResourceListItem
-            key={resource.id}
-            resource={resource}
-            isFavorite={favorites.has(resource.id)}
-            onToggleFavorite={() => toggleFavorite(resource.id, resource.name)}
-            onOpen={() => openResource(resource)}
-            debugMode={debugMode}
-            onToggleDebugMode={async () => {
-              const isEnabled = await DebugLogger.toggleDebugMode();
-              setDebugMode(isEnabled);
-              showToast({
-                style: Toast.Style.Success,
-                title: "Debug Mode",
-                message: isEnabled ? "Enabled" : "Disabled",
-              });
-            }}
-            shortcuts={shortcuts}
-          />
-        ))
+        <List.Section title={sectionTitle}>
+          {visibleResources?.map((resource) => (
+            <ResourceListItem
+              key={resource.id}
+              resource={resource}
+              isFavorite={favorites.has(resource.id)}
+              onToggleFavorite={() =>
+                toggleFavorite(resource.id, resource.name)
+              }
+              onOpen={() => openResource(resource)}
+              debugMode={debugMode}
+              onToggleDebugMode={async () => {
+                const isEnabled = await DebugLogger.toggleDebugMode();
+                setDebugMode(isEnabled);
+                showToast({
+                  style: Toast.Style.Success,
+                  title: "Debug Mode",
+                  message: isEnabled ? "Enabled" : "Disabled",
+                });
+              }}
+              shortcuts={shortcuts}
+            />
+          ))}
+        </List.Section>
       )}
     </List>
   );
