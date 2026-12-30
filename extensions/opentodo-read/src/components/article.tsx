@@ -24,9 +24,12 @@ const STATE: Record<string, { icon: Icon; color: Color; name: string }> = {
   skipped: { icon: Icon.Forward, color: Color.SecondaryText, name: "Skipped" },
 };
 
+/** The server remembers the time of a put-off article also after it was read. */
+const isLater = (article: Article) => !!article.later && !article.read;
+
 function stateOf(article: Article) {
   if (article.kept) return { icon: Icon.Bookmark, color: Color.Green, name: "Kept" };
-  if (article.later) return { icon: Icon.Clock, color: Color.Purple, name: "Later" };
+  if (isLater(article)) return { icon: Icon.Clock, color: Color.Purple, name: "Later" };
   return STATE[article.state] ?? STATE[article.read ? "read" : "new"];
 }
 
@@ -119,13 +122,13 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
               onAction={() => change(article, { do: "later", until: laterTime(when) }, "Put off", reload)}
             />
           ))}
-          {article.later && (
+          {isLater(article) && (
             <Action
               title="Take Back from Later"
               onAction={() =>
                 act("Updating article", () => readApi().setArticle(article.id, { later: "" }), "Back", {
                   later: undefined,
-                  state: article.read ? article.state : "started",
+                  state: "started",
                 })
               }
             />
@@ -149,13 +152,13 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
         <Action
           title="More Like This"
           icon={Icon.ThumbsUp}
-          shortcut={Keyboard.Shortcut.Common.MoveUp}
+          shortcut={shortcut("m", true)}
           onAction={() => act("Saving", () => readApi().feedback(article.id, true), "More like this")}
         />
         <Action
           title="Less Like This"
           icon={Icon.ThumbsDown}
-          shortcut={Keyboard.Shortcut.Common.MoveDown}
+          shortcut={shortcut("l", true)}
           onAction={() => act("Saving", () => readApi().feedback(article.id, false), "Less like this")}
         />
       </ActionPanel.Section>
@@ -280,6 +283,7 @@ export function ArticleDetail({ id }: { id: number }) {
                 icon={Icon.CheckCircle}
                 onAction={() => change(data, { do: "read" }, "Read", reload)}
               />
+              <ArticleActions article={data} reload={reload} />
               <Action
                 title="Load Full Page"
                 icon={Icon.Download}
@@ -289,7 +293,6 @@ export function ArticleDetail({ id }: { id: number }) {
                   if (outcome.ok) await show(outcome.result);
                 }}
               />
-              <ArticleActions article={data} reload={reload} />
             </>
           )}
           {!data && <PreferencesAction />}

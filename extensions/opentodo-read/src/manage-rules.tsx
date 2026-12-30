@@ -20,6 +20,14 @@ export default function ManageRules() {
   const remove = async (what: string, name: string, action: () => Promise<unknown>) => {
     if (await confirm(`Remove this ${what}?`, name, "Remove")) await act("Removing", action, "Removed");
   };
+  // Second in each menu, so that ⌘⏎ never changes anything.
+  const web = (
+    <Action
+      title="Open OpenTodo Read to Add a Rule"
+      icon={Icon.Globe}
+      onAction={() => run("Opening OpenTodo Read", async () => open(readApi().http.baseUrl), "Opened")}
+    />
+  );
   const create = (
     <ActionPanel.Section>
       <Action.Push
@@ -34,11 +42,6 @@ export default function ManageRules() {
         shortcut={Keyboard.Shortcut.Common.New}
         target={<WatcherForm reload={revalidate} />}
       />
-      <Action
-        title="Open OpenTodo Read to Add a Rule"
-        icon={Icon.Globe}
-        onAction={() => run("Opening OpenTodo Read", async () => open(readApi().http.baseUrl), "Opened")}
-      />
       <PreferencesAction />
     </ActionPanel.Section>
   );
@@ -46,6 +49,7 @@ export default function ManageRules() {
     <List isLoading={isLoading} searchBarPlaceholder="Filter rules, mutes, and watchers">
       <Empty error={error} title="No Rules, Mutes, or Watchers">
         {create}
+        {web}
       </Empty>
       <List.Section title="Watchers">
         {data?.watchers.map((watcher) => (
@@ -62,6 +66,7 @@ export default function ManageRules() {
                   icon={Icon.List}
                   target={<BrowseArticles place={`watcher:${watcher.id}`} title={watcher.name || watcher.words} />}
                 />
+                {web}
                 <Action
                   title="Mark as Seen"
                   icon={Icon.CheckCircle}
@@ -97,6 +102,7 @@ export default function ManageRules() {
                   icon={Icon.SpeakerOn}
                   onAction={() => act("Ending", () => readApi().unmute(mute.id), "Mute ended")}
                 />
+                {web}
                 {create}
               </ActionPanel>
             }
@@ -118,6 +124,7 @@ export default function ManageRules() {
                   icon={rule.paused ? Icon.Play : Icon.Pause}
                   onAction={() => act("Saving", () => readApi().pauseRule(rule.id, !rule.paused), "Saved")}
                 />
+                {web}
                 <Action
                   title="Remove Rule"
                   icon={Icon.Trash}

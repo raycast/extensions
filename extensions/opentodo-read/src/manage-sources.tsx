@@ -74,6 +74,7 @@ export default function ManageSources() {
                     {/^https?:/i.test(source.siteUrl) && (
                       <Action.OpenInBrowser title="Open Site" url={source.siteUrl} />
                     )}
+                    <Action.CopyToClipboard title="Copy Feed URL" content={source.url} />
                     <ActionPanel.Section>
                       <Action
                         title="Refresh"
@@ -118,7 +119,6 @@ export default function ManageSources() {
                           />
                         ))}
                       </ActionPanel.Submenu>
-                      <Action.CopyToClipboard title="Copy Feed URL" content={source.url} />
                       <Action
                         title="Unfollow"
                         icon={Icon.Trash}
