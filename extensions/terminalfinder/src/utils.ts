@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { findApplication } from "./application";
-import { extractCmuxWorkingDirectory } from "./cmux";
+import { parseCmuxWorkingDirectory } from "./cmux";
 import { formatCmuxError } from "./cmux-error";
 import { getTerminalLaunchAction, type LaunchAction } from "./launcher";
 import { extractTernWorkingDirectory, type TernSessionList } from "./tern";
@@ -71,8 +71,7 @@ export async function runCmuxCommand(args: string[]) {
 
 export async function getCmuxWorkingDirectory() {
   const stdout = await runCmuxCommand(["--json", "sidebar-state"]);
-  const parsed = JSON.parse(stdout) as unknown;
-  return extractCmuxWorkingDirectory(parsed);
+  return parseCmuxWorkingDirectory(stdout);
 }
 
 const TERN_COMMAND_TIMEOUT_MS = 10_000;

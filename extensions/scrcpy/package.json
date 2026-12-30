@@ -4,8 +4,11 @@
   "title": "Scrcpy",
   "description": "Mirror your Android phone screen on your Mac with scrcpy and adb, choosing a connected device.",
   "icon": "icon.png",
+  "platforms": ["macOS"],
   "author": "zcfan",
-  "contributors": [],
+  "contributors": [
+    "0xdhrv"
+  ],
   "pastContributors": [
     "Lemon"
   ],
@@ -41,11 +44,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.48.5"
+    "@raycast/api": "^1.48.5",
+    "shell-quote": "^1.12.1"
   },
   "devDependencies": {
     "@types/node": "18.8.3",
     "@types/react": "18.0.9",
+    "@types/shell-quote": "^1.7.5",
     "@typescript-eslint/eslint-plugin": "^5.0.0",
     "@typescript-eslint/parser": "^5.0.0",
     "eslint": "^7.32.0",
