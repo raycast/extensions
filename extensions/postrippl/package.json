@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "postrippl",
   "title": "Postrippl",
-  "description": "Schedule and publish posts to Instagram, TikTok, YouTube, LinkedIn, X and five more social networks with Postrippl. Requires a Postrippl plan.",
+  "description": "Schedule and publish posts to Instagram, TikTok, YouTube, LinkedIn, X and five more social networks. Requires a Postrippl plan.",
   "icon": "icon.png",
   "author": "dorianbaffier",
   "owner": "postrippl",

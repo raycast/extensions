@@ -4,7 +4,7 @@ Schedule and publish posts to Instagram, TikTok, YouTube, LinkedIn, X, Facebook,
 
 ## Setup
 
-1. Connect your social accounts in Postrippl, on the [Accounts page](https://postrippl.com/sns). You need a [Postrippl plan](https://postrippl.com/pricing). Every plan starts with a 7-day free trial.
+1. Connect your social accounts in Postrippl, on the [Accounts page](https://postrippl.com/sns). You need a [Postrippl plan](https://postrippl.com/pricing). Every plan starts with a 7-day free trial, then it is paid.
 2. In Postrippl, open [Settings, then API](https://postrippl.com/posts?settings=api), and create a key. It is shown once.
 3. Paste the key when Raycast asks for it.
 
