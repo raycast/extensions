@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "daily-todos",
+  "description": "Plan your day with a todo list that rolls unfinished items over to the next day and lets you comment on each one.",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "author": "ahmar_siddiqui",
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint",
+    "publish": "ray publish",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run",
+    "validate": "vp check && vp test run && ray build && ray lint"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@raycast/eslint-plugin": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "vite-plus": "1.12.0"
+  },
+  "icon": "icon.png",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "commands": [
+    {
+      "name": "daily-todos",
+      "title": "Daily Todos",
+      "description": "See today's todos, mark them done and comment on them",
+      "mode": "view"
+    },
+    {
+      "name": "add-todo",
+      "title": "Add Todo",
+      "description": "Add a todo to today without opening the list",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Todo",
+          "required": true
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "placeholder": "Comment",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "title": "Daily Todos"
+}
