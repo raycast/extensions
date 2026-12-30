@@ -1,5 +1,11 @@
 # OmniFocus Changelog
 
+## [Capture Tasks with AI] - {PR_MERGE_DATE}
+
+### Added
+
+- Capture tasks from selected or copied text with Raycast AI or an OpenAI-compatible endpoint. Review dates, reminders, project and tag suggestions, and possible duplicates before saving.
+
 ## [Today widget] - 2026-12-11
 
 ### Added

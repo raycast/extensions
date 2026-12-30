@@ -8,7 +8,8 @@
   "contributors": [
     "alanwill",
     "ashish_anant",
-    "arjunurs"
+    "arjunurs",
+    "luckykong"
   ],
   "categories": [
     "Productivity",
@@ -37,6 +38,241 @@
       "subtitle": "OmniFocus",
       "description": "Add a task to OmniFocus.",
       "mode": "view"
+    },
+    {
+      "name": "capture-with-ai",
+      "title": "Capture Tasks with AI",
+      "subtitle": "OmniFocus",
+      "description": "Extract tasks from selected text or the clipboard and review them before adding them to OmniFocus.",
+      "mode": "view",
+      "keywords": [
+        "ofai",
+        "任务",
+        "待办",
+        "捕捉",
+        "智能录入",
+        "capture"
+      ],
+      "preferences": [
+        {
+          "name": "language",
+          "title": "Review Language",
+          "description": "Language for the review form and note headings. Task titles follow the source text.",
+          "type": "dropdown",
+          "required": false,
+          "default": "auto",
+          "data": [
+            {
+              "title": "System",
+              "value": "auto"
+            },
+            {
+              "title": "English",
+              "value": "en"
+            },
+            {
+              "title": "简体中文",
+              "value": "zh"
+            }
+          ]
+        },
+        {
+          "name": "provider",
+          "title": "AI Provider",
+          "description": "The text goes to the selected provider. There is no automatic fallback.",
+          "type": "dropdown",
+          "required": false,
+          "default": "raycast",
+          "data": [
+            {
+              "value": "raycast",
+              "title": "Raycast AI"
+            },
+            {
+              "value": "custom",
+              "title": "Custom API (OpenAI Compatible)"
+            }
+          ]
+        },
+        {
+          "name": "baseUrl",
+          "title": "Custom Base URL",
+          "description": "Use an HTTPS base URL ending in /v1 or a full /chat/completions endpoint. HTTP is allowed on localhost.",
+          "type": "textfield",
+          "required": false
+        },
+        {
+          "name": "model",
+          "title": "Custom Model",
+          "description": "Model ID for the custom endpoint.",
+          "type": "textfield",
+          "required": false
+        },
+        {
+          "name": "apiKey",
+          "title": "Custom API Key",
+          "description": "Only sent to the configured custom endpoint. Leave empty for servers without authentication.",
+          "type": "password",
+          "required": false
+        },
+        {
+          "name": "source",
+          "title": "Text Source",
+          "description": "Read only when you run the command.",
+          "type": "dropdown",
+          "required": false,
+          "default": "prefer",
+          "data": [
+            {
+              "value": "prefer",
+              "title": "Selection, Then Clipboard"
+            },
+            {
+              "value": "selection",
+              "title": "Selection Only"
+            },
+            {
+              "value": "clipboard",
+              "title": "Clipboard Only"
+            }
+          ]
+        },
+        {
+          "name": "lead",
+          "title": "Default Reminder",
+          "description": "Explicit reminder instructions take precedence.",
+          "type": "dropdown",
+          "required": false,
+          "default": "2880",
+          "data": [
+            {
+              "value": "2880",
+              "title": "2 Days Before"
+            },
+            {
+              "value": "1440",
+              "title": "1 Day Before"
+            },
+            {
+              "value": "60",
+              "title": "1 Hour Before"
+            },
+            {
+              "value": "0",
+              "title": "At the Scheduled Time"
+            },
+            {
+              "value": "none",
+              "title": "Only When Requested"
+            }
+          ]
+        },
+        {
+          "name": "matching",
+          "title": "Projects and Tags",
+          "description": "AI matching sends active project and tag names to the selected provider. Local matching keeps names on this Mac.",
+          "type": "dropdown",
+          "required": false,
+          "default": "ai",
+          "data": [
+            {
+              "value": "ai",
+              "title": "Match with AI"
+            },
+            {
+              "value": "local",
+              "title": "Match Names Locally"
+            },
+            {
+              "value": "none",
+              "title": "Inbox Only"
+            }
+          ]
+        },
+        {
+          "name": "planning",
+          "title": "Planned Date",
+          "description": "Keep explicit execution times separate from deadlines.",
+          "type": "dropdown",
+          "required": false,
+          "default": "auto",
+          "data": [
+            {
+              "value": "auto",
+              "title": "Use Explicit Time or Schedule Automatically"
+            },
+            {
+              "value": "explicit",
+              "title": "Explicit Time Only"
+            },
+            {
+              "value": "none",
+              "title": "Leave Empty"
+            }
+          ]
+        },
+        {
+          "name": "split",
+          "title": "Multiple Tasks",
+          "description": "Review multiple actions from the same text.",
+          "type": "dropdown",
+          "required": false,
+          "default": "yes",
+          "data": [
+            {
+              "value": "yes",
+              "title": "Split into Tasks"
+            },
+            {
+              "value": "no",
+              "title": "Combine into One Task"
+            }
+          ]
+        },
+        {
+          "name": "original",
+          "title": "Original Text",
+          "description": "Choose whether to append the full source to every selected task.",
+          "type": "dropdown",
+          "required": false,
+          "default": "yes",
+          "data": [
+            {
+              "value": "yes",
+              "title": "Keep Full Text"
+            },
+            {
+              "value": "no",
+              "title": "Summary and Notes Only"
+            }
+          ]
+        },
+        {
+          "name": "duplicates",
+          "title": "Possible Duplicates",
+          "description": "Compare with unfinished tasks and other tasks in the batch locally.",
+          "type": "dropdown",
+          "required": false,
+          "default": "yes",
+          "data": [
+            {
+              "value": "yes",
+              "title": "Check and Warn"
+            },
+            {
+              "value": "no",
+              "title": "Skip Check"
+            }
+          ]
+        },
+        {
+          "name": "rules",
+          "title": "Extraction Rules",
+          "description": "Optional instructions, e.g. keep project codes in task titles.",
+          "type": "textfield",
+          "required": false
+        }
+      ]
     },
     {
       "name": "list-tasks",
