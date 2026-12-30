@@ -1,4 +1,5 @@
 import {
+  formatHostForAuthority,
   hasControlChar,
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
@@ -9,6 +10,7 @@ import {
   normalizeSshDestination,
   normalizeUsername,
   protocolLabel,
+  rustdeskLaunchTarget,
   RemoteProtocol,
 } from "./protocols";
 
@@ -161,20 +163,22 @@ export function findDeviceByNickname(devices: SavedDevice[], query: string | und
   return devices.find((device) => device.nickname === nickname);
 }
 
+export function deviceAddress(device: SavedDeviceRecord): string | undefined {
+  if (device.protocol === "url") return device.customUrl;
+  if (device.protocol === "anydesk") return device.anydeskId;
+  if (device.protocol === "rustdesk") return rustdeskLaunchTarget(device);
+  if (device.protocol === "rdp" && device.rdpFile) return device.rdpFile;
+  return device.host && device.port ? formatHostForAuthority(device.host, device.port) : device.host;
+}
+
 export function deviceSummary(device: SavedDeviceRecord): string {
-  if (device.protocol === "url" && device.customUrl) return device.customUrl;
-  if (device.protocol === "anydesk" && device.anydeskId) {
-    return device.host ? `${device.anydeskId} · ${device.host}` : device.anydeskId;
+  const address = deviceAddress(device) ?? "";
+  if (device.protocol === "url" || (device.protocol === "rdp" && device.rdpFile)) return address;
+  if (device.protocol === "anydesk" || device.protocol === "rustdesk") {
+    const alternate = device.protocol === "anydesk" || device.rustdeskId;
+    return alternate && device.host && device.host !== address ? `${address} · ${device.host}` : address;
   }
-  if (device.protocol === "rustdesk" && device.rustdeskId) {
-    return device.host ? `${device.rustdeskId} · ${device.host}` : device.rustdeskId;
-  }
-  if (device.protocol === "rdp" && device.rdpFile && !device.host) {
-    return device.rdpFile;
-  }
-  const base = device.host ?? device.rdpFile ?? device.rustdeskId ?? device.anydeskId ?? "";
-  const withPort = device.port && base && !base.includes(":") ? `${base}:${device.port}` : base;
-  return device.username && withPort ? `${device.username}@${withPort}` : withPort;
+  return device.username && address ? `${device.username}@${address}` : address;
 }
 
 export function deviceSearchHaystack(device: SavedDevice): string[] {

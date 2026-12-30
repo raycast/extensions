@@ -214,6 +214,20 @@ export function formatHostForAuthority(host: string, port?: number): string {
   return effectivePort ? `${bracketed}:${effectivePort}` : bracketed;
 }
 
+export function rustdeskLaunchTarget(target: {
+  rustdeskId?: string;
+  host?: string;
+  port?: number;
+}): string | undefined {
+  const base = normalizeRustDeskTarget(target.rustdeskId ?? target.host);
+  if (!base) return undefined;
+  if (/^\d{6,12}$/.test(base) || !target.port) return base;
+
+  const parsed = splitHostAndPort(base);
+  if (!parsed || parsed.port) return base;
+  return formatHostForAuthority(parsed.host, target.port);
+}
+
 export function buildRustDeskUrl(target: string, style: RustDeskUriStyle = "connection-new"): string {
   const normalized = normalizeRustDeskTarget(target);
   if (!normalized) {
@@ -337,6 +351,7 @@ function parseAuthorityUrl(raw: string):
       url.hostname.startsWith("[") && url.hostname.endsWith("]") ? url.hostname.slice(1, -1) : url.hostname;
     if (url.protocol === "ssh:" ? !normalizeSshDestination(hostname) : !isValidHost(hostname)) return undefined;
     const port = url.port ? normalizePort(url.port) : undefined;
+    if (url.port && !port) return undefined;
     const username = url.username ? normalizeUsername(decodeURIComponent(url.username)) : undefined;
     return {
       host: hostname,
@@ -456,6 +471,9 @@ export function detectDirectQuery(
       ...parsedHost,
     };
   }
+
+  // An out-of-range port must not turn a hostname into an application scheme.
+  if (/^[a-z0-9.-]+:\d+$/i.test(raw)) return undefined;
 
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
     const customUrl = normalizeCustomUrl(raw);

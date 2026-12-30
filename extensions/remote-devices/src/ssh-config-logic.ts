@@ -115,5 +115,8 @@ export function parseSshConfig(content: string): SshConfigHost[] {
 export function findSshConfigHost(hosts: SshConfigHost[], query: string | undefined): SshConfigHost | undefined {
   const needle = query?.trim().toLowerCase();
   if (!needle) return undefined;
-  return hosts.find((entry) => entry.alias.toLowerCase() === needle || entry.host.toLowerCase() === needle);
+  return (
+    hosts.find((entry) => entry.alias.toLowerCase() === needle) ??
+    hosts.find((entry) => entry.host.toLowerCase() === needle)
+  );
 }

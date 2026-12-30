@@ -1,4 +1,5 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { environment, getPreferenceValues, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
@@ -12,10 +13,9 @@ import {
   formatHostForAuthority,
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
-  normalizeRustDeskTarget,
+  rustdeskLaunchTarget,
   RemoteProtocol,
   RustDeskUriStyle,
-  splitHostAndPort,
 } from "./protocols";
 import { RdpProfile } from "./rdp-files";
 import { recordRecent, RecentConnection } from "./recents";
@@ -59,23 +59,20 @@ export async function writeCachedRdpFile(
   const content = buildRdpFileContent(options);
   const cacheDir = path.join(environment.supportPath, "rdp-cache");
   await mkdir(cacheDir, { recursive: true });
-  const filePath = path.join(cacheDir, `${slugifyLabel(label)}.rdp`);
-  await writeFile(filePath, content, "utf8");
+  const digest = createHash("sha256").update(content).digest("hex").slice(0, 24);
+  const filePath = path.join(cacheDir, `${slugifyLabel(label)}-${digest}.rdp`);
+  const temporaryPath = path.join(cacheDir, `${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporaryPath, content, { mode: 0o600 });
+    await rename(temporaryPath, filePath);
+  } finally {
+    await rm(temporaryPath, { force: true });
+  }
   return filePath;
 }
 
 function getRustDeskStyle(prefs: Preferences): RustDeskUriStyle {
   return prefs.rustdeskUriStyle === "direct" ? "direct" : "connection-new";
-}
-
-function rustdeskLaunchTarget(target: ConnectionTarget): string | undefined {
-  const base = normalizeRustDeskTarget(target.rustdeskId ?? target.host);
-  if (!base) return undefined;
-  if (/^\d{6,12}$/.test(base) || !target.port) return base;
-
-  const parsed = splitHostAndPort(base);
-  if (!parsed || parsed.port) return base;
-  return formatHostForAuthority(parsed.host, target.port);
 }
 
 export function savedDeviceToTarget(device: SavedDevice): ConnectionTarget {

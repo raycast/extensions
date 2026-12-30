@@ -14,6 +14,7 @@ import {
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { DeviceForm } from "./device-form";
 import {
+  deviceAddress,
   deviceSearchHaystack,
   deviceSummary,
   readDevices,
@@ -244,7 +245,7 @@ export default function Command() {
 
   function savedDeviceActions(device: SavedDevice) {
     const target = savedDeviceToTarget(device);
-    const copyValue = device.customUrl ?? device.host ?? device.rustdeskId ?? device.anydeskId ?? device.rdpFile;
+    const copyValue = deviceAddress(device);
     return (
       <ActionPanel>
         <ActionPanel.Section>

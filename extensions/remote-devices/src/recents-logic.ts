@@ -30,7 +30,15 @@ export type RecentConnection = {
 };
 
 export function recentStorageKey(protocol: RemoteProtocol, target: string): string {
-  return `${recentPrefix}${protocol}:${target.toLowerCase()}`;
+  // Old keys folded the entire target. Keep new entries separate until old records are deduplicated.
+  let identity = target;
+  if (protocol === "ssh" || protocol === "vnc") {
+    const hostStart = target.lastIndexOf("@") + 1;
+    identity = target.slice(0, hostStart) + target.slice(hostStart).toLowerCase();
+  } else if (protocol !== "url" && protocol !== "rdp") {
+    identity = target.toLowerCase();
+  }
+  return `${recentPrefix}v2:${protocol}:${identity}`;
 }
 
 export function parseRecentValue(key: string, value: unknown): RecentConnection | undefined {
@@ -102,10 +110,16 @@ export function collectRecents(
     parsed.push(record);
   }
 
-  const sorted = sortRecents(parsed);
-  const recents = sorted.slice(0, limit);
-  for (const overflow of sorted.slice(limit)) {
-    staleKeys.push(overflow.key);
+  const recents: RecentConnection[] = [];
+  const seen = new Set<string>();
+  for (const record of sortRecents(parsed)) {
+    const identity = recentStorageKey(record.protocol, record.target);
+    if (seen.has(identity) || recents.length >= limit) {
+      staleKeys.push(record.key);
+      continue;
+    }
+    seen.add(identity);
+    recents.push(record);
   }
 
   return { recents, staleKeys };

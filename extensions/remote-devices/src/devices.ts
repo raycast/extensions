@@ -24,6 +24,7 @@ import {
 
 export type { SavedDevice };
 export {
+  deviceAddress,
   deviceSearchHaystack,
   deviceSummary,
   findDeviceByNickname,
