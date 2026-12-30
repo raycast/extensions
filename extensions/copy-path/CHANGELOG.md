@@ -1,6 +1,6 @@
 # Copy Path Changelog
 
-## [Support Radian and improve copy tips] - {PR_MERGE_DATE}
+## [Support Radian and improve copy tips] - 2026-12-30
 
 - Copy the active URL in Radian, including the focused pane in a split view.
 - Shorten long paths and URLs in the middle of copy tips, leaving room for the additional item count on the right.
