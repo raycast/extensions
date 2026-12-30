@@ -1,6 +1,6 @@
 # Pulli Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Add URLs, magnet links, and `.torrent` files to Pulli
 - Browse fetches with live progress, then start, stop, open, or remove them
