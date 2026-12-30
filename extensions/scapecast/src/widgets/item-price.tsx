@@ -13,6 +13,7 @@ import {
   itemPricesUrl,
   Timestep,
 } from "../lib/prices";
+import { showResult } from "../lib/show-result";
 import { getSprite } from "../lib/sprites";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,7 +41,7 @@ type Entry = {
   points: Widget.Charts.Point[];
   start: number;
   span: string;
-  historyFailed: boolean;
+  historyError: Error | null;
 };
 
 async function loadEntries(itemNames: string, range: Range, force = false) {
@@ -61,12 +62,14 @@ async function loadEntries(itemNames: string, range: Range, force = false) {
 
   const entries = await Promise.all(
     items.slice(0, MAX_ITEMS).map(async (item): Promise<Entry> => {
-      const [series, sprite] = await Promise.all([
-        getTimeseries(item.id, range.step, force).catch(() => null),
+      const [history, sprite] = await Promise.all([
+        getTimeseries(item.id, range.step, force).then(
+          (series) => ({ series, error: null }),
+          (error) => ({ series: [], error: toError(error) }),
+        ),
         getSprite(item),
       ]);
-      const historyFailed = series == null;
-      const points = (series ?? [])
+      const points = history.series
         .filter((p) => p.timestamp * 1000 >= rangeStart && p.avgHighPrice != null)
         .map((p) => ({ time: p.timestamp * 1000, value: p.avgHighPrice }));
       const buy = latest[item.id]?.high ?? null;
@@ -75,7 +78,17 @@ async function loadEntries(itemNames: string, range: Range, force = false) {
       // Items with less history than the range (e.g. new releases) get a shorter chart, labelled with its real span.
       const start = points[0]?.time ?? rangeStart;
       const span = start - rangeStart > range.days * DAY * 0.1 ? formatSpan(Date.now() - start) : range.label;
-      return { item, sprite, buy, sell: latest[item.id]?.low ?? null, change, points, start, span, historyFailed };
+      return {
+        item,
+        sprite,
+        buy,
+        sell: latest[item.id]?.low ?? null,
+        change,
+        points,
+        start,
+        span,
+        historyError: history.error,
+      };
     }),
   );
   return { entries, notFound };
@@ -85,7 +98,7 @@ export default function ItemPriceWidget() {
   const settings = getPreferenceValues<Settings>();
   const range = RANGES[settings.range] ?? RANGES["1d"];
   // Errors are shown on the card rather than as toasts.
-  const { data, isLoading, error, revalidate } = usePromise(loadEntries, [settings.items, range], {
+  const { data, isLoading, error, revalidate, mutate } = usePromise(loadEntries, [settings.items, range], {
     onError: () => undefined,
   });
 
@@ -96,13 +109,14 @@ export default function ItemPriceWidget() {
 
   const [reloadError, setReloadError] = useState<Error>();
   const reload = async () => {
+    // Show what the reload fetched rather than fetching again, and keep the current data if it failed.
     try {
-      await loadEntries(settings.items, range, true);
-      setReloadError(undefined);
+      const fresh = await loadEntries(settings.items, range, true);
+      mutate(...showResult(fresh));
+      setReloadError(fresh.entries.find((entry) => entry.historyError)?.historyError ?? undefined);
     } catch (error) {
       setReloadError(toError(error));
     }
-    revalidate();
   };
   const reloadNote = reloadError ? ` Last reload failed: ${reloadError.message}.` : "";
 
@@ -116,7 +130,7 @@ export default function ItemPriceWidget() {
       : "Add item names or IDs in Widget Settings.";
     emptyState = <Widget.EmptyState title="No items to show" subtitle={subtitle} />;
   } else if (!data && error) {
-    emptyState = <Widget.EmptyState title="Couldn't load prices" subtitle={error.message} />;
+    emptyState = <Widget.EmptyState title="Couldn't load prices" subtitle={(reloadError ?? error).message} />;
   }
 
   const cardActions = (
@@ -146,7 +160,7 @@ export default function ItemPriceWidget() {
               { icon: spriteIcon(entry), text: formatShort(entry.buy), tooltip: priceTooltip(entry) + reloadNote },
               {
                 text: { value: formatPercent(entry.change), color: changeColor(entry.change) },
-                tooltip: entry.historyFailed ? HISTORY_FAILED : `Change over ${entry.span}`,
+                tooltip: entry.historyError ? HISTORY_FAILED : `Change over ${entry.span}`,
               },
             ]}
             actions={<ItemActions entry={entry} />}
@@ -172,7 +186,7 @@ export default function ItemPriceWidget() {
           fraction={rangePosition(entry)}
           color={changeColor(entry.change)}
           tooltip={
-            entry.historyFailed
+            entry.historyError
               ? `${priceTooltip(entry)}. ${HISTORY_FAILED}${reloadNote}`
               : `${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.${reloadNote}`
           }

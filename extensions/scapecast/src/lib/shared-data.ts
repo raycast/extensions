@@ -24,7 +24,7 @@ export class PartialDataError extends Error {
   }
 }
 
-async function load(key: string, fetcher: (force: boolean) => Promise<unknown>, force: boolean) {
+export async function loadSharedData(key: string, fetcher: (force: boolean) => Promise<unknown>, force: boolean) {
   update(key, { isLoading: true });
   try {
     update(key, { data: await fetcher(force), error: undefined, isLoading: false });
@@ -44,7 +44,7 @@ export function useSharedData<T>(key: string | undefined, fetcher: (force: boole
     const keyListeners = listeners.get(key) ?? new Set();
     listeners.set(key, keyListeners);
     keyListeners.add(rerender);
-    if (!entries.get(key)?.isLoading) load(key, fetcher, false);
+    if (!entries.get(key)?.isLoading) loadSharedData(key, fetcher, false);
     return () => {
       keyListeners.delete(rerender);
     };
@@ -55,6 +55,6 @@ export function useSharedData<T>(key: string | undefined, fetcher: (force: boole
     data: entry?.data as T | undefined,
     error: entry?.error,
     isLoading: key ? (entry?.isLoading ?? true) : false,
-    reload: (force = true) => (key ? load(key, fetcher, force) : Promise.resolve(undefined)),
+    reload: (force = true) => (key ? loadSharedData(key, fetcher, force) : Promise.resolve(undefined)),
   };
 }

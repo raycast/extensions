@@ -12,6 +12,7 @@ import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { formatNumber, formatShort } from "../lib/format";
 import { toError } from "../lib/refresh-toast";
+import { showResult } from "../lib/show-result";
 import { skillName } from "../lib/skills";
 import { getPlayer, getWeeklyGains, playerProfileUrl, weeklySummary } from "../lib/wom";
 
@@ -38,11 +39,15 @@ export default function MyAccountWidget() {
 
   const [reloadError, setReloadError] = useState<Error>();
   const reload = async () => {
-    const results = await Promise.allSettled([getPlayer(username, true), getWeeklyGains(username, true)]);
-    const failed = results.find((result) => result.status === "rejected");
+    const [playerResult, gainsResult] = await Promise.allSettled([
+      getPlayer(username, true),
+      getWeeklyGains(username, true),
+    ]);
+    // Show what the reload fetched rather than fetching again, and keep the current data for a request that failed.
+    if (playerResult.status === "fulfilled") player.mutate(...showResult(playerResult.value));
+    if (gainsResult.status === "fulfilled") gains.mutate(...showResult(gainsResult.value));
+    const failed = [playerResult, gainsResult].find((result) => result.status === "rejected");
     setReloadError(failed ? toError(failed.reason) : undefined);
-    player.revalidate();
-    gains.revalidate();
   };
 
   const actions = (
@@ -77,7 +82,7 @@ export default function MyAccountWidget() {
         {!player.isLoading && (
           <Widget.EmptyState
             title={`Couldn't load ${username}`}
-            subtitle={player.error?.message ?? "Wise Old Man has no stats for this player yet."}
+            subtitle={(reloadError ?? player.error)?.message ?? "Wise Old Man has no stats for this player yet."}
           />
         )}
       </Widget.Stats>

@@ -52,9 +52,10 @@ export default function SearchGrandExchange(props: LaunchProps) {
 
   const sprites = useSprites([...shownFavorites, ...results]);
   const loadError = items.data && prices ? undefined : (items.error ?? pricesError);
+  // Retry only what failed.
   const retry = () => {
-    items.revalidate();
-    refresh();
+    if (!items.data) items.revalidate();
+    if (!prices) refresh();
   };
 
   const renderItem = (item: Item) => {

@@ -58,7 +58,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   const columns = Number(getPreferenceValues<Preferences.LookupPlayer>().columns) || 6;
   const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
-  const { player, gains } = usePlayerData(username);
+  const { player, gains, reload: reloadData } = usePlayerData(username);
 
   const displayName = player.data?.displayName;
   useEffect(() => {
@@ -67,7 +67,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   const name = displayName ?? username;
   const saved = isSaved(lists, name);
-  const reload = () => refreshWithToast("player data", () => Promise.all([player.reload(), gains.reload()]));
+  const reload = () => refreshWithToast("player data", reloadData);
 
   async function update() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });
@@ -124,6 +124,9 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   if (sections.length === 0) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
+    // After a failed request, Enter retries rather than asking Wise Old Man to update the player.
+    const retryFirst = player.error != null && !notTracked;
+    const reloadAction = <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />;
     return (
       <Grid isLoading={player.isLoading} searchBarPlaceholder="Filter skills, bosses, and activities...">
         {!player.isLoading && (
@@ -137,13 +140,14 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
             }
             actions={
               <ActionPanel>
+                {retryFirst && reloadAction}
                 <Action
                   title={notTracked ? "Track on Wise Old Man" : "Update from Hiscores"}
                   icon={Icon.Download}
                   onAction={update}
                 />
                 <Action.Push title="Look up Another Player" icon={Icon.MagnifyingGlass} target={<PlayerPicker />} />
-                <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
+                {!retryFirst && reloadAction}
               </ActionPanel>
             }
           />
