@@ -44,6 +44,8 @@ export function MorningPagesForm(props: FormProps) {
     }
   }
 
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
   return (
     <Form
       enableDrafts
@@ -67,7 +69,9 @@ export function MorningPagesForm(props: FormProps) {
           if (error) setError(undefined);
         }}
       />
-      <Form.Description text="Press ⌘ Return to add this to the end of today's page." />
+      <Form.Description
+        text={`This goes directly into your Morning Pages, timestamped today, ${today}. Press ⌘ Return to add it.`}
+      />
     </Form>
   );
 }

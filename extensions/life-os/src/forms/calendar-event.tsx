@@ -109,6 +109,9 @@ export function CalendarEventForm(props: FormProps) {
     if (value === (shownDay?.value ?? OTHER)) return;
     if (startError) setStartError(undefined);
     if (value === OTHER) return typeDay();
+    // The time carries over only while it is free on the new day; otherwise that day's first opening is chosen.
+    const sameTime = days.find((item) => item.value === value)?.times.find((item) => item.value === timePicked);
+    if (!sameTime?.open) setTimePicked("");
     setDayPicked(value);
     setByHand(false);
   }
@@ -200,6 +203,7 @@ export function CalendarEventForm(props: FormProps) {
               onChange={(value) => {
                 if (value === show) return;
                 setShowPicked(value);
+                setTimePicked("");
                 setByHand(false);
                 LocalStorage.setItem(SHOW_KEY, value);
               }}
