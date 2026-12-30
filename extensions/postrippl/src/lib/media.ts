@@ -87,3 +87,11 @@ export async function uploadFiles(files: string[]): Promise<string[]> {
   }
   return uploads.map(({ mediaUrl }) => mediaUrl);
 }
+
+/** "1 video" or "3 photos": a post never has both. */
+export function describeMedia(media: string[]): string {
+  if (media.some(isVideo)) {
+    return "1 video";
+  }
+  return media.length === 1 ? "1 photo" : `${media.length} photos`;
+}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
 import type {
   Account,
@@ -26,12 +27,23 @@ export class ApiError extends Error {
   }
 }
 
+function getApiKey(): string {
+  return getPreferenceValues<Preferences>().apiKey.trim();
+}
+
+/**
+ * Tells one API key from another without holding it. What a command keeps
+ * between runs goes under it, so a new key never shows the last one's posts.
+ */
+export function getCacheScope(): string {
+  return createHash("sha256").update(getApiKey()).digest("hex").slice(0, 16);
+}
+
 async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const { apiKey } = getPreferenceValues<Preferences>();
   const response = await fetch(`${API_URL}${path}`, {
     method: init.method ?? "GET",
     headers: {
-      Authorization: `Bearer ${apiKey.trim()}`,
+      Authorization: `Bearer ${getApiKey()}`,
       ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),

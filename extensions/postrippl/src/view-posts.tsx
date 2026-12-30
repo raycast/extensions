@@ -16,9 +16,9 @@ import { useState } from "react";
 import { EditPostForm } from "./components/edit-post-form";
 import { PostForm } from "./components/post-form";
 import { RetryActions } from "./components/retry-actions";
-import { deletePost, listPosts, listUpcomingPosts, updatePost } from "./lib/api";
+import { deletePost, getCacheScope, listPosts, listUpcomingPosts, updatePost } from "./lib/api";
 import { formatDay, formatTime, formatWhen } from "./lib/dates";
-import { isVideo } from "./lib/media";
+import { describeMedia, isVideo } from "./lib/media";
 import { getPlatformIcon, getPlatformName, joinPlatforms } from "./lib/platforms";
 import {
   describeSaved,
@@ -53,7 +53,8 @@ const IN_PROGRESS = { text: "In Progress", icon: { source: Icon.CircleProgress50
 export default function ViewPosts() {
   const [view, setView] = useState<PostFilter>("scheduled");
   const { data, error, isLoading, pagination, revalidate } = useCachedPromise(
-    (filter: PostFilter) =>
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only there to be part of the cache's key
+    (filter: PostFilter, _scope: string) =>
       async ({ cursor }: { cursor?: string }) => {
         if (filter === "scheduled") {
           return { data: await listUpcomingPosts(), hasMore: false };
@@ -61,7 +62,7 @@ export default function ViewPosts() {
         const { posts, nextCursor } = await listPosts(filter, cursor);
         return { data: posts, hasMore: nextCursor !== null, cursor: nextCursor ?? undefined };
       },
-    [view],
+    [view, getCacheScope()],
     { onError: (error) => void showError(error, "Couldn't load your posts") },
   );
   const posts = data ?? [];
@@ -183,13 +184,6 @@ function PostDetail({ post, targets }: { post: Post; targets: Target[] }) {
       }
     />
   );
-}
-
-function describeMedia(media: string[]): string {
-  if (media.some(isVideo)) {
-    return "1 video";
-  }
-  return media.length === 1 ? "1 photo" : `${media.length} photos`;
 }
 
 function PostActions({ post, targets, onChanged }: { post: Post; targets: Target[]; onChanged: () => void }) {

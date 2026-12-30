@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation } from "@raycast/api";
 import { useCachedPromise, useCachedState, useForm } from "@raycast/utils";
-import { createPost, listAccounts, WEB_URL } from "../lib/api";
+import { createPost, getCacheScope, listAccounts, WEB_URL } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { findMediaProblem, uploadFiles } from "../lib/media";
 import { getPlatformIcon, getPlatformName, joinPlatforms, TIKTOK_PRIVACY } from "../lib/platforms";
@@ -44,15 +44,21 @@ interface PostFormProps {
 export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) {
   const { pop } = useNavigation();
   const runOnce = useOneAtATime();
-  const [lastAccountIds, setLastAccountIds] = useCachedState<string[]>("last-account-ids", []);
+  const scope = getCacheScope();
+  const [lastAccountIds, setLastAccountIds] = useCachedState<string[]>(`last-account-ids-${scope}`, []);
   const {
     data: accounts,
     error: accountsError,
     isLoading,
     revalidate,
-  } = useCachedPromise(listAccounts, [], {
-    onError: (error) => void showError(error, "Couldn't load your accounts"),
-  });
+  } = useCachedPromise(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only there to be part of the cache's key
+    (_scope: string) => listAccounts(),
+    [scope],
+    {
+      onError: (error) => void showError(error, "Couldn't load your accounts"),
+    },
+  );
   const active = (accounts ?? []).filter(({ isActive }) => isActive !== false);
   const disconnected = (accounts ?? []).filter(({ isActive }) => isActive === false);
 
