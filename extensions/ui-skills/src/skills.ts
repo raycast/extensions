@@ -167,6 +167,11 @@ export function searchSkills(skills: Skill[], query: string): Skill[] {
   const terms = meaningfulTerms.length > 0 ? meaningfulTerms : rawTerms;
   if (terms.length === 0) return skills;
 
+  // An exact `owner/name` query must rank that skill first, even when a segment
+  // is a stop word (e.g. `cursor/how` — filtering `how` would leave a generic
+  // `cursor` query that ranks other owners' skills higher).
+  const exactSlug = query.trim().toLowerCase();
+
   const scored = skills
     .map((skill, index) => {
       const tokens = {
@@ -183,6 +188,10 @@ export function searchSkills(skills: Skill[], query: string): Skill[] {
           score += termScore.score;
           nameScore += termScore.nameScore;
         }
+      }
+      if (skill.slug.toLowerCase() === exactSlug) {
+        score += 1000;
+        matchedTerms = terms.length;
       }
       return { skill, index, score, matchedTerms, nameScore };
     })
