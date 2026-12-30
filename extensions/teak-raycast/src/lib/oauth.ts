@@ -164,14 +164,33 @@ export const asTeakError = (error: unknown): Error => {
     : new RaycastApiError("NETWORK_ERROR");
 };
 
+// The account each access token was used for; undefined for a Raycast 1.0
+// sign-in, which didn't keep it.
+const tokenOwners = new Map<string, string | undefined>();
+
 /** The session's saved access token, or null; failures in Raycast's terms. */
 const savedToken = (rejectedToken?: string) =>
-  Effect.mapError(
-    Effect.suspend(() =>
-      teakSession().accessToken(rejectedToken ? { rejectedToken } : {}),
-    ),
-    asTeakError,
+  Effect.suspend(() => teakSession().credentials(rejectedToken)).pipe(
+    Effect.map((saved) => {
+      if (!saved) {
+        return null;
+      }
+      tokenOwners.set(saved.accessToken, saved.ownerId);
+      return saved.accessToken;
+    }),
+    Effect.mapError(asTeakError),
   );
+
+/**
+ * The token to send a refused request again with. It was written for the
+ * account of the first token, so another account's never gets it.
+ */
+const sameAccount = (rejectedToken: string, token: string | null) =>
+  token === null ||
+  (tokenOwners.has(rejectedToken) &&
+    tokenOwners.get(rejectedToken) === tokenOwners.get(token))
+    ? Effect.succeed(token)
+    : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
 
 const browserSignIn = Effect.gen(function* () {
   // Another command may have signed in meanwhile.
@@ -253,7 +272,7 @@ export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
     Effect.runPromise(
       Effect.flatMap(savedToken(rejectedToken), (token) =>
         mode === "silent" ? Effect.succeed(token) : tokenOrSignIn(mode, token),
-      ),
+      ).pipe(Effect.flatMap((token) => sameAccount(rejectedToken, token))),
     ),
 });
 

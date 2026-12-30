@@ -192,6 +192,42 @@ test("an empty Trash offers Leave Trash, Clear Filters and Reload", async () => 
   expect(container.textContent).toContain("A long read");
 });
 
+test("no card shows the other list's actions while Trash loads or closes", async () => {
+  const inTrash = { ...linkCard, id: "card_trashed", title: "Thrown away" };
+  let answer: (() => void) | undefined;
+  let held = false;
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    const trashed = new URL(String(input)).searchParams.has("trashed");
+    const page = Response.json({
+      items: [trashed ? inTrash : linkCard],
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    return held
+      ? new Promise<Response>((resolve) => {
+          answer = () => resolve(page);
+        })
+      : Promise.resolve(page);
+  }) as typeof fetch;
+  const arrive = async () => {
+    await act(async () => answer?.());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  };
+  await render();
+  held = true;
+
+  await press("Show Trash");
+  expect(container.textContent).not.toContain("A long read");
+  expect(container.textContent).not.toContain("Delete Forever");
+  await arrive();
+  expect(container.textContent).toContain("Thrown away");
+  expect(container.textContent).toContain("Delete Forever");
+
+  await press("Leave Trash");
+  expect(container.textContent).not.toContain("Thrown away");
+  await arrive();
+  expect(container.textContent).toContain("A long read");
+});
+
 test("a row dates the card by its last save and lists every tag", async () => {
   const { formatDateTime } = await import("../lib/dateFormat");
   const savedAt = linkCard.createdAt + 86_400_000;

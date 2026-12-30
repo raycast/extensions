@@ -3,11 +3,13 @@ import { ERROR_CODES } from "teak-sdk";
 
 /**
  * The SDK's codes, and the extension's own: no local API running, a file that
- * can't be read, a folder name that is taken (the API's CONFLICT on create), and
- * a browser sign-in that has expired or was disconnected.
+ * can't be read, a folder name that is taken (the API's CONFLICT on create), a
+ * browser sign-in that has expired or was disconnected, and one that changed
+ * accounts while a request was on its way.
  */
 const KNOWN_ERROR_CODES = [
   ...ERROR_CODES,
+  "ACCOUNT_CHANGED",
   "DEV_API_UNAVAILABLE",
   "FILE_UNREADABLE",
   "FOLDER_EXISTS",
@@ -27,6 +29,8 @@ const getErrorMessage = (code: RaycastApiErrorCode): string => {
     case "UNAUTHORIZED":
     case "SIGN_IN_REQUIRED":
       return "Your Teak sign-in has expired or was disconnected. Sign in again to continue.";
+    case "ACCOUNT_CHANGED":
+      return "Your Teak account changed, so nothing was sent. Try again to use the new one.";
     case "RATE_LIMITED":
       return "Too many requests right now. Please wait a moment and try again.";
     case "NETWORK_ERROR":

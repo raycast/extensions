@@ -86,6 +86,7 @@ interface ShownCards {
   readonly answer: CardsResponse | null | undefined;
   readonly items: RaycastCard[];
   readonly nextCursor: string | null;
+  readonly trashed: boolean;
 }
 
 const countLabel = (count: number, hasMore: boolean): string =>
@@ -186,7 +187,9 @@ function CardsList({
     answer: undefined,
     items: [],
     nextCursor: null,
+    trashed: false,
   });
+  const inTrash = Boolean(parsedFilters.trashed);
   if (answer !== undefined && answer !== shown.answer) {
     removedAt.current.clear();
     for (const card of answer?.items ?? []) {
@@ -196,9 +199,13 @@ function CardsList({
       answer,
       items: answer?.items ?? [],
       nextCursor: answer?.nextCursor ?? null,
+      trashed: inTrash,
     });
   }
-  const { items, nextCursor } = shown;
+  const { nextCursor } = shown;
+  // Trash has its own actions, so while it loads, or the library after it,
+  // the cards of the other one don't show.
+  const items = shown.trashed === inTrash ? shown.items : [];
   // The list on screen, so a page asked for by an earlier one can tell.
   const onScreen = useRef({ answer: shown.answer, requestInput });
   onScreen.current = { answer: shown.answer, requestInput };
@@ -274,7 +281,6 @@ function CardsList({
   const showsHiddenCards =
     searchNamesHiddenTag(parsedFilters) || isHiddenTag(scopeTag);
   const archivedView = Boolean(parsedFilters.archived);
-  const inTrash = Boolean(parsedFilters.trashed);
   let doneView: "done" | "todo" | undefined;
   if (parsedFilters.done) {
     doneView = "done";

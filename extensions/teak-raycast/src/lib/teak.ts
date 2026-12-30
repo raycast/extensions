@@ -34,10 +34,23 @@ const logApiRequestFailure = (
       ...context,
       error:
         error instanceof Error
-          ? { message: error.message, name: error.name }
+          ? {
+              // A fetch error can quote the address it was given.
+              message: error.message.replace(/\?\S*/g, ""),
+              name: error.name,
+            }
           : error,
     }),
   );
+
+// An address without its query, which holds searches and signed upload links.
+const loggedUrl = (url: string): string => {
+  if (!URL.canParse(url)) {
+    return "";
+  }
+  const { origin, pathname } = new URL(url);
+  return `${origin}${pathname}`;
+};
 
 const loopbackUrl = (url: string): string | null => {
   if (!URL.canParse(url)) {
@@ -74,11 +87,21 @@ const fetchWithLoopbackFallback = ((
         fallbackUrl
           ? send(fallbackUrl, init).pipe(
               Effect.tapError((error) =>
-                logApiRequestFailure({ fallbackUrl, method, url }, error),
+                logApiRequestFailure(
+                  {
+                    fallbackUrl: loggedUrl(fallbackUrl),
+                    method,
+                    url: loggedUrl(url),
+                  },
+                  error,
+                ),
               ),
             )
           : Effect.andThen(
-              logApiRequestFailure({ method, url }, requestError),
+              logApiRequestFailure(
+                { method, url: loggedUrl(url) },
+                requestError,
+              ),
               Effect.fail(requestError),
             ),
       ),

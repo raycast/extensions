@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { Effect } from "effect";
 import {
   createRaycastApiMock,
   raycastLocalStorageMock,
+  seedTeakSignIn,
 } from "./raycastApiMock";
 
 const authorizeMock = mock(() => Promise.resolve("oauth-access-token"));
@@ -226,6 +227,50 @@ describe("raycast request handling", () => {
     }
   });
 
+  test.each([
+    "https://uploads.teak.test/file",
+    // Tried again on 127.0.0.1, which logs both addresses.
+    "http://localhost:4102/file",
+  ])(
+    "logs a failed request without its search or signed link: %s",
+    async (uploads) => {
+      const signed = `${uploads}?signature=secret-signature`;
+      const logged = spyOn(console, "error").mockImplementation(
+        () => undefined,
+      );
+      globalThis.fetch = withDiscovery(
+        mock((input: RequestInfo | URL) => {
+          if (String(input).endsWith("/uploads")) {
+            return Promise.resolve(
+              Response.json({
+                expiresIn: 900,
+                fileKey: "users/u/file/poster.png",
+                maxFileSize: 104_857_600,
+                method: "PUT",
+                uploadUrl: signed,
+              }),
+            );
+          }
+          throw new Error(`Unable to connect to ${String(input)}`);
+        }) as unknown as typeof fetch,
+      );
+      try {
+        await expect(
+          searchCards({ limit: 1, query: "secret-search" }, "interactive"),
+        ).rejects.toThrow();
+        await expect(
+          saveFileCard(import.meta.path, { source: "raycast" }, "interactive"),
+        ).rejects.toThrow();
+        const lines = JSON.stringify(logged.mock.calls);
+        expect(lines).toContain("https://teakvault.com/api/v1/cards");
+        expect(lines).toContain(uploads);
+        expect(lines).not.toContain("secret");
+      } finally {
+        logged.mockRestore();
+      }
+    },
+  );
+
   test("uses the local backend for development requests", async () => {
     mockRaycastApi(true);
     const dev = await import(`../lib/api?dev-fallback=${crypto.randomUUID()}`);
@@ -356,6 +401,72 @@ describe("raycast request handling", () => {
       accessToken: "oauth-access-token",
       ownerId: "user_1",
       origin: "https://teakvault.com/api",
+    });
+  });
+
+  describe("a save Teak refuses with a 401", () => {
+    // Every `/v1/cards` request's token; the first one is refused.
+    const serveRefusal = (onRefused: () => Promise<unknown>) => {
+      const seen: string[] = [];
+      const discovery = withDiscovery(
+        mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
+          seen.push(new Headers(init?.headers).get("authorization") ?? "");
+          if (seen.length === 1) {
+            await onRefused();
+            return new Response(null, { status: 401 });
+          }
+          return Response.json(
+            { appUrl: null, cardId: "card_1", status: "created" },
+            { status: 201 },
+          );
+        }) as unknown as typeof fetch,
+      );
+      globalThis.fetch = discovery;
+      return seen;
+    };
+    const signInAs = async (accessToken: string, ownerId: string) => {
+      await seedTeakSignIn({ accessToken });
+      const saved = JSON.parse((await savedCredentials()) ?? "{}");
+      await raycastLocalStorageMock.setItem(
+        CREDENTIALS_KEY,
+        JSON.stringify({
+          ...saved,
+          ownerId,
+          refreshToken: `${accessToken}-refresh`,
+        }),
+      );
+    };
+
+    test("is sent again for the same account", async () => {
+      await signInAs("first", "user_1");
+      const seen = serveRefusal(() => Promise.resolve());
+      await createCard({ content: "Hello" }, "silent");
+      expect(seen).toEqual(["Bearer first", "Bearer fresh-token"]);
+    });
+
+    test("isn't sent to an account another command signed in to", async () => {
+      await signInAs("first", "user_1");
+      const seen = serveRefusal(() => signInAs("second", "user_2"));
+      await expect(
+        createCard({ content: "Hello" }, "silent"),
+      ).rejects.toMatchObject({ code: "ACCOUNT_CHANGED" });
+      expect(seen).toEqual(["Bearer first"]);
+      // Asking again is for the account signed in now.
+      await createCard({ content: "Hello" }, "silent");
+      expect(seen.at(-1)).toBe("Bearer second");
+    });
+
+    test("isn't sent to another account its own sign-in ends on", async () => {
+      await signInAs("first", "user_2");
+      // The browser signs in as user_1.
+      const seen = serveRefusal(() =>
+        raycastLocalStorageMock.removeItem(CREDENTIALS_KEY),
+      );
+      await expect(
+        createCard({ content: "Hello" }, "interactive"),
+      ).rejects.toMatchObject({ code: "ACCOUNT_CHANGED" });
+      expect(authorizeMock).toHaveBeenCalledTimes(1);
+      expect(seen).toEqual(["Bearer first"]);
     });
   });
 
