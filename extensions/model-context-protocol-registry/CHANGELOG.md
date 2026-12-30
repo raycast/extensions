@@ -4,6 +4,10 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add Bundle MCP Server] - 2026-12-30
+
+- Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
+
 ## [Add Maako MCP Server] - 2026-12-30
 
 - Add Maako to the official registry: live leaderboards, fair teams, tournament brackets, trivia and name draws for a group, set up from chat. Hosted Streamable HTTP server at https://maako.app/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

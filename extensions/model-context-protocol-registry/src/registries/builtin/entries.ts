@@ -639,6 +639,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "bundle",
+    title: "Bundle",
+    description:
+      "Read and work with your Bundle team workspace: channels, pages, tasks, calendar, mail and sales. Choose one workspace and grant permissions by area at sign-in. Reads are enabled by default; write access, sending mail and sales access require opt-in. Granted write permissions can send, edit or delete messages, change calendar events and manage mail and sales records. Writes appear in the workspace audit log, and connections can be revoked in account settings. Official server run by BigSmall, the maker of Bundle. Hosted Streamable HTTP server at https://app.bundle.direct/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a Bundle workspace (14-day free trial without a card, then $49.99/month per workspace; extra storage and AI usage may cost more).",
+    icon: "https://bundle.direct/favicon.svg",
+    homepage: "https://bundle.direct/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.bundle.direct/mcp"],
+    },
+    remoteUrl: "https://app.bundle.direct/mcp",
+  },
+  {
     name: "rebots",
     title: "Re:bots",
     description:
