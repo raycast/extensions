@@ -22,6 +22,8 @@ export type Zone = {
   is_play_allowed?: boolean;
   // Counts the item that plays.
   queue_items_remaining?: number;
+  // Of the whole queue, with what is left of the track that plays. The library keeps this current as well.
+  queue_time_remaining?: number;
   now_playing?: {
     image_key?: string;
     length?: number;

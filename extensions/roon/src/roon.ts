@@ -49,17 +49,14 @@ const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
 // Calls back after every change of a zone, also of its position alone.
 type WatchZone = (zoneId: string, onChange: (zone: Zone) => void) => () => void;
 
-// Whether what plays has started again, by the position of its zone. Roon takes the position away while it loads a track
-// from its beginning, but not when it resumes one. A zone that was loading already has to come out near the beginning.
-const NEAR_START = 5;
-const lookAt = (zone?: Zone) => ({
-  isPlaying: isPlaying(zone),
-  position: zone?.now_playing?.seek_position ?? undefined,
-});
-function hasRestarted(before: ReturnType<typeof lookAt>, now: ReturnType<typeof lookAt>) {
-  if (!now.isPlaying) return false;
-  if (now.position === undefined) return before.position !== undefined || !before.isPlaying;
-  return now.position <= NEAR_START && (!before.position || now.position < before.position);
+// Roon queues a classical work as one item. How much of the queue is left tells whether a later movement of it plays. The
+// lengths are rounded, so their sum can be some seconds off in a long queue.
+const ROUNDING = 10;
+function isInLaterMovement({ now_playing: playing, queue_time_remaining: left }: Zone, queue: QueueItem[]) {
+  const { length = 0 } = queue[0];
+  if (!playing?.length || left == null || length <= playing.length) return false;
+  const total = queue.reduce((sum, item) => sum + (item.length ?? 0), 0);
+  return total - left - (playing.seek_position ?? 0) > ROUNDING;
 }
 
 function createApi(
@@ -68,10 +65,10 @@ function createApi(
   zones: Map<string, Zone>,
   watchZone: WatchZone,
 ): Omit<Api, "imageUrl"> {
-  const watchQueue: Roon["watchQueue"] = (zoneId, onChange) => {
+  const watchQueue = (zoneId: string, onChange: (queue: QueueItem[]) => void, limit = QUEUE_LIMIT) => {
     let queue: QueueItem[] = [];
     let stopped = false;
-    const subscription = transport.subscribe_queue(zoneId, QUEUE_LIMIT, (response, data) => {
+    const subscription = transport.subscribe_queue(zoneId, limit, (response, data) => {
       if (stopped || (response !== "Subscribed" && response !== "Changed")) return;
       queue = applyQueue(queue, data);
       onChange(queue);
@@ -93,33 +90,42 @@ function createApi(
     },
     mute: (output, muted) => done((cb) => transport.mute(output, muted ? "mute" : "unmute", cb)),
     transfer: (from, to) => done((cb) => transport.transfer_zone(from.zone_id, to.zone_id, cb)),
-    // Roon does not answer this request, not even when it cannot play the item, so what happens has to confirm it. The
-    // queue then starts with the item. If it did so before, only the zone shows that the item has started again.
-    playFromHere: async (zone, item) => {
+    // Roon does not answer play_from_here, not even when it cannot play the item, so what happens has to confirm it. The
+    // queue then starts with the item. If it did so before, that says nothing, so the item is started again with two
+    // requests that Roon does answer. They stay in one movement, so a later one takes play_from_here as well.
+    playFromHere: async (zone, { queue_item_id: itemId }) => {
       const { zone_id: zoneId } = zone;
+      const current = () => zones.get(zoneId) ?? zone;
       const stops: (() => void)[] = [];
-      const play = done((cb) => {
-        let isSent = false;
-        let isFirst = false;
-        // Set if it was the first one already.
-        let before: ReturnType<typeof lookAt> | undefined;
-        const onQueue = (queue: QueueItem[]) => {
-          const index = queue.findIndex(({ queue_item_id: id }) => id === item.queue_item_id);
-          isFirst = index === 0;
-          if (isSent) return void (isFirst && !before && cb(false));
+      const play = answer<{ isFirst: boolean }>(ANSWER_LIMIT, (cb) => {
+        let queue: QueueItem[] | undefined;
+        let wasFirst = false;
+        const look = () => {
+          if (queue?.[0]?.queue_item_id !== itemId) return;
+          const isAtStart = isPlaying(current()) && !isInLaterMovement(current(), queue);
+          if (!wasFirst || isAtStart) cb(false, { isFirst: false });
+        };
+        const onQueue = (next: QueueItem[]) => {
+          const isSent = !!queue;
+          queue = next;
+          if (isSent) return look();
+          const index = queue.findIndex(({ queue_item_id: id }) => id === itemId);
           if (index < 0) return cb("This track is no longer in the queue");
-          isSent = true;
-          if (isFirst) before = lookAt(zones.get(zoneId));
-          transport.play_from_here(zoneId, item.queue_item_id, (message) =>
-            cb(message?.name === "Success" ? false : (message?.name ?? "NetworkError")),
+          wasFirst = index === 0;
+          if (wasFirst && !isInLaterMovement(current(), queue)) return cb(false, { isFirst: true });
+          transport.play_from_here(zoneId, itemId, (message) =>
+            cb(message?.name === "Success" ? false : (message?.name ?? "NetworkError"), { isFirst: false }),
           );
         };
-        stops.push(
-          watchQueue(zoneId, onQueue),
-          watchZone(zoneId, (now) => before && isFirst && hasRestarted(before, lookAt(now)) && cb(false)),
-        );
+        // All of it, because the time that is left counts all of it.
+        const limit = Math.max(QUEUE_LIMIT, zone.queue_items_remaining ?? 0);
+        stops.push(watchQueue(zoneId, onQueue, limit), watchZone(zoneId, look));
       });
-      await play.finally(() => stops.forEach((stop) => stop()));
+      const { isFirst } = await play.finally(() => stops.forEach((stop) => stop()));
+      if (!isFirst) return;
+      // Live radio has no length and no beginning.
+      if (current().now_playing?.length) await done((cb) => transport.seek(zoneId, "absolute", 0, cb));
+      await done((cb) => transport.control(zoneId, "play", cb));
     },
     watchQueue,
     browse: (options) => answer(BROWSE_LIMIT, (cb) => browser.browse(options, cb)),
