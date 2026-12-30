@@ -153,13 +153,19 @@ export function parseHistory(data: unknown): Entry[] {
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 }
 
-export function ratio(totals: Pick<Totals, "saved" | "input">) {
-  return totals.input === 0 ? undefined : totals.saved / totals.input;
-}
-
-export function percent(totals: Pick<Totals, "saved" | "input">) {
-  const fraction = ratio(totals);
-  return fraction === undefined ? "—" : Math.round(fraction * 1000) / 10 + "%";
+// RTK floors negative savings at zero per command (summary) or day (daily).
+// Compare the actual totals to include commands that made the output larger.
+export function outputChange({
+  input,
+  output,
+}: Pick<Totals, "input" | "output">) {
+  const increased = output > input;
+  const rate = input === 0 ? undefined : Math.abs(input - output) / input;
+  return {
+    increased,
+    value: rate === undefined ? "—" : Math.round(rate * 1000) / 10 + "%",
+    fraction: increased ? undefined : rate,
+  };
 }
 
 export const compact = new Intl.NumberFormat("en-US", {
@@ -167,3 +173,7 @@ export const compact = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 3,
 });
 export const exact = new Intl.NumberFormat("en-US");
+
+export function tokenCount(value: number) {
+  return exact.format(value) + (Math.abs(value) === 1 ? " token" : " tokens");
+}
