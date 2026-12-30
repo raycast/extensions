@@ -286,8 +286,20 @@ export async function measure(
   onProgress({ step: "upload", ...found });
   let up: Measured | null = null;
   let uploadError: string | null = null;
+  // Counted here too, since a failed upload has still used the data it sent.
+  let uploaded = 0;
+  const counted: Line = {
+    ping: () => line.ping(),
+    transfer: (way, bytes, idleMs, clock, moved) =>
+      line.transfer(way, bytes, idleMs, clock, (n) => {
+        uploaded += n;
+        moved(n);
+      }),
+  };
   try {
-    up = await phase(line, "upload", plans.upload, latency, (live) => onProgress({ step: "upload", live, ...found }));
+    up = await phase(counted, "upload", plans.upload, latency, (live) =>
+      onProgress({ step: "upload", live, ...found }),
+    );
   } catch (e) {
     // The download stands even when the upload can't be measured.
     uploadError = e instanceof Error ? e.message : String(e);
@@ -306,7 +318,7 @@ export async function measure(
     latency_uploading_ms: round1OrNull(loadedUp),
     latency_added_under_load_ms: round1OrNull(added),
     under_load_grade: added === null ? null : gradeAdded(added),
-    data_used_mb: Math.round((down.bytes + (up?.bytes ?? 0)) / 1e6),
+    data_used_mb: Math.round((down.bytes + (up?.bytes ?? uploaded)) / 1e6),
   };
 }
 
