@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add JCFA MCP Server] - {PR_MERGE_DATE}
+
+- Search publications from the Jerusalem Center for Security and Foreign Affairs (JCFA). Raycast connects directly to https://raily.jcfa.org/mcp over Streamable HTTP with OAuth sign-in. Other clients use the `mcp-remote` fallback.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
