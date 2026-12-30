@@ -17,6 +17,7 @@ export enum SettingsProfileOpenBehaviour {
 export interface SearchResult<T> {
   readonly isLoading: boolean;
   readonly errorView?: ReactNode;
+  readonly needsFullDiskAccess?: boolean;
   readonly data?: T[];
   readonly revalidate?: (profileId: string) => void;
 }

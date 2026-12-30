@@ -1,5 +1,12 @@
 # Claude Usage (ccusage) Changelog
 
+## [Fix cost by model] - 2026-12-30
+
+### Fixed
+
+- A session that used several models now adds to each model's own cost and tokens. Its whole cost went to its most expensive model before, and the others were left out. This changes "Cost by Model", "Token Distribution", the Models view, and "Most Efficient Model".
+- The shares now cover all models, not only the five with the most tokens.
+
 ## [Add Usage Limits (Compact) widget] - 2026-12-21
 
 ### Added
