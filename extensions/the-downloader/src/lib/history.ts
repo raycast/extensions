@@ -25,12 +25,12 @@ export type HistoryEntry = {
   finishedAt: number;
 };
 
-export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "failed";
+export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "file" | "failed";
 
 const STORAGE_KEY = "download-history-v1";
 export const HISTORY_LIMIT = 300;
 
-const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail"];
+const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail", "file"];
 
 /**
  * Spotify downloads were removed in December 2026. What an earlier version
@@ -67,7 +67,7 @@ export function parseHistory(raw: string | undefined): HistoryEntry[] {
 }
 
 /** Build a history entry from a finished session. Cancelled downloads are not recorded. */
-export function entryFromSnapshot(s: DownloadSnapshot, id = randomUUID()): HistoryEntry | undefined {
+export function entryFromSnapshot(s: DownloadSnapshot, id: string = randomUUID()): HistoryEntry | undefined {
   if (s.status !== "done" && s.status !== "failed") return undefined;
   return {
     id,
@@ -78,7 +78,8 @@ export function entryFromSnapshot(s: DownloadSnapshot, id = randomUUID()): Histo
     uploader: s.meta?.uploader,
     thumbnail: s.meta?.thumbnail,
     source: s.meta?.source,
-    duration: s.meta?.duration,
+    // A recording has no duration of its own until it is saved: what it recorded is its length.
+    duration: s.meta?.duration ?? (s.live?.seconds !== undefined ? Math.floor(s.live.seconds) : undefined),
     format: s.format,
     folder: s.folder,
     filePath: s.filePath,
@@ -99,7 +100,7 @@ export function removeEntry(list: HistoryEntry[], id: string): HistoryEntry[] {
   return list.filter((e) => e.id !== id);
 }
 
-export function matchesFilter(entry: HistoryEntry, filter: HistoryFilter): boolean {
+export function matchesFilter(entry: Pick<HistoryEntry, "kind" | "status">, filter: HistoryFilter): boolean {
   switch (filter) {
     case "all":
       return true;
@@ -323,9 +324,12 @@ export async function loadHistory(): Promise<HistoryEntry[]> {
   return parseHistory(await LocalStorage.getItem<string>(STORAGE_KEY));
 }
 
-/** Record a finished download. Never throws: history is a convenience, not part of the download. */
-export async function recordDownload(entry: HistoryEntry | undefined): Promise<void> {
-  if (!entry) return;
+/**
+ * Record a finished download. Never throws: history is a convenience, not part of the download. False when the entry
+ * could not be saved: its job then stays unsettled, so that a later start records it.
+ */
+export async function recordDownload(entry: HistoryEntry | undefined): Promise<boolean> {
+  if (!entry) return true;
   try {
     if (entry.bytes === undefined && entry.filePath) {
       const stat = fs.statSync(entry.filePath, { throwIfNoEntry: false });
@@ -342,8 +346,10 @@ export async function recordDownload(entry: HistoryEntry | undefined): Promise<v
     await written;
     // Wait for the check too: a no-view command (Fast Download) may end as soon as this returns.
     await verified;
+    return true;
   } catch (error) {
     console.error("Could not record download history", error);
+    return false;
   }
 }
 

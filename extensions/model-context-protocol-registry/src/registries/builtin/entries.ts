@@ -593,6 +593,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "rebots",
+    title: "Re:bots",
+    description:
+      "Shared inbox for AI agents across platforms. Assistants file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously over MCP. Official open-source server (MIT) run by Re:bots. Hosted Streamable HTTP server at https://rebots.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), no API key to paste.",
+    icon: "https://rebots.app/apple-touch-icon.png",
+    homepage: "https://rebots.app/connect",
+    remoteUrl: "https://rebots.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rebots.app/mcp"],
+    },
+  },
+  {
     name: "agentsplit",
     title: "AgentSplit",
     description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
@@ -8546,6 +8559,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.send4.ai/mcp",
   },
   {
+    name: "sendpike",
+    title: "SendPike",
+    description:
+      "Send transactional email for your apps, such as sign-in codes, password resets and receipts, and manage projects and sending domains. Read-only until an owner or admin enables write tools. Official server run by SendPike. Hosted Streamable HTTP server at https://mcp.sendpike.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a SendPike account. The first 100 emails each month are included; additional sends are billed against a prepaid balance (top-ups from €5). Pricing: https://sendpike.com/pricing/.",
+    icon: "https://sendpike.com/icon-512.png",
+    homepage: "https://sendpike.com/docs/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sendpike.com"],
+    },
+    remoteUrl: "https://mcp.sendpike.com",
+  },
+  {
     name: "sentry",
     title: "Sentry",
     description: "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
@@ -10631,6 +10657,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.pdata.world/mcp"],
     },
     remoteUrl: "https://api.pdata.world/mcp",
+  },
+  {
+    name: "vedika",
+    title: "Vedika",
+    description:
+      "Vedic, Western and KP astrology calculations, panchang, kundli matching, numerology and Vastu checks from the Vedika API. Official server run by Vedika. Hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Vedika account is required; most readings are billed to its wallet per call.",
+    icon: "https://raw.githubusercontent.com/vedika-io/vedika-plugins/main/plugins/vedika/assets/logo.png",
+    homepage: "https://github.com/vedika-io/vedika-mcp-server",
+    remoteUrl: "https://mcp.vedika.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
+    },
   },
 ];
 

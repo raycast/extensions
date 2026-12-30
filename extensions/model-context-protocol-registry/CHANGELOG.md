@@ -4,6 +4,18 @@
 
 - Add GenMagic to the official registry for storyboards, product images and video with account sign-in.
 
+## [Add SendPike MCP Server] - 2026-12-30
+
+- Add SendPike to the official registry: send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Vedika MCP Server] - 2026-12-30
+
+- Add Vedika to the official registry: astrology calculations, panchang, matching and Vastu checks through its hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth sign-in.
+
+## [Add Re:bots MCP Server] - 2026-12-30
+
+- Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.

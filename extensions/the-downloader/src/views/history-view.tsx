@@ -42,7 +42,14 @@ import { siteName } from "../lib/media-info.js";
 import { markdownImage } from "../lib/svg.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { downloadPath } from "../utils.js";
-import { ChatAboutLinkAction, confirmCommandChange } from "./chat-action.js";
+import { settleOnStart } from "../lib/jobs/env.js";
+import { canPause } from "../lib/jobs/client.js";
+import { JobLists, ListedJob, stopTitleFor } from "../lib/jobs/queue-view.js";
+import { runningRow, stopRunningJob, useJobLists } from "../lib/jobs/use-running-jobs.js";
+import { ChatAboutLinkAction } from "./chat-action.js";
+import { JobView } from "./job-view.js";
+import { AllDownloadsActions, PauseDownloadAction, ResumeDownloadAction, StartNowAction } from "./queue-actions.js";
+import { RecordingStopActions } from "./recording-actions.js";
 
 const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "all", title: "All Downloads", icon: Icon.Download },
@@ -51,6 +58,7 @@ const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "images", title: "Images & Galleries", icon: Icon.Image },
   { value: "website", title: "Webpages", icon: Icon.Globe },
   { value: "transcript", title: "Transcripts", icon: Icon.Document },
+  { value: "file", title: "Files", icon: Icon.Box },
   { value: "failed", title: "Failed", icon: Icon.XMarkCircle },
 ];
 
@@ -155,7 +163,6 @@ async function exportHistory(entries: HistoryEntry[], format: "csv" | "json") {
 /** Open the Download command, with a link to download again or empty for a new one. */
 async function openDownload(url?: string) {
   try {
-    if (!(await confirmCommandChange("Download"))) return;
     await launchCommand({ name: "index", type: LaunchType.UserInitiated, context: url ? { url } : undefined });
   } catch (error) {
     await showToast({
@@ -164,6 +171,34 @@ async function openDownload(url?: string) {
       message: error instanceof Error ? error.message : undefined,
     });
   }
+}
+
+/**
+ * A download that runs, waits or is paused (never a recording): Show Download stays on Enter, then what its state
+ * allows (Resume Download, Start Now, Pause Download), its stop (Remove from Queue for a waiting one), and Pause All
+ * and Resume All for every download listed.
+ */
+function UnfinishedActions({ listed, lists }: { listed: ListedJob; lists: JobLists }) {
+  const { job, liveness } = listed;
+  return (
+    <ActionPanel>
+      <Action.Push title="Show Download" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+      {liveness === "paused" && <ResumeDownloadAction dir={job.dir} />}
+      {liveness === "queued" && <StartNowAction dir={job.dir} />}
+      {canPause(job, liveness) && <PauseDownloadAction dir={job.dir} />}
+      <Action
+        title={stopTitleFor(liveness)}
+        icon={liveness === "queued" ? Icon.XMarkCircle : Icon.Stop}
+        // A paused download's stop removes the partial files its pause kept.
+        style={liveness === "paused" ? Action.Style.Destructive : Action.Style.Regular}
+        shortcut={Keyboard.Shortcut.Common.Remove}
+        onAction={() => void stopRunningJob(job.dir)}
+      />
+      <ActionPanel.Section>
+        <AllDownloadsActions lists={lists} />
+      </ActionPanel.Section>
+    </ActionPanel>
+  );
 }
 
 /**
@@ -238,12 +273,31 @@ export function DownloadHistory() {
     };
     reload.current = load;
     void load();
+    // Downloads that finished while Raycast was closed go into the history first; read it again once they have.
+    // Download History shows what ended: a batch it sees over gets no notification on top (see `settleFinishedJobs`).
+    void settleOnStart({ viewing: true }).then(() => {
+      if (active) void load();
+    });
     const timer = setInterval(load, 2000);
     return () => {
       active = false;
       clearInterval(timer);
     };
   }, []);
+
+  // Background downloads running, waiting in the queue and paused, above the finished ones. One that ends is settled
+  // into the history, which is read again to show it there.
+  const lists = useJobLists(() => void reload.current());
+  const shown = (jobs: ListedJob[]) =>
+    jobs.filter(
+      ({ job, snapshot }) =>
+        // Its kind decides, as for an entry; an unfinished download has not failed, so the Failed filter shows none.
+        matchesFilter({ kind: job.spec.init.kind, status: "done" }, filter) &&
+        matchesSearch(searchText, [snapshot.title ?? hostOf(job.spec.init.url), job.spec.init.url]),
+    );
+  const runningRows = shown(lists.running);
+  const queuedRows = shown(lists.queued);
+  const pausedRows = shown(lists.paused);
 
   // The filter's entries, narrowed by the words typed in the search. The list is
   // searched here rather than by Raycast, so an export holds exactly the rows shown.
@@ -354,6 +408,82 @@ export function DownloadHistory() {
           description="Try another search or filter."
           actions={<ActionPanel>{newDownload}</ActionPanel>}
         />
+      )}
+      {runningRows.length > 0 && (
+        <List.Section title="Downloading">
+          {runningRows.map((listed) => {
+            const { job, snapshot } = listed;
+            // A recording is listed beside the downloads, each row with its own actions; it is never paused.
+            const row = runningRow(snapshot, hostOf(job.spec.init.url));
+            return snapshot.live ? (
+              <List.Item
+                key={job.spec.runId}
+                title={row.title}
+                icon={
+                  snapshot.live.phase === "waiting"
+                    ? { source: Icon.Clock, tintColor: Color.Orange }
+                    : snapshot.live.phase === "finishing"
+                      ? { source: Icon.CircleProgress, tintColor: Color.Blue }
+                      : { source: Icon.CircleFilled, tintColor: Color.Red }
+                }
+                accessories={row.accessory ? [{ text: row.accessory }] : []}
+                actions={
+                  <ActionPanel>
+                    {/* Showing it stays on Enter, as for a download: a stop is never one stray key away in a list. */}
+                    <Action.Push title="Show Recording" icon={Icon.Eye} target={<JobView dir={job.dir} />} />
+                    <RecordingStopActions
+                      phase={snapshot.live.phase}
+                      onStop={(mode) => void stopRunningJob(job.dir, mode)}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ) : (
+              <List.Item
+                key={job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
+                accessories={row.accessory ? [{ text: row.accessory }] : []}
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
+              />
+            );
+          })}
+        </List.Section>
+      )}
+      {queuedRows.length > 0 && (
+        <List.Section title="Queued">
+          {queuedRows.map((listed) => {
+            const row = runningRow(listed.snapshot, hostOf(listed.job.spec.init.url));
+            return (
+              <List.Item
+                key={listed.job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
+              />
+            );
+          })}
+        </List.Section>
+      )}
+      {pausedRows.length > 0 && (
+        <List.Section title="Paused">
+          {pausedRows.map((listed) => {
+            const row = runningRow(listed.snapshot, hostOf(listed.job.spec.init.url));
+            // Nobody paused it (a site's block, a lost connection): it wants a look.
+            const blocked = listed.snapshot.queue?.state === "paused" && listed.snapshot.queue.reason !== undefined;
+            return (
+              <List.Item
+                key={listed.job.spec.runId}
+                title={row.title}
+                subtitle={row.subtitle}
+                icon={{ source: Icon.Pause, tintColor: blocked ? Color.Orange : Color.SecondaryText }}
+                actions={<UnfinishedActions listed={listed} lists={lists} />}
+              />
+            );
+          })}
+        </List.Section>
       )}
       {groups.map((group) => (
         <List.Section
