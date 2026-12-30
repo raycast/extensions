@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AskSERP MCP Server] - {PR_MERGE_DATE}
+## [Add AskSERP MCP Server] - 2026-12-30
 
 - Add AskSERP to the official registry: Google Search Console, Google Analytics 4 and Bing Webmaster data from a hosted server at https://mcp.askserp.com/mcp, connected through `mcp-remote`.
 
