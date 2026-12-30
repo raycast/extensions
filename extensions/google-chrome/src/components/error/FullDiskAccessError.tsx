@@ -12,7 +12,7 @@ const actions = (
 
 export function FullDiskAccessError({ description }: { description: string }) {
   return (
-    <List>
+    <List searchBarPlaceholder="Full Disk Access needed to search">
       <List.EmptyView
         icon={Icon.Lock}
         title="Raycast needs full disk access."
