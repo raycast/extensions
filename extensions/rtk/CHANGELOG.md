@@ -1,6 +1,6 @@
 # RTK Changelog
 
-## [Output Changes] - {PR_MERGE_DATE}
+## [Output Changes] - 2026-12-30
 
 - Calculate output reduction from the before and after counts, including commands that increase output.
 - Show increases without a savings ring and keep RTK's estimated savings visible.
