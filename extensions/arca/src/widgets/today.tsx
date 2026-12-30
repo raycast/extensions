@@ -37,11 +37,6 @@ export default function TodayWidget() {
   });
 
   const upcoming = openTasks
-    .filter((task) => {
-      const dueStr = taskDueDateStr(task);
-      const startStr = taskStartDateStr(task);
-      return !(startStr === todayStr && (!dueStr || dueStr > todayStr));
-    })
     .map((task) => {
       const candidates = [taskDueDateStr(task), taskStartDateStr(task)]
         .filter((dateStr): dateStr is string => !!dateStr && dateStr > todayStr)

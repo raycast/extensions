@@ -27,17 +27,16 @@ export default function UpcomingLoadWidget() {
   const { todayStr } = todayStrings();
 
   const openTasks = (data?.tasks ?? []).filter((task) => !isDone(task));
-  const openDates: string[] = [];
+  const countsByDate = new Map<string, number>();
+  const addEvent = (dateStr: string | null) => {
+    if (!dateStr) return;
+    countsByDate.set(dateStr, (countsByDate.get(dateStr) ?? 0) + 1);
+  };
   for (const task of openTasks) {
     const dueStr = taskDueDateStr(task);
     const startStr = taskStartDateStr(task);
-    if (dueStr) openDates.push(dueStr);
-    if (startStr && startStr !== dueStr) openDates.push(startStr);
-  }
-
-  const countsByDate = new Map<string, number>();
-  for (const dateStr of openDates) {
-    countsByDate.set(dateStr, (countsByDate.get(dateStr) ?? 0) + 1);
+    addEvent(dueStr);
+    if (startStr && startStr !== dueStr) addEvent(startStr);
   }
 
   const overdue = openTasks.filter((task) => {
@@ -46,9 +45,17 @@ export default function UpcomingLoadWidget() {
   }).length;
   const weeks = WEEKS.map(({ id, title, offset }) => {
     const dayKeys = Array.from({ length: 7 }, (_, i) => addDays(todayStr, offset + i));
+    const daySet = new Set(dayKeys);
     const counts = dayKeys.map((day) => countsByDate.get(day) ?? 0);
-    const total = counts.reduce((sum, count) => sum + count, 0);
-    return { id, title, counts, total };
+    const taskKeys = new Set<string>();
+    for (const task of openTasks) {
+      const dueStr = taskDueDateStr(task);
+      const startStr = taskStartDateStr(task);
+      if ((dueStr && daySet.has(dueStr)) || (startStr && daySet.has(startStr))) {
+        taskKeys.add(`${task.workspace_id}:${task.id}`);
+      }
+    }
+    return { id, title, counts, total: taskKeys.size };
   });
   const hasUpcoming = weeks.some((week) => week.total > 0);
 
