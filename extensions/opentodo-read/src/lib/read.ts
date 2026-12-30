@@ -85,7 +85,8 @@ export interface Rule {
   id: string;
   paused: boolean;
   hits: number;
-  when: { field: string; not?: boolean; values: string[] }[];
+  /** The fields longer and shorter have minutes, and no values. */
+  when: { field: string; not?: boolean; values?: string[]; minutes?: number }[];
   then: { do: string; label?: string }[];
 }
 export interface Mute {

@@ -6,7 +6,9 @@ import { readApi } from "./connections";
 import type { Rule } from "./lib/read";
 
 const describeRule = (rule: Rule) =>
-  rule.when.map((w) => `${w.field}${w.not ? " not" : ""}: ${w.values.join(", ")}`).join(" and ") || "Every article";
+  rule.when
+    .map((w) => `${w.field}${w.not ? " not" : ""}: ${w.minutes ? `${w.minutes} min` : (w.values ?? []).join(", ")}`)
+    .join(" and ") || "Every article";
 const describeEffect = (rule: Rule) => rule.then.map((t) => (t.label ? `${t.do} ${t.label}` : t.do)).join(", ");
 
 export default function ManageRules() {
