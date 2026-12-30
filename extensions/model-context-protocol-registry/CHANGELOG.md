@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add The Jobs API MCP Server] - {PR_MERGE_DATE}
+
+- Add The Jobs API to the official registry for job searches, posting details and job counts. Raycast connects directly with an API key. Other clients use `mcp-remote`.
+
 ## [Add Set to Send MCP Server] - 2026-12-30
 
 - Add Set to Send to the official registry: schedule Bluesky and Pinterest posts, with every post approved by the account owner on settosend.com first. Hosted Streamable HTTP server at https://settosend.com/api/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
