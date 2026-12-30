@@ -4,6 +4,10 @@
 
 - Add SuperMailOS to the official registry: business email for people with several domains, with every domain in one inbox and AI agent inboxes. Search, read, file, draft and send mail, manage agent inboxes and the emails they are waiting to send, and set up domains and addresses. Hosted Streamable HTTP server at https://supermailos.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`.
 
+## [Add Re:bots MCP Server] - 2026-12-30
+
+- Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.

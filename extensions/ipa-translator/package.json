@@ -4,7 +4,9 @@
   "title": "IPA Translator",
   "description": "Convert English, German, Danish, Swedish or Czech text to the International Phonetic Alphabet (IPA) and copy the result.",
   "icon": "logo.png",
+  "platforms": ["macOS", "Windows"],
   "author": "BossElijah",
+  "contributors": ["0xdhrv"],
   "categories": [
     "Fun"
   ],

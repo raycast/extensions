@@ -65,15 +65,18 @@ Anything GitHub's [repository search](https://docs.github.com/en/search-github/s
 
 ### Actions
 
+On Windows, use Ctrl in place of ⌘ for the shortcuts below.
+
 | Action | Shortcut | Description |
 | --- | --- | --- |
 | Open in Browser | `⏎` | Open the repository on GitHub |
 | Open in… | `⌘ ⏎` | Open the repository in a web editor |
-| Open Pull Requests | `⌘ ⇧ O` | Open the repository's pull requests |
+| Open Pull Requests | `⌘ ⇧ G` | Open the repository's pull requests |
 | Open Issues | `⌘ I` | Open the repository's issues |
 | Open Wiki | `⌘ ⇧ W` | Open the repository's wiki |
 | Open Projects | `⌘ ⇧ P` | Open the repository's projects |
-| Browse Releases | `⌘ R` | List the repository's releases |
+| Browse Releases | `⌘ ⇧ B` | List the repository's releases |
+| View Release Detail | `⌘ ⇧ J` | Read the selected release notes |
 | Copy Clone Command | `⌘ ⇧ ,` | Copy `git clone <url>` |
 | Clone in VS Code / VS Code Insiders / Cursor | | Clone in the selected editor. Install that editor before using this action. |
 | Copy Repository URL | `⌘ ⇧ C` | Copy the repository's URL |
@@ -82,7 +85,7 @@ Anything GitHub's [repository search](https://docs.github.com/en/search-github/s
 | Owner | `⌘ ⇧ U` | Filter to your repositories or one of your organizations |
 | Stars | `⌘ ⇧ T` | Filter by star count |
 | Forks | `⌘ ⇧ F` | Exclude, include or show only forks |
-| Clear Filters | `⌃ ⇧ X` | Remove every filter from the search bar |
+| Clear Filters | `⌃ ⇧ X` (macOS), `Ctrl Alt D` (Windows) | Remove every filter from the search bar |
 | Clear Visited Repositories | | Remove your visited history, after a confirmation |
 
 ### Preferences
