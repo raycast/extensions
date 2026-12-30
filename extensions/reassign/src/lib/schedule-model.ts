@@ -230,11 +230,11 @@ export function isGroupEvent(event: { isGroup?: unknown }): boolean {
   return event.isGroup === true;
 }
 
-/** "Group · 2 tasks": the tag of a group row, as the web app and the browser extension show it. */
+/** "Group · 2 activities": the tag of a group row, as the web app and the browser extension show it. */
 export function groupTag(event: ScheduleEvent): string {
   const n = Array.isArray(event.taskIds) ? event.taskIds.length : 0;
   if (n === 0) return "Group";
-  return `Group · ${n} ${n === 1 ? "task" : "tasks"}`;
+  return `Group · ${n} ${n === 1 ? "activity" : "activities"}`;
 }
 
 /** The minutes by which the tasks of a group overfill it, or 0. */
@@ -274,12 +274,12 @@ export function hasShield(event: ScheduleEvent): boolean {
   return isGroupEvent(event) && event.accepts != null;
 }
 
-/** The Shield line of a group: "Off", the names, or "Accepts any block" for a shield with no lists. */
+/** The Shield line of a group: "Off", the names, or "Accepts any activity" for a shield with no lists. */
 export function shieldLabel(event: ScheduleEvent, areas: Area[], activityTypes: ActivityType[]): string {
   if (!hasShield(event)) return "Off";
   const names = shieldText(event, areas, activityTypes);
   if (names) return names;
-  return hasShieldIds(event) ? "Areas or activities not in the list" : "Accepts any block";
+  return hasShieldIds(event) ? "Areas or activity types not in the list" : "Accepts any activity";
 }
 
 /** The shield of a new or edited group from two id lists. Two empty lists give {}: a shield that accepts any block. */

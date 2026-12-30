@@ -1,5 +1,12 @@
 # Apple Music Changelog
 
+## [Apple Music Widgets] - 2026-12-30
+
+Open **Manage Widgets** to add either widget to Root Search. Choose tiles or a list for each one.
+
+- **Made for You** shows your personal mixes and when each was last updated.
+- **Recently Played** shows your recent albums and playlists. Switch to **Songs** to see individual tracks.
+
 ## [Update Apple Music Icon] - 2026-11-23
 
 - Updated the extension icon (with light and dark mode variants) to match the new Apple Music icon.
