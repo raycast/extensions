@@ -1,0 +1,14 @@
+{
+  "seed": 7,
+  "cycleMs": 1900,
+  "trail": 30,
+  "weight": 3,
+  "ping": 13,
+  "lights": 12,
+  "sweepMs": 1700,
+  "sweepWidth": 34,
+  "lift": 0.5,
+  "scatter": 0.15,
+  "arriveMs": 600,
+  "leaveMs": 250
+}

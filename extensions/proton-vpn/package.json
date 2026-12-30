@@ -1,0 +1,120 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "proton-vpn",
+  "title": "Controls for Proton VPN",
+  "description": "Connect, disconnect, and check your VPN status with a Proton account and Steve Lacey’s unofficial Proton VPN CLI for macOS.",
+  "icon": "proton-vpn.png",
+  "author": "healingpro",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Security"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "connection-status",
+      "title": "Connection Status",
+      "subtitle": "Proton VPN",
+      "description": "Check the CLI’s connection, server location, public IP, and server load. Review DNS after disconnecting.",
+      "mode": "view"
+    },
+    {
+      "name": "search-servers",
+      "title": "Search Servers",
+      "subtitle": "Proton VPN",
+      "description": "Browse countries, cities, and servers by load and features. A paid Proton VPN plan lets you connect to a specific location.",
+      "mode": "view"
+    },
+    {
+      "name": "favorites",
+      "title": "Favorites",
+      "subtitle": "Proton VPN",
+      "description": "Manage saved locations, servers, and Secure Core routes. Choose a default for Connect to Favorite.",
+      "keywords": ["starred", "bookmarks", "saved"],
+      "mode": "view"
+    },
+    {
+      "name": "connect-to-favorite",
+      "title": "Connect to Favorite",
+      "subtitle": "Proton VPN",
+      "description": "Connect to the default you chose in Favorites. Requires a paid Proton VPN plan.",
+      "mode": "no-view"
+    },
+    {
+      "name": "secure-core",
+      "title": "Secure Core",
+      "subtitle": "Proton VPN",
+      "description": "Choose entry and exit countries, then confirm a specific Secure Core server. Requires a paid Proton VPN plan.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-netshield",
+      "title": "Manage NetShield",
+      "subtitle": "Proton VPN",
+      "description": "Review the CLI’s saved NetShield level. Changing it requires a paid Proton VPN plan and Proton DNS.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-connect",
+      "title": "Quick Connect",
+      "subtitle": "Proton VPN",
+      "description": "Connect to the fastest eligible Proton VPN server and verify the destination.",
+      "mode": "no-view"
+    },
+    {
+      "name": "disconnect",
+      "title": "Disconnect",
+      "subtitle": "Proton VPN",
+      "description": "Disconnect the unofficial CLI’s VPN tunnel and check DNS settings.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-vpn",
+      "title": "Toggle VPN",
+      "subtitle": "Proton VPN",
+      "description": "Connect automatically when the CLI is disconnected or disconnect its active VPN tunnel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "setup-proton-vpn",
+      "title": "Set up Proton VPN",
+      "description": "Check Homebrew, the unofficial CLI, and its helper. Get help installing the CLI, signing in, or repairing setup.",
+      "keywords": [
+        "setup",
+        "install",
+        "troubleshoot",
+        "repair"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "reconnect",
+      "title": "Reconnect",
+      "subtitle": "Proton VPN",
+      "description": "Start a new session on the same Proton VPN server with a paid Proton VPN plan and verify its route.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
