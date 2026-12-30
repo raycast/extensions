@@ -1,5 +1,5 @@
 import type { Roon } from "./roon";
-import type { Zone } from "./view";
+import { checkVolume, type Zone } from "./view.ts";
 
 export function adjustable(zone: Zone) {
   const outputs = (zone.outputs ?? []).filter((output) => output.volume);
@@ -14,21 +14,32 @@ export const isMuted = (zone: Zone) => {
   return outputs.length > 0 && outputs.every(({ volume }) => volume?.is_muted);
 };
 
+// Music that starts here is not heard. An output that cannot be muted, as with a fixed volume, still sounds in a group.
+export const isSilent = ({ outputs = [] }: Zone) =>
+  outputs.length > 0 && outputs.every(({ volume }) => volume?.is_muted);
+
 // Returns what has been done, with the outputs of a group that keep playing.
-export async function toggleMute(roon: Pick<Roon, "mute">, zone: Zone) {
+export async function mute(roon: Pick<Roon, "mute">, zone: Zone, muted: boolean) {
   const outputs = mutable(zone);
   if (!outputs.length) {
     adjustable(zone);
     throw new Error(`${zone.display_name} only supports volume up and down`);
   }
-  const muted = !isMuted(zone);
   await Promise.all(outputs.map((output) => roon.mute(output, muted)));
   if (!muted) return "Unmuted";
   const others = zone.outputs!.filter((output) => !outputs.includes(output));
   return others.length ? `Muted, except ${others.map((output) => output.display_name).join(", ")}` : "Muted";
 }
+export const toggleMute = (roon: Pick<Roon, "mute">, zone: Zone) => mute(roon, zone, !isMuted(zone));
 
 export async function stepVolume(roon: Pick<Roon, "stepVolume">, zone: Zone, steps: 1 | -1) {
   await Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, steps)));
   return steps > 0 ? "Volume Up" : "Volume Down";
+}
+
+export async function setVolume(roon: Pick<Roon, "setVolume">, zone: Zone, level: string) {
+  // Every output is checked first, so a group is never left half changed.
+  const changes = adjustable(zone).map((output) => ({ output, value: checkVolume(output, level) }));
+  await Promise.all(changes.map(({ output, value }) => roon.setVolume(output, value)));
+  return `Volume ${level.trim()}`;
 }

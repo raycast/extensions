@@ -134,7 +134,7 @@ function createApi(
 
 // Roon keeps one connection per extension and drops the older one, while every Raycast command connects by itself.
 // The turn says which command may be connected, so that they do not keep dropping each other.
-export type Holder = { id: string; isPolite: boolean; isConnected: boolean };
+export type Holder = { id: string; isPolite: boolean; isConnected: boolean; isBrief?: boolean };
 export type Turn = { holder: () => Holder | undefined; hold: (holder: Holder) => void; release: (id: string) => void };
 export const TURN_TTL = 3000;
 const TICK = 500;
@@ -154,13 +154,15 @@ type Options = {
   turn: Turn;
   // Waits for its turn instead of taking it. For the widget and background refreshes.
   polite?: boolean;
+  // Ends by itself once it has its answers, so an open view gives way to it.
+  brief?: boolean;
   onChange: (roon: Roon | undefined) => void;
   // Called again and again while this command waits and the one whose turn it is has a connection.
   onElsewhere?: () => void;
 };
 
 export async function connectRoon(options: Options): Promise<() => void> {
-  const { store, turn, polite: isPolite = false, onChange, onElsewhere } = options;
+  const { store, turn, polite: isPolite = false, brief: isBrief = false, onChange, onElsewhere } = options;
   const id: string = randomUUID();
   let isConnected = false;
   let wasConnected = false;
@@ -169,7 +171,8 @@ export async function connectRoon(options: Options): Promise<() => void> {
   let closeSession: (() => void) | undefined;
   let api: Omit<Api, "imageUrl"> | undefined;
   let lost: NodeJS.Timeout | undefined;
-  const waiting = new Set<() => void>();
+  // Requests without a connection, each with what sends it and with the time that is left for it.
+  const waiting = new Map<() => void, NodeJS.Timeout>();
   const watchers = new Map<object, { start: () => void; stop?: () => void }>();
 
   const ready = async () => {
@@ -184,7 +187,7 @@ export async function connectRoon(options: Options): Promise<() => void> {
           waiting.delete(wake);
           reject(new Error("Not connected to Roon"));
         }, 5000);
-        waiting.add(wake);
+        waiting.set(wake, timer);
       });
     }
     return api!;
@@ -232,7 +235,7 @@ export async function connectRoon(options: Options): Promise<() => void> {
     closeSession = undefined;
     drop();
   };
-  const hold = () => turn.hold({ id, isPolite, isConnected });
+  const hold = () => turn.hold({ id, isPolite, isConnected, isBrief });
   const release = () => turn.release(id);
   // What the user opened goes before a refresh in the background, also when both have been waiting.
   const isTaken = () => {
@@ -256,7 +259,7 @@ export async function connectRoon(options: Options): Promise<() => void> {
         patience = PATIENCE.first;
         api = next;
         address = nextAddress;
-        for (const wake of [...waiting]) wake();
+        for (const wake of [...waiting.keys()]) wake();
         for (const watcher of watchers.values()) watcher.start();
       },
       onZones: (zones) => {
@@ -281,10 +284,15 @@ export async function connectRoon(options: Options): Promise<() => void> {
   let entering = false;
   const tick = async (force = false) => {
     if (closed || entering) return;
-    // What gave way before it was connected goes next, because an open view keeps the turn until it is closed.
-    if (!isPolite && !wasConnected && !closeSession && turn.holder()?.isConnected) force = true;
+    const holder = turn.holder();
+    // What gave way before it was connected goes next, because an open view keeps the turn until it is closed. So does a
+    // search that a view has interrupted.
+    const isNext = !wasConnected || (isBrief && waiting.size > 0 && !holder?.isBrief);
+    if (!isPolite && isNext && !closeSession && holder?.isConnected) force = true;
     if (isTaken() && !force) {
       leave();
+      // The other one is done soon, and until then nothing is wrong.
+      if (holder?.isBrief) for (const timer of waiting.values()) timer.refresh();
       // Another command of the user is still connecting, which says nothing about Roon yet.
       if (!turn.holder()?.isConnected) return void (isPolite || lost?.refresh());
       // Roon is reachable, so the loss only counts from when this command may connect again.
