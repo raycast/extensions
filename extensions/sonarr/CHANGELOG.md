@@ -1,6 +1,6 @@
 # Sonarr Changelog
 
-## [Tags] - {PR_MERGE_DATE}
+## [Tags] - 2026-12-30
 
 ### Added
 
