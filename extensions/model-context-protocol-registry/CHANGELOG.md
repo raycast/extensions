@@ -2,7 +2,7 @@
 
 ## [Add Yambroz MCP Servers] - {PR_MERGE_DATE}
 
-- Add Guest Posting Sites to the official registry: search guest posting sites by niche, domain authority, traffic, price, and link type. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 - Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
 - Add Yambroz Free Tools to the official registry: search free online tools for text, images, PDFs, SEO, calculators, and converters. Hosted Streamable HTTP server with no sign-in or API key.
 
