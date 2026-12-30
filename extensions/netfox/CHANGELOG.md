@@ -1,6 +1,6 @@
 # Netfox Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Devices: search the devices on your network by name, IP, MAC, maker or kind, with their services, their risk and when they were last seen; copy an address, open a device's web page, connect with SSH
 - New Devices: what joined since you last looked, and what joined before it
