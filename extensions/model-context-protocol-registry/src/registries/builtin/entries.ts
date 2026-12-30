@@ -1005,7 +1005,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "ralegal",
     title: "RA Legal",
     description:
-      "Turkish citizenship by investment: cost calculator, route comparison, document checklist and timeline check, with programme rules and guides from an Istanbul law firm. Answers come from Ra Legal's open dataset (CC BY 4.0, https://github.com/Ralegal/turkish-cbi-data) and published guides. Official server of Ra Legal. Hosted Streamable HTTP server at https://mcp.ralegal.com.tr/mcp, free with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 7 tools are read-only. General information, not legal advice.",
+      "Turkish citizenship by investment: cost calculator, route comparison, document checklist and timeline check, with program rules and guides from an Istanbul law firm. Answers come from Ra Legal's open dataset (CC BY 4.0, https://github.com/Ralegal/turkish-cbi-data) and published guides. Official server of Ra Legal. Hosted Streamable HTTP server at https://mcp.ralegal.com.tr/mcp, free with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 7 tools are read-only. General information, not legal advice.",
     icon: "https://mcp.ralegal.com.tr/assets/logo.png",
     homepage: "https://ralegal.com.tr/tools/ai-assistant",
     configuration: {
