@@ -145,7 +145,7 @@ export function TaskForm({
   const userTouchedBillable = useRef(false);
 
   const [title, setTitle] = useState<string>(
-    task ? (titleLocked ? "" : task.title) : initialTitle,
+    task ? (titleLocked ? "" : (task.title ?? "")) : initialTitle,
   );
   const [description, setDescription] = useState<string>(
     descriptionLocked ? "" : (task?.description ?? ""),
@@ -300,7 +300,11 @@ export function TaskForm({
   async function handleSubmit() {
     if (isSubmitting) return;
     const cleanTitle = title.trim();
-    if (!titleLocked && !cleanTitle) {
+    if (
+      !titleLocked &&
+      !cleanTitle &&
+      (mode === "create" || task?.title?.trim())
+    ) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Title is required",

@@ -158,7 +158,7 @@ export interface Task {
   id: string;
   /** Read-only state joined from GET /tasks?include_state=true. */
   task_state?: TaskState;
-  title: string;
+  title?: string | null;
   description?: string | null;
   notes_doc?: string | null;
   body_version?: string | null;
@@ -408,7 +408,7 @@ export interface SavedViewCreateInput {
 
 export interface Note {
   id: string;
-  title: string;
+  title?: string | null;
   description?: string | null;
   notes_doc?: string | null;
   body_version?: string | null;

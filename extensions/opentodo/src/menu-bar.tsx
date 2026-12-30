@@ -388,7 +388,7 @@ export default function MenuBarCommand() {
       }),
     );
     if (await clearCompletedFocus(task.id, client.scope)) onFocusChanged(null);
-    await showHUD(`Completed: ${safeText(task.title)}`);
+    await showHUD(`Completed: ${safeText(task.title, "Untitled Task")}`);
   }
 
   async function quickSwitchPrimary(
@@ -409,7 +409,7 @@ export default function MenuBarCommand() {
     return (
       <MenuBarExtra.Submenu
         key={task.id}
-        title={truncate(safeText(task.title), maxWidth)}
+        title={truncate(safeText(task.title, "Untitled Task"), maxWidth)}
         icon={
           task.completed_at
             ? Icon.CheckCircle
@@ -452,7 +452,9 @@ export default function MenuBarCommand() {
                     }),
                   },
                 );
-                await showHUD(`Tracking: ${safeText(task.title)}`);
+                await showHUD(
+                  `Tracking: ${safeText(task.title, "Untitled Task")}`,
+                );
               } catch {
                 await showHUD("Failed to start timer");
               }
@@ -466,7 +468,9 @@ export default function MenuBarCommand() {
             onAction={async () => {
               await setFocusedTaskId(task.id);
               onFocusChanged(task.id);
-              await showHUD(`Focused: ${safeText(task.title)}`);
+              await showHUD(
+                `Focused: ${safeText(task.title, "Untitled Task")}`,
+              );
             }}
           />
         )}

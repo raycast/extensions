@@ -428,7 +428,7 @@ export class OpenTodoClient {
     );
     if (
       task?.id !== id ||
-      typeof task.title !== "string" ||
+      (task.title != null && typeof task.title !== "string") ||
       (task.description != null && typeof task.description !== "string")
     ) {
       throw new ServerUpdateRequiredError();

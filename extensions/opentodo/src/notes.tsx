@@ -97,7 +97,11 @@ function NoteForm({
   }
 
   async function handleSubmit() {
-    if (!titleLocked && !title.trim()) {
+    if (
+      !titleLocked &&
+      !title.trim() &&
+      (mode === "create" || note?.title?.trim())
+    ) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Note title is required",
@@ -191,7 +195,7 @@ function NoteForm({
             <Form.Dropdown.Item
               key={tpl.id}
               value={tpl.id}
-              title={safeText(tpl.title)}
+              title={safeText(tpl.title, "Untitled Note")}
             />
           ))}
         </Form.Dropdown>
@@ -282,7 +286,7 @@ function AppendNoteForm({
       await client.appendNote(note.id, text.trim());
       await showToast({
         style: Toast.Style.Success,
-        title: `Appended to "${safeText(note.title)}"`,
+        title: `Appended to "${safeText(note.title, "Untitled Note")}"`,
       });
       await onAppended();
       pop();
@@ -293,7 +297,7 @@ function AppendNoteForm({
 
   return (
     <Form
-      navigationTitle={`Append · ${safeText(note.title)}`}
+      navigationTitle={`Append · ${safeText(note.title, "Untitled Note")}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -700,7 +704,7 @@ export default function NotesCommand() {
                             if (
                               await confirmAlert({
                                 title: "Convert Note to Task?",
-                                message: `"${safeText(note.title)}" will become a task and the original note will be moved to Trash.`,
+                                message: `"${safeText(note.title, "Untitled Note")}" will become a task and the original note will be moved to Trash.`,
                               })
                             ) {
                               try {
@@ -710,7 +714,7 @@ export default function NotesCommand() {
                                   );
                                 await showToast({
                                   style: Toast.Style.Success,
-                                  title: `Converted to task: ${safeText(task.title)}`,
+                                  title: `Converted to task: ${safeText(task.title, "Untitled Task")}`,
                                 });
                                 await refreshAll();
                               } catch (err) {

@@ -21,12 +21,12 @@ export function requireWritableText(
 
 // Display placeholders never participate in a PATCH, even on a mixed record.
 export function changedText(
-  original: { title: string; description?: string | null },
+  original: { title?: string | null; description?: string | null },
   title: string,
   description: string,
 ) {
   return {
-    ...(!isEncryptedValue(original.title) && title !== original.title
+    ...(!isEncryptedValue(original.title) && title !== (original.title ?? "")
       ? { title: title.trim() }
       : {}),
     ...(!isEncryptedValue(original.description) &&

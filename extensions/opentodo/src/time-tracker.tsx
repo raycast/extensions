@@ -101,7 +101,7 @@ function LogManualTimeForm({
           <Form.Dropdown.Item
             key={t.id}
             value={t.id}
-            title={safeText(t.title)}
+            title={safeText(t.title, "Untitled Task")}
           />
         ))}
       </Form.Dropdown>
@@ -140,7 +140,7 @@ function StartTimerPicker({
       {tasks.map((task) => (
         <List.Item
           key={task.id}
-          title={safeText(task.title)}
+          title={safeText(task.title, "Untitled Task")}
           icon={Icon.Play}
           accessories={
             task.estimate_minutes
@@ -161,7 +161,7 @@ function StartTimerPicker({
                     await getOpenTodoClient().startTimer(task.id);
                     await showToast({
                       style: Toast.Style.Success,
-                      title: `Timer started: ${safeText(task.title)}`,
+                      title: `Timer started: ${safeText(task.title, "Untitled Task")}`,
                     });
                     await onStarted();
                     pop();

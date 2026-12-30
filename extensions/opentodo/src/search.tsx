@@ -300,7 +300,10 @@ export default function SearchCommand() {
                         icon={Icon.Sidebar}
                         target={
                           <Detail
-                            navigationTitle={safeText(note.title)}
+                            navigationTitle={safeText(
+                              note.title,
+                              "Untitled Note",
+                            )}
                             markdown={renderNoteMarkdownForPreview(note)}
                           />
                         }

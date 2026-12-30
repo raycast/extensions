@@ -332,7 +332,7 @@ export function TaskListItem({
       if (
         await confirmAlert({
           title: "Permanently Purge Task?",
-          message: `"${safeText(task.title)}" will be permanently erased.`,
+          message: `"${safeText(task.title, "Untitled Task")}" will be permanently erased.`,
           primaryAction: {
             title: "Purge Forever",
             style: Alert.ActionStyle.Destructive,
@@ -391,7 +391,7 @@ export function TaskListItem({
 
   return (
     <List.Item
-      title={safeText(task.title)}
+      title={safeText(task.title, "Untitled Task")}
       subtitle={isBlocked ? "Blocked" : undefined}
       icon={getTaskCheckboxIcon(task, isBlocked)}
       keywords={keywords}
@@ -523,7 +523,7 @@ export function TaskListItem({
                       }
                       await showToast({
                         style: Toast.Style.Success,
-                        title: `Tracking: ${safeText(task.title)}`,
+                        title: `Tracking: ${safeText(task.title, "Untitled Task")}`,
                       });
                     }
                   } catch (err) {

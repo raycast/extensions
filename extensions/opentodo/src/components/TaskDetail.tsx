@@ -211,7 +211,8 @@ function TaskCommentsView({ task }: { task: Task }) {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`Comments · ${safeText(task.title)}`}
+      navigationTitle={`Comments · ${safeText(task.title, "Untitled Task")}`}
+      searchBarPlaceholder="Search comments…"
       isShowingDetail
     >
       {comments.length === 0 ? (
@@ -454,7 +455,8 @@ function TaskRemindersView({ task }: { task: Task }) {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`Reminders · ${safeText(task.title)}`}
+      navigationTitle={`Reminders · ${safeText(task.title, "Untitled Task")}`}
+      searchBarPlaceholder="Search reminders…"
     >
       {reminders.length === 0 ? (
         <List.EmptyView
@@ -589,7 +591,10 @@ function TaskSubtasksView({
   }
 
   return (
-    <List navigationTitle={`Subtasks · ${safeText(parentTask.title)}`}>
+    <List
+      navigationTitle={`Subtasks · ${safeText(parentTask.title, "Untitled Task")}`}
+      searchBarPlaceholder="Search subtasks…"
+    >
       {subtasks.length === 0 ? (
         <List.EmptyView
           icon={Icon.CheckList}
@@ -625,7 +630,7 @@ function TaskSubtasksView({
         subtasks.map((sub) => (
           <List.Item
             key={sub.id}
-            title={safeText(sub.title)}
+            title={safeText(sub.title, "Untitled Task")}
             icon={getTaskCheckboxIcon(sub)}
             accessories={
               sub.due ? [{ text: formatDueLabel(sub.due) }] : undefined
@@ -668,7 +673,7 @@ function TaskSubtasksView({
                   onAction={async () => {
                     if (
                       !(await confirmAlert({
-                        title: `Delete "${safeText(sub.title)}"?`,
+                        title: `Delete "${safeText(sub.title, "Untitled Task")}"?`,
                         message: "Moves the subtask to Trash.",
                         primaryAction: {
                           title: "Delete",
@@ -759,7 +764,7 @@ export function TaskDetail({
   );
 
   const markdown = useMemo(() => {
-    const blocks: string[] = [`# ${safeText(task.title)}`];
+    const blocks: string[] = [`# ${safeText(task.title, "Untitled Task")}`];
     const body = safeText(task.description, "");
     if (body) blocks.push(body);
     if (task.appends?.length) {
@@ -769,7 +774,10 @@ export function TaskDetail({
     }
     if (subtasks.length > 0) {
       const subLines = subtasks
-        .map((s) => `- [${s.completed_at ? "x" : " "}] ${safeText(s.title)}`)
+        .map(
+          (s) =>
+            `- [${s.completed_at ? "x" : " "}] ${safeText(s.title, "Untitled Task")}`,
+        )
         .join("\n");
       blocks.push(
         `## Subtasks (${doneSubtasks}/${subtasks.length})\n\n${subLines}`,
@@ -779,7 +787,7 @@ export function TaskDetail({
       const depLines = task.blocked_by
         .map((depId) => {
           const dep = allTasks.find((t) => t.id === depId);
-          return `- ${dep ? `${dep.completed_at ? "✅" : "🔒"} ${safeText(dep.title)}` : depId}`;
+          return `- ${dep ? `${dep.completed_at ? "✅" : "🔒"} ${safeText(dep.title, "Untitled Task")}` : depId}`;
         })
         .join("\n");
       blocks.push(`## Blocked By\n\n${depLines}`);
@@ -847,7 +855,7 @@ export function TaskDetail({
         await client.startTimer(task.id);
         await showToast({
           style: Toast.Style.Success,
-          title: `Timer started: ${safeText(task.title)}`,
+          title: `Timer started: ${safeText(task.title, "Untitled Task")}`,
         });
       }
       await Promise.all([onRefresh(), revalidateExtra()]);
@@ -861,7 +869,7 @@ export function TaskDetail({
     if (
       await confirmAlert({
         title: "Move Task to Trash?",
-        message: `"${safeText(task.title)}" will be moved to Trash and can be restored within 30 days.`,
+        message: `"${safeText(task.title, "Untitled Task")}" will be moved to Trash and can be restored within 30 days.`,
         primaryAction: {
           title: "Move to Trash",
           style: Alert.ActionStyle.Destructive,
@@ -884,7 +892,7 @@ export function TaskDetail({
 
   return (
     <Detail
-      navigationTitle={safeText(task.title)}
+      navigationTitle={safeText(task.title, "Untitled Task")}
       markdown={markdown}
       metadata={
         <Detail.Metadata>

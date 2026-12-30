@@ -223,7 +223,7 @@ function AddSectionPicker({
 
   if (error && !data) {
     return (
-      <List>
+      <List searchBarPlaceholder="Search projects, saved views and labels…">
         <OpenTodoErrorView error={error} onRetry={revalidate} />
       </List>
     );
@@ -424,7 +424,7 @@ export default function ConfigureMenuBarCommand() {
 
   if (process.platform !== "darwin") {
     return (
-      <List>
+      <List searchBarPlaceholder="Search menu bar sections…">
         <List.EmptyView title="The OpenTodo menu bar is available on macOS" />
       </List>
     );

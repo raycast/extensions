@@ -52,7 +52,7 @@ export function requireNote(note: Note): Note {
   if (
     typeof note?.id !== "string" ||
     !note.id ||
-    typeof note.title !== "string" ||
+    (note.title != null && typeof note.title !== "string") ||
     (note.description != null && typeof note.description !== "string") ||
     (note.workspace_id != null && typeof note.workspace_id !== "string") ||
     (note.project_id != null && typeof note.project_id !== "string") ||
