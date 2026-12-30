@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Biking Network and Runmap MCP Servers] - 2026-12-30
+
+- Add four free hosted servers to the official registry: Biking Network Routes (bike route planner), Biking Network Races (bike races and triathlons), Biking Network Bikes (bike catalogue with frame sizing) and Runmap (running routes, races and shoes). No account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. The two route planners store planned routes under a random id so that their links open; the other two are read-only.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
