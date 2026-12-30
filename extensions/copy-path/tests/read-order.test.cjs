@@ -42,7 +42,15 @@ function context(answers = {}, preferences = {}) {
       getWebkitBrowserPath: read("webkit", ""),
       getFocusWindowTitle: read("windowTitle", ""),
       getVSCodeActiveFilePath: read("vsCodeKeystroke", ""),
-      getRadianPageUrl: read("copyURL", ""),
+      getRadianPageUrl: async () => {
+        const url = await read("copyURL", "")();
+        return url && { url, changeCount: 6 };
+      },
+      rewriteRadianCopy: async (copy, content) => {
+        if (copy.changeCount !== 6 || answers.stale) throw new Error("stale");
+        if (answers.copy) await answers.copy(content);
+        else copies.push(content);
+      },
       getNotionPageUrl: read("notionMenuItem", ""),
     },
     "./constants": {
@@ -266,6 +274,16 @@ test("Radian replaces the original clipboard value when a URL format is requeste
   assert.deepEqual(copies, ["example.com"]);
 });
 
+test("Radian skips a stale title or format rewrite without reporting success", async () => {
+  for (const preference of [{ showTabTitle: true }, { copyUrlContent: "Host" }]) {
+    const c = context({ copyURL: TAB, windowTitle: "Example", stale: true }, { ...preference, showCopyTip: true });
+    await copyFrom(c.utils, RADIAN);
+    assert.deepEqual(c.copies, []);
+    assert.deepEqual(c.huds, []);
+    assert.deepEqual(c.failures, ["Could not copy the URL"]);
+  }
+});
+
 test("Radian script errors abort the copy", async () => {
   const { getRadianPageUrl } = load("src/utils/applescript-utils.ts", {
     "@raycast/api": {},
@@ -286,7 +304,7 @@ test("the native Radian copy shows the original URL and hostname without recopyi
 });
 
 // Run the generated JXA with a native menu and a clipboard that changes after AXPress.
-function runRadianMenu({ front = true, modal = false, enabled = true, writes = true, superseded = false } = {}) {
+function runRadianMenu({ front = true, modal = false, enabled = true, writes = true, changes = 1, superseded = false } = {}) {
   const { scriptRadianPageUrl } = load("src/utils/applescript-utils.ts", { "@raycast/api": {}, "@raycast/utils": {} });
   const events = [];
   const copy = { AXTitle: "Copy URL", AXEnabled: enabled };
@@ -307,7 +325,7 @@ function runRadianMenu({ front = true, modal = false, enabled = true, writes = t
   $.NSURL = { URLWithString: (text) => ({ isNil: () => false, host: new URL(text).host }) };
   $.NSPasteboard = { generalPasteboard: board };
   $.NSThread = { sleepForTimeInterval() {
-    if (writes && events.length === 1) board.changeCount++;
+    if (writes && events.length === 1) board.changeCount += changes;
   } };
   $.AXUIElementCreateApplication = () => app;
   $.AXUIElementCopyAttributeValue = (node, key, ref) => {
@@ -327,8 +345,12 @@ function runRadianMenu({ front = true, modal = false, enabled = true, writes = t
 }
 
 test("Radian presses only Copy URL and waits for a fresh clipboard change", () => {
-  assert.deepEqual(runRadianMenu(), { result: TAB, events: ["AXPress Copy URL", "read"] });
+  assert.deepEqual(runRadianMenu(), { result: JSON.stringify({ url: TAB, changeCount: 6 }), events: ["AXPress Copy URL", "read"] });
   assert.deepEqual(runRadianMenu({ writes: false }), { result: "", events: ["AXPress Copy URL"] });
+});
+
+test("Radian skips both reading and restoring when two copies precede the first poll", () => {
+  assert.deepEqual(runRadianMenu({ changes: 2 }), { result: "", events: ["AXPress Copy URL"] });
 });
 
 test("Radian leaves a newer clipboard change alone during validation", () => {
@@ -373,8 +395,16 @@ test("Radian restores every item and format after invalid native copies", { skip
         }
         board.clearContents;
         if (copy("invalid") || Number(board.pasteboardItems.count)) throw Error("expected empty clipboard");
+        const raced = readCopy(board, () => {
+          board.clearContents;
+          board.setStringForType($("radian://start"), type);
+          board.clearContents;
+          board.setStringForType($("newer text"), type);
+          return true;
+        });
+        if (raced || ObjC.unwrap(board.stringForType(type)) !== "newer text") throw Error("lost newer copy");
         for (const url of ["https://example.org/a?b=1#c", "http://localhost:3000/"]) {
-          if (copy(url) !== url || ObjC.unwrap(board.stringForType(type)) !== url) throw Error("valid copy failed");
+          if (JSON.parse(copy(url)).url !== url || ObjC.unwrap(board.stringForType(type)) !== url) throw Error("valid copy failed");
         }
         return "ok";
       } finally {
@@ -386,4 +416,38 @@ test("Radian restores every item and format after invalid native copies", { skip
   const r = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), "ok");
+});
+
+test("native Radian rewrites respect a second copy of the same URL", { skip: process.platform !== "darwin" }, async () => {
+  const { execFileSync } = require("node:child_process");
+  const { rewriteRadianCopy } = load("src/utils/applescript-utils.ts", {
+    "@raycast/api": {},
+    "@raycast/utils": {
+      runAppleScript: async (source) => {
+        const script = source.split("rewrite($.NSPasteboard.generalPasteboard)")[0] + `
+          function check() {
+            const board = $.NSPasteboard.pasteboardWithUniqueName;
+            const type = $.NSPasteboardTypeString;
+            try {
+              for (let i = 0; i < 2; i++) {
+                board.clearContents;
+                board.setStringForType($("${TAB}"), type);
+              }
+              const written = rewrite(board);
+              const expected = written ? "example.com" : "${TAB}";
+              if (ObjC.unwrap(board.stringForType(type)) !== expected) throw Error("wrong clipboard");
+              return written;
+            } finally {
+              board.releaseGlobally;
+            }
+          }
+          check();
+        `;
+        assert.ok(!script.includes("generalPasteboard"));
+        return execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
+      },
+    },
+  });
+  await assert.rejects(rewriteRadianCopy({ url: TAB, changeCount: 1 }, "example.com"), /clipboard changed/);
+  await rewriteRadianCopy({ url: TAB, changeCount: 2 }, "example.com");
 });

@@ -10,6 +10,7 @@ import {
   getCrestFocusedPageUrl,
   getNotionPageUrl,
   getRadianPageUrl,
+  rewriteRadianCopy,
   getVSCodeActiveFilePath,
   getWebkitBrowserPath,
 } from "./applescript-utils";
@@ -287,7 +288,8 @@ export const copyUnSupportedAppContent = async (app: Application) => {
 
 export const copyBrowserTabUrl = async (frontmostApp: Application) => {
   // get browser web page url
-  let url = await tryCopyBrowserUrl(frontmostApp);
+  const result = await tryCopyBrowserUrl(frontmostApp);
+  let url = typeof result === "string" ? result : result.url;
   // Radian already handled the action. An abort must never copy a fallback title.
   if (frontmostApp.bundleId === radianBundleId && isEmpty(url)) {
     await showFailureHUD({ title: "Could not copy the Radian URL", style: Toast.Style.Failure });
@@ -307,10 +309,13 @@ export const copyBrowserTabUrl = async (frontmostApp: Application) => {
     const formatted = parseURL(url);
     const title = showTabTitle ? (await readsFor(frontmostApp).windowTitle()) + "\n" : "";
     const content = title + formatted;
-    // Radian has already copied the original URL.
-    if (needsCopy && (frontmostApp.bundleId !== radianBundleId || content !== url)) {
+    if (needsCopy) {
       try {
-        await Clipboard.copy(content);
+        if (typeof result === "string") {
+          await Clipboard.copy(content);
+        } else if (content !== url) {
+          await rewriteRadianCopy(result, content);
+        }
       } catch {
         await showFailureHUD({ title: "Could not copy the URL", style: Toast.Style.Failure });
         return null;

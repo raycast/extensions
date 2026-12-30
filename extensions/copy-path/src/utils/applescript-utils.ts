@@ -546,11 +546,12 @@ function readCopy(board, press) {
   let changed;
   let accepted = false;
   try {
-    if (!press()) return "";
+    if (!press(before)) return "";
     for (let i = 0; i < 30; i++) {
       const current = Number(board.changeCount);
       if (current !== before) {
-        if (changed !== undefined && changed !== current) return "";
+        // Two copies can finish before the first poll. Never adopt the newer one.
+        if (current !== before + 1) return "";
         changed = current;
         const text = (ObjC.unwrap(board.stringForType($.NSPasteboardTypeString)) || "").trim();
         if (text) {
@@ -559,7 +560,7 @@ function readCopy(board, press) {
           if (url.isNil() || !ObjC.unwrap(url.host) || Number(ObjC.unwrap(url.port)) > 65535) return "";
           if (Number(board.changeCount) !== changed) return "";
           accepted = true;
-          return text;
+          return JSON.stringify({ url: text, changeCount: changed });
         }
       }
       pause();
@@ -593,10 +594,11 @@ function copyURL() {
     const item = children(children(menu)[0]).find(e => value(e, "AXTitle") === "Copy URL");
     if (!item) continue;
     if (!value(item, "AXEnabled")) return "";
-    return readCopy($.NSPasteboard.generalPasteboard, () => {
+    const board = $.NSPasteboard.generalPasteboard;
+    return readCopy(board, (before) => {
       const focused = attr(app, "AXFocusedWindow");
       return value(app, "AXFrontmost") && focused && focused.isEqual(win) && !value(focused, "AXModal")
-        && $.AXUIElementPerformAction(item, $("AXPress")) === 0;
+        && Number(board.changeCount) === before && $.AXUIElementPerformAction(item, $("AXPress")) === 0;
     });
   }
   return "";
@@ -604,17 +606,35 @@ function copyURL() {
 copyURL();
 `;
 
-export const getRadianPageUrl = async (bundleId: string) => {
+type RadianCopy = { url: string; changeCount: number };
+
+export const getRadianPageUrl = async (bundleId: string): Promise<RadianCopy | ""> => {
   try {
-    return (
-      await runAppleScript(scriptRadianPageUrl(bundleId), {
-        language: "JavaScript",
-        timeout: APPLESCRIPT_TIMEOUT_MS,
-      })
-    ).trim();
+    const result = await runAppleScript(scriptRadianPageUrl(bundleId), {
+      language: "JavaScript",
+      timeout: APPLESCRIPT_TIMEOUT_MS,
+    });
+    return result ? JSON.parse(result) : "";
   } catch {
     return "";
   }
+};
+
+// Check and write in the same native script, after any asynchronous title lookup.
+// Even a second copy of the identical URL belongs to the user.
+export const rewriteRadianCopy = async (copy: RadianCopy, content: string) => {
+  const script = `
+ObjC.import("Cocoa");
+function rewrite(board) {
+  const text = $(${JSON.stringify(content)});
+  if (Number(board.changeCount) !== ${copy.changeCount}) return false;
+  board.clearContents;
+  return board.setStringForType(text, $.NSPasteboardTypeString);
+}
+rewrite($.NSPasteboard.generalPasteboard);
+`;
+  const written = await runAppleScript(script, { language: "JavaScript", timeout: APPLESCRIPT_TIMEOUT_MS });
+  if (written.trim() !== "true") throw new Error("Radian clipboard changed or write failed");
 };
 
 // Notion desktop app.
