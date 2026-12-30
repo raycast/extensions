@@ -1,7 +1,11 @@
 import { createDeeplink } from "@raycast/utils";
 import fs from "node:fs";
 import net from "node:net";
-import { startOverlayWorker, stopOverlayWorker } from "swift:../../swift/overlay-helper";
+import {
+  resetOverlayPosition as resetSavedOverlayPositionInDefaults,
+  startOverlayWorker,
+  stopOverlayWorker,
+} from "swift:../../swift/overlay-helper";
 import { BASE_DIR, SOCKET_PATH } from "./constants";
 import { CleanupStyle, FinishBehavior, IPCCommand, IPCResult, SessionConfig } from "./types";
 
@@ -162,19 +166,17 @@ export async function ensureHelperRunning(): Promise<IPCResult> {
   throw new Error("Glass Overlay Helper launched but did not respond on Unix socket.");
 }
 
-export async function restartHelper(): Promise<IPCResult> {
+export async function restartHelper(): Promise<void> {
   await stopExistingWorkerSafely();
+}
 
-  fs.mkdirSync(BASE_DIR, { recursive: true });
-  await startOverlayWorker(BASE_DIR, SOCKET_PATH);
-
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await sleep(75);
-    const pong = await tryPingHelper();
-    if (pong) {
-      return pong;
+export async function resetOverlayPosition(): Promise<void> {
+  await resetSavedOverlayPositionInDefaults();
+  if (fs.existsSync(SOCKET_PATH)) {
+    try {
+      await sendIPCCommand({ cmd: "reset_position" }, 600);
+    } catch {
+      // No active session listening; UserDefaults was already cleared for the next session
     }
   }
-
-  throw new Error("Failed to restart Glass Overlay Helper.");
 }

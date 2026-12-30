@@ -20,7 +20,7 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TEMP_DIRECTORY } from "./constants";
 import { PolishMode, polishTranscriptWithGemini } from "./lib/gemini-polish";
-import { ensureHelperRunning, sendIPCCommand } from "./lib/helper-client";
+import { resetOverlayPosition } from "./lib/helper-client";
 import { clearHistory, deleteHistoryItem, loadHistory, updateHistoryItemCleanText } from "./lib/history";
 import { DictationHistoryItem } from "./lib/types";
 import { TranscriptionFile } from "./types";
@@ -246,8 +246,7 @@ export default function RecordingHistory() {
 
   const handleResetOverlayPosition = useCallback(async () => {
     try {
-      await ensureHelperRunning();
-      await sendIPCCommand({ cmd: "reset_position" });
+      await resetOverlayPosition();
       await showToast({
         style: Toast.Style.Success,
         title: "Reset glass overlay position",

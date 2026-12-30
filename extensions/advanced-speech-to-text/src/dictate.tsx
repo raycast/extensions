@@ -11,7 +11,6 @@ import {
   openExtensionPreferences,
   popToRoot,
   showToast,
-  Keyboard,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
@@ -335,7 +334,7 @@ export default function Dictate() {
                   title="Cancel Recording"
                   onAction={handleCancelRecording}
                   icon={Icon.XMarkCircle}
-                  shortcut={Keyboard.Shortcut.Common.Pin}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
                 />
               </ActionPanel>
             }
@@ -359,7 +358,7 @@ export default function Dictate() {
                     title="Cancel Recording"
                     onAction={handleCancelRecording}
                     icon={Icon.XMarkCircle}
-                    shortcut={Keyboard.Shortcut.Common.Pin}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
                   />
                 </ActionPanel>
               }

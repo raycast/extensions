@@ -40,7 +40,7 @@
     {
       "name": "restart-helper",
       "title": "Restart Glass Overlay Helper",
-      "description": "Restart the background native translucent glass overlay helper process.",
+      "description": "Stop and reset any active glass overlay helper session so the next live dictation starts fresh.",
       "mode": "no-view"
     }
   ],

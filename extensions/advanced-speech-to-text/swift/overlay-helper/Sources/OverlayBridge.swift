@@ -27,6 +27,8 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
     private var socketServer: UnixSocketServer?
     private var lockDescriptor: Int32 = -1
     private var termSignalSource: DispatchSourceSignal?
+    private var workspaceTerminationObserver: NSObjectProtocol?
+    private var hostWatchdogTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
@@ -38,6 +40,7 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.setActivationPolicy(.accessory)
         observeTerminationSignal()
+        observeRaycastHostLifecycle()
 
         let sessionController = SessionController()
         let server = UnixSocketServer(socketPath: AppPaths.socketPath)
@@ -59,12 +62,56 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        hostWatchdogTimer?.invalidate()
+        hostWatchdogTimer = nil
+        if let obs = workspaceTerminationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+            workspaceTerminationObserver = nil
+        }
         termSignalSource?.cancel()
         termSignalSource = nil
-        controller?.cancelSession()
+        controller?.cancelSession(terminateWhenIdle: false)
         socketServer?.stop()
         releaseSingleInstanceLock()
         logHelper("Overlay worker terminated")
+    }
+
+    private static func isRaycastRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            guard let bundleId = app.bundleIdentifier else { return false }
+            return bundleId == "com.raycast.macos" || bundleId.hasPrefix("com.raycast.macos.")
+        }
+    }
+
+    private func observeRaycastHostLifecycle() {
+        workspaceTerminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: nil
+        ) { notification in
+            guard
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                let bundleId = app.bundleIdentifier,
+                bundleId == "com.raycast.macos" || bundleId.hasPrefix("com.raycast.macos.")
+            else {
+                return
+            }
+            runOnMainRunLoop {
+                if !Self.isRaycastRunning() {
+                    logHelper("Raycast host terminated — exiting overlay helper")
+                    NSApplication.shared.terminate(nil)
+                }
+            }
+        }
+
+        let timer = Timer(timeInterval: 5.0, repeats: true) { _ in
+            if !Self.isRaycastRunning() {
+                logHelper("Raycast host no longer running — exiting overlay helper")
+                NSApplication.shared.terminate(nil)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hostWatchdogTimer = timer
     }
 
     private func acquireSingleInstanceLock() -> Bool {
@@ -249,4 +296,10 @@ func deleteHistoryEntry(supportDir: String, id: String) throws -> [DictationHist
 func clearHistoryEntries(supportDir: String) throws {
     let dir = URL(fileURLWithPath: supportDir, isDirectory: true)
     try HistoryStore.clearAll(in: dir)
+}
+
+@raycast
+func resetOverlayPosition() {
+    UserDefaults.standard.removeObject(forKey: "GlassOverlayOriginX")
+    UserDefaults.standard.removeObject(forKey: "GlassOverlayOriginY")
 }

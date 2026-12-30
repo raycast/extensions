@@ -5,15 +5,15 @@ import { restartHelper } from "./lib/helper-client";
 export default async function Command() {
   const toast = await showToast({
     style: Toast.Style.Animated,
-    title: "Restarting Glass Overlay Helper…",
+    title: "Resetting Glass Overlay Helper…",
   });
 
   try {
-    const pong = await restartHelper();
+    await restartHelper();
     await toast.hide();
-    await showHUD(`✓ Glass Overlay Helper Ready${pong.pid ? ` (PID ${pong.pid})` : ""}`);
+    await showHUD("✓ Glass Overlay Helper Reset (launches on demand on next dictation)");
   } catch (error) {
     await toast.hide();
-    await showFailureToast(error, { title: "Could not restart Glass Overlay Helper" });
+    await showFailureToast(error, { title: "Could not reset Glass Overlay Helper" });
   }
 }

@@ -32,7 +32,7 @@ Convert speech to text on macOS using either **Google Gemini Live** (with a non-
 - **Function**: Immediately paste your most recent cleaned live dictation into the active application.
 
 ### Restart Glass Overlay Helper
-- **Function**: Restart the background native glass overlay helper process if you ever want to reset it.
+- **Function**: Stop and reset any active glass overlay helper session so the next live dictation starts fresh (the helper launches on demand during dictation and exits automatically as soon as the session closes or if Raycast quits).
 
 ## 🚀 Setup & Installation
 

@@ -16,9 +16,12 @@ final class SessionController {
     private var sessionStartTime = Date()
     private var durationTimer: Timer?
     private var autoHideTimer: Timer?
+    private var idleShutdownTimer: Timer?
+    private var reviewTimeoutTimer: Timer?
 
     init() {
         wireCallbacks()
+        scheduleIdleShutdown(after: 15.0)
     }
 
     private func wireCallbacks() {
@@ -119,13 +122,16 @@ final class SessionController {
             case "reset_position":
                 self.overlayWindow.resetSavedPosition()
                 reply(IPCResult(ok: true, action: "reset_position", state: self.viewModel.phase.stateName, pid: pid))
+                if self.viewModel.phase == .hidden, self.geminiClient == nil, self.finishingClients.isEmpty {
+                    self.scheduleIdleShutdown(after: 0.25)
+                }
 
             case "demo":
                 self.runVisualDemo(text: command.demoText)
                 reply(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
 
             case "quit":
-                self.cancelSession()
+                self.cancelSession(terminateWhenIdle: false)
                 reply(IPCResult(ok: true, action: "quitting", state: "idle", pid: pid))
                 scheduleOnMainRunLoop(after: 0.08) {
                     NSApplication.shared.terminate(nil)
@@ -145,6 +151,8 @@ final class SessionController {
 
     private func startSession(config: SessionConfig, completion: @escaping (IPCResult) -> Void) {
         cancelAutoHide()
+        cancelIdleShutdown()
+        cancelReviewTimeout()
         let pid = ProcessInfo.processInfo.processIdentifier
         let trimmedKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -238,13 +246,15 @@ final class SessionController {
             return
         }
 
-        durationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        let recTimer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.viewModel.elapsedSeconds += 1
             if self.viewModel.elapsedSeconds >= 900 {
                 self.stopSession(performPasteInHelper: true, completion: nil)
             }
         }
+        RunLoop.main.add(recTimer, forMode: .common)
+        durationTimer = recTimer
 
         logHelper("Session started (style=\(config.cleanupStyle), finish=\(config.finishBehavior))")
         completion(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
@@ -313,6 +323,7 @@ final class SessionController {
                         self.viewModel.showingRawInReview = false
                         self.viewModel.phase = .review
                         self.hotKeys.setMode(.review)
+                        self.scheduleReviewTimeout(after: 300.0)
 
                         completion?(IPCResult(
                             ok: true,
@@ -367,18 +378,21 @@ final class SessionController {
         }
     }
 
-    func cancelSession() {
+    func cancelSession(terminateWhenIdle: Bool = true) {
         cancelAutoHide()
+        cancelIdleShutdown()
+        cancelReviewTimeout()
         durationTimer?.invalidate()
         durationTimer = nil
         hotKeys.setMode(.inactive)
         audioRecorder.stop()
         geminiClient?.cancel()
         geminiClient = nil
-        dismissOverlayImmediately()
+        dismissOverlayImmediately(terminateWhenIdle: terminateWhenIdle)
     }
 
     private func acceptReviewAndPaste() {
+        cancelReviewTimeout()
         let baseText = viewModel.showingRawInReview ? viewModel.rawTranscript : viewModel.cleanTranscript
         let toPaste = (activeConfig.appendTrailingSpace ?? true) ? "\(baseText) " : baseText
         hotKeys.setMode(.inactive)
@@ -393,6 +407,7 @@ final class SessionController {
     }
 
     private func copyReviewAndDismiss() {
+        cancelReviewTimeout()
         let text = viewModel.showingRawInReview ? viewModel.rawTranscript : viewModel.cleanTranscript
         hotKeys.setMode(.inactive)
         Self.copyToPasteboard(text)
@@ -402,21 +417,28 @@ final class SessionController {
 
     private func showErrorOverlay(_ message: String) {
         cancelAutoHide()
+        cancelIdleShutdown()
+        cancelReviewTimeout()
         hotKeys.setMode(.inactive)
         viewModel.phase = .error(message: message)
         overlayWindow.show()
         scheduleAutoHide(after: 3.6)
     }
 
-    private func dismissOverlayImmediately() {
+    private func dismissOverlayImmediately(terminateWhenIdle: Bool = true) {
         cancelAutoHide()
+        cancelReviewTimeout()
         hotKeys.setMode(.inactive)
         viewModel.phase = .hidden
         overlayWindow.hide()
+        if terminateWhenIdle {
+            scheduleIdleShutdown(after: 0.45)
+        }
     }
 
     private func scheduleAutoHide(after seconds: TimeInterval) {
         cancelAutoHide()
+        cancelIdleShutdown()
         autoHideTimer = scheduleOnMainRunLoop(after: seconds) { [weak self] in
             self?.dismissOverlayImmediately()
         }
@@ -425,6 +447,36 @@ final class SessionController {
     private func cancelAutoHide() {
         autoHideTimer?.invalidate()
         autoHideTimer = nil
+    }
+
+    private func scheduleIdleShutdown(after seconds: TimeInterval) {
+        cancelIdleShutdown()
+        idleShutdownTimer = scheduleOnMainRunLoop(after: seconds) { [weak self] in
+            guard let self = self else { return }
+            if self.viewModel.phase == .hidden, self.geminiClient == nil, self.finishingClients.isEmpty {
+                logHelper("Overlay session idle — terminating helper cleanly")
+                NSApplication.shared.terminate(nil)
+            }
+        }
+    }
+
+    private func cancelIdleShutdown() {
+        idleShutdownTimer?.invalidate()
+        idleShutdownTimer = nil
+    }
+
+    private func scheduleReviewTimeout(after seconds: TimeInterval) {
+        cancelReviewTimeout()
+        reviewTimeoutTimer = scheduleOnMainRunLoop(after: seconds) { [weak self] in
+            guard let self = self, self.viewModel.phase == .review else { return }
+            logHelper("Review overlay timed out after \(Int(seconds))s — dismissing cleanly")
+            self.dismissOverlayImmediately()
+        }
+    }
+
+    private func cancelReviewTimeout() {
+        reviewTimeoutTimer?.invalidate()
+        reviewTimeoutTimer = nil
     }
 
     private func runVisualDemo(text: String?) {
