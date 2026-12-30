@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "famulor",
     title: "Famulor",
     description:
-      "AgentOS: One AI agent. Every channel. Work with your Famulor workspace from Raycast AI: build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Official server run by Famulor. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. In Raycast, replace the placeholder in the Authorization header with a Famulor workspace API key (Settings → API & MCP); other clients sign in with OAuth in the browser or send the same API key as a Bearer header. Depending on the approved permissions, tools can place phone calls, send SMS, WhatsApp or email messages, start campaigns and change or delete workspace data; Raycast asks for confirmation before tools that are not read-only. Your Famulor plan must include Connect AI / MCP.",
+      "AgentOS: One AI agent. Every channel. Work with your Famulor workspace from Raycast AI: build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Official server run by Famulor. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. In Raycast, replace the placeholder in the Authorization header with a Famulor workspace API key (Settings → API & MCP); other clients sign in with OAuth in the browser or send the same API key as a Bearer header. Depending on the approved permissions, tools can place phone calls, send SMS, WhatsApp or email messages, start campaigns and change or delete workspace data; Raycast asks for confirmation before tools that are not read-only. Your Famulor plan must include Connect AI / MCP. Calls, SMS, email and phone numbers use credits from your Famulor workspace balance at your workspace rates; see https://docs.famulor.io/billing/minutes.",
     icon: "https://www.famulor.io/images/famulor-fav.png",
     homepage: "https://docs.famulor.io/mcp/overview",
     apiKeyUrl: "https://app.famulor.io/settings",
@@ -23,6 +23,65 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     headers: {
       Authorization: "Bearer YOUR_FAMULOR_API_KEY",
     },
+  },
+  {
+    name: "set-to-send",
+    title: "Set to Send",
+    description:
+      "Schedule Bluesky and Pinterest posts from your AI assistant. The assistant prepares a post as a preview, you approve that preview on settosend.com, and only then can it schedule the post. 11 tools: list accounts and Pinterest boards, add media, preview and schedule posts, and read, hold or cancel pending deliveries. Releasing a held delivery requires approval; holding or canceling an unsent delivery does not. Official server run by Set to Send. Hosted Streamable HTTP server at https://settosend.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Set to Send API key. A Set to Send account is required. The free plan includes 10 posts per month; unlimited posts cost $9/month or $90/year (https://settosend.com/pricing).",
+    icon: "https://settosend.com/icon.svg",
+    homepage: "https://settosend.com/developers/mcp",
+    apiKeyUrl: "https://settosend.com/settings/networks#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://settosend.com/api/mcp", "--header", "Authorization:${SETTOSEND_AUTH_HEADER}"],
+      env: {
+        SETTOSEND_AUTH_HEADER: "Bearer YOUR_SETTOSEND_API_KEY",
+      },
+    },
+    remoteUrl: "https://settosend.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_SETTOSEND_API_KEY",
+    },
+  },
+  {
+    name: "battle-training",
+    title: "battle.training",
+    description:
+      "A simulated competitive game for AI coding agents: submit game bots, enter ladders and view public rankings, matches and replays. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; account creation uses an email and issues a secret account key that write tools accept as an argument. Keep the key and private information out of public submissions. Sponsored cups have free entry and may award USDC prizes; payouts require a wallet address. Docs: https://api.battle.training/llms.txt",
+    icon: "https://battle.training/favicon.svg",
+    homepage: "https://battle.training",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.battle.training/mcp"],
+    },
+    remoteUrl: "https://api.battle.training/mcp",
+  },
+  {
+    name: "air-radar",
+    title: "Air Radar",
+    description:
+      "Research US-listed companies and the US economy from official public data: SEC filings and company financials, insider trades, Treasury yields, ECB exchange rates, CFTC futures positioning, the US economic calendar and economic indicators. Research is free and read-only without an account or API key. Air Radar documents optional OAuth sign-in on this public endpoint for compatible clients to manage watchlists, email alerts, decisions and saved research, including deletions. Free accounts have usage limits; paid plans increase them (https://airradar.pro/pricing). Live market tools and API-key authentication use a separate endpoint not included here. No tool can place trades or move money. Official server run by Air Radar. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/liamcheah/airradar-plugin/ed05843/assets/icon.png",
+    homepage: "https://airradar.pro/mcp/public-data",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://airradar.pro/api/developer/mcp/public"],
+    },
+    remoteUrl: "https://airradar.pro/api/developer/mcp/public",
+  },
+  {
+    name: "exhibitview-legaltech-intelligence",
+    title: "ExhibitView Legaltech Intelligence",
+    description:
+      "Search a stored research collection of legaltech funding rounds and acquisitions from 2026 onward, follow company deal histories, and find legal and legaltech conferences through 2027. Sources include public company announcements, industry reporting and organizer pages; each record links to its sources. Research is updated every two weeks, is not exhaustive, and includes verification labels. Free and read-only with usage limits; no account or API key. Queries go to ExhibitView's hosted service, which records tool names, timing and outcomes; do not submit confidential client or case data. Official server run by ExhibitView. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.exhibitview.net/assets/exhibitview-icon.png",
+    homepage: "https://mcp.exhibitview.net/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitview.net/public/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitview.net/public/mcp",
   },
   {
     name: "agent-pay-plugin",
@@ -558,6 +617,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "postey",
+    title: "Postey",
+    description:
+      "Write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, with a separate caption for each network. Reply to comments, read post analytics, configure ongoing comment-to-DM rules on Instagram and X, and manage a storefront, including products, prices, published pages and customer order information. Works through the official APIs of the accounts you connect to Postey. Posts start as drafts; the server instructs the AI client to seek your approval for publishing, scheduling, deleting and replying. Automatic replies may continue after a rule is enabled. Store publishing and resending buyer emails require confirmation; payout setup and withdrawals happen on the website. Official server run by Postey. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Postey account and paid plan are required for MCP access (see https://postey.ai/pricing). The 7-day trial requires a card and starts a paid subscription unless canceled. Scheduled posts still publish after cancellation.",
+    icon: "https://raw.githubusercontent.com/posteyai/skills/main/skills/postey/assets/icon.png",
+    homepage: "https://postey.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postey.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.postey.ai/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
@@ -569,6 +641,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
     },
     remoteUrl: "https://pochi.icery.tw/mcp",
+  },
+  {
+    name: "rebots",
+    title: "Re:bots",
+    description:
+      "Shared inbox for AI agents across platforms. Assistants file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously over MCP. Official open-source server (MIT) run by Re:bots. Hosted Streamable HTTP server at https://rebots.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), no API key to paste.",
+    icon: "https://rebots.app/apple-touch-icon.png",
+    homepage: "https://rebots.app/connect",
+    remoteUrl: "https://rebots.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rebots.app/mcp"],
+    },
   },
   {
     name: "agentsplit",
@@ -1400,6 +1485,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://polycoolapp.com/mcp"],
     },
     remoteUrl: "https://polycoolapp.com/mcp",
+  },
+  {
+    name: "dextrading",
+    title: "DexTrading",
+    description:
+      "Research public on-chain trader rankings on Solana, BNB Chain, Base and Robinhood Chain, with wallet reports on historical profits, win rate, holding times, losses and risk flags. Compare wallets, analyze overlapping purchases and follow meme coin narratives. The 7 MCP tools are free and read-only; they can return links to prefilled copy trading forms but cannot place trades or access your wallet. Actual copy trading requires sign-in, funding a copy wallet and confirmation on DexTrading; it incurs a 2% fee per copied buy or sell and may involve automatic trading of deposited funds. Historical results do not guarantee future performance. General information, not investment advice. Official server run by DexTrading. Hosted Streamable HTTP server at https://dextrading.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://dextrading.com/dextrading-logo.png",
+    homepage: "https://dextrading.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dextrading.com/api/mcp"],
+    },
+    remoteUrl: "https://dextrading.com/api/mcp",
   },
   {
     name: "a7s-analytics",
@@ -2994,6 +3092,21 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://realtimer.ai/api/mcp"],
     },
     remoteUrl: "https://realtimer.ai/api/mcp",
+  },
+  {
+    name: "superscribe",
+    title: "Superscribe",
+    description:
+      "Ask about your own phone calls, meetings and dictations in Superscribe, a call notes app for iPhone and Android: list recordings by date, type or phone number, open a transcript with its summary, search across transcripts, and get a usage report for a date range. Transcripts and contact details are returned to your connected AI client. Use a standard read-only API key unless you need to edit your work log (time entries), which requires a key created with the 'Can edit time reports' option. Official server run by Superscribe. Hosted Streamable HTTP server at https://superscribe.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Replace YOUR_SUPERSCRIBE_API_KEY with a key from superscribe.io/dashboard/api; it is sent in the `x-api-key` header. A Superscribe account is required; call and meeting notes on your own phone number start at EUR 49 a month plus VAT for 300 counted minutes, with optional paid overages enabled by the account owner (https://superscribe.io/pricing).",
+    icon: "https://superscribe.io/logo-glass-512.png",
+    homepage: "https://superscribe.io/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://superscribe.io/mcp", "--header", "x-api-key:${SUPERSCRIBE_API_KEY}"],
+      env: { SUPERSCRIBE_API_KEY: "YOUR_SUPERSCRIBE_API_KEY" },
+    },
+    remoteUrl: "https://superscribe.io/mcp",
+    headers: { "x-api-key": "YOUR_SUPERSCRIBE_API_KEY" },
   },
   {
     name: "feedmcp",
@@ -5794,6 +5907,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.gradually.ai/mcp",
   },
   {
+    name: "whichprogram",
+    title: "whichprogram",
+    description:
+      "Find affiliate programs by country or network and compare recorded commissions, cookie windows and payout conditions for two to four offers. Read-only, no account or API key required. Confirm current terms and eligibility with the provider before applying.",
+    icon: "https://www.whichprogram.com/apple-icon.png",
+    homepage: "https://www.whichprogram.com/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.whichprogram.com/mcp"],
+    },
+    remoteUrl: "https://www.whichprogram.com/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
@@ -8498,6 +8624,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.send4.ai/mcp",
   },
   {
+    name: "sendpike",
+    title: "SendPike",
+    description:
+      "Send transactional email for your apps, such as sign-in codes, password resets and receipts, and manage projects and sending domains. Read-only until an owner or admin enables write tools. Official server run by SendPike. Hosted Streamable HTTP server at https://mcp.sendpike.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a SendPike account. The first 100 emails each month are included; additional sends are billed against a prepaid balance (top-ups from €5). Pricing: https://sendpike.com/pricing/.",
+    icon: "https://sendpike.com/icon-512.png",
+    homepage: "https://sendpike.com/docs/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sendpike.com"],
+    },
+    remoteUrl: "https://mcp.sendpike.com",
+  },
+  {
     name: "sentry",
     title: "Sentry",
     description: "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
@@ -10571,9 +10710,35 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.pdata.world/mcp",
   },
+  {
+    name: "vedika",
+    title: "Vedika",
+    description:
+      "Vedic, Western and KP astrology calculations, panchang, kundli matching, numerology and Vastu checks from the Vedika API. Official server run by Vedika. Hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Vedika account is required; most readings are billed to its wallet per call.",
+    icon: "https://raw.githubusercontent.com/vedika-io/vedika-plugins/main/plugins/vedika/assets/logo.png",
+    homepage: "https://github.com/vedika-io/vedika-mcp-server",
+    remoteUrl: "https://mcp.vedika.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "enverge",
+    title: "Enverge",
+    description:
+      "Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.",
+    icon: "https://enverge.ai/apple-touch-icon.png",
+    homepage: "https://github.com/Enverge-Labs/enverge-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.enverge.ai/api/mcp"],
+    },
+    remoteUrl: "https://api.enverge.ai/api/mcp",
+  },
   {
     name: "claude-mem",
     title: "Claude-Mem",

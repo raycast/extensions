@@ -14,7 +14,7 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 
 | Now Playing | Its controls under `⌘K` |
 |---|---|
-| ![Now Playing with cover, title, artists, album and zone](media/now-playing.png) | ![The actions of Now Playing: Play, Next Track, Previous Track, Forward 15 Seconds, Back 15 Seconds and Turn on Shuffle](media/now-playing-actions.png) |
+| ![Now Playing with cover, title, artists, album, a progress bar, the zone and the next works](media/now-playing.png) | ![The actions of Now Playing: Pause, Next Track, Previous Track, Forward 15 Seconds, Back 15 Seconds and Increase Volume](media/now-playing-actions.png) |
 
 | Menu Bar Player | Single commands |
 |---|---|
@@ -44,7 +44,7 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 
 | Command | What it does |
 |---|---|
-| Now Playing | Cover, full title, artists, album and progress, with all playback controls under `⌘K` |
+| Now Playing | Cover, full title, artists, album, progress and the next tracks, with all playback controls under `⌘K` |
 | Search Roon | Search your library and streaming services, and play what you find |
 | Browse Library | Browse albums, artists, genres, composers and more |
 | Play Playlist | Play one of your playlists |
@@ -62,14 +62,15 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 - For albums and tracks, `⌘⇧N` plays next, `⌘⇧A` adds to the queue and `⌘⇧R` starts radio.
 - `Play Now` on an artist or composer shuffles their music, because Roon offers no plain play there.
 - `Set Volume` uses the scale Roon shows for the zone, such as 0 to 100 or decibels.
+- Roon queues a classical work as one item. Now Playing then shows what comes `After This Work`, because Roon does not tell which movements are left.
 - Volume commands do not work on zones with a fixed volume.
 - Some outputs only have volume up and down. `Toggle Mute` leaves them out, and `Set Volume` does not work in a zone that has one.
 
 ### Which zone is used
 
-By default, commands and the widget use a zone that is playing, or else the one that was used last, so you can pause and resume in the same room.
-A zone chosen in `Select Zone` is used for everything until you choose `Automatic` again. If that zone is missing, nothing falls back to another zone, so you cannot control music in another room by mistake.
-If several zones are empty, choose one before you start new music.
+By default, commands and the widget stay with the zone you used last, so you can pause and resume in the same room. They move to another zone when music starts there and yours is not playing. A zone that was playing already takes over after an hour.
+If your zone is gone, or nothing has been used yet, commands use a zone that is playing. If nothing is playing and it is not clear which zone you mean, they ask you to choose one instead of starting music in a room you did not mean.
+A zone chosen in `Select Zone` is used for everything until you choose `Automatic` again. If that zone is missing, nothing falls back to another zone, so you cannot control music in another room by mistake. Grouping, ungrouping or renaming a zone in Roon keeps the choice.
 
 ## Widget
 
