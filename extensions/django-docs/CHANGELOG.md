@@ -1,6 +1,6 @@
 # Django Docs Changelog
 
-## [1.2.1] - {PR_MERGE_DATE}
+## [1.2.1] - 2026-12-30
 
 - Fixed background documentation refresh failing by skipping failure toasts when the Toast API is unavailable
 
