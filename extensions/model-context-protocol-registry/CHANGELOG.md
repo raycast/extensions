@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add RAMen MCP Server] - 2026-12-30
+
+- Add RAMen to the official registry: one memory shared by Raycast AI and other AI apps, with tools to recall, add and delete your own notes and to save and continue long chats. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback.
+
 ## [Add Baywick Property Market MCP Server] - 2026-12-30
 
 - Add Baywick Property Market to the official registry: recorded sale prices for homes in England and Wales, budget and postcode comparisons, and the evidence behind home estimates. Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
