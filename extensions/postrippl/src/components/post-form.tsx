@@ -7,6 +7,8 @@ import { getPlatformIcon, getPlatformName, joinPlatforms, TIKTOK_PRIVACY } from 
 import { describeSaved } from "../lib/posts";
 import { showError } from "../lib/show-error";
 import type { Platform, TikTokPrivacy } from "../lib/types";
+import { useOneAtATime } from "../lib/use-one-at-a-time";
+import { RetryActions } from "./retry-actions";
 
 type When = "schedule" | "now" | "draft";
 
@@ -41,8 +43,14 @@ interface PostFormProps {
 
 export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) {
   const { pop } = useNavigation();
+  const runOnce = useOneAtATime();
   const [lastAccountIds, setLastAccountIds] = useCachedState<string[]>("last-account-ids", []);
-  const { data: accounts, isLoading } = useCachedPromise(listAccounts, [], {
+  const {
+    data: accounts,
+    error: accountsError,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(listAccounts, [], {
     onError: (error) => void showError(error, "Couldn't load your accounts"),
   });
   const active = (accounts ?? []).filter(({ isActive }) => isActive !== false);
@@ -83,54 +91,7 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
       pinterestTitle: (value) =>
         (value?.length ?? 0) > PIN_TITLE_MAX ? `A pin's title takes up to ${PIN_TITLE_MAX} characters` : undefined,
     },
-    async onSubmit(submitted) {
-      const accountIds = selected.map(({ id }) => id);
-      const toast = await showToast({ style: Toast.Style.Animated, title: "Saving your post" });
-      try {
-        if (submitted.files.length > 0) {
-          toast.title = submitted.files.length === 1 ? "Uploading your file" : "Uploading your files";
-        }
-        const mediaUrls = await uploadFiles(submitted.files);
-        toast.title = "Saving your post";
-        const saved = await createPost({
-          accountIds,
-          caption: submitted.caption,
-          ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
-          ...(when === "now" ? { postNow: true } : {}),
-          ...(isDraft ? { isDraft: true } : {}),
-          ...(when === "schedule" ? { scheduledFor: submitted.scheduledFor?.toISOString() } : {}),
-          ...(goesTo("tiktok") && submitted.tiktokPrivacy
-            ? { tiktokPrivacy: submitted.tiktokPrivacy as TikTokPrivacy, tiktokComments: submitted.tiktokComments }
-            : {}),
-          ...(goesTo("pinterest")
-            ? {
-                pinterestBoardId: submitted.pinterestBoardId || undefined,
-                pinterestTitle: submitted.pinterestTitle || undefined,
-                pinterestLink: submitted.pinterestLink || undefined,
-              }
-            : {}),
-        });
-
-        setLastAccountIds(accountIds);
-        toast.style = Toast.Style.Success;
-        toast.title = describeSaved(saved, when);
-        toast.message =
-          saved.status !== "draft" && when === "schedule" && submitted.scheduledFor
-            ? formatWhen(submitted.scheduledFor)
-            : undefined;
-        toast.primaryAction = { title: "Open Postrippl", onAction: () => open(`${WEB_URL}/posts`) };
-        if (onSaved) {
-          onSaved();
-          pop();
-          return;
-        }
-        reset({ accountIds, caption: "", files: [], scheduledFor: null, pinterestTitle: "", pinterestLink: "" });
-        focus("caption");
-      } catch (error) {
-        // The form keeps everything, so sending it again is one key away.
-        await showError(error, "Your post wasn't saved");
-      }
-    },
+    onSubmit: (submitted) => runOnce(() => save(submitted)),
   });
 
   const when = (values.when as When) || "schedule";
@@ -140,12 +101,62 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
   const boards = selected.flatMap((account) => account.boards ?? []);
   const boardsError = selected.find((account) => account.boardsError)?.boardsError;
 
+  async function save(submitted: PostFormValues) {
+    const accountIds = selected.map(({ id }) => id);
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Saving your post" });
+    try {
+      if (submitted.files.length > 0) {
+        toast.title = submitted.files.length === 1 ? "Uploading your file" : "Uploading your files";
+      }
+      const mediaUrls = await uploadFiles(submitted.files);
+      toast.title = "Saving your post";
+      const saved = await createPost({
+        accountIds,
+        caption: submitted.caption,
+        ...(mediaUrls.length > 0 ? { mediaUrls } : {}),
+        ...(when === "now" ? { postNow: true } : {}),
+        ...(isDraft ? { isDraft: true } : {}),
+        ...(when === "schedule" ? { scheduledFor: submitted.scheduledFor?.toISOString() } : {}),
+        ...(goesTo("tiktok") && submitted.tiktokPrivacy
+          ? { tiktokPrivacy: submitted.tiktokPrivacy as TikTokPrivacy, tiktokComments: submitted.tiktokComments }
+          : {}),
+        ...(goesTo("pinterest")
+          ? {
+              pinterestBoardId: submitted.pinterestBoardId || undefined,
+              pinterestTitle: submitted.pinterestTitle || undefined,
+              pinterestLink: submitted.pinterestLink || undefined,
+            }
+          : {}),
+      });
+
+      setLastAccountIds(accountIds);
+      toast.style = Toast.Style.Success;
+      toast.title = describeSaved(saved, when);
+      toast.message =
+        saved.status !== "draft" && when === "schedule" && submitted.scheduledFor
+          ? formatWhen(submitted.scheduledFor)
+          : undefined;
+      toast.primaryAction = { title: "Open Postrippl", onAction: () => open(`${WEB_URL}/posts`) };
+      if (onSaved) {
+        onSaved();
+        pop();
+        return;
+      }
+      reset({ accountIds, caption: "", files: [], scheduledFor: null, pinterestTitle: "", pinterestLink: "" });
+      focus("caption");
+    } catch (error) {
+      // The form keeps everything, so sending it again is one key away.
+      await showError(error, "Your post wasn't saved");
+    }
+  }
+
   return (
     <Form
       actions={
         <ActionPanel>
           <Action.SubmitForm icon={SUBMIT[when].icon} onSubmit={handleSubmit} title={SUBMIT[when].title} />
           <Action.OpenInBrowser icon={Icon.AddPerson} title="Connect an Account" url={`${WEB_URL}/sns`} />
+          {accountsError && !isLoading && <RetryActions error={accountsError} onRetry={revalidate} />}
         </ActionPanel>
       }
       enableDrafts={enableDrafts}
@@ -162,7 +173,12 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
           />
         ))}
       </Form.TagPicker>
-      {accounts?.length === 0 && (
+      {accountsError && !isLoading && (
+        <Form.Description
+          text={`Your accounts didn't load. ${accountsError.message} Try again from the actions (⌘K).`}
+        />
+      )}
+      {!accountsError && accounts?.length === 0 && (
         <Form.Description text="No account is connected yet. Connect one in Postrippl from the actions (⌘K). You can already save a draft." />
       )}
       {disconnected.length > 0 && (

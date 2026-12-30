@@ -15,6 +15,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { EditPostForm } from "./components/edit-post-form";
 import { PostForm } from "./components/post-form";
+import { RetryActions } from "./components/retry-actions";
 import { deletePost, listPosts, listUpcomingPosts, updatePost } from "./lib/api";
 import { formatDay, formatTime, formatWhen } from "./lib/dates";
 import { isVideo } from "./lib/media";
@@ -31,6 +32,7 @@ import {
 } from "./lib/posts";
 import { showError } from "./lib/show-error";
 import type { Post, PostFilter } from "./lib/types";
+import { useOneAtATime } from "./lib/use-one-at-a-time";
 
 const VIEWS: { value: PostFilter; title: string; empty: string }[] = [
   { value: "scheduled", title: "Scheduled", empty: "Nothing Is Scheduled" },
@@ -50,7 +52,7 @@ const IN_PROGRESS = { text: "In Progress", icon: { source: Icon.CircleProgress50
 
 export default function ViewPosts() {
   const [view, setView] = useState<PostFilter>("scheduled");
-  const { data, isLoading, pagination, revalidate } = useCachedPromise(
+  const { data, error, isLoading, pagination, revalidate } = useCachedPromise(
     (filter: PostFilter) =>
       async ({ cursor }: { cursor?: string }) => {
         if (filter === "scheduled") {
@@ -63,6 +65,8 @@ export default function ViewPosts() {
     { onError: (error) => void showError(error, "Couldn't load your posts") },
   );
   const posts = data ?? [];
+  // The hook's types say a list has no error once it stops loading. It does.
+  const loadError: Error | undefined = error;
 
   return (
     <List
@@ -78,7 +82,19 @@ export default function ViewPosts() {
       }
       searchBarPlaceholder="Filter by text, account or app"
     >
-      {!isLoading && (
+      {!isLoading && loadError && (
+        <List.EmptyView
+          actions={
+            <ActionPanel>
+              <RetryActions error={loadError} onRetry={revalidate} />
+            </ActionPanel>
+          }
+          description={loadError.message}
+          icon={Icon.Warning}
+          title="Couldn't Load Your Posts"
+        />
+      )}
+      {!isLoading && !loadError && (
         <List.EmptyView
           actions={
             <ActionPanel>
@@ -87,7 +103,9 @@ export default function ViewPosts() {
           }
           description="Press ↵ to write a post."
           icon={Icon.Calendar}
-          title={VIEWS.find(({ value }) => value === view)?.empty ?? "No Posts"}
+          title={
+            posts.length > 0 ? "No Post Matches" : (VIEWS.find(({ value }) => value === view)?.empty ?? "No Posts")
+          }
         />
       )}
       {groupByDay(posts).map(([day, dayPosts]) => (
@@ -177,6 +195,7 @@ function describeMedia(media: string[]): string {
 function PostActions({ post, targets, onChanged }: { post: Post; targets: Target[]; onChanged: () => void }) {
   const live = targets.filter(({ publishedUrl }) => publishedUrl);
   const editable = isEditable(post);
+  const runOnce = useOneAtATime();
 
   async function publishNow() {
     const accounts = joinPlatforms(targets.map(({ platform }) => platform));
@@ -236,6 +255,7 @@ function PostActions({ post, targets, onChanged }: { post: Post; targets: Target
           <Action.Push icon={Icon.Pencil} target={<EditPostForm onSaved={onChanged} post={post} />} title="Edit Post" />
         )}
         <Action.OpenInBrowser
+          icon={Icon.Globe}
           shortcut={Keyboard.Shortcut.Common.Open}
           title="Open in Postrippl"
           url={getPostUrl(post)}
@@ -243,7 +263,7 @@ function PostActions({ post, targets, onChanged }: { post: Post; targets: Target
         {editable && targets.length > 0 && (
           <Action
             icon={Icon.Airplane}
-            onAction={publishNow}
+            onAction={() => runOnce(publishNow)}
             shortcut={{
               macOS: { modifiers: ["cmd", "shift"], key: "return" },
               Windows: { modifiers: ["ctrl", "shift"], key: "return" },
@@ -255,7 +275,12 @@ function PostActions({ post, targets, onChanged }: { post: Post; targets: Target
       <ActionPanel.Section>
         <NewPostAction onSaved={onChanged} />
         {post.caption && (
-          <Action.CopyToClipboard content={post.caption} shortcut={Keyboard.Shortcut.Common.Copy} title="Copy Text" />
+          <Action.CopyToClipboard
+            icon={Icon.Clipboard}
+            content={post.caption}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+            title="Copy Text"
+          />
         )}
         <Action
           icon={Icon.ArrowClockwise}
@@ -268,7 +293,7 @@ function PostActions({ post, targets, onChanged }: { post: Post; targets: Target
         <ActionPanel.Section>
           <Action
             icon={Icon.Trash}
-            onAction={remove}
+            onAction={() => runOnce(remove)}
             shortcut={Keyboard.Shortcut.Common.Remove}
             style={Action.Style.Destructive}
             title={post.status === "draft" ? "Delete Draft" : "Delete Post"}

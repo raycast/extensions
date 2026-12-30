@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const { apiKey } = getPreferenceValues<{ apiKey: string }>();
+  const { apiKey } = getPreferenceValues<Preferences>();
   const response = await fetch(`${API_URL}${path}`, {
     method: init.method ?? "GET",
     headers: {

@@ -5,6 +5,7 @@ import { formatWhen } from "../lib/dates";
 import { describeSaved, hasOwnCaptions, hasTime } from "../lib/posts";
 import { showError } from "../lib/show-error";
 import type { Post, UpdatePostInput } from "../lib/types";
+import { useOneAtATime } from "../lib/use-one-at-a-time";
 
 interface EditValues {
   caption: string;
@@ -15,6 +16,7 @@ interface EditValues {
 /** The text and the time of a post that hasn't gone out. */
 export function EditPostForm({ post, onSaved }: { post: Post; onSaved: () => void }) {
   const { pop } = useNavigation();
+  const runOnce = useOneAtATime();
   const isDraft = post.status === "draft";
   const savedTime = hasTime(post) ? new Date(post.scheduledFor) : null;
 
@@ -25,38 +27,41 @@ export function EditPostForm({ post, onSaved }: { post: Post; onSaved: () => voi
       scheduledFor: (value): string | undefined => {
         const isMoved = value?.getTime() !== savedTime?.getTime();
         if (!value) {
-          return isDraft && !values.schedule ? undefined : "Pick a day and time";
+          // The API can move a draft's date, not remove it.
+          return isDraft && !values.schedule && !savedTime ? undefined : "Pick a day and time";
         }
         const mustBeAhead = isMoved || values.schedule;
         return mustBeAhead && value.getTime() <= Date.now() ? "Pick a time that is still ahead" : undefined;
       },
     },
-    async onSubmit({ caption, scheduledFor, schedule }) {
-      const goesOut = isDraft && schedule;
-      const changes: UpdatePostInput = {
-        ...(caption === (post.caption ?? "") ? {} : { caption }),
-        ...(scheduledFor && scheduledFor.getTime() !== savedTime?.getTime()
-          ? { scheduledFor: scheduledFor.toISOString() }
-          : {}),
-        ...(goesOut ? { schedule: true } : {}),
-      };
-      if (Object.keys(changes).length === 0) {
-        pop();
-        return;
-      }
-      const toast = await showToast({ style: Toast.Style.Animated, title: "Saving your changes" });
-      try {
-        const saved = await updatePost(post.id, changes);
-        toast.style = Toast.Style.Success;
-        toast.title = goesOut ? describeSaved(saved, "schedule") : "Changes saved";
-        toast.message = scheduledFor && saved.status !== "draft" ? formatWhen(scheduledFor) : undefined;
-        onSaved();
-        pop();
-      } catch (error) {
-        await showError(error, "Your changes weren't saved");
-      }
-    },
+    onSubmit: (submitted) => runOnce(() => save(submitted)),
   });
+
+  async function save({ caption, scheduledFor, schedule }: EditValues) {
+    const goesOut = isDraft && schedule;
+    const changes: UpdatePostInput = {
+      ...(caption === (post.caption ?? "") ? {} : { caption }),
+      ...(scheduledFor && scheduledFor.getTime() !== savedTime?.getTime()
+        ? { scheduledFor: scheduledFor.toISOString() }
+        : {}),
+      ...(goesOut ? { schedule: true } : {}),
+    };
+    if (Object.keys(changes).length === 0) {
+      pop();
+      return;
+    }
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Saving your changes" });
+    try {
+      const saved = await updatePost(post.id, changes);
+      toast.style = Toast.Style.Success;
+      toast.title = goesOut ? describeSaved(saved, "schedule") : "Changes saved";
+      toast.message = scheduledFor && saved.status !== "draft" ? formatWhen(scheduledFor) : undefined;
+      onSaved();
+      pop();
+    } catch (error) {
+      await showError(error, "Your changes weren't saved");
+    }
+  }
 
   return (
     <Form

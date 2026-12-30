@@ -104,3 +104,104 @@ evals:
           arguments:
             status: failed
       - meetsCriteria: Says that the video was too long for Instagram
+  - input: "@postrippl Which accounts are connected?"
+    mocks:
+      list-accounts:
+        timeZone: Europe/Paris
+        now: "2027-01-05T08:00:00.000Z"
+        accounts:
+          - { id: acc_x, platform: x, username: studiohana, profileUrl: null, isActive: true }
+          - { id: acc_ig, platform: instagram, username: hana.makes, profileUrl: null, isActive: false }
+    expected:
+      - callsTool: list-accounts
+      - includes: studiohana
+      - meetsCriteria: Says that the Instagram account has to be reconnected
+  - input: "@postrippl How many more posts can I publish on X today?"
+    mocks:
+      list-accounts:
+        timeZone: Europe/Paris
+        now: "2027-01-05T08:00:00.000Z"
+        accounts:
+          - { id: acc_x, platform: x, username: studiohana, profileUrl: null, isActive: true }
+      get-limits:
+        canCreatePosts: true
+        dailyPostLimitsPerPlatform: { x: 20 }
+        remainingWindowEnd: "2027-01-05T08:00:00.000Z"
+        remainingByPlatform: { x: 17 }
+    expected:
+      - callsTool: get-limits
+      - includes: "17"
+  - input: "@postrippl Is the post with the id post_5 live yet?"
+    usedAsExample: false
+    mocks:
+      get-post:
+        id: post_5
+        isDraft: false
+        caption: The glaze came out blue
+        scheduledFor: "2027-01-05T07:55:00.000Z"
+        mediaUrls: []
+        accounts:
+          - {
+              accountId: acc_li,
+              platform: linkedin,
+              username: Studio Hana,
+              status: published,
+              url: "https://www.linkedin.com/feed/update/1",
+            }
+    expected:
+      - callsTool:
+          name: get-post
+          arguments:
+            postId: post_5
+      - meetsCriteria: Says that the post is live on LinkedIn
+  - input: "@postrippl Move my ceramics post to January 9, 2027 at 10 AM."
+    mocks:
+      list-accounts:
+        timeZone: Europe/Paris
+        now: "2027-01-05T08:00:00.000Z"
+        accounts:
+          - { id: acc_x, platform: x, username: studiohana, profileUrl: null, isActive: true }
+      list-posts:
+        total: 1
+        posts:
+          - id: post_1
+            isDraft: false
+            caption: New ceramics drop on Friday
+            scheduledFor: "2027-01-08T09:00:00.000Z"
+            mediaUrls: []
+            accounts:
+              - { accountId: acc_x, platform: x, username: studiohana, status: scheduled }
+      update-post:
+        status: scheduled
+        postId: post_1
+        scheduledFor: "2027-01-09T09:00:00.000Z"
+        note: The post goes out at its new time.
+    expected:
+      - callsTool:
+          name: update-post
+          arguments:
+            postId: post_1
+            scheduledFor:
+              includes: "2027-01-09"
+      - not:
+          callsTool: delete-post
+  - input: "@postrippl Delete my draft about the kiln."
+    usedAsExample: false
+    mocks:
+      list-posts:
+        posts:
+          - id: post_2
+            isDraft: true
+            caption: The kiln is warm again.
+            scheduledFor: null
+            mediaUrls: []
+            accounts:
+              - { accountId: acc_x, platform: x, username: studiohana }
+        nextCursor: null
+      delete-post:
+        deleted: true
+    expected:
+      - callsTool:
+          name: delete-post
+          arguments:
+            postId: post_2
