@@ -11,7 +11,8 @@
     "lokot0k",
     "mitchwu",
     "a-laughlin",
-    "madeyexz"
+    "madeyexz",
+    "0xdhrv"
   ],
   "pastContributors": [
     "marcjulian"
@@ -294,6 +295,15 @@
       "description": "Whether or not to show the timer or stopwatch title in the menu bar.",
       "label": "Show title",
       "default": true
+    },
+    {
+      "name": "hideTimerSeconds",
+      "type": "checkbox",
+      "required": false,
+      "title": "Timer Menu Bar",
+      "description": "Show rounded-up minutes until less than one minute remains. Stopwatches are unaffected.",
+      "label": "Show seconds only in the final minute",
+      "default": false
     },
     {
       "name": "copyOnSwStop",

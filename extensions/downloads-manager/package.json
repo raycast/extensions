@@ -182,6 +182,12 @@
       "title": "Toggle Deletion Behavior",
       "description": "Toggle between moving downloads to Trash and permanently deleting them",
       "mode": "no-view"
+    },
+    {
+      "name": "move-latest-download",
+      "title": "Move Latest Download",
+      "description": "Move the latest download to a folder you choose",
+      "mode": "view"
     }
   ],
   "widgets": [

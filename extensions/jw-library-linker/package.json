@@ -38,14 +38,15 @@
     "typescript-eslint": "8.72.1"
   },
   "overrides": {
-    "minimatch@^10": "11.0.5"
+    "minimatch@^10": "11.0.28"
   },
   "scripts": {
     "build": "ray build -e dist -o dist",
     "dev": "ray develop",
     "lint": "npm run lint:code && ray lint",
     "typecheck": "tsc --noEmit",
-    "publish": "npx @raycast/api@latest publish",
+    "publish": "npm run audit:release && npx @raycast/api@latest publish",
+    "audit:release": "node -e \"if (process.env.npm_config_offline === 'true') throw new Error('Release audit requires online mode')\" && npm audit --include=dev --audit-level=low",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run build && npm run typecheck && npm run lint:code && npm run format:check",

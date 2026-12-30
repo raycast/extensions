@@ -5,6 +5,7 @@ import {
   Icon,
   List,
   LocalStorage,
+  LaunchProps,
   openExtensionPreferences,
   showToast,
   Toast,
@@ -15,6 +16,7 @@ import isEmpty from "lodash.isempty";
 import useConfig from "./useConfig";
 import {
   isInProgress,
+  fetchActiveTimeEntry,
   getElapsedTime,
   getTimeEntries,
   stopCurrentTimer,
@@ -26,7 +28,7 @@ import {
   isProjectBillable,
 } from "./utils";
 import { TimeEntry, Project, Task, Tag } from "./types";
-import { FormValidation, useCachedState, useForm } from "@raycast/utils";
+import { FormValidation, showFailureToast, useCachedState, useForm } from "@raycast/utils";
 
 function OpenWebPage() {
   return <Action.OpenInBrowser title="Open Website" url="https://app.clockify.me" />;
@@ -58,6 +60,7 @@ function useClock(entry: TimeEntry) {
 function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; updateTimeEntries: () => void }) {
   const [isShowingTags] = useCachedState<boolean>("show-tags");
   const time = useClock(entry);
+  const scheduled = Date.parse(entry.timeInterval.start) >= Date.now();
 
   return (
     <List.Item
@@ -72,7 +75,9 @@ function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; update
       keywords={[...(entry.description?.split(" ") ?? []), ...(entry.project?.name.split(" ") ?? [])]}
       actions={
         <ActionPanel>
-          <Action icon={Icon.Stop} title="Stop Timer" onAction={() => stopCurrentTimer(updateTimeEntries)} />
+          {!scheduled && (
+            <Action icon={Icon.Stop} title="Stop Timer" onAction={() => stopCurrentTimer(updateTimeEntries)} />
+          )}
           <Action.Push
             icon={Icon.Clock}
             title="Stop Timer at…"
@@ -87,7 +92,8 @@ function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; update
   );
 }
 
-export default function Main() {
+export default function Main({ launchContext }: LaunchProps<{ launchContext: { stopEntryId?: string } }>) {
+  const { push } = useNavigation();
   const { config, isValidToken, setIsValidToken } = useConfig();
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -129,6 +135,27 @@ export default function Main() {
       })
       .catch(() => setIsLoading(false));
   }, [getTimeEntries]);
+
+  const stopEntryId = launchContext?.stopEntryId;
+  useEffect(() => {
+    if (!stopEntryId) return;
+    let cancelled = false;
+    async function openScheduledTimer() {
+      const active = await fetchActiveTimeEntry();
+      if (cancelled) return;
+      if (active && active.id === stopEntryId) {
+        push(<StopTimerAtForm entry={active} updateTimeEntries={updateTimeEntries} />);
+      } else {
+        await showToast(Toast.Style.Failure, "Could not confirm the selected timer");
+      }
+    }
+    openScheduledTimer().catch((error) => {
+      if (!cancelled) return showFailureToast(error, { title: "Could not load the timer" });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [stopEntryId, push, updateTimeEntries]);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search time entries">
@@ -218,6 +245,14 @@ export default function Main() {
   );
 }
 
+function latestTimerTime() {
+  return new Date(Date.now() + 30 * 60 * 1000);
+}
+
+function validateTimerTime(value?: Date | null) {
+  if (value && value > latestTimerTime()) return "Choose a time no more than 30 minutes in the future";
+}
+
 function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
   const { config, isValidToken } = useConfig();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -235,15 +270,17 @@ function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
   }>({
     validation: {
       projectId: FormValidation.Required,
+      startTime: validateTimerTime,
     },
     async onSubmit({ description, projectId, taskId, tagIds, startTime }) {
-      await addNewTimeEntry(
+      const created = await addNewTimeEntry(
         description,
         projectId,
         taskId === "-1" ? null : taskId,
         tagIds || [],
         startTime || undefined,
       );
+      if (!created) return;
       updateTimeEntries();
       pop();
     },
@@ -346,7 +383,7 @@ function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
         {...itemProps.startTime}
         title="Start Time (optional)"
         type={Form.DatePicker.Type.DateTime}
-        max={new Date()}
+        max={latestTimerTime()}
       />
 
       <Form.TagPicker {...itemProps.tagIds} title="Tags (optional)" placeholder="Search tags">
@@ -364,7 +401,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
 
   const { handleSubmit, itemProps } = useForm<{ endDate: Date | null }>({
     initialValues: {
-      endDate: new Date(),
+      endDate: startTime.getTime() >= Date.now() ? null : new Date(),
     },
     validation: {
       endDate: (value) => {
@@ -372,10 +409,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
         if (value <= startTime) {
           return `End time must be after start time (${startTime.toLocaleTimeString()})`;
         }
-        if (value > new Date()) {
-          return "End time cannot be in the future";
-        }
-        return undefined;
+        return validateTimerTime(value);
       },
     },
     async onSubmit({ endDate }) {
@@ -419,7 +453,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
         title="Stop at"
         type={Form.DatePicker.Type.DateTime}
         min={startTime}
-        max={new Date()}
+        max={latestTimerTime()}
       />
     </Form>
   );
@@ -450,16 +484,13 @@ function AddTimeEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) 
     },
     validation: {
       projectId: FormValidation.Required,
-      startDate: FormValidation.Required,
+      startDate: (value) => (value ? validateTimerTime(value) : "Start time is required"),
       endDate: (value) => {
         if (!value) return "End time is required";
-        if (value > new Date()) {
-          return "End time cannot be in the future";
-        }
         if (values.startDate && value <= values.startDate) {
           return "End time must be after start time";
         }
-        return undefined;
+        return validateTimerTime(value);
       },
     },
     async onSubmit(formValues) {
@@ -587,9 +618,19 @@ function AddTimeEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) 
 
       <Form.Separator />
 
-      <Form.DatePicker {...itemProps.startDate} title="Start Time" type={Form.DatePicker.Type.DateTime} />
+      <Form.DatePicker
+        {...itemProps.startDate}
+        title="Start Time"
+        type={Form.DatePicker.Type.DateTime}
+        max={latestTimerTime()}
+      />
 
-      <Form.DatePicker {...itemProps.endDate} title="End Time" type={Form.DatePicker.Type.DateTime} max={new Date()} />
+      <Form.DatePicker
+        {...itemProps.endDate}
+        title="End Time"
+        type={Form.DatePicker.Type.DateTime}
+        max={latestTimerTime()}
+      />
 
       <Form.Separator />
 

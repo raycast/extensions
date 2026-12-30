@@ -1,4 +1,4 @@
-import { Color, Icon, MenuBarExtra, open } from "@raycast/api";
+import { Color, Icon, MenuBarExtra, open, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import {
   addNewTimeEntry,
@@ -102,6 +102,15 @@ export default function ClockifyMenuCommand() {
 
   const handleStopTimer = async () => {
     try {
+      if (!currentEntry) return;
+      if (Date.parse(currentEntry.timeInterval.start) >= Date.now()) {
+        await launchCommand({
+          name: "index",
+          type: LaunchType.UserInitiated,
+          context: { stopEntryId: currentEntry.id },
+        });
+        return;
+      }
       await stopCurrentTimer(() => {
         generation.current++;
         // Settled-empty rather than null: we know the timer is gone, so the recent-entries effect
@@ -114,8 +123,8 @@ export default function ClockifyMenuCommand() {
         // just stopped would be missing from the restart list until the next invocation.
         setRecentEntries(toRestartTemplates(getAllTimeEntriesFromLocalStorage()));
       });
-    } catch (error) {
-      notifyFailure(error, "Could not stop timer");
+    } catch {
+      await showHUD("Could not stop timer. Open Clockify Time Tracking to try again.");
     }
   };
 
@@ -282,7 +291,7 @@ export default function ClockifyMenuCommand() {
               title={`--- ${millisecondsToDurationString(
                 todayTotal +
                   (currentEntry.timeInterval.start
-                    ? new Date().getTime() - new Date(currentEntry.timeInterval.start).getTime()
+                    ? Math.max(0, Date.now() - new Date(currentEntry.timeInterval.start).getTime())
                     : 0),
               )} on ${currentEntry.project.name} today`}
               icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
@@ -295,7 +304,11 @@ export default function ClockifyMenuCommand() {
             />
           )}
           <MenuBarExtra.Separator />
-          <MenuBarExtra.Item title="Stop Timer" icon={Icon.Stop} onAction={handleStopTimer} />
+          <MenuBarExtra.Item
+            title={Date.parse(currentEntry.timeInterval.start) >= Date.now() ? "Stop Timer at…" : "Stop Timer"}
+            icon={Icon.Stop}
+            onAction={handleStopTimer}
+          />
           <MenuBarExtra.Item
             title="Open Clockify Website"
             icon={Icon.Globe}

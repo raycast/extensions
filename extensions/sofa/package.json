@@ -1,0 +1,324 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "sofa",
+  "title": "SOFA",
+  "description": "Browse Apple releases, CVEs, device support and installers with SOFA, and plan macOS updates with commands and AI.",
+  "icon": "extension-icon.png",
+  "author": "nikow",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Security"
+  ],
+  "keywords": [
+    "sofa",
+    "macadmins",
+    "macos",
+    "ios",
+    "cve",
+    "security",
+    "update"
+  ],
+  "preferences": [
+    {
+      "name": "deferralDays",
+      "type": "textfield",
+      "title": "Your Deferral (Days)",
+      "description": "How many days your managed devices defer updates (1 to 90). Releases then show the date these devices are offered them, and the update planner starts with this value. Leave empty for none.",
+      "required": false,
+      "placeholder": "14"
+    }
+  ],
+  "commands": [
+    {
+      "name": "releases",
+      "title": "Browse Releases",
+      "subtitle": "SOFA",
+      "description": "Releases of macOS, iOS, Safari, tvOS, watchOS and visionOS with build, date, fixed CVEs and security notes",
+      "mode": "view"
+    },
+    {
+      "name": "search-cves",
+      "title": "Search CVEs",
+      "subtitle": "SOFA",
+      "description": "Find a CVE, see whether it is actively exploited and which releases fix it",
+      "mode": "view"
+    },
+    {
+      "name": "model-compatibility",
+      "title": "Model Compatibility",
+      "subtitle": "SOFA",
+      "description": "Look up an Apple device by name or identifier and see the OS versions it supports, with macOS installer links",
+      "mode": "view"
+    },
+    {
+      "name": "plan-update",
+      "title": "Plan macOS Update",
+      "subtitle": "SOFA",
+      "description": "Plan a macOS update: product keys, the install-tonight command, DDM declarations for deadline and deferral, and deferral dates",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Latest Releases in Menu Bar",
+      "subtitle": "SOFA",
+      "description": "Shows the latest OS version in the menu bar and marks releases that are new since you last looked",
+      "mode": "menu-bar",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "menuBarTitle",
+          "type": "dropdown",
+          "title": "Menu Bar Title",
+          "description": "What is shown next to the icon in the menu bar.",
+          "required": false,
+          "default": "macos",
+          "data": [
+            {
+              "title": "Latest macOS Version",
+              "value": "macos"
+            },
+            {
+              "title": "Latest iOS Version",
+              "value": "ios"
+            },
+            {
+              "title": "Icon Only",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "showReleaseAge",
+          "type": "checkbox",
+          "title": "Release Age",
+          "label": "Show days since release in the title",
+          "description": "Adds the number of days since the release to the menu bar title, for example 27.2.1 · 35d.",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "showBetas",
+          "type": "checkbox",
+          "title": "Betas",
+          "label": "Show current developer betas",
+          "description": "Lists the current Apple developer betas in the menu.",
+          "required": false,
+          "default": true
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-latest-releases",
+      "title": "Get Latest Releases",
+      "description": "The current release of every major version of macOS, iOS/iPadOS, Safari, tvOS, watchOS and visionOS: version, build, release date, priority, fixed CVEs and security notes link."
+    },
+    {
+      "name": "list-releases",
+      "title": "List Releases",
+      "description": "Release history, newest first, filtered by platform, major version, date or actively exploited CVEs."
+    },
+    {
+      "name": "get-release",
+      "title": "Get Release Details",
+      "description": "Full details of one release by platform and version: builds, dates, summary, all fixed CVE IDs, security notes and macOS installer links."
+    },
+    {
+      "name": "check-version",
+      "title": "Check Version",
+      "description": "Checks whether an installed OS version is up to date and which updates and security fixes (CVEs, actively exploited ones) it is missing."
+    },
+    {
+      "name": "search-cves",
+      "title": "Search CVEs",
+      "description": "Search the CVEs fixed in Apple releases by ID, component, impact or release; filter by platform, actively exploited or CISA KEV."
+    },
+    {
+      "name": "get-cve",
+      "title": "Get CVE Details",
+      "description": "Details of one CVE: exploitation status, CISA KEV dates, component, impact, description and every release that fixes it."
+    },
+    {
+      "name": "find-models",
+      "title": "Find Models",
+      "description": "Look up Apple devices by name, model identifier or board ID and get the OS versions they support, the build for the model and macOS installer links."
+    },
+    {
+      "name": "get-macos-installers",
+      "title": "Get macOS Installers",
+      "description": "Download links for macOS InstallAssistant packages and the IPSW restore image, for a version or the newest release."
+    },
+    {
+      "name": "get-betas",
+      "title": "Get Betas",
+      "description": "The current Apple developer betas with version, build and release date per platform."
+    },
+    {
+      "name": "plan-macos-update",
+      "title": "Plan macOS Update",
+      "description": "Product keys, install-tonight command, DDM enforcement and deferral declarations and deferral dates for a macOS release."
+    }
+  ],
+  "ai": {
+    "instructions": "You answer questions about Apple software releases with data from SOFA (sofa.macadmins.io), a feed for Mac admins. Platforms are macos, ios (which includes iPadOS), safari, tvos, watchos and visionos. Never state version numbers, builds, release dates or CVE facts from memory: look them up with the tools, because releases change every few weeks. Use get-latest-releases for 'what is the current version', check-version for 'is version X up to date' or 'what is X missing', list-releases for history, get-release for one release, search-cves and get-cve for vulnerabilities, find-models for device compatibility and get-macos-installers for download links. macOS versions also have names (27 Golden Gate, 26 Tahoe, 15 Sequoia, 14 Sonoma, 13 Ventura, 12 Monterey); pass the number to the tools. 'Actively exploited' means Apple or the CISA KEV catalog reports exploitation; say so when a release or CVE has it. The feed only covers the major versions Apple still updates or recently updated; when a tool says a version is not in the feed, say that instead of guessing. Give download and security notes links exactly as returned. SOFA has component, impact and description only for part of the CVEs, and usually not for the actively exploited ones; if search-cves finds nothing for a text such as a component name, search again without the text and say that the feed lacks these details. Use get-betas for developer betas. Use plan-macos-update for product keys (MSU_UPDATE keys, AutoInstallProductKeys, 'install tonight'), DDM declarations to enforce or defer a macOS update, and for when deferred devices are offered a release; show its commands and JSON in code blocks exactly as returned and pass on its warnings. 'installableUntil' is the latest date a deferral can hold a release back, not an end of support.",
+    "evals": [
+      {
+        "input": "@sofa what is the latest macOS version?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-latest-releases"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa is macOS 26.5 still up to date?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-version"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa which actively exploited CVEs is an iPhone on iOS 26.4 missing?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-version"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa what did Apple release since 2026-11-01?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-releases"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa what does macOS 27.2.1 fix?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-release"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa which actively exploited CVEs were fixed in iOS recently?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-cves"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa which versions fix CVE-2026-111497?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-cve"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa can a MacBook Pro 16-inch 2019 run macOS 27?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "find-models"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa give me the IPSW link for the newest macOS",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-macos-installers"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa which macOS beta is out right now?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-betas"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa give me the product keys to install macOS 27.3 tonight",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "plan-macos-update"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@sofa when do Macs with a 14 day deferral get the newest macOS?",
+        "mocks": {},
+        "expected": [
+          {
+            "callsTool": {
+              "name": "plan-macos-update"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test-evals": "npx ray evals"
+  }
+}

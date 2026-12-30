@@ -3,12 +3,12 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import { getErrorMessage, isNodeError, isRecord } from "../lib/guards";
+import { writeTextAtomic } from "./atomic";
 import type { Conversation, Message } from "../types";
 
 const STORAGE_VERSION = 1;
 const FILE_NAME = "conversations.json";
 const BACKUP_FILE_NAME = "conversations.json.bak";
-const TEMP_FILE_NAME = "conversations.json.tmp";
 
 interface PersistedConversations {
   version: number;
@@ -87,10 +87,8 @@ export function saveConversations(conversations: Conversation[]): Promise<void> 
 }
 
 async function writeConversations(conversations: Conversation[]): Promise<void> {
-  const directory = environment.supportPath;
   const filePath = getConversationsPath();
   const backupPath = getBackupPath();
-  const tempPath = path.join(directory, TEMP_FILE_NAME);
   const raw = JSON.stringify(
     {
       version: STORAGE_VERSION,
@@ -104,14 +102,9 @@ async function writeConversations(conversations: Conversation[]): Promise<void> 
   parsePersistedConversations(raw);
 
   try {
-    await fs.mkdir(directory, { recursive: true });
-
-    await fs.writeFile(tempPath, raw, "utf8");
-    await fs.rename(tempPath, filePath);
-
+    await writeTextAtomic(filePath, raw);
     await fs.copyFile(filePath, backupPath);
   } catch (error) {
-    await fs.unlink(tempPath).catch(() => undefined);
     throw new ConversationStorageError(`Failed to save conversation history: ${getErrorMessage(error)}`);
   }
 }

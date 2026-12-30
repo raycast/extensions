@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { NewWindowInContainer } from "./containers";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { call, openProfileWindow, Profile } from "./lib";
@@ -23,6 +24,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="New Window" icon={Icon.Window} onAction={() => openProfileWindow(p.id)} />
+              <NewWindowInContainer profile={p} />
             </ActionPanel>
           }
         />
