@@ -20,6 +20,9 @@ export const getFlagEmoji = (isoCode?: string) => {
   return isoCode.toUpperCase().replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 };
 
+// A link as shown beside its title, without the scheme: "www.vietnamairlines.com"
+export const displayUrl = (url: string) => url.replace(/^https?:\/\//, "");
+
 // "1956", or "1946–2019" for an airline that has ceased operations;
 // undefined when neither year is known
 export const operatingYears = ({ founded, ceased }: Pick<Airline, "founded" | "ceased">) =>

@@ -4,9 +4,11 @@ import { useSQL } from "@raycast/utils";
 import { handleErrorToastAction } from "../util/handleErrorToastAction";
 import { useState, useEffect } from "react";
 import { HistoryEntry, SearchResult } from "../interfaces";
-import { getHistoryDbPath } from "../util";
-import { NotInstalledError } from "../components";
+import { getHistoryDbPath, getProfilesPermissionError } from "../util";
+import { FullDiskAccessError, NotInstalledError } from "../components";
 import { parseSearchQuery } from "../util/search-parser";
+
+const PERMISSION_REASON = "This is required to search your Google Chrome history.";
 
 const whereClauses = (tableTitle: string, includeTerms: string[], excludeTerms: string[]) => {
   // Escape single quotes to prevent SQL injection
@@ -47,9 +49,7 @@ const searchHistory = (profile: string, query?: string): SearchResult<HistoryEnt
   const queries = getHistoryQuery("urls", "last_visit_time", parsedQuery.includeTerms, parsedQuery.excludeTerms);
   const dbPath = getHistoryDbPath(profile);
 
-  if (!fs.existsSync(dbPath)) {
-    return { isLoading: false, data: [], errorView: <NotInstalledError /> };
-  }
+  const dbExists = fs.existsSync(dbPath);
 
   const [retryWaiting, setRetryWaiting] = useState(false);
   const [retryTimes, setRetryTimes] = useState(0);
@@ -61,6 +61,8 @@ const searchHistory = (profile: string, query?: string): SearchResult<HistoryEnt
   }, [retryTimer]);
 
   const { data, isLoading, permissionView, revalidate } = useSQL<HistoryEntry>(dbPath, queries as unknown as string, {
+    execute: dbExists,
+    permissionPriming: PERMISSION_REASON,
     onData() {
       setRetryWaiting(false);
       setRetryTimes(0);
@@ -94,10 +96,22 @@ const searchHistory = (profile: string, query?: string): SearchResult<HistoryEnt
       }
     },
   });
+
+  if (!dbExists) {
+    const needsFullDiskAccess = Boolean(getProfilesPermissionError());
+    return {
+      isLoading: false,
+      data: [],
+      errorView: needsFullDiskAccess ? <FullDiskAccessError description={PERMISSION_REASON} /> : <NotInstalledError />,
+      needsFullDiskAccess,
+    };
+  }
+
   return {
     data,
     isLoading: isLoading || retryWaiting,
     errorView: permissionView,
+    needsFullDiskAccess: Boolean(permissionView),
     revalidate,
   };
 };

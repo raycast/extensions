@@ -1,9 +1,10 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type RunRecord, type RunSettings, settingsOf } from "../lib/background";
 import { type Input, isPlainName, isThinking, type RunSpec } from "../lib/argv";
-import { classifyFile, classifyText, describeInput, isLong } from "../lib/classify";
+import { classifyFile, classifyText, describeInput, isLong, recheckFile } from "../lib/classify";
+import { filledLength } from "../lib/variables";
 import { dict } from "../lib/dict";
 import { type Resolved, savedLabel, sourceLabel, tabSite } from "../lib/input";
 import { isForeground } from "../lib/history";
@@ -212,6 +213,9 @@ export function ConfigureRun({
   // Split so typing in the text field never re-reads a chosen file.
   const fromFile = useMemo((): { input: Input; fileError?: string } | undefined => {
     if (!files[0]) return undefined;
+    // An open run's file stays the one it ran on: classified anew, a link put in its place would be followed.
+    if (openInput && "path" in openInput && files[0] === openInput.path)
+      return { input: { kind: openInput.kind, path: openInput.path } };
     try {
       return { input: classifyFile(files[0]) };
     } catch (e) {
@@ -316,7 +320,7 @@ export function ConfigureRun({
             input: finalInput,
             background,
             patternChars:
-              ((pattern && systemFor(pattern)) || "").length +
+              filledLength((pattern && systemFor(pattern)) || "", vars) +
               ((context && readText(join(CONTEXTS_DIR, context))) || "").length,
             // A Config whose settings Raycast AI would drop is refused when Raycast AI is picked; as a default it
             // just isn't used (ISC-141.1).
@@ -343,6 +347,11 @@ export function ConfigureRun({
   async function go(dryRun: boolean) {
     const s = spec(dryRun);
     if (!s) return;
+    try {
+      recheckFile(s.input);
+    } catch (err) {
+      return void showFailureToast(err, { title: "Can't run on that file", message: errorText(err) });
+    }
     // The form can stay open for as long as the user likes: fabric reads the file at spawn, so it is read here too.
     // Only the steps this form was built from run; anything else (a path, a new variable) is refused.
     if (workflow) {

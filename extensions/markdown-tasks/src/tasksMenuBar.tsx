@@ -1,5 +1,6 @@
 import {
   Cache,
+  Clipboard,
   Color,
   Alert,
   confirmAlert,
@@ -20,27 +21,36 @@ import { useState } from "react";
 import {
   closedToday,
   deleteTask,
+  doingTasks,
   editTaskLine,
   groupOf,
   lineEdits,
   moveTask,
   comparePriorityFirst,
+  taskMarkdown,
   taskUrls,
   today,
   MarkdownTask,
-  withoutWaitingTag,
+  withoutStatusTags,
   followUpDate,
 } from "./api/tasks.service";
+import { areaFromValue, areaValue, groupByArea, matchesPlace } from "./api/areas";
 import { useTaskData } from "./components/tasks/useTaskData";
+import { startDoing } from "./api/doing";
+import { completeFocusFor, focusDurations, FOCUS_STILL_RUNNING, startFocus } from "./api/focus";
 import { launchByName } from "./components/tasks/launch";
 import { getTaskRoot } from "./api/taskSettings";
 import {
+  areaIcon,
+  moveDestinations,
   nextMonday,
+  noDateItem,
   openNoteUrl,
   openTaskUrl,
   showTaskTitle,
   relativeDay,
   waitingIcon,
+  doingIcon,
   scheduleItems,
   statusIcons,
   taskKey,
@@ -74,10 +84,10 @@ function readCachedTasks(): MarkdownTask[] {
 export default function TasksMenuBar() {
   const { titleMode, iconMode, showCompletedToday, hideWhenEmpty, shouldShowShortcuts } =
     getPreferenceValues<Preferences.TasksMenuBar>();
-  const { root, tasks, projects, settings, loading, reload } = useTaskData(readCachedTasks(), (fresh) =>
+  const { root, tasks, projects, areas, settings, loading, reload } = useTaskData(readCachedTasks(), (fresh) =>
     cache.set(TASKS_KEY, JSON.stringify(fresh.filter((t) => t.status === "open" || closedToday(t))))
   );
-  // Picked from the "Select Project" submenu; persists across launches.
+  // Project path or area value from the "Filter" submenu; persists across launches.
   const [projectFilter, setProjectFilterState] = useState<string>(cache.get(FILTER_KEY) ?? ALL);
   // Raycast unloads a menu bar command once isLoading is false, so keep it loaded while actions run.
   const [pending, setPending] = useState(0);
@@ -101,39 +111,68 @@ export default function TasksMenuBar() {
     runAction(async () => {
       await editTaskLine((await getRoot()).path, task, fn);
     }, success);
+  /** Completes or cancels, ending a Focus session that was started from this task. */
+  const closeTask = (task: MarkdownTask, fn: (l: string) => string, success: string) =>
+    runAction(async () => {
+      await editTaskLine((await getRoot()).path, task, fn);
+      try {
+        await completeFocusFor(task);
+      } catch (error) {
+        await reload();
+        await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+        return false;
+      }
+    }, success);
+  /** Makes the task the doing one (clearing any other), optionally with a Focus session. */
+  const doNow = (task: MarkdownTask, focus?: { minutes?: number }) =>
+    runAction(
+      async () => {
+        if (!task.doing) await startDoing(await getRoot(), settings, task);
+        if (focus) await startFocus(task, focus.minutes);
+      },
+      task.doing ? "Focus Started" : "Doing Now"
+    );
   function selectProject(value: string) {
     cache.set(FILTER_KEY, value);
     setProjectFilterState(value);
   }
   const now = today();
-  const matches = (t: MarkdownTask) => projectFilter === ALL || t.relativePath === projectFilter;
+  const matches = (t: MarkdownTask) => matchesPlace(t, projectFilter === ALL ? undefined : projectFilter);
   const openTasks = tasks.filter((t) => t.status === "open" && matches(t)).sort(comparePriorityFirst);
-  const overdue = openTasks.filter((t) => groupOf(t, now) === "overdue");
+  const overdueAll = openTasks.filter((t) => groupOf(t, now) === "overdue");
   const dueTodayAll = openTasks.filter((t) => groupOf(t, now) === "today");
+  // The doing task gets its own section on top, whatever the project filter; the others leave it out.
+  const doing = doingTasks(tasks);
+  const doingTask = doing[0];
+  const overdue = overdueAll.filter((t) => !t.doing);
   // Waiting tasks whose follow-up has arrived get their own section, so they read as "chase this", not "do this".
-  const dueToday = dueTodayAll.filter((t) => !t.waiting);
-  const followUps = dueTodayAll.filter((t) => t.waiting);
+  const dueToday = dueTodayAll.filter((t) => !t.waiting && !t.doing);
+  const followUps = dueTodayAll.filter((t) => t.waiting && !t.doing);
   const doneToday = showCompletedToday ? tasks.filter((t) => closedToday(t, now) && matches(t)) : [];
-  const counts = { overdue: overdue.length, today: dueTodayAll.length, done: doneToday.length };
-  const isEmpty = counts.overdue + counts.today + counts.done === 0;
+  const counts = { overdue: overdueAll.length, today: dueTodayAll.length, done: doneToday.length };
+  const isEmpty = counts.overdue + counts.today + counts.done === 0 && !doingTask;
   const isLoading = loading || pending > 0;
-  const firstTask = overdue[0] ?? dueToday[0] ?? followUps[0];
+  const firstTask = doingTask ?? overdue[0] ?? dueToday[0] ?? followUps[0];
+  // A doing task takes over the title in every mode but None, so what you're doing now stays in view.
+  const showsTaskTitle = titleMode === "firstTask" || (!!doingTask && titleMode !== "none");
   const filterTitle =
     projectFilter === ALL
       ? "All"
       : projectFilter === settings.inboxNotePath
       ? "Inbox"
-      : projects.find((p) => p.relativePath === projectFilter)?.title ?? "All";
+      : areas.find((a) => a.key === areaFromValue(projectFilter))?.name ??
+        projects.find((p) => p.relativePath === projectFilter)?.title ??
+        "All";
   const summary = showCompletedToday
     ? `${counts.overdue} overdue · ${counts.today} due today · ${counts.done} completed today`
     : `${counts.overdue} overdue · ${counts.today} due today`;
   let title = "";
-  if (titleMode === "counts") {
+  if (titleMode === "counts" && !doingTask) {
     title = showCompletedToday
       ? `${counts.overdue} · ${counts.today} · ${counts.done}`
       : `${counts.overdue} · ${counts.today}`;
-  } else if (titleMode === "firstTask" && firstTask) {
-    title = truncate(withoutWaitingTag(firstTask.title), MENU_BAR_TITLE_LIMIT);
+  } else if (showsTaskTitle && firstTask) {
+    title = truncate(withoutStatusTags(firstTask.title), MENU_BAR_TITLE_LIMIT);
   }
   const statusIcon: Image.ImageLike | undefined =
     counts.overdue > 0
@@ -141,20 +180,23 @@ export default function TasksMenuBar() {
       : counts.today === 0 && counts.done > 0
       ? { source: Icon.CheckCircle, tintColor: Color.Green }
       : undefined;
+  // While doing a task, its icon marks the title as "now"; overdue still shows in the tooltip.
   let icon: Image.ImageLike | undefined =
-    iconMode === "never" ? undefined : iconMode === "status" ? statusIcon : statusIcon ?? TasksIcon;
+    iconMode === "never"
+      ? undefined
+      : doingTask
+      ? doingIcon
+      : iconMode === "status"
+      ? statusIcon
+      : statusIcon ?? TasksIcon;
   if (!icon && !title) icon = TasksIcon;
   if (hideWhenEmpty && isEmpty && !isLoading) return null;
-  const destinations = [
-    { title: "Inbox", relativePath: settings.inboxNotePath, icon: Icon.Tray },
-    ...projects.map((p) => ({ title: p.title, relativePath: p.relativePath, icon: Icon.List })),
-  ];
   function remove(task: MarkdownTask) {
     return runAction(async () => {
       const v = await getRoot();
       const confirmed = await confirmAlert({
         title: "Delete Task",
-        message: `Delete "${withoutWaitingTag(task.title)}" and its sub-items from ${task.note}?`,
+        message: `Delete "${withoutStatusTags(task.title)}" and its sub-items from ${task.note}?`,
         icon: { source: Icon.Trash, tintColor: Color.Red },
         primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
       });
@@ -169,24 +211,51 @@ export default function TasksMenuBar() {
     return editLine(task, (l) => lineEdits.setDate(l, "due", date), success);
   }
   function renderTask(task: MarkdownTask, rowTitle: string) {
+    const noDate = noDateItem(task, settings.inboxNotePath);
     const urls = taskUrls(task);
     const show = () => runAction(async () => open(openTaskUrl(await getRoot(), task)));
     return (
-      <MenuBarExtra.Submenu key={taskKey(task)} title={rowTitle} icon={task.waiting ? waitingIcon : Icon.Circle}>
+      <MenuBarExtra.Submenu
+        key={taskKey(task)}
+        title={rowTitle}
+        icon={task.doing ? doingIcon : task.waiting ? waitingIcon : Icon.Circle}
+      >
         <MenuBarExtra.Section>
-          <MenuBarExtra.Item title={withoutWaitingTag(task.title)} subtitle={task.note} onAction={show} />
+          <MenuBarExtra.Item title={withoutStatusTags(task.title)} subtitle={task.note} onAction={show} />
         </MenuBarExtra.Section>
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
             title="Complete"
             icon={statusIcons.completed}
-            onAction={() => editLine(task, (l) => lineEdits.complete(l), "Marked as Completed")}
+            onAction={() => closeTask(task, (l) => lineEdits.complete(l), "Marked as Completed")}
           />
           <MenuBarExtra.Item
             title="Cancel"
             icon={statusIcons.cancelled}
-            onAction={() => editLine(task, (l) => lineEdits.cancel(l), "Marked as Canceled")}
+            onAction={() => closeTask(task, (l) => lineEdits.cancel(l), "Marked as Canceled")}
           />
+          {task.doing ? (
+            <MenuBarExtra.Item
+              title="Stop Doing"
+              icon={Icon.Stop}
+              onAction={() => editLine(task, (l) => lineEdits.setDoing(l, false), "Stopped Doing")}
+            />
+          ) : (
+            <MenuBarExtra.Item title="Start Doing" icon={doingIcon} onAction={() => doNow(task)} />
+          )}
+          <MenuBarExtra.Submenu
+            title={task.doing ? "Start Focus Session" : "Start Doing with Focus"}
+            icon={Icon.BullsEye}
+          >
+            {focusDurations().map((d) => (
+              <MenuBarExtra.Item
+                key={d.title}
+                title={d.title}
+                icon={d.minutes ? Icon.Clock : Icon.BullsEye}
+                onAction={() => doNow(task, { minutes: d.minutes })}
+              />
+            ))}
+          </MenuBarExtra.Submenu>
           {task.waiting ? (
             <MenuBarExtra.Item
               title="Stop Waiting"
@@ -208,6 +277,11 @@ export default function TasksMenuBar() {
             />
           )}
           <MenuBarExtra.Item title={showTaskTitle()} icon={Icon.ArrowNe} onAction={show} />
+          <MenuBarExtra.Item
+            title="Copy Task"
+            icon={Icon.Clipboard}
+            onAction={() => runAction(() => Clipboard.copy(taskMarkdown(task)), "Copied Task")}
+          />
           {urls.length > 0 ? (
             <MenuBarExtra.Item
               title={urls.length === 1 ? "Open URL from Notes" : `Open ${urls.length} URLs from Notes`}
@@ -241,7 +315,7 @@ export default function TasksMenuBar() {
                 onAction={() => setStart(task, null, "Removed follow-up date")}
               />
             ) : (
-              <MenuBarExtra.Item {...scheduleItems.anytime} onAction={() => setStart(task, null, "Moved to Anytime")} />
+              <MenuBarExtra.Item {...noDate.item} onAction={() => setStart(task, null, noDate.success)} />
             )}
           </MenuBarExtra.Submenu>
           <MenuBarExtra.Submenu title="Deadline" icon={Icon.Flag}>
@@ -254,20 +328,24 @@ export default function TasksMenuBar() {
             />
           </MenuBarExtra.Submenu>
           <MenuBarExtra.Submenu title="Move To" icon={Icon.ArrowRight}>
-            {destinations
-              .filter((d) => d.relativePath !== task.relativePath)
-              .map((d) => (
-                <MenuBarExtra.Item
-                  key={d.relativePath}
-                  title={d.title}
-                  icon={d.icon}
-                  onAction={() =>
-                    runAction(async () => {
-                      await moveTask((await getRoot()).path, task, d.relativePath, settings.heading, settings.position);
-                    }, `Moved to ${d.title}`)
-                  }
-                />
-              ))}
+            {moveDestinations(settings, projects, areas, task.relativePath).map((section) => (
+              <MenuBarExtra.Section key={section.key}>
+                {section.items.map((d) => (
+                  <MenuBarExtra.Item
+                    key={d.relativePath}
+                    title={d.title}
+                    icon={d.icon}
+                    onAction={() =>
+                      runAction(async () => {
+                        const { path } = await getRoot();
+                        await d.ensure(path);
+                        await moveTask(path, task, d.relativePath, settings.heading, settings.position);
+                      }, `Moved to ${d.title}`)
+                    }
+                  />
+                ))}
+              </MenuBarExtra.Section>
+            ))}
           </MenuBarExtra.Submenu>
         </MenuBarExtra.Section>
         <MenuBarExtra.Section>
@@ -291,19 +369,24 @@ export default function TasksMenuBar() {
   );
   return (
     <MenuBarExtra icon={icon} title={title} tooltip={summary} isLoading={isLoading}>
-      {titleMode === "firstTask" && firstTask ? (
+      {showsTaskTitle && firstTask ? (
         <MenuBarExtra.Item
           title="Complete"
           icon={statusIcons.completed}
-          onAction={() => editLine(firstTask, (l) => lineEdits.complete(l), "Marked as Completed")}
+          onAction={() => closeTask(firstTask, (l) => lineEdits.complete(l), "Marked as Completed")}
         />
+      ) : null}
+      {doing.length > 0 ? (
+        <MenuBarExtra.Section title="Doing">
+          {doing.map((t) => renderTask(t, truncate(withoutStatusTags(t.title), ROW_TITLE_LIMIT)))}
+        </MenuBarExtra.Section>
       ) : null}
       {overdue.length > 0 ? (
         <MenuBarExtra.Section title="Overdue">
           {overdue.map((t) =>
             renderTask(
               t,
-              `${truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)}  (${DateTime.fromISO(t.due ?? now).toFormat(
+              `${truncate(withoutStatusTags(t.title), ROW_TITLE_LIMIT)}  (${DateTime.fromISO(t.due ?? now).toFormat(
                 "LLL d"
               )})`
             )
@@ -312,14 +395,14 @@ export default function TasksMenuBar() {
       ) : null}
       <MenuBarExtra.Section title="Today">
         {dueToday.length > 0 ? (
-          dueToday.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))
+          dueToday.map((t) => renderTask(t, truncate(withoutStatusTags(t.title), ROW_TITLE_LIMIT)))
         ) : (
           <MenuBarExtra.Item title="Nothing due today" />
         )}
       </MenuBarExtra.Section>
       {followUps.length > 0 ? (
         <MenuBarExtra.Section title="Follow Up">
-          {followUps.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))}
+          {followUps.map((t) => renderTask(t, truncate(withoutStatusTags(t.title), ROW_TITLE_LIMIT)))}
         </MenuBarExtra.Section>
       ) : null}
       {doneToday.length > 0 ? (
@@ -327,7 +410,7 @@ export default function TasksMenuBar() {
           {doneToday.map((t) => (
             <MenuBarExtra.Item
               key={taskKey(t)}
-              title={truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)}
+              title={truncate(withoutStatusTags(t.title), ROW_TITLE_LIMIT)}
               tooltip={t.title}
               icon={statusIcons[t.status]}
               onAction={() => runAction(async () => open(openTaskUrl(await getRoot(), t)))}
@@ -393,7 +476,7 @@ export default function TasksMenuBar() {
           shortcut={Keyboard.Shortcut.Common.New}
           onAction={launch("captureTaskCommand")}
         />
-        <MenuBarExtra.Submenu title={`Select Project (${filterTitle})`} icon={Icon.Filter}>
+        <MenuBarExtra.Submenu title={`Filter (${filterTitle})`} icon={Icon.Filter}>
           <MenuBarExtra.Section>
             <MenuBarExtra.Item
               title="All"
@@ -406,16 +489,27 @@ export default function TasksMenuBar() {
               onAction={() => selectProject(settings.inboxNotePath)}
             />
           </MenuBarExtra.Section>
-          <MenuBarExtra.Section title="Projects">
-            {projects.map((p) => (
-              <MenuBarExtra.Item
-                key={p.relativePath}
-                title={p.title}
-                icon={projectFilter === p.relativePath ? Icon.Check : Icon.List}
-                onAction={() => selectProject(p.relativePath)}
-              />
+          {groupByArea(projects, areas)
+            .filter(({ area, items }) => area || items.length > 0)
+            .map(({ area, items }) => (
+              <MenuBarExtra.Section key={area?.key ?? ""} title={area ? undefined : "Projects"}>
+                {area ? (
+                  <MenuBarExtra.Item
+                    title={area.name}
+                    icon={projectFilter === areaValue(area.key) ? Icon.Check : areaIcon}
+                    onAction={() => selectProject(areaValue(area.key))}
+                  />
+                ) : null}
+                {items.map((p) => (
+                  <MenuBarExtra.Item
+                    key={p.relativePath}
+                    title={p.title}
+                    icon={projectFilter === p.relativePath ? Icon.Check : Icon.List}
+                    onAction={() => selectProject(p.relativePath)}
+                  />
+                ))}
+              </MenuBarExtra.Section>
             ))}
-          </MenuBarExtra.Section>
         </MenuBarExtra.Submenu>
         <MenuBarExtra.Item
           title="Refresh"

@@ -13,7 +13,7 @@ Tested on macOS with Gopeed Web 2.0.0. Gopeed handles the transfer and chooses t
 
 ## Commands
 
-- **Add Download** accepts HTTP, HTTPS and BitTorrent magnet links. Paste a URL or choose **Use Link from Clipboard** with ⇧⌘V. Check the link, then press ⌘↵ to add it. The clipboard is read only when requested.
+- **Add Download** accepts HTTP, HTTPS and BitTorrent magnet links. Paste a URL or choose **Use Link from Clipboard** with ⇧⌘V. Check the link, then press ⌘↵ to add it. The extension checks for a complete v1 or v2 info hash before sending a magnet link. The clipboard is read only when requested.
 - **Manage Downloads** shows the file size, progress, speed and state. Search by filename, switch filters with ⌘P, add another link with ⌘N or refresh with ⌘R.
 - Select a task and press Return to pause, resume or retry it. Completed downloads with a local file path offer **Show in Finder**. A remote server's paths stay on that server.
 
@@ -23,7 +23,7 @@ Tested on macOS with Gopeed Web 2.0.0. Gopeed handles the transfer and chooses t
 
 **Gopeed Downloads** lists unfinished transfers, with running jobs first. Each row opens the matching task in **Manage Downloads**. The action menu also offers **Add Download**. A missing size hides the percentage, and paused items hide the last reported speed. A completed queue and an unreachable server have different empty states.
 
-The visible widget and command poll every 2.5 seconds during a transfer and every 15 seconds when idle. Raycast checks the hidden widget every 30 seconds.
+The widget asks Gopeed for unfinished tasks only. **Manage Downloads** still fetches the complete queue. The visible widget and command poll every 2.5 seconds during a transfer and every 15 seconds when idle. Raycast checks the hidden widget every 30 seconds.
 
 ## Privacy and recovery
 

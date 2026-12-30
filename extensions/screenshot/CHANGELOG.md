@@ -1,5 +1,9 @@
 # Screenshot Changelog
 
+## [Add Capture Focused Window to Clipboard command] - 2026-12-30
+
+- Added Capture Focused Window to Clipboard command, which copies the focused window without a selection step
+
 ## [Fix false timeout error in All In One command] - 2026-09-16
 
 - Fixed the All In One command showing a "Could not launch Screenshot app – Command timed out after undefined milliseconds" error after every capture. The AppleScript `activate` event never returns while the Screenshot.app UI is up, so the command now launches it with `open -a Screenshot`, which returns immediately and still works on macOS Tahoe.

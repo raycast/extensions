@@ -1,6 +1,8 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildArgv, type RunSpec } from "../lib/argv";
+import { recheckFile } from "../lib/classify";
 import type { App } from "../lib/input";
 import { tokensText } from "../lib/metadata";
 import { inputSubject, OUTPUT_LABEL, type OutputMode, outputFileName, runLabel } from "../lib/output";
@@ -28,6 +30,7 @@ import { deliverAnswer, errorText, notify, PASTE_KEEP_OPEN, saveAnswer, shownPat
 import { saveFailed } from "./editors";
 import { PinModel } from "./pin-model";
 import { SaveAs } from "./save-as";
+import { RUN_AGAIN_SHORTCUT } from "./run-look";
 import { modelPinFor } from "./storage";
 import { stateAction } from "./states";
 
@@ -200,6 +203,13 @@ export function ResultView({
         });
       if (!same) return void (busy.current = false);
     }
+    // Last, after the wait on fabric above, so nothing slow sits between the check and the run.
+    try {
+      recheckFile(spec.input);
+    } catch (e) {
+      busy.current = false;
+      return void showFailureToast(e, { title: "Can't run on that file", message: errorText(e) });
+    }
     setText("");
     setResult(undefined);
     setElapsed(0);
@@ -313,7 +323,7 @@ export function ResultView({
       <Action
         title={preview ? "Preview Again" : "Run Again"}
         icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
+        shortcut={RUN_AGAIN_SHORTCUT}
         onAction={runAgain}
       />
       {change}

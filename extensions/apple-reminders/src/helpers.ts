@@ -1,7 +1,7 @@
 import { UTCDate } from "@date-fns/utc";
 import { Color, Icon, getPreferenceValues } from "@raycast/api";
 import * as chrono from "chrono-node";
-import { addDays, format, isThisYear, isBefore, formatISO, isSameDay } from "date-fns";
+import { addDays, differenceInCalendarDays, format, isBefore, formatISO, isSameDay, isSameYear } from "date-fns";
 
 import type { Location, Priority, Reminder } from "./hooks/useData";
 
@@ -89,18 +89,20 @@ export function displayDueDate(date: string) {
     return "Tomorrow";
   }
 
-  const today = getTodayInLocalTime();
-  const nextWeek = addDays(today, 7);
+  // Read the day in local time first: an evening reminder west of UTC is already the next day in UTC.
+  const day = new UTCDate(getDateString(date));
+  const today = new UTCDate(getTodayInLocalTime());
 
-  if (isBefore(date, nextWeek)) {
-    return format(new UTCDate(date), "eeee");
+  // Weekday names only make sense within a week, in either direction.
+  if (Math.abs(differenceInCalendarDays(day, today)) < 7) {
+    return format(day, "eeee");
   }
 
-  if (isThisYear(date)) {
-    return format(new UTCDate(date), "dd MMMM");
+  if (isSameYear(day, today)) {
+    return format(day, "dd MMMM");
   }
 
-  return format(new UTCDate(date), "dd MMMM yyy");
+  return format(day, "dd MMMM yyy");
 }
 
 export function getPriorityIcon(priority: Priority) {

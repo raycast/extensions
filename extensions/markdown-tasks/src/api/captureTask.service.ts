@@ -7,7 +7,8 @@ import { Priority, setPriorityInBody } from "./priority";
 import { fenceTracker } from "./fence";
 import { withTaskTag } from "./taskTag";
 import { updateNote } from "./noteWrite";
-import { parsedYAMLFrontmatter } from "./frontmatter";
+import { parsedYAMLFrontmatter, toList } from "./frontmatter";
+import { Area, AreaQuery, areaKey, areaMarker, buildAreas, NotePlace, placeOf, withAreaNames } from "./areas";
 import { getMarkdownFilePaths } from "./taskRoot";
 
 export interface Project {
@@ -17,10 +18,12 @@ export interface Project {
   aliases: string[];
   /** Optional `description` (or `summary`) frontmatter, shown to the AI to help routing */
   description?: string;
+  /** Area from the `area` frontmatter, e.g. "Work" */
+  area?: string;
   lastModified: number;
 }
 
-export interface ProjectQuery {
+export interface ProjectQuery extends AreaQuery {
   /** Frontmatter key that marks a note as a project, e.g. "type" */
   property: string;
   /** Value that key must hold (string or list containing it), e.g. "project" */
@@ -39,13 +42,6 @@ export interface TaskInput {
 
 const CLOSED_STATUSES = ["done", "complete", "completed", "archived", "cancelled", "canceled", "dropped"];
 
-function toList(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String);
-  if (typeof value === "string") return value.split(",").map((v) => v.trim());
-  if (value === undefined || value === null) return [];
-  return [String(value)];
-}
-
 /** True when a parsed frontmatter object marks the note as an open project. */
 export function isOpenProject(frontmatter: Record<string, unknown> | undefined, query: ProjectQuery): boolean {
   if (!frontmatter || typeof frontmatter !== "object") return false;
@@ -61,33 +57,54 @@ function descriptionOf(frontmatter: Record<string, unknown>): string | undefined
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-/** Scans the tasks folder for notes whose frontmatter marks them as open projects, most recently edited first. */
+/** The open projects in the tasks folder, most recently edited first. */
 export async function findProjects(
   rootPath: string,
   query: ProjectQuery,
   excludedFolders: string[] = []
 ): Promise<Project[]> {
+  return (await findPlaces(rootPath, query, excludedFolders)).projects;
+}
+
+/**
+ * Scans the tasks folder for open projects (most recently edited first) and areas (by name).
+ * Areas come from area notes, open projects, and any other note with open tasks and an area.
+ * `areasFolder` is where the note of an area that has none yet would go.
+ */
+export async function findPlaces(
+  rootPath: string,
+  query: ProjectQuery,
+  excludedFolders: string[] = [],
+  areasFolder = ""
+): Promise<{ projects: Project[]; areas: Area[] }> {
   const files = await getMarkdownFilePaths(rootPath, [...excludedFolders]);
   const projects: Project[] = [];
+  const places: (NotePlace & { relativePath: string })[] = [];
 
   await Promise.all(
     files.map(async (file) => {
       const content = await fs.readFile(file, "utf8");
       if (!content.startsWith("---")) return;
       const frontmatter = parsedYAMLFrontmatter(content);
-      if (!isOpenProject(frontmatter, query)) return;
+      const relativePath = path.relative(rootPath, file);
+      const isProject = isOpenProject(frontmatter, query);
+      const place = placeOf(frontmatter, relativePath, query);
+      if (place.areaNote || isProject || content.includes("[ ]")) places.push({ ...place, relativePath });
+      if (!isProject) return;
       const stat = await fs.stat(file);
       projects.push({
         title: path.basename(file, path.extname(file)),
-        relativePath: path.relative(rootPath, file),
+        relativePath,
         aliases: toList(frontmatter.aliases ?? frontmatter.alias).filter(Boolean),
         description: descriptionOf(frontmatter),
+        area: place.area,
         lastModified: stat.mtimeMs,
       });
     })
   );
 
-  return projects.sort((a, b) => b.lastModified - a.lastModified);
+  const areas = buildAreas(places, areasFolder);
+  return { projects: withAreaNames(projects, areas).sort((a, b) => b.lastModified - a.lastModified), areas };
 }
 
 /** Checks a project name typed by the user; returns the cleaned name or throws a readable error. */
@@ -99,6 +116,53 @@ export function cleanProjectName(name: string): string {
   return cleaned;
 }
 
+/** Creates a note with frontmatter and the tasks heading, inside the tasks folder. Never overwrites one. */
+async function createTaskNote(
+  rootPath: string,
+  relativePath: string,
+  properties: Record<string, string>,
+  heading: string,
+  kind: "project" | "area"
+): Promise<void> {
+  const root = await fs.realpath(rootPath);
+  const target = path.resolve(root, relativePath);
+  const outside = (rel: string) =>
+    rel === "" || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  if (outside(path.relative(root, target))) throw new Error(`The ${kind} must stay inside the tasks folder.`);
+
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  // Re-check after mkdir so a symlinked folder can't point outside the tasks folder.
+  if (path.relative(root, await fs.realpath(path.dirname(target))).startsWith("..")) {
+    throw new Error(`The ${kind} must stay inside the tasks folder.`);
+  }
+  const content = `---\n${YAML.stringify(properties)}---\n\n## ${heading || "Tasks"}\n`;
+  await fs.writeFile(target, content, { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
+    const title = path.basename(relativePath, ".md");
+    throw error.code === "EEXIST" ? new Error(`A note named "${title}" already exists there.`) : error;
+  });
+}
+
+/** Creates an area's note for loose tasks when it doesn't exist yet. */
+export async function ensureArea(rootPath: string, area: Area, query: ProjectQuery, heading: string): Promise<void> {
+  const file = path.join(rootPath, area.relativePath);
+  const existing = await fs.readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  const marker = areaMarker(query);
+  if (existing === undefined) {
+    const properties = { [query.property]: marker, [query.areaProperty || "area"]: area.name };
+    return createTaskNote(rootPath, area.relativePath, properties, heading, "area");
+  }
+  // An unrelated note with the area's name: adding the task would put it outside the area.
+  const place = placeOf(parsedYAMLFrontmatter(existing), area.relativePath, query);
+  if (!place.areaNote || areaKey(place.area ?? "") !== area.key) {
+    throw new Error(
+      `${area.relativePath} isn't the ${area.name} area's note. Add "${query.property}: ${marker}" to it.`
+    );
+  }
+}
+
 /**
  * Creates a project note: frontmatter that marks it as a project, plus the tasks heading.
  * `folder` is relative to the tasks folder ("" for the top level) and is created if missing.
@@ -108,27 +172,14 @@ export async function createProject(
   name: string,
   query: ProjectQuery,
   heading: string,
-  folder = ""
+  folder = "",
+  area?: string
 ): Promise<Project> {
   const title = cleanProjectName(name);
-  const root = await fs.realpath(rootPath);
   const relativePath = path.normalize(path.join(folder.trim(), `${title}.md`));
-  const target = path.resolve(root, relativePath);
-  const outside = (rel: string) =>
-    rel === "" || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
-  if (outside(path.relative(root, target))) throw new Error("The project must stay inside the tasks folder.");
-
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  // Re-check after mkdir so a symlinked folder can't point outside the tasks folder.
-  if (path.relative(root, await fs.realpath(path.dirname(target))).startsWith("..")) {
-    throw new Error("The project must stay inside the tasks folder.");
-  }
-  const frontmatter = YAML.stringify({ [query.property]: query.value });
-  const content = `---\n${frontmatter}---\n\n## ${heading || "Tasks"}\n`;
-  await fs.writeFile(target, content, { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
-    throw error.code === "EEXIST" ? new Error(`A note named "${title}" already exists there.`) : error;
-  });
-  return { title, relativePath, aliases: [], lastModified: Date.now() };
+  const properties = { [query.property]: query.value, ...(area ? { [query.areaProperty || "area"]: area } : {}) };
+  await createTaskNote(rootPath, relativePath, properties, heading, "project");
+  return { title, relativePath, aliases: [], area, lastModified: Date.now() };
 }
 
 function isoDate(date: Date): string {
