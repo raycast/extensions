@@ -1,6 +1,6 @@
 # ToolBox Changelog
 
-## [Accent-aware case conversion] - {PR_MERGE_DATE}
+## [Accent-aware case conversion] - 2026-12-30
 
 - Keep accents in Start Case and use Sentence Case to capitalize just the first letter of a sentence.
 
