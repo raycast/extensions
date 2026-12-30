@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "blazon-agency",
+    title: "Blazon Agency",
+    description:
+      "Search and read Blazon Agency, a product launch agency: its services, case studies of products it has launched, and guides on launching AI, software, hardware and consumer products, including go-to-market, branding, PR, Product Hunt and CES. Read any page in full as Markdown. Read only, free, no account or API key. Inquiries are not sent from the tools; they point to the contact page. Official server run by Blazon Agency. Hosted Streamable HTTP server at https://blazonagency.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Docs: https://blazonagency.com/developers.md",
+    icon: "https://blazonagency.com/logos/blazon-icon-512.png",
+    homepage: "https://blazonagency.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://blazonagency.com/mcp"],
+    },
+    remoteUrl: "https://blazonagency.com/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
