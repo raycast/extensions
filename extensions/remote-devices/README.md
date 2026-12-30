@@ -37,7 +37,7 @@ Use your existing remote desktop clients over your local network or VPN. Each cl
 ### SSH
 
 - Set **SSH / Terminal App** to pick a preferred terminal app that handles `ssh://` links (Terminal, iTerm, Ghostty, etc.), or leave blank for the system default.
-- **`~/.ssh/config` discovery:** When **SSH Config Hosts** is enabled (default), non-wildcard `Host` entries are read directly from `~/.ssh/config` (read-only). Entries containing `*`, `?`, or `!` are skipped. First-match-wins rules are applied for `HostName`, `User`, and `Port`.
+- **`~/.ssh/config` discovery:** When **SSH Config Hosts** is enabled (default), non-wildcard `Host` entries are read directly from `~/.ssh/config` (read-only). Entries containing `*`, `?`, or `!` are skipped. First-match-wins rules are applied for `HostName`, `User`, and `Port`. SSH launches use the `Host` alias so settings such as `IdentityFile` and `ProxyJump` still apply. RDP, VNC, and RustDesk launches use the resolved `HostName`.
 - **Copy SSH Command** is available for devices with a host and a shell-safe username, or with no username set.
 
 ### VNC / Screen Sharing
