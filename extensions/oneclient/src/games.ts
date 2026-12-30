@@ -65,7 +65,7 @@ const STAGES: Record<string, string> = {
 };
 
 export async function getStages() {
-  const lines = (await oneclient("ps").catch(() => "")).split("\n");
+  const lines = (await oneclient("ps")).split("\n");
   const found = lines.map((line) => line.match(/^(\d+)\s.*\s{2,}(Checking|Waiting|Downloading|Launching)\b/));
   return new Map(found.flatMap((m) => (m ? [[Number(m[1]), STAGES[m[2]]] as const] : [])));
 }

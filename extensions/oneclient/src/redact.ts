@@ -14,7 +14,8 @@ export interface Show {
 const HIDDEN = "[censored]";
 const SECRETS =
   /(--(?:accessToken|session(?:Id)?|uuid|xuid|clientId)['"]?[\s,=]+['"]?)[^\s,[\]'"]+|(\(Session ID is )[^)\s]+|(token:)[^:\s]+|(Setting user: [^,\s]+, )\S+|eyJ[\w-]+\.[\w-]+\.[\w-]*/g;
-const USERNAME = /(--username['"]?[\s,=]+['"]?)[^\s,[\]'"]+/g;
+const USERNAME = /(--username['"]?[\s,=]+['"]?)([^\s,[\]'"]+)/g;
+const PLAYER_ID = /--uuid['"]?[\s,=]+['"]?([0-9a-f-]{32,36})/gi;
 const HOME_FOLDER = /([\\/](?:Users|home)[\\/]+)(?:[^\\/:"'<>|\r\n]{1,64}(?=[\\/])|[^\\/\s:"'<>|]+)/gi;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25,9 +26,14 @@ export function redact(
   show: Show = {},
   computer = [userInfo().username, hostname()],
 ) {
-  const names = [...accounts.map((a) => a.name), ...[...text.matchAll(/Setting user: ([^,\s]+)/g)].map((m) => m[1])];
+  const names = [
+    ...accounts.map((a) => a.name),
+    ...[...text.matchAll(/Setting user: ([^,\s]+)/g)].map((m) => m[1]),
+    ...[...text.matchAll(USERNAME)].map((m) => m[2]),
+  ];
+  const ids = [...accounts.map((a) => a.id), ...[...text.matchAll(PLAYER_ID)].map((m) => m[1])];
   const personal = [
-    ...accounts.flatMap(({ id }) => [id, id.replaceAll("-", "")]),
+    ...ids.flatMap((id) => [id, id.replaceAll("-", "")]),
     ...(show.name ? [] : names.map(escape)),
     ...(show.computer ? [] : computer.map((name) => `(?<!\\w)${escape(name)}(?!\\w)`)),
   ].sort((a, b) => b.length - a.length);

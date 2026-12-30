@@ -1,5 +1,6 @@
 import { FileHandle, open } from "node:fs/promises";
-import { crc32, inflateRaw } from "node:zlib";
+import { pipeline } from "node:stream/promises";
+import { crc32, createInflateRaw, inflateRaw } from "node:zlib";
 import { promisify } from "node:util";
 
 interface Entry {
@@ -21,6 +22,8 @@ const inflate = promisify(inflateRaw) as (data: Buffer, options: { maxOutputLeng
 const DAMAGED = "The file is damaged or not fully downloaded";
 const MAX_LIST = 64 * 1024 * 1024;
 const MAX_READ = 16 * 1024 * 1024;
+const MAX_TOTAL = 8 * 1024 * 1024 * 1024;
+const CHUNK = 1024 * 1024;
 
 async function bytes(file: FileHandle, length: number, position: number) {
   const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, position);
@@ -55,12 +58,36 @@ async function entries(file: FileHandle) {
   return found;
 }
 
-async function content(file: FileHandle, entry: Entry) {
-  const header = await bytes(file, 30, entry.offset);
+async function startOf(file: FileHandle, { offset, method }: Entry) {
+  const header = await bytes(file, 30, offset);
   if (header.readUInt32LE(0) !== 0x04034b50) throw new Error(DAMAGED);
-  const start = entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
-  const data = await bytes(file, entry.packed, start);
-  if (entry.method !== 0 && entry.method !== 8) throw new Error("The file is packed in a way that can't be read");
+  if (method !== 0 && method !== 8) throw new Error("The file is packed in a way that can't be read");
+  return offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+}
+
+async function* chunks(file: FileHandle, entry: Entry) {
+  const start = await startOf(file, entry);
+  for (let at = 0; at < entry.packed; at += CHUNK) {
+    yield await bytes(file, Math.min(CHUNK, entry.packed - at), start + at);
+  }
+}
+
+async function check(file: FileHandle, entry: Entry) {
+  let [size, crc] = [0, 0];
+  const count = async (parts: AsyncIterable<Buffer>) => {
+    for await (const part of parts) {
+      size += part.length;
+      if (size > entry.size) throw new Error(DAMAGED);
+      crc = crc32(part, crc);
+    }
+  };
+  if (entry.method === 8) await pipeline(chunks(file, entry), createInflateRaw(), count);
+  else await count(chunks(file, entry));
+  if (size !== entry.size || crc !== entry.crc) throw new Error(DAMAGED);
+}
+
+async function content(file: FileHandle, entry: Entry) {
+  const data = await bytes(file, entry.packed, await startOf(file, entry));
   const text = entry.method === 0 ? data : await inflate(data, { maxOutputLength: Math.max(entry.size, 1) });
   if (text.length !== entry.size || crc32(text) !== entry.crc) throw new Error(DAMAGED);
   return text;
@@ -78,8 +105,9 @@ export async function withZip<T>(path: string, work: (zip: Zip) => Promise<T>) {
         return entry && content(file, entry);
       },
       verify: async () => {
+        if (all.reduce((total, e) => total + e.size, 0) > MAX_TOTAL) throw new Error("The file is too large to check");
         for (const entry of all) {
-          await content(file, entry).catch(() => {
+          await check(file, entry).catch(() => {
             throw new Error(DAMAGED);
           });
         }

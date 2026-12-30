@@ -1,4 +1,4 @@
-import { Alert, confirmAlert, getPreferenceValues, open, showHUD, showToast, Toast } from "@raycast/api";
+import { Alert, confirmAlert, getPreferenceValues, LocalStorage, open, showHUD, showToast, Toast } from "@raycast/api";
 import { executeSQL, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
@@ -10,6 +10,7 @@ import { Instance } from "./instances";
 import { getContent, hashes } from "./packages";
 import { databasePath } from "./paths";
 import { Account } from "./redact";
+import { inTurn } from "./turn";
 
 const run = promisify(execFile);
 
@@ -31,11 +32,11 @@ function orCancel<T>(work: Promise<T>, signal?: AbortSignal) {
   return Promise.race([work, canceled]);
 }
 
-async function updateMods(instance: Instance, say: (status: string) => void) {
+async function updateMods(instance: Instance, say: (status: string) => void, signal?: AbortSignal) {
   say("Checking for updates");
-  await cluster(instance, "package", "outdated", "--check");
+  await runCli(["cluster", String(instance.id), "package", "outdated", "--check"], undefined, undefined, signal);
   const old = (await getContent([instance])).filter((c) => c.enabled && c.update);
-  if (!old.length) return;
+  if (!old.length || signal?.aborted) return;
   say(old.length === 1 ? `Updating ${old[0].name}` : `Updating ${old.length} mods and packs`);
   await cluster(instance, "package", "update", ...hashes(old));
 }
@@ -43,9 +44,10 @@ async function updateMods(instance: Instance, say: (status: string) => void) {
 const findGame = async ({ id }: Instance) => (await getRunning()).find((game) => game.id === id);
 
 async function killStarted(instance: Instance) {
-  for (let i = 0; i < 10; i++) {
+  for (let quiet = 0; quiet < 10; quiet++) {
     const game = await findGame(instance);
     if (game) return kill(game);
+    if ((await getStages()).has(instance.id)) quiet = 0;
     await setTimeout(300);
   }
 }
@@ -86,22 +88,38 @@ async function launchWithoutCli(folder: string) {
   }
 }
 
+const SWAPPED = "swapped-account";
+
+async function restoreAccount() {
+  const swapped = await LocalStorage.getItem<string>(SWAPPED);
+  if (!swapped) return;
+  const [usual, player] = swapped.split(" ");
+  const accounts = await getAccounts();
+  if (accounts.some((a) => a.id === player && a.isDefault) && accounts.some((a) => a.id === usual)) {
+    await oneclient("account", "use", usual);
+  }
+  await LocalStorage.removeItem(SWAPPED);
+}
+
 async function launchInApp(instance: Instance, player: Account, usual: Account | undefined, options: Options) {
   const { onStatus } = options;
   const swap = usual && usual.id !== player.id;
   let quiet = 0;
   const timer = setInterval(async () => {
-    const stage = (await getStages()).get(instance.id);
+    const stage = (await getStages().catch(() => undefined))?.get(instance.id);
     quiet = stage ? 0 : quiet + 1;
     if (stage) onStatus?.(stage);
     else if (quiet > 5) onStatus?.("Waiting for an answer in OneClient");
   }, 1500);
   try {
-    if (swap) await oneclient("account", "use", player.id);
+    if (swap) {
+      await LocalStorage.setItem(SWAPPED, `${usual.id} ${player.id}`);
+      await oneclient("account", "use", player.id);
+    }
     await cluster(instance, "launch", "--detach");
   } finally {
     clearInterval(timer);
-    if (swap) await oneclient("account", "use", usual.id);
+    if (swap) await restoreAccount();
   }
 }
 
@@ -115,11 +133,13 @@ export async function launch(instance: Instance, options: Options = {}) {
     options.onStatus?.(status);
   };
   let outdated = false;
+  let updating = false;
   let started = false;
   let inApp = false;
   signal?.addEventListener("abort", () => {
     toast.title = `Canceling ${name}`;
-    toast.message = started && inApp ? "It stops as soon as it starts" : undefined;
+    if (updating) toast.message = "Finishing the mod updates first";
+    else toast.message = started && inApp ? "It stops as soon as it starts" : undefined;
     options.onStatus?.("Canceling");
   });
   try {
@@ -129,42 +149,48 @@ export async function launch(instance: Instance, options: Options = {}) {
       return;
     }
     try {
-      const accounts = await getAccounts();
-      const usual = accounts.find((a) => a.isDefault);
-      const player = account ?? usual;
-      inApp = await appIsOpen();
-      if (player && inApp && !(await getRunning()).length) {
-        const last = await lastPlayer(instance, player, accounts);
-        if (last) {
-          const confirmed = await confirmAlert({
-            title: `Launch as ${player.name}?`,
-            message: `You last played ${name} as ${last.name}. OneClient closes first, or it would ask this again in its window.`,
-            primaryAction: { title: `Launch as ${player.name}` },
-          });
-          if (!confirmed) throw new Canceled();
-          say("Closing OneClient");
-          await orCancel(closeApp(), signal);
-          inApp = false;
-        }
-      }
-      if (update) {
-        await orCancel(
-          updateMods(instance, say).catch(() => {
-            outdated = true;
-          }),
-          signal,
-        );
-      }
-      say("Starting");
-      started = true;
-      if (inApp && player) await launchInApp(instance, player, usual, { ...options, onStatus: say });
-      else {
-        const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
-        await runCli(args, undefined, undefined, inApp ? undefined : signal);
-      }
+      await inTurn(
+        async () => {
+          await restoreAccount();
+          const accounts = await getAccounts();
+          const usual = accounts.find((a) => a.isDefault);
+          const player = account ?? usual;
+          inApp = await appIsOpen();
+          if (player && inApp && !(await getRunning()).length) {
+            const last = await lastPlayer(instance, player, accounts);
+            if (last) {
+              const confirmed = await confirmAlert({
+                title: `Launch as ${player.name}?`,
+                message: `You last played ${name} as ${last.name}. OneClient closes first, or it would ask this again in its window.`,
+                primaryAction: { title: `Launch as ${player.name}` },
+              });
+              if (!confirmed) throw new Canceled();
+              say("Closing OneClient");
+              await orCancel(closeApp(), signal);
+              inApp = false;
+            }
+          }
+          if (update) {
+            updating = true;
+            await updateMods(instance, say, signal).catch(() => {
+              outdated = true;
+            });
+            updating = false;
+            signal?.throwIfAborted();
+          }
+          say("Starting");
+          started = true;
+          if (inApp && player) await launchInApp(instance, player, usual, { ...options, onStatus: say });
+          else {
+            const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
+            await runCli(args, undefined, undefined, inApp ? undefined : signal);
+          }
+        },
+        () => say("Waiting for another launch"),
+        signal,
+      );
     } catch (error) {
-      if (!isUnusable(error)) throw error;
-      if (account) throw error;
+      if (!isUnusable(error) || account || signal?.aborted) throw error;
       await launchWithoutCli(folder_name);
       await showHUD(`OneClient is launching ${name}${update ? " without updating mods" : ""}`);
       return;
@@ -237,7 +263,6 @@ export async function cancelLaunch(instance: Instance) {
     message: "It stops as soon as it starts",
   });
   try {
-    while ((await getStages()).has(instance.id)) await setTimeout(500);
     await killStarted(instance);
     toast.style = Toast.Style.Success;
     toast.title = `Canceled launching ${instance.name}`;

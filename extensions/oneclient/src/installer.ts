@@ -31,20 +31,6 @@ function replaced({ download, instance, replaces = [] }: Job, installed: Content
   );
 }
 
-function olderBuilds({ download, instance }: Job, old: Content[], installed: Content[]) {
-  const { ids } = download.contents;
-  if (!old.some((c) => c.ids.some((id) => ids.includes(id)))) return [];
-  return installed.filter(
-    (c) =>
-      c.instance.id === instance?.id &&
-      !c.enabled &&
-      c.hash &&
-      c.hash !== download.hash &&
-      c.ids.length > 0 &&
-      c.ids.every((id) => ids.includes(id)),
-  );
-}
-
 const overwritten = ({ download, instance, world, replaces = [] }: Job, installed: Content[]) =>
   installed.filter(
     (c) =>
@@ -126,8 +112,6 @@ export async function install(job: Job, installed: Content[]) {
       await cluster(instance, "package", "import", "--kind", kind, path);
       await cluster(instance, "package", "enable", hash);
     });
-    const older = olderBuilds(job, old, installed);
-    if (older.length) await cluster(instance, "package", "rm", ...hashes(older)).catch(() => {});
   }
 }
 

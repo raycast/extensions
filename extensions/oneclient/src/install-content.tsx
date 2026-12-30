@@ -24,7 +24,7 @@ import { getInstances, Instance } from "./instances";
 import { KIND_TITLES } from "./jar";
 import { offerRestart, relaunch } from "./launch";
 import { getRunning } from "./games";
-import { download, Link, parseLink } from "./links";
+import { download, Link, looksLikeLink, parseLink } from "./links";
 import { ContentList, KIND_ICONS } from "./manage-content";
 import { OneClientError } from "./oneclient";
 import { PackSource, PackView } from "./pack-view";
@@ -461,9 +461,18 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
       ) : (
         <List.EmptyView
           icon={Icon.Download}
-          title={data?.problem ? "Could Not Read Your Downloads" : "Nothing to Install"}
+          title={
+            data?.problem
+              ? "Could Not Read Your Downloads"
+              : looksLikeLink(search)
+                ? "Link Not Supported"
+                : "Nothing to Install"
+          }
           description={
-            data?.problem ?? `No mods, packs or shaders in ${folder}. Type to search Modrinth and CurseForge.`
+            data?.problem ??
+            (looksLikeLink(search)
+              ? "Paste a Modrinth or CurseForge page, or a direct https link to a file. GitHub links do not work."
+              : `No mods, packs or shaders in ${folder}. Type to search Modrinth and CurseForge.`)
           }
           actions={
             <ActionPanel>

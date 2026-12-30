@@ -14,7 +14,7 @@ async function getStatus() {
   const [instances, games, stages] = await Promise.all([
     getInstances(),
     getRunning().catch(() => undefined),
-    getStages(),
+    getStages().catch(() => new Map<number, string>()),
   ]);
   return instances.map((instance) => ({
     instance,

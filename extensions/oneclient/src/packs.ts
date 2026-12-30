@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { dirname } from "node:path";
 import { download } from "./links";
 import { withZip } from "./zip";
 
@@ -33,11 +35,16 @@ async function latest(path: string) {
 }
 
 export async function fetchPack(project: string, wanted?: string) {
-  const path = `project/${encodeURIComponent(project)}/version`;
-  const version = await (wanted ? modrinth<Version>(`${path}/${encodeURIComponent(wanted)}`) : latest(path));
+  const versions = `project/${encodeURIComponent(project)}/version`;
+  const version = await (wanted ? modrinth<Version>(`${versions}/${encodeURIComponent(wanted)}`) : latest(versions));
   if (!version) throw new Error("It has no versions yet");
   const file = version.files.find((f) => f.primary) ?? version.files[0];
-  return { version, path: await download({ url: file.url, name: file.filename }) };
+  const path = await download({ url: file.url, name: file.filename });
+  try {
+    return { version, pack: await readPack(path) };
+  } finally {
+    await rm(dirname(path), { recursive: true, force: true });
+  }
 }
 
 export const readPack = (path: string) =>

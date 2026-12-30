@@ -22,11 +22,12 @@ interface Props {
 }
 
 async function getData(source: PackSource) {
-  const { path, version } =
-    "path" in source ? { ...source, version: undefined } : await fetchPack(source.project, source.version);
-  const pack = await readPack(path);
+  const { pack, version } =
+    "path" in source
+      ? { pack: await readPack(source.path), version: undefined }
+      : await fetchPack(source.project, source.version);
   const [mods, instances] = await Promise.all([getPackMods(pack.projects), getInstances()]);
-  return { path, version, pack, mods, instances };
+  return { version, pack, mods, instances };
 }
 
 export function PackView({ source, instance, onDone }: Props) {
@@ -51,7 +52,7 @@ export function PackView({ source, instance, onDone }: Props) {
       </List>
     );
   }
-  const { path, version, pack, mods, instances } = data;
+  const { version, pack, mods, instances } = data;
   const chosen = mods.filter((m) => !removed.includes(m.id));
   const what = removed.length ? `${chosen.length} Selected` : `All ${mods.length}`;
   const fitting = instances.filter(
@@ -78,12 +79,12 @@ export function PackView({ source, instance, onDone }: Props) {
       title="Install as New Instance"
       icon={Icon.Plus}
       onAction={async () => {
-        if (!version) {
-          if (await install([{ download: await readDownload(path), kind: "modpack" }])) onDone?.();
+        if ("path" in source) {
+          if (await install([{ download: await readDownload(source.path), kind: "modpack" }])) onDone?.();
           return;
         }
         await run(async () => {
-          await oneclient("import", "modpack", "--provider", "modrinth", "--version", version.id, version.project_id);
+          await oneclient("import", "modpack", "--provider", "modrinth", "--version", version!.id, version!.project_id);
           return "New instance";
         });
       }}

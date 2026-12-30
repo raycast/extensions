@@ -111,7 +111,7 @@ export function ContentList({ instance, pick }: Props) {
     if (off.length < 2) return null;
     return (
       <Action
-        title={`Delete All ${off.length} Turned Off…`}
+        title={`Delete All ${off.length} Turned off…`}
         icon={Icon.Trash}
         style={Action.Style.Destructive}
         shortcut={Keyboard.Shortcut.Common.RemoveAll}
@@ -152,7 +152,7 @@ export function ContentList({ instance, pick }: Props) {
             <Action title={pick.title} icon={Icon.Switch} onAction={() => once(() => pick.onPick(c))} />
           ) : c.hash && c.enabled ? (
             <Action
-              title="Turn Off"
+              title="Turn off"
               icon={Icon.Circle}
               onAction={() =>
                 change(`Turning off ${c.name}`, `${c.name} is off`, `Could not turn off ${c.name}`, () =>
@@ -162,7 +162,7 @@ export function ContentList({ instance, pick }: Props) {
             />
           ) : c.hash ? (
             <Action
-              title="Turn On"
+              title="Turn on"
               icon={Icon.CheckCircle}
               onAction={() =>
                 change(`Turning on ${c.name}`, `${c.name} is on`, `Could not turn on ${c.name}`, () =>

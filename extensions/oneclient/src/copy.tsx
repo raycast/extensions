@@ -69,7 +69,7 @@ export function CopyLogActions({ name, path }: { name: string; path: string }) {
         icon={Icon.Document}
         onAction={() => copyRedacted("log", read, shownNames(), `${name}.log`)}
       />
-      <Action title="Upload Log to mclo.gs" icon={Icon.Upload} onAction={() => uploadLog(read)} />
+      <Action title="Upload Log to Mclo.gs" icon={Icon.Upload} onAction={() => uploadLog(read)} />
     </>
   );
 }

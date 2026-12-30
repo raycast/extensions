@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
@@ -51,6 +51,8 @@ export function parseLink(text = ""): Link | undefined {
   return undefined;
 }
 
+export const looksLikeLink = (text: string) => /:\/\/|^\s*www\.|[a-z\d-]\.[a-z]{2,}(:\d+)?[/?#]|:\d+[/?#]/i.test(text);
+
 const safe = (name: string) => basename(name).replace(/[\\/:*?"<>|]/g, "-");
 
 async function save(response: Response, path: string) {
@@ -60,7 +62,25 @@ async function save(response: Response, path: string) {
   return path;
 }
 
+const DAY = 24 * 60 * 60_000;
+
+async function downloadFolder() {
+  const all = join(tmpdir(), "oneclient-downloads");
+  await mkdir(all, { recursive: true });
+  for (const name of await readdir(all)) {
+    const old = await stat(join(all, name)).catch(() => undefined);
+    if (old && Date.now() - old.mtimeMs > DAY) await rm(join(all, name), { recursive: true, force: true });
+  }
+  return mkdtemp(join(all, "file-"));
+}
+
 export async function download({ url, name }: { url: string; name: string }) {
   const response = await fetch(url, { signal: AbortSignal.timeout(5 * 60_000) });
-  return save(response, join(await mkdtemp(join(tmpdir(), "oneclient-")), safe(name)));
+  const folder = await downloadFolder();
+  try {
+    return await save(response, join(folder, safe(name)));
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
 }

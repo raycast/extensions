@@ -1,6 +1,7 @@
 import { runCli } from "./cli";
 import { Instance } from "./instances";
 import { LOADERS } from "./jar";
+import { looksLikeLink } from "./links";
 
 const KINDS = ["mod", "resourcepack", "shader", "modpack"] as const;
 
@@ -24,6 +25,7 @@ export interface Project {
 }
 
 export async function searchProjects(provider: Provider, query: string, instance?: Instance, signal?: AbortSignal) {
+  if (looksLikeLink(query)) return [];
   const found = new Map<string, Project>();
   for (const kind of KINDS) {
     if (instance && kind === "modpack") continue;
