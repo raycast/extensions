@@ -1,5 +1,9 @@
 # Capture Fullpage of Website Changelog
 
+## [Fix] - {PR_MERGE_DATE}
+
+- Fix a false failure message after Chromium saves a full-page screenshot and disconnects.
+
 ## [Updates] - 2025-10-27
 
 - Improve error handling for Chrome/Chromium installation issues, and update the playwright dependencies version to specify version
