@@ -1,6 +1,6 @@
 # 1Remote Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-30
 
 - Search all 1Remote connections, sorted by most recently used, and filter them by tag.
 - Connect to one connection, or to every connection with a given tag.
