@@ -8,10 +8,29 @@ converter.addRule("media", {
   filter: ["img", "picture", "video", "audio", "iframe", "script", "style"],
   replacement: () => "",
 });
+const address = (node: unknown) => {
+  const { nodeName, getAttribute } = node as { nodeName: string; getAttribute(name: string): string | null };
+  return nodeName === "A" ? (getAttribute.call(node, "href") ?? "").trim() : "";
+};
+// The built-in rule lets a crafted address or title end the link, and what follows could be a picture.
+converter.addRule("link", {
+  filter: (node) => !!address(node),
+  replacement: (content, node) => {
+    const href = address(node);
+    const safe = href.replace(/[\s<>()\\]/g, (c: string) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
+    return content.trim() && `[${content}](${safe})`;
+  },
+});
+// Turndown leaves these two alone, but "!" before a link makes a picture, and "<" can begin an HTML one.
+const escapeText = converter.escape.bind(converter);
+converter.escape = (text) => escapeText(text).replace(/[!<]/g, "\\$&");
 export const htmlToMarkdown = (html: string) => converter.turndown(html).trim();
 
 /** Text from a source, as text: no headings, links, or pictures of its own. */
 export const escapeMarkdown = (text: string) => text.replace(/[\\`*_{}[\]<>#|~!]/g, "\\$&");
+
+/** Markdown an AI wrote, without pictures: the text it read could have made it add one. */
+export const withoutPictures = (markdown: string) => markdown.replace(/!+(?=\[)/g, "").replace(/<(?=img)/gi, "&lt;");
 
 export function articleMarkdown(article: Article): string {
   const text = article.content ? htmlToMarkdown(article.content) : escapeMarkdown(article.summary);
@@ -73,10 +92,16 @@ export function laterTime(choice: "tomorrow" | "weekend" | "week" | "someday", n
   return date.toISOString();
 }
 
-/** The first web address in a text, or undefined. */
+/** The first valid web address in a text, or undefined. */
 export function findUrl(text: string | undefined): string | undefined {
   const trimmed = text?.trim() ?? "";
-  const found = trimmed.match(/https?:\/\/[^\s<>"']+/i)?.[0];
-  if (found) return found;
-  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(trimmed) ? `https://${trimmed}` : undefined;
+  let found = trimmed.match(/https?:\/\/[^\s<>"]+/i)?.[0];
+  if (found) {
+    // A closing bracket without its opening one belongs to the text around, as in a Markdown link.
+    let depth = 0;
+    const end = [...found].findIndex((c) => (depth += c === "(" ? 1 : c === ")" ? -1 : 0) < 0);
+    if (end >= 0) found = found.slice(0, end);
+    found = found.replace(/'+$/, "");
+  } else if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(trimmed)) found = `https://${trimmed}`;
+  return found && URL.canParse(found) ? found : undefined;
 }

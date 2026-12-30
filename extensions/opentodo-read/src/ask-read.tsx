@@ -3,7 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { ArticleDetail } from "./components/article";
 import { PreferencesAction } from "./components/common";
 import { readApi } from "./connections";
-import { escapeMarkdown } from "./lib/format";
+import { escapeMarkdown, withoutPictures } from "./lib/format";
 import { errorMessage } from "./lib/http";
 import { KeptDetail } from "./search-memory";
 
@@ -23,7 +23,7 @@ export default function AskRead(props: LaunchProps<{ arguments: Arguments.AskRea
   const sources = data?.sources ?? [];
   const cited = sources.map((s) => `${s.n}. ${escapeMarkdown(s.title)} – _${escapeMarkdown(s.source)}_`).join("\n");
   const body = data
-    ? `${data.answer}${cited ? `\n\n## Sources\n\n${cited}` : ""}`
+    ? `${withoutPictures(data.answer)}${cited ? `\n\n## Sources\n\n${cited}` : ""}`
     : error
       ? errorMessage(error)
       : "Asking the AI of your server…";

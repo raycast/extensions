@@ -207,40 +207,53 @@ export class ReadApi {
     this.http.json<void>(`${V}/items/${id}/labels/${seg(label)}`, { method: on ? "PUT" : "DELETE" });
 
   /**
-   * Makes one change to one article, and returns what takes it back, if anything can.
+   * Makes one change to one article. Returns what is new about it, since asking for the article again would open it,
+   * and what takes the change back, if anything can.
    * It uses the routes of single articles, since servers up to 0.11 have none for many.
    */
   async change(
     article: Pick<Article, "id"> & Partial<Article>,
     change: Change,
-  ): Promise<(() => Promise<unknown>) | undefined> {
+  ): Promise<{ now: Partial<Article>; undo?: () => Promise<unknown> }> {
     const { id, state = "new", later, labels = [] } = article;
+    const undo = () => this.restore(id, state, later);
     switch (change.do) {
       case "read":
-      case "new":
+        await this.setArticle(id, { state: "read" });
+        return { now: { read: true, state: "read" }, undo };
       case "skip":
-        await this.setArticle(id, { state: change.do === "skip" ? "skipped" : change.do });
-        return () => this.restore(id, state, later);
+        await this.setArticle(id, { state: "skipped" });
+        return { now: { read: true, state: "skipped" }, undo };
+      case "new":
+        await this.setArticle(id, { state: "new" });
+        return { now: { read: false, state: "new", later: undefined }, undo };
       case "later":
         await this.setArticle(id, { later: change.until });
-        return () => this.restore(id, state, later);
+        return { now: { read: false, state: "later", later: change.until }, undo };
       case "keep": {
         const kept = await this.keep({ itemId: id });
         // What was kept before stays: forgetting it would lose its highlights.
-        return article.kept ? undefined : () => this.forget(kept.id);
+        return { now: { kept: kept.id }, undo: article.kept ? undefined : () => this.forget(kept.id) };
       }
       case "label":
       case "unlabel": {
         const on = change.do === "label";
         await this.setLabel(id, change.label, on);
-        return labels.includes(change.label) === on ? undefined : () => this.setLabel(id, change.label, !on);
+        const others = labels.filter((label) => label !== change.label);
+        return {
+          now: { labels: on ? [...others, change.label] : others },
+          undo: labels.includes(change.label) === on ? undefined : () => this.setLabel(id, change.label, !on),
+        };
       }
     }
   }
   private async restore(id: number, state: string, later?: string) {
-    const back = later && later !== "someday" && new Date(later) <= new Date() ? "" : (later ?? "");
+    const past = later && later !== "someday" && new Date(later) <= new Date();
+    // The server sets "later" only through a time, and forgets that time when an article becomes started.
+    if (later && (state === "later" || state === "started"))
+      return this.setArticle(id, { later: past ? "someday" : later });
     // Putting off makes an article unread, so its state goes last.
-    await this.setArticle(id, { later: back });
+    await this.setArticle(id, { later: past ? "" : (later ?? "") });
     await this.setArticle(id, { state });
   }
   savePage = async (url: string) =>

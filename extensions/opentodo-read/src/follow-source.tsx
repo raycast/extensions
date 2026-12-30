@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, LaunchProps, popToRoot } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { run } from "./components/common";
 import { readApi } from "./connections";
 import { findUrl } from "./lib/format";
@@ -11,12 +11,17 @@ export default function FollowSource(props: Partial<LaunchProps<{ arguments: Arg
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Counts up with every preview and every edit, so that an answer for an older address is dropped.
+  const latest = useRef(0);
+
   async function load() {
     // Handles such as @name@server have no scheme: the server understands them as they are.
     const url = address.trim().startsWith("@") ? address.trim() : (findUrl(address) ?? address.trim());
     if (!url) return;
+    const request = ++latest.current;
     setBusy(true);
     const outcome = await run("Looking for a feed", () => readApi().previewSource(url), "Found");
+    if (request !== latest.current) return void outcome.toast.hide();
     setBusy(false);
     if (!outcome.ok) return;
     setPreview(outcome.result);
@@ -60,8 +65,11 @@ export default function FollowSource(props: Partial<LaunchProps<{ arguments: Arg
         placeholder="https://example.com or @name@mastodon.example"
         value={address}
         onChange={(value) => {
+          if (value === address) return;
+          latest.current++;
           setAddress(value);
-          if (value !== address) setPreview(undefined);
+          setPreview(undefined);
+          setBusy(false);
         }}
       />
       {preview && (

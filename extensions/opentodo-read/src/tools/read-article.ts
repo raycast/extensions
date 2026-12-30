@@ -3,7 +3,7 @@ import { brief } from "../lib/brief";
 import { htmlToMarkdown } from "../lib/format";
 
 type Input = {
-  /** The article's ID, from get-todays-five or search-articles. */
+  /** The article's ID. Reading marks a new article as started. The ID comes from get-todays-five or search-articles. */
   id: number;
 };
 

@@ -28,6 +28,14 @@ export class ApiError extends Error {
   }
 }
 
+/** This computer or the local network: loopback, private and link-local addresses, and `.local` names. */
+function isLocal(host: string): boolean {
+  if (/^(localhost|.+\.localhost|.+\.local)$/.test(host)) return true;
+  // The URL parser has already turned every spelling of an IPv4 address into four numbers.
+  if (/^(127|10)(\.\d+){3}$|^(192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d+){2}$/.test(host)) return true;
+  return /^\[(::1|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/.test(host);
+}
+
 /** Accepts the address with or without a trailing slash or `/api/v1`. */
 export function normalizeBaseUrl(raw: string): string {
   let url: URL;
@@ -38,6 +46,13 @@ export function normalizeBaseUrl(raw: string): string {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new ApiError(0, "invalid_config", "The server URL must start with https:// or http://");
+  }
+  if (url.protocol === "http:" && !isLocal(url.hostname)) {
+    throw new ApiError(
+      0,
+      "invalid_config",
+      "The server URL must start with https://. Over http:// the API token could be read on the way, so it works only for local addresses.",
+    );
   }
   if (url.username || url.password) {
     throw new ApiError(0, "invalid_config", "The server URL must not contain a user name or password");

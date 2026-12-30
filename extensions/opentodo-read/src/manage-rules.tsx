@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, open, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import BrowseArticles from "./browse-articles";
 import { confirm, Empty, PreferencesAction, run, shortcut, useSubmit } from "./components/common";
@@ -34,7 +34,11 @@ export default function ManageRules() {
         shortcut={Keyboard.Shortcut.Common.New}
         target={<WatcherForm reload={revalidate} />}
       />
-      <Action.OpenInBrowser title="Open OpenTodo Read to Add a Rule" url={readApi().http.baseUrl} />
+      <Action
+        title="Open OpenTodo Read to Add a Rule"
+        icon={Icon.Globe}
+        onAction={() => run("Opening OpenTodo Read", async () => open(readApi().http.baseUrl), "Opened")}
+      />
       <PreferencesAction />
     </ActionPanel.Section>
   );

@@ -17,12 +17,12 @@ type Input = {
 export const confirmation: Tool.Confirmation<Input> = async ({ ids, change, label, until }) => {
   // Titles come from the list: asking for an article itself would mark it as opened, even when the user says no.
   const { items } = await readApi().articles("show:all", "", undefined, 100);
-  const names = ids.slice(0, 5).map((id) => items.find((item) => item.id === id)?.title ?? `Article ${id}`);
+  const names = ids.map((id) => items.find((item) => item.id === id)?.title ?? `Article ${id}`);
   return {
     message: `Change ${ids.length} article${ids.length === 1 ? "" : "s"}?`,
     info: [
       { name: "Change", value: [change, label, until].filter(Boolean).join(" ") },
-      { name: "Articles", value: names.join(", ") + (ids.length > 5 ? `, and ${ids.length - 5} more` : "") },
+      { name: "Articles", value: names.join("\n") },
     ],
   };
 };

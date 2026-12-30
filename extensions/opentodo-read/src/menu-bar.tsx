@@ -9,6 +9,7 @@ import {
   showHUD,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { createHash } from "node:crypto";
 import { readApi } from "./connections";
 import { errorMessage } from "./lib/http";
 import type { Article } from "./lib/read";
@@ -23,11 +24,12 @@ const act = (action: () => Promise<unknown>) => async () => {
 };
 
 export default function MenuBar() {
-  const { serverUrl } = getPreferenceValues<Preferences>();
-  // The address is a cache key: another server never shows the articles of the last one.
+  const { serverUrl, apiToken } = getPreferenceValues<Preferences>();
+  // Cache keys: another server or account never shows the articles of the last one. The token itself is not stored.
+  const account = createHash("sha256").update(apiToken.trim()).digest("hex").slice(0, 16);
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    async (server: string) => (server ? (await readApi().today()).picks : []),
-    [serverUrl],
+    async (...[server]: [server: string, account: string]) => (server ? (await readApi().today()).picks : []),
+    [serverUrl, account],
     { onError: () => undefined },
   );
   const left = data?.filter((article) => !article.read) ?? [];

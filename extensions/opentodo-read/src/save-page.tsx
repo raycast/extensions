@@ -35,14 +35,18 @@ export default function SavePage() {
     // The address is only filled in, so the person sees what will be saved before it is.
     Clipboard.readText()
       .then((copied) => setText((typed) => typed || (findUrl(copied) ?? "")))
+      .catch(() => undefined) // Nothing to fill in: the address can still be typed.
       .finally(() => setBusy(false));
   }, []);
 
   async function submit(target: Target) {
     if (!url || busy) return;
     setBusy(true);
-    await save(url, target);
-    setBusy(false);
+    try {
+      await save(url, target);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const item = (target: Target, title: string, icon: Icon) => (

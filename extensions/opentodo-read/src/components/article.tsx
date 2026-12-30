@@ -2,12 +2,20 @@ import { Action, ActionPanel, Color, Detail, Form, Icon, Keyboard, List, useNavi
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { readApi } from "../connections";
-import { articleMarkdown, htmlToMarkdown, escapeMarkdown, laterTime, minutesText } from "../lib/format";
+import {
+  articleMarkdown,
+  escapeMarkdown,
+  htmlToMarkdown,
+  laterTime,
+  minutesText,
+  withoutPictures,
+} from "../lib/format";
 import { errorMessage } from "../lib/http";
 import type { Article, Change } from "../lib/read";
 import { Empty, PreferencesAction, run, shortcut, useSubmit } from "./common";
 
-type Reload = () => unknown;
+/** Shows an article's new state. A list loads again; an open article takes `now`, since loading would open it again. */
+type Reload = (now?: Partial<Article>) => unknown;
 
 const STATE: Record<string, { icon: Icon; color: Color; name: string }> = {
   new: { icon: Icon.CircleFilled, color: Color.Blue, name: "New" },
@@ -63,26 +71,26 @@ export function ArticleItem(props: { article: Article; reload: Reload; extra?: R
 async function change(article: Article, what: Change, done: string, reload: Reload) {
   const outcome = await run("Updating article", () => readApi().change(article, what), done);
   if (!outcome.ok) return false;
-  const undo = outcome.result;
+  const { now, undo } = outcome.result;
+  const before = Object.fromEntries(Object.keys(now).map((key) => [key, article[key as keyof Article]]));
   if (undo) {
     outcome.toast.primaryAction = {
       title: "Undo",
       shortcut: shortcut("z"),
       onAction: async () => {
-        await run("Undoing", undo, "Undone");
-        reload();
+        if ((await run("Undoing", undo, "Undone")).ok) reload(before);
       },
     };
   }
-  reload();
+  reload(now);
   return true;
 }
 
 export function ArticleActions({ article, reload }: { article: Article; reload: Reload }) {
   const { url } = article;
   const isWeb = /^https?:/i.test(url);
-  const act = async (title: string, action: () => Promise<unknown>, done: string) => {
-    if ((await run(title, action, done)).ok) reload();
+  const act = async (title: string, action: () => Promise<unknown>, done: string, now: Partial<Article> = {}) => {
+    if ((await run(title, action, done)).ok) reload(now);
   };
   return (
     <>
@@ -114,7 +122,12 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
           {article.later && (
             <Action
               title="Take Back from Later"
-              onAction={() => act("Updating article", () => readApi().setArticle(article.id, { later: "" }), "Back")}
+              onAction={() =>
+                act("Updating article", () => readApi().setArticle(article.id, { later: "" }), "Back", {
+                  later: undefined,
+                  state: article.read ? article.state : "started",
+                })
+              }
             />
           )}
         </ActionPanel.Submenu>
@@ -170,7 +183,7 @@ export function ArticleActions({ article, reload }: { article: Article; reload: 
           title="Reload"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={reload}
+          onAction={() => reload()}
         />
         <PreferencesAction />
       </ActionPanel.Section>
@@ -229,6 +242,12 @@ function LabelForm({ article, reload }: { article: Article; reload: Reload }) {
 
 export function ArticleDetail({ id }: { id: number }) {
   const { data, isLoading, error, revalidate, mutate } = usePromise((n: number) => readApi().article(n), [id]);
+  const show = (now: Partial<Article>) =>
+    mutate(undefined, {
+      optimisticUpdate: (article) => ({ ...article, ...now }) as Article,
+      shouldRevalidateAfter: false,
+    });
+  const reload: Reload = (now) => (now ? show(now) : revalidate());
   return (
     <Detail
       isLoading={isLoading}
@@ -259,7 +278,7 @@ export function ArticleDetail({ id }: { id: number }) {
               <Action
                 title="Mark as Read"
                 icon={Icon.CheckCircle}
-                onAction={() => change(data, { do: "read" }, "Read", revalidate)}
+                onAction={() => change(data, { do: "read" }, "Read", reload)}
               />
               <Action
                 title="Load Full Page"
@@ -267,10 +286,10 @@ export function ArticleDetail({ id }: { id: number }) {
                 shortcut={shortcut("f")}
                 onAction={async () => {
                   const outcome = await run("Loading the full page", () => readApi().fullPage(id), "Loaded");
-                  if (outcome.ok) await mutate(undefined, { optimisticUpdate: () => outcome.result });
+                  if (outcome.ok) await show(outcome.result);
                 }}
               />
-              <ArticleActions article={data} reload={revalidate} />
+              <ArticleActions article={data} reload={reload} />
             </>
           )}
           {!data && <PreferencesAction />}
@@ -284,7 +303,8 @@ function Generated({ article, kind }: { article: Article; kind: "summary" | "tra
   const [progress, setProgress] = useState("");
   const { data, isLoading, error } = usePromise(
     async (id: number) => {
-      if (kind === "summary") return `# ${escapeMarkdown(article.title)}\n\n${await readApi().summary(id)}`;
+      if (kind === "summary")
+        return `# ${escapeMarkdown(article.title)}\n\n${withoutPictures(await readApi().summary(id))}`;
       const answer = await readApi().translate(id, (done, total) => setProgress(` (${done} of ${total})`));
       const partly = answer.translated < answer.total ? "\n\n_Only a part could be translated._" : "";
       return `# ${escapeMarkdown(answer.title)}\n\n${htmlToMarkdown(answer.content)}${partly}`;

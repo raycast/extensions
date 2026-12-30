@@ -20,7 +20,7 @@
       "type": "textfield",
       "required": true,
       "title": "Server URL",
-      "description": "Base URL of your OpenTodo Read server.",
+      "description": "Base URL of your OpenTodo Read server. Use https://; http:// works only for local addresses.",
       "placeholder": "https://read.example.com"
     },
     {
@@ -219,7 +219,7 @@
     {
       "name": "read-article",
       "title": "Read Article",
-      "description": "Get the full text of one article by its ID."
+      "description": "Get the full text of one article by its ID. Side effect: the server counts the article as opened, so a new article becomes started."
     },
     {
       "name": "search-memory",

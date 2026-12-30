@@ -6,11 +6,11 @@ An unofficial Raycast extension for [OpenTodo Read](https://read.open-todo.app),
 
 Set these in the extension preferences.
 
-| Preference  | Needed | Value                                                      |
-| ----------- | ------ | ---------------------------------------------------------- |
-| Server URL  | yes    | for example `https://read.example.com`                     |
-| API Token   | yes    | `otr_…`, from OpenTodo Read: **Settings → Connected apps** |
-| AI Language | no     | language of summaries and translations                     |
+| Preference  | Needed | Value                                                                      |
+| ----------- | ------ | -------------------------------------------------------------------------- |
+| Server URL  | yes    | for example `https://read.example.com`; `http://` only for local addresses |
+| API Token   | yes    | `otr_…`, from OpenTodo Read: **Settings → Connected apps**                 |
+| AI Language | no     | language of summaries and translations                                     |
 
 For tasks, projects, and habits of the task manager OpenTodo, use a dedicated OpenTodo extension. **Send to OpenTodo** on an article uses the link you set up in OpenTodo Read.
 
@@ -30,13 +30,15 @@ For tasks, projects, and habits of the task manager OpenTodo, use a dedicated Op
 | Today's Five in Menu Bar          | what is left of the five (macOS only)                                              |
 | Explore API                       | every operation of the REST API, read from your server's OpenAPI description       |
 
+When AI reads an article, OpenTodo Read counts it as opened, as if you had opened it yourself.
+
 **Explore API** asks before it sends anything but a `GET`. Operations with a lock work only in the web app, because the server refuses API tokens for them.
 
 AI features need an AI set up in OpenTodo Read. The extension is tested with OpenTodo Read 0.11.0.
 
 ## Privacy
 
-Requests go only to the server you enter, and redirects are not followed. There are no analytics. Pictures in articles are not loaded, so sources do not see that you read them.
+Requests go only to the server you enter, over HTTPS unless it is on your computer or local network. Redirects are not followed. There are no analytics. Pictures in articles are not loaded, so sources do not see that you read them.
 
 ## License
 
