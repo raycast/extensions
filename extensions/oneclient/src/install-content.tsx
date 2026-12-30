@@ -77,7 +77,7 @@ function ChooseFiles(scope: Scope) {
 
 const useAdd =
   (name: string, onDone?: () => void) => (where: string, work: () => Promise<unknown>, instance?: Instance) =>
-    withToast(`Installing ${name}`, `Installed ${name}`, `Could not install ${name}`, async (toast) => {
+    withToast(`Installing ${name} in ${where}`, `Installed ${name}`, `Could not install ${name}`, async (toast) => {
       await work();
       onDone?.();
       return [where, instance && (await offerRestart(toast, [instance]))].filter(Boolean).join(" · ");
@@ -151,7 +151,7 @@ function ProjectItem({ project, instances, installed, scope }: ProjectProps) {
               title="Install as New Instance"
               icon={Icon.Plus}
               onAction={() =>
-                add("New instance", () => oneclient("import", "modpack", "--provider", provider.toLowerCase(), id))
+                add("a new instance", () => oneclient("import", "modpack", "--provider", provider.toLowerCase(), id))
               }
             />
           ) : (
@@ -208,7 +208,7 @@ function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[
             <Action
               title="Install as New Instance"
               icon={Icon.Plus}
-              onAction={() => add("New instance", () => oneclient("import", "modpack", url))}
+              onAction={() => add("a new instance", () => oneclient("import", "modpack", url))}
             />
           )}
           {link.type === "page" && link.kind !== "modpack" && (
@@ -316,7 +316,7 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
         style={Action.Style.Destructive}
         onAction={async () => {
           await withToast(
-            `Deleting ${title(d)}`,
+            `Deleting ${title(d)} from ${i.name}`,
             `Deleted ${title(d)} from ${i.name}`,
             `Could not delete ${title(d)}`,
             async () => (await remove(builds, title(d))) ?? undefined,

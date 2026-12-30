@@ -68,11 +68,16 @@ export function PackView({ source, instance, onDone }: Props) {
     return names.length ? `${to.name}, without ${names.join(", ")}` : to.name;
   };
   const run = (work: () => Promise<string>, to?: Instance) =>
-    withToast(`Installing ${pack.name}`, `Installed ${pack.name}`, `Could not install ${pack.name}`, async (toast) => {
-      const where = await work();
-      onDone?.();
-      return [where, to && (await offerRestart(toast, [to]))].filter(Boolean).join(" · ");
-    });
+    withToast(
+      `Installing ${pack.name} in ${to?.name ?? "a new instance"}`,
+      `Installed ${pack.name}`,
+      `Could not install ${pack.name}`,
+      async (toast) => {
+        const where = await work();
+        onDone?.();
+        return [where, to && (await offerRestart(toast, [to]))].filter(Boolean).join(" · ");
+      },
+    );
 
   const whole = (
     <Action

@@ -171,18 +171,6 @@ export function ContentList({ instance, pick }: Props) {
               }
             />
           ) : null}
-          {!pick && (
-            <>
-              <Action
-                title="Delete"
-                icon={Icon.Trash}
-                style={Action.Style.Destructive}
-                shortcut={Keyboard.Shortcut.Common.Remove}
-                onAction={() => deleteAll([c], c.name)}
-              />
-              {deleteOff(c.instance)}
-            </>
-          )}
           <Action.Push
             title="Show Details"
             icon={Icon.Info}
@@ -201,6 +189,14 @@ export function ContentList({ instance, pick }: Props) {
           <Action.ShowInFinder path={c.path} />
           {!pick && (
             <>
+              <Action
+                title="Delete"
+                icon={Icon.Trash}
+                style={Action.Style.Destructive}
+                shortcut={Keyboard.Shortcut.Common.Remove}
+                onAction={() => deleteAll([c], c.name)}
+              />
+              {deleteOff(c.instance)}
               <ActionPanel.Section>
                 {c.kind !== "world" && (
                   <Action.Push

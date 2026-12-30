@@ -31,7 +31,7 @@ export function InstanceStats({ instance: first }: { instance: Instance }) {
   const { data, error, isLoading, revalidate } = usePromise(getData, [instance], { onError: () => {} });
   const { data: all, begin, cancel, end } = useInstances();
   const status = all?.find((s) => s.instance.id === instance.id);
-  const active = all?.find((s) => s.busy);
+  const active = all?.some((s) => s.busy);
 
   const days = RANGES[range];
   const picture =
@@ -52,8 +52,8 @@ export function InstanceStats({ instance: first }: { instance: Instance }) {
 
   return (
     <Detail
-      navigationTitle={active ? `${active.instance.name}: ${active.label}` : instance.name}
-      isLoading={isLoading || !!active}
+      navigationTitle={instance.name}
+      isLoading={isLoading || active}
       markdown={
         error
           ? `# Could Not Read Stats\n\n${error.message}`
