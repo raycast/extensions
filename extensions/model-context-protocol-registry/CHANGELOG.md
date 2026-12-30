@@ -4,6 +4,10 @@
 
 - Add The Jobs API to the official registry for job searches, posting details and job counts. Raycast connects directly with an API key. Other clients use `mcp-remote`.
 
+## [Add OpenAlternative MCP Server] - 2026-12-30
+
+- Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by license policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
 
 - Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
