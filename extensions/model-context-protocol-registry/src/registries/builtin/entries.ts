@@ -8098,6 +8098,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://noonlaunch.com/mcp",
   },
   {
+    name: "openapps",
+    title: "OpenApps",
+    description:
+      "Charts, launches, featuring and MCP tools across the ChatGPT, Claude, Grok Build, Grok Bot, Perplexity and Muse app stores, from OpenApps data. 12 tools, read-only except feedback_send. Hosted remote Streamable HTTP server at https://theopenapps.com/mcp/directory with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://theopenapps.com/icon-512.png",
+    homepage: "https://theopenapps.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://theopenapps.com/mcp/directory"],
+    },
+    remoteUrl: "https://theopenapps.com/mcp/directory",
+  },
+  {
     name: "osmo",
     title: "OsmO Phone Calls",
     description:
