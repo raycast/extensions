@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Superscribe MCP Server] - {PR_MERGE_DATE}
+## [Add Superscribe MCP Server] - 2026-12-30
 
 - Add Superscribe to the official registry: list, read and search the transcripts and summaries of your own phone calls, meetings and dictations, and get usage reports. Hosted Streamable HTTP server at https://superscribe.io/mcp with an API key in the `x-api-key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
