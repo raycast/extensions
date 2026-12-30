@@ -1,6 +1,6 @@
 # Apple Music Changelog
 
-## [Apple Music Widgets] - {PR_MERGE_DATE}
+## [Apple Music Widgets] - 2026-12-30
 
 Open **Manage Widgets** to add either widget to Root Search. Choose tiles or a list for each one.
 
