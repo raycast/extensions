@@ -323,7 +323,12 @@ export function parseRdpFileContent(content: string): {
       const parsed = splitHostAndPort(value);
       if (parsed) {
         host = parsed.host;
-        port = parsed.port;
+        port = parsed.port ?? port;
+      }
+    } else if (lower.startsWith("server port:i:")) {
+      const parsedPort = normalizePort(line.slice("server port:i:".length).trim());
+      if (parsedPort && port === undefined) {
+        port = parsedPort;
       }
     } else if (lower.startsWith("username:s:")) {
       const value = line.slice("username:s:".length).trim();

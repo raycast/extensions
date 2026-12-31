@@ -4,15 +4,24 @@ import {
   collectRecents,
   RecentConnection,
   recentFieldsForProtocol,
+  recentNeedsRewrite,
   recentPrefix,
   recentStorageKey,
+  serializeRecentValue,
 } from "./recents-logic";
 
 export type { RecentConnection };
 
 export async function readRecents(): Promise<RecentConnection[]> {
-  const items = await LocalStorage.allItems();
-  return collectRecents(items as Record<string, unknown>).recents;
+  const items = (await LocalStorage.allItems()) as Record<string, unknown>;
+  const { recents, staleKeys } = collectRecents(items);
+  await Promise.all(staleKeys.map((staleKey) => LocalStorage.removeItem(staleKey)));
+  await Promise.all(
+    recents
+      .filter((recent) => recentNeedsRewrite(items[recent.key], recent))
+      .map((recent) => LocalStorage.setItem(recent.key, serializeRecentValue(recent))),
+  );
+  return recents;
 }
 
 export async function recordRecent(entry: {

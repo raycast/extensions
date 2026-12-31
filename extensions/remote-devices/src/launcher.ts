@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { environment, getPreferenceValues, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
@@ -37,7 +37,7 @@ export type ConnectionTarget = {
 async function readRdpProfileStat(filePath: string): Promise<"missing" | "invalid" | "ok"> {
   if (!isRdpProfilePath(filePath)) return "invalid";
   try {
-    const info = await lstat(filePath);
+    const info = await stat(filePath);
     return info.isFile() ? "ok" : "invalid";
   } catch {
     return "missing";

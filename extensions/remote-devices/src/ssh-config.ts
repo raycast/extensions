@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseSshConfig, SshConfigHost } from "./ssh-config-logic";
@@ -42,6 +42,10 @@ function resolveIncludePattern(pattern: string): string {
   return path.join(os.homedir(), ".ssh", expanded);
 }
 
+function hasGlobMagic(value: string): boolean {
+  return /[*?]/.test(value);
+}
+
 function globToRegExp(pattern: string): RegExp {
   let source = "^";
   for (const character of pattern) {
@@ -54,22 +58,44 @@ function globToRegExp(pattern: string): RegExp {
 
 async function matchingIncludeFiles(pattern: string): Promise<string[]> {
   const resolved = resolveIncludePattern(pattern);
-  if (!/[*?]/.test(resolved)) return [resolved];
+  if (!hasGlobMagic(resolved)) return [resolved];
 
-  const directory = path.dirname(resolved);
-  const basename = path.basename(resolved);
-  if (/[*?]/.test(directory)) return [];
+  const root = path.parse(resolved).root;
+  const parts = resolved
+    .slice(root.length)
+    .split(/[\\/]+/)
+    .filter(Boolean);
+  const matches: string[] = [];
 
-  try {
-    const matcher = globToRegExp(basename);
-    const entries = await readdir(directory);
-    return entries
-      .filter((entry) => matcher.test(entry))
-      .map((entry) => path.join(directory, entry))
-      .sort((a, b) => a.localeCompare(b));
-  } catch {
-    return [];
+  async function walk(current: string, index: number): Promise<void> {
+    if (index >= parts.length) {
+      matches.push(current);
+      return;
+    }
+
+    const part = parts[index];
+    if (!hasGlobMagic(part)) {
+      await walk(path.join(current, part), index + 1);
+      return;
+    }
+
+    let entries: string[];
+    try {
+      entries = await readdir(current);
+    } catch {
+      return;
+    }
+
+    const matcher = globToRegExp(part);
+    for (const entry of entries.sort((a, b) => a.localeCompare(b))) {
+      if (entry.startsWith(".") && !part.startsWith(".")) continue;
+      if (!matcher.test(entry)) continue;
+      await walk(path.join(current, entry), index + 1);
+    }
   }
+
+  await walk(root, 0);
+  return matches;
 }
 
 async function readConfigFile(filePath: string): Promise<string | undefined> {
@@ -85,8 +111,14 @@ async function readConfigFile(filePath: string): Promise<string | undefined> {
 export async function flattenSshConfig(configPath: string, seen: Set<string> = new Set(), depth = 0): Promise<string> {
   if (depth > maxIncludeDepth) return "";
   const resolvedPath = path.resolve(configPath);
-  if (seen.has(resolvedPath)) return "";
-  seen.add(resolvedPath);
+  let identity = resolvedPath;
+  try {
+    identity = await realpath(resolvedPath);
+  } catch {
+    return "";
+  }
+  if (seen.has(identity)) return "";
+  seen.add(identity);
 
   const content = await readConfigFile(resolvedPath);
   if (content === undefined) return "";

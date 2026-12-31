@@ -68,7 +68,11 @@ export function parseSshConfig(content: string): SshConfigHost[] {
     if (currentAliases.length === 0) continue;
 
     if (directive.key === "hostname") {
-      const normalized = normalizeHost(directive.value);
+      const rawHost =
+        directive.value.startsWith("[") && directive.value.endsWith("]")
+          ? directive.value.slice(1, -1)
+          : directive.value;
+      const normalized = normalizeHost(rawHost);
       if (!normalized) continue;
       for (const alias of currentAliases) {
         const entry = entries.get(alias);

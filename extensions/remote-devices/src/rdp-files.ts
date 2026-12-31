@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseRdpFileContent } from "./protocols";
@@ -34,11 +34,16 @@ export async function readRdpProfiles(folderPreference?: string): Promise<RdpPro
 
   const profiles: RdpProfile[] = [];
   for (const entry of entries) {
-    if (!entry.isFile()) continue;
+    if (!entry.isFile() && !entry.isSymbolicLink()) continue;
     const ext = path.extname(entry.name).toLowerCase();
     if (ext !== ".rdp" && ext !== ".rdpw") continue;
 
     const filePath = path.join(folderPath, entry.name);
+    try {
+      if (!(await stat(filePath)).isFile()) continue;
+    } catch {
+      continue;
+    }
     const name = path.basename(entry.name, path.extname(entry.name));
     let parsed: { host?: string; port?: number; username?: string } = {};
     try {

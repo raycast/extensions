@@ -61,6 +61,7 @@ export function recentFieldsForProtocol(
       return {
         ...(fields.host ? { host: fields.host } : {}),
         ...(fields.port ? { port: fields.port } : {}),
+        ...(fields.host && fields.username ? { username: fields.username } : {}),
         ...(fields.rustdeskId ? { rustdeskId: fields.rustdeskId } : {}),
       };
     case "anydesk":
@@ -87,6 +88,20 @@ export function recentStorageKey(protocol: RemoteProtocol, target: string): stri
     identity = target.toLowerCase();
   }
   return `${recentPrefix}v2:${protocol}:${identity}`;
+}
+
+export function serializeRecentValue(record: RecentConnection): string {
+  return JSON.stringify({
+    label: record.label,
+    protocol: record.protocol,
+    target: record.target,
+    ...recentFieldsForProtocol(record.protocol, record),
+    openedAt: record.openedAt,
+  });
+}
+
+export function recentNeedsRewrite(value: unknown, record: RecentConnection): boolean {
+  return typeof value === "string" && value !== serializeRecentValue(record);
 }
 
 export function parseRecentValue(key: string, value: unknown): RecentConnection | undefined {
