@@ -57,4 +57,23 @@ describe("openProject", () => {
     expect(close).toHaveBeenCalledWith({ popToRootType: "suspended" });
     expect(popToRoot).toHaveBeenCalledOnce();
   });
+
+  it("does not fail the launch when popToRoot rejects after opening the project", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const navError = new Error("could not pop to root");
+    vi.mocked(popToRoot).mockRejectedValueOnce(navError);
+
+    const open = vi.fn(async () => undefined);
+    const close = vi.fn(async () => undefined);
+
+    try {
+      await expect(openProject(open, close)).resolves.toBeUndefined();
+      expect(open).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledWith({ popToRootType: "suspended" });
+      expect(popToRoot).toHaveBeenCalledOnce();
+      expect(errorSpy).toHaveBeenCalledWith("Failed to pop to root after opening project:", navError);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });

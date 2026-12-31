@@ -220,9 +220,6 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
 
   const actionTitle = entry.isOpen ? "Focus Window" : "Open in Gram";
 
-  // Already open projects keep focusing their existing window
-  const newWindow = getPreferenceValues<Preferences.Search>().openInNewWindow && !entry.isOpen;
-
   // Helper to trigger staggered revalidations while Raycast is in the background.
   // This gives Gram enough time to launch and update its SQLite DB.
   const triggerRevalidation = () => {
@@ -231,8 +228,9 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
     setTimeout(revalidate, 3000);
   };
 
-  // Remote (SSH) entries: paths are relative and not usable with the CLI directly;
-  // fall back to the URI scheme (ssh://user@host/path) which Gram handles natively.
+  // Remote (SSH) entries: paths are relative and not usable with the CLI directly,
+  // and Gram's CLI ignores `-n` for `ssh://` URLs. Open via the URI scheme instead,
+  // where Gram opens closed SSH entries in a new window and focuses open ones.
   if (entry.type === "remote") {
     return (
       <Action.Open
@@ -244,6 +242,9 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
       />
     );
   }
+
+  // Only local CLI launches accept `-n`; already open projects keep focusing their existing window.
+  const newWindow = getPreferenceValues<Preferences.Search>().openInNewWindow && !entry.isOpen;
 
   // Multi-folder workspace - use CLI
   if (isEntryMultiFolder(entry) && cliPath) {

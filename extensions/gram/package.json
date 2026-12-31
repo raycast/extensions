@@ -50,7 +50,7 @@
           "required": false,
           "label": "Open in New Window",
           "default": false,
-          "description": "Open projects in a new Gram window"
+          "description": "Open local projects in a new Gram window (closed SSH projects always open a new window via URI)"
         }
       ]
     },

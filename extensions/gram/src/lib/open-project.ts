@@ -8,5 +8,8 @@ export async function openProject(open: () => Promise<void>, close: typeof close
       // The project can still open successfully; failing to dismiss Raycast is non-fatal.
     }),
   ]);
-  await popToRoot();
+  await popToRoot().catch((error) => {
+    // Gram already launched; avoid reporting navigation errors as workspace open failures.
+    console.error("Failed to pop to root after opening project:", error);
+  });
 }
