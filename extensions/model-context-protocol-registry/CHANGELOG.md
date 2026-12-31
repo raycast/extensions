@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add QSG Verify MCP Server] - 2026-12-30
+
+- Add QSG Verify to the official registry: check whether downloaded npm packages and release files match their published source through the online QSG Weigh Station. Free basic checks; no account or API key required.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
