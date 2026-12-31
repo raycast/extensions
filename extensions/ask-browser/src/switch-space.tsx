@@ -63,7 +63,7 @@ export default function SwitchSpace() {
               accessories={space.current ? [{ tag: "Current" }] : index >= numberKeys.length ? [{ text: "No shortcut" }] : []}
               actions={
                 <ActionPanel>
-                  <Action title={space.current ? "Show Ask" : "Switch Space"} onAction={() => switchSpace(space)} />
+                  <Action title={space.current ? "Show Ask" : "Switch Space"} icon={space.current ? Icon.AppWindow : Icon.Switch} onAction={() => switchSpace(space)} />
                   {reload}
                 </ActionPanel>
               }

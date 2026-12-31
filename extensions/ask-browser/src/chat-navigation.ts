@@ -1,4 +1,4 @@
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { closeMainWindow, showHUD } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -15,7 +15,8 @@ export async function openChats(space?: number, title = "") {
   try {
     const current = (await listSpaces()).find(item => item.current);
     if (space !== undefined && current?.id !== space) {
-      return await showHUD("Ask space changed. Refresh chats first.");
+      await showFailureToast(new Error("Refresh chats first."), { title: "Ask space changed" });
+      return;
     }
     await openAskBrowser();
     const stdout = await runAppleScript(script, [title], { timeout: 8000 });

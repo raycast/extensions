@@ -62,7 +62,7 @@ export default function RunsAndChats() {
           icon={chat.pinned ? Icon.Pin : Icon.Bubble} title={chat.title}
           accessories={[{ text: recent.space.name }]}
           actions={<ActionPanel>
-            <Action title="Open Chat in Ask" onAction={() => openChats(recent.space.id, chat.title)} />
+            <Action title="Open Chat in Ask" icon={Icon.AppWindow} onAction={() => openChats(recent.space.id, chat.title)} />
             {search}
           </ActionPanel>} />
       ))}
