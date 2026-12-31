@@ -3,20 +3,32 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useMemo } from "react";
 import { AccessLogDetails } from "./components/AccessLogDetails";
 import { LoadErrorView } from "./components/LoadErrorView";
-import { useAccessLogs } from "./resivoClient";
+import { SiteDropdown } from "./components/SiteDropdown";
+import { useAccessLogs, useSites } from "./resivoClient";
 import { groupByDoor } from "./utils/accesslogData";
 
 export default function Command() {
-  const { data, isLoading, error, revalidate } = useAccessLogs();
+  const { clientId, sites, activeSite, selectSite, ...siteState } = useSites();
+  const { data, ...logState } = useAccessLogs(clientId, activeSite?.id);
+  const { error, revalidate } = activeSite ? logState : siteState;
+  const isLoading = siteState.isLoading || logState.isLoading;
 
   const doors = useMemo(() => groupByDoor(data ?? []), [data]);
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search doors...">
-      {error && !data?.length ? (
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search doors..."
+      searchBarAccessory={
+        activeSite && sites.length > 1 ? (
+          <SiteDropdown sites={sites} activeSite={activeSite} onChange={selectSite} />
+        ) : undefined
+      }
+    >
+      {error && !isLoading && !data?.length ? (
         <LoadErrorView title="Failed to load access logs" error={error} onRetry={revalidate} />
       ) : (
-        <List.Section title="Doors">
+        <List.Section title="Doors" subtitle={activeSite?.displayName}>
           {doors.map((door) => (
             <List.Item
               key={door.deviceId}

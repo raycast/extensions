@@ -1,21 +1,22 @@
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { DateTime } from "luxon";
 import { AccessLogEntry, AccessLogPage } from "./types/AccessLogEntry";
 import { ResivoDevice, ResivoOperatingMode } from "./types/ResivoDevice";
-import { getDoorModeTitle } from "./utils/doorMode";
+import { ResivoSite } from "./types/ResivoSite";
+import { getDoorMode, getDoorModeTitle } from "./utils/doorMode";
 
 const baseUrl = "https://api.resivo.io";
 
-let cachedToken: { value: string; expiresAt: number } | undefined;
-let cachedSiteId: Promise<string> | undefined;
+let cachedToken: { clientId: string; value: string; expiresAt: number } | undefined;
 
 const getAccessToken = async () => {
-  if (cachedToken && cachedToken.expiresAt > Date.now()) {
+  const { clientId, clientSecret } = getPreferenceValues<Preferences>();
+
+  if (cachedToken?.clientId === clientId && cachedToken.expiresAt > Date.now()) {
     return cachedToken.value;
   }
 
-  const { clientId, clientSecret } = getPreferenceValues<Preferences>();
   const response = await fetch(`${baseUrl}/oauth2/token`, {
     method: "POST",
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }),
@@ -27,7 +28,7 @@ const getAccessToken = async () => {
 
   const { access_token, expires_in } = (await response.json()) as { access_token: string; expires_in: number };
   // Renew one minute early so a token never expires in the middle of a request.
-  cachedToken = { value: access_token, expiresAt: Date.now() + (expires_in - 60) * 1000 };
+  cachedToken = { clientId, value: access_token, expiresAt: Date.now() + (expires_in - 60) * 1000 };
   return access_token;
 };
 
@@ -53,54 +54,63 @@ type TokenClaims = {
   roles?: { adminRoles?: { siteOwnerRoles?: { siteOwnerId: string }[] } };
 };
 
-// The M2M token names the site owner (the "Customer ID" in the portal) it was issued for,
-// so the site does not have to be configured by hand.
-const resolveSiteId = async () => {
+// The M2M token names the site owners (the "Customer ID" in the portal) it was issued for,
+// so the sites do not have to be configured by hand.
+const loadSites = async (): Promise<ResivoSite[]> => {
   const token = await getAccessToken();
   const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) as TokenClaims;
-  const siteOwnerId = claims.roles?.adminRoles?.siteOwnerRoles?.[0]?.siteOwnerId;
+  const siteOwnerIds = claims.roles?.adminRoles?.siteOwnerRoles?.map((x) => x.siteOwnerId) ?? [];
 
-  if (!siteOwnerId) {
+  if (siteOwnerIds.length === 0) {
     throw new Error("The API client is not assigned to a customer.");
   }
 
-  const sites = await request<{ id: string }[]>(`/v8/site-owners/${siteOwnerId}/sites`);
+  const sites = await Promise.all(siteOwnerIds.map((id) => request<ResivoSite[]>(`/v8/site-owners/${id}/sites`)));
 
-  if (sites.length === 0) {
+  if (sites.flat().length === 0) {
     throw new Error("The customer has no site.");
   }
 
-  return sites[0].id;
+  // The response also contains contact details, only cache what the extension shows.
+  return sites.flat().map(({ id, displayName }) => ({ id, displayName }));
 };
 
-const getSiteId = () => {
-  cachedSiteId ??= resolveSiteId().catch((error) => {
-    cachedSiteId = undefined;
-    throw error;
-  });
-  return cachedSiteId;
+// Every cached request takes the client ID as an argument, because the arguments are the cache key.
+// Without it, data of the previous customer would still show up after switching the API credentials.
+export const useSites = () => {
+  const { clientId } = getPreferenceValues<Preferences>();
+  const [selectedSiteId, selectSite] = useCachedState<string | undefined>(`selected-site-${clientId}`);
+
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    async (clientId: string) => loadSites(),
+    [clientId],
+    { failureToastOptions: { title: "Failed to load sites." } },
+  );
+  const sites = data ?? [];
+  const activeSite: ResivoSite | undefined = sites.find((x) => x.id === selectedSiteId) ?? sites[0];
+
+  return { clientId, sites, activeSite, selectSite, isLoading, error, revalidate };
 };
 
-export const useDoors = () => {
+export const useDoors = (clientId: string, siteId: string | undefined) => {
   return useCachedPromise(
-    async () => {
-      const siteId = await getSiteId();
+    async (_clientId: string, siteId: string) => {
       const components = await request<ResivoDevice[]>(`/v8/sites/${siteId}/components?scope=infrastructure`);
       // Only connected components can be unlocked remotely. An access manager also lists one
       // virtual component per door side, those are skipped because the access manager itself is the door.
       return components.filter((x) => x.isConnectedDevice && x.deviceType !== "accessManagerDoor");
     },
-    [],
-    { failureToastOptions: { title: "Failed to load doors." } },
+    [clientId, siteId ?? ""],
+    { execute: !!siteId, failureToastOptions: { title: "Failed to load doors." } },
   );
 };
 
 const accessLogDays = 3;
 
-export const useAccessLogs = () => {
+export const useAccessLogs = (clientId: string, siteId: string | undefined) => {
   return useCachedPromise(
-    async () => {
-      const siteId = await getSiteId();
+    async (_clientId: string, siteId: string) => {
       const from = DateTime.now().startOf("day").minus({ days: accessLogDays });
 
       let page = await request<AccessLogPage>(`/v8/sites/${siteId}/access-log/query`, {
@@ -117,13 +127,17 @@ export const useAccessLogs = () => {
 
       return entries.filter((x) => DateTime.fromISO(x.timestamp) >= from);
     },
-    [],
-    { failureToastOptions: { title: "Failed to load access logs." } },
+    [clientId, siteId ?? ""],
+    { execute: !!siteId, failureToastOptions: { title: "Failed to load access logs." } },
   );
 };
 
-export const unlock = async (device: ResivoDevice) => {
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Unlocking ${device.displayName}...` });
+export const unlock = async (device: ResivoDevice, site: ResivoSite) => {
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: `Unlocking ${device.displayName}...`,
+    message: site.displayName,
+  });
 
   try {
     await request(`/v8/iot-devices/${device.id}/unlock`, { method: "POST", body: { notes: "Unlocked with Raycast" } });
@@ -135,12 +149,29 @@ export const unlock = async (device: ResivoDevice) => {
   }
 };
 
-export const setMode = async (device: ResivoDevice, mode: ResivoOperatingMode, onSuccess: () => void) => {
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Setting mode for ${device.displayName}...` });
+export const setMode = async (
+  device: ResivoDevice,
+  site: ResivoSite,
+  mode: ResivoOperatingMode,
+  refreshDoors: () => void,
+) => {
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: `Setting mode for ${device.displayName}...`,
+    message: site.displayName,
+  });
 
   try {
     // The update replaces the whole device configuration, so the current one is loaded and only the mode changed.
+    // The API has no version check for updates. Loading right before the update keeps the window for
+    // overwriting a concurrent change small, and a mode that differs from the list is never overwritten.
     const current = await request<ResivoDevice>(`/v8/iot-devices/${device.id}`);
+
+    if (getDoorMode(current) !== getDoorMode(device)) {
+      refreshDoors();
+      throw new Error(`The mode was changed to '${getDoorModeTitle(getDoorMode(current))}' in the meantime.`);
+    }
+
     await request(`/v8/iot-devices/${device.id}`, {
       method: "PUT",
       body: {
@@ -151,7 +182,7 @@ export const setMode = async (device: ResivoDevice, mode: ResivoOperatingMode, o
       },
     });
 
-    onSuccess();
+    refreshDoors();
     toast.style = Toast.Style.Success;
     toast.title = `Set mode '${getDoorModeTitle(mode)}' successfully!`;
   } catch (error) {

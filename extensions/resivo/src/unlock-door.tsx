@@ -1,48 +1,64 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 
 import { LoadErrorView } from "./components/LoadErrorView";
-import { setMode, unlock, useDoors } from "./resivoClient";
+import { SiteDropdown } from "./components/SiteDropdown";
+import { setMode, unlock, useDoors, useSites } from "./resivoClient";
 import { getDoorMode, getDoorModeTitle } from "./utils/doorMode";
 
 export default function Command() {
-  const { data: doors, isLoading, error, revalidate } = useDoors();
+  const { clientId, sites, activeSite, selectSite, ...siteState } = useSites();
+  const { data: doors, ...doorState } = useDoors(clientId, activeSite?.id);
+  const { error, revalidate } = activeSite ? doorState : siteState;
+  const isLoading = siteState.isLoading || doorState.isLoading;
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search doors...">
-      {error && !doors?.length ? (
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search doors..."
+      searchBarAccessory={
+        activeSite && sites.length > 1 ? (
+          <SiteDropdown sites={sites} activeSite={activeSite} onChange={selectSite} />
+        ) : undefined
+      }
+    >
+      {error && !isLoading && !doors?.length ? (
         <LoadErrorView title="Failed to load doors" error={error} onRetry={revalidate} />
       ) : (
-        <List.Section title="Doors">
-          {doors?.map((door) => {
-            const mode = getDoorMode(door);
+        <List.Section title="Doors" subtitle={activeSite?.displayName}>
+          {activeSite &&
+            doors?.map((door) => {
+              const mode = getDoorMode(door);
 
-            return (
-              <List.Item
-                key={door.id}
-                icon={Icon.LockUnlocked}
-                title={door.displayName}
-                subtitle={{ value: getDoorModeTitle(mode), tooltip: "Mode" }}
-                accessories={
-                  door.connectedDeviceData?.availability === "offline"
-                    ? [{ text: "Offline", icon: Icon.WifiDisabled }]
-                    : []
-                }
-                actions={
-                  <ActionPanel>
-                    <Action onAction={() => unlock(door)} title={`Unlock ${door.displayName}`} />
-                    {mode === "regular" ? (
-                      <Action
-                        onAction={() => setMode(door, "permanentlyUnlocked", revalidate)}
-                        title="Activate Permanent Open Mode"
-                      />
-                    ) : (
-                      <Action onAction={() => setMode(door, "regular", revalidate)} title="Activate Normal Mode" />
-                    )}
-                  </ActionPanel>
-                }
-              />
-            );
-          })}
+              return (
+                <List.Item
+                  key={door.id}
+                  icon={Icon.LockUnlocked}
+                  title={door.displayName}
+                  subtitle={{ value: getDoorModeTitle(mode), tooltip: "Mode" }}
+                  accessories={
+                    door.connectedDeviceData?.availability === "offline"
+                      ? [{ text: "Offline", icon: Icon.WifiDisabled }]
+                      : []
+                  }
+                  actions={
+                    <ActionPanel>
+                      <Action onAction={() => unlock(door, activeSite)} title={`Unlock ${door.displayName}`} />
+                      {mode === "regular" ? (
+                        <Action
+                          onAction={() => setMode(door, activeSite, "permanentlyUnlocked", revalidate)}
+                          title="Activate Permanent Open Mode"
+                        />
+                      ) : (
+                        <Action
+                          onAction={() => setMode(door, activeSite, "regular", revalidate)}
+                          title="Activate Normal Mode"
+                        />
+                      )}
+                    </ActionPanel>
+                  }
+                />
+              );
+            })}
         </List.Section>
       )}
     </List>

@@ -25,7 +25,12 @@ const getSubTitle = (entry: AccessLogEntry) => {
       ? "Remote access"
       : "Unknown";
 
-  return entry.messageType.endsWith("Denied") ? `${who} (denied)` : who;
+  if (entry.messageType.endsWith("Denied")) {
+    return `${who} (denied)`;
+  }
+
+  // A request alone does not mean that the door was opened.
+  return entry.messageType === "remoteAccessRequested" ? `${who} (requested)` : who;
 };
 
 export const groupByDoor = (entries: AccessLogEntry[]): DoorAccessLog[] => {
