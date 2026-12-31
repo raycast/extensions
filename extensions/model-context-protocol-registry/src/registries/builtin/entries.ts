@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fine-goods-gift-catalog",
+    title: "Fine Goods Gift Catalog",
+    description:
+      "Free, read-only Fine Goods gift catalog: search curated gifts, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated Amazon Associates and Refersion affiliate links; Fine Goods may earn commissions. Data sources: https://github.com/enigma-1111/gift-catalog#data-sources--attribution. No account or API key. Official server run by Fine Goods (Enigma). Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://finegoods.io/icon-512.png",
+    homepage: "https://finegoods.io/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finegoods.io/api/mcp/"],
+    },
+    remoteUrl: "https://finegoods.io/api/mcp/",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
@@ -10905,6 +10918,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
+  },
+  {
+    name: "chroma-audio",
+    title: "Chroma Audio",
+    description:
+      "Search Chroma Audio studio plugins for Windows and macOS, inspect plugin specs, build mixing and mastering signal chains, browse free plugins and Chroma Pocket, compare licensing tiers, and fetch published SHA-256 reference checksums. The read-only MCP server is free; paid plugin bundles cost $5 or $15 one-time, with a $10 upgrade option. Desktop plugin binaries are unsigned. Official server run by Chroma Audio. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/haidood/chroma-audio-mcp/main/assets/icon-400.png",
+    homepage: "https://haidood.github.io/chroma-release/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
+    },
+    remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
   },
 ];
 

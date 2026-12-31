@@ -16,11 +16,11 @@
 
 ## Features
 
-- **Devices**: search every device on your tailnet, or just your own, and copy its IPv4, IPv6 or MagicDNS name. Online devices sort first, and Tailscale SSH hosts are tagged.
+- **Devices**: search every device on your tailnet, or just your own, copy its IPv4, IPv6 or MagicDNS name, and ping other devices to see the reply path or error. Online devices sort first, and Tailscale SSH hosts are tagged.
 - **Exit nodes**: switch to any exit node, including Mullvad locations shown with a country flag, with or without LAN access. Turn it off from the same list.
 - **Accounts**: switch between logged-in Tailscale accounts and tailnets.
 - **Menu bar**: shows Tailscale's own menu bar icon, dimmed when you're disconnected. Connect or disconnect, switch accounts, browse devices and pick an exit node without leaving it.
-- **Run Doctor**: finds the Tailscale CLI, or installs Tailscale for you, then checks that Tailscale is running and connected. Setup errors in the list commands link to it. Run Doctor also opens when Connect, Disconnect, Toggle Connection or Toggle Tailscale DNS fails, or when a connection, account or exit-node change from the menu bar fails. Setup problems show up in its checks. Any other error is listed with a Copy Error action.
+- **Run Doctor**: finds the Tailscale CLI, or installs Tailscale for you, then checks that Tailscale is running and connected. Setup errors in the list commands link to it. Run Doctor also opens when Connect, Disconnect, Toggle Connection, Toggle Tailscale DNS or Toggle Shields-Up fails, or when a connection, account or exit-node change from the menu bar fails. Setup problems show up in its checks. Any other error is listed with a Copy Error action.
 - **Netcheck and services**: see DERP latencies, NAT and port-mapping details, and the services your tailnet publishes.
 
 ---
@@ -57,6 +57,7 @@
 | Disconnect | `no-view` | `tailscale down` |
 | Toggle Connection | `no-view` | Connect or disconnect, whichever applies |
 | Toggle Tailscale DNS | `no-view` | Turn `accept-dns` on or off |
+| Toggle Shields-Up | `no-view` | Block or allow incoming connections to this device (`shields-up`) |
 | Status | `no-view` | Shows the connection status as the command's subtitle, refreshed every minute |
 | Admin Console | `no-view` | Opens the admin console (configurable for self-hosted control servers) |
 | Menu Bar Tailscale | `menu-bar` | Status, connect and disconnect, accounts, devices and exit nodes |
@@ -75,6 +76,7 @@
 | Copy IPv4 | `↵` | Copy a device's Tailscale IPv4 address |
 | Copy MagicDNS | | Copy a device's MagicDNS name |
 | Copy IPv6 | | Copy a device's Tailscale IPv6 address |
+| Ping | `⌘ ⇧ P` | Ping a device and show the reply path in a toast, or the error with Try Again and Copy Error |
 | Run Doctor | `↵` | When a list shows a setup error, open Run Doctor |
 | Try Again / Check Again | `⌘ R` | Reload after fixing a problem |
 | Copy Error | `⌘ ⇧ C` | Copy the full error message |
