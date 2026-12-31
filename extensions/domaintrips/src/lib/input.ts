@@ -14,7 +14,7 @@ function splitHost(value: string): { host: string; port?: string } {
   const colons = authority.split(":").length - 1;
   if (colons !== 1) return { host: authority };
   const [host, port] = authority.split(":");
-  return { host, port: /^\d+$/.test(port) ? port : undefined };
+  return /^\d+$/.test(port) ? { host, port } : { host: authority };
 }
 
 export function hostOf(value: string): string {
