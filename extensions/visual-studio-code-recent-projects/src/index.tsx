@@ -63,8 +63,15 @@ export default function Command() {
   const [type, setType] = useState<EntryType | null>(null);
   const { pinnedEntries, ...pinnedMethods } = usePinnedEntries();
 
+  const errorMessage = error?.message;
+
+  useEffect(() => {
+    if (errorMessage) {
+      showFailureToast(errorMessage, { title: "Failed to load recent projects" });
+    }
+  }, [errorMessage]);
+
   if (error) {
-    showToast(Toast.Style.Failure, "Failed to load recent projects", error.message);
     return (
       <ListOrGrid
         actions={
