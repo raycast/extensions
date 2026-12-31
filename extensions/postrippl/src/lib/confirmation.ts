@@ -28,6 +28,19 @@ export function toReplies({ firstComment, thread }: Replies): string[] | undefin
   return replies.length > 0 ? replies : undefined;
 }
 
+/** What is saved under a post. A draft can have a thread without a first comment. */
+export function getSavedReplies(post: Post): Replies {
+  if (post.status === "draft") {
+    return { firstComment: post.draft?.firstComment, thread: post.draft?.thread };
+  }
+  // X and Bluesky hold the whole thread, LinkedIn only its first comment.
+  const saved = post.platforms.map(({ platformMetadata }) => platformMetadata);
+  return {
+    firstComment: saved.find((row) => row?.firstComment)?.firstComment,
+    thread: saved.find((row) => row?.thread)?.thread,
+  };
+}
+
 /** The post as it is saved today. */
 export function toCard(post: Post): PostCard {
   const shared = { caption: post.caption ?? "", when: getTime(post), media: post.mediaUrls ?? [] };
@@ -37,10 +50,9 @@ export function toCard(post: Post): PostCard {
       accountIds: post.draft?.snsAccountIds ?? [],
       captions: post.draft?.platformCaptions ?? {},
       settings: post.draft?.platformSettings ?? {},
-      replies: toReplies(post.draft ?? {}),
+      replies: toReplies(getSavedReplies(post)),
     };
   }
-  const saved = post.platforms.map(({ platformMetadata }) => platformMetadata);
   return {
     ...shared,
     accountIds: post.platforms.map(({ snsAccountId }) => snsAccountId),
@@ -52,11 +64,7 @@ export function toCard(post: Post): PostCard {
     settings: Object.fromEntries(
       post.platforms.map(({ snsAccountId, platformMetadata }) => [snsAccountId, platformMetadata ?? {}]),
     ),
-    // X and Bluesky hold the whole thread, LinkedIn only its first comment.
-    replies: toReplies({
-      firstComment: saved.find((row) => row?.firstComment)?.firstComment,
-      thread: saved.find((row) => row?.thread)?.thread,
-    }),
+    replies: toReplies(getSavedReplies(post)),
   };
 }
 

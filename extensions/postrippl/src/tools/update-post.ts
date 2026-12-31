@@ -1,9 +1,10 @@
 import type { Tool } from "@raycast/api";
 import { getPost, updatePost } from "../lib/api";
-import { describeCard, listMedia, toCard, toReplies, toSettings } from "../lib/confirmation";
+import { describeCard, getSavedReplies, listMedia, toCard, toReplies, toSettings } from "../lib/confirmation";
 import { toIsoTime } from "../lib/dates";
 import { describeMedia, uploadFiles } from "../lib/media";
 import { toCaptionsById } from "../lib/tools";
+import type { Replies } from "../lib/types";
 
 type Input = {
   /** The id of the post to change, from list-posts. */
@@ -66,11 +67,11 @@ function getMediaChange({ files, mediaUrls }: Input, current: string[]) {
 }
 
 /** As the API does it: a new thread replaces everything, a new first comment keeps what follows it. */
-function getReplies({ firstComment, thread }: Input, saved: string[] | undefined): string[] | undefined {
+function getReplies({ firstComment, thread }: Input, saved: Replies): string[] | undefined {
   if (firstComment === undefined && thread === undefined) {
-    return saved;
+    return toReplies(saved);
   }
-  return toReplies({ firstComment, thread: thread ?? saved?.slice(1) }) ?? [];
+  return toReplies({ firstComment, thread: thread ?? saved.thread }) ?? [];
 }
 
 /** Every change asks first, a draft's too: it can't be undone. The card is the post after the change. */
@@ -87,7 +88,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     media: media?.after ?? saved.media,
     captions: { ...saved.captions, ...toCaptionsById(input.platformCaptions) },
     settings: Object.fromEntries(accountIds.map((id) => [id, { ...saved.settings[id], ...choices }])),
-    replies: getReplies(input, saved.replies),
+    replies: getReplies(input, getSavedReplies(post)),
   });
   return {
     message: `${getQuestion(input, post.status === "draft")}${media?.warning ?? ""}`,
