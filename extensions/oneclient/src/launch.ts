@@ -89,6 +89,7 @@ async function launchWithoutCli(folder: string) {
 }
 
 const SWAPPED = "swapped-account";
+const STUCK = "your usual account could not be set back";
 
 async function restoreAccount() {
   const swapped = await LocalStorage.getItem<string>(SWAPPED);
@@ -101,16 +102,20 @@ async function restoreAccount() {
   await LocalStorage.removeItem(SWAPPED);
 }
 
-async function launchInApp(instance: Instance, player: Account, usual: Account | undefined, options: Options) {
-  const { onStatus } = options;
+async function launchInApp(
+  instance: Instance,
+  player: Account,
+  usual: Account | undefined,
+  putBack: () => Promise<void>,
+  onStatus: (status: string) => void,
+) {
   const swap = usual && usual.id !== player.id;
   let quiet = 0;
-  let restored = true;
   const timer = setInterval(async () => {
     const stage = (await getStages().catch(() => undefined))?.get(instance.id);
     quiet = stage ? 0 : quiet + 1;
-    if (stage) onStatus?.(stage);
-    else if (quiet > 5) onStatus?.("Waiting for an answer in OneClient");
+    if (stage) onStatus(stage);
+    else if (quiet > 5) onStatus("Waiting for an answer in OneClient");
   }, 1500);
   try {
     if (swap) {
@@ -120,13 +125,8 @@ async function launchInApp(instance: Instance, player: Account, usual: Account |
     await cluster(instance, "launch", "--detach");
   } finally {
     clearInterval(timer);
-    if (swap)
-      restored = await restoreAccount().then(
-        () => true,
-        () => false,
-      );
+    if (swap) await putBack().catch(() => {});
   }
-  return restored;
 }
 
 export async function launch(instance: Instance, options: Options = {}) {
@@ -144,6 +144,15 @@ export async function launch(instance: Instance, options: Options = {}) {
   let started = false;
   let game: Game | undefined;
   let inApp = false;
+  const putBack = async () => {
+    restored = false;
+    await restoreAccount();
+    restored = true;
+  };
+  const fail = (error: unknown, title: string) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    return showFailureToast(error, { title, message: restored ? reason : `${reason}, and ${STUCK}` });
+  };
   signal?.addEventListener("abort", () => {
     toast.title = `Canceling ${name}`;
     if (updating) toast.message = "Finishing the mod updates first";
@@ -163,7 +172,7 @@ export async function launch(instance: Instance, options: Options = {}) {
       const launched = await inTurn(
         async () => {
           if (await alreadyRunning()) return false;
-          await restoreAccount();
+          await putBack();
           const accounts = await getAccounts();
           const usual = accounts.find((a) => a.isDefault);
           const player = account ?? usual;
@@ -196,7 +205,7 @@ export async function launch(instance: Instance, options: Options = {}) {
           say("Starting");
           started = true;
           try {
-            if (inApp && player) restored = await launchInApp(instance, player, usual, { ...options, onStatus: say });
+            if (inApp && player) await launchInApp(instance, player, usual, putBack, say);
             else {
               const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
               await runCli(args, undefined, undefined, inApp ? undefined : signal);
@@ -221,34 +230,33 @@ export async function launch(instance: Instance, options: Options = {}) {
     } catch (error) {
       if (!isUnusable(error) || account || signal?.aborted) throw error;
       await launchWithoutCli(folder_name);
-      await showHUD(`OneClient is launching ${name}${update ? " without updating mods" : ""}`);
+      await showHUD(
+        `OneClient is launching ${name}${update ? " without updating mods" : ""}${restored ? "" : `, but ${STUCK}`}`,
+      );
       return;
     }
     say("Opening Minecraft");
     await orCancel(setTimeout(5000), signal);
+    const problems = [...(outdated ? ["some mods could not be updated"] : []), ...(restored ? [] : [STUCK])];
     if (!(await findGame(instance))) {
       toast.style = Toast.Style.Failure;
       toast.title = `${name} closed while loading`;
-      toast.message = undefined;
+      toast.message = problems.length ? `But ${problems.join(" and ")}` : undefined;
       return;
     }
-    const problems = [
-      ...(outdated ? ["some mods could not be updated"] : []),
-      ...(restored ? [] : ["your usual account could not be set back"]),
-    ];
     await showHUD(`${name} is running${problems.length ? `, but ${problems.join(" and ")}` : ""}`);
   } catch (error) {
     if (!(error instanceof Canceled) && !signal?.aborted) {
-      await showFailureToast(error, { title: `Could not launch ${name}` });
+      await fail(error, `Could not launch ${name}`);
       return;
     }
     try {
       if (started) await (game ? kill(game) : killStarted(instance));
       toast.style = Toast.Style.Success;
       toast.title = `Canceled launching ${name}`;
-      toast.message = undefined;
+      toast.message = restored ? undefined : `But ${STUCK}`;
     } catch (error) {
-      await showFailureToast(error, { title: `Could not stop ${name}` });
+      await fail(error, `Could not stop ${name}`);
     }
   }
 }
