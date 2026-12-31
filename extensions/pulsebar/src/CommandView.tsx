@@ -10,11 +10,34 @@ export function PulseBarCommandView({ args }: { args: string[] }) {
 
   const markdown = data?.markdown ?? `Running \`pulsebar ${args.join(" ")}\`…`;
   const raw = data?.raw ?? "";
+  const metadata = data?.metadata ?? [];
 
   return (
     <Detail
       isLoading={isLoading}
       markdown={markdown}
+      metadata={
+        metadata.length > 0 ? (
+          <Detail.Metadata>
+            {metadata.map((item) =>
+              item.isTag ? (
+                <Detail.Metadata.TagList key={item.title} title={item.title}>
+                  <Detail.Metadata.TagList.Item
+                    text={item.text}
+                    color={item.color}
+                  />
+                </Detail.Metadata.TagList>
+              ) : (
+                <Detail.Metadata.Label
+                  key={item.title}
+                  title={item.title}
+                  text={item.text}
+                />
+              ),
+            )}
+          </Detail.Metadata>
+        ) : undefined
+      }
       actions={
         <ActionPanel>
           <Action
