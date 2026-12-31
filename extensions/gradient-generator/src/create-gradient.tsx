@@ -8,6 +8,7 @@ import {
   showToast,
   useNavigation,
 } from '@raycast/api';
+import { showFailureToast } from '@raycast/utils';
 import React, { useState, useMemo, useCallback } from 'react';
 import PreviewGradient from './gradient-preview';
 import { GradType, ValidationError } from './types';
@@ -160,12 +161,9 @@ export default function CreateGradient() {
                   let txt: string | undefined;
                   try {
                     txt = (await Clipboard.readText())?.trim();
-                  } catch {
-                    await showToast({
-                      style: Toast.Style.Failure,
+                  } catch (error) {
+                    await showFailureToast(error, {
                       title: 'Could Not Read Clipboard',
-                      message:
-                        'Paste the color into the field directly or try again.',
                     });
                     return;
                   }
