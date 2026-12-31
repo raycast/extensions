@@ -1,21 +1,32 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { ApiBaseUrl, ApiHeaders } from "@/api/helpers";
+import { ApiBaseUrl, ApiHeaders, ApiKeyHeader } from "@/api/helpers";
 import type { ApiPaginatedResponse } from "@/types/utils";
 
 type Body = Record<string, unknown>;
 
+/** Query parameters of a list. A key with many values is repeated. */
+export type Filters = Record<string, string | string[]>;
+
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** Sent as JSON, unless it is a `FormData` with files. */
   body?: object;
+  /** Whether an answer without JSON is an error. Reading always needs it, most changes answer with an empty body. */
+  needsData?: boolean;
 };
 
 // The most inFakt returns at once.
 const PAGE_SIZE = 100;
 
+/** Endpoints that take many documents at once explain a refusal next to each of them. */
+function entityErrors({ entities }: Body) {
+  return Array.isArray(entities) ? entities.flatMap((entity) => entity?.errors ?? []) : [];
+}
+
 /** inFakt puts the reason under a different key depending on the endpoint, field errors included. */
 function describeError(body: Body) {
-  for (const detail of [body.errors, body.invoice_errors, body.error, body.message]) {
+  for (const detail of [body.errors, body.invoice_errors, body.error, body.message, entityErrors(body)]) {
     if (typeof detail === "string" && detail) return detail;
     if (Array.isArray(detail) && detail.length > 0) return detail.join(", ");
     if (detail && typeof detail === "object" && Object.keys(detail).length > 0) {
@@ -26,45 +37,70 @@ function describeError(body: Body) {
   }
 }
 
-function parseBody(text: string): Body {
+/** Returns undefined for anything but a JSON object, such as an empty body or the HTML page of a gateway. */
+function parseBody(text: string): Body | undefined {
   try {
-    return JSON.parse(text) ?? {};
+    const body = JSON.parse(text);
+    return body && typeof body === "object" && !Array.isArray(body) ? body : undefined;
   } catch {
-    // Most actions answer with an empty body, and a gateway error may come as HTML.
-    return {};
+    return undefined;
+  }
+}
+
+/** inFakt reported a success, but without the data it should have sent. */
+export class UnreadableAnswerError extends Error {
+  constructor() {
+    super("inFakt sent an empty or unreadable answer. Try again in a moment.");
+    this.name = "UnreadableAnswerError";
   }
 }
 
 /** inFakt answered, but refused the request. */
 export class ResponseError extends Error {
   readonly status: number;
+  /** What inFakt said about it, if anything. */
+  readonly reason?: string;
+  /** The permission the API key lacks, such as `api:costs:read`. */
+  readonly missingPermission?: string;
 
-  constructor(status: number, body: Body) {
+  constructor(status: number, body: Body = {}) {
+    const reason = describeError(body);
+    const missingPermission = status === 401 ? /api(?::\w+)+/.exec(reason ?? "")?.[0] : undefined;
+
     super(
-      describeError(body) ??
-        (status < 400 ? "inFakt refused this operation" : `inFakt answered with an error (${status})`),
+      missingPermission
+        ? `Your API key needs the permission ${missingPermission}. Create a new key with it in inFakt.`
+        : (reason ?? (status < 400 ? "inFakt refused this operation" : `inFakt answered with an error (${status})`)),
     );
     this.name = "ResponseError";
     this.status = status;
+    this.reason = reason;
+    this.missingPermission = missingPermission;
   }
 }
 
 /** Calls the API and rejects when inFakt refuses. `fetch` alone resolves for a 404 or a 422 as well. */
-export async function apiRequest<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  { method = "GET", body, needsData = method === "GET" }: RequestOptions = {},
+): Promise<T> {
+  const isForm = body instanceof FormData;
   const response = await fetch(`${ApiBaseUrl}${path}`, {
     method,
-    headers: ApiHeaders,
-    body: body && JSON.stringify(body),
+    // `fetch` describes a form by itself, together with the boundary between its parts.
+    headers: isForm ? ApiKeyHeader : ApiHeaders,
+    body: isForm ? body : body && JSON.stringify(body),
   });
   const data = parseBody(await response.text());
 
   if (!response.ok) throw new ResponseError(response.status, data);
   // Some actions report a refusal in the body of a 200.
-  if (data.status === "failure" || data.success === false) {
+  if (data?.status === "failure" || data?.success === false) {
     throw new ResponseError(response.status, data);
   }
+  if (!data && needsData) throw new UnreadableAnswerError();
 
-  return data as T;
+  return (data ?? {}) as T;
 }
 
 /** Downloads a PDF. inFakt answers with JSON when it cannot make one. */
@@ -79,11 +115,16 @@ export async function fetchPdf(path: string) {
 }
 
 /** Loads one page of a collection, in the shape Raycast's paginated hooks expect. */
-export function fetchPage<T>(path: string, filters: Record<string, string> = {}) {
+export function fetchPage<T>(path: string, filters: Filters = {}) {
   return async ({ page }: { page: number }) => {
     const offset = page * PAGE_SIZE;
-    const query = new URLSearchParams({ ...filters, limit: String(PAGE_SIZE), offset: String(offset) });
+    const query = new URLSearchParams(
+      Object.entries(filters).flatMap(([key, values]) => [values].flat().map((value) => [key, value])),
+    );
+    query.set("limit", String(PAGE_SIZE));
+    query.set("offset", String(offset));
     const { entities, metainfo } = await apiRequest<ApiPaginatedResponse<T[]>>(`${path}?${query}`);
+    if (!Array.isArray(entities) || !metainfo) throw new UnreadableAnswerError();
 
     return { data: entities, hasMore: entities.length > 0 && offset + entities.length < metainfo.total_count };
   };
@@ -97,17 +138,32 @@ export class PendingTaskError extends Error {
   }
 }
 
+/** Whether the request never left this computer, so inFakt cannot have carried it out. */
+function isOffline(error: unknown) {
+  const code = (error as { cause?: NodeJS.ErrnoException } | undefined)?.cause?.code;
+  return code === "ENOTFOUND" || code === "ECONNREFUSED";
+}
+
 /**
  * Sends a request that must not be repeated blindly. Without a clear answer inFakt may have carried it out,
  * so only a refusal counts as a failure.
  */
-export async function postOnce<T>(path: string, body?: object, unknownOutcome?: string): Promise<T> {
+export async function changeOnce<T>(
+  path: string,
+  options: Pick<RequestOptions, "method" | "body">,
+  unknownOutcome?: string,
+): Promise<T> {
   try {
-    return await apiRequest<T>(path, { method: "POST", body });
+    return await apiRequest<T>(path, { ...options, needsData: true });
   } catch (error) {
     if (error instanceof ResponseError && error.status < 500) throw error;
+    if (isOffline(error)) throw new Error("Could not connect to inFakt");
     throw new PendingTaskError(unknownOutcome);
   }
+}
+
+export function postOnce<T>(path: string, body?: object, unknownOutcome?: string) {
+  return changeOnce<T>(path, { method: "POST", body }, unknownOutcome);
 }
 
 export type TaskOptions = {
@@ -131,7 +187,7 @@ export async function runInvoiceTask(
 
     // A failed check says nothing about the task itself, so keep asking.
     const status = await apiRequest<Body>(`/async/invoices/status/${reference}.json`).catch(() => null);
-    // Neither does an empty answer or an HTML page.
+    // Neither does an empty object.
     if (!status || Object.keys(status).length === 0) continue;
 
     const code = Number(status.processing_code);

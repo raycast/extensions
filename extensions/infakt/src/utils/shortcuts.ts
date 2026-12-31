@@ -30,6 +30,10 @@ export const Shortcuts = {
     macOS: { modifiers: ["cmd", "shift"], key: "d" },
     Windows: { modifiers: ["ctrl", "shift"], key: "d" },
   },
+  AddNote: {
+    macOS: { modifiers: ["cmd", "shift"], key: "a" },
+    Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+  },
   AddLine: {
     macOS: { modifiers: ["cmd", "shift"], key: "a" },
     Windows: { modifiers: ["ctrl", "shift"], key: "a" },

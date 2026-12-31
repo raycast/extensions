@@ -1,5 +1,14 @@
 # inFakt Changelog
 
+## [Costs] - {PR_MERGE_DATE}
+
+- Added searching costs by seller, tax number, document number and description, with filters for unpaid, overdue and not accounted ones.
+- Added the details of a cost with its notes, and downloading its files.
+- Added setting costs as paid or unpaid, adding notes, and deleting costs. Uploaded files can also be renamed and given a category.
+- Added uploading invoices and receipts as costs, starting with the files selected in Finder.
+- Added widgets with unpaid costs and payables.
+- Added a message naming the permission your API key lacks. Costs need a new key with `api:costs:read` and `api:costs:write`.
+
 ## [KSeF, Widgets, Clients and Reliable Prices] - 2026-12-16
 
 - Added sending invoices to KSeF with their status and KSeF number. An invoice sent to KSeF can no longer be edited or deleted.
