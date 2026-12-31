@@ -156,7 +156,7 @@ export default function SearchCommand() {
 
   return (
     <List
-      isLoading={isLoading || filterLoading}
+      isLoading={!wsState.isLoaded || isLoading || filterLoading}
       throttle={scope === "filter"}
       filtering={false}
       onSearchTextChange={setQuery}
@@ -211,7 +211,7 @@ export default function SearchCommand() {
           title="Search unavailable"
           onRetry={revalidate}
         />
-      ) : failure || emptyFilter ? (
+      ) : !wsState.isLoaded || !data ? null : failure || emptyFilter ? (
         <List.EmptyView
           icon={
             failure || warnings ? Icon.ExclamationMark : Icon.MagnifyingGlass

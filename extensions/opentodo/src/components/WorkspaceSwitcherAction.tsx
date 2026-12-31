@@ -7,6 +7,7 @@ import {
   Toast,
 } from "@raycast/api";
 import type { Workspace } from "../api/types";
+import { safeText } from "../lib/e2ee";
 import { commandShortcut, getWorkspaceIcon } from "../lib/ui";
 import { ALL_WORKSPACES_ID } from "../lib/workspaces";
 
@@ -50,10 +51,11 @@ export function WorkspaceSwitcherAction({
       )}
       {workspaces.map((ws) => {
         const isActive = ws.id === selectedId;
+        const name = safeText(ws.name);
         return (
           <Action
             key={ws.id}
-            title={ws.default ? `${ws.name} (Default)` : ws.name}
+            title={ws.default ? `${name} (Default)` : name}
             icon={
               isActive
                 ? { source: Icon.CheckCircle, tintColor: Color.Green }
@@ -63,7 +65,7 @@ export function WorkspaceSwitcherAction({
               await onSelect(ws.id);
               await showToast({
                 style: Toast.Style.Success,
-                title: `Workspace: ${ws.name}`,
+                title: `Workspace: ${name}`,
               });
             }}
           />

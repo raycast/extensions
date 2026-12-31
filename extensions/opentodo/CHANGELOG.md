@@ -4,12 +4,13 @@
 
 - Initial release of this unofficial Raycast client for self-hosted OpenTodo on macOS and Windows. Menu bar features require macOS.
 - Requires the [OpenTodo task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). Saved lists, live filters, task placement and availability come from the server. Older servers show an update prompt.
-- Remote servers require HTTPS. Encrypted fields are read-only, and task and note tools check encryption before sending text.
+- Remote servers require HTTPS. Encrypted fields are read-only. Commands and AI tools check encryption before sending text.
+- Task edits send only changed fields. Move actions wait until OpenTodo confirms the task’s workspace.
 - Quick Add and the task form preserve start times. With clipboard or selection prefill enabled, Create Task leaves the title blank after you save. Archived sections stay out of project lists.
 - Daily notes use the project and template you chose in OpenTodo. Raycast checks the note’s workspace before appending text.
 - Added workspace-isolated OpenTodo integration supporting `ot_…` and workspace-scoped `otw_…` API tokens, all 8 per-workspace feature flags, and instant workspace switching (`⌘⇧W`).
 - Added 15 commands: **My Tasks**, **Quick Add Task** (native 10-language NLP), **Create Task**, **Projects & Reusable Lists**, **Notes & Daily Note**, **Quick Capture Note**, **Habits**, **Time Tracking & Focus**, **Stop / Start Timer**, **Objectives, Review & Away**, **Routines & Automations**, **Search Everywhere** (including live OpenTodo filter queries), **Menu Bar Tasks & Timer**, **Customize Menu Bar Sections**, and **Switch Workspace**.
 - Added configurable Open Tasks, Focus and Habits widgets for Root Search. Next 7 Days includes tasks by start date. You can pause, resume, extend or finish a Focus session. Changing filters preserves paused sessions.
-- Time Tracking counts all entries for the selected workspace, even beyond the first 200. If you switch tasks on another device, a stale Stop action leaves the new timer running.
+- Time Tracking counts all entries for the selected workspace, even beyond the first 200. Raycast asks before replacing a running timer. If you switch tasks on another device, a stale Stop action leaves the new timer running.
 - Added 12 workspace-aware Raycast AI tools (`@opentodo`) for tasks, projects, notes, habits, timers, objectives, and workspaces.
 - Added synchronous cache hydration, lightweight background metadata refresh, and optimistic mutations for a non-blocking UX.

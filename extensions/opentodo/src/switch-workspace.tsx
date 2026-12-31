@@ -21,6 +21,7 @@ import {
 import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
+import { requireWritableText, safeText } from "./lib/e2ee";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
 import { commandShortcut, getWorkspaceIcon } from "./lib/ui";
 import {
@@ -48,13 +49,15 @@ function CreateWorkspaceForm({
       return;
     }
     try {
-      const created = await getOpenTodoClient().createWorkspace({
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
+      const created = await client.createWorkspace({
         name: name.trim(),
         color: color || null,
       });
       await showToast({
         style: Toast.Style.Success,
-        title: `Created workspace "${created.name}"`,
+        title: `Created workspace "${safeText(created.name)}"`,
       });
       await onCreated(created);
       pop();
@@ -143,7 +146,7 @@ function WorkspaceFeaturesManager({
       await showToast({
         style: Toast.Style.Success,
         title: `${WORKSPACE_FEATURE_LABELS[key].title}: ${nextValue ? "Enabled" : "Disabled"}`,
-        message: workspace.name,
+        message: safeText(workspace.name),
       });
       await onChanged();
     } catch (err) {
@@ -154,7 +157,7 @@ function WorkspaceFeaturesManager({
 
   return (
     <List
-      navigationTitle={`Features · ${workspace.name}`}
+      navigationTitle={`Features · ${safeText(workspace.name)}`}
       searchBarPlaceholder="Filter workspace features…"
     >
       {ALL_WORKSPACE_FEATURES.map((key) => {
@@ -208,7 +211,7 @@ export default function SwitchWorkspaceCommand() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || !wsState.isLoaded}
       searchBarPlaceholder="Search workspaces to switch context…"
       isShowingDetail={workspaces.length > 0}
     >
@@ -233,7 +236,7 @@ export default function SwitchWorkspaceCommand() {
                 }
                 detail={
                   <List.Item.Detail
-                    markdown={`# All Workspaces\n\nAggregates **Today**, **Upcoming**, and **Search** across all ${workspaces.length} accessible workspaces.\n\n> Strictly workspace-scoped commands (**Projects**, **Notes**, **Habits**, **Routines**, **Inbox**, **Quick Add**) remain isolated to your default workspace (**${wsState.defaultWorkspace?.name ?? "Personal"}**) when All Workspaces is active, matching OpenTodo's own boundary rules.`}
+                    markdown={`# All Workspaces\n\nAggregates **Today**, **Upcoming**, and **Search** across all ${workspaces.length} accessible workspaces.\n\n> Strictly workspace-scoped commands (**Projects**, **Notes**, **Habits**, **Routines**, **Inbox**, **Quick Add**) remain isolated to your default workspace (**${safeText(wsState.defaultWorkspace?.name, "Personal")}**) when All Workspaces is active, matching OpenTodo's own boundary rules.`}
                   />
                 }
                 actions={
@@ -281,7 +284,7 @@ export default function SwitchWorkspaceCommand() {
               return (
                 <List.Item
                   key={ws.id}
-                  title={ws.name}
+                  title={safeText(ws.name)}
                   subtitle={
                     ws.default ? "Default" : ws.role ? ws.role : undefined
                   }
@@ -308,7 +311,7 @@ export default function SwitchWorkspaceCommand() {
                         <List.Item.Detail.Metadata>
                           <List.Item.Detail.Metadata.Label
                             title="Workspace"
-                            text={ws.name}
+                            text={safeText(ws.name)}
                           />
                           <List.Item.Detail.Metadata.Label
                             title="Role"
@@ -384,13 +387,13 @@ export default function SwitchWorkspaceCommand() {
                   actions={
                     <ActionPanel>
                       <Action
-                        title={`Switch to ${ws.name}`}
+                        title={`Switch to ${safeText(ws.name)}`}
                         icon={Icon.CheckCircle}
                         onAction={async () => {
                           await wsState.setActiveWorkspace(ws.id);
                           await showToast({
                             style: Toast.Style.Success,
-                            title: `Active workspace: ${ws.name}`,
+                            title: `Active workspace: ${safeText(ws.name)}`,
                           });
                         }}
                       />

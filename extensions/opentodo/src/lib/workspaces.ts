@@ -280,12 +280,11 @@ export class WorkspacePartitioner {
     return project;
   }
 
-  // A foreign project can be displayed under the default workspace. An
-  // account-wide daily note must have a known owner before we append to it.
-  getNoteWriteWorkspaceId(note: Note): string | undefined {
-    let owner = note.workspace_id;
-    if (note.project_id) {
-      const project = this.projectById.get(note.project_id);
+  // Unknown project ancestry or a foreign workspace cannot establish ownership.
+  private knownWorkspace(item: Pick<Note, "project_id" | "workspace_id">) {
+    let owner = item.workspace_id;
+    if (item.project_id) {
+      const project = this.projectById.get(item.project_id);
       if (!project) return undefined;
       const root = this.topKnownProject(project);
       if (root.parent_id) return undefined;
@@ -295,17 +294,30 @@ export class WorkspacePartitioner {
     return this.knownWorkspaceIds.has(owner) ? owner : undefined;
   }
 
-  // Saved lists and live queries return ordinary tasks. Join them to the
-  // same snapshot by ID without changing the server's membership or order.
-  getTaskState(id: string) {
-    return this.taskById.get(id)?.task_state;
+  getNoteWriteWorkspaceId(note: Note): string | undefined {
+    return this.knownWorkspace(note);
+  }
+
+  // Live and saved rows can arrive before their state snapshot. Don't reuse
+  // ownership from a snapshot with different placement, even for the same ID.
+  getTaskState(task: Task | string) {
+    if (typeof task === "string") return this.taskById.get(task)?.task_state;
+    const cached = this.taskById.get(task.id);
+    if (
+      !cached ||
+      (task.project_id ?? null) !== (cached.project_id ?? null) ||
+      (task.parent_id ?? null) !== (cached.parent_id ?? null) ||
+      (task.workspace_id ?? null) !== (cached.workspace_id ?? null)
+    )
+      return;
+    return cached.task_state;
   }
 
   getTaskWorkspaceId(task: Task | string): string {
     const state =
       typeof task === "string"
         ? this.getTaskState(task)
-        : (task.task_state ?? this.getTaskState(task.id));
+        : (task.task_state ?? this.getTaskState(task));
     // A row that arrived after this snapshot has no known workspace yet.
     return state?.workspace_id ?? "";
   }
@@ -327,12 +339,10 @@ export class WorkspacePartitioner {
 
   isRuleInWorkspace(rule: RoutineRule, workspaceId: string): boolean {
     if (workspaceId === ALL_WORKSPACES_ID) return true;
-    if (rule.project_id && this.projectById.has(rule.project_id)) {
-      return this.getProjectWorkspaceId(rule.project_id) === workspaceId;
-    }
+    if (!this.knownWorkspaceIds.has(workspaceId)) return false;
     // For personal rules, null/undefined workspace_id means "Every workspace"
-    if (!rule.workspace_id) return true;
-    return this.own(rule.workspace_id) === workspaceId;
+    if (!rule.project_id && !rule.workspace_id) return true;
+    return this.knownWorkspace(rule) === workspaceId;
   }
 
   getCustomFieldsForTask(

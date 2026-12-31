@@ -55,7 +55,10 @@ export default function CreateTaskCommand() {
 
   if (error instanceof ServerUpdateRequiredError) {
     return (
-      <List searchBarPlaceholder="Update OpenTodo to create tasks…">
+      <List
+        isLoading={isRefreshing}
+        searchBarPlaceholder="Update OpenTodo to create tasks…"
+      >
         <OpenTodoErrorView error={error} onRetry={revalidate} />
       </List>
     );

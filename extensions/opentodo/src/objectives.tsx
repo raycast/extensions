@@ -39,7 +39,7 @@ import {
   isTaskInToday,
   isTaskOverdue,
 } from "./lib/dates";
-import { safeText } from "./lib/e2ee";
+import { requireWritableText, safeText } from "./lib/e2ee";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
 import { commandShortcut, shortcutLabels } from "./lib/ui";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
@@ -64,7 +64,9 @@ function CreateObjectiveForm({
       return;
     }
     try {
-      await getOpenTodoClient().createObjective({
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
+      await client.createObjective({
         title: title.trim(),
         period,
       });
@@ -210,7 +212,7 @@ export default function ObjectivesReviewCommand() {
   const workspaces = coreData?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: false });
   const activeWs = wsState.activeWorkspace;
-  const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
+  const activeWsId = wsState.isLoaded ? (activeWs?.id ?? "") : "";
   const reviewsEnabled = isWorkspaceFeatureEnabled(activeWs, "reviews");
 
   const {
@@ -345,7 +347,8 @@ export default function ObjectivesReviewCommand() {
   return (
     <List
       isLoading={
-        (coreLoading && !coreData) ||
+        !wsState.isLoaded ||
+        coreLoading ||
         (objLoading && !objectivesData) ||
         (section === "activity" && actLoading && !activityData)
       }
@@ -381,7 +384,8 @@ export default function ObjectivesReviewCommand() {
     >
       {coreError && !coreData ? (
         <OpenTodoErrorView error={coreError} onRetry={refreshAll} />
-      ) : activeWs && !reviewsEnabled ? (
+      ) : !wsState.isLoaded || !coreData ? null : activeWs &&
+        !reviewsEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}
@@ -597,7 +601,7 @@ export default function ObjectivesReviewCommand() {
             }
           />
         ) : (
-          <List.Section title={`Recent Activity · ${activeWs?.name ?? ""}`}>
+          <List.Section title={`Recent Activity · ${safeText(activeWs?.name)}`}>
             {(activityData ?? []).map((ev, idx) => (
               <List.Item
                 key={ev.id ?? `${ev.ts ?? idx}`}
@@ -643,7 +647,9 @@ export default function ObjectivesReviewCommand() {
           </List.Section>
         )
       ) : (
-        <List.Section title={`Workspace Snapshot · ${activeWs?.name ?? ""}`}>
+        <List.Section
+          title={`Workspace Snapshot · ${safeText(activeWs?.name)}`}
+        >
           {stats && (
             <>
               <List.Item

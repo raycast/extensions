@@ -1,6 +1,6 @@
 import { Color, confirmAlert, Icon, Image, type Keyboard } from "@raycast/api";
 import type {
-  EnergyLevel,
+  TaskEnergyLevel,
   HabitDayState,
   Project,
   Task,
@@ -68,12 +68,17 @@ export const PRIORITY_META: Record<
 };
 
 export const ENERGY_META: Record<
-  EnergyLevel,
+  TaskEnergyLevel,
   { label: string; color: Color; icon: Icon }
 > = {
   deep: { label: "Deep", color: Color.Purple, icon: Icon.Bolt },
   medium: { label: "Medium", color: Color.Yellow, icon: Icon.BatteryCharging },
   low: { label: "Low", color: Color.Green, icon: Icon.Leaf },
+  minimal: {
+    label: "Minimal",
+    color: Color.SecondaryText,
+    icon: Icon.MinusCircle,
+  },
 };
 
 export function resolveColor(

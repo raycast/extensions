@@ -41,7 +41,7 @@ export function useTaskLists(
           ...view,
           tasks: view.tasks.map((task) => ({
             ...task,
-            task_state: partitioner.getTaskState(task.id),
+            task_state: partitioner.getTaskState(task),
           })),
         },
       ]),

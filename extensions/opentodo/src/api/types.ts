@@ -109,6 +109,9 @@ export interface HealthResponse {
 export type TaskPriority = 1 | 2 | 3 | 4;
 export type DayPart = "morning" | "afternoon";
 export type EnergyLevel = "deep" | "medium" | "low";
+// Some servers also return a fourth level. Preserve it without offering it
+// as a new value on servers that only accept the three standard levels.
+export type TaskEnergyLevel = EnergyLevel | "minimal";
 export type FlowMode = "" | "parallel" | "sequential" | "area";
 export type ProjectStatus = "active" | "maintenance";
 
@@ -175,7 +178,7 @@ export interface Task {
   span?: boolean;
   evening?: boolean;
   day_part?: DayPart | null;
-  energy?: EnergyLevel | null;
+  energy?: TaskEnergyLevel | null;
   sector?: string | null; // YYYY-Www | YYYY-MM | YYYY-Qn
   estimate_minutes?: number | null;
   labels?: string[];
@@ -230,7 +233,7 @@ export interface TaskCreateInput {
   span?: boolean;
   evening?: boolean;
   day_part?: DayPart | null;
-  energy?: EnergyLevel | null;
+  energy?: TaskEnergyLevel | null;
   sector?: string | null;
   estimate_minutes?: number | null;
   labels?: string[];
@@ -628,7 +631,7 @@ export interface QuickAddParseResponse {
     start_time?: string | null;
     evening?: boolean;
     day_part?: DayPart | null;
-    energy?: EnergyLevel | null;
+    energy?: TaskEnergyLevel | null;
     sector?: string | null;
     project_id?: string | null;
     priority?: TaskPriority | null;

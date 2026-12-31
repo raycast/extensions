@@ -12,6 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useMemo } from "react";
+import { startTimerForTask } from "../actions/start-timer";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -168,11 +169,11 @@ export function TaskListItem({
         tooltip: "Subtasks",
       });
     }
-    if (task.energy) {
-      const e = ENERGY_META[task.energy];
+    const energy = task.energy && ENERGY_META[task.energy];
+    if (energy) {
       acc.push({
-        icon: { source: e.icon, tintColor: e.color },
-        tooltip: `${e.label} energy`,
+        icon: { source: energy.icon, tintColor: energy.color },
+        tooltip: `${energy.label} energy`,
       });
     }
     if (task.estimate_minutes) {
@@ -236,7 +237,7 @@ export function TaskListItem({
     if (showWorkspaceBadge && workspace) {
       acc.push({
         tag: {
-          value: workspace.name,
+          value: safeText(workspace.name),
           color: resolveColor(workspace.color, Color.SecondaryText),
         },
       });
@@ -257,7 +258,7 @@ export function TaskListItem({
   const keywords = useMemo(() => {
     const kw: string[] = [];
     if (project) kw.push(safeText(project.name));
-    if (workspace) kw.push(workspace.name);
+    if (workspace) kw.push(safeText(workspace.name));
     if (task.sector) kw.push(task.sector);
     if (task.energy) kw.push(task.energy);
     for (const lid of task.labels ?? []) {
@@ -274,7 +275,15 @@ export function TaskListItem({
         await optimisticMutate(apiPromise, (prev) => ({
           ...prev,
           tasks: prev.tasks.map((t) =>
-            t.id === task.id ? { ...t, ...patch } : t,
+            t.id === task.id
+              ? {
+                  ...t,
+                  ...patch,
+                  ...(patch.project_id !== undefined
+                    ? { task_state: undefined }
+                    : {}),
+                }
+              : t,
           ),
         }));
       } else {
@@ -285,6 +294,20 @@ export function TaskListItem({
     } catch (err) {
       await showFailureToast(err, { title: "Update failed" });
     }
+  }
+
+  function moveToInbox(destination: Workspace) {
+    return patchTask(
+      {
+        project_id: null,
+        section_id: null,
+        workspace_id:
+          getWriteWorkspaceId(destination, {
+            isScopedToken: client.isWorkspaceScopedToken,
+          }) ?? null,
+      },
+      `Moved to ${safeText(destination.name)} Inbox`,
+    );
   }
 
   async function toggleComplete() {
@@ -494,33 +517,13 @@ export function TaskListItem({
                         title: "Timer stopped",
                       });
                     } else {
-                      const startedAt = Date.now();
-                      const tempEntry = {
-                        id: `temp-timer-${startedAt}`,
-                        taskId: task.id,
-                        taskTitle: task.title,
-                        startedAt,
-                        endedAt: null,
-                      };
-                      const apiPromise = client.startTimer(task.id);
-                      if (optimisticMutate) {
-                        await optimisticMutate(
-                          apiPromise,
-                          (prev) => ({
-                            ...prev,
-                            runningEntry: tempEntry,
-                          }),
-                          {
-                            commitUpdater: (prev, serverEntry) => ({
-                              ...prev,
-                              runningEntry: serverEntry,
-                            }),
-                          },
-                        );
-                      } else {
-                        await apiPromise;
-                        void onRefresh();
-                      }
+                      const started = await startTimerForTask(
+                        client,
+                        task,
+                        optimisticMutate,
+                      );
+                      if (!started || !optimisticMutate) void onRefresh();
+                      if (!started) return;
                       await showToast({
                         style: Toast.Style.Success,
                         title: `Tracking: ${safeText(task.title, "Untitled Task")}`,
@@ -779,39 +782,29 @@ export function TaskListItem({
                 />
               </ActionPanel.Submenu>
 
-              <ActionPanel.Submenu title="Move to Project" icon={Icon.Folder}>
-                <Action
-                  title="Inbox"
-                  icon={Icon.Tray}
-                  onAction={() =>
-                    patchTask(
-                      {
-                        project_id: null,
-                        section_id: null,
-                        workspace_id:
-                          getWriteWorkspaceId(workspace, {
-                            isScopedToken: client.isWorkspaceScopedToken,
-                          }) ?? null,
-                      },
-                      "Moved to Inbox",
-                    )
-                  }
-                />
-                {wsProjects.map((p) => (
+              {workspace && (
+                <ActionPanel.Submenu title="Move to Project" icon={Icon.Folder}>
                   <Action
-                    key={p.id}
-                    title={safeText(p.name)}
-                    onAction={() =>
-                      patchTask(
-                        { project_id: p.id, section_id: null },
-                        `Moved to ${safeText(p.name)}`,
-                      )
-                    }
+                    title="Inbox"
+                    icon={Icon.Tray}
+                    onAction={() => moveToInbox(workspace)}
                   />
-                ))}
-              </ActionPanel.Submenu>
+                  {wsProjects.map((p) => (
+                    <Action
+                      key={p.id}
+                      title={safeText(p.name)}
+                      onAction={() =>
+                        patchTask(
+                          { project_id: p.id, section_id: null },
+                          `Moved to ${safeText(p.name)}`,
+                        )
+                      }
+                    />
+                  ))}
+                </ActionPanel.Submenu>
+              )}
 
-              {workspaces.length > 1 && (
+              {workspace && workspaces.length > 1 && (
                 <ActionPanel.Submenu
                   title="Move to Workspace (Inbox)"
                   icon={Icon.Building}
@@ -821,20 +814,8 @@ export function TaskListItem({
                     .map((w) => (
                       <Action
                         key={w.id}
-                        title={w.name}
-                        onAction={() =>
-                          patchTask(
-                            {
-                              project_id: null,
-                              section_id: null,
-                              workspace_id:
-                                getWriteWorkspaceId(w, {
-                                  isScopedToken: client.isWorkspaceScopedToken,
-                                }) ?? null,
-                            },
-                            `Moved to ${w.name} Inbox`,
-                          )
-                        }
+                        title={safeText(w.name)}
+                        onAction={() => moveToInbox(w)}
                       />
                     ))}
                 </ActionPanel.Submenu>
@@ -876,7 +857,9 @@ export function TaskListItem({
               onAction={handleDelete}
             />
             <Action
-              title="Refresh"
+              title={
+                workspace ? "Refresh" : "Refresh to Resolve Task Workspace"
+              }
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={() => onRefresh()}

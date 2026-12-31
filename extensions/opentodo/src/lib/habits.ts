@@ -1,9 +1,24 @@
+import type { OpenTodoClient } from "../api/client";
 import type {
   HabitDayState,
   HabitSummary,
   HabitLogInput,
   Task,
 } from "../api/types";
+import { requireWritableText } from "./e2ee";
+
+// The form, one-click check-ins and the AI tool share one text boundary.
+export async function submitHabitLog(
+  client: OpenTodoClient,
+  id: string,
+  input: HabitLogInput,
+) {
+  if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new Error("Enter the check-in date as YYYY-MM-DD.");
+  }
+  if (input.note) requireWritableText(await client.getMe());
+  return client.logHabit(id, input);
+}
 
 // The task collection already contains the individual check-ins. Index them
 // once so every row can distinguish a skip or tiny check-in from a rest day.

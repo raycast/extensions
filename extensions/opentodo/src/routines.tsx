@@ -45,6 +45,7 @@ async function safeRoutineCall<T>(
 
 export default function RoutinesCommand() {
   const prefs = getExtensionPreferences();
+  const scope = scopePrefix();
   const [tab, setTab] = useState<"rules" | "proposals" | "runs">("rules");
 
   const {
@@ -55,7 +56,7 @@ export default function RoutinesCommand() {
     partitioner,
   } = useOpenTodoData();
   const {
-    data: routinesData,
+    data: result,
     isLoading: routinesLoading,
     error,
     revalidate: revalidateRoutines,
@@ -67,21 +68,22 @@ export default function RoutinesCommand() {
         safeRoutineCall(() => client.listProposals(), [] as RoutineProposal[]),
         safeRoutineCall(() => client.listAllRuleRuns(30), [] as RoutineRun[]),
       ]);
-      return { rules, proposals, runs };
+      return { rules, proposals, runs, scope };
     },
-    [scopePrefix()],
+    [scope],
   );
 
+  const routinesData = result?.scope === scope ? result : undefined;
   const workspaces = coreData?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: false });
-  const activeWs = wsState.activeWorkspace;
-  const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
+  const activeWs = wsState.isLoaded ? wsState.activeWorkspace : undefined;
   const routinesEnabled = isWorkspaceFeatureEnabled(activeWs, "routines");
 
   const wsRules = useMemo(() => {
+    if (!activeWs || !partitioner || !routinesEnabled) return [];
     const all = (routinesData?.rules ?? []).filter((r) => !r.deleted_at);
-    return partitioner ? partitioner.filterRules(all, activeWsId) : all;
-  }, [routinesData?.rules, partitioner, activeWsId]);
+    return partitioner.filterRules(all, activeWs.id);
+  }, [routinesData?.rules, partitioner, activeWs, routinesEnabled]);
 
   const allowedRuleIds = useMemo(
     () => new Set(wsRules.map((r) => r.id)),
@@ -106,9 +108,7 @@ export default function RoutinesCommand() {
 
   return (
     <List
-      isLoading={
-        (coreLoading && !coreData) || (routinesLoading && !routinesData)
-      }
+      isLoading={!wsState.isLoaded || coreLoading || routinesLoading}
       searchBarPlaceholder="Run routines, review AI proposals, or undo recent runs…"
       searchBarAccessory={
         <List.Dropdown
@@ -140,7 +140,9 @@ export default function RoutinesCommand() {
           title="Could not load routines"
           onRetry={refreshAll}
         />
-      ) : activeWs && !routinesEnabled ? (
+      ) : !wsState.isLoaded || !coreData || !partitioner ? null : !activeWs ? (
+        <List.EmptyView title="No workspace available" />
+      ) : !routinesEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}
@@ -148,7 +150,7 @@ export default function RoutinesCommand() {
           onSelectWorkspace={wsState.setActiveWorkspace}
           onFeatureEnabled={refreshAll}
         />
-      ) : tab === "rules" ? (
+      ) : !routinesData ? null : tab === "rules" ? (
         wsRules.length === 0 ? (
           <List.EmptyView
             icon={Icon.Wand}
@@ -173,7 +175,7 @@ export default function RoutinesCommand() {
             const scopeTag = rule.project_id
               ? "Shared Project"
               : rule.workspace_id
-                ? (activeWs?.name ?? "Workspace")
+                ? safeText(activeWs.name, "Workspace")
                 : "Every Workspace";
 
             return (

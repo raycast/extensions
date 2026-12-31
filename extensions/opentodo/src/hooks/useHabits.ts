@@ -4,7 +4,11 @@ import { getOpenTodoClient } from "../api/instance";
 import type { HabitLogInput, Task } from "../api/types";
 import { scopePrefix } from "../lib/cache";
 import { getLocalTimeZone, getLocalToday } from "../lib/dates";
-import { habitCheckIns, optimisticHabitLog } from "../lib/habits";
+import {
+  habitCheckIns,
+  optimisticHabitLog,
+  submitHabitLog,
+} from "../lib/habits";
 
 export function useHabits(
   tasks: Task[] | undefined,
@@ -37,7 +41,7 @@ export function useHabits(
 
   async function logHabit(id: string, input: HabitLogInput) {
     return result.mutate(
-      getOpenTodoClient().logHabit(id, { ...input, timezone }),
+      submitHabitLog(getOpenTodoClient(), id, { ...input, timezone }),
       {
         optimisticUpdate: (prev) => ({
           today,

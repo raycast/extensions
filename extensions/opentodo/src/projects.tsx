@@ -81,11 +81,12 @@ function CreateProjectForm({
         ...(reusable ? { aisles } : {}),
         billable,
       };
+      requireWritableText(await client.getMe());
       const created = await client.createProject(payload);
       await showToast({
         style: Toast.Style.Success,
-        title: `Created project "${created.name}"`,
-        message: workspace?.name,
+        title: `Created project "${safeText(created.name)}"`,
+        message: safeText(workspace?.name),
       });
       await onCreated();
       pop();
@@ -96,7 +97,7 @@ function CreateProjectForm({
 
   return (
     <Form
-      navigationTitle={`Create Project${workspace ? ` · ${workspace.name}` : ""}`}
+      navigationTitle={`Create Project${workspace ? ` · ${safeText(workspace.name)}` : ""}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -210,7 +211,9 @@ function CreateSectionForm({
       return;
     }
     try {
-      await getOpenTodoClient().createSection({
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
+      await client.createSection({
         name: name.trim(),
         project_id: project.id,
         ...(flowMode
@@ -219,7 +222,7 @@ function CreateSectionForm({
       });
       await showToast({
         style: Toast.Style.Success,
-        title: `Created section "${name.trim()}"`,
+        title: `Created section "${safeText(name.trim())}"`,
       });
       await onCreated();
       pop();
@@ -443,7 +446,7 @@ function ProjectTasksScreen({
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || !wsState.isLoaded}
       navigationTitle={safeText(project.name)}
       searchBarPlaceholder="Filter project tasks…"
     >
@@ -598,7 +601,7 @@ export default function ProjectsCommand() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || !wsState.isLoaded}
       searchBarPlaceholder={`Search projects & reusable lists… (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
@@ -630,10 +633,10 @@ export default function ProjectsCommand() {
           title="Could not load projects"
           onRetry={revalidate}
         />
-      ) : wsProjects.length === 0 ? (
+      ) : !wsState.isLoaded || !data ? null : wsProjects.length === 0 ? (
         <List.EmptyView
           icon={Icon.Folder}
-          title={`No ${filterMode} projects in ${wsState.activeWorkspace?.name ?? "workspace"}`}
+          title={`No ${filterMode} projects in ${safeText(wsState.activeWorkspace?.name, "workspace")}`}
           description={`Press ${shortcutLabels.create} to create a project or ${shortcutLabels.switchWorkspace} to switch workspace.`}
           actions={
             <ActionPanel>

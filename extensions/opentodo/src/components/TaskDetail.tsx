@@ -15,6 +15,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
+import { startTimerForTask } from "../actions/start-timer";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -148,7 +149,9 @@ function AddCommentForm({
       return;
     }
     try {
-      await getOpenTodoClient().createComment(taskId, body.trim());
+      const client = getOpenTodoClient();
+      requireWritableText(await client.getMe());
+      await client.createComment(taskId, body.trim());
       await showToast({ style: Toast.Style.Success, title: "Comment added" });
       await onAdded();
       pop();
@@ -718,7 +721,11 @@ export function TaskDetail({
   const prefs = getExtensionPreferences();
   const client = getOpenTodoClient();
 
-  const { data: extra, revalidate: revalidateExtra } = useCachedPromise(
+  const {
+    data: extra,
+    isLoading,
+    revalidate: revalidateExtra,
+  } = useCachedPromise(
     async (id: string, scope: string) => {
       const client = getOpenTodoClient(scope);
       const [comments, timeEntries, attachments] = await Promise.all([
@@ -852,7 +859,10 @@ export function TaskDetail({
         await client.stopTimer(runningEntry);
         await showToast({ style: Toast.Style.Success, title: "Timer stopped" });
       } else {
-        await client.startTimer(task.id);
+        if (!(await startTimerForTask(client, task))) {
+          void onRefresh();
+          return;
+        }
         await showToast({
           style: Toast.Style.Success,
           title: `Timer started: ${safeText(task.title, "Untitled Task")}`,
@@ -892,6 +902,7 @@ export function TaskDetail({
 
   return (
     <Detail
+      isLoading={isLoading}
       navigationTitle={safeText(task.title, "Untitled Task")}
       markdown={markdown}
       metadata={
@@ -899,7 +910,7 @@ export function TaskDetail({
           {workspace && (
             <Detail.Metadata.Label
               title="Workspace"
-              text={workspace.name}
+              text={safeText(workspace.name)}
               icon={Icon.Building}
             />
           )}
@@ -1051,7 +1062,7 @@ export function TaskDetail({
             <Detail.Metadata.Link
               title="Origin"
               target={task.origin.url}
-              text={task.origin.title || task.origin.kind}
+              text={safeText(task.origin.title, task.origin.kind)}
             />
           )}
         </Detail.Metadata>

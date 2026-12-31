@@ -35,7 +35,9 @@ Use an account-wide token (`ot_…`) only for routes that require it. Workspace-
 
 Single-workspace task lists ask OpenTodo for that workspace’s [task state](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#task-queries). Dependencies outside the selected workspace are excluded. **All Workspaces** includes dependencies visible to your token. Server-side query evaluation is unavailable on end-to-end encrypted accounts.
 
-Encrypted titles and bodies appear as `[Encrypted]`. Use OpenTodo to edit that text. You can still update task metadata such as priority or completion in Raycast. Quick capture and the AI tools check encryption before sending text to the server.
+Encrypted titles and bodies appear as `[Encrypted]`. Use OpenTodo to edit that text. Raycast checks account encryption before sending text, including habit notes and live filters. You can still change a task’s priority, complete a task or check in on a habit without a note.
+
+**Edit Task** sends only the fields you change. If another device edits the description while you are editing it, Raycast keeps your draft open. If a new search result has no confirmed workspace yet, choose **Refresh to Resolve Task Workspace** to load its move actions.
 
 Raycast checks the server’s public `/api/v1/openapi.json` before the first authenticated request. Make sure your reverse proxy serves that path. If required operations or task state are missing, the extension asks you to update the server.
 
@@ -63,7 +65,7 @@ Raycast manages the countdown. OpenTodo syncs each work period as a time entry o
 
 OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
 
-**Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, Raycast leaves the new timer running. Refresh **Time Tracking & Focus** to see the current task.
+Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks for a running timer across workspaces. Raycast asks before switching and checks again after you confirm. **Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, refresh **Time Tracking & Focus** to see the current task.
 
 ## Commands (15)
 

@@ -336,8 +336,8 @@ export default function NotesCommand() {
   const wsState = workspace.resolve(workspaces);
   const today = getLocalToday();
 
-  const activeWs = wsState.activeWorkspace;
-  const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
+  const activeWs = wsState.isLoaded ? wsState.activeWorkspace : undefined;
+  const activeWsId = activeWs?.id ?? "";
   const notesEnabled = isWorkspaceFeatureEnabled(activeWs, "notes");
 
   const allWsProjects = useMemo(() => {
@@ -477,7 +477,7 @@ export default function NotesCommand() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || !wsState.isLoaded}
       searchBarPlaceholder={`Search standalone notes, daily notes & templates… (${shortcutLabels.switchWorkspace} switch workspace)`}
       isShowingDetail={notesEnabled && visibleNotes.length > 0}
       searchBarAccessory={
@@ -511,7 +511,7 @@ export default function NotesCommand() {
           title="Could not load notes"
           onRetry={refreshAll}
         />
-      ) : activeWs && !notesEnabled ? (
+      ) : !wsState.isLoaded || !data ? null : activeWs && !notesEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}

@@ -17,7 +17,7 @@ import { requireBodyVersion } from "../api/compatibility";
 import { getOpenTodoClient } from "../api/instance";
 import type {
   DayPart,
-  EnergyLevel,
+  TaskEnergyLevel,
   Label,
   MeResponse,
   Project,
@@ -35,12 +35,8 @@ import {
   getNextMonthSector,
   getNextWeekSector,
 } from "../lib/dates";
-import {
-  changedText,
-  isEncryptedValue,
-  requireWritableText,
-  safeText,
-} from "../lib/e2ee";
+import { isEncryptedValue, requireWritableText, safeText } from "../lib/e2ee";
+import { taskEditPatch } from "../lib/task-edits";
 import {
   WorkspacePartitioner,
   getWriteWorkspaceId,
@@ -77,7 +73,7 @@ interface TaskFormProps {
 
 export function TaskForm({
   mode,
-  task,
+  task: initialTask,
   initialTitle = "",
   initialProjectId,
   initialParentId,
@@ -97,6 +93,7 @@ export function TaskForm({
   onSaved,
 }: TaskFormProps) {
   const { pop } = useNavigation();
+  const task = useRef(initialTask).current;
 
   const sortedWorkspaces = useMemo(
     () => sortWorkspaces(workspaces),
@@ -106,6 +103,7 @@ export function TaskForm({
   // Resolve the default workspace synchronously during render (no useEffect lag!)
   const resolvedDefaultWsId = useMemo(() => {
     if (task) return partitioner.getTaskWorkspaceId(task);
+    if (initialParentId) return activeWorkspaceId;
     if (initialProjectId)
       return partitioner.getProjectWorkspaceId(initialProjectId);
     if (requireWorkspaceChoice) return CHOOSE_WORKSPACE;
@@ -119,6 +117,7 @@ export function TaskForm({
     );
   }, [
     task,
+    initialParentId,
     initialProjectId,
     sortedWorkspaces,
     activeWorkspaceId,
@@ -430,7 +429,7 @@ export function TaskForm({
           : resolvedDayPart
             ? { day_part: resolvedDayPart }
             : {}),
-        ...(energy ? { energy: energy as EnergyLevel } : {}),
+        ...(energy ? { energy: energy as TaskEnergyLevel } : {}),
         ...(sector ? { sector } : {}),
         ...(parsedEstimate
           ? { estimate_minutes: Math.round(parsedEstimate) }
@@ -483,7 +482,23 @@ export function TaskForm({
       }
     } else if (task) {
       const patch: TaskPatchInput = {
-        ...changedText(task, title, description),
+        ...taskEditPatch(task, {
+          title,
+          description,
+          priority: Number(priority) as TaskPriority,
+          due,
+          deadline,
+          start,
+          start_time: startAt || null,
+          evening,
+          day_part: resolvedDayPart,
+          energy: (energy || null) as TaskEnergyLevel | null,
+          sector: sector || null,
+          estimate_minutes: parsedEstimate ? Math.round(parsedEstimate) : null,
+          recurrence: recurrence.trim() || null,
+          labels: selectedLabels,
+          billable,
+        }),
         ...taskPlacementPatch(task, {
           originalWorkspaceId: resolvedDefaultWsId,
           workspace: activeWorkspace,
@@ -491,23 +506,18 @@ export function TaskForm({
           sectionId,
           isScopedToken: client.isWorkspaceScopedToken,
         }),
-        priority: Number(priority) as TaskPriority,
-        due,
-        deadline,
-        start,
-        start_time: startAt || null,
-        evening,
-        day_part: resolvedDayPart,
-        energy: (energy || null) as EnergyLevel | null,
-        sector: sector || null,
-        estimate_minutes: parsedEstimate ? Math.round(parsedEstimate) : null,
-        recurrence: recurrence.trim() || null,
-        labels: selectedLabels,
-        billable,
       };
 
       try {
-        if (patch.title !== undefined || patch.description !== undefined) {
+        if (Object.keys(patch).length === 0) {
+          pop();
+          return;
+        }
+        if (
+          patch.title !== undefined ||
+          patch.description !== undefined ||
+          patch.recurrence
+        ) {
           requireWritableText(await client.getMe());
         }
         const updated = await client.updateTask(task.id, patch, {
@@ -542,7 +552,7 @@ export function TaskForm({
   return (
     <Form
       isLoading={isSubmitting || isLoadingMetadata}
-      navigationTitle={isRootCommand ? undefined : navTitle}
+      {...(!isRootCommand && { navigationTitle: navTitle })}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -589,34 +599,36 @@ export function TaskForm({
 
       <Form.Separator />
 
-      {!initialParentId && sortedWorkspaces.length > 0 && workspaceId && (
-        <Form.Dropdown
-          id="workspace"
-          title="Workspace"
-          value={workspaceId}
-          onChange={handleWorkspaceChange}
-        >
-          {workspaceId === CHOOSE_WORKSPACE && (
-            <Form.Dropdown.Item
-              value={CHOOSE_WORKSPACE}
-              title="Multiple matches — choose a workspace"
-            />
-          )}
-          {sortedWorkspaces.map((w) => (
-            <Form.Dropdown.Item
-              key={w.id}
-              value={w.id}
-              title={
-                requireWorkspaceChoice
-                  ? `${safeText(w.name)} (${w.id})`
-                  : w.default
-                    ? `${safeText(w.name)} (Default)`
-                    : safeText(w.name)
-              }
-            />
-          ))}
-        </Form.Dropdown>
-      )}
+      {!initialParentId &&
+        sortedWorkspaces.length > 0 &&
+        (activeWorkspace || workspaceId === CHOOSE_WORKSPACE) && (
+          <Form.Dropdown
+            id="workspace"
+            title="Workspace"
+            value={workspaceId}
+            onChange={handleWorkspaceChange}
+          >
+            {workspaceId === CHOOSE_WORKSPACE && (
+              <Form.Dropdown.Item
+                value={CHOOSE_WORKSPACE}
+                title="Multiple matches — choose a workspace"
+              />
+            )}
+            {sortedWorkspaces.map((w) => (
+              <Form.Dropdown.Item
+                key={w.id}
+                value={w.id}
+                title={
+                  requireWorkspaceChoice
+                    ? `${safeText(w.name)} (${w.id})`
+                    : w.default
+                      ? `${safeText(w.name)} (Default)`
+                      : safeText(w.name)
+                }
+              />
+            ))}
+          </Form.Dropdown>
+        )}
 
       {!initialParentId && (mode === "create" || activeWorkspace) && (
         <Form.Dropdown
@@ -626,6 +638,12 @@ export function TaskForm({
           onChange={handleProjectChange}
         >
           <Form.Dropdown.Item value="" title="Inbox" icon={Icon.Tray} />
+          {projectId && !wsProjects.some((p) => p.id === projectId) && (
+            <Form.Dropdown.Item
+              value={projectId}
+              title="Current Project (Unavailable)"
+            />
+          )}
           {wsProjects.map((p) => (
             <Form.Dropdown.Item
               key={p.id}
@@ -646,6 +664,12 @@ export function TaskForm({
           onChange={setSectionId}
         >
           <Form.Dropdown.Item value="" title="No Section" />
+          {sectionId && !projectSections.some((s) => s.id === sectionId) && (
+            <Form.Dropdown.Item
+              value={sectionId}
+              title="Current Section (Unavailable)"
+            />
+          )}
           {projectSections.map((s) => (
             <Form.Dropdown.Item
               key={s.id}
@@ -663,6 +687,15 @@ export function TaskForm({
           value={selectedLabels}
           onChange={setSelectedLabels}
         >
+          {selectedLabels
+            .filter((id) => !wsLabels.some((l) => l.id === id))
+            .map((id) => (
+              <Form.TagPicker.Item
+                key={id}
+                value={id}
+                title="Unavailable Label"
+              />
+            ))}
           {wsLabels.map((l) => (
             <Form.TagPicker.Item
               key={l.id}
@@ -788,6 +821,9 @@ export function TaskForm({
           <Form.Dropdown.Item value="deep" title="Deep Focus" />
           <Form.Dropdown.Item value="medium" title="Medium Energy" />
           <Form.Dropdown.Item value="low" title="Low Energy" />
+          {task?.energy === "minimal" && (
+            <Form.Dropdown.Item value="minimal" title="Minimal Energy" />
+          )}
         </Form.Dropdown>
       )}
 

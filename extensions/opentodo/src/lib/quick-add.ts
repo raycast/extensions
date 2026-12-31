@@ -7,6 +7,7 @@ import type {
   Workspace,
 } from "../api/types";
 import { getLocalNowHHMM, getLocalToday } from "./dates";
+import { safeText } from "./e2ee";
 import { getWriteWorkspaceId } from "./workspaces";
 
 export interface QuickAddOptions {
@@ -59,7 +60,7 @@ export async function executeQuickAdd(
     : undefined;
   if (targetProjectId && opts.workspaceProjects && !targetProject) {
     throw new Error(
-      `Parsed project is not in workspace "${opts.workspace?.name ?? "selected"}". Switch workspaces or specify a project in this workspace.`,
+      `Parsed project is not in workspace "${safeText(opts.workspace?.name, "selected")}". Switch workspaces or specify a project in this workspace.`,
     );
   }
 

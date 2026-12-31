@@ -38,7 +38,7 @@ export function saveMenuBarConfig(config: MenuBarConfig, scope?: string) {
 export function useMenuBarConfig() {
   const scope = scopePrefix();
   const cachedConfig = useMemo(() => readCachedMenuBarConfig(scope), [scope]);
-  const { data, mutate } = usePromise(
+  const { data, mutate, isLoading } = usePromise(
     async (key: string) => ({
       scope: key,
       config: await loadMenuBarConfig(key),
@@ -59,7 +59,7 @@ export function useMenuBarConfig() {
     [mutate, scope],
   );
 
-  return { config, updateConfig };
+  return { config, updateConfig, isLoading };
 }
 
 export function triggerMenuBarRefresh(): void {

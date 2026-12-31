@@ -36,11 +36,12 @@ import {
   habitTodayState,
   isHabitDueToday,
   habitTargetProgress,
+  submitHabitLog,
 } from "./lib/habits";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { addDaysYmd, getLocalTimeZone, getLocalToday } from "./lib/dates";
-import { safeText } from "./lib/e2ee";
+import { requireWritableText, safeText } from "./lib/e2ee";
 import {
   commandShortcut,
   shortcutLabels,
@@ -120,10 +121,11 @@ function CreateHabitForm({
     };
 
     try {
+      requireWritableText(await client.getMe());
       await client.createTask(payload);
       await showToast({
         style: Toast.Style.Success,
-        title: `Created habit "${title.trim()}"`,
+        title: `Created habit "${safeText(title.trim())}"`,
       });
       triggerMenuBarRefresh();
       await onCreated();
@@ -281,7 +283,7 @@ function HabitCheckInForm({
       } else {
         payload.state = state;
       }
-      await getOpenTodoClient().logHabit(habit.id, payload);
+      await submitHabitLog(getOpenTodoClient(), habit.id, payload);
       if (state === "done" || state === "tiny") await celebrateIfEnabled();
       await showToast({
         style: Toast.Style.Success,
@@ -389,7 +391,11 @@ export default function HabitsCommand({
     logHabit,
   } = useHabits(coreData?.tasks, { graduated: true });
 
-  const { data: habitDetail, revalidate: revalidateDetail } = useCachedPromise(
+  const {
+    data: habitDetail,
+    isLoading: detailLoading,
+    revalidate: revalidateDetail,
+  } = useCachedPromise(
     async (
       id: string,
       fromDate: string,
@@ -482,7 +488,12 @@ export default function HabitsCommand({
 
   return (
     <List
-      isLoading={(coreLoading || habitsLoading) && habits.length === 0}
+      isLoading={
+        !wsState.isLoaded ||
+        coreLoading ||
+        habitsLoading ||
+        (Boolean(selectedHabitId) && detailLoading)
+      }
       searchBarPlaceholder="Search habits…"
       isShowingDetail={habitsEnabled && wsHabits.length > 0}
       onSelectionChange={(id) => setSelectedHabitId(id)}
@@ -528,7 +539,7 @@ export default function HabitsCommand({
           title="Could not load habits"
           onRetry={refreshAll}
         />
-      ) : activeWs && !habitsEnabled ? (
+      ) : !wsState.isLoaded || !coreData ? null : activeWs && !habitsEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}
