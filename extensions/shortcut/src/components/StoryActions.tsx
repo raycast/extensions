@@ -11,25 +11,23 @@ import {
 } from "@raycast/api";
 import { Story, StorySlim, StorySearchResult } from "@useshortcut/client";
 import { getMemberName, getStoryColor } from "../helpers/storyHelpers";
-import { useGroups, useIterations, useLabelsMap, useMemberInfo, useMemberMap, useStoryWorkflow } from "../hooks";
+import { Workspace } from "../hooks";
 
 import shortcut from "../utils/shortcut";
 import StoryForm from "./StoryForm";
 
 export default function StoryActions({
   story,
+  workspace,
   mutate,
 }: {
   story?: Story | StorySlim | StorySearchResult;
+  workspace: Workspace;
   mutate: () => void;
 }) {
-  const { data: memberInfo } = useMemberInfo();
-  const { data: iterations } = useIterations();
-  const memberMap = useMemberMap();
-  const labelsMap = useLabelsMap();
+  const { memberInfo, iterations, groups: teams, memberMap, labelsMap, workflowMap } = workspace;
   const { pop } = useNavigation();
-  const workflow = useStoryWorkflow(story);
-  const { data: teams } = useGroups();
+  const workflow = story && workflowMap[story.workflow_id];
 
   const storyUpdateAction = (updater: () => Promise<any>) => async () => {
     try {
@@ -231,22 +229,16 @@ export default function StoryActions({
             >
               {Object.entries(labelsMap).map(([labelId, label]) => {
                 const existingLabelIds = story.label_ids || [];
-                const newLabelIds = existingLabelIds.includes(label.id)
-                  ? existingLabelIds.filter((id) => id !== label.id)
-                  : [...existingLabelIds, label.id];
+                const newLabels = existingLabelIds.includes(label.id)
+                  ? story.labels.filter(({ id }) => id !== label.id)
+                  : [...story.labels, label];
 
                 return (
                   <Action
                     title={label.name}
                     onAction={storyUpdateAction(() =>
                       shortcut.updateStory(story.id, {
-                        labels: newLabelIds.map((id) => {
-                          const label = labelsMap[id];
-
-                          return {
-                            name: label.name,
-                          };
-                        }),
+                        labels: newLabels.map(({ name }) => ({ name })),
                       })
                     )}
                     key={label.id}

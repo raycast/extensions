@@ -2,6 +2,10 @@
 
 ## [Fix] - {PR_MERGE_DATE}
 
+Fix running out of memory when searching or browsing stories and epics in large workspaces.
+
+## [Fix] - {PR_MERGE_DATE}
+
 Fix type errors in Search Stories and handle comments without text.
 
 ## [Improvement] - 2024-03-20
