@@ -14,6 +14,8 @@ type RequestOptions = {
   body?: object;
   /** Whether an answer without JSON is an error. Reading always needs it, most changes answer with an empty body. */
   needsData?: boolean;
+  /** Gives the request up. */
+  signal?: AbortSignal;
 };
 
 // The most inFakt returns at once.
@@ -82,7 +84,7 @@ export class ResponseError extends Error {
 /** Calls the API and rejects when inFakt refuses. `fetch` alone resolves for a 404 or a 422 as well. */
 export async function apiRequest<T>(
   path: string,
-  { method = "GET", body, needsData = method === "GET" }: RequestOptions = {},
+  { method = "GET", body, needsData = method === "GET", signal }: RequestOptions = {},
 ): Promise<T> {
   const isForm = body instanceof FormData;
   const response = await fetch(`${ApiBaseUrl}${path}`, {
@@ -90,6 +92,7 @@ export async function apiRequest<T>(
     // `fetch` describes a form by itself, together with the boundary between its parts.
     headers: isForm ? ApiKeyHeader : ApiHeaders,
     body: isForm ? body : body && JSON.stringify(body),
+    signal,
   });
   const data = parseBody(await response.text());
 
@@ -114,19 +117,29 @@ export async function fetchPdf(path: string) {
   return bytes;
 }
 
-/** Loads one page of a collection, in the shape Raycast's paginated hooks expect. */
-export function fetchPage<T>(path: string, filters: Filters = {}) {
-  return async ({ page }: { page: number }) => {
+/**
+ * Loads one page of a collection, in the shape Raycast's paginated hooks expect.
+ * `timeLimit` in milliseconds is for all the pages together, so its end goes from one page to the next as the cursor.
+ */
+export function fetchPage<T>(path: string, filters: Filters = {}, timeLimit?: number) {
+  return async ({ page, cursor }: { page: number; cursor?: number }) => {
+    const deadline = timeLimit && ((page > 0 && cursor) || Date.now() + timeLimit);
+    const signal = deadline ? AbortSignal.timeout(Math.max(0, deadline - Date.now())) : undefined;
     const offset = page * PAGE_SIZE;
     const query = new URLSearchParams(
       Object.entries(filters).flatMap(([key, values]) => [values].flat().map((value) => [key, value])),
     );
     query.set("limit", String(PAGE_SIZE));
     query.set("offset", String(offset));
-    const { entities, metainfo } = await apiRequest<ApiPaginatedResponse<T[]>>(`${path}?${query}`);
+    const { entities, metainfo } = await apiRequest<ApiPaginatedResponse<T[]>>(`${path}?${query}`, {
+      signal,
+    }).catch((error) => {
+      throw signal?.aborted ? new Error("inFakt did not answer in time") : error;
+    });
     if (!Array.isArray(entities) || !metainfo) throw new UnreadableAnswerError();
 
-    return { data: entities, hasMore: entities.length > 0 && offset + entities.length < metainfo.total_count };
+    const hasMore = entities.length > 0 && offset + entities.length < metainfo.total_count;
+    return { data: entities, hasMore, ...(deadline ? { cursor: deadline } : {}) };
   };
 }
 

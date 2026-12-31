@@ -14,6 +14,9 @@ export type WidgetInvoice = Pick<InvoiceObject, "uuid" | "status"> &
 const DEFAULT_CURRENCY = "PLN";
 const DUE_SOON_DAYS = 7;
 
+/** Raycast stops a widget after 30 seconds. This leaves it time to show what went wrong. */
+export const WIDGET_TIME_LIMIT = 20_000;
+
 const toApiDate = (date: Date) => format(date, "yyyy-MM-dd");
 
 /** What the client still has to pay, in grosze. */

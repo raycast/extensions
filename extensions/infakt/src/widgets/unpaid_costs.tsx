@@ -18,13 +18,15 @@ const MAX_ITEMS = 12;
 
 export default function UnpaidCosts() {
   const { show, layout } = getPreferenceValues<Preferences.Widgets.UnpaidCosts>();
-  const { unpaidCostsData, costsIsLoading, costsError, costsMutate, reloadCosts } = useUnpaidCosts();
+  const { unpaidCostsData, costsIsLoading, costsError, costsMutate, reloadCosts } = useUnpaidCosts({
+    filter: show === "overdue" ? "overdue" : "unpaid",
+    limit: MAX_ITEMS,
+  });
 
   const today = startOfToday();
   const items = unpaidCostsData
-    .map((cost) => ({ cost, label: costLabel(cost), due: dueLabel({ payment_date: cost.due_date }, today) }))
-    .filter(({ due }) => show !== "overdue" || due.isOverdue)
-    .slice(0, MAX_ITEMS);
+    .slice(0, MAX_ITEMS)
+    .map((cost) => ({ cost, label: costLabel(cost), due: dueLabel({ payment_date: cost.due_date }, today) }));
 
   async function setAsPaid(cost: CostObject) {
     const isConfirmed = await confirmAlert({

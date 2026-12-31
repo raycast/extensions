@@ -187,11 +187,11 @@ export function ActionsCost({ cost, reloadAfter, afterDelete, showsDetails = fal
         ) : null}
         {actions.includes("categorize") ? (
           <ActionPanel.Submenu title="Set Category" icon={Icon.Tag}>
-            {costCategories.map(({ value, title }) => (
+            {costCategories.map(({ value, title, name }) => (
               <Action
                 key={value}
                 title={title}
-                icon={title === cost.category ? Icon.CheckCircle : Icon.Circle}
+                icon={name === cost.category ? Icon.CheckCircle : Icon.Circle}
                 onAction={() => setCategory(value)}
               />
             ))}

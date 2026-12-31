@@ -3,6 +3,7 @@ import { Color, Detail, Icon } from "@raycast/api";
 import { ActionsCost, ReloadAfter } from "@/components/costs/ActionsCost";
 import { useCost } from "@/hooks/useCost";
 import { CostObject } from "@/types/cost";
+import { categoryLabel } from "@/utils/costCategories";
 import { costMarkdown, costStatus, statusLabel } from "@/utils/costs";
 import { formatPrice } from "@/utils/formatters";
 
@@ -54,7 +55,7 @@ export function DetailsCost({ uuid, cost: listedCost, reloadAfter, afterDelete, 
     { title: "Document Number", text: cost.number },
     { title: "Seller Tax Number", text: cost.seller_tax_code },
     { title: "Seller Bank Account", text: cost.seller_bank_account },
-    { title: "Category", text: cost.category },
+    { title: "Category", text: categoryLabel(cost.category) },
   ];
 
   return (
