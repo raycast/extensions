@@ -8,13 +8,14 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { extractWebpageToMarkdown } from "./lib/api";
+import { extractWebpageToMarkdown, tryValidateSafeHttpUrl } from "./lib/api";
 
 export default function ExtractWebpageCommand(
   props: LaunchProps<{ arguments: Arguments.ExtractWebpage }>,
 ) {
   const { apiKey } = getPreferenceValues<Preferences.ExtractWebpage>();
   const targetUrl = props.arguments.url;
+  const safeBrowserUrl = tryValidateSafeHttpUrl(targetUrl);
 
   const { data, isLoading, error, revalidate } = usePromise(
     async (url: string, key: string) => {
@@ -42,11 +43,13 @@ export default function ExtractWebpageCommand(
               content={data}
             />
           ) : null}
-          <Action.OpenInBrowser
-            title="Open Original URL"
-            icon={Icon.Globe}
-            url={targetUrl}
-          />
+          {safeBrowserUrl ? (
+            <Action.OpenInBrowser
+              title="Open Original URL"
+              icon={Icon.Globe}
+              url={safeBrowserUrl}
+            />
+          ) : null}
           <Action
             title="Retry"
             icon={Icon.RotateClockwise}
