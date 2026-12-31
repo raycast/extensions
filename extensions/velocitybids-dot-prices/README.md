@@ -15,5 +15,3 @@ Each band runs from the 25th to the 75th percentile. The snapshots stay fixed un
 ## Sources
 
 VelocityBids, [US State and Local Public Bid Benchmarks](https://github.com/deep-velocity/public-bid-benchmarks), release 2026-12-21-r2, and the [2027 index](https://www.velocitybids.ai/bid-tabs/2027-index) dated December 29, 2026. The public aggregates were reformatted as JSON. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) applies to the benchmark compilation. Code is MIT licensed.
-
-Use Node 22.22.2 or later. Run `npm ci`, `npm test`, `npm run lint` and `npm run build`.

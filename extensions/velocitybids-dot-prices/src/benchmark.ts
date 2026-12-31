@@ -22,27 +22,86 @@ const units: Record<string, string> = {
   LB: "pound",
 };
 
+const AMBIGUOUS_STATE_CODES = new Set([
+  "al",
+  "de",
+  "hi",
+  "id",
+  "in",
+  "la",
+  "ma",
+  "me",
+  "oh",
+  "ok",
+  "or",
+  "pa",
+]);
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function filterRows(rows: Benchmark[], kind: string, query: string) {
-  const words = query.toLowerCase().trim().split(/\s+/);
+  const rawWords = query.trim().split(/\s+/).filter(Boolean);
   const states = new Set(rows.map((row) => row.code.toLowerCase()));
+  const hasUnambiguousState = rawWords.some((raw) => {
+    const lower = raw.toLowerCase();
+    return (
+      lower.length === 2 &&
+      states.has(lower) &&
+      !AMBIGUOUS_STATE_CODES.has(lower)
+    );
+  });
+
+  const tokens = rawWords.map((raw, index) => {
+    const lower = raw.toLowerCase();
+    const prev = rawWords[index - 1] ?? "";
+    const followsNumber = /^\d+(?:\.\d+)?$/.test(prev);
+    const isAmbiguous = AMBIGUOUS_STATE_CODES.has(lower);
+    const isStateCode =
+      lower.length === 2 &&
+      states.has(lower) &&
+      !followsNumber &&
+      (!isAmbiguous ||
+        raw === raw.toUpperCase() ||
+        (index === 0 && !hasUnambiguousState));
+    const isNumber = /^\d+$/.test(lower);
+    const isYear = /^(19|20)\d{2}$/.test(lower);
+    return {
+      lower,
+      isStateCode,
+      isYear,
+      wordRegex: isNumber
+        ? new RegExp(`(?:^|[^0-9a-z])${escapeRegExp(lower)}(?:$|[^0-9a-z])`)
+        : null,
+    };
+  });
+
   return rows.filter((row) => {
     if (kind && row.kind !== kind) return false;
-    const fields = [
+    if (tokens.length === 0) return true;
+    const primaryFields = [
       row.code,
       row.state,
       row.item,
       row.kind,
       row.unit,
       units[row.unit],
-      row.period,
     ]
+      .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    return words.every((word) =>
-      word.length === 2 && states.has(word)
-        ? row.code.toLowerCase() === word
-        : fields.includes(word),
-    );
+    const allFields = `${primaryFields} ${row.period.toLowerCase()}`;
+
+    return tokens.every((token) => {
+      if (token.isStateCode) {
+        return row.code.toLowerCase() === token.lower;
+      }
+      if (token.wordRegex) {
+        return token.wordRegex.test(token.isYear ? allFields : primaryFields);
+      }
+      return allFields.includes(token.lower);
+    });
   });
 }
 
