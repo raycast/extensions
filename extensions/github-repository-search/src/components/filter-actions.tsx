@@ -86,7 +86,14 @@ export function FilterActions(props: {
 
   return (
     <ActionPanel.Section title="Filters">
-      <ActionPanel.Submenu title="Language" icon={octicon("code")} shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}>
+      <ActionPanel.Submenu
+        title="Language"
+        icon={octicon("code")}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+        }}
+      >
         <Action
           title={resetTitle("Any Language", "language")}
           icon={checkmark(!typed("language"))}
@@ -104,7 +111,10 @@ export function FilterActions(props: {
       <ActionPanel.Submenu
         title="Owner"
         icon={octicon("organization")}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "u" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+        }}
         isLoading={owners.isLoading}
         onOpen={owners.onOpen}
       >
@@ -134,7 +144,14 @@ export function FilterActions(props: {
           />
         ))}
       </ActionPanel.Submenu>
-      <ActionPanel.Submenu title="Stars" icon={octicon("star")} shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}>
+      <ActionPanel.Submenu
+        title="Stars"
+        icon={octicon("star")}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "t" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "t" },
+        }}
+      >
         <Action
           title={resetTitle("Any Number of Stars", "stars")}
           icon={checkmark(!typed("stars"))}
@@ -152,7 +169,10 @@ export function FilterActions(props: {
       <ActionPanel.Submenu
         title="Forks"
         icon={octicon("repo-forked")}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "f" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "f" },
+        }}
       >
         <Action
           title="Exclude Forks"

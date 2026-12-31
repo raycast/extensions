@@ -9,7 +9,9 @@ import {
   LaunchProps,
 } from "@raycast/api";
 import { isValidUrl } from "./utils.js";
+import { takenLink } from "./lib/url.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
+import { settleOnStart } from "./lib/jobs/env.js";
 import { DownloadForm } from "./views/download-form.js";
 
 const { autoLoadUrlFromClipboard, autoLoadUrlFromSelectedText, enableBrowserExtensionSupport } =
@@ -21,6 +23,8 @@ export default function Command(props: LaunchProps) {
   const [startupDone, setStartupDone] = useState(false);
 
   useEffect(() => {
+    // Downloads that finished while no command was open: recorded and counted now, without holding up the form.
+    void settleOnStart();
     // Spotify downloads are gone: what they kept in the support folder goes too.
     void removeSpotdlLeftovers(environment.supportPath);
     (async () => {
@@ -39,7 +43,7 @@ export default function Command(props: LaunchProps) {
         try {
           // Trimmed: a copied link often ends with a space or a newline.
           const text = (await Clipboard.readText())?.trim();
-          if (text && isValidUrl(text)) loaded = text;
+          loaded = takenLink(text) ?? "";
         } catch {
           /* clipboard unavailable — the form opens empty */
         }
@@ -47,7 +51,7 @@ export default function Command(props: LaunchProps) {
       if (!loaded && autoLoadUrlFromSelectedText) {
         try {
           const text = (await getSelectedText()).trim();
-          if (text && isValidUrl(text)) loaded = text;
+          loaded = takenLink(text) ?? "";
         } catch {
           /* no selection */
         }

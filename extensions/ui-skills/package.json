@@ -1,0 +1,36 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ui-skills",
+  "title": "UI Skills",
+  "description": "Search curated design engineering skills from UI Skills, preview SKILL.md, and copy install commands.",
+  "icon": "icon.png",
+  "author": "inv1nc1ble",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["Developer Tools", "Design Tools"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-skills",
+      "title": "Search UI Skills",
+      "description": "Search design engineering skills from ui-skills.com by task, keyword, or author.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}

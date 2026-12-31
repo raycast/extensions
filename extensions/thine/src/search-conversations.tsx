@@ -2,9 +2,9 @@ import { Action, ActionPanel, Detail, Icon, List, Keyboard, useNavigation } from
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { client, connect, SignInError } from "./auth";
-import { Entry, formatWhen, Kind, literal, lookup, parseDetail, parseResults } from "./data";
+import { Entry, formatWhen, hasHistoryLimit, Kind, literal, lookup, parseDetail, parseResults } from "./data";
 import { samples } from "./samples";
-import { call, PlanError } from "./service";
+import { call, HistoryLimitError } from "./service";
 
 const setup = "https://www.thine.com/mcp";
 async function tryConnect() {
@@ -34,9 +34,11 @@ function ReadEntry({ item, demo }: { item: Entry; demo: boolean }) {
   const body = demo ? item.excerpt : data;
   const display = signedOut
     ? "Your Thine sign-in has expired. Connect Thine again to read this result."
-    : error
-      ? "Could not open this result. Check your connection and try again."
-      : (body ?? "");
+    : error instanceof HistoryLimitError
+      ? "This result is outside the last 7 days. Go back and refresh your search."
+      : error
+        ? "Could not open this result. Go back and refresh your search or try again."
+        : (body ?? "");
   async function reconnect() {
     if (await tryConnect()) revalidate();
   }
@@ -68,13 +70,11 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
   const { pop } = useNavigation();
   const abortable = useRef<AbortController>(null);
   const { data, error, isLoading, revalidate } = usePromise(
-    async (kind: Kind, query: string, limit: number) => ({
-      kind,
-      query,
-      items: demo
-        ? samples(kind, query)
-        : parseResults(await call(lookup(kind, query, limit), abortable.current!.signal), kind, !!query.trim()),
-    }),
+    async (kind: Kind, query: string, limit: number) => {
+      if (demo) return { kind, query, items: samples(kind, query), limited: false };
+      const result = await call(lookup(kind, query, limit), abortable.current!.signal);
+      return { kind, query, items: parseResults(result, kind, !!query.trim()), limited: hasHistoryLimit(result) };
+    },
     [kind, query, limit],
     {
       abortable,
@@ -85,13 +85,10 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
   );
   // Results from the previous source or search stay in `data` until the new ones arrive.
   const outdated = !!data && (data.kind !== kind || data.query !== query);
-  const items = data && !outdated ? data.items : [];
-  const loading = isLoading || outdated;
-  const message = !error
-    ? ""
-    : error instanceof PlanError
-      ? "This account needs Thine MCP access."
-      : "Check your connection or reconnect Thine in Raycast preferences.";
+  const items = data && !outdated && !error ? data.items : [];
+  const loading = isLoading || (outdated && !error);
+  const limited = !outdated && !error && data?.limited;
+  const message = error ? "Check your connection or reconnect Thine in Raycast preferences." : "";
   const refresh = (
     <Action
       title="Refresh"
@@ -130,7 +127,15 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
       {!items.length && !loading ? (
         <List.EmptyView
           icon={message ? Icon.ExclamationMark : Icon.MagnifyingGlass}
-          title={message ? "Couldn’t Load Thine" : query ? "No Matches" : "No " + subject + " Yet"}
+          title={
+            message
+              ? "Couldn’t Load Thine"
+              : limited
+                ? "No " + (query ? "Matches" : subject) + " in the Last 7 Days"
+                : query
+                  ? "No Matches"
+                  : "No " + subject + " Yet"
+          }
           description={
             message ||
             (query ? "Try a shorter phrase or change the source." : "Record a conversation in Thine to see it here.")
@@ -143,7 +148,10 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
           }
         />
       ) : null}
-      <List.Section title={(demo ? "Sample " : query ? "Matching " : "Recent ") + subject}>
+      <List.Section
+        title={(demo ? "Sample " : query ? "Matching " : "Recent ") + subject}
+        subtitle={limited ? "Last 7 days" : undefined}
+      >
         {items.map((item) => (
           <List.Item
             key={item.id}
@@ -212,7 +220,7 @@ export default function Command() {
         <List.Section title="Thine">
           <List.Item
             title="Connect Thine"
-            subtitle="Read your conversations and meeting notes"
+            subtitle="Search summaries and meeting notes with any Thine account"
             icon="extension-icon.png"
             actions={
               <ActionPanel>
@@ -233,7 +241,7 @@ export default function Command() {
           />
           <List.Item
             title="Setup Guide"
-            subtitle="Access requires Thine Intelligence"
+            subtitle="Free includes the last 7 days. Intelligence adds full history."
             icon={Icon.Book}
             actions={
               <ActionPanel>

@@ -168,7 +168,6 @@ export function AskCompareModelsView() {
   if (viewState === "form") {
     return (
       <Form
-        navigationTitle="Compare Models"
         isLoading={isLoading}
         actions={
           <ActionPanel>

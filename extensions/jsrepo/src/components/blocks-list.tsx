@@ -215,7 +215,7 @@ export function BlockListItem({
 									shortcut={
 										i <= 9
 											? ({
-													key: i.toString() as Keyboard.Shortcut["key"],
+													key: i.toString() as Keyboard.KeyEquivalent,
 													modifiers: ["cmd"],
 												} satisfies Keyboard.Shortcut)
 											: undefined
