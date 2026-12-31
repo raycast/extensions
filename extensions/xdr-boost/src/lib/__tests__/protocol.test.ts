@@ -67,14 +67,14 @@ describe("helper protocol", () => {
       hash.update(`${Buffer.byteLength(file)}:${file}${bytes.length}:`).update(bytes);
     }
     expect({ protocol: HELPER_PROTOCOL, sha256: hash.digest("hex") }).toEqual({
-      protocol: 12,
-      sha256: "bff2dd2f03f51cb583a3fa0188357f2b2005b903746495b7368b817eab7073be",
+      protocol: 13,
+      sha256: "b0ed0095c82c4fc97e1f154497828cc447fea2dfd2fb4d64b2c7623c872f9be4",
     });
     expect(fingerprint).toEqual({
-      protocol: 12,
+      protocol: 13,
       encodingGamma: "2.2",
       builtInMaxGain: "pow(1.75, encodingGamma)",
-      headroomShare: "0.6",
+      headroomShare: "0.625",
       headroomSafety: "0.95",
       profiles: ["1600/nil", "1600/560", "2000/560", "1600/560"],
     });
