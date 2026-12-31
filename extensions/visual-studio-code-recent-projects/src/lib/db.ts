@@ -8,7 +8,7 @@ import { build } from "./preferences";
 import { EntryLike, RecentEntries } from "./types";
 import { isMac, isSameEntry, isWin } from "./utils";
 import { execFilePromise } from "../utils/exec";
-import { getDataFolderName, getProductJSONPath } from "./vscode";
+import { assertBuildSupported, getDataFolderName, getProductJSONPath } from "./vscode";
 
 // VS Code currently persists recent workspaces under `recently.opened`, while
 // older Electron-main builds used `history.recentlyOpenedPathsList`.
@@ -310,6 +310,7 @@ export function useRecentEntries() {
 }
 
 export async function getRecentEntries(): Promise<EntryLike[]> {
+  assertBuildSupported();
   const databasePath = getStateDatabasePath();
   const fallbackEntries = getFallbackEntries();
   if (!fs.existsSync(databasePath)) {

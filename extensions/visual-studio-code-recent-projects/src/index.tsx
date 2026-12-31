@@ -10,7 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { runAppleScript, usePromise } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { basename, dirname } from "path";
 import { useEffect, useState } from "react";
 import tildify from "tildify";
@@ -265,11 +265,7 @@ function LocalItem(
       try {
         await openLocalProject(props.uri, editorApp, closeOtherWindows !== revert, isFileEntry(props.entry));
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Failed to open in ${build}`,
-          message: getErrorMessage(error),
-        });
+        await showFailureToast(error, { title: `Failed to open in ${build}` });
       }
     };
 

@@ -177,15 +177,18 @@ function cliPaths(): Record<string, string> {
   return cliPaths;
 }
 
+export function assertBuildSupported() {
+  const buildName = getBuildNamePreference();
+  if (!isWin && !isMac && !cliPaths()[buildName]) {
+    throw new Error(`${buildName} is not supported on Linux. Select Code in the extension preferences.`);
+  }
+}
+
 function getVSCodeCLIFilename(): string {
+  assertBuildSupported();
   const availableCliPaths = cliPaths();
   const name = availableCliPaths[getBuildNamePreference()];
   if (!name || name.length <= 0) {
-    if (!isWin && !isMac) {
-      throw new Error(
-        `${getBuildNamePreference()} is not supported on Linux. Select Code in the extension preferences.`,
-      );
-    }
     return availableCliPaths.Code;
   }
   return name;
