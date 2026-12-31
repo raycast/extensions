@@ -55,7 +55,7 @@ export default function QuickNote(props: LaunchProps<{ draftValues: Values }>) {
         autoFocus
         defaultValue={props.draftValues?.body ?? props.fallbackText}
       />
-      <SpaceField />
+      <SpaceField chosen={props.draftValues?.space} />
     </Form>
   );
 }

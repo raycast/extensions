@@ -8,6 +8,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { environment, OAuth } from "@raycast/api";
 import { API, caute, CauteError, type TokenSource } from "./http";
+import { shared } from "./shared";
 
 const CLIENT_ID = "caute-raycast";
 const SCOPES = "items:write items:read search notes:write";
@@ -118,15 +119,16 @@ function renew(refused?: string): Promise<string> {
   });
 }
 
+/** One sign-in, however many requests find they need it: a form asks for its tags and its spaces at the same moment. */
+const connect = shared(async (refused?: string) => (await renew(refused)) || signIn());
+
 const tokens: TokenSource = {
   async token() {
     const kept = await client.getTokens();
     if (kept && !kept.isExpired()) return kept.accessToken;
-    return (kept && (await renew())) || signIn();
+    return connect();
   },
-  async rejected(refused) {
-    return (await renew(refused)) || signIn();
-  },
+  rejected: (refused) => connect(refused),
 };
 
 export const api = caute({ tokens });

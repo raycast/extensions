@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import { currentPage } from "./lib/here";
 import { save } from "./lib/save";
-import { inWords, openAction } from "./lib/say";
+import { inWords, openAction, sayWhyNot } from "./lib/say";
 import { api } from "./lib/session";
 
 /** Save the page in front, with nothing to fill in. */
@@ -15,7 +15,13 @@ export default async function SavePage() {
       message: "Open one in your browser first",
       primaryAction: {
         title: "Save Something Else",
-        onAction: () => launchCommand({ name: "save", type: LaunchType.UserInitiated }),
+        onAction: async () => {
+          try {
+            await launchCommand({ name: "save", type: LaunchType.UserInitiated });
+          } catch (error) {
+            await sayWhyNot("Couldn't open Save to Caute", error, "Check that it's turned on in Raycast's settings.");
+          }
+        },
       },
     });
     return;

@@ -15,6 +15,8 @@ extension saves to it and searches it without leaving the keyboard.
 The first time you use a command, Caute opens in your browser and asks what Raycast may do and which spaces it may use.
 You need a [Caute account](https://app.getcaute.com). There is nothing to copy or paste.
 
+Everything here works with a free account. [Paid plans](https://getcaute.com/help/plans) add room for more files.
+
 To disconnect it, open **Settings**, **Apps and tokens** in Caute.
 
 ## Good to know

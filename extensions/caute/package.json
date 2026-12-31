@@ -2,43 +2,70 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "caute",
   "title": "Caute",
-  "description": "Save pages, files and thoughts to Caute, and find anything you've saved by its words or its meaning.",
+  "description": "Save pages, files and thoughts to your Caute account, and find anything you've saved by its words or its meaning.",
   "icon": "icon.png",
   "owner": "axionary",
   "access": "public",
   "author": "john_cromwell",
-  "platforms": ["macOS"],
-  "categories": ["Productivity", "Web"],
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
   "license": "MIT",
-  "keywords": ["bookmarks", "read later", "notes", "knowledge", "save"],
+  "keywords": [
+    "bookmarks",
+    "read later",
+    "notes",
+    "knowledge",
+    "save"
+  ],
   "commands": [
     {
       "name": "search",
       "title": "Search Caute",
+      "subtitle": "Caute",
       "description": "Find anything you've saved by its words or its meaning, and see the passage that matched",
       "mode": "view",
-      "keywords": ["find"]
+      "keywords": [
+        "find"
+      ]
     },
     {
       "name": "save",
       "title": "Save to Caute",
+      "subtitle": "Caute",
       "description": "Save the page you're on, selected text, files or the clipboard, with tags and a note if you like",
       "mode": "view",
-      "keywords": ["add", "bookmark", "capture"]
+      "keywords": [
+        "add",
+        "bookmark",
+        "capture"
+      ]
     },
     {
       "name": "save-page",
       "title": "Save This Page",
+      "subtitle": "Caute",
       "description": "Save the page in your browser straight away, with nothing to fill in",
       "mode": "no-view",
-      "keywords": ["bookmark", "tab"]
+      "keywords": [
+        "bookmark",
+        "tab"
+      ]
     },
     {
       "name": "quick-note",
       "title": "Quick Note",
+      "subtitle": "Caute",
       "description": "Write a note and keep it in Caute",
       "mode": "view",
-      "keywords": ["write", "thought"]
+      "keywords": [
+        "write",
+        "thought"
+      ]
     }
   ],
   "dependencies": {
@@ -51,8 +78,7 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "typescript": "~5.9.3",
-    "vitest": "^5.0.1"
+    "typescript": "~5.9.3"
   },
   "scripts": {
     "build": "ray build",
@@ -60,7 +86,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

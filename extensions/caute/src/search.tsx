@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, type LaunchProps, List } from "@ra
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { kindName, plain, type Result, search } from "./lib/library";
-import { cardLink, sayWhyNot } from "./lib/say";
+import { cardLink, inWords } from "./lib/say";
 import { api } from "./lib/session";
 
 const PAUSE_MS = 300;
@@ -20,17 +20,19 @@ export default function Search(props: LaunchProps) {
   }, [typed]);
 
   const asked = query.length > 1;
-  const { data, isLoading } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (words: string) => search(api, words, abortable.current?.signal),
     [query],
     {
       abortable,
       execute: asked,
       keepPreviousData: true,
-      onError: (error) => void sayWhyNot("Couldn't search Caute", error),
+      failureToastOptions: { title: "Couldn't search Caute" },
     },
   );
-  const results = asked ? (data ?? []) : [];
+  const failed = asked && !isLoading && error;
+  // What an earlier search found is not an answer to one that failed.
+  const results = asked && !failed ? (data ?? []) : [];
 
   return (
     <List
@@ -41,13 +43,26 @@ export default function Search(props: LaunchProps) {
       filtering={false}
       searchBarPlaceholder="Search what you've saved, by its words or its meaning"
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={asked && !isLoading ? "Nothing found" : "Search Caute"}
-        description={
-          asked && !isLoading ? "Try other words, or describe what it was about." : "Type what you remember about it."
-        }
-      />
+      {failed ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't search Caute"
+          description={inWords(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={asked && !isLoading ? "Nothing found" : "Search Caute"}
+          description={
+            asked && !isLoading ? "Try other words, or describe what it was about." : "Type what you remember about it."
+          }
+        />
+      )}
       {results.map((result) => (
         <Found key={result.item.id} result={result} detail={detail} toggle={() => setDetail(!detail)} />
       ))}
