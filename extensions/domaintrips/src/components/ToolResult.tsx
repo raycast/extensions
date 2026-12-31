@@ -27,7 +27,7 @@ function RawJson({ title, json }: { title: string; json: string }) {
       markdown={"```json\n" + json + "\n```"}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy JSON" content={json} />
+          <Action.CopyToClipboard title="Copy JSON" icon={Icon.Clipboard} content={json} />
         </ActionPanel>
       }
     />
@@ -54,8 +54,8 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
           <ActionPanel>
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-            <Action.OpenInBrowser title="Manage API Keys" url={`${SITE_URL}/dashboard/api-keys`} />
-            <Action.OpenInBrowser title="View Plans" url={`${SITE_URL}/pricing`} />
+            <Action.OpenInBrowser title="Manage API Keys" icon={Icon.Key} url={`${SITE_URL}/dashboard/api-keys`} />
+            <Action.OpenInBrowser title="View Plans" icon={Icon.CreditCard} url={`${SITE_URL}/pricing`} />
           </ActionPanel>
         }
       />
@@ -99,15 +99,20 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
       actions={
         <ActionPanel>
           <Action.Push title="Show Raw JSON" icon={Icon.Code} target={<RawJson title={title} json={json} />} />
-          <Action.CopyToClipboard title="Copy JSON" content={json} shortcut={Keyboard.Shortcut.Common.Copy} />
-          <Action.CopyToClipboard title="Copy Target" content={target} />
+          <Action.CopyToClipboard
+            title="Copy JSON"
+            icon={Icon.Clipboard}
+            content={json}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+          />
+          <Action.CopyToClipboard title="Copy Target" icon={Icon.Clipboard} content={target} />
           <Action
             title="Run Again"
             icon={Icon.ArrowClockwise}
             onAction={revalidate}
             shortcut={Keyboard.Shortcut.Common.Refresh}
           />
-          <Action.OpenInBrowser title="Open DomainTrips" url={SITE_URL} />
+          <Action.OpenInBrowser title="Open DomainTrips" icon={Icon.Globe} url={SITE_URL} />
         </ActionPanel>
       }
     />
