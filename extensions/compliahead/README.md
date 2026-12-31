@@ -30,4 +30,4 @@ Local-first AI compliance and gap verification for **ISO/IEC 42001**, **EU AI Ac
 - Privacy Policy: [compliahead.org/privacy](https://compliahead.org/privacy)
 - Source Code: [github.com/jeffmichaeljohnson-tech/compliahead](https://github.com/jeffmichaeljohnson-tech/compliahead)
 
-*Conformity: NOT CLAIMED.*
+_Conformity: NOT CLAIMED._

@@ -9,9 +9,11 @@ This Raycast extension (`extensions/compliahead`) is licensed under the **MIT Li
 ## 2. Raycast Extension Dependencies (`package.json` / `package-lock.json`)
 
 ### Runtime Dependencies
+
 - **`@raycast/api`** (`1.104.25`) — MIT License
 
 ### Development Dependencies
+
 - **`@raycast/eslint-config`** (`1.0.11`) — MIT License
 - **`@types/node`** (`22.19.17`) — MIT License
 - **`@types/react`** (`19.0.10`) — MIT License
