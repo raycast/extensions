@@ -1,0 +1,96 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "qoder-sessions",
+  "title": "Qoder Sessions",
+  "description": "Search local Qoder CLI, Qoder App, and Qoder IDE sessions, and resume them in your terminal or open their workspaces.",
+  "icon": "icon.png",
+  "author": "ly525",
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "qoder",
+    "session",
+    "agent",
+    "resume",
+    "search"
+  ],
+  "commands": [
+    {
+      "name": "search-sessions",
+      "title": "Search Qoder Sessions",
+      "description": "Search local Qoder sessions and resume them in your terminal",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "qodercliPath",
+          "title": "Qoder CLI",
+          "description": "Command used to resume a session, for example qodercli or qoder",
+          "type": "textfield",
+          "required": false,
+          "default": "qodercli"
+        },
+        {
+          "name": "terminal",
+          "title": "Terminal",
+          "description": "Terminal used by the Resume action",
+          "type": "dropdown",
+          "required": false,
+          "default": "Terminal",
+          "data": [
+            {
+              "title": "Terminal",
+              "value": "Terminal"
+            },
+            {
+              "title": "iTerm2",
+              "value": "iTerm2"
+            },
+            {
+              "title": "Warp",
+              "value": "Warp"
+            },
+            {
+              "title": "Ghostty",
+              "value": "Ghostty"
+            }
+          ]
+        },
+        {
+          "name": "includeSubagents",
+          "title": "Subagents",
+          "label": "Include subagent sessions",
+          "description": "Also list subagent transcripts stored under each session",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.10.3",
+    "typescript": "^5.7.0"
+  },
+  "version": "0.1.0"
+}
