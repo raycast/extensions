@@ -10906,6 +10906,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
   },
+  {
+    name: "qsg-verify",
+    title: "QSG Verify",
+    description:
+      "Let AI assistants check whether downloaded npm packages and release files match their published source through the online QSG Weigh Station. Free basic checks; no account or API key required. A match does not mean the software is safe.",
+    icon: "https://github.com/quorumsealgroup.png",
+    homepage: "https://github.com/quorumsealgroup/qsg-verify-mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "github:quorumsealgroup/qsg-verify-mcp",
+      ],
+    },
+    remoteUrl: "https://mcp.qsgcyber.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
