@@ -47,20 +47,23 @@ const AFTER_TWO = "alf all and ish less more odd off or rad rem to tv up";
 
 const oneOf = (...groups: string[]): string => `(?:${groups.flatMap((group) => group.split(" ")).join("|")})`;
 
-/** What makes even one digit before it a number, but for the words in VOWELLESS. */
-const UNIT = oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, ARABIC, "[bcdghklmpstvwx]");
+/**
+ * What makes even one digit before it a number, but for the words in VOWELLESS. Not b and d,
+ * as 2b is أب and 8d قد far more often than billions and days.
+ */
+const UNIT = oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, ARABIC, "[cghklmpstvwx]");
 /** Units that two digits are enough for, or a decimal: these also read as words. */
 const MEASURE = oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, ARABIC, AFTER_TWO);
 
 /**
  * One digit and a unit, but in small letters more often a common word without its
- * vowels: 3am عام, 3ml عمل, 5d خد. In doubt it is a number, as a measurement turned
+ * vowels: 3am عام, 3ml عمل, 7lm حلم. In doubt it is a number, as a measurement turned
  * into a word is worse than a word that stays as typed.
  */
 const VOWELLESS: ReadonlySet<string> = new Set(
   (
     "2lm 2tl 3am 3bar 3bd 3dl 3em 3l 3le 3lm 3m 3ma 3mar 3mi 3ml 3mo 3nd 3omr 3rs 3sr 3tl 3yd 3yen " +
-    "5bar 5d 5ms 5yer 6b 7b 7bit 7d 7gr 7l 7lm 7ma 7mar 7omr 7sana 7yen 8lm 8yer 9lm"
+    "5bar 5ms 5yer 7bit 7gr 7l 7lm 7ma 7mar 7omr 7sana 7yen 8lm 8yer 9lm"
   ).split(" "),
 );
 
@@ -86,7 +89,7 @@ export const DECIMAL = `${START}${BEFORE}?\\d+(?:[.,]\\d+)+(?:${MEASURE}|[a-z]*)
 
 /** Units that are not letters or digits alone: 5µg and 3m². */
 const MARKED = "(?:[µμ][a-z]{1,3}|(?:[kcmd]?m|ft|in)[²³])";
-const ANY_UNIT = `(?:${MARKED}|${UNIT})`;
+const ANY_UNIT = `(?:${MARKED}|${UNIT}|[bd])`;
 /** What a rate is counted by, as in $5/month and 5kg/m²; not Arabizi, as the yom of 20/yom is read. */
 const PER = `/(?:${MARKED}|${oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS)}|[a-z]|s2|nights?|person|users?|seat|unit|piece|kwh)`;
 const PART = `${SIGN}?${NUMBER}(?:${SCALE}|${ANY_UNIT})?`;
@@ -125,6 +128,7 @@ const AMOUNT = new RegExp(
 const CAPITAL_CODE = new RegExp(`^${MORE_CODES.toUpperCase()}\\d+(?:[kmbKMB]|bn|BN)?$`, "u");
 
 const SINGLE = new RegExp(`^\\d${UNIT}$`, "iu");
+const CAPITAL_LETTER = /^\d[BD]$/;
 /** 3AM, 3D and 3mL are written as units are. */
 const isVowelless = (word: string): boolean =>
   /^\d\p{L}\p{Ll}*$/u.test(word) && word !== word.toUpperCase() && VOWELLESS.has(word.toLowerCase());
@@ -145,6 +149,7 @@ const FOREIGN = /(?![\p{Script=Latin}ʼ])\p{L}/u;
 export function digitsOf(word: string): "number" | "letters" | "unsure" {
   if (!/\p{L}/u.test(word) || !/\d/.test(word)) return "letters";
   if (AMOUNT.test(word) || CAPITAL_CODE.test(word) || FOREIGN.test(word.slice(word.search(/\d/)))) return "number";
+  if (CAPITAL_LETTER.test(word)) return "number";
   if (SINGLE.test(word)) return isVowelless(word) ? "letters" : "number";
   const counted = COUNTED.exec(word);
   if (!counted) return "letters";
