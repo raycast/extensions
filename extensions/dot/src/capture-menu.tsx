@@ -177,7 +177,7 @@ export function CaptureMenu({ read, screenshotId }: Props) {
     setSelected(id);
   }
 
-  const { edit, remove, save } = useActionControls(updateLibrary);
+  const { edit, remove, save } = useActionControls(library, updateLibrary);
 
   function manage() {
     if (!library || busy.current) return;

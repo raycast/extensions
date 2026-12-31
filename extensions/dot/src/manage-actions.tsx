@@ -16,12 +16,13 @@ import { ActionLibrary, builtins, loadActions, QuickAction, saveAction, SavedAct
 
 type Changed = (library: ActionLibrary, selected?: string) => void;
 
-export function useActionControls(onChange: Changed) {
+export function useActionControls(library: ActionLibrary | null | undefined, onChange: Changed) {
   const { push, pop } = useNavigation();
 
   async function save(value: QuickAction, existingId?: string) {
-    const id = await saveAction(value, existingId);
-    onChange(await loadActions(), id);
+    if (!library) return false;
+    const saved = await saveAction(library, value, existingId);
+    onChange(saved.library, saved.id);
     pop();
     return true;
   }
@@ -68,7 +69,7 @@ export function ManageActions({
     setSelected(id);
     onChange(items, id);
   };
-  const { edit, remove } = useActionControls(update);
+  const { edit, remove } = useActionControls(library, update);
 
   async function toggle(id: string, hidden: boolean) {
     try {

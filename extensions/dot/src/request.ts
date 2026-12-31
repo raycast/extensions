@@ -42,6 +42,10 @@ export function builtins(reminderTime: string, silent = false) {
 const prefix = "action:";
 export type ActionLibrary = { saved: SavedAction[]; hidden: string[] };
 
+function byTitle(a: SavedAction, b: SavedAction) {
+  return a.title.localeCompare(b.title);
+}
+
 export async function loadActions(): Promise<ActionLibrary> {
   const values = await LocalStorage.allItems();
   const saved: SavedAction[] = [];
@@ -58,12 +62,20 @@ export async function loadActions(): Promise<ActionLibrary> {
       // A damaged record must not prevent other saved actions from loading.
     }
   }
-  return { saved: saved.sort((a, b) => a.title.localeCompare(b.title)), hidden };
+  return { saved: saved.sort(byTitle), hidden };
 }
 
-export async function saveAction({ title, instruction }: QuickAction, id = prefix + randomUUID()) {
+export async function saveAction(
+  library: ActionLibrary,
+  { title, instruction }: QuickAction,
+  id = prefix + randomUUID(),
+) {
+  // A failed read after a successful write must never prompt the user to save a second copy.
+  const saved = library.saved.filter((item) => item.id !== id);
+  saved.push({ id, title, instruction });
+  const next = { ...library, saved: saved.sort(byTitle) };
   await LocalStorage.setItem(id, JSON.stringify({ title, instruction }));
-  return id;
+  return { id, library: next };
 }
 
 export async function setHidden(id: string, hidden: boolean) {

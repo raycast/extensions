@@ -2,6 +2,8 @@
 
 Send selected text or a screenshot to your ChatGPT dot through Apple Mail on macOS. Both commands show the same quick actions. You can review the capture and the request together before you send them.
 
+**Both commands require an eligible [paid ChatGPT plan](https://chatgpt.com/pricing/) and a [Dot email address](https://help.openai.com/en/articles/20001732-set-up-and-use-your-dots-email).** ChatGPT Free does not include Dot email. If you use a workspace, check that your admin allows Dot email before installing.
+
 ## Set up Apple Mail once
 
 1. [Set up email for your dot](https://help.openai.com/en/articles/20001732-set-up-and-use-your-dots-email). Copy its full address from its ChatGPT profile into **Dot Email** in the extension preferences. The extension accepts one address at `dotmail.com` or a subdomain such as `workspace.dotmail.com`.

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "dot",
   "title": "Dot - Delegate Your Tasks to Dot",
-  "description": "Send selected text or a screenshot to your ChatGPT dot via Apple Mail.",
+  "description": "Send selected text or a screenshot to your ChatGPT dot via Apple Mail. Both commands require an eligible paid ChatGPT plan with Dot email.",
   "icon": "icon.png",
   "author": "ViGeng",
   "license": "MIT",
@@ -46,7 +46,7 @@
       "type": "textfield",
       "required": true,
       "placeholder": "your-dot@dotmail.com",
-      "description": "Enter the full email address shown in your dot’s profile in ChatGPT."
+      "description": "Enter the full address from your dot’s profile in ChatGPT. If you don’t see an address, check that your plan and workspace allow Dot email."
     },
     {
       "name": "senderEmail",
