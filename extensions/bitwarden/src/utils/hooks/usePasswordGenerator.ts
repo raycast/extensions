@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 import { useEffect, useReducer } from "react";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
-import { PasswordGeneratorOptions } from "~/types/passwords";
+import { PasswordGeneratorOptions, PasswordType } from "~/types/passwords";
 import useAbortController from "~/utils/hooks/useAbortController";
 import { useBitwarden } from "~/context/bitwarden";
 import { getPasswordGeneratorOptions } from "~/utils/passwords";
@@ -54,13 +54,20 @@ const prepareOptions = (options: PasswordGeneratorOptions): Required<PasswordGen
 
 export type UsePasswordGeneratorResult = ReturnType<typeof usePasswordGenerator>;
 
-function usePasswordGenerator() {
+function usePasswordGenerator(request?: { generator: PasswordType; size: number }) {
   const bitwarden = useBitwarden();
   const [{ options, ...state }, dispatch] = useReducer(passwordReducer, initialPasswordGeneratorState);
   const { abortControllerRef, renew: renewAbortController, abort: abortPreviousGenerate } = useAbortController();
 
   const restoreStoredOptions = async () => {
     const restoredOptions = await getPasswordGeneratorOptions();
+    if (request?.generator === "password") {
+      restoredOptions.passphrase = false;
+      restoredOptions.length = String(request.size);
+    } else if (request?.generator === "passphrase") {
+      restoredOptions.passphrase = true;
+      restoredOptions.words = String(request.size);
+    }
     dispatch({ type: "setOptions", options: restoredOptions });
     await generatePassword(restoredOptions);
   };
@@ -75,7 +82,7 @@ function usePasswordGenerator() {
       dispatch({ type: "generate" });
       const password = await bitwarden.generatePassword(newOptions, abortControllerRef?.current);
       dispatch({ type: "setPassword", password });
-    } catch (error) {
+    } catch {
       // generate password was likely aborted
       if (abortControllerRef?.current.signal.aborted) {
         dispatch({ type: "cancelGenerate" });

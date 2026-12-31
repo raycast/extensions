@@ -80,7 +80,7 @@ export function toEditItemValues(item: Item): EditItemValues {
   ]);
   const customValues = (item.fields ?? []).map((field, index) => [
     customFieldId(index),
-    field.type === FieldType.BOOLEAN ? field.value === "true" : field.value ?? "",
+    field.type === FieldType.BOOLEAN ? field.value === "true" : (field.value ?? ""),
   ]);
   const uris = (item.login?.uris ?? []).flatMap(({ uri }) => (uri ? [uri] : [])).join("\n");
 

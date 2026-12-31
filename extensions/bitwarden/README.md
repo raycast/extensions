@@ -13,6 +13,20 @@ Access your Bitwarden vault directly from Raycast
 
 <br/>
 
+## Ask AI
+
+Mention `@bitwarden` in Raycast AI Chat or Quick AI and confirm the local view you want to open.
+
+- `@bitwarden Generate a 24-character password`
+- `@bitwarden Make a six-word passphrase`
+- `@bitwarden Open my authenticator`
+- `@bitwarden Search my vault`
+- `@bitwarden Create a login`
+
+Enter search terms and credentials in Bitwarden. Keep secrets out of chat, since your prompt goes to the selected AI provider. The tool passes only the view and an optional length to the extension. It returns a short status message. Unlocking, viewing results, copying and saving stay in the local commands.
+
+The generator accepts 16–128 characters or 5–20 words from AI and defaults to 24 characters or 6 words. You can adjust the options before copying. The existing commands also work without Raycast AI.
+
 ## Setup
 
 ### Set your account's API secrets
@@ -42,6 +56,4 @@ The extension relies on the Bitwarden CLI, so every security consideration that 
 
 ### Caching
 
-Out of the box, the extension caches the **visible and non-sensitive** part of your vault to ensure faster access. Secrets like passwords, identity fields, credit card information, secret notes and others sensitive data are **never** saved. Even though the cache will never have any sensitive information, the data is also encrypted with a key derived from your master password.
-
-If you wish to disable the caching feature, you can **always** do so in the extension preferences.
+To show results sooner, the extension caches item and folder names, usernames, website addresses and other list metadata. The cache excludes passwords, TOTP secrets, private keys and note contents. It is encrypted using a key derived from the configured API client secret. You can turn off **Enable Caching** in the extension preferences.

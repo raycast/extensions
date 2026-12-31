@@ -1,4 +1,4 @@
-import { Form, Detail } from "@raycast/api";
+import { Form, Detail, LaunchProps } from "@raycast/api";
 import useOneTimePasswordHistoryWarning from "~/utils/hooks/useOneTimePasswordHistoryWarning";
 import usePasswordGenerator, { UsePasswordGeneratorResult } from "~/utils/hooks/usePasswordGenerator";
 import { PasswordGeneratorOptions, PasswordType } from "~/types/passwords";
@@ -9,16 +9,18 @@ import { useCliVersion } from "~/utils/hooks/useCliVersion";
 import { CustomValidations, stringifyBooleanItemProps, useOnChangeForm } from "~/utils/form";
 import { capitalize } from "~/utils/strings";
 
-const GeneratePasswordCommand = () => (
+type GeneratorLaunch = LaunchProps<{ launchContext: { generator: PasswordType; size: number } }>;
+
+const GeneratePasswordCommand = ({ launchContext }: GeneratorLaunch) => (
   <RootErrorBoundary>
     <BitwardenProvider>
-      <GeneratePasswordForm />
+      <GeneratePasswordForm launchContext={launchContext} />
     </BitwardenProvider>
   </RootErrorBoundary>
 );
 
-function GeneratePasswordForm() {
-  const generator = usePasswordGenerator();
+function GeneratePasswordForm({ launchContext }: Pick<GeneratorLaunch, "launchContext">) {
+  const generator = usePasswordGenerator(launchContext);
 
   if (!generator.options) return <Detail isLoading />;
   return <GeneratePasswordFormContent generator={generator} />;
