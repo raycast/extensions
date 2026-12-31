@@ -1,13 +1,18 @@
 import { createDeeplink } from "@raycast/utils";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
+import path from "node:path";
 import {
   resetOverlayPosition as resetSavedOverlayPositionInDefaults,
   startOverlayWorker,
   stopOverlayWorker,
 } from "swift:../../swift/overlay-helper";
-import { BASE_DIR, SOCKET_PATH } from "./constants";
+import { BASE_DIR, IPC_SECRET_PATH, SOCKET_DIR, SOCKET_PATH, ensurePrivateDirectory } from "./constants";
 import { CleanupStyle, FinishBehavior, IPCCommand, IPCResult, SessionConfig } from "./types";
+
+// Worst-case Gemini finalization fallback chain is 27.7s (3.2s live drain + 10s transcribe-1 + 10s flash-lite + 4.5s agent polish)
+export const STOP_DICTATION_IPC_TIMEOUT_MS = 35_000;
 
 const ISO_TO_BCP47: Record<string, string> = {
   auto: "auto",
@@ -59,19 +64,108 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function generateAndWriteIPCSecret(): string {
+  ensurePrivateDirectory(BASE_DIR);
+  const secret = crypto.randomBytes(32).toString("hex");
+  const tmpSecretPath = path.join(BASE_DIR, `ipc.secret.tmp.${process.pid}.${Date.now()}`);
+  fs.rmSync(tmpSecretPath, { force: true });
+  fs.writeFileSync(tmpSecretPath, secret, { encoding: "utf8", mode: 0o600, flag: "wx" });
+  fs.chmodSync(tmpSecretPath, 0o600);
+  fs.renameSync(tmpSecretPath, IPC_SECRET_PATH);
+  return secret;
+}
+
+function readValidatedIPCSecret(): string | null {
+  try {
+    const stat = fs.lstatSync(IPC_SECRET_PATH);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      return null;
+    }
+    const currentUid = typeof process.geteuid === "function" ? process.geteuid() : undefined;
+    if (currentUid !== undefined && stat.uid !== currentUid) {
+      return null;
+    }
+    if ((stat.mode & 0o077) !== 0) {
+      return null;
+    }
+    const secret = fs.readFileSync(IPC_SECRET_PATH, "utf8").trim();
+    return /^[0-9a-f]{64}$/.test(secret) ? secret : null;
+  } catch {
+    return null;
+  }
+}
+
+function validateSocketFileOwnership(): void {
+  ensurePrivateDirectory(SOCKET_DIR);
+  const stat = fs.lstatSync(SOCKET_PATH);
+  if (stat.isSymbolicLink() || !stat.isSocket()) {
+    throw new Error("Refusing to connect to non-socket or symlink IPC endpoint.");
+  }
+  const currentUid = typeof process.geteuid === "function" ? process.geteuid() : undefined;
+  if (currentUid !== undefined && stat.uid !== currentUid) {
+    throw new Error(`Refusing to connect to IPC socket owned by unexpected uid (${stat.uid}).`);
+  }
+}
+
+function computeExpectedAuthProof(secret: string, nonce: string, result: IPCResult): string {
+  const payload = [
+    nonce,
+    result.ok ? "1" : "0",
+    result.action,
+    result.state,
+    result.cleanText ?? "",
+    result.rawText ?? "",
+  ].join("\n");
+  return crypto.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+}
+
+function verifyServerAuthProof(secret: string, nonce: string, result: IPCResult): boolean {
+  if (typeof result.authProof !== "string" || result.authProof.length !== 64) {
+    return false;
+  }
+  const expected = computeExpectedAuthProof(secret, nonce, result);
+  const actualBuf = Buffer.from(result.authProof, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (actualBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
 async function stopExistingWorkerSafely(): Promise<void> {
   try {
     await sendIPCCommand({ cmd: "quit" }, 600);
   } catch {
-    // Worker may be unresponsive on socket; stopOverlayWorker verifies flock + proc_pidpath before signaling
+    // Worker may be unresponsive or hold an expired secret; stopOverlayWorker verifies flock + proc_pidpath before signaling
   }
 
   await stopOverlayWorker(BASE_DIR);
   fs.rmSync(SOCKET_PATH, { force: true });
+  fs.rmSync(IPC_SECRET_PATH, { force: true });
 }
 
 export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<IPCResult> {
   return new Promise((resolve, reject) => {
+    const secret = readValidatedIPCSecret();
+    if (!secret) {
+      reject(new Error("Missing or invalid IPC authentication secret."));
+      return;
+    }
+
+    try {
+      validateSocketFileOwnership();
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error(String(err)));
+      return;
+    }
+
+    const nonce = crypto.randomBytes(16).toString("hex");
+    const authenticatedCommand: IPCCommand = {
+      ...command,
+      authToken: secret,
+      nonce,
+    };
+
     const client = net.createConnection(SOCKET_PATH);
     let buffer = "";
     let settled = false;
@@ -84,6 +178,10 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       if (err) {
         reject(err);
       } else if (result) {
+        if (!verifyServerAuthProof(secret, nonce, result)) {
+          reject(new Error("Untrusted IPC response from helper (HMAC verification failed)."));
+          return;
+        }
         resolve(result);
       }
     };
@@ -93,7 +191,7 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
     }, timeoutMs);
 
     client.on("connect", () => {
-      client.write(`${JSON.stringify(command)}\n`);
+      client.write(`${JSON.stringify(authenticatedCommand)}\n`);
     });
 
     client.on("data", (chunk: Buffer) => {
@@ -150,9 +248,11 @@ export async function ensureHelperRunning(): Promise<IPCResult> {
   }
 
   await stopOverlayWorker(BASE_DIR);
+  ensurePrivateDirectory(BASE_DIR);
+  ensurePrivateDirectory(SOCKET_DIR);
   fs.rmSync(SOCKET_PATH, { force: true });
+  generateAndWriteIPCSecret();
 
-  fs.mkdirSync(BASE_DIR, { recursive: true });
   await startOverlayWorker(BASE_DIR, SOCKET_PATH);
 
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -163,7 +263,7 @@ export async function ensureHelperRunning(): Promise<IPCResult> {
     }
   }
 
-  throw new Error("Glass Overlay Helper launched but did not respond on Unix socket.");
+  throw new Error("Glass Overlay Helper launched but did not respond with valid authentication on Unix socket.");
 }
 
 export async function restartHelper(): Promise<void> {
@@ -176,7 +276,7 @@ export async function resetOverlayPosition(): Promise<void> {
     try {
       await sendIPCCommand({ cmd: "reset_position" }, 600);
     } catch {
-      // No active session listening; UserDefaults was already cleared for the next session
+      // No active authenticated session listening; UserDefaults was already cleared for the next session
     }
   }
 }

@@ -13,7 +13,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAudioRecorder } from "./hooks/useAudioRecorder";
 import { FormatMode, TranscriptionState } from "./types";
 import { copyAndPaste, copyToClipboard, formatTranscriptionText } from "./utils/clipboard";
@@ -24,7 +24,8 @@ import { formatDuration } from "./utils/time";
 
 export default function Dictate() {
   const preferences = getPreferenceValues<Preferences>();
-  const { isRecording, recordingDuration, recordingPath, startRecording, stopRecording } = useAudioRecorder();
+  const { isRecording, recordingDuration, recordingPath, startRecording, stopRecording, cancelRecording } =
+    useAudioRecorder();
 
   const [transcriptionState, setTranscriptionState] = useState<TranscriptionState>("idle");
   const [transcription, setTranscription] = useState<string>("");
@@ -32,6 +33,7 @@ export default function Dictate() {
   const [currentFormat, setCurrentFormat] = useState<FormatMode>("original");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [searchText, setSearchText] = useState<string>("");
+  const isCancelledRef = useRef(false);
 
   useEffect(() => {
     const autoStart = async () => {
@@ -44,6 +46,7 @@ export default function Dictate() {
       }
 
       try {
+        isCancelledRef.current = false;
         setTranscriptionState("recording");
         await startRecording();
         await showToast({
@@ -64,6 +67,9 @@ export default function Dictate() {
 
   useEffect(() => {
     const autoTranscribe = async () => {
+      if (isCancelledRef.current) {
+        return;
+      }
       if (!isRecording && recordingPath && transcriptionState === "recording") {
         setTranscriptionState("transcribing");
 
@@ -192,9 +198,9 @@ export default function Dictate() {
   };
 
   const handleCancelRecording = async () => {
-    if (isRecording) {
-      await stopRecording();
-    }
+    isCancelledRef.current = true;
+    setTranscriptionState("idle");
+    await cancelRecording();
     await popToRoot();
   };
 
@@ -203,6 +209,7 @@ export default function Dictate() {
       openExtensionPreferences();
       return;
     }
+    isCancelledRef.current = false;
     setTranscriptionState("recording");
     setTranscription("");
     setFormattedText("");

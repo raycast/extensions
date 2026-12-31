@@ -1,9 +1,30 @@
 import { Clipboard, closeMainWindow, getPreferenceValues, openExtensionPreferences, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { buildSessionConfig, ensureHelperRunning, sendIPCCommand } from "./lib/helper-client";
+import {
+  STOP_DICTATION_IPC_TIMEOUT_MS,
+  buildSessionConfig,
+  ensureHelperRunning,
+  sendIPCCommand,
+} from "./lib/helper-client";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pasteWithSafeKeepInClipboard(
+  textToPaste: string,
+  cleanForClipboard: string,
+  keepInClipboard: boolean,
+): Promise<void> {
+  const previousText = keepInClipboard ? await Clipboard.readText() : undefined;
+  await Clipboard.paste(textToPaste);
+  if (keepInClipboard) {
+    await sleep(150);
+    const currentText = await Clipboard.readText();
+    if (currentText === previousText || currentText === textToPaste) {
+      await Clipboard.copy(cleanForClipboard);
+    }
+  }
 }
 
 export default async function Command() {
@@ -34,7 +55,7 @@ export default async function Command() {
         performPasteInHelper: false,
         config,
       },
-      20000,
+      STOP_DICTATION_IPC_TIMEOUT_MS,
     );
 
     if (!result.ok) {
@@ -55,11 +76,7 @@ export default async function Command() {
       const finishMode = result.finishBehavior ?? prefs.finishBehavior ?? "auto_paste";
       if (finishMode === "auto_paste") {
         const textToPaste = (prefs.appendTrailingSpace ?? true) ? `${cleanText} ` : cleanText;
-        await Clipboard.paste(textToPaste);
-        if (prefs.keepInClipboard) {
-          await sleep(150);
-          await Clipboard.copy(cleanText);
-        }
+        await pasteWithSafeKeepInClipboard(textToPaste, cleanText, prefs.keepInClipboard ?? true);
       }
     }
   } catch (error) {

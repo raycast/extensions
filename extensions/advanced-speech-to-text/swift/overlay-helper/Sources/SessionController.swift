@@ -60,14 +60,17 @@ final class SessionController {
         }
     }
 
-    func handleIPC(_ command: IPCCommand, reply: @escaping (IPCResult) -> Void) {
+    func handleIPC(_ command: IPCCommand, reply: @escaping UnixSocketServer.ReplyHandler) {
         runOnMainRunLoop { [weak self] in
             guard let self = self else { return }
             let pid = ProcessInfo.processInfo.processIdentifier
 
             switch command.cmd {
             case "ping", "status":
-                reply(IPCResult(
+                if self.viewModel.phase == .hidden, self.geminiClient == nil, self.finishingClients.isEmpty {
+                    self.scheduleIdleShutdown(after: 2.0)
+                }
+                _ = reply(IPCResult(
                     ok: true,
                     action: command.cmd == "ping" ? "pong" : "status",
                     state: self.viewModel.phase.stateName,
@@ -80,14 +83,14 @@ final class SessionController {
                     let pasteHere = command.performPasteInHelper ?? false
                     self.stopSession(performPasteInHelper: pasteHere, completion: reply)
                 case .cleaning:
-                    reply(IPCResult(ok: true, action: "noop", state: "cleaning", pid: pid))
+                    _ = reply(IPCResult(ok: true, action: "noop", state: "cleaning", pid: pid))
                 case .review:
                     let textToPaste = self.viewModel.showingRawInReview
                         ? self.viewModel.rawTranscript
                         : self.viewModel.cleanTranscript
                     let raw = self.viewModel.rawTranscript
                     self.dismissOverlayImmediately()
-                    reply(IPCResult(
+                    let delivered = reply(IPCResult(
                         ok: true,
                         action: "stopped",
                         state: "completed",
@@ -98,6 +101,15 @@ final class SessionController {
                         keepInClipboard: self.activeConfig.keepInClipboard,
                         pid: pid
                     ))
+                    if !delivered, !textToPaste.isEmpty {
+                        let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(textToPaste) " : textToPaste
+                        Self.pasteIntoActiveApplication(
+                            text: toPaste,
+                            cleanForClipboard: textToPaste,
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pasteDeeplink: self.activeConfig.pasteDeeplink
+                        )
+                    }
                 case .hidden, .completed, .error:
                     let cfg = command.config ?? self.activeConfig
                     self.startSession(config: cfg, completion: reply)
@@ -112,33 +124,33 @@ final class SessionController {
                     let pasteHere = command.performPasteInHelper ?? false
                     self.stopSession(performPasteInHelper: pasteHere, completion: reply)
                 } else {
-                    reply(IPCResult(ok: true, action: "noop", state: self.viewModel.phase.stateName, pid: pid))
+                    _ = reply(IPCResult(ok: true, action: "noop", state: self.viewModel.phase.stateName, pid: pid))
                 }
 
             case "cancel":
                 self.cancelSession()
-                reply(IPCResult(ok: true, action: "cancelled", state: "idle", pid: pid))
+                _ = reply(IPCResult(ok: true, action: "cancelled", state: "idle", pid: pid))
 
             case "reset_position":
                 self.overlayWindow.resetSavedPosition()
-                reply(IPCResult(ok: true, action: "reset_position", state: self.viewModel.phase.stateName, pid: pid))
+                _ = reply(IPCResult(ok: true, action: "reset_position", state: self.viewModel.phase.stateName, pid: pid))
                 if self.viewModel.phase == .hidden, self.geminiClient == nil, self.finishingClients.isEmpty {
                     self.scheduleIdleShutdown(after: 0.25)
                 }
 
             case "demo":
                 self.runVisualDemo(text: command.demoText)
-                reply(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
+                _ = reply(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
 
             case "quit":
                 self.cancelSession(terminateWhenIdle: false)
-                reply(IPCResult(ok: true, action: "quitting", state: "idle", pid: pid))
+                _ = reply(IPCResult(ok: true, action: "quitting", state: "idle", pid: pid))
                 scheduleOnMainRunLoop(after: 0.08) {
                     NSApplication.shared.terminate(nil)
                 }
 
             default:
-                reply(IPCResult(
+                _ = reply(IPCResult(
                     ok: false,
                     action: "error",
                     state: self.viewModel.phase.stateName,
@@ -149,7 +161,7 @@ final class SessionController {
         }
     }
 
-    private func startSession(config: SessionConfig, completion: @escaping (IPCResult) -> Void) {
+    private func startSession(config: SessionConfig, completion: @escaping UnixSocketServer.ReplyHandler) {
         cancelAutoHide()
         cancelIdleShutdown()
         cancelReviewTimeout()
@@ -158,7 +170,7 @@ final class SessionController {
 
         guard !trimmedKey.isEmpty else {
             showErrorOverlay("Add your Gemini API Key in Raycast Preferences (⌘,)")
-            completion(IPCResult(
+            _ = completion(IPCResult(
                 ok: false,
                 action: "error",
                 state: "error",
@@ -172,7 +184,7 @@ final class SessionController {
             guard let self = self else { return }
             guard granted else {
                 self.showErrorOverlay("Grant Microphone access to Raycast in System Settings → Privacy & Security → Microphone.")
-                completion(IPCResult(
+                _ = completion(IPCResult(
                     ok: false,
                     action: "error",
                     state: "error",
@@ -186,7 +198,7 @@ final class SessionController {
         }
     }
 
-    private func beginAuthorizedRecording(config: SessionConfig, completion: @escaping (IPCResult) -> Void) {
+    private func beginAuthorizedRecording(config: SessionConfig, completion: @escaping UnixSocketServer.ReplyHandler) {
         let pid = ProcessInfo.processInfo.processIdentifier
         self.activeConfig = config
         self.sessionStartTime = Date()
@@ -236,7 +248,7 @@ final class SessionController {
             geminiClient = nil
             hotKeys.setMode(.inactive)
             showErrorOverlay("Microphone error: \(error.localizedDescription)")
-            completion(IPCResult(
+            _ = completion(IPCResult(
                 ok: false,
                 action: "error",
                 state: "error",
@@ -257,10 +269,10 @@ final class SessionController {
         durationTimer = recTimer
 
         logHelper("Session started (style=\(config.cleanupStyle), finish=\(config.finishBehavior))")
-        completion(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
+        _ = completion(IPCResult(ok: true, action: "started", state: "listening", pid: pid))
     }
 
-    private func stopSession(performPasteInHelper: Bool, completion: ((IPCResult) -> Void)?) {
+    private func stopSession(performPasteInHelper: Bool, completion: UnixSocketServer.ReplyHandler?) {
         let pid = ProcessInfo.processInfo.processIdentifier
         durationTimer?.invalidate()
         durationTimer = nil
@@ -271,7 +283,7 @@ final class SessionController {
 
         guard let client = geminiClient else {
             dismissOverlayImmediately()
-            completion?(IPCResult(ok: true, action: "stopped", state: "idle", cleanText: "", rawText: "", durationMs: durationMs, pid: pid))
+            _ = completion?(IPCResult(ok: true, action: "stopped", state: "idle", cleanText: "", rawText: "", durationMs: durationMs, pid: pid))
             return
         }
         geminiClient = nil
@@ -294,7 +306,7 @@ final class SessionController {
                         self.viewModel.cleanTranscript = ""
                         self.viewModel.phase = .completed(message: "No speech detected")
                         self.scheduleAutoHide(after: 0.85)
-                        completion?(IPCResult(
+                        _ = completion?(IPCResult(
                             ok: true,
                             action: "stopped",
                             state: "idle",
@@ -325,7 +337,7 @@ final class SessionController {
                         self.hotKeys.setMode(.review)
                         self.scheduleReviewTimeout(after: 300.0)
 
-                        completion?(IPCResult(
+                        _ = completion?(IPCResult(
                             ok: true,
                             action: "stopped",
                             state: "review",
@@ -337,7 +349,19 @@ final class SessionController {
                             pid: pid
                         ))
                     } else {
-                        if performPasteInHelper {
+                        let delivered = completion?(IPCResult(
+                            ok: true,
+                            action: "stopped",
+                            state: "completed",
+                            cleanText: clean,
+                            rawText: self.viewModel.rawTranscript,
+                            durationMs: durationMs,
+                            finishBehavior: "auto_paste",
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pid: pid
+                        )) ?? false
+
+                        if performPasteInHelper || !delivered {
                             let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(clean) " : clean
                             Self.pasteIntoActiveApplication(
                                 text: toPaste,
@@ -349,24 +373,12 @@ final class SessionController {
 
                         self.viewModel.phase = .completed(message: "Clean text pasted")
                         self.scheduleAutoHide(after: 1.15)
-
-                        completion?(IPCResult(
-                            ok: true,
-                            action: "stopped",
-                            state: "completed",
-                            cleanText: clean,
-                            rawText: self.viewModel.rawTranscript,
-                            durationMs: durationMs,
-                            finishBehavior: "auto_paste",
-                            keepInClipboard: self.activeConfig.keepInClipboard,
-                            pid: pid
-                        ))
                     }
 
                 case .failure(let error):
                     logHelper("Session finalization error: \(error.localizedDescription)")
                     self.showErrorOverlay(error.localizedDescription)
-                    completion?(IPCResult(
+                    _ = completion?(IPCResult(
                         ok: false,
                         action: "error",
                         state: "error",
@@ -526,10 +538,12 @@ final class SessionController {
         }
     }
 
-    private static func copyToPasteboard(_ text: String) {
+    @discardableResult
+    private static func copyToPasteboard(_ text: String) -> Int {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
+        return pb.changeCount
     }
 
     private static func pasteIntoActiveApplication(
@@ -543,12 +557,18 @@ final class SessionController {
         if AXIsProcessTrusted() {
             let pb = NSPasteboard.general
             let previousSnapshot = snapshotPasteboard(pb)
-            copyToPasteboard(text)
+            let expectedChangeCount = copyToPasteboard(text)
             postCommandVKeystroke()
 
             scheduleOnMainRunLoop(after: 0.22) {
+                guard pb.changeCount == expectedChangeCount else {
+                    logHelper("Skipping clipboard restore: pasteboard changeCount advanced after paste")
+                    return
+                }
                 if keepInClipboard {
-                    copyToPasteboard(cleanForClipboard)
+                    if text != cleanForClipboard {
+                        _ = copyToPasteboard(cleanForClipboard)
+                    }
                 } else {
                     restorePasteboard(pb, from: previousSnapshot)
                 }

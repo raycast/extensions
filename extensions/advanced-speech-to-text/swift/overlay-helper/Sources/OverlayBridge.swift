@@ -26,6 +26,7 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
     private var controller: SessionController?
     private var socketServer: UnixSocketServer?
     private var lockDescriptor: Int32 = -1
+    private var loadedSecret: String?
     private var termSignalSource: DispatchSourceSignal?
     private var workspaceTerminationObserver: NSObjectProtocol?
     private var hostWatchdogTimer: Timer?
@@ -42,8 +43,20 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
         observeTerminationSignal()
         observeRaycastHostLifecycle()
 
+        let ipcSecret: String
+        do {
+            try AppPaths.ensureVerifiedPrivateDirectory(at: AppPaths.baseDir)
+            ipcSecret = try IPCAuthenticator.loadSecret(from: AppPaths.ipcSecretURL)
+            self.loadedSecret = ipcSecret
+        } catch {
+            logHelper("Refusing to start UnixSocketServer due to IPC auth setup error: \(error.localizedDescription)")
+            releaseSingleInstanceLock()
+            NSApp.terminate(nil)
+            return
+        }
+
         let sessionController = SessionController()
-        let server = UnixSocketServer(socketPath: AppPaths.socketPath)
+        let server = UnixSocketServer(socketPath: AppPaths.socketPath, expectedSecret: ipcSecret)
         server.onCommand = { [weak sessionController] cmd, reply in
             sessionController?.handleIPC(cmd, reply: reply)
         }
@@ -72,6 +85,12 @@ final class OverlayAppDelegate: NSObject, NSApplicationDelegate {
         termSignalSource = nil
         controller?.cancelSession(terminateWhenIdle: false)
         socketServer?.stop()
+        if let expected = loadedSecret,
+           let onDisk = try? String(contentsOf: AppPaths.ipcSecretURL, encoding: .utf8)
+               .trimmingCharacters(in: .whitespacesAndNewlines),
+           onDisk.lowercased() == expected {
+            try? FileManager.default.removeItem(at: AppPaths.ipcSecretURL)
+        }
         releaseSingleInstanceLock()
         logHelper("Overlay worker terminated")
     }

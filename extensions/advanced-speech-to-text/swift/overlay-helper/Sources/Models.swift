@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 import SwiftUI
@@ -34,6 +35,8 @@ struct LaunchPasteContext: Codable {
 
 struct IPCCommand: Codable {
     var cmd: String // "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit"
+    var authToken: String?
+    var nonce: String?
     var performPasteInHelper: Bool?
     var config: SessionConfig?
     var demoText: String?
@@ -50,12 +53,14 @@ struct IPCResult: Codable {
     var keepInClipboard: Bool?
     var error: String?
     var pid: Int32?
+    var authProof: String?
 }
 
 enum HistoryStoreError: LocalizedError, CustomStringConvertible {
     case lockFailed(Int32)
     case readFailed(String)
     case corruptedJSON
+    case backupFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -65,11 +70,76 @@ enum HistoryStoreError: LocalizedError, CustomStringConvertible {
             return "Could not read saved dictation history: \(detail)"
         case .corruptedJSON:
             return "Saved dictation history file contains invalid JSON."
+        case .backupFailed(let detail):
+            return "Could not back up corrupted dictation history safely: \(detail)"
         }
     }
 
     var description: String {
         errorDescription ?? "Unknown dictation history error."
+    }
+}
+
+enum IPCAuthError: LocalizedError {
+    case unsafeDirectory(String)
+    case invalidSecretFile(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsafeDirectory(let detail):
+            return detail
+        case .invalidSecretFile(let detail):
+            return detail
+        }
+    }
+}
+
+enum IPCAuthenticator {
+    static func loadSecret(from secretURL: URL) throws -> String {
+        let path = secretURL.path
+        var st = stat()
+        guard lstat(path, &st) == 0 else {
+            throw IPCAuthError.invalidSecretFile("IPC secret file does not exist at \(path)")
+        }
+        guard (st.st_mode & S_IFMT) == S_IFREG else {
+            throw IPCAuthError.invalidSecretFile("IPC secret file is not a regular file")
+        }
+        guard st.st_uid == geteuid() else {
+            throw IPCAuthError.invalidSecretFile("IPC secret file uid mismatch (\(st.st_uid))")
+        }
+        guard (st.st_mode & 0o077) == 0 else {
+            throw IPCAuthError.invalidSecretFile("IPC secret file permissions are not user-private (0600)")
+        }
+
+        let raw = try String(contentsOf: secretURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.count == 64, raw.allSatisfy({ $0.isHexDigit }) else {
+            throw IPCAuthError.invalidSecretFile("IPC secret file does not contain a valid 256-bit hex secret")
+        }
+        return raw.lowercased()
+    }
+
+    static func verifyClientToken(_ candidate: String?, expectedSecret: String) -> Bool {
+        guard let candidate = candidate, candidate.count == expectedSecret.count else {
+            return false
+        }
+        let key = SymmetricKey(data: Data(expectedSecret.utf8))
+        let candidateMAC = HMAC<SHA256>.authenticationCode(for: Data(candidate.utf8), using: key)
+        let expectedMAC = HMAC<SHA256>.authenticationCode(for: Data(expectedSecret.utf8), using: key)
+        return candidateMAC == expectedMAC
+    }
+
+    static func signResult(_ result: IPCResult, nonce: String, secret: String) -> String {
+        let payload = [
+            nonce,
+            result.ok ? "1" : "0",
+            result.action,
+            result.state,
+            result.cleanText ?? "",
+            result.rawText ?? "",
+        ].joined(separator: "\n")
+        let key = SymmetricKey(data: Data(secret.utf8))
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(payload.utf8), using: key)
+        return mac.map { String(format: "%02x", $0) }.joined()
     }
 }
 
@@ -90,14 +160,20 @@ enum AppPaths {
         if let custom = customBaseDir {
             return custom
         }
-        return FileManager.default.temporaryDirectory.appendingPathComponent("advanced-speech-to-text", isDirectory: true)
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches", isDirectory: true)
+        return caches.appendingPathComponent("com.raycast.astt", isDirectory: true)
     }
 
     static var socketPath: String {
         if let custom = customSocketPath, !custom.isEmpty {
             return custom
         }
-        return baseDir.appendingPathComponent("ctl.sock").path
+        return baseDir.appendingPathComponent("s.sock").path
+    }
+
+    static var ipcSecretURL: URL {
+        baseDir.appendingPathComponent("ipc.secret")
     }
 
     static var workerLockURL: URL {
@@ -117,7 +193,44 @@ enum AppPaths {
     }
 
     static func ensureBaseDir(at dir: URL? = nil) {
-        try? FileManager.default.createDirectory(at: dir ?? baseDir, withIntermediateDirectories: true)
+        let target = dir ?? baseDir
+        try? FileManager.default.createDirectory(
+            at: target,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        _ = chmod(target.path, S_IRWXU)
+    }
+
+    static func ensureVerifiedPrivateDirectory(at dir: URL) throws {
+        let path = dir.path
+        if path == "/tmp" || path.hasPrefix("/tmp/") || path == "/private/tmp" || path.hasPrefix("/private/tmp/") {
+            throw IPCAuthError.unsafeDirectory("Refusing to place IPC socket inside shared /tmp directory: \(path)")
+        }
+
+        try FileManager.default.createDirectory(
+            at: dir,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+
+        var st = stat()
+        guard lstat(path, &st) == 0 else {
+            throw IPCAuthError.unsafeDirectory("Could not lstat IPC directory: \(path)")
+        }
+        guard (st.st_mode & S_IFMT) == S_IFDIR else {
+            throw IPCAuthError.unsafeDirectory("IPC directory is a symlink or non-directory: \(path)")
+        }
+        guard st.st_uid == geteuid() else {
+            throw IPCAuthError.unsafeDirectory("IPC directory uid mismatch (\(st.st_uid)): \(path)")
+        }
+        if (st.st_mode & 0o077) != 0 {
+            _ = chmod(path, S_IRWXU)
+            var verifySt = stat()
+            guard lstat(path, &verifySt) == 0, (verifySt.st_mode & 0o077) == 0 else {
+                throw IPCAuthError.unsafeDirectory("Failed to enforce 0700 permissions on IPC directory: \(path)")
+            }
+        }
     }
 }
 
@@ -271,10 +384,22 @@ enum HistoryStore {
                 var items: [DictationHistoryItem]
                 do {
                     items = try readItemsStrict(from: historyURL)
-                } catch {
-                    let backupURL = baseDir.appendingPathComponent("history.corrupt.json")
-                    try? FileManager.default.removeItem(at: backupURL)
-                    try? FileManager.default.copyItem(at: historyURL, to: backupURL)
+                } catch HistoryStoreError.corruptedJSON {
+                    let stamp = ISO8601DateFormatter()
+                        .string(from: Date())
+                        .replacingOccurrences(of: ":", with: "-")
+                    let suffix = UUID().uuidString.prefix(8)
+                    let backupURL = baseDir.appendingPathComponent("history.corrupt.\(stamp)-\(suffix).json")
+                    do {
+                        try FileManager.default.copyItem(at: historyURL, to: backupURL)
+                        _ = chmod(backupURL.path, 0o600)
+                    } catch {
+                        throw HistoryStoreError.backupFailed(error.localizedDescription)
+                    }
+                    guard FileManager.default.fileExists(atPath: backupURL.path) else {
+                        throw HistoryStoreError.backupFailed("Backup file was not created at \(backupURL.lastPathComponent)")
+                    }
+                    logHelper("Backed up corrupted history.json to \(backupURL.lastPathComponent)")
                     items = []
                 }
                 items.insert(entry, at: 0)

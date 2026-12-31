@@ -20,6 +20,8 @@ export interface LaunchPasteContext {
 
 export interface IPCCommand {
   cmd: "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit";
+  authToken?: string;
+  nonce?: string;
   performPasteInHelper?: boolean;
   config?: SessionConfig;
   demoText?: string;
@@ -36,6 +38,7 @@ export interface IPCResult {
   keepInClipboard?: boolean;
   error?: string;
   pid?: number;
+  authProof?: string;
 }
 
 export interface DictationHistoryItem {
