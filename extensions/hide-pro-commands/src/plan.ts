@@ -4,9 +4,16 @@ import type { Settings } from "./rayconfig.ts";
 
 /** Whether each catalog item's own switch is on. */
 export type States = Record<string, boolean>;
-/** What the last settings file asked for, and which items this extension has turned off. */
-export type Saved = { appliedAt?: string; changes: States; managed: string[] };
-export const EMPTY_RECORD: Saved = { changes: {}, managed: [] };
+export type Saved = {
+  /** When the last settings file was made, and what it asked for. */
+  appliedAt?: string;
+  changes: States;
+  /** Requests that no export has confirmed yet, because the import may have been cancelled. */
+  pending: States[];
+  /** Items this extension has turned off, confirmed by an export. */
+  managed: string[];
+};
+export const EMPTY_RECORD: Saved = { changes: {}, pending: [], managed: [] };
 
 export function readStates(catalog: Group[], settings: Settings): States {
   const saved = new Map<string, boolean>();
@@ -48,16 +55,23 @@ export function diff(from: States, to: States): States {
   return Object.fromEntries(Object.entries(to).filter(([id, on]) => from[id] !== on));
 }
 
-/** Items stay managed until an export shows them on again, so an unconfirmed import loses nothing. */
 export function recordApply(record: Saved, changes: States, appliedAt: string): Saved {
-  const off = Object.keys(changes).filter((id) => !changes[id]);
-  return { appliedAt, changes, managed: [...new Set([...record.managed, ...off])] };
+  return { ...record, appliedAt, changes, pending: [...record.pending, changes] };
 }
 
-/** Drops items that are on in an export made after the last change. */
+/** Uses an export made after the last change to see which requests went through and what is still off. */
 export function reconcile(record: Saved, states: States, exportedAt: string): Saved {
   if (isStale(record, exportedAt)) return record;
-  return { ...record, managed: record.managed.filter((id) => states[id] === false) };
+  // Raycast applies a settings file as a whole, so a request counts only if all of it is in the export.
+  const applied = record.pending.filter((changes) => Object.entries(changes).every(([id, on]) => states[id] === on));
+  const managed = new Set([...record.managed, ...applied.flatMap((changes) => Object.keys(changes))]);
+  return { ...record, pending: [], managed: [...managed].filter((id) => states[id] === false) };
+}
+
+/** The last request, if it was made between the two exports. */
+export function requestBetween(record: Saved, before: string, after: string): States {
+  const at = Date.parse(record.appliedAt ?? "");
+  return Date.parse(before) <= at && at <= Date.parse(after) ? record.changes : {};
 }
 
 export function isStale(record: Saved, exportedAt: string): boolean {

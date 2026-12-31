@@ -10,8 +10,9 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { mkdir } from "node:fs/promises";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { CATALOG_VERSION, type Group } from "./catalog.ts";
 import { loadCatalog } from "./installed.ts";
 import { allOff, diff, groupIsOff, isStale, readStates, reconcile, recordApply, restored } from "./plan.ts";
@@ -24,10 +25,6 @@ const FRESH_MINUTES = 10;
 type Mode = "off" | "choose" | "restore";
 type Loaded = { catalog: Group[]; header: Header; settings: Settings; states: States; record: Saved };
 
-function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** Importing writes the export's general settings back, so an old export would undo newer changes. */
 async function confirmAge(header: Header, record: Saved): Promise<boolean> {
   const minutes = Math.round((Date.now() - Date.parse(header.exportedAt)) / 60_000);
@@ -38,6 +35,18 @@ async function confirmAge(header: Header, record: Saved): Promise<boolean> {
     message:
       "Raycast settings changed since then, such as the global hotkey or window mode, would go back to their old values. A new export is safer.",
     primaryAction: { title: "Use It Anyway" },
+  });
+}
+
+/** Names the commands first, since the user may have turned some of them off again by hand. */
+async function confirmRestore({ catalog, record }: Loaded): Promise<boolean> {
+  if (record.managed.length === 0) return true;
+  const managed = new Set(record.managed);
+  const titles = catalog.flatMap((group) => group.items.filter((item) => managed.has(item.id)).map((i) => i.title));
+  return confirmAlert({
+    title: `Turn on ${titles.length} ${titles.length === 1 ? "item" : "items"}?`,
+    message: `${titles.join(", ")}\n\nTo turn on only some of them, use “Choose one by one” instead.`,
+    primaryAction: { title: "Turn On" },
   });
 }
 
@@ -55,7 +64,8 @@ async function apply({ header, settings, states, record }: Loaded, target: State
     await saveRecord(recordApply(record, changes, appliedAt));
     await open(PATCH_PATH, "com.raycast.macos");
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Nothing was changed", message: message(error) });
+    await saveRecord(record);
+    await showFailureToast(error, { title: "Nothing was changed" });
   }
 }
 
@@ -102,9 +112,9 @@ export default function Command() {
   const { push } = useNavigation();
   const [files, setFiles] = useState<string[]>();
 
-  useEffect(() => {
-    latestExports().then((found) => setFiles((current) => current ?? found.slice(0, 1)));
-  }, []);
+  const { isLoading } = usePromise(latestExports, [], {
+    onData: (found) => setFiles((current) => current ?? found.slice(0, 1)),
+  });
 
   async function submit(values: { file: string[]; password: string; mode: Mode }) {
     const file = values.file[0];
@@ -125,19 +135,17 @@ export default function Command() {
       await rememberFolder(file);
       const loaded = { catalog, header, settings, states, record };
       if (values.mode === "choose") push(<ChooseForm {...loaded} />);
-      else if (values.mode === "restore") await apply(loaded, restored(states, record.managed), "Nothing to restore");
-      else await apply(loaded, allOff(catalog, states), "All Pro commands are already off");
+      else if (values.mode === "restore") {
+        if (await confirmRestore(loaded)) await apply(loaded, restored(states, record.managed), "Nothing to restore");
+      } else await apply(loaded, allOff(catalog, states), "All Pro commands are already off");
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not read the export";
-      toast.message = message(error);
-      await toast.show();
+      await showFailureToast(error, { title: "Could not read the export" });
     }
   }
 
   return (
     <Form
-      isLoading={files === undefined}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Continue" icon={Icon.ArrowRight} onSubmit={submit} />
@@ -152,7 +160,12 @@ export default function Command() {
         value={files ?? []}
         onChange={setFiles}
       />
-      <Form.PasswordField id="password" title="Export Passphrase" info="Used on this Mac only and never saved" />
+      <Form.PasswordField
+        id="password"
+        title="Export Passphrase"
+        placeholder="Passphrase you set for the export"
+        info="Used on this Mac only and never saved"
+      />
       <Form.Dropdown id="mode" title="What to Do" defaultValue="off">
         <Form.Dropdown.Item value="off" title="Turn off all Pro commands" icon={Icon.EyeDisabled} />
         <Form.Dropdown.Item value="choose" title="Choose one by one" icon={Icon.CheckCircle} />

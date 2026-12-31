@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "hide-pro-commands",
   "title": "Hide Pro Commands",
-  "description": "Turn off the commands that need Raycast Pro, all at once or one by one, and restore them later",
+  "description": "Turn off the commands that need Raycast Pro, all at once or one by one, and restore them later.",
   "icon": "icon.png",
   "author": "kikidoyouloveme",
   "license": "MIT",
@@ -31,12 +31,11 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

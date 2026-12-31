@@ -27,10 +27,12 @@ export function compareSettings(before: Settings, after: Settings, requested: St
   });
   const [a, b] = maps;
   const expected = new Set<string>();
-  for (const id of Object.keys(requested)) {
+  for (const [id, on] of Object.entries(requested)) {
     const [list, entries] = id.startsWith("e:r:")
       ? ["internalExtensions", before.internalExtensions]
       : ["commands", before.commands];
+    // A switch that ended up the other way was not what the request asked for.
+    if (b.get(`${list}[${id}].enabled`) !== on) continue;
     expected.add(`${list}[${id}].enabled`);
     // An item never customized has no entry, so its first change also adds these fields.
     if (!entries.some((entry) => entry.id === id)) {

@@ -1,9 +1,10 @@
 import { Action, ActionPanel, Detail, Form, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { rm } from "node:fs/promises";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { type Change, compareSettings } from "./compare.ts";
 import { loadCatalog } from "./installed.ts";
-import { readStates, type States } from "./plan.ts";
+import { readStates, requestBetween, type States } from "./plan.ts";
 import { readSettings } from "./rayconfig.ts";
 import { latestExports, loadRecord, PATCH_PATH } from "./storage.ts";
 
@@ -12,9 +13,11 @@ function Result(props: { titles: Map<string, string>; others: Change[]; requeste
   const failed = ids.filter((id) => props.now[id] !== props.requested[id]);
   const line = (id: string) => `- ${props.titles.get(id) ?? id}: ${props.now[id] ? "on" : "off"}`;
   const markdown = [
-    `# ${ids.length - failed.length} of ${ids.length} changes applied`,
+    ids.length === 0
+      ? "# No change was requested between these exports"
+      : `# ${ids.length - failed.length} of ${ids.length} changes applied`,
     ...(failed.length > 0 ? ["## Not applied", failed.map(line).join("\n")] : []),
-    props.others.length === 0 ? "## No other setting changed" : `## ${props.others.length} other changes`,
+    props.others.length === 0 ? "## No other setting changed" : `## Other changes: ${props.others.length}`,
     props.others.map((c) => `- \`${c.path}\`: \`${c.before}\` → \`${c.after}\``).join("\n"),
     "Search ranking and calculator history are not compared.",
   ].join("\n\n");
@@ -35,12 +38,12 @@ export default function Command() {
   const [before, setBefore] = useState<string[]>([]);
   const [after, setAfter] = useState<string[]>([]);
 
-  useEffect(() => {
-    latestExports().then(([newest, previous]) => {
-      if (newest) setAfter([newest]);
-      if (previous) setBefore([previous]);
-    });
-  }, []);
+  const { isLoading } = usePromise(latestExports, [], {
+    onData: ([newest, previous]) => {
+      if (newest) setAfter((current) => (current.length > 0 ? current : [newest]));
+      if (previous) setBefore((current) => (current.length > 0 ? current : [previous]));
+    },
+  });
 
   async function submit({ password }: { password: string }) {
     if (!before[0] || !after[0]) {
@@ -51,7 +54,7 @@ export default function Command() {
     try {
       const first = await readSettings(before[0], password);
       const second = await readSettings(after[0], password);
-      const { changes: requested } = await loadRecord();
+      const requested = requestBetween(await loadRecord(), first.header.exportedAt, second.header.exportedAt);
       const catalog = await loadCatalog();
       const titles = new Map(
         catalog.flatMap((group) => group.items.map((item) => [item.id, `${group.title}: ${item.title}`] as const)),
@@ -67,14 +70,13 @@ export default function Command() {
         />,
       );
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not compare";
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Could not compare" });
     }
   }
 
   return (
     <Form
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Compare" onSubmit={submit} />
@@ -95,7 +97,12 @@ export default function Command() {
         value={after}
         onChange={setAfter}
       />
-      <Form.PasswordField id="password" title="Export Passphrase" info="Used on this Mac only and never saved" />
+      <Form.PasswordField
+        id="password"
+        title="Export Passphrase"
+        placeholder="Passphrase used for both exports"
+        info="Used on this Mac only and never saved"
+      />
     </Form>
   );
 }

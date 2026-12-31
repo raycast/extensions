@@ -8,7 +8,7 @@ export const PATCH_PATH = join(environment.supportPath, "hide-pro-commands.rayco
 
 export async function loadRecord(): Promise<Saved> {
   const raw = await LocalStorage.getItem<string>("record");
-  return raw ? (JSON.parse(raw) as Saved) : EMPTY_RECORD;
+  return raw ? { ...EMPTY_RECORD, ...(JSON.parse(raw) as Partial<Saved>) } : EMPTY_RECORD;
 }
 
 export async function saveRecord(record: Saved) {
