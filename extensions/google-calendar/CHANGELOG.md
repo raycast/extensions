@@ -1,5 +1,9 @@
 # Google Calendar Changelog
 
+## [Organizer in the Guest List] - 2026-12-31
+
+- **Create Event**: When you invite guests, you are now listed as a guest too and marked as going, the same as in Google Calendar. The AI tools for creating and editing events do this as well.
+
 ## [Search Event Details] - 2026-12-23
 
 - In **List Events**, find meetings by attendee name, email address, domain, or text in the event description.
