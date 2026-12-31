@@ -330,7 +330,9 @@ export default function Dictate() {
 
   return (
     <List
-      isLoading={transcriptionState === "transcribing" || transcriptionState === "formatting"}
+      isLoading={
+        transcriptionState === "idle" || transcriptionState === "transcribing" || transcriptionState === "formatting"
+      }
       searchBarPlaceholder={getSearchPlaceholder()}
       filtering={transcriptionState === "recording"}
       searchText={transcriptionState === "recording" ? searchText : ""}

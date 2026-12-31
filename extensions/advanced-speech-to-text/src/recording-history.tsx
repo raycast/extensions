@@ -348,7 +348,7 @@ export default function RecordingHistory() {
             </ActionPanel>
           }
         />
-      ) : entries.length === 0 ? (
+      ) : !isLoading && entries.length === 0 ? (
         <List.EmptyView
           icon={Icon.Microphone}
           title="No Dictations or Recordings Yet"
