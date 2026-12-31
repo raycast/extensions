@@ -16,7 +16,7 @@ import { AddConferenceProviderAction, EditConferenceProvidersAction, useConferen
 import { useCalendar, useGoogleAPIs, withGoogleAPIs } from "./lib/google";
 import useCalendars from "./hooks/useCalendars";
 import { addSignature, isMacOS, parseAttendeeEmails, parseDurationMs, roundUpTime } from "./lib/utils";
-import { buildAllDayDateRange } from "./lib/events";
+import { addOrganizer, buildAllDayDateRange } from "./lib/events";
 import { calendar_v3 } from "@googleapis/calendar";
 import { useEffect, useMemo, useState } from "react";
 import { randomUUID } from "node:crypto";
@@ -165,7 +165,11 @@ function Command(props: LaunchProps<{ launchContext: FormValues }>) {
           summary: values.title,
           description: addSignature(values.description),
           ...schedule,
-          attendees: attendeeEmails.length > 0 ? attendeeEmails.map((email) => ({ email })) : undefined,
+          attendees: await addOrganizer(
+            calendar,
+            calendarId,
+            attendeeEmails.map((email) => ({ email })),
+          ),
           location:
             values.conferencingProvider === "none" || values.conferencingProvider === "hangoutsMeet"
               ? undefined

@@ -87,6 +87,7 @@ export interface AddSeriesOptions {
   rootFolderPath: string;
   monitored: boolean;
   seasonFolder: boolean;
+  tags?: number[];
   addOptions: {
     searchForMissingEpisodes: boolean;
     searchForCutoffUnmetEpisodes: boolean;
@@ -122,4 +123,9 @@ export interface QualityDefinition {
   name: string;
   source: string;
   resolution: number;
+}
+
+export interface Tag {
+  id: number;
+  label: string;
 }

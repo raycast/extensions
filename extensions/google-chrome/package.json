@@ -3,7 +3,7 @@
   "name": "google-chrome",
   "title": "Google Chrome",
   "description": "Search Google Chrome tabs, bookmarks and history across profiles, switch to open tabs, and open new, incognito or guest windows.",
-  "icon": "chrome-icon.png",
+  "icon": "icon.png",
   "author": "Codely",
   "contributors": [
     "bromanko",
@@ -25,7 +25,10 @@
     "alexi.build",
     "oussama_moussaoui",
     "kirill-markin",
-    "drs"
+    "drs",
+    "krantboy",
+    "tofrankie",
+    "beru"
   ],
   "pastContributors": [
     "jonasengelmann",
@@ -466,7 +469,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.1",
-    "@raycast/utils": "^2.2.4",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "^7.1.0",
     "sql.js": "^1.13.0"
   },

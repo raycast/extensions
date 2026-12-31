@@ -1,5 +1,9 @@
 import { Clipboard, Toast, getSelectedText, showToast } from "@raycast/api";
 
+export function formatCount(value: number, unit: string) {
+  return `${value.toLocaleString()} ${unit}${value === 1 ? "" : "s"}`;
+}
+
 export async function readFromClipboard(toast: boolean = true) {
   const clipboard = await Clipboard.readText();
 

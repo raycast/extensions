@@ -40,9 +40,12 @@ View your Codex rate limits and token usage.
 
 In Raycast, open **Manage Widgets** and add **Codex Usage** to see your remaining allowance and next reset in Root Search.
 
-- **Nested Rings** and **Numbers Only** also show available credit readings and tokens from the latest local session.
-- **Dials** show the primary allowance and reset time, preferring the weekly window. Use **Configure Widget** to choose a style and accent color.
-- Open the widget to launch **Usage Stats**, or use its **Search Threads** action to reopen a conversation.
+Open **Configure Widget** to choose an accent color, a layout, and what opens on click or Enter (Usage Stats, Search Threads, or Open Codex).
+
+- **Nested Rings** and **Numbers Only** show up to four readings in the order you choose. The defaults are plan allowance, reset time, available credits, and the latest local session's tokens. Put your most important reading first for narrow cards. Choose **Hidden** to skip a slot. Duplicate and unavailable readings are skipped.
+- Other choices include the second plan limit, monthly credit spend, today's tokens, tokens over seven days, and a forecast. The forecast estimates when your allowance may run out using average usage since the window started. It appears after at least 15 minutes, 5% of the window, and 1% usage.
+- **Dials** show just the allowance and reset time, preferring the weekly window. **Activity Chart** plots daily token usage over the last 14 days. Neither layout reads local threads.
+- While the widget is running it refreshes shortly after a scheduled plan reset. If one request fails, only its readings are marked as stale. Other metrics keep updating. Use **Refresh Usage** to retry.
 
 ### Search Threads
 

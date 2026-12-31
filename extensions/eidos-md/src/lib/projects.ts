@@ -5,12 +5,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { parse } from "yaml";
+import { projectLook, type Look } from "./looks";
 
 export interface Project {
   root: string;
   name: string;
   // when Eidos MD last opened it, as an ISO time; null for one found only in a folder
   opened: string | null;
+  // starred in the app's project registry
+  starred: boolean;
+  // its own look, as the Launcher draws it
+  look: Look;
 }
 
 const SKIPPED = new Set(["node_modules", "dist"]);
@@ -31,7 +37,7 @@ export function isProject(folder: string): boolean {
 // The machine's project registry, starred first, then most recently opened first. Only `projects[].root`,
 // `projects[].opened`, and `projects[].starred` are read: that is the contract the CLI and the app keep (REQ10). null
 // when the file is missing or unreadable, so an app from before the registry still gives its recent list.
-export function registeredProjects(dataDir: string): Array<{ root: string; opened: string }> | null {
+export function registeredProjects(dataDir: string): Array<{ root: string; opened: string; starred: boolean }> | null {
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(path.join(dataDir, "projects.json"), "utf8"));
@@ -54,7 +60,7 @@ export function registeredProjects(dataDir: string): Array<{ root: string; opene
     if (when) entries.push({ root, opened: when, starred: starred === true });
   }
   entries.sort((a, b) => Number(b.starred) - Number(a.starred) || b.opened.localeCompare(a.opened));
-  return entries.map(({ root, opened }) => ({ root, opened }));
+  return entries;
 }
 
 // The app's recent list from before the registry, newest first, read only when there is no registry. Only
@@ -134,19 +140,48 @@ export function shownFolder(folder: string, home: string = homedir()): string {
   return folder.startsWith(home + path.sep) ? `~${folder.slice(home.length)}` : folder;
 }
 
-// A project's name as the app's tab shows it: the product its settings name, else its repository's folder, else its own.
-export function projectName(root: string): string {
+// A project's shared settings, parsed once for its name and its look; null when there are none yet or they do not parse,
+// and then the text alone, so a name still comes from a file the parser refuses.
+function projectSettings(root: string): { parsed: unknown; text: string } | null {
+  let text: string;
   try {
-    const text = readFileSync(path.join(root, ".eidos", "plugins", "eidosmd", "settings.yaml"), "utf8");
-    const product = /^product:[ \t]*(.*)$/m
-      .exec(text)?.[1]
+    text = readFileSync(path.join(root, ".eidos", "plugins", "eidosmd", "settings.yaml"), "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    return { parsed: parse(text), text };
+  } catch {
+    return { parsed: null, text };
+  }
+}
+
+function productOf(settings: { parsed: unknown; text: string } | null): string | null {
+  if (!settings) return null;
+  let product: unknown;
+  if (typeof settings.parsed === "object" && settings.parsed !== null) {
+    product = (settings.parsed as { product?: unknown }).product;
+  } else {
+    product = /^product:[ \t]*(.*)$/m
+      .exec(settings.text)?.[1]
       ?.trim()
       .replace(/^(["'])(.*)\1$/, "$2");
-    if (product && product !== "null" && product !== "~") return product;
-  } catch {
-    // no settings yet: the folder names it
+    if (product === "null" || product === "~") product = null;
   }
-  return path.basename(repositoryOf(root) ?? root);
+  if (typeof product === "number") return String(product);
+  return typeof product === "string" && product.trim() !== "" ? product.trim() : null;
+}
+
+// A project's name as the app's tab shows it, the product its settings name, else its repository's folder, else its
+// own; and its look, from the same settings.
+export function projectNameAndLook(root: string): { name: string; look: Look } {
+  const settings = projectSettings(root);
+  const name = productOf(settings) ?? path.basename(repositoryOf(root) ?? root);
+  return { name, look: projectLook(settings?.parsed, root, name) };
+}
+
+export function projectName(root: string): string {
+  return projectNameAndLook(root).name;
 }
 
 // The git repository a folder sits in: the nearest folder at or above it holding .git.
@@ -182,12 +217,13 @@ export async function knownProjects(
   const dataDir = options.dataDir ?? appDataDir();
   const seen = new Set<string>();
   const out: Project[] = [];
-  const recent = options.includeRecent === false ? [] : (registeredProjects(dataDir) ?? recentProjects(dataDir));
-  for (const { root, opened } of recent) {
+  const recent: Array<{ root: string; opened: string; starred?: boolean }> =
+    options.includeRecent === false ? [] : (registeredProjects(dataDir) ?? recentProjects(dataDir));
+  for (const { root, opened, starred } of recent) {
     const key = path.resolve(root);
     if (seen.has(key) || !isProject(key)) continue;
     seen.add(key);
-    out.push({ root: key, name: projectName(key), opened });
+    out.push({ root: key, ...projectNameAndLook(key), opened, starred: starred === true });
   }
   const found = (
     await Promise.all([
@@ -201,7 +237,7 @@ export async function knownProjects(
     const key = path.resolve(root);
     if (seen.has(key)) continue;
     seen.add(key);
-    rest.push({ root: key, name: projectName(key), opened: null });
+    rest.push({ root: key, ...projectNameAndLook(key), opened: null, starred: false });
   }
   const named = distinctNames([...out, ...rest]);
   const recentCount = out.length;

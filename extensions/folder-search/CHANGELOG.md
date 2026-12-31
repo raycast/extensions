@@ -4,6 +4,10 @@
 
 - Move selected Finder items to the Trash from Move to a Folder after confirmation.
 
+## [Cloud Folder Search Fix] - 2026-12-27
+
+- Preserve iCloud Drive and all File Provider folders with Filter Library Folders enabled, and count only eligible folders toward Maximum Results.
+
 ## [Default File Manager] - 2026-12-25
 
 - If you never changed Open Behavior, folders now open in your default macOS file manager instead of a new Finder window. To restore the previous behavior, set Open Behavior to Open in New Finder Window.
