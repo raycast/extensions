@@ -10932,6 +10932,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
   },
+  {
+    name: "sponsor4me",
+    title: "Sponsor4Me",
+    description:
+      "Influencer marketing guides, engagement rate and escrow fee calculators, and brand benchmarks. Ask influencer marketing questions and get answers drawn from Sponsor4Me's published guides, calculate an engagement rate for Instagram, TikTok or YouTube from numbers you already have, see Instagram benchmarks from a study of 25 consumer brands, learn what drives the price of a sponsored post, work out the platform fee and creator payout on an escrow deal, and understand a S.M.A.R.T. score. 7 read-only tools; the connector does not look up social accounts, run reports or move money. Official server run by Sponsor4Me. Hosted Streamable HTTP server at https://sponsor4me.app/api/mcp with no sign-in needed and no API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Docs: https://sponsor4me.app/mcp",
+    icon: "https://sponsor4me.app/icon-512x512.png",
+    homepage: "https://sponsor4me.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sponsor4me.app/api/mcp"],
+    },
+    remoteUrl: "https://sponsor4me.app/api/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
