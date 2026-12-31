@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "gethuman",
+    title: "GetHuman",
+    description:
+      "Find how to reach a company's customer service: phone numbers with hours, the best time to call, wait times, and tips for the phone menu, plus chat, email, and web options. Free and read-only, with no account or API key. Official server run by GetHuman. Hosted Streamable HTTP server at https://gethuman.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://gethuman.com/img/logo/logo-720.png",
+    homepage: "https://gethuman.com/about/ai-assistants",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gethuman.com/mcp"],
+    },
+    remoteUrl: "https://gethuman.com/mcp",
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:
