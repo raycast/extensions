@@ -1,5 +1,5 @@
 import { Alert, Clipboard, Icon, Toast, confirmAlert, showHUD, showToast } from "@raycast/api";
-import { useSQL } from "@raycast/utils";
+import { showFailureToast, useSQL } from "@raycast/utils";
 import fs from "fs";
 import { homedir } from "os";
 import path from "path";
@@ -68,15 +68,12 @@ async function warnRemoveNotSupported(title = "No removable recent entries found
 }
 
 async function showRemoveFailedToast(title: string, error: unknown) {
-  const message = getErrorMessage(error);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
-    message,
     primaryAction: {
       title: "Copy Error",
       onAction: () => {
-        Clipboard.copy(message);
+        Clipboard.copy(getErrorMessage(error));
         showHUD("Copied to clipboard");
       },
     },
