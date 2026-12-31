@@ -15,7 +15,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search doors..."
+      searchBarPlaceholder={sites.length > 0 && !activeSite ? "Search sites..." : "Search doors..."}
       searchBarAccessory={
         activeSite && sites.length > 1 ? (
           <SiteDropdown sites={sites} activeSite={activeSite} onChange={selectSite} />
