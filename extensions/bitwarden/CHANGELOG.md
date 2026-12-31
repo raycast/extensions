@@ -3,10 +3,8 @@
 ## [Open Bitwarden from Raycast AI] - {PR_MERGE_DATE}
 
 - Show the countdown immediately in Authenticator and refresh codes when a computer wakes after a rollover.
-- Ask Raycast AI to open vault search, the authenticator, a new login form or the local generator. Confirm the view before it opens. Vault data stays out of tool responses.
+- Ask Raycast AI to open vault search, the authenticator, a new login form or the local generator. Confirm the view before it opens. Vault data stays out of tool responses. Generating a password or passphrase from AI leaves your saved defaults unchanged.
 - Include verification codes and SSH private keys in the default temporary copy setting. Keep generated login passwords and Send links out of Raycast Clipboard History.
-- Stream CLI archive verification and load the ZIP reader only when installing the CLI.
-- Update the extension to Raycast API 2 and refresh dependencies.
 
 ## [Faster Unlock] - 2026-12-29
 

@@ -25,7 +25,7 @@ Mention `@bitwarden` in Raycast AI Chat or Quick AI and confirm the local view y
 
 Enter search terms and credentials in Bitwarden. Keep secrets out of chat, since your prompt goes to the selected AI provider. The tool passes only the view and an optional length to the extension. It returns a short status message. Unlocking, viewing results, copying and saving stay in the local commands.
 
-The generator accepts 16–128 characters or 5–20 words from AI and defaults to 24 characters or 6 words. You can adjust the options before copying. The existing commands also work without Raycast AI.
+The generator accepts 16–128 characters or 5–20 words from AI and defaults to 24 characters or 6 words. You can adjust the options before copying. Changes in a generator opened from AI apply only to that view. Open Generate Password directly to change your defaults. The existing commands also work without Raycast AI.
 
 ## Setup
 

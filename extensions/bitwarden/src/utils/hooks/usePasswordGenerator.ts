@@ -91,16 +91,17 @@ function usePasswordGenerator(request?: { generator: PasswordType; size: number 
   };
 
   const regeneratePassword = async (newOptions?: PasswordGeneratorOptions) => {
-    if (newOptions) {
-      dispatch({ type: "setOptions", options: newOptions });
-      const preparedOptions = prepareOptions(newOptions);
-      await Promise.all([
-        generatePassword(preparedOptions),
-        LocalStorage.setItem(LOCAL_STORAGE_KEY.PASSWORD_OPTIONS, JSON.stringify(preparedOptions)),
-      ]);
-    } else {
-      await generatePassword();
-    }
+    if (!newOptions) return generatePassword();
+
+    dispatch({ type: "setOptions", options: newOptions });
+    const preparedOptions = prepareOptions(newOptions);
+    // The form submits on mount. AI requests and subsequent edits belong only to this view.
+    if (request?.generator) return generatePassword(preparedOptions);
+
+    await Promise.all([
+      generatePassword(preparedOptions),
+      LocalStorage.setItem(LOCAL_STORAGE_KEY.PASSWORD_OPTIONS, JSON.stringify(preparedOptions)),
+    ]);
   };
 
   return { ...state, regeneratePassword, options };
