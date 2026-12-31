@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sealroom MCP Server] - 2026-12-31
+## [Add Sealroom MCP Server] - {PR_MERGE_DATE}
 
 - Add Sealroom to the official registry: share confidential documents through protected links, run data rooms, collect e-signatures and see who read which page. Hosted Streamable HTTP server at https://mcp.sealroom.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
