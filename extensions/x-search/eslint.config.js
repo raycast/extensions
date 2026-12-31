@@ -8,6 +8,7 @@ const dependencies = {
   features: [],
   lib: ["features"],
   components: ["features"],
+  tools: ["lib", "features"],
 };
 const folders = Object.keys(dependencies);
 

@@ -152,6 +152,100 @@
       "mode": "no-view"
     }
   ],
+  "widgets": [
+    {
+      "name": "mac-at-a-glance",
+      "title": "Mac at a Glance",
+      "description": "CPU, memory, free disk space and battery, each with its ring in Vitals' colors, live while Raycast is open.",
+      "interval": "5m"
+    },
+    {
+      "name": "sensors",
+      "title": "Sensors",
+      "description": "CPU and GPU temperatures and every fan's speed as dials, with the fans at full speed or back to automatic a click away.",
+      "interval": "5m"
+    },
+    {
+      "name": "battery",
+      "title": "Battery",
+      "description": "The charge, how long it lasts or how long until full, the battery's health and what the Mac is drawing.",
+      "interval": "5m"
+    },
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Today hour by hour from Vitals' history: CPU, memory, power and the hottest reading, each with where it is now.",
+      "interval": "15m"
+    },
+    {
+      "name": "top-apps",
+      "title": "Top Apps",
+      "description": "The six apps using the most, with every helper process counted under its app. Choose CPU, memory, energy, disk or network in the widget's settings.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "by",
+          "title": "Rank By",
+          "description": "What the apps are ranked by.",
+          "type": "dropdown",
+          "required": false,
+          "default": "cpu",
+          "data": [
+            {
+              "title": "CPU",
+              "value": "cpu"
+            },
+            {
+              "title": "Memory",
+              "value": "memory"
+            },
+            {
+              "title": "Energy",
+              "value": "power"
+            },
+            {
+              "title": "Disk",
+              "value": "disk"
+            },
+            {
+              "title": "Network",
+              "value": "network"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ai-plan-limits",
+      "title": "AI Plan Limits",
+      "description": "What is left of your Claude, Codex, Copilot, Cursor and other AI plans, the one closest to running out first, and when each resets.",
+      "interval": "15m"
+    },
+    {
+      "name": "coding-agents",
+      "title": "Coding Agents",
+      "description": "Claude Code, Codex and Gemini CLI sessions by project, the ones waiting for you first.",
+      "interval": "5m"
+    },
+    {
+      "name": "dev-servers",
+      "title": "Dev Servers",
+      "description": "Project folders with a port open, the ones idle for hours first, each a click from the browser.",
+      "interval": "5m"
+    },
+    {
+      "name": "network",
+      "title": "Network",
+      "description": "Download and upload speeds now, and this Mac's IP address, copied with a click.",
+      "interval": "5m"
+    },
+    {
+      "name": "whats-wrong",
+      "title": "What's Wrong",
+      "description": "Everything Vitals has noticed, such as idle dev servers or an app keeping the Mac awake, each with where to deal with it.",
+      "interval": "5m"
+    }
+  ],
   "preferences": [
     {
       "name": "vitalsPath",

@@ -1,10 +1,14 @@
-import { Cache, LocalStorage, OAuth } from "@raycast/api";
-import { randomUUID } from "crypto";
+import { Cache, LocalStorage, OAuth, Toast, open, showToast } from "@raycast/api";
+import { createHash, randomBytes, randomUUID } from "crypto";
+import { createServer } from "http";
+import type { AddressInfo } from "net";
 
 // Login com o perfil pelo OAuth do Zerômetro (o mesmo do MCP), pedindo tokens do recurso /api.
-// O cliente se registra sozinho na instância (registro dinâmico) e guarda o client_id por
-// endereço; os tokens ficam no cofre do Raycast, que já mostra o "Sair" nas preferências.
+// O navegador devolve o código a um servidor local da extensão (RFC 8252); a cada login a
+// extensão se registra na instância (registro dinâmico) e guarda o client_id por endereço, para
+// renovar os tokens. Os tokens ficam no cofre do Raycast, que já mostra o "Sair" nas preferências.
 
+// Só guarda os tokens (o cofre e o "Sair" do Raycast): o login em si não usa o `authorize` dele.
 const oauth = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "Zerômetro",
@@ -13,8 +17,6 @@ const oauth = new OAuth.PKCEClient({
 });
 
 const CLIENT_NAME = "Zerômetro for Raycast";
-/** O endereço que o Raycast usa no `RedirectMethod.Web` (o mesmo de todas as extensões). */
-const REDIRECT_URI = "https://raycast.com/redirect?packageName=Extension";
 const SCOPE = "zerometro";
 const clientKey = (server: string) => `oauth-client:${server}`;
 /** De qual instância são os tokens guardados: trocar o endereço pede um login novo. */
@@ -94,45 +96,116 @@ export async function forgetTokens() {
 }
 
 async function login(server: string): Promise<string> {
-  const clientId = await registeredClient(server);
-  const request = await oauth.authorizationRequest({
-    endpoint: `${server}/authorize`,
-    clientId,
-    scope: SCOPE,
-    extraParameters: { resource: `${server}/api` },
-  });
-  const { authorizationCode } = await oauth.authorize(request);
+  const verifier = base64url(randomBytes(32));
+  const state = base64url(randomBytes(16));
+  const callback = await startCallbackServer(state);
   try {
+    // Um cliente por login: o endereço de retorno leva a porta, que muda a cada vez.
+    const clientId = await registerClient(server, callback.redirectUri);
+    const url = new URL(`${server}/authorize`);
+    url.search = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: callback.redirectUri,
+      scope: SCOPE,
+      state,
+      code_challenge: base64url(createHash("sha256").update(verifier).digest()),
+      code_challenge_method: "S256",
+      resource: `${server}/api`,
+    }).toString();
+    await showToast({ style: Toast.Style.Animated, title: "Sign in to Zerômetro in your browser" });
+    await open(url.toString());
+    const code = await callback.code;
     const tokens = await tokenRequest(server, {
       grant_type: "authorization_code",
-      code: authorizationCode,
-      code_verifier: request.codeVerifier,
+      code,
+      code_verifier: verifier,
       client_id: clientId,
-      redirect_uri: request.redirectURI,
+      redirect_uri: callback.redirectUri,
       resource: `${server}/api`,
     });
+    await LocalStorage.setItem(clientKey(server), clientId);
     const accessToken = await store(server, tokens);
     cache.set(LOGIN_KEY, randomUUID());
+    await showToast({ style: Toast.Style.Success, title: "Signed in to Zerômetro" });
     return accessToken;
-  } catch (error) {
-    // Cliente que a instância não reconhece mais (a chave dela mudou): registra de novo na próxima.
-    if (error instanceof TokenError && error.code === "invalid_client") {
-      await LocalStorage.removeItem(clientKey(server));
-    }
-    throw error;
+  } finally {
+    callback.close();
   }
 }
 
-/** O client_id desta instância, registrando a extensão na primeira vez. */
-async function registeredClient(server: string): Promise<string> {
-  const saved = await LocalStorage.getItem<string>(clientKey(server));
-  if (saved) return saved;
+/** Quanto o login no navegador pode demorar antes de a extensão desistir de esperar. */
+const LOGIN_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * Recebe o retorno do login num endereço local (RFC 8252, como os apps nativos): a instância manda
+ * o navegador para http://127.0.0.1:<porta>/callback com o código, sem depender do redirect do
+ * raycast.com e do deep link de volta para o Raycast.
+ */
+async function startCallbackServer(state: string) {
+  let resolve!: (code: string) => void;
+  let reject!: (error: Error) => void;
+  const code = new Promise<string>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  // Sem isto, um login abandonado (ninguém espera mais o código) viraria um erro não tratado.
+  code.catch(() => {});
+
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (url.pathname !== "/callback") {
+      response.writeHead(404).end();
+      return;
+    }
+    const error = url.searchParams.get("error");
+    const received = url.searchParams.get("code");
+    const ok = !error && received !== null && url.searchParams.get("state") === state;
+    response.writeHead(ok ? 200 : 400, { "content-type": "text/html; charset=utf-8" }).end(callbackPage(ok));
+    if (ok) resolve(received);
+    else if (error === "access_denied") reject(new Error("Signing in to Zerômetro was cancelled"));
+    else
+      reject(
+        new Error(
+          `Signing in to Zerômetro failed: ${url.searchParams.get("error_description") ?? error ?? "invalid response"}`,
+        ),
+      );
+  });
+  await new Promise<void>((res, rej) => {
+    server.once("error", rej);
+    server.listen(0, "127.0.0.1", () => res());
+  });
+  const { port } = server.address() as AddressInfo;
+  const timer = setTimeout(
+    () => reject(new Error("Signing in to Zerômetro took too long: try again")),
+    LOGIN_TIMEOUT_MS,
+  );
+  return {
+    redirectUri: `http://127.0.0.1:${port}/callback`,
+    code,
+    close: () => {
+      clearTimeout(timer);
+      server.close();
+    },
+  };
+}
+
+const callbackPage = (ok: boolean) => `<!doctype html>
+<meta charset="utf-8">
+<title>Zerômetro</title>
+<body style="font-family: system-ui, sans-serif; text-align: center; padding: 4rem 1rem">
+<h1>${ok ? "Signed in to Zerômetro" : "Couldn't sign in to Zerômetro"}</h1>
+<p>${ok ? "You can close this tab and go back to Raycast." : "Go back to Raycast and try again."}</p>
+</body>`;
+
+/** Registra a extensão na instância (registro dinâmico) com o endereço de retorno deste login. */
+async function registerClient(server: string, redirectUri: string): Promise<string> {
   const response = await fetch(`${server}/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       client_name: CLIENT_NAME,
-      redirect_uris: [REDIRECT_URI],
+      redirect_uris: [redirectUri],
       token_endpoint_auth_method: "none",
     }),
   });
@@ -143,9 +216,10 @@ async function registeredClient(server: string): Promise<string> {
   if (!response.ok || !body.client_id) {
     throw new Error(`Zerômetro didn't accept the extension registration: ${body.error_description ?? response.status}`);
   }
-  await LocalStorage.setItem(clientKey(server), body.client_id);
   return body.client_id;
 }
+
+const base64url = (bytes: Buffer) => bytes.toString("base64url");
 
 class TokenError extends Error {
   constructor(

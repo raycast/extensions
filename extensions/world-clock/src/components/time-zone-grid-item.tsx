@@ -1,45 +1,54 @@
 import { Grid } from "@raycast/api";
-import { CurrentTime, Timezone } from "../types/types";
-import { buildFullDateTime, buildIntervalTime, formatMenubarDate, getGridAvatar, isEmpty } from "../utils/common-utils";
+import { Timezone } from "../types/types";
+import { formatClockTime, formatMenubarDate, getCurrentTime, getGridAvatar, isEmpty } from "../utils/common-utils";
 import { ActionOnTimezone } from "./action-on-timezone";
 import { ActionOnStarredTimezone } from "./action-on-starred-timezone";
+import { City, timezoneCityName } from "../utils/city-timezones";
+import { buildGridCard, describeShortDifference } from "../utils/clock-card";
+import { CardStyle, useViewOptions } from "../hooks/useViewOptions";
+
+// The card, title, and subtitle that starred timezones and search results share.
+const buildGridContent = (timezone: string, title: string, details: string[], style: CardStyle) => {
+  const currentTime = getCurrentTime(timezone);
+  const time = formatClockTime(currentTime);
+  const subtitle = describeShortDifference(currentTime.dateTime);
+  const value = {
+    source: {
+      light: buildGridCard(time, currentTime.dateTime, style, "light"),
+      dark: buildGridCard(time, currentTime.dateTime, style, "dark"),
+    },
+  };
+  const tooltip = [title, ...details, `${formatMenubarDate(new Date(currentTime.dateTime))} · ${subtitle}`].join("\n");
+  return { currentTime, title, subtitle, content: { value, tooltip } };
+};
 
 export function TimeZoneGridItem(props: {
   index: number;
   timezone: string;
-  currentTime: CurrentTime | undefined;
+  city?: City;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
 }) {
-  const { index, timezone, currentTime, starTimezones, mutate } = props;
+  const { index, timezone, city, starTimezones, mutate } = props;
+  const { cardStyle } = useViewOptions();
+  const { currentTime, title, subtitle, content } = buildGridContent(
+    timezone,
+    city ? city.name : timezoneCityName(timezone),
+    city ? [city.region, timezone] : [timezone],
+    cardStyle,
+  );
   return (
     <Grid.Item
-      id={JSON.stringify({ type: "all", index: index, region: timezone })}
-      content={
-        currentTime && currentTime.timeZone === timezone
-          ? {
-              value: {
-                source: {
-                  light: `clock-icons/${new Date(currentTime.dateTime).getHours()}.svg`,
-                  dark: `clock-icons@dark/${new Date(currentTime.dateTime).getHours()}.svg`,
-                },
-              },
-              tooltip: formatMenubarDate(new Date(currentTime.dateTime)) + buildIntervalTime(currentTime.dateTime),
-            }
-          : {
-              source: {
-                light: "timezone-icon.svg",
-                dark: "timezone-icon@dark.svg",
-              },
-            }
-      }
-      subtitle={currentTime?.timeZone === timezone ? formatMenubarDate(new Date(currentTime.dateTime)) : undefined}
-      title={timezone}
+      id={JSON.stringify({ type: city ? "city" : "all", index: index, region: timezone })}
+      content={content}
+      title={title}
+      subtitle={subtitle}
       actions={
         <ActionOnTimezone
           currentTime={currentTime}
           starTimezones={starTimezones}
           timezone={timezone}
+          alias={city?.name}
           mutate={mutate}
           showDetail={false}
           showDetailMutate={undefined}
@@ -52,32 +61,26 @@ export function TimeZoneGridItem(props: {
 export function StarredTimeZoneGridItem(props: {
   index: number;
   timezone: Timezone;
-  currentTime: CurrentTime | undefined;
   starTimezones: Timezone[];
   mutate: () => Promise<void>;
 }) {
-  const { index, timezone, currentTime, starTimezones, mutate } = props;
-  const keywords = timezone.timezone.toLowerCase().split("/");
+  const { index, timezone, starTimezones, mutate } = props;
+  const { cardStyle } = useViewOptions();
+  const { currentTime, title, subtitle, content } = buildGridContent(
+    timezone.timezone,
+    isEmpty(timezone.alias) ? timezoneCityName(timezone.timezone) : String(timezone.alias),
+    [timezone.timezone],
+    cardStyle,
+  );
   return (
     <Grid.Item
       id={JSON.stringify({ type: "star", index: index, region: timezone.timezone })}
-      content={{
-        value: {
-          source: {
-            light: `clock-icons/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
-            dark: `clock-icons@dark/${new Date(starTimezones[index].unixtime).getHours()}.svg`,
-          },
-        },
-        tooltip: `${starTimezones[index].timezone}${isEmpty(starTimezones[index].alias) ? "" : `\n${starTimezones[index].alias}`}
-${buildFullDateTime(new Date(starTimezones[index].unixtime))}${buildIntervalTime(starTimezones[index].unixtime)}`,
-      }}
-      keywords={keywords}
-      title={isEmpty(starTimezones[index].alias) ? timezone.timezone : starTimezones[index].alias + ""}
-      subtitle={starTimezones[index].date_time + buildIntervalTime(starTimezones[index].unixtime)}
+      content={content}
+      title={title}
+      subtitle={subtitle}
       accessory={{
-        icon: getGridAvatar(starTimezones[index]),
-        tooltip: `${isEmpty(starTimezones[index].alias) ? "" : `${starTimezones[index].alias}\n`}
-${starTimezones[index].memo}`,
+        icon: getGridAvatar(timezone),
+        tooltip: `${isEmpty(timezone.alias) ? "" : `${timezone.alias}\n`}${timezone.memo ?? ""}`,
       }}
       actions={
         <ActionOnStarredTimezone

@@ -1,5 +1,14 @@
 # Apple Reminders Changelog
 
+## [Fix Wrong and Ambiguous Due Days] - 2026-12-30
+
+- Fix the **Reminders** widget showing the wrong day for reminders due in the evening west of UTC or early in the morning east of UTC.
+- Show the date instead of only a weekday for reminders a week or more overdue in the widget, and for all-day ones in **My Reminders**.
+
+## [Search All Reminders Option] - 2026-12-18
+
+- Add a **Search Scope** preference to **My Reminders** (**Current View** by default, or **Always Search All Reminders**) so non-empty searches can match reminders across every list and due-date state regardless of the selected view, while keeping the selected view when the search bar is empty.
+
 ## [Natural-Language Repeating Reminders] - 2026-12-14
 
 - Support natural-language repeating schedules across **Create Reminder** (Title and Date fields), **Edit Reminder** (Date field), and **Quick Add Reminder** (both when AI is disabled / falls back and when AI omits recurrence).

@@ -151,5 +151,8 @@
     "lint": "ray lint",
     "test": "vitest --reporter=verbose",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

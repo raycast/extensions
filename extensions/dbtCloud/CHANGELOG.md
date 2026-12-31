@@ -1,5 +1,9 @@
 # dbtCloud Changelog
 
+## [Fix Duration Labels] - 2026-12-23
+
+- Show Job Performance and Show Model Performance no longer show durations like "1m 60s" or "60s"; they read "2m 0s" and "1m 0s"
+
 ## [Catalog, Lineage, and AI Tools] - 2026-10-29
 
 - Add commands to browse models, sources, and lineage via the dbt Cloud Discovery API

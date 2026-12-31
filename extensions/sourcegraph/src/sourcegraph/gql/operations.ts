@@ -15,11 +15,21 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean };
   Int: { input: number; output: number };
   Float: { input: number; output: number };
+  /** An arbitrarily large integer encoded as a decimal string. */
   BigInt: { input: any; output: any };
+  /**
+   * An RFC 3339-encoded UTC date string, such as 1973-11-29T21:33:09Z. This value can be parsed into a
+   * JavaScript Date using Date.parse. To produce this value from a JavaScript Date instance, use
+   * Date#toISOString.
+   */
   DateTime: { input: any; output: any };
+  /** A Git object ID (SHA-1 hash, 40 hexadecimal characters). */
   GitObjectID: { input: any; output: any };
+  /** A string that contains valid JSON, with additional support for //-style comments and trailing commas. */
   JSONCString: { input: any; output: any };
+  /** A valid JSON value. */
   JSONValue: { input: any; output: any };
+  /** A quadruple that represents all possible states of the published value: true, false, 'draft', 'pushed-only', or null. */
   PublishedValue: { input: any; output: any };
 };
 
@@ -35,6 +45,112 @@ export enum AccessRequestStatus {
   Rejected = "REJECTED",
 }
 
+/** Input for configuring access restrictions in site configuration. */
+export type AccessRestrictionsConfigurationInput = {
+  /** Allowed client IP addresses (e.g., load balancer ranges). */
+  clientIpAddress: Array<Scalars["String"]["input"]>;
+  /** Whether repository permissions are enforced for site admins. */
+  enforceForSiteAdmins: Scalars["Boolean"]["input"];
+  /** Custom error message shown when access is denied. */
+  errorMessageTemplate: Scalars["String"]["input"];
+  /** Whether IP allowlist is enabled. */
+  ipAllowlistEnabled: Scalars["Boolean"]["input"];
+  /** Trusted client IP addresses that bypass user IP checks. */
+  trustedClientIpAddress: Array<Scalars["String"]["input"]>;
+  /** Allowed user IP addresses (CIDR notation supported). */
+  userIpAddress: Array<Scalars["String"]["input"]>;
+  /** Request headers to check for user IP address. */
+  userIpRequestHeaders: Array<Scalars["String"]["input"]>;
+};
+
+/** Policy for access token creation. */
+export enum AccessTokensAllowPolicy {
+  /** All users can create access tokens. */
+  AllUsersCreate = "ALL_USERS_CREATE",
+  /** Access tokens are disabled entirely. */
+  None = "NONE",
+  /** Only site admins can create access tokens (existing tokens still work until revoked). */
+  SiteAdminCreate = "SITE_ADMIN_CREATE",
+}
+
+/** Access token configuration input. */
+export type AccessTokensInput = {
+  /** Allow or restrict the use of access tokens. */
+  allow: AccessTokensAllowPolicy;
+  /** Whether to allow tokens without expiration. */
+  allowNoExpiration: Scalars["Boolean"]["input"];
+};
+
+/** Input for posting a general comment, without a file or revision anchor. */
+export type AddChangeRequestCommentInput = {
+  /** The comment as code-host markup. */
+  body: Scalars["String"]["input"];
+  /** The change request to comment on. */
+  changeRequest: Scalars["ID"]["input"];
+  /**
+   * A key the client generates for the comment, such as a UUID, and sends again
+   * when it retries. A retry with the same key returns the comment stored first,
+   * even if its body differs, instead of storing it again.
+   */
+  idempotencyKey?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** Input for adding a link to a changeset. */
+export type AddChangeRequestLinkInput = {
+  /** The changeset. */
+  changeRequest: Scalars["ID"]["input"];
+  /**
+   * The text to show for the link, at most 100 characters. Leading and
+   * trailing whitespace is removed. Empty shows the URL's host instead.
+   */
+  label?: InputMaybe<Scalars["String"]["input"]>;
+  /** The absolute HTTP(S) URL to link to, at most 2048 characters. */
+  url: Scalars["String"]["input"];
+};
+
+/** Input for starting a change request review thread. */
+export type AddChangeRequestReviewThreadInput = {
+  /** The comment as code-host markup. */
+  body: Scalars["String"]["input"];
+  /** The change request to comment on. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The last line, inclusive, in the file on endSide. */
+  endLine: Scalars["Int"]["input"];
+  /** The side containing the last line. */
+  endSide: DiffAnchorSide;
+  /**
+   * The head commit of the diff the lines refer to. The thread is posted on
+   * this commit, even if the change request has newer commits by then.
+   */
+  expectedHeadOID: Scalars["GitObjectID"]["input"];
+  /**
+   * A key the client generates for the comment, such as a UUID, and sends again
+   * when it retries. A retry with the same key returns the comment stored first,
+   * even if its body differs, instead of storing it again.
+   */
+  idempotencyKey?: InputMaybe<Scalars["String"]["input"]>;
+  /** The path of the commented file in the diff. */
+  path: Scalars["String"]["input"];
+  /** The first line, inclusive, in the file on startSide. */
+  startLine: Scalars["Int"]["input"];
+  /** The side containing the first line. */
+  startSide: DiffAnchorSide;
+};
+
+/** A note for the generator of a compendium. */
+export type AddCompendiumNoteInput = {
+  /** The note, in plain text. */
+  body: Scalars["String"]["input"];
+  /** The compendium. */
+  compendium: Scalars["ID"]["input"];
+  /**
+   * A data URL (image/png, image/jpeg, image/gif or image/webp, at most
+   * 4 MB) such as a photo of a hand-drawn diagram; it informs the directions
+   * but is never shown to readers.
+   */
+  image?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 /** A new external service. */
 export type AddExternalServiceInput = {
   /** The JSON configuration of the external service. */
@@ -45,7 +161,7 @@ export type AddExternalServiceInput = {
   kind: ExternalServiceKind;
   /**
    * The namespace this external service belongs to.
-   * This can be used both for a user and an organization.
+   * @deprecated ignored, user and organization code host connections are no longer supported
    */
   namespace?: InputMaybe<Scalars["ID"]["input"]>;
 };
@@ -58,6 +174,14 @@ export type AddInsightViewToDashboardInput = {
   insightViewId: Scalars["ID"]["input"];
 };
 
+/** The intended audience for an alert. */
+export enum AlertAudience {
+  /** The alert should be shown to all users. */
+  Everyone = "EVERYONE",
+  /** The alert should only be shown to site administrators. */
+  Siteadmin = "SITEADMIN",
+}
+
 /** The possible types of alerts (Alert.type values). */
 export enum AlertType {
   Error = "ERROR",
@@ -65,35 +189,29 @@ export enum AlertType {
   Warning = "WARNING",
 }
 
-/** A pre-defined periods to get site analytics. */
-export enum AnalyticsDateRange {
-  /** Custom date range. */
-  Custom = "CUSTOM",
-  /** Last month date range. */
-  LastMonth = "LAST_MONTH",
-  /** Last 3 months date range. */
-  LastThreeMonths = "LAST_THREE_MONTHS",
-  /** Last week date range. */
-  LastWeek = "LAST_WEEK",
-}
-
-/** Group site analytics by period. */
-export enum AnalyticsGrouping {
-  /** Group data by day. */
-  Daily = "DAILY",
-  /** Group data by week. */
-  Weekly = "WEEKLY",
-}
-
-/** AssignOwnerOrTeamInput represents the input for assigning or deleting an owner team or person. */
-export type AssignOwnerOrTeamInput = {
-  /** Path of the file/directory or a root path of the repo, which is assigned for ownership. */
-  absolutePath: Scalars["String"]["input"];
-  /** ID of an assigned owner or team. */
-  assignedOwnerID: Scalars["ID"]["input"];
-  /** ID of a repo, which (or which directory/file) is assigned for ownership. */
-  repoID: Scalars["ID"]["input"];
+/** A Deep Search conversation to bind to a part of a compendium. */
+export type AttachCompendiumThreadInput = {
+  /** The chapter or diagram node id; omitted for the compendium as a whole. */
+  anchorID?: InputMaybe<Scalars["String"]["input"]>;
+  /** The part of the compendium the conversation was asked about. */
+  anchorKind: CompendiumThreadAnchorKind;
+  /** The compendium. */
+  compendium: Scalars["ID"]["input"];
+  /** The Deep Search conversation's ID. */
+  conversationID: Scalars["ID"]["input"];
 };
+
+/** How an attached changeset relates to its workspace's current result. */
+export enum AttachedChangesetSyncState {
+  /** The changeset reflects the workspace's current result. */
+  Current = "CURRENT",
+  /** The current workspace result must be applied to the changeset. */
+  NeedsApply = "NEEDS_APPLY",
+  /** The current workspace result no longer contains this changeset. */
+  NeedsRemoval = "NEEDS_REMOVAL",
+  /** The workspace must run before the changeset can be synchronized. */
+  NeedsRun = "NEEDS_RUN",
+}
 
 /** Denotes the type of operation of a given log entry. */
 export enum AuditLogOperation {
@@ -101,6 +219,62 @@ export enum AuditLogOperation {
   Create = "CREATE",
   /** Denotes this log entry represents an UPDATE query. */
   Modify = "MODIFY",
+}
+
+/** Input for identifying an auth provider for reordering. */
+export type AuthProviderReorderInput = {
+  /** The stable configuration identifier of the auth provider. */
+  configID: Scalars["String"]["input"];
+  /** The service type of the auth provider (e.g., "github", "gitlab", "saml"). */
+  serviceType: Scalars["String"]["input"];
+};
+
+/** Input for recording an auth provider wizard validation result. */
+export type AuthProviderWizardValidationResultInput = {
+  /** The authenticated user's display name. */
+  displayName?: InputMaybe<Scalars["String"]["input"]>;
+  /** The authenticated user's email. */
+  email?: InputMaybe<Scalars["String"]["input"]>;
+  /** Error message if the validation failed. */
+  errorMessage?: InputMaybe<Scalars["String"]["input"]>;
+  /** Groups the authenticated user belongs to. */
+  groups?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** The authenticated subject identifier. */
+  subject?: InputMaybe<Scalars["String"]["input"]>;
+  /** Whether the validation was successful. */
+  success: Scalars["Boolean"]["input"];
+  /** The authenticated user's username. */
+  username?: InputMaybe<Scalars["String"]["input"]>;
+  /** Any warnings from the validation. */
+  warnings?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** The type of authentication wizard. */
+export enum AuthWizardType {
+  /** Bitbucket Cloud OAuth authentication provider wizard. */
+  AuthProviderBitbucketCloud = "AUTH_PROVIDER_BITBUCKET_CLOUD",
+  /** Bitbucket Server OAuth authentication provider wizard. */
+  AuthProviderBitbucketServer = "AUTH_PROVIDER_BITBUCKET_SERVER",
+  /** Gerrit authentication provider wizard. */
+  AuthProviderGerrit = "AUTH_PROVIDER_GERRIT",
+  /** GitHub OAuth authentication provider wizard. */
+  AuthProviderGithub = "AUTH_PROVIDER_GITHUB",
+  /** GitLab OAuth authentication provider wizard. */
+  AuthProviderGitlab = "AUTH_PROVIDER_GITLAB",
+  /**
+   * OAuth 2.0 provider wizard. Users connect accounts on these providers, but
+   * nobody signs in with them.
+   */
+  AuthProviderInference = "AUTH_PROVIDER_INFERENCE",
+  /** OpenID Connect authentication provider wizard. */
+  AuthProviderOpenidconnect = "AUTH_PROVIDER_OPENIDCONNECT",
+  /** SAML authentication provider wizard. */
+  AuthProviderSaml = "AUTH_PROVIDER_SAML",
+  /**
+   * Unknown or unrecognized wizard type. Used when a draft has a wizard_type
+   * value that no longer matches any known type.
+   */
+  Unknown = "UNKNOWN",
 }
 
 /** BackfillQueueOrderBy enumerates the ways a backfill queue list can be ordered. */
@@ -121,11 +295,542 @@ export enum BackgroundRoutineType {
   PeriodicWithMetrics = "PERIODIC_WITH_METRICS",
 }
 
+/** One answer to an ask_user prompt. */
+export type BatchChangeAgentAskUserAnswerInput = {
+  /**
+   * The user's answer. For text questions this is the text answer. For options
+   * questions this is the selected option ID, except freeform options use the
+   * typed answer. Null, omitted, or blank means the user ignored this question.
+   */
+  answer?: InputMaybe<Scalars["String"]["input"]>;
+  /** The question ID from the ask_user tool call arguments. */
+  id: Scalars["String"]["input"];
+  /** The key of the selected freeform option. */
+  optionKey?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** The progress of the cleanup a Complete or Archive declaration started. */
+export enum BatchChangeAgentCleanupState {
+  /**
+   * Cleanup stopped retrying. The agent cannot be restored until cleanup
+   * settles; declaring the current state again retries it.
+   */
+  Failed = "FAILED",
+  /** Cleanup is canceling and draining work and closing changesets. */
+  Pending = "PENDING",
+  /** All admitted work drained and every open or draft changeset closed. */
+  Settled = "SETTLED",
+}
+
+/** How long a collaborator grant lasts. */
+export enum BatchChangeAgentCollaboratorExpiry {
+  /** The grant does not expire. It lasts until it is revoked. */
+  Never = "NEVER",
+  OneHour = "ONE_HOUR",
+  SevenDays = "SEVEN_DAYS",
+  TwentyFourHours = "TWENTY_FOUR_HOURS",
+}
+
+/**
+ * Input for a conversation reference content block. Identifies another batch
+ * change agent conversation the user selected via @@ mention in the prompt
+ * editor.
+ */
+export type BatchChangeAgentConversationReferenceBlockInput = {
+  /**
+   * Which kind of conversation readToken addresses. The @@ mention list
+   * surfaces both batch change agents and Deep Search conversations, and
+   * their read tokens live in different stores.
+   */
+  kind: BatchChangeAgentConversationReferenceKind;
+  /**
+   * The read token of the referenced conversation, used by the agent to
+   * fetch its content.
+   */
+  readToken: Scalars["String"]["input"];
+  /** The title of the referenced conversation, snapshotted at mention time. */
+  title: Scalars["String"]["input"];
+};
+
+/**
+ * The kind of conversation a BatchChangeAgentConversationReferenceBlockInput
+ * or BatchChangeAgentConversationReferenceBlock addresses.
+ */
+export enum BatchChangeAgentConversationReferenceKind {
+  /**
+   * Another batch change agent, addressed by its read token in the
+   * batch_change_agents table.
+   */
+  AgenticBatchChange = "AGENTIC_BATCH_CHANGE",
+  /**
+   * A Deep Search conversation, addressed by its read token in the Deep
+   * Search conversation store.
+   */
+  DeepSearchConversation = "DEEP_SEARCH_CONVERSATION",
+}
+
+/** Input for a diff comment content block. */
+export type BatchChangeAgentDiffCommentBlockInput = {
+  /** The base revision of the diff. */
+  base: Scalars["String"]["input"];
+  /** The user's comment attached to this diff selection. */
+  comment: Scalars["String"]["input"];
+  /** The end line of the selection on endSide. */
+  endLine: Scalars["Int"]["input"];
+  /** The side that endLine belongs to. */
+  endSide: BatchChangeAgentDiffSide;
+  /** The head revision of the diff. */
+  head: Scalars["String"]["input"];
+  /** The new path of the file, or null if the file was deleted. */
+  newPath?: InputMaybe<Scalars["String"]["input"]>;
+  /** The old path of the file, or null if the file was added. */
+  oldPath?: InputMaybe<Scalars["String"]["input"]>;
+  /** The repository that the diff belongs to. */
+  repo: Scalars["String"]["input"];
+  /** The exact diff text selected by the user. */
+  source: Scalars["String"]["input"];
+  /** The start line of the selection on startSide. */
+  startLine: Scalars["Int"]["input"];
+  /** The side that startLine belongs to. */
+  startSide: BatchChangeAgentDiffSide;
+};
+
+/** The side of the diff that a line number belongs to. */
+export enum BatchChangeAgentDiffSide {
+  Base = "BASE",
+  Head = "HEAD",
+}
+
+/**
+ * Input for a file content block. The file's bytes are stored in the agent
+ * virtual filesystem and read on demand by the agent; they are not echoed back.
+ */
+export type BatchChangeAgentFileBlockInput = {
+  /** Byte size for an existing file reference. Required with path. */
+  byteSize?: InputMaybe<Scalars["Int"]["input"]>;
+  /** MIME type for an existing file reference. Required with path. */
+  mimeType?: InputMaybe<Scalars["String"]["input"]>;
+  /** The original file name (for example, data.csv). */
+  name: Scalars["String"]["input"];
+  /**
+   * Existing file path in the agent virtual filesystem. Set this instead of
+   * url when resubmitting a previously uploaded file reference, such as on
+   * retry.
+   */
+  path?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * File data URL (for example, data:text/csv;base64,...). Set this for a new
+   * upload. The MIME type is detected and validated server-side; only text files
+   * are accepted.
+   */
+  url?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** A grant that shares an agent with a user who does not own it. */
+export enum BatchChangeAgentGrantRelation {
+  /** May read and drive the agent. Given on invite. */
+  Collaborator = "COLLABORATOR",
+  /** May read the agent. Given to the previous owner on handover. */
+  Viewer = "VIEWER",
+}
+
+/** Input for an image content block. */
+export type BatchChangeAgentImageBlockInput = {
+  /** Image data URL (for example, data:image/png;base64,...). */
+  url: Scalars["String"]["input"];
+};
+
+/**
+ * A batch change agent inbox fact kind: the type of event that can be recorded
+ * in a thread's inbox and wake the agent.
+ */
+export enum BatchChangeAgentInboxFactKind {
+  /** Every changeset merge that the agent queued in a batch change has finished. */
+  AgentChangesetMergesFinished = "AGENT_CHANGESET_MERGES_FINISHED",
+  /**
+   * Every changeset publication or update that the agent started in a batch
+   * change has finished.
+   */
+  AgentChangesetPublicationsFinished = "AGENT_CHANGESET_PUBLICATIONS_FINISHED",
+  /** Checks of the agent's last publish have settled or remain unresolved after the timeout. */
+  AgentPublicationChecks = "AGENT_PUBLICATION_CHECKS",
+  /**
+   * Every BCA-owned batch spec workspace execution job that the agent started in
+   * a run has finished: completed, failed, or canceled.
+   */
+  AgentWorkspacesFinished = "AGENT_WORKSPACES_FINISHED",
+  /**
+   * A BCA-owned batch spec workspace execution job that the agent started completed.
+   * Nothing records this kind; it remains only for wakes stored by older
+   * versions. Agent-started runs wake with AGENT_WORKSPACES_FINISHED.
+   */
+  AgentWorkspaceExecutionCompleted = "AGENT_WORKSPACE_EXECUTION_COMPLETED",
+  /**
+   * A BCA-owned changeset's check state transitioned into failed.
+   * The product calls these "checks" to stay agnostic to the system producing
+   * them; "CI" remains in this enum value only for backward compatibility.
+   */
+  ChangesetCiFailed = "CHANGESET_CI_FAILED",
+  /**
+   * A BCA-owned changeset's check state transitioned into passed. Nothing records
+   * this kind; it remains only for wakes stored by older versions.
+   */
+  ChangesetCiPassed = "CHANGESET_CI_PASSED",
+  /** A changeset publication job started by the user or agent, or its reconcile, failed. */
+  ChangesetPublicationFailed = "CHANGESET_PUBLICATION_FAILED",
+  /** A BCA-owned changeset hook did not run because its attempt budget was exhausted. */
+  WorkspaceChangesetHookAttemptsExhausted = "WORKSPACE_CHANGESET_HOOK_ATTEMPTS_EXHAUSTED",
+  /** A BCA-owned changeset hook execution job failed. */
+  WorkspaceChangesetHookFailed = "WORKSPACE_CHANGESET_HOOK_FAILED",
+  /** A BCA-owned changeset hook execution job succeeded. */
+  WorkspaceChangesetHookSucceeded = "WORKSPACE_CHANGESET_HOOK_SUCCEEDED",
+  /** A BCA-owned batch spec workspace execution job failed. */
+  WorkspaceExecutionFailed = "WORKSPACE_EXECUTION_FAILED",
+}
+
+/**
+ * The lifecycle of a batch change agent. Only a person changes it: an idle agent
+ * or merged pull requests do not complete it.
+ */
+export enum BatchChangeAgentLifecycleState {
+  /** Like COMPLETED, and hidden from the default agent list. */
+  Archived = "ARCHIVED",
+  /** A person declared the agent's work done. It accepts no new work. */
+  Completed = "COMPLETED",
+  /** The agent accepts work. */
+  InProgress = "IN_PROGRESS",
+}
+
+/**
+ * One structured content block in an input message. Any combination of text,
+ * image, file, diffComment, workspaceReference, and conversationReference may be
+ * set.
+ */
+export type BatchChangeAgentMessageContentBlockInput = {
+  /**
+   * A reference to another batch change agent or Deep Search conversation,
+   * inserted via @@ mention in the prompt editor. May be provided on its own
+   * or together with other block kinds.
+   */
+  conversationReference?: InputMaybe<BatchChangeAgentConversationReferenceBlockInput>;
+  /**
+   * A diff comment block. May be provided on its own or together with other
+   * block kinds.
+   */
+  diffComment?: InputMaybe<BatchChangeAgentDiffCommentBlockInput>;
+  /**
+   * A file block for an uploaded text file (CSV, Markdown, plain text, etc.).
+   * May be provided on its own or together with other block kinds.
+   */
+  file?: InputMaybe<BatchChangeAgentFileBlockInput>;
+  /**
+   * An image block. May be provided on its own or together with other block
+   * kinds.
+   */
+  image?: InputMaybe<BatchChangeAgentImageBlockInput>;
+  /**
+   * A text block. May be provided on its own or together with other block
+   * kinds.
+   */
+  text?: InputMaybe<BatchChangeAgentTextBlockInput>;
+  /**
+   * A workspace reference block pointing at a workspace the user selected in
+   * the workspace explorer. Send one block per referenced workspace. May be
+   * provided on its own or together with other block kinds.
+   */
+  workspaceReference?: InputMaybe<BatchChangeAgentWorkspaceReferenceBlockInput>;
+};
+
+/** Input for a single user message submitted to a batch change agent thread. */
+export type BatchChangeAgentMessageInput = {
+  /**
+   * The ordered structured content blocks composing this user message
+   * (for example, text blocks and image blocks).
+   */
+  content: Array<BatchChangeAgentMessageContentBlockInput>;
+};
+
+/** A new name for an agent's batch change in a handover. */
+export type BatchChangeAgentNewBatchChangeNameInput = {
+  /** The ID of the agent. */
+  id: Scalars["ID"]["input"];
+  /** The new name of the agent's batch change. */
+  name: Scalars["String"]["input"];
+};
+
+/** The kind of decision a batch change agent is paused on. */
+export enum BatchChangeAgentPendingDecisionKind {
+  /**
+   * The agent raised a human-approval gate for a tool call. Decide with
+   * submitBatchChangeAgentToolApproval.
+   */
+  Approval = "APPROVAL",
+  /**
+   * The agent asked the user one or more questions via the ask_user tool.
+   * Answer with submitBatchChangeAgentAskUserResponse.
+   */
+  Question = "QUESTION",
+}
+
+/** The scope and mode of an ALLOW publication decision. */
+export type BatchChangeAgentPublicationApprovalInput = {
+  /** The reviewed publication mode, optionally lowered from READY to DRAFT. */
+  mode: BatchChangeAgentPublicationMode;
+  /** How far the publication approval extends. */
+  scope: BatchChangeAgentPublicationApprovalScope;
+};
+
+/** How far a publication approval applies. */
+export enum BatchChangeAgentPublicationApprovalScope {
+  /**
+   * Also allow draft publication in these repositories for all current and future
+   * attended agents created and continuously owned by this user.
+   */
+  AllAttendedAgents = "ALL_ATTENDED_AGENTS",
+  /** Allow this agent to publish in the reviewed repositories up to the selected mode. */
+  ThisAgent = "THIS_AGENT",
+}
+
+/** How a direct Publish opens selected workspaces on the code host. */
+export enum BatchChangeAgentPublicationMode {
+  /**
+   * Push branches without opening changesets. The request is refused before
+   * anything is pushed when a selected workspace's code host type does not support
+   * pushing a branch.
+   */
+  Branch = "BRANCH",
+  /**
+   * Open draft changesets. The request is refused before anything is published
+   * when a selected workspace's code host type does not support draft changesets.
+   */
+  Draft = "DRAFT",
+  /** Open changesets ready for review. */
+  Ready = "READY",
+}
+
+/** The activity status of a batch change agent. */
+export enum BatchChangeAgentStatus {
+  /** Nothing is happening. */
+  Idle = "IDLE",
+  /** The agent is processing, or the underlying batch change has in-flight work. */
+  Running = "RUNNING",
+  /** The agent has been stopped and will not accept new work. */
+  Stopped = "STOPPED",
+  /** The agent is waiting for the user to answer a pending ask_user tool call. */
+  WaitingForUser = "WAITING_FOR_USER",
+}
+
+/**
+ * An identity retained across retries of an instruction for the active run.
+ * A resend with the same clientID returns the original receipt in its current state.
+ */
+export type BatchChangeAgentSteerInput = {
+  /** A client-generated identity retained when retrying this submission. */
+  clientID: Scalars["String"]["input"];
+};
+
+/** The durable lifecycle of an instruction submitted to a running agent. */
+export enum BatchChangeAgentSteerState {
+  /** Waiting to be added to model context. */
+  Pending = "PENDING",
+  /** Recorded in the transcript for model context and retry replay. */
+  Recorded = "RECORDED",
+  /** Returned to its author because the run ended before recording it. */
+  Returned = "RETURNED",
+  /** Withdrawn or discarded by its author. */
+  Withdrawn = "WITHDRAWN",
+}
+
+/** The role of the user who stopped the agent. */
+export enum BatchChangeAgentStoppedBy {
+  Admin = "ADMIN",
+  Owner = "OWNER",
+}
+
+/** Input for a text content block. */
+export type BatchChangeAgentTextBlockInput = {
+  /** The text content of the block. */
+  text: Scalars["String"]["input"];
+};
+
+/**
+ * The kind of a batch change agent thread entry. Each kind corresponds to one
+ * implementation of BatchChangeAgentThreadEntry.
+ */
+export enum BatchChangeAgentThreadEntryKind {
+  /** A BatchChangeAgentAssistantTextThreadEntry. */
+  AssistantText = "ASSISTANT_TEXT",
+  /** A BatchChangeAgentCompactionThreadEntry. */
+  Compaction = "COMPACTION",
+  /** A BatchChangeAgentErrorThreadEntry. */
+  Error = "ERROR",
+  /** A BatchChangeAgentThinkingThreadEntry. */
+  Thinking = "THINKING",
+  /** A BatchChangeAgentToolCallThreadEntry. */
+  ToolCall = "TOOL_CALL",
+  /** A BatchChangeAgentToolResultThreadEntry. */
+  ToolResult = "TOOL_RESULT",
+  /** A BatchChangeAgentUserMessageThreadEntry. */
+  UserMessage = "USER_MESSAGE",
+  /** A BatchChangeAgentUserSteerThreadEntry. */
+  UserSteer = "USER_STEER",
+}
+
+/** The execution state of a batch change agent thread. */
+export enum BatchChangeAgentThreadState {
+  Idle = "IDLE",
+  Processing = "PROCESSING",
+  WaitingForUser = "WAITING_FOR_USER",
+}
+
+/**
+ * A human's decision for a pending tool-approval gate. These are the only valid
+ * choices.
+ */
+export enum BatchChangeAgentToolApprovalDecision {
+  /** Approve the gate and return that decision to the agent. */
+  Allow = "ALLOW",
+  /**
+   * Reject the gated tool call but send the agent free-text feedback (note) so
+   * it can revise and try again.
+   */
+  RequestChanges = "REQUEST_CHANGES",
+}
+
+/**
+ * How far an ALLOW decision extends beyond the gated call itself. Non-ONCE scopes
+ * persist per-secret grants for the secrets named in the approval's findings, so
+ * the approval gate does not ask about those secrets again.
+ */
+export enum BatchChangeAgentToolApprovalGrantScope {
+  /**
+   * Also grant the findings' secrets to the granting user across all of their
+   * current and future agents.
+   */
+  AllUserAgents = "ALL_USER_AGENTS",
+  /** Approve only this call. The default; no grants are persisted. */
+  Once = "ONCE",
+  /**
+   * Also grant the findings' secrets to this agent, covering all of its
+   * threads, for the lifetime of the agent.
+   */
+  SingleAgent = "SINGLE_AGENT",
+}
+
+/** Who can find a batch change agent. */
+export enum BatchChangeAgentVisibility {
+  /** Listed for every user with access to Agentic Batch Changes. */
+  Global = "GLOBAL",
+  /** Reachable only by the owner and through the share link. */
+  LinkOnly = "LINK_ONLY",
+}
+
+/** Reasons a selected workspace may not be queued. */
+export enum BatchChangeAgentWorkspaceActionRejectionCode {
+  AlreadyHasExecution = "ALREADY_HAS_EXECUTION",
+  /** The selected changeset is already published. */
+  AlreadyPublished = "ALREADY_PUBLISHED",
+  /** The selected changeset was already pushed as a branch. */
+  AlreadyPushed = "ALREADY_PUSHED",
+  CachedResult = "CACHED_RESULT",
+  Ignored = "IGNORED",
+  /** The selected workspace has no changeset changes to publish. */
+  NoChanges = "NO_CHANGES",
+  NoLongerExecutable = "NO_LONGER_EXECUTABLE",
+  /** The workspace is outside the current publication grant. */
+  OutsideGrant = "OUTSIDE_GRANT",
+  /**
+   * A publication of a selected changeset is still pending: a queued job or an
+   * unfinished reconcile. That changeset gets no second job; Apply still applies
+   * any newer results, which the pending publication publishes. The workspace's
+   * other changesets are queued as usual; when one is, the workspace is also in
+   * queuedWorkspaceIDs and the inbox record.
+   */
+  PublicationPending = "PUBLICATION_PENDING",
+  RepoExcluded = "REPO_EXCLUDED",
+  RetryFailed = "RETRY_FAILED",
+  Skipped = "SKIPPED",
+  Unsupported = "UNSUPPORTED",
+  WorkspaceNotFound = "WORKSPACE_NOT_FOUND",
+}
+
+/** The filter arguments of BatchSpecWorkspaceResolution.workspaces. */
+export type BatchChangeAgentWorkspaceFilterInput = {
+  /** The search argument of BatchSpecWorkspaceResolution.workspaces. */
+  search?: InputMaybe<Scalars["String"]["input"]>;
+  /** The state argument of BatchSpecWorkspaceResolution.workspaces. */
+  state?: InputMaybe<BatchSpecWorkspaceState>;
+};
+
+/**
+ * Input for a workspace reference content block. Identifies a single workspace
+ * the user selected in the workspace explorer so the agent can focus on it.
+ */
+export type BatchChangeAgentWorkspaceReferenceBlockInput = {
+  /** The branch the workspace targets. */
+  branch?: InputMaybe<Scalars["String"]["input"]>;
+  /** The working-directory path within the repository, for monorepo workspaces. */
+  path?: InputMaybe<Scalars["String"]["input"]>;
+  /** The repository name of the workspace (for example, github.com/org/repo). */
+  repo: Scalars["String"]["input"];
+};
+
+/** Which agents of a user a list covers. */
+export enum BatchChangeAgentsAccess {
+  /** Agents the user owns. */
+  Owned = "OWNED",
+  /** Agents others own on which the user holds an active viewer or collaborator grant. */
+  Shared = "SHARED",
+}
+
+/** Which agents a cross-owner agent list covers. */
+export enum BatchChangeAgentsScope {
+  /**
+   * Every active agent on the instance regardless of visibility or the sharing
+   * site setting. Requires the BATCH_CHANGE_AGENT_ADMINISTRATION#MANAGE permission.
+   */
+  All = "ALL",
+  /**
+   * Every owner's GLOBAL agents plus the viewer's own LINK_ONLY ones, only while
+   * the experimentalFeatures.batchChanges.agenticBatchChanges.sharing site
+   * setting is "global".
+   */
+  Discoverable = "DISCOVERABLE",
+}
+
+/** Ordering options for User.batchChangeAgents. */
+export enum BatchChangeAgentsSortOrder {
+  /**
+   * Agents waiting on the user first, then by most recent activity (see
+   * BatchChangeAgent.lastActivityAt).
+   */
+  Attention = "ATTENTION",
+  /** Most recently created first. */
+  CreatedDesc = "CREATED_DESC",
+  /** Alphabetical by title. */
+  TitleAsc = "TITLE_ASC",
+}
+
 /** The state of the batch change. */
 export enum BatchChangeState {
   Closed = "CLOSED",
   Draft = "DRAFT",
   Open = "OPEN",
+}
+
+/** Verification status for a Batch Changes SSH key on the credential's code host. */
+export enum BatchChangesCredentialSshKeyStatus {
+  /** Sourcegraph found the generated SSH key on the authenticated GitHub user's account. */
+  Configured = "CONFIGURED",
+  /** Sourcegraph did not find the generated SSH key on the authenticated GitHub user's account. */
+  NotConfigured = "NOT_CONFIGURED",
+  /** Sourcegraph cannot check this credential's SSH key on the code host. */
+  NotSupported = "NOT_SUPPORTED",
+  /**
+   * Sourcegraph could not verify whether the key is configured, for example because the credential
+   * does not have permission to list GitHub SSH keys.
+   */
+  Unknown = "UNKNOWN",
 }
 
 /** This enum declares all supported sorting orders for batch changes. */
@@ -213,6 +918,20 @@ export enum BatchSpecWorkspaceResolutionState {
   Queued = "QUEUED",
 }
 
+/**
+ * Which run supplies the result currently shown for a workspace. This is an
+ * explicit result-source contract rather than a client inference from nullable
+ * fields; hidden workspaces expose it even though they do not expose previousRun.
+ */
+export enum BatchSpecWorkspaceResultState {
+  /** The current workspace has produced a result, including an empty result. */
+  Current = "CURRENT",
+  /** Neither the current workspace nor a prior run has produced a result. */
+  None = "NONE",
+  /** The most recent prior run supplies the result until this workspace runs. */
+  Previous = "PREVIOUS",
+}
+
 /** The states a workspace can be in. */
 export enum BatchSpecWorkspaceState {
   /** Execution has been canceled. */
@@ -235,6 +954,65 @@ export enum BatchSpecWorkspaceState {
    */
   Skipped = "SKIPPED",
 }
+
+/**
+ * Field to order a workspace connection by. The direction is controlled
+ * separately by the `direction` argument.
+ */
+export enum BatchSpecWorkspacesOrderBy {
+  /**
+   * Order by the total size of the produced diff (added + deleted lines, summed
+   * over the workspace's changeset specs — the same total the `diffStat` field
+   * exposes). Workspaces without a diff (not yet executed, skipped, or no
+   * changesets) sort last in ascending order. Workspaces in repositories the
+   * viewer cannot access sort as if they had no diff, so their position does
+   * not reveal the size of a diff the viewer cannot see.
+   */
+  DiffSize = "DIFF_SIZE",
+  /**
+   * Order by execution time (counting to now while a workspace is still
+   * running). Workspaces that have not started sort last in ascending order.
+   */
+  Duration = "DURATION",
+  /**
+   * Order by the finished-at timestamp of the workspace's latest execution
+   * job (the same timestamp exposed as `finishedAt`, with workspace ID
+   * breaking ties). Workspaces that have not finished sort last in descending
+   * order (first in ascending).
+   */
+  FinishedAt = "FINISHED_AT",
+  /**
+   * Order by repository name, then by branch, with workspace ID as a final
+   * tiebreaker. This backs the combined "Repository · branch" column.
+   */
+  Repository = "REPOSITORY",
+  /**
+   * Order by run state, surfacing workspaces that need attention first:
+   * Failed, Canceled, Canceling, Processing, Queued, Pending, Skipped,
+   * Completed (workspace ID breaks ties).
+   */
+  State = "STATE",
+}
+
+/** Brand asset URLs for a specific theme. */
+export type BrandAssetsInput = {
+  /** URL to the logo image. */
+  logo?: InputMaybe<Scalars["String"]["input"]>;
+  /** URL to the search symbol icon. */
+  symbol?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** Branding configuration for the Sourcegraph instance. */
+export type BrandingInput = {
+  /** Custom brand name. Defaults to "Sourcegraph". */
+  brandName?: InputMaybe<Scalars["String"]["input"]>;
+  /** Brand assets for the dark theme. */
+  dark?: InputMaybe<BrandAssetsInput>;
+  /** URL of the favicon. */
+  favicon?: InputMaybe<Scalars["String"]["input"]>;
+  /** Brand assets for the light theme. */
+  light?: InputMaybe<BrandAssetsInput>;
+};
 
 /** All valid states a bulk operation can be in. */
 export enum BulkOperationState {
@@ -268,7 +1046,21 @@ export enum BulkOperationType {
   Rebase = "REBASE",
   /** Bulk reenqueue failed changesets. */
   Reenqueue = "REENQUEUE",
+  /** Sync changeset status from the code host. */
+  Sync = "SYNC",
 }
+
+/** Input for cancelBatchChangeAgentQueuedMessage. */
+export type CancelBatchChangeAgentQueuedMessageInput = {
+  /** The ID of the queued message. */
+  id: Scalars["ID"]["input"];
+};
+
+/** Input for cancelBatchChangeAgentThreadMessage. */
+export type CancelBatchChangeAgentThreadMessageInput = {
+  /** The ID of the message to cancel. */
+  messageID: Scalars["ID"]["input"];
+};
 
 /** A status message of a permissions sync job cancellation. */
 export enum CancelPermissionsSyncJobResultMessage {
@@ -277,12 +1069,573 @@ export enum CancelPermissionsSyncJobResultMessage {
   Success = "SUCCESS",
 }
 
+/**
+ * Input for a CA certificate. Either pem or fingerprint must be provided.
+ * If fingerprint is provided, the certificate is looked up from existing config.
+ */
+export type CertificateInput = {
+  /**
+   * SHA-256 fingerprint of an existing certificate. Used to look up the
+   * certificate from the current configuration when pem is "REDACTED".
+   */
+  fingerprint?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * PEM-encoded certificate. Use "REDACTED" if the certificate should be
+   * preserved from the existing configuration (requires fingerprint).
+   */
+  pem: Scalars["String"]["input"];
+};
+
+/** Labels to add to or remove from one changeset. */
+export type ChangeChangeRequestLabelsInput = {
+  /** The changeset to change the labels of. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The IDs of the labels, from ChangeRequestLabel.id. At most 100. */
+  labels: Array<Scalars["ID"]["input"]>;
+};
+
+/** Compares a boolean. Set at most one field. */
+export type ChangeRequestBooleanComparator = {
+  /** Equals the given value. */
+  eq?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** Does not equal the given value. */
+  neq?: InputMaybe<Scalars["Boolean"]["input"]>;
+};
+
+/**
+ * A check's execution state or conclusion. PENDING does not imply execution
+ * started. BLOCKED includes manual waits and required actions. Unrecognized
+ * provider states and GitHub's STALE conclusion are UNKNOWN, never success.
+ * An aged cached result retains its reported status; see ChangeRequestCI.syncedAt.
+ */
+export enum ChangeRequestCiCheckStatus {
+  Blocked = "BLOCKED",
+  Canceled = "CANCELED",
+  Failed = "FAILED",
+  InProgress = "IN_PROGRESS",
+  Neutral = "NEUTRAL",
+  Pending = "PENDING",
+  Queued = "QUEUED",
+  Skipped = "SKIPPED",
+  Success = "SUCCESS",
+  Unknown = "UNKNOWN",
+}
+
+/**
+ * Code-host aggregate CI state. SUCCESS follows the host's semantics, which may
+ * accept skipped, neutral, or allowed-failure checks. It does not guarantee that
+ * every check passed or that the change request is mergeable. UNKNOWN includes
+ * hosts without a supported aggregate result; it is never treated as success.
+ */
+export enum ChangeRequestCiStatus {
+  Failed = "FAILED",
+  NoChecks = "NO_CHECKS",
+  Pending = "PENDING",
+  Success = "SUCCESS",
+  Unknown = "UNKNOWN",
+}
+
+/**
+ * Snapshot retrieval state. READY with an empty list means no checks; ERROR
+ * means retrieval failed, not that CI failed. UNSUPPORTED means no adapter exists.
+ */
+export enum ChangeRequestCiSyncState {
+  Error = "ERROR",
+  Pending = "PENDING",
+  Ready = "READY",
+  Unsupported = "UNSUPPORTED",
+}
+
+/** An account on a code host, identified by its login. */
+export type ChangeRequestCodeHostAccountInput = {
+  /** The code host's base URL, ignoring a trailing slash. */
+  codeHostURL: Scalars["String"]["input"];
+  /**
+   * The account's case-insensitive login on the code host, as stored when the
+   * change request was last synchronized.
+   */
+  login: Scalars["String"]["input"];
+};
+
+/** Input for adding or removing a reaction to a change request comment. */
+export type ChangeRequestCommentReactionInput = {
+  /** The comment to react to. */
+  comment: Scalars["ID"]["input"];
+  /** The reaction's emoji. */
+  emoji: Scalars["String"]["input"];
+};
+
+/** Whether the code host has a comment's latest text or deletion. */
+export enum ChangeRequestCommentSyncState {
+  /** The code host refused it or didn't respond. */
+  Failed = "FAILED",
+  /** It is being posted to the code host. */
+  Pending = "PENDING",
+  /** The code host has it. */
+  Synced = "SYNCED",
+}
+
+/** Compares a date. Together, gte and lt select a half-open range. */
+export type ChangeRequestDateComparator = {
+  /** Is at or after the given time. */
+  gte?: InputMaybe<Scalars["DateTime"]["input"]>;
+  /** Is before the given time. */
+  lt?: InputMaybe<Scalars["DateTime"]["input"]>;
+};
+
+/** What a change request discussion is about. */
+export enum ChangeRequestDiscussionKind {
+  /** Comments on a whole file. */
+  File = "FILE",
+  /** A comment on the whole change request. */
+  General = "GENERAL",
+  /** Comments on lines of a file. */
+  Line = "LINE",
+  /** The summary of a review. */
+  Review = "REVIEW",
+}
+
+/** The state of a review whose summary is a discussion. */
+export enum ChangeRequestDiscussionReviewState {
+  /** The reviewer approved the change request. */
+  Approved = "APPROVED",
+  /** The reviewer requested changes. */
+  ChangesRequested = "CHANGES_REQUESTED",
+  /** The reviewer commented without approving or requesting changes. */
+  Commented = "COMMENTED",
+  /** The review was dismissed. */
+  Dismissed = "DISMISSED",
+}
+
+/** Suggested review attention, not a guarantee of correctness or safety. */
+export enum ChangeRequestFileCategory {
+  /**
+   * Files that need careful review. A group of them lists its files in review
+   * order, most important first.
+   */
+  Important = "IMPORTANT",
+  /** Lower-priority files, such as wiring, tests, generated output, or mechanical edits. */
+  Other = "OTHER",
+}
+
+/** The lifecycle of file grouping generation. Retryable failures remain QUEUED. */
+export enum ChangeRequestFileGroupingStatus {
+  Completed = "COMPLETED",
+  Failed = "FAILED",
+  Processing = "PROCESSING",
+  Queued = "QUEUED",
+  Skipped = "SKIPPED",
+}
+
+/**
+ * Filters for synchronized change requests. All supplied filters and all
+ * comparator fields within a filter are combined. Omitted filters and
+ * comparator fields are unrestricted.
+ */
+export type ChangeRequestFilter = {
+  /**
+   * The author. A Sourcegraph user matches linked code-host accounts or verified
+   * emails in the stored payload. A code-host account matches its login on that
+   * code host. Currently supports GitHub, so nin matches all change requests on
+   * other code hosts.
+   */
+  author?: InputMaybe<ChangeRequestParticipantComparator>;
+  /**
+   * When the change request was closed on the code host. Excludes change
+   * requests that were not closed. Code hosts such as GitHub also report a close
+   * time for merged change requests.
+   */
+  closedAt?: InputMaybe<ChangeRequestDateComparator>;
+  /** The code-host base URL. Equality ignores a trailing slash. */
+  codeHostURL?: InputMaybe<ChangeRequestStringComparator>;
+  /** When the change request was created on the code host. */
+  createdAt?: InputMaybe<ChangeRequestDateComparator>;
+  /** Whether the change request is a draft. */
+  draft?: InputMaybe<ChangeRequestBooleanComparator>;
+  /**
+   * The change request's ID, such as to exclude change requests that a user
+   * dismissed.
+   */
+  id?: InputMaybe<ChangeRequestIdComparator>;
+  /**
+   * The change request's labels, by name, ignoring case. Currently supports
+   * GitHub.
+   */
+  labels?: InputMaybe<ChangeRequestLabelComparator>;
+  /**
+   * When the change request was merged. Excludes change requests that were not
+   * merged.
+   */
+  mergedAt?: InputMaybe<ChangeRequestDateComparator>;
+  /** The repository name on the code host, such as owner/name. */
+  repository?: InputMaybe<ChangeRequestStringComparator>;
+  /**
+   * Whether the repository is archived on the code host. Omit to include
+   * change requests of both archived and active repositories.
+   */
+  repositoryArchived?: InputMaybe<ChangeRequestBooleanComparator>;
+  /**
+   * The reviewers from whom a review is currently requested. Does not imply a
+   * state or draft filter.
+   *
+   * A Sourcegraph user includes direct and team requests, unless via restricts
+   * them to one of the two. Direct requests match a linked code-host account or
+   * verified email in the stored payload. Team requests require a linked GitHub
+   * account and app-synchronized membership from the last 30 minutes, so none
+   * still matches team requests whose membership is stale. Membership is
+   * refreshed periodically using Review GitHub App installations with
+   * Organization members: read permission.
+   *
+   * A code-host account matches only direct requests for its login on that code
+   * host. A team matches only requests of the team itself, regardless of its
+   * membership. Currently supports GitHub.
+   */
+  requestedReviewers?: InputMaybe<ChangeRequestParticipantCollectionComparator>;
+  /**
+   * The code host's overall review status as of the last synchronization. Does
+   * not imply a state filter. Currently supports GitHub.
+   */
+  reviewStatus?: InputMaybe<ChangeRequestReviewStatusComparator>;
+  /** The change request's state. */
+  state?: InputMaybe<ChangeRequestStateComparator>;
+  /** When the change request was last updated on the code host. */
+  updatedAt?: InputMaybe<ChangeRequestDateComparator>;
+};
+
+/** Compares a change request's ID. Lists contain at most 500 IDs. */
+export type ChangeRequestIdComparator = {
+  /** Is none of the given change requests. */
+  nin?: InputMaybe<Array<Scalars["ID"]["input"]>>;
+};
+
+/**
+ * Compares a change request's labels by name, ignoring case. Lists contain at
+ * most 20 names. A name that no change request has matches nothing and excludes
+ * nothing.
+ */
+export type ChangeRequestLabelComparator = {
+  /** Has all of the given labels. An empty list is unrestricted. */
+  all?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** Has none of the given labels. */
+  none?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** Has any of the given labels. An empty list is unrestricted. */
+  some?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** Merge readiness, distinct from individual CI check results. */
+export enum ChangeRequestMergeReadiness {
+  /** A known condition or code-host rule prevents merging. */
+  Blocked = "BLOCKED",
+  /** The code host is still calculating readiness. */
+  Checking = "CHECKING",
+  /** The viewer can attempt a supported merge method. */
+  Ready = "READY",
+  /** Merge on the code host; in-app merging is unsupported. */
+  Unsupported = "UNSUPPORTED",
+}
+
+/**
+ * Compares a list of change request participants. Lists contain at most 20
+ * participants.
+ */
+export type ChangeRequestParticipantCollectionComparator = {
+  /** None of the given participants is in the list. */
+  none?: InputMaybe<Array<ChangeRequestParticipantInput>>;
+  /** Any of the given participants is in the list. An empty list is unrestricted. */
+  some?: InputMaybe<Array<ChangeRequestParticipantInput>>;
+};
+
+/**
+ * Compares a single change request participant. Lists contain at most 20
+ * participants.
+ */
+export type ChangeRequestParticipantComparator = {
+  /** Is any of the given participants. An empty list is unrestricted. */
+  in?: InputMaybe<Array<ChangeRequestParticipantInput>>;
+  /** Is none of the given participants. */
+  nin?: InputMaybe<Array<ChangeRequestParticipantInput>>;
+};
+
+/**
+ * A change request participant used in filters. Set exactly one of user,
+ * codeHostAccount and team. A Sourcegraph user without linked accounts or
+ * verified emails matches nothing for in and some, and excludes nothing for nin
+ * and none.
+ */
+export type ChangeRequestParticipantInput = {
+  /** A code-host account, which does not need to be linked to a Sourcegraph user. */
+  codeHostAccount?: InputMaybe<ChangeRequestCodeHostAccountInput>;
+  /**
+   * The ID of a code-host team, as returned by CodeHostTeam.id. Only supported
+   * in requestedReviewers.
+   */
+  team?: InputMaybe<Scalars["ID"]["input"]>;
+  /** The ID of a Sourcegraph user. */
+  user?: InputMaybe<Scalars["ID"]["input"]>;
+  /**
+   * How the user's review must have been requested. Only supported together
+   * with user in requestedReviewers. Omit to match both direct and team
+   * requests.
+   */
+  via?: InputMaybe<ChangeRequestReviewRequestSource>;
+};
+
+/**
+ * How much investigation a report's agent may do. More effort takes longer and
+ * reads more context.
+ */
+export enum ChangeRequestReportEffort {
+  /** Investigates further, with a larger budget. */
+  Deep = "DEEP",
+  /** Reads only the diff. Fastest. */
+  Quick = "QUICK",
+  /** Reads the diff and surrounding files. */
+  Standard = "STANDARD",
+}
+
+/** The lifecycle of a review report. */
+export enum ChangeRequestReportState {
+  /** Generation ended with a document. See partial. */
+  Completed = "COMPLETED",
+  /** Generation ended without a usable document. See failureMessage. */
+  Failed = "FAILED",
+  /** The agent is working; the document may be partially filled in. */
+  Processing = "PROCESSING",
+  /** Waiting for a worker. */
+  Queued = "QUEUED",
+}
+
+/** An action that can be submitted as part of a change-request review. */
+export enum ChangeRequestReviewAction {
+  Approve = "APPROVE",
+  Comment = "COMMENT",
+  RequestChanges = "REQUEST_CHANGES",
+}
+
+/** A thread of inline comments that is started as part of a review. */
+export type ChangeRequestReviewDraftThread = {
+  /** The comment as code-host markup. */
+  body: Scalars["String"]["input"];
+  /** The last line, inclusive, in the file on endSide. */
+  endLine: Scalars["Int"]["input"];
+  /** The side containing the last line. */
+  endSide: DiffAnchorSide;
+  /** The path of the commented file in the diff. */
+  path: Scalars["String"]["input"];
+  /** The first line, inclusive, in the file on startSide. */
+  startLine: Scalars["Int"]["input"];
+  /** The side containing the first line. */
+  startSide: DiffAnchorSide;
+};
+
+/** How a review was requested from a user. */
+export enum ChangeRequestReviewRequestSource {
+  /** The review was requested from the user directly. */
+  Direct = "DIRECT",
+  /** The review was requested from a team that the user is a member of. */
+  Team = "TEAM",
+}
+
+/** The verdict of a change-request review. */
+export enum ChangeRequestReviewState {
+  /** The reviewer approved the change request. */
+  Approved = "APPROVED",
+  /** The reviewer requested changes. */
+  ChangesRequested = "CHANGES_REQUESTED",
+}
+
+/** The overall review status of a change request, as reported by its code host. */
+export enum ChangeRequestReviewStatus {
+  /**
+   * The change request is approved, including any approvals its code host
+   * requires.
+   */
+  Approved = "APPROVED",
+  /** A reviewer requested changes. */
+  ChangesRequested = "CHANGES_REQUESTED",
+  /** The code host requires more approving reviews. */
+  ReviewRequired = "REVIEW_REQUIRED",
+}
+
+/**
+ * Compares a change request's review status. A null element stands for change
+ * requests without a review status, for which ChangeRequest.reviewStatus is null.
+ */
+export type ChangeRequestReviewStatusComparator = {
+  /** Is any of the given review statuses. An empty list is unrestricted. */
+  in?: InputMaybe<Array<InputMaybe<ChangeRequestReviewStatus>>>;
+  /** Is none of the given review statuses. */
+  nin?: InputMaybe<Array<InputMaybe<ChangeRequestReviewStatus>>>;
+};
+
+/** Whether a reviewer is a user or a team. */
+export enum ChangeRequestReviewerKind {
+  /** A code-host team. */
+  Team = "TEAM",
+  /** A code-host user. */
+  User = "USER",
+}
+
+/** The category of a security finding. */
+export enum ChangeRequestSecurityFindingKind {
+  /** A vulnerability or weakness in the code. */
+  Code = "CODE",
+  /** A hardcoded secret. */
+  Secrets = "SECRETS",
+  /** A vulnerable dependency. */
+  SupplyChain = "SUPPLY_CHAIN",
+}
+
+/** The severity of a security finding. */
+export enum ChangeRequestSecurityFindingSeverity {
+  Critical = "CRITICAL",
+  High = "HIGH",
+  Info = "INFO",
+  Low = "LOW",
+  Medium = "MEDIUM",
+}
+
+/** The state of a change request head's security scan. */
+export enum ChangeRequestSecurityScanStatus {
+  /** The scan completed. */
+  Completed = "COMPLETED",
+  /**
+   * Sourcegraph couldn't get results from the scan service. Sourcegraph retries
+   * every few minutes for up to 6 hours.
+   */
+  Error = "ERROR",
+  /** The scan did not complete. */
+  Failed = "FAILED",
+  /**
+   * The scan service does not scan the repository, or no scan of the head
+   * finished within 6 hours.
+   */
+  NotScanned = "NOT_SCANNED",
+  /**
+   * The scan service has not finished scanning the head. Sourcegraph checks
+   * again every few minutes for up to 6 hours.
+   */
+  Pending = "PENDING",
+}
+
+/** The state of a change request. */
+export enum ChangeRequestState {
+  /** The change request was closed without being merged. */
+  Closed = "CLOSED",
+  /** The change request was merged. */
+  Merged = "MERGED",
+  /** The change request is open. */
+  Open = "OPEN",
+  /** The code host reported a state that Sourcegraph does not recognize. */
+  Unknown = "UNKNOWN",
+}
+
+/** Compares a change request's state. */
+export type ChangeRequestStateComparator = {
+  /** Equals the given state. */
+  eq?: InputMaybe<ChangeRequestState>;
+  /** Is any of the given states. An empty list is unrestricted. */
+  in?: InputMaybe<Array<ChangeRequestState>>;
+  /** Does not equal the given state. */
+  neq?: InputMaybe<ChangeRequestState>;
+  /** Is none of the given states. */
+  nin?: InputMaybe<Array<ChangeRequestState>>;
+};
+
+/** Compares a string, ignoring case. Empty values are unrestricted. */
+export type ChangeRequestStringComparator = {
+  /** Contains the given value as a literal substring. */
+  contains?: InputMaybe<Scalars["String"]["input"]>;
+  /** Equals the given value. */
+  eq?: InputMaybe<Scalars["String"]["input"]>;
+  /** Does not equal the given value. */
+  neq?: InputMaybe<Scalars["String"]["input"]>;
+  /** Does not contain the given value as a literal substring. */
+  notContains?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** The type of change for a file. */
+export enum ChangedFileStatus {
+  /** The file was added. */
+  Added = "ADDED",
+  /** The file was deleted. */
+  Deleted = "DELETED",
+  /** The file contents were modified. */
+  Modified = "MODIFIED",
+  /**
+   * Git reported a type change (`T` in `git diff-tree --name-status`), meaning the object
+   * type changed at the same path (for example, regular file to symlink, symlink to regular
+   * file, or file to submodule).
+   */
+  TypeChanged = "TYPE_CHANGED",
+}
+
+/**
+ * Identity of a single file within a diff: canonical path plus the src and dst
+ * blob OIDs that anchor the viewed state to a specific content snapshot. For
+ * markChangedFilesAsUnviewed, srcOID and dstOID are ignored — a delete only
+ * matches on path.
+ */
+export type ChangedFileViewedRef = {
+  /**
+   * The destination (post-image) blob OID from ChangedFile.dstOID, or null if
+   * the file was deleted in this diff.
+   */
+  dstOID?: InputMaybe<Scalars["GitObjectID"]["input"]>;
+  /** The canonical path of the file (post-image path, or pre-image if deleted). */
+  path: Scalars["String"]["input"];
+  /**
+   * The source (pre-image) blob OID from ChangedFile.srcOID, or null if the
+   * file was added in this diff.
+   */
+  srcOID?: InputMaybe<Scalars["GitObjectID"]["input"]>;
+};
+
+/** Why a changeset action of a batch change is currently refused. */
+export enum ChangesetActionBlockedReason {
+  /** The batch change agent was stopped by its owner or an administrator. */
+  AgentStopped = "AGENT_STOPPED",
+  /**
+   * The agent owner has used up their per-user entitlement of published
+   * changesets for the current window. See ChangesetActionBlock.until.
+   */
+  PublishEntitlementExhausted = "PUBLISH_ENTITLEMENT_EXHAUSTED",
+  /**
+   * The agent owner's published-changesets entitlement has a zero limit:
+   * publishing is not permitted and nothing resets.
+   */
+  PublishNotPermitted = "PUBLISH_NOT_PERMITTED",
+  /** The subscription's quota does not cover the batch change's next merged changeset. */
+  QuotaExhausted = "QUOTA_EXHAUSTED",
+}
+
 /** The state of checks (e.g., for continuous integration) on a changeset. */
 export enum ChangesetCheckState {
+  /** At least one check failed. */
   Failed = "FAILED",
+  /**
+   * The code host was reached and confidently reported that no checks are configured
+   * on this changeset.
+   */
+  None = "NONE",
+  /** All checks completed successfully. */
   Passed = "PASSED",
+  /**
+   * At least one check is still running or waiting to run, or the checks have not
+   * been retrieved from the code host yet (e.g. the changeset was just published or
+   * its head commit was just updated) and may still be on their way.
+   */
   Pending = "PENDING",
+  /**
+   * Check information could not be retrieved from the code host (e.g. GitHub check
+   * suites are inaccessible when using a fine-grained access token).
+   */
   Unavailable = "UNAVAILABLE",
+  /**
+   * The current state of the checks could not be determined (e.g. the changeset is
+   * not published yet, or the code host reported a status we don't recognize).
+   */
+  Unknown = "UNKNOWN",
 }
 
 /** The state of a changeset on the code host on which it's hosted. */
@@ -293,6 +1646,88 @@ export enum ChangesetExternalState {
   Merged = "MERGED",
   Open = "OPEN",
   Readonly = "READONLY",
+}
+
+/** A stable, user-actionable classification of a changeset reconciliation failure. */
+export enum ChangesetFailureReason {
+  /** The batch change agent was stopped before the changeset could finish. */
+  AgentStopped = "AGENT_STOPPED",
+  /** The configured publish credential was rejected by the code host. */
+  CredentialRejected = "CREDENTIAL_REJECTED",
+  /** GitHub rejected the push because it would expose a private email address. */
+  EmailPrivacyRestriction = "EMAIL_PRIVACY_RESTRICTION",
+  /** The publication is no longer covered by an approval. */
+  GrantRevoked = "GRANT_REVOKED",
+  /** The publish credential can access the repository but cannot push to it. */
+  MissingWritePermission = "MISSING_WRITE_PERMISSION",
+  /** The repository does not exist or the publish credential cannot access it. */
+  RepositoryInaccessible = "REPOSITORY_INACCESSIBLE",
+}
+
+/** The execution state of a changeset hook event. */
+export enum ChangesetHookEventState {
+  /** The hook event was canceled before it could finish. */
+  Canceled = "CANCELED",
+  /** The hook event completed successfully. */
+  Completed = "COMPLETED",
+  /** The hook event failed but may still be retried. */
+  Errored = "ERRORED",
+  /** The hook event failed and will not be retried. */
+  Failed = "FAILED",
+  /** The hook event is currently being processed. */
+  Processing = "PROCESSING",
+  /** The hook event is queued and waiting to be processed. */
+  Queued = "QUEUED",
+  /** The durable event was intentionally not executed. */
+  Skipped = "SKIPPED",
+}
+
+/** Why a changeset hook event was not executed or its result was discarded. */
+export enum ChangesetHookSkipReason {
+  BatchChangeClosed = "BATCH_CHANGE_CLOSED",
+  DefinitionChanged = "DEFINITION_CHANGED",
+  DefinitionRemoved = "DEFINITION_REMOVED",
+  ExecutionContextChanged = "EXECUTION_CONTEXT_CHANGED",
+  MaxAttemptsExhausted = "MAX_ATTEMPTS_EXHAUSTED",
+  ResultStale = "RESULT_STALE",
+  UnsupportedChangeset = "UNSUPPORTED_CHANGESET",
+}
+
+/** The changeset lifecycle event a changeset hook reacts to. */
+export enum ChangesetHookType {
+  /**
+   * The changeset's checks failed on the code host.
+   * The product calls these "checks" to stay agnostic to the system producing
+   * them; "CI" remains in this enum value only for backward compatibility.
+   */
+  OnCiFailure = "ON_CI_FAILURE",
+  /** The changeset could not be merged because of a merge conflict. */
+  OnMergeConflict = "ON_MERGE_CONFLICT",
+}
+
+/**
+ * Whether a changeset can be merged cleanly into its base branch, as reported by
+ * the code host.
+ */
+export enum ChangesetMergeableState {
+  /**
+   * The changeset has no merge conflicts, but branch-protection requirements
+   * (for example, required signed commits or required status checks) are not
+   * satisfied. The code host rejects the merge unless the merging credential is
+   * allowed to bypass branch protection.
+   */
+  Blocked = "BLOCKED",
+  /** The changeset has merge conflicts with its base branch. */
+  Conflicting = "CONFLICTING",
+  /** The changeset can be merged cleanly into its base branch. */
+  Mergeable = "MERGEABLE",
+  /**
+   * The mergeability of the changeset is not yet known. This is the case while
+   * the code host is still computing mergeability (e.g. immediately after a
+   * push), when the code host does not report mergeability, or when the
+   * changeset's data hasn't been synced yet.
+   */
+  Unknown = "UNKNOWN",
 }
 
 /** The publication state of a changeset on Sourcegraph as represented in the `frontend` database's `changesets` table. */
@@ -438,18 +1873,53 @@ export enum ChangesetState {
   Unpublished = "UNPUBLISHED",
 }
 
-/** This enum declares all supported sorting orders for changesets. */
-export enum ChangesetsSortOrder {
-  /** Sort by id in ascending order (oldest first). */
-  OldestFirst = "OLDEST_FIRST",
-  /** Sort by repository name in ascending order (A-Z). */
-  RepoAscending = "REPO_ASCENDING",
-  /** Sort by repository name in desscending order (Z-A). */
-  RepoDescending = "REPO_DESCENDING",
-  /** Sort by changeset spec title in ascending order (A-Z). */
-  TitleAscending = "TITLE_ASCENDING",
-  /** Sort by changeset spec title in desscending order (Z-A). */
-  TitleDescending = "TITLE_DESCENDING",
+/**
+ * The reason why the sync scheduler is currently skipping syncs of a changeset.
+ * While a reason is set, the changeset's sync jobs are retried at a lower
+ * priority and with backoff, so they don't starve healthy sync work.
+ */
+export enum ChangesetSyncSkipReason {
+  /**
+   * The code host rejected the credential used to sync this changeset as
+   * unauthorized, for example because the token was revoked or expired. Syncs
+   * use the credential of the user who last applied the batch change, or the
+   * global credential if that user has none or the changeset was imported.
+   * Replacing the rejected credential resumes syncing.
+   */
+  CredentialRejected = "CREDENTIAL_REJECTED",
+  /**
+   * No code host credential can authenticate syncs for this changeset. Adding
+   * a batch changes credential for the code host resumes syncing.
+   */
+  MissingCredentials = "MISSING_CREDENTIALS",
+}
+
+/**
+ * Field to order a changeset connection by. The direction is controlled
+ * separately by the `direction` argument.
+ */
+export enum ChangesetsOrderBy {
+  /** Order by changeset id (creation order). */
+  Id = "ID",
+  /** Order by repository name. */
+  Repository = "REPOSITORY",
+  /**
+   * Order by changeset lifecycle state (ascending means earliest lifecycle
+   * stage first, e.g. unpublished before merged).
+   */
+  State = "STATE",
+  /** Order by changeset spec title. */
+  Title = "TITLE",
+}
+
+/** How an IdP client was registered. */
+export enum ClientRegistrationSource {
+  /** Created via RFC 7591 Dynamic Client Registration. */
+  Dcr = "DCR",
+  /** Created manually by admin. */
+  Manual = "MANUAL",
+  /** Official Sourcegraph client. */
+  Predefined = "PREDEFINED",
 }
 
 /** The clone status of a repository. */
@@ -458,6 +1928,12 @@ export enum CloneStatus {
   Cloning = "CLONING",
   NotCloned = "NOT_CLONED",
 }
+
+/** A request to close one changeset without merging it. */
+export type CloseChangeRequestInput = {
+  /** The changeset to close. */
+  changeRequest: Scalars["ID"]["input"];
+};
 
 /** Input type for resetting policies */
 export type CodeGraphConfigurationPolicyInput = {
@@ -524,17 +2000,79 @@ export type CodeGraphDataProvenanceComparator = {
 /** Describes the status of a permissions sync for a given provider (code host). */
 export enum CodeHostStatus {
   Error = "ERROR",
+  /**
+   * The provider was not synced, for example because the user's external account on it
+   * has expired. Stored permissions for the provider were left as they were.
+   */
+  Skipped = "SKIPPED",
   Success = "SUCCESS",
 }
 
-/** CodeownersFileInput represents the input for ingesting codeowners files */
-export type CodeownersFileInput = {
-  /** fileContents is the text of the codeowners file */
-  fileContents: Scalars["String"]["input"];
-  /** The repo ID to ingest the file for. Cannot be set with repositoryName. */
-  repoID?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The repo name to ingest the file for. Cannot be set with repositoryID. */
-  repoName?: InputMaybe<Scalars["String"]["input"]>;
+/** What an administrator must do for a run that needs intervention. */
+export enum CodeIntelIndexingAgentInterventionKind {
+  /** The indexer failed in a way the agent could not work around. */
+  IndexerFailure = "INDEXER_FAILURE",
+  /** Index jobs need executor secrets that are not configured; see neededSecrets. */
+  MissingSecrets = "MISSING_SECRETS",
+  Other = "OTHER",
+  /** No available indexer can index the repository. */
+  UnsupportedProject = "UNSUPPORTED_PROJECT",
+}
+
+/** How an auto-indexing configuration agent run ended. */
+export enum CodeIntelIndexingAgentRunOutcome {
+  /** The agent saved a configuration that produced a successful index. */
+  Configured = "CONFIGURED",
+  /**
+   * The agent exhausted its budget without a working configuration or a specific
+   * action for an administrator.
+   */
+  GaveUp = "GAVE_UP",
+  /** An administrator must act before indexing can work; see intervention. */
+  NeedsIntervention = "NEEDS_INTERVENTION",
+}
+
+/** The processing state of an auto-indexing configuration agent run. */
+export enum CodeIntelIndexingAgentRunState {
+  Completed = "COMPLETED",
+  /** The run hit a transient error and will be retried. */
+  Errored = "ERRORED",
+  /** The run failed before the agent could record an outcome; see failureMessage. */
+  Failed = "FAILED",
+  Processing = "PROCESSING",
+  Queued = "QUEUED",
+}
+
+/** The automated classification or review state of a candidate. Users cannot override it. */
+export enum CodeMonitorFindingVerdict {
+  /** Automated review determined that the match is not a violation. */
+  Dismissed = "DISMISSED",
+  /** Automated review found evidence of a violation. */
+  Flagged = "FLAGGED",
+  /** Automated review could not decide because evidence is missing or ambiguous. */
+  NeedsReview = "NEEDS_REVIEW",
+  /** Waiting for automated review. */
+  Pending = "PENDING",
+  /** Raw match: review was disabled or unavailable, not an approval. */
+  Unreviewed = "UNREVIEWED",
+}
+
+/** The complete experimental monitor configuration. Notifications use the existing Code Monitors channel options. */
+export type CodeMonitorRuleInput = {
+  /** Explicit notification destinations. Empty means findings are available only in the product. */
+  actions: Array<MonitorActionInput>;
+  /** Whether scheduled polling is enabled. */
+  enabled: Scalars["Boolean"]["input"];
+  /** Instructions and exceptions for automated review. */
+  instructions: Scalars["String"]["input"];
+  /** A short name. */
+  name: Scalars["String"]["input"];
+  /** The viewer's User ID or an accessible Sourcegraph organization ID. */
+  owner: Scalars["ID"]["input"];
+  /** A type:diff or type:commit candidate query. */
+  query: Scalars["String"]["input"];
+  /** Whether to review candidates with AI. Reviews run only while the instance has credits. */
+  reviewEnabled: Scalars["Boolean"]["input"];
 };
 
 /** The version of the Cody context filters. */
@@ -547,6 +2085,83 @@ export enum CodyContextFiltersVersion {
 export enum CommitSigningMethod {
   /** Generates an SSH key for commit signing. */
   Ssh = "SSH",
+}
+
+/** The reading direction of a diagram. */
+export enum CompendiumDiagramFlow {
+  Down = "DOWN",
+  Right = "RIGHT",
+}
+
+/** How an edition came to be stored. */
+export enum CompendiumEditionKind {
+  /** Written afresh, with a new number. */
+  Generation = "GENERATION",
+  /**
+   * A chapter-level revision of the edition before it, under the same
+   * number.
+   */
+  Revision = "REVISION",
+}
+
+/** What drift calls for. */
+export enum CompendiumFreshnessRemedy {
+  /** The code was reorganized; a new edition is called for. */
+  Replan = "REPLAN",
+  /** Rewriting the stale chapters is enough. */
+  Revise = "REVISE",
+}
+
+/** What a commit on a compendium's timeline did. */
+export enum CompendiumHistoryEventKind {
+  Feature = "FEATURE",
+  Fix = "FIX",
+  Other = "OTHER",
+  Refactor = "REFACTOR",
+  Release = "RELEASE",
+  Removal = "REMOVAL",
+  Revert = "REVERT",
+}
+
+/** What a diagram node stands for. */
+export enum CompendiumNodeKind {
+  Actor = "ACTOR",
+  Api = "API",
+  Component = "COMPONENT",
+  Config = "CONFIG",
+  External = "EXTERNAL",
+  Function = "FUNCTION",
+  Package = "PACKAGE",
+  Queue = "QUEUE",
+  Service = "SERVICE",
+  Store = "STORE",
+  Type = "TYPE",
+  Ui = "UI",
+}
+
+/** How another compendium stands to one. */
+export enum CompendiumRelationKind {
+  /** It explains the larger thing this one is part of: read it first. */
+  Background = "BACKGROUND",
+  /** It explains one part of this one more closely: read it after. */
+  InDepth = "IN_DEPTH",
+  /** It explains a neighboring subsystem. */
+  SeeAlso = "SEE_ALSO",
+}
+
+/** The generation lifecycle state of a compendium or a requested diagram. */
+export enum CompendiumState {
+  Completed = "COMPLETED",
+  Failed = "FAILED",
+  Processing = "PROCESSING",
+  Queued = "QUEUED",
+}
+
+/** The part of a compendium a Deep Search conversation was asked about. */
+export enum CompendiumThreadAnchorKind {
+  Chapter = "CHAPTER",
+  Compendium = "COMPENDIUM",
+  DiagramNode = "DIAGRAM_NODE",
 }
 
 /** Input wrapper for completions */
@@ -576,6 +2191,107 @@ export type ConfigurationEdit = {
   valueIsJSONCEncodedString?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
+/** Input for connecting Semgrep. */
+export type ConnectReviewSemgrepInput = {
+  /**
+   * A Semgrep API token. Sourcegraph validates it, stores it encrypted, and
+   * never returns it.
+   */
+  token: Scalars["String"]["input"];
+  /** The Semgrep URL. Defaults to https://semgrep.dev. */
+  url?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/**
+ * A kind of agent that uses connectors. Users turn connectors off for each kind
+ * separately.
+ */
+export enum ConnectorAgent {
+  /** The batch change agent. */
+  BatchChangeAgent = "BATCH_CHANGE_AGENT",
+  /** The coding agents that change repositories in batch change workspaces. */
+  BatchChangeCodingAgent = "BATCH_CHANGE_CODING_AGENT",
+}
+
+/** How Sourcegraph authenticates to a connector. */
+export enum ConnectorAuthType {
+  /**
+   * HTTP Basic credentials shared by all users, encoded as base64(username:password).
+   * The password can be an API token.
+   */
+  Basic = "BASIC",
+  /** A bearer token shared by all users. */
+  Bearer = "BEARER",
+  /** The server does not require authentication. */
+  None = "NONE",
+  /**
+   * Every user authorizes the connector with OAuth. Sourcegraph discovers the
+   * authorization server from the MCP server.
+   */
+  Oauth = "OAUTH",
+  /**
+   * Every user provides their own HTTP Basic credentials, encoded as
+   * base64(username:password). The password can be an API token.
+   */
+  UserBasic = "USER_BASIC",
+  /** Every user provides their own API token, which is sent as a bearer token. */
+  UserToken = "USER_TOKEN",
+}
+
+/** A custom header that Sourcegraph sends with every request to a connector. */
+export type ConnectorHeaderInput = {
+  /** The header name, such as X-API-Key. */
+  name: Scalars["String"]["input"];
+  /**
+   * The header value. When updating a connector, omit it to keep the current
+   * value.
+   */
+  value?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** A request to convert one open changeset back to a draft. */
+export type ConvertChangeRequestToDraftInput = {
+  /** The changeset to convert to a draft. */
+  changeRequest: Scalars["ID"]["input"];
+};
+
+/** Input for creating an auth provider wizard draft. */
+export type CreateAuthProviderWizardDraftInput = {
+  /** Optional display name for this draft. */
+  displayName?: InputMaybe<Scalars["String"]["input"]>;
+  /** The type of wizard. */
+  wizardType: AuthWizardType;
+};
+
+/** Input for createBatchChangeAgent. */
+export type CreateBatchChangeAgentInput = {
+  /** The initial user message submitted to the first thread of the new agent. */
+  initialMessage: BatchChangeAgentMessageInput;
+  /**
+   * FOR INTERNAL EVALUATION USE ONLY.
+   *
+   * Model override for the agent's first thread.
+   */
+  model?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** Input for createBatchChangeAgentThread. */
+export type CreateBatchChangeAgentThreadInput = {
+  /** The ID of the agent that the new thread should belong to. */
+  agentID: Scalars["ID"]["input"];
+  /**
+   * FOR INTERNAL EVALUATION USE ONLY.
+   *
+   * Model override for this thread.
+   */
+  model?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * Optional display title for the new thread. Server may default this when
+   * empty.
+   */
+  title?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 /** Input for creating a batch change with a complete batch spec. */
 export type CreateBatchChangeWithSpecInput = {
   /** The name of the batch change to create. */
@@ -590,27 +2306,77 @@ export type CreateBatchChangeWithSpecInput = {
   rawSpec: Scalars["String"]["input"];
 };
 
-/** CreateFileBlockInput contains the information necessary to create a file block. */
-export type CreateFileBlockInput = {
-  /** Path within the repository, e.g. "client/web/file.tsx". */
-  filePath: Scalars["String"]["input"];
-  /** An optional line range. If omitted, we display the entire file. */
-  lineRange?: InputMaybe<CreateFileBlockLineRangeInput>;
-  /** Name of the repository, e.g. "github.com/sourcegraph/sourcegraph". */
-  repositoryName: Scalars["String"]["input"];
+/** A request for a review report of a change request's current head. */
+export type CreateChangeRequestReportInput = {
+  /** The change request to report on. */
+  changeRequest: Scalars["ID"]["input"];
+  /** How much investigation the agent may do. */
+  effort: ChangeRequestReportEffort;
   /**
-   * An optional revision, e.g. "pr/feature-1", "a9505a2947d3df53558e8c88ff8bcef390fc4e3e".
-   * If omitted, we use the latest revision (HEAD).
+   * EXPERIMENTAL: Makes the request a follow-up question about this report of
+   * the same change request, which the prompt asks. The answer covers the
+   * report's revision. Only the report's creator may ask, at most 20 times per
+   * report, once the report is COMPLETED.
    */
-  revision?: InputMaybe<Scalars["String"]["input"]>;
+  parent?: InputMaybe<Scalars["ID"]["input"]>;
+  /**
+   * What the report should cover and how, in the viewer's words. Must not be
+   * blank; at most 4,000 characters.
+   */
+  prompt: Scalars["String"]["input"];
 };
 
-/** Input to create a line range for a file block. */
-export type CreateFileBlockLineRangeInput = {
-  /** The last line to fetch (0-indexed, exclusive). */
-  endLine: Scalars["Int"]["input"];
-  /** The first line to fetch (0-indexed, inclusive). */
-  startLine: Scalars["Int"]["input"];
+/** What to write a compendium about. */
+export type CreateCompendiumInput = {
+  /**
+   * What the compendium should explain, e.g. "the search backend" or "how batch
+   * changes execute a spec".
+   */
+  request: Scalars["String"]["input"];
+  /**
+   * Sketches to hand the generator with the request, as data URLs
+   * (image/png, image/jpeg, image/gif or image/webp, at most 4 MB each):
+   * a hand-drawn diagram of how the reader pictures the subject, a
+   * marked-up screenshot, and so on. They inform the compendium's directions
+   * and are never shown to readers.
+   */
+  sketches?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** Input for creating a connector. */
+export type CreateConnectorInput = {
+  /** How Sourcegraph authenticates to the MCP server. */
+  authType: ConnectorAuthType;
+  /**
+   * Required for BASIC. Base64-encoded username:password, without the Basic
+   * prefix. The password can be an API token.
+   */
+  basicToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** Required for BEARER. */
+  bearerToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** Custom headers to send with every request, such as tenant IDs or API keys. */
+  headers?: InputMaybe<Array<ConnectorHeaderInput>>;
+  /** A human-friendly name, such as "Sourcegraph". */
+  name: Scalars["String"]["input"];
+  /**
+   * For OAUTH, a preregistered OAuth client ID for authorization servers that
+   * do not support dynamic client registration.
+   */
+  oauthClientID?: InputMaybe<Scalars["String"]["input"]>;
+  /** The secret of the preregistered OAuth client, if it has one. */
+  oauthClientSecret?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * Whether the connector is a personal connector of the current user, which
+   * only their agents can use.
+   */
+  personal?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /**
+   * Prefix of the connector's tool names, such as "sg" for tools named
+   * sg_read_file. Lowercase letters, digits, and underscores.
+   */
+  slug: Scalars["String"]["input"];
+  /** The URL of the MCP server's Streamable HTTP endpoint. */
+  url: Scalars["String"]["input"];
 };
 
 /** Input object for creating a new dashboard. */
@@ -621,44 +2387,27 @@ export type CreateInsightsDashboardInput = {
   title: Scalars["String"]["input"];
 };
 
-/**
- * GraphQL does not accept union types as inputs, so we have to use
- * all possible optional inputs with an enum to select the actual block input we want to use.
- */
-export type CreateNotebookBlockInput = {
-  /** File input. */
-  fileInput?: InputMaybe<CreateFileBlockInput>;
-  /** ID of the block. */
-  id: Scalars["String"]["input"];
-  /** Markdown input. */
-  markdownInput?: InputMaybe<Scalars["String"]["input"]>;
-  /** Query input. */
-  queryInput?: InputMaybe<Scalars["String"]["input"]>;
-  /** Symbol input. */
-  symbolInput?: InputMaybe<CreateSymbolBlockInput>;
-  /** Block type. */
-  type: NotebookBlockType;
-};
-
-/** CreateSymbolBlockInput contains the information necessary to create a symbol block. */
-export type CreateSymbolBlockInput = {
-  /** Path within the repository, e.g. "client/web/file.tsx". */
-  filePath: Scalars["String"]["input"];
-  /** Number of lines to show before and after the matched symbol line. */
-  lineContext: Scalars["Int"]["input"];
-  /** Name of the repository, e.g. "github.com/sourcegraph/sourcegraph". */
-  repositoryName: Scalars["String"]["input"];
+/** Input for creating a description link rule. */
+export type CreateReviewDescriptionLinkRuleInput = {
   /**
-   * An optional revision, e.g. "pr/feature-1", "a9505a2947d3df53558e8c88ff8bcef390fc4e3e".
-   * If omitted, we use the latest revision (HEAD).
+   * Whether identifiers may contain ASCII letters. Otherwise, they consist of
+   * digits only.
    */
-  revision?: InputMaybe<Scalars["String"]["input"]>;
-  /** Name of the symbol container. */
-  symbolContainerName: Scalars["String"]["input"];
-  /** The symbol kind. */
-  symbolKind: SymbolKind;
-  /** The symbol name. */
-  symbolName: Scalars["String"]["input"];
+  alphanumeric: Scalars["Boolean"]["input"];
+  /**
+   * The case-sensitive text that starts a reference, such as SRC-. It must not
+   * contain whitespace, and no other rule may have the same key prefix.
+   */
+  keyPrefix: Scalars["String"]["input"];
+  /**
+   * The absolute HTTP(S) URL, or the path on this instance starting with /,
+   * that a reference links to. It must contain <num>, which is replaced by the
+   * reference's identifier. It may contain <repo> and <host> outside of the
+   * host, which are replaced by the repository of the changeset on the code
+   * host, such as owner/name, and by its code host as it appears in changeset
+   * URLs, such as gh for github.com.
+   */
+  urlTemplate: Scalars["String"]["input"];
 };
 
 /**
@@ -671,23 +2420,16 @@ export enum DebugScipRelationshipKind {
   IsReference = "IS_REFERENCE",
 }
 
-/**
- * A repository to pass to the deleteCodeownersFiles mutation. Either repoID or repoName
- * must be provided.
- */
-export type DeleteCodeownersFilesInput = {
-  /** The repo ID to ingest the file for. Cannot be set with repositoryName. */
-  repoID?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The repo name to ingest the file for. Cannot be set with repositoryID. */
-  repoName?: InputMaybe<Scalars["String"]["input"]>;
+/** Input for deleting a change request review comment. */
+export type DeleteChangeRequestReviewCommentInput = {
+  /** The comment to delete. */
+  comment: Scalars["ID"]["input"];
 };
 
-/** Represents the severity level of a diagnostic. */
-export enum DiagnosticSeverity {
-  Error = "ERROR",
-  Hint = "HINT",
-  Information = "INFORMATION",
-  Warning = "WARNING",
+/** The side of a diff containing an anchor. */
+export enum DiffAnchorSide {
+  Base = "BASE",
+  Head = "HEAD",
 }
 
 /** The type of content in a hunk line. */
@@ -700,15 +2442,67 @@ export enum DiffHunkLineType {
   Unchanged = "UNCHANGED",
 }
 
+/** Classifies why a DiffTour's generation failed. */
+export enum DiffTourFailureKind {
+  /** The requester was denied by an admin-controlled entitlement. */
+  Entitlement = "ENTITLEMENT",
+  /** The requester was denied by quota (licensing). */
+  Quota = "QUOTA",
+}
+
+/** The lifecycle state of a DiffTour. */
+export enum DiffTourState {
+  /** Generation finished successfully; content fields are populated. */
+  Completed = "COMPLETED",
+  /** Generation failed. */
+  Failed = "FAILED",
+  /** Generation is in progress. */
+  Processing = "PROCESSING",
+  /** Generation is queued but has not started. */
+  Queued = "QUEUED",
+}
+
+/** A request to stop merging one changeset automatically. */
+export type DisableChangeRequestAutoMergeInput = {
+  /** The changeset to stop merging automatically. */
+  changeRequest: Scalars["ID"]["input"];
+};
+
+/**
+ * A request to merge exactly the displayed head of one changeset automatically
+ * once nothing blocks merging.
+ */
+export type EnableChangeRequestAutoMergeInput = {
+  /** The changeset to merge automatically. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The head commit the viewer reviewed. Must still match on the code host. */
+  expectedHeadOID: Scalars["GitObjectID"]["input"];
+  /** The ID of one of the methods returned by codeHostCapabilities.mergeOptions.autoMergeMethods. */
+  method: Scalars["String"]["input"];
+};
+
 /** EntitlementType represents the available types of entitlements. */
 export enum EntitlementType {
-  CompletionCredits = "COMPLETION_CREDITS",
+  BatchChangesCodingAgent = "BATCH_CHANGES_CODING_AGENT",
+  BatchChangesPublishedChangesets = "BATCH_CHANGES_PUBLISHED_CHANGESETS",
+  DeepSearch = "DEEP_SEARCH",
+  DiffTour = "DIFF_TOUR",
+  McpCodeFinder = "MCP_CODE_FINDER",
+  SmartHoverSummary = "SMART_HOVER_SUMMARY",
+}
+
+/** EntitlementUserGrantsOrderBy enumerates the ways a user grants list can be ordered. */
+export enum EntitlementUserGrantsOrderBy {
+  Usage = "USAGE",
+  Username = "USERNAME",
 }
 
 /** EntitlementWindow represents the available time periods for entitlement enforcement. */
 export enum EntitlementWindow {
   OneDay = "ONE_DAY",
+  OneHour = "ONE_HOUR",
   SevenDays = "SEVEN_DAYS",
+  ThirtyDays = "THIRTY_DAYS",
 }
 
 /** A description of a user event. */
@@ -846,7 +2640,143 @@ export enum EventSource {
 export enum EventStatus {
   Error = "ERROR",
   Pending = "PENDING",
+  Skipped = "SKIPPED",
   Success = "SUCCESS",
+}
+
+/** Why an Executors v3 enrollment request succeeded or failed. */
+export enum ExecdEnrollmentAttemptReason {
+  /** No enrollment keys are configured. */
+  Disabled = "DISABLED",
+  /** The manager enrolled. */
+  Enrolled = "ENROLLED",
+  /**
+   * The challenge of the request expired, was already used, or was not
+   * issued for the key.
+   */
+  InvalidChallenge = "INVALID_CHALLENGE",
+  /** A key in experimentalFeatures.execd.enrollmentPublicKeys is not valid. */
+  InvalidKeyConfiguration = "INVALID_KEY_CONFIGURATION",
+  /** The request was malformed. */
+  InvalidRequest = "INVALID_REQUEST",
+  /** The signature of the request does not verify with the trusted key. */
+  InvalidSignature = "INVALID_SIGNATURE",
+  /** The key ID of the request is not the ID of a trusted key. */
+  KeyNotTrusted = "KEY_NOT_TRUSTED",
+  /** Too many enrollment challenges were requested in one minute. */
+  RateLimited = "RATE_LIMITED",
+  /**
+   * Sourcegraph could not complete the request, for example because Redis or
+   * the database failed.
+   */
+  Unavailable = "UNAVAILABLE",
+}
+
+/** The enrollment state of the Executors v3 manager. */
+export enum ExecdEnrollmentState {
+  /** No enrollment keys are configured, so Sourcegraph rejects every enrollment. */
+  Disabled = "DISABLED",
+  /** The manager enrolled with a key that is still trusted. */
+  Enrolled = "ENROLLED",
+  /**
+   * The manager enrolled with a key that is no longer trusted. Its credential
+   * stays valid, but the manager cannot enroll again after it restarts.
+   */
+  KeyNotTrusted = "KEY_NOT_TRUSTED",
+  /** The manager has not enrolled. */
+  NotEnrolled = "NOT_ENROLLED",
+}
+
+/** The state of an execution in an execd session. */
+export enum ExecdExecutionState {
+  /** The process exited, with any exit code. */
+  Completed = "COMPLETED",
+  /**
+   * The execution failed outside its process, for example because the session
+   * was lost.
+   */
+  Failed = "FAILED",
+  /** Sourcegraph asked the executor to run the command. */
+  Requested = "REQUESTED",
+  /** The executor started the process. */
+  Started = "STARTED",
+}
+
+/** Whether an Executors v3 pool accepts new sessions. */
+export enum ExecdPoolState {
+  /** The pool accepts new sessions up to its maximum. */
+  Active = "ACTIVE",
+  /**
+   * The maximum of the pool is 0. Running sessions continue, and new sessions
+   * wait until the pool is active again.
+   */
+  Draining = "DRAINING",
+  /**
+   * The pool is no longer configured but still has sessions. The manager
+   * rejects new sessions of the pool. The pool disappears when its last session
+   * ends.
+   */
+  Retired = "RETIRED",
+}
+
+/** The algorithm of a public key that the execd relay knows. */
+export enum ExecdRelayKeyAlgorithm {
+  Ed25519 = "ED25519",
+  MlDsa_44 = "ML_DSA_44",
+  MlDsa_65 = "ML_DSA_65",
+  MlDsa_87 = "ML_DSA_87",
+}
+
+/** Why an execd relay tunnel closed. */
+export enum ExecdRelayTunnelCloseReason {
+  /** An administrator closed the tunnel through the relay debug API. */
+  DebugClose = "DEBUG_CLOSE",
+  /** The initial WebSocket ping failed before the relay could forward requests. */
+  InitialPingFailed = "INITIAL_PING_FAILED",
+  /** The enrollment key that authenticated the tunnel is no longer trusted. */
+  KeyDisallowed = "KEY_DISALLOWED",
+  /** The tunnel closed for an unclassified reason. */
+  Other = "OTHER",
+  /** The gateway closed the tunnel connection. */
+  PeerClosed = "PEER_CLOSED",
+  /** The gateway did not answer an HTTP/2 liveness ping in time. */
+  PingTimeout = "PING_TIMEOUT",
+  /** The tunnel connection failed with an HTTP/2 protocol error. */
+  ProtocolError = "PROTOCOL_ERROR",
+  /** The relay closed the tunnel while shutting down or restarting. */
+  Shutdown = "SHUTDOWN",
+  /**
+   * The relay reported a close reason that this version of Sourcegraph does not
+   * recognize yet.
+   */
+  Unknown = "UNKNOWN",
+  /** The relay timed out while writing to the tunnel connection. */
+  WriteTimeout = "WRITE_TIMEOUT",
+}
+
+/** Why an execd session waits for room in its pool. */
+export enum ExecdSessionPoolWaitReason {
+  /**
+   * The pool is draining: its maximum is 0, so it admits no new sessions
+   * until it is active again.
+   */
+  PoolDraining = "POOL_DRAINING",
+  /** The pool has as many sessions as its maximum. */
+  PoolFull = "POOL_FULL",
+}
+
+/** The state of an execd session. */
+export enum ExecdSessionState {
+  /** The session is ready and can run commands. */
+  Active = "ACTIVE",
+  /** Sourcegraph requested the session and waits for it to become ready. */
+  Creating = "CREATING",
+  /** The manager deleted the session. */
+  Deleted = "DELETED",
+  /** Sourcegraph asked the manager to delete the session. */
+  Deleting = "DELETING",
+  /** The session did not become ready or stopped being usable. */
+  Failed = "FAILED",
 }
 
 /** The compatibility of the executor with the sourcegraph instance. */
@@ -867,6 +2797,49 @@ export enum ExecutorSecretScope {
   Codeintel = "CODEINTEL",
 }
 
+/** Input for extendBatchChangeAgentCollaborator. */
+export type ExtendBatchChangeAgentCollaboratorInput = {
+  /** When the grant expires, counted from now. */
+  expiresIn: BatchChangeAgentCollaboratorExpiry;
+  /** The ID of the collaborator grant to extend. */
+  grantID: Scalars["ID"]["input"];
+  /** The ID of the agent. */
+  id: Scalars["ID"]["input"];
+};
+
+/** Whether an external account's recorded grant allows a capability. */
+export enum ExternalAccountCapabilityReadiness {
+  /** The connection expired or was revoked and must be reconnected. */
+  Expired = "EXPIRED",
+  /** The recorded grant lacks the capability. Reconnecting may request it. */
+  Insufficient = "INSUFFICIENT",
+  /** The recorded grant includes the capability. */
+  Ready = "READY",
+  /** The grant's scopes are unknown. */
+  Unknown = "UNKNOWN",
+  /** Scopes cannot be interpreted for this code host type. */
+  Unsupported = "UNSUPPORTED",
+}
+
+/** The outcome of checking an external account's grant. */
+export enum ExternalAccountGrantCheckOutcome {
+  /** The code host accepted the token. Scopes were recorded if it reported them. */
+  Healthy = "HEALTHY",
+  /** The code host rejected the token. The connection was marked expired. */
+  Invalid = "INVALID",
+  /** The connection has no usable token or has already expired. Nothing was requested. */
+  Skipped = "SKIPPED",
+  /** The connection changed while it was being checked. Nothing was changed. */
+  Stale = "STALE",
+  /**
+   * The check was inconclusive, for example because of a rate limit or network
+   * error. Nothing was changed; try again later.
+   */
+  Transient = "TRANSIENT",
+  /** This code host type cannot be checked. Nothing was requested. */
+  Unsupported = "UNSUPPORTED",
+}
+
 /** A specific kind of external service. */
 export enum ExternalServiceKind {
   Awscodecommit = "AWSCODECOMMIT",
@@ -881,6 +2854,27 @@ export enum ExternalServiceKind {
   Pagure = "PAGURE",
   Perforce = "PERFORCE",
   Phabricator = "PHABRICATOR",
+}
+
+/** The property an external service list is ordered by. */
+export enum ExternalServiceOrderBy {
+  /** Order by ID, i.e. in order of creation. */
+  Id = "ID",
+  /** Order by the number of repositories the external service yields. */
+  RepoCount = "REPO_COUNT",
+}
+
+/**
+ * The sync status of an external service, derived from its suspension state and
+ * the outcome of its most recent finished sync.
+ */
+export enum ExternalServiceStatus {
+  /** The external service is not suspended and its most recent finished sync did not fail. */
+  Healthy = "HEALTHY",
+  /** The external service is suspended. */
+  Suspended = "SUSPENDED",
+  /** The external service is not suspended and its most recent finished sync failed. */
+  Unhealthy = "UNHEALTHY",
 }
 
 /** The possible states of an external service sync job. */
@@ -901,6 +2895,19 @@ export enum ExternalServiceSyncJobState {
   Queued = "QUEUED",
 }
 
+/** Input for configuring TLS settings in the site configuration. */
+export type ExternalTlsConfigInput = {
+  /** CA certificates to trust in addition to system CAs. */
+  certificates?: InputMaybe<Array<CertificateInput>>;
+  /**
+   * If true, skip TLS certificate verification for all outgoing connections.
+   * WARNING: This makes TLS susceptible to man-in-the-middle attacks.
+   */
+  insecureSkipVerify: Scalars["Boolean"]["input"];
+  /** Mutual TLS (mTLS) configurations for specific hosts. */
+  mtlsConfigurations?: InputMaybe<Array<MtlsConfigurationInput>>;
+};
+
 /** Additional options when performing a permissions sync. */
 export type FetchPermissionsOptions = {
   /**
@@ -910,6 +2917,40 @@ export type FetchPermissionsOptions = {
   invalidateCaches?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
+/** The side of a diff that a FileDiffMatch belongs to. */
+export enum FileDiffMatchSide {
+  Base = "BASE",
+  Head = "HEAD",
+}
+
+/** Input for finalizing an auth provider wizard draft. */
+export type FinalizeAuthProviderWizardDraftInput = {
+  /** The auth provider wizard draft ID to finalize. */
+  id: Scalars["ID"]["input"];
+  /** The authentication provider configuration to commit to site config. */
+  providerConfig: Scalars["JSONValue"]["input"];
+};
+
+/**
+ * GitHubAppCapability names something Sourcegraph can do with a GitHub App. Whether an App has a
+ * capability is decided by the permissions GitHub reports for it, not by the kind it was created with,
+ * so one App can serve several features when it holds the permissions all of them need.
+ */
+export enum GitHubAppCapability {
+  /** Sign users in through the App's OAuth client. */
+  AuthProvider = "AUTH_PROVIDER",
+  /** Recreate Batch Changes commits through the GitHub API so GitHub marks them as verified. */
+  CommitSigning = "COMMIT_SIGNING",
+  /** Sync repository permissions through organization and team membership. */
+  GroupsCache = "GROUPS_CACHE",
+  /** Push branches and open pull requests as a Batch Changes credential. */
+  PublishChangesets = "PUBLISH_CHANGESETS",
+  /** Sync pull requests, their reviews and their CI status for Review. */
+  PullRequestSync = "PULL_REQUEST_SYNC",
+  /** Clone repositories and list them for a code host connection. */
+  RepoSync = "REPO_SYNC",
+}
+
 /** GitHubAppDomain enumerates the domains in which GitHub Apps can be used. */
 export enum GitHubAppDomain {
   /** GitHub Apps that are configured for code review agents. */
@@ -918,9 +2959,14 @@ export enum GitHubAppDomain {
   Batches = "BATCHES",
   /** GitHub Apps that are configured for repository syncing. */
   Repos = "REPOS",
+  /** GitHub Apps that receive pull request and review activity for Review. */
+  Review = "REVIEW",
 }
 
-/** GitHubAppKind enumerates the purposes of GitHub Apps. */
+/**
+ * GitHubAppKind enumerates the purposes GitHub Apps were created for. It only records how an App was
+ * set up; what an App can be used for is decided by its permissions (see GitHubApp.capabilities).
+ */
 export enum GitHubAppKind {
   /** GitHub Apps that are configured for code review agents. */
   AgentsReview = "AGENTS_REVIEW",
@@ -928,10 +2974,33 @@ export enum GitHubAppKind {
   CommitSigning = "COMMIT_SIGNING",
   /** GitHub Apps that are configured for repo syncing. */
   RepoSync = "REPO_SYNC",
+  /** GitHub Apps that receive pull request and review activity for Review. */
+  Review = "REVIEW",
   /** GitHub Apps that are configured for a site's batch changes credential. */
   SiteCredential = "SITE_CREDENTIAL",
   /** GitHub Apps that are configured for a user's batch changes credential. */
   UserCredential = "USER_CREDENTIAL",
+}
+
+/**
+ * The access level of a GitHub App permission. Higher levels include the lower ones: WRITE
+ * includes READ.
+ */
+export enum GitHubAppPermissionLevel {
+  /** Administrative access. */
+  Admin = "ADMIN",
+  /** Read-only access. */
+  Read = "READ",
+  /** Read and write access. */
+  Write = "WRITE",
+}
+
+/** The repositories of an account a GitHub App installation has access to. */
+export enum GitHubAppRepositorySelection {
+  /** All repositories of the account, including ones created later. */
+  All = "ALL",
+  /** Only the repositories the account owner selected. */
+  Selected = "SELECTED",
 }
 
 /** All possible types of Git objects. */
@@ -1007,6 +3076,206 @@ export enum HighlightResponseFormat {
   JsonScip = "JSON_SCIP",
 }
 
+/** The behavior applied when no provider route matches a model. */
+export enum InferenceFallbackMode {
+  Block = "BLOCK",
+  ModelClass = "MODEL_CLASS",
+  Sourcegraph = "SOURCEGRAPH",
+}
+
+/** Input for a replacement model configured for a model class. */
+export type InferenceFallbackModelInput = {
+  /** The model class to replace. */
+  modelClass: InferenceModelClass;
+  /** The canonical reference of the replacement model. */
+  modelRef: Scalars["String"]["input"];
+};
+
+/** Inference behavior supported or required by a model. */
+export enum InferenceModelCapability {
+  ImageInput = "IMAGE_INPUT",
+  Reasoning = "REASONING",
+  ToolCalling = "TOOL_CALLING",
+}
+
+/** A class of model requirements declared by product inference operations. */
+export enum InferenceModelClass {
+  High = "HIGH",
+  ImageGeneration = "IMAGE_GENERATION",
+  Low = "LOW",
+  Max = "MAX",
+  Medium = "MEDIUM",
+  Minimal = "MINIMAL",
+  Transcription = "TRANSCRIPTION",
+}
+
+/** The availability state of a catalog model. */
+export enum InferenceModelLifecycle {
+  Active = "ACTIVE",
+  Retired = "RETIRED",
+  Upcoming = "UPCOMING",
+}
+
+/** How a model relates to current product usage and the model catalog. */
+export enum InferenceModelStatus {
+  Active = "ACTIVE",
+  Unknown = "UNKNOWN",
+  Unused = "UNUSED",
+}
+
+/** A provider-hosted tool. Model support does not imply availability on every provider. */
+export enum InferenceNativeTool {
+  ImageGeneration = "IMAGE_GENERATION",
+  WebSearch = "WEB_SEARCH",
+}
+
+/** A provider API dialect used to encode an inference request. */
+export enum InferenceProtocol {
+  AnthropicMessages = "ANTHROPIC_MESSAGES",
+  Google = "GOOGLE",
+  GoogleAudioTranscriptions = "GOOGLE_AUDIO_TRANSCRIPTIONS",
+  OpenaiAudioTranscriptions = "OPENAI_AUDIO_TRANSCRIPTIONS",
+  OpenaiChat = "OPENAI_CHAT",
+  OpenaiResponses = "OPENAI_RESPONSES",
+}
+
+/** Authentication configuration for an inference provider. */
+export type InferenceProviderAuthInput = {
+  /** An API key, or an empty value to preserve the existing key. */
+  apiKey?: InputMaybe<Scalars["String"]["input"]>;
+  /** An AWS access key ID, or an empty value to preserve the existing value. */
+  awsAccessKeyID?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * The AWS region used for signed requests. For AWS_BEDROCK, it also selects
+   * the bedrock-runtime endpoint.
+   */
+  awsRegion?: InputMaybe<Scalars["String"]["input"]>;
+  /** An AWS secret access key, or an empty value to preserve the existing value. */
+  awsSecretAccessKey?: InputMaybe<Scalars["String"]["input"]>;
+  /** An AWS session token, or an empty value to preserve the existing value. */
+  awsSessionToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** A bearer token, or an empty value to preserve the existing token. */
+  bearerToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** A Google service account key as JSON, or an empty value to preserve the existing value. */
+  googleCredentialsJSON?: InputMaybe<Scalars["String"]["input"]>;
+  /** The authentication method. */
+  kind: InferenceProviderAuthenticationKind;
+  /**
+   * The config ID of the inference OAuth provider to authenticate through.
+   * Required for OAUTH.
+   */
+  oauthProvider?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** An authentication method accepted when configuring an inference provider. */
+export enum InferenceProviderAuthenticationKind {
+  ApiKey = "API_KEY",
+  Aws = "AWS",
+  AzureIdentity = "AZURE_IDENTITY",
+  Bearer = "BEARER",
+  CustomHeaders = "CUSTOM_HEADERS",
+  GoogleAdc = "GOOGLE_ADC",
+  GoogleServiceAccount = "GOOGLE_SERVICE_ACCOUNT",
+  Oauth = "OAUTH",
+}
+
+/** Input for an explicit provider model route. */
+export type InferenceProviderExplicitModelRouteInput = {
+  /** The canonical product model reference. */
+  modelRef: Scalars["String"]["input"];
+  /** The model name accepted by the provider. */
+  upstreamModelName: Scalars["String"]["input"];
+};
+
+/** A custom authentication header for an inference provider. */
+export type InferenceProviderHeaderInput = {
+  /** The HTTP header name. */
+  name: Scalars["String"]["input"];
+  /** The HTTP header value, or an empty value to preserve the existing value. */
+  value: Scalars["String"]["input"];
+};
+
+/** Input for creating or updating an inference provider. */
+export type InferenceProviderInput = {
+  /** The provider authentication configuration. */
+  auth: InferenceProviderAuthInput;
+  /** Whether this provider automatically covers compatible models from its publisher. */
+  automaticCoverage: Scalars["Boolean"]["input"];
+  /**
+   * The provider's API base URL, following the vendor SDK convention:
+   * the origin for Anthropic APIs (https://api.anthropic.com) and the
+   * versioned base for OpenAI APIs (https://api.openai.com/v1). Request paths
+   * such as /v1/messages or /chat/completions are appended per protocol.
+   * Ignored for GEMINI_ENTERPRISE_AGENT_PLATFORM (derived from googleProjectID
+   * and googleLocation) and AWS_BEDROCK (derived from auth.awsRegion).
+   */
+  endpoint: Scalars["String"]["input"];
+  /** Canonical model references excluded from automatic coverage. */
+  excludedModelRefs: Array<Scalars["String"]["input"]>;
+  /** Model routes to configure explicitly on this provider. */
+  explicitModelRoutes: Array<InferenceProviderExplicitModelRouteInput>;
+  /**
+   * The Google Cloud location, such as global, us, or us-central1. Required for
+   * GEMINI_ENTERPRISE_AGENT_PLATFORM; ignored otherwise.
+   */
+  googleLocation?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * The Google Cloud project ID. Required for GEMINI_ENTERPRISE_AGENT_PLATFORM;
+   * ignored otherwise.
+   */
+  googleProjectID?: InputMaybe<Scalars["String"]["input"]>;
+  /** Custom authentication headers. */
+  headers?: InputMaybe<Array<InferenceProviderHeaderInput>>;
+  /** The provider implementation kind. */
+  kind: InferenceProviderKind;
+  /** The provider's display name. */
+  name: Scalars["String"]["input"];
+};
+
+/** An inference provider implementation. */
+export enum InferenceProviderKind {
+  Anthropic = "ANTHROPIC",
+  AnthropicCompatible = "ANTHROPIC_COMPATIBLE",
+  AwsBedrock = "AWS_BEDROCK",
+  GeminiEnterpriseAgentPlatform = "GEMINI_ENTERPRISE_AGENT_PLATFORM",
+  Openai = "OPENAI",
+  OpenaiCompatible = "OPENAI_COMPATIBLE",
+  Xai = "XAI",
+}
+
+/** The reasoning expenditure requested by a product operation. */
+export enum InferenceReasoningEffort {
+  High = "HIGH",
+  Low = "LOW",
+  Medium = "MEDIUM",
+  Minimal = "MINIMAL",
+  None = "NONE",
+  Xhigh = "XHIGH",
+}
+
+/** The configuration responsible for an effective model route. */
+export enum InferenceRouteSource {
+  Blocked = "BLOCKED",
+  Exact = "EXACT",
+  ModelClass = "MODEL_CLASS",
+  Policy = "POLICY",
+  Sourcegraph = "SOURCEGRAPH",
+}
+
+/** Input for updating the inference routing fallback policy. */
+export type InferenceRoutingConfigurationInput = {
+  /** The behavior to apply when no provider route matches a model. */
+  fallbackMode: InferenceFallbackMode;
+  /** The replacement models to configure by model class. */
+  fallbackModels: Array<InferenceFallbackModelInput>;
+};
+
+/** How a product operation requests that reasoning output be returned. */
+export enum InferenceThinkingDisplay {
+  Omitted = "OMITTED",
+  Summarized = "SUMMARIZED",
+}
+
 /** Possible queue states */
 export enum InsightQueueItemState {
   Completed = "COMPLETED",
@@ -1035,6 +3304,12 @@ export type InsightViewFiltersInput = {
   searchContexts?: InputMaybe<Array<Scalars["String"]["input"]>>;
 };
 
+/** InsightsDashboardOrderBy enumerates the ways an insights dashboards list can be ordered. */
+export enum InsightsDashboardOrderBy {
+  DashboardId = "DASHBOARD_ID",
+  DashboardTitle = "DASHBOARD_TITLE",
+}
+
 /** Input object for permissions to grant. */
 export type InsightsPermissionGrantsInput = {
   /** Set global to true to grant global permission. */
@@ -1043,6 +3318,24 @@ export type InsightsPermissionGrantsInput = {
   organizations?: InputMaybe<Array<Scalars["ID"]["input"]>>;
   /** Specific users to grant permissions to. */
   users?: InputMaybe<Array<Scalars["ID"]["input"]>>;
+};
+
+/** Input for configuring instance settings in the site configuration. */
+export type InstanceSettingsInput = {
+  /** Branding configuration for the instance. */
+  branding?: InputMaybe<BrandingInput>;
+  /** Space-separated list of allowed origins for cross-origin HTTP requests. */
+  corsOrigin?: InputMaybe<Scalars["String"]["input"]>;
+  /** The externally accessible URL for this Sourcegraph instance. */
+  externalURL?: InputMaybe<Scalars["String"]["input"]>;
+  /** HTML to inject at the bottom of the <body> element on each page. */
+  htmlBodyBottom?: InputMaybe<Scalars["String"]["input"]>;
+  /** HTML to inject at the top of the <body> element on each page. */
+  htmlBodyTop?: InputMaybe<Scalars["String"]["input"]>;
+  /** HTML to inject at the bottom of the <head> element on each page. */
+  htmlHeadBottom?: InputMaybe<Scalars["String"]["input"]>;
+  /** HTML to inject at the top of the <head> element on each page. */
+  htmlHeadTop?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Input for a repository statistics insight. */
@@ -1103,6 +3396,16 @@ export type InventoryStatsSeriesPreviewInput = {
   metric: InventoryStatsMetric;
 };
 
+/** Input for inviteBatchChangeAgentCollaborator. */
+export type InviteBatchChangeAgentCollaboratorInput = {
+  /** When the grant expires, counted from now. */
+  expiresIn: BatchChangeAgentCollaboratorExpiry;
+  /** The ID of the agent. */
+  id: Scalars["ID"]["input"];
+  /** The ID of the user to invite. */
+  user: Scalars["ID"]["input"];
+};
+
 /**
  * A segment of a key path that locates a nested JSON value in a root JSON value. Exactly one field in each
  * KeyPathSegment must be non-null.
@@ -1133,7 +3436,7 @@ export type LineChartOptionsInput = {
 export type LineChartSearchInsightDataSeriesInput = {
   /** Whether or not to generate the timeseries results from the query capture groups. Defaults to false if not provided. */
   generatedFromCaptureGroups?: InputMaybe<Scalars["Boolean"]["input"]>;
-  /** The field to group results by. (For compute powered insights only.) This field is experimental and should be considered unstable in the API. */
+  /** The field to group results by. (For compute powered insights only.) */
   groupBy?: InputMaybe<GroupByField>;
   /** Options for this line chart data series. */
   options: LineChartDataSeriesOptionsInput;
@@ -1169,10 +3472,94 @@ export type LineChartSearchInsightInput = {
   viewControls?: InputMaybe<InsightViewControlsInput>;
 };
 
+/** Input for configuring mTLS for a specific host. */
+export type MtlsConfigurationInput = {
+  /** PEM-encoded client certificate, or "REDACTED" to preserve existing. */
+  clientCertificate: Scalars["String"]["input"];
+  /**
+   * SHA-256 fingerprint of the client certificate. Required when clientCertificate
+   * is "REDACTED" to look up the certificate from existing configuration.
+   */
+  clientCertificateFingerprint?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * PEM-encoded private key for the client certificate.
+   * If null and an existing configuration exists for this host, the existing key is preserved.
+   */
+  clientKey?: InputMaybe<Scalars["String"]["input"]>;
+  /** The hostname to match for this mTLS configuration (e.g., 'github.example.com'). */
+  host: Scalars["String"]["input"];
+};
+
+/** Where the viewer stopped reading a change request's discussion. */
+export type MarkChangeRequestDiscussionReadInput = {
+  /** The change request. */
+  changeRequest: Scalars["ID"]["input"];
+  /**
+   * The newest comment the viewer was shown, usually the first page's
+   * ChangeRequestReviewThreadConnection.viewerReadMarker. It may be deleted.
+   */
+  upTo: Scalars["ID"]["input"];
+};
+
+/** A request to mark one draft changeset ready for review. */
+export type MarkChangeRequestReadyForReviewInput = {
+  /** The changeset to mark ready for review. */
+  changeRequest: Scalars["ID"]["input"];
+  /**
+   * Reviewers to request a review from once it's ready for review, as with
+   * requestChangeRequestReviews. If requesting them fails, the changeset stays
+   * ready for review and the mutation returns an error.
+   */
+  reviewers?: InputMaybe<Array<Scalars["ID"]["input"]>>;
+};
+
+/**
+ * Input for batched mark/unmark-viewed mutations. All files in a single call
+ * target the same scope in the same repository. The server does not reload the
+ * comparison on write; a bogus input only affects the submitting user's own rows.
+ */
+export type MarkChangedFilesInput = {
+  /**
+   * Deprecated: pass scope instead. The base symbolic ref of the comparison
+   * (e.g. "main"). If omitted, treated as "HEAD" to match
+   * repository.comparison. Ignored if scope is set.
+   */
+  base?: InputMaybe<Scalars["String"]["input"]>;
+  /** The files to act on within this scope. */
+  files: Array<ChangedFileViewedRef>;
+  /**
+   * Deprecated: pass scope instead. The head symbolic ref of the comparison
+   * (e.g. "feature"). If omitted, treated as "HEAD" to match
+   * repository.comparison. Ignored if scope is set.
+   */
+  head?: InputMaybe<Scalars["String"]["input"]>;
+  /** The repository containing the diff. */
+  repository: Scalars["ID"]["input"];
+  /**
+   * The scope to mark the files in, of at most 1024 bytes, which
+   * ChangedFile.viewerHasViewed reads with the same argument.
+   *
+   * Clients must pass a scope. Omitting it uses "<base>...<head>" of the
+   * comparison given by base and head, which is only supported for clients
+   * loaded before scopes existed, and will be removed in the next release.
+   */
+  scope?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 /** Describes options for rendering Markdown. */
 export type MarkdownOptions = {
   /** A dummy null value (empty input types are not allowed yet). */
   alwaysNil?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** A request to merge exactly the displayed head of one changeset. */
+export type MergeChangeRequestInput = {
+  /** The changeset to merge. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The head commit the viewer reviewed. Must still match on the code host. */
+  expectedHeadOID: Scalars["GitObjectID"]["input"];
+  /** The ID of one of the methods returned by codeHostCapabilities.mergeOptions. */
+  method: Scalars["String"]["input"];
 };
 
 /** The merge method to use when auto-merging changesets. */
@@ -1333,38 +3720,25 @@ export enum NotAvailableReasonType {
   TimeoutNoExtensionAvailable = "TIMEOUT_NO_EXTENSION_AVAILABLE",
 }
 
-/** Enum of possible block types. */
-export enum NotebookBlockType {
-  File = "FILE",
-  Markdown = "MARKDOWN",
-  Query = "QUERY",
-  Symbol = "SYMBOL",
+/** The severity level of a notification. */
+export enum NotificationSeverity {
+  /** Danger notification that requires immediate attention. */
+  Danger = "DANGER",
+  /** Informational notification. */
+  Info = "INFO",
+  /** Success notification. */
+  Success = "SUCCESS",
+  /** Warning notification that may require attention. */
+  Warning = "WARNING",
 }
 
-/** Input for a new notebook. */
-export type NotebookInput = {
-  /** Array of notebook blocks. */
-  blocks: Array<CreateNotebookBlockInput>;
-  /**
-   * Notebook namespace (user or org). Controls the visibility of the notebook
-   * and who can edit the notebook. Only the notebook creator can update the namespace.
-   */
-  namespace: Scalars["ID"]["input"];
-  /**
-   * Public property controls the visibility of the notebook. A public notebook is available to
-   * any user on the instance. Private notebooks are only available to their creators.
-   */
-  public: Scalars["Boolean"]["input"];
-  /** The title of the notebook. */
-  title: Scalars["String"]["input"];
+/** Reviewers of one changeset to nudge. */
+export type NudgeChangeRequestReviewersInput = {
+  /** The changeset whose reviewers to nudge. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The reviewer IDs of the users, from ChangeRequestReviewer.reviewerID. */
+  reviewers: Array<Scalars["ID"]["input"]>;
 };
-
-/** NotebooksOrderBy enumerates the ways notebooks can be ordered. */
-export enum NotebooksOrderBy {
-  NotebookCreatedAt = "NOTEBOOK_CREATED_AT",
-  NotebookStarCount = "NOTEBOOK_STAR_COUNT",
-  NotebookUpdatedAt = "NOTEBOOK_UPDATED_AT",
-}
 
 /** The recipient's possible responses to an invitation to join an organization as a member. */
 export enum OrganizationInvitationResponseType {
@@ -1416,46 +3790,88 @@ export type OutboundWebhookUpdateInput = {
   url: Scalars["String"]["input"];
 };
 
-/** OwnSignalConfigurationUpdate represents an update to an OwnSignalConfiguration. */
-export type OwnSignalConfigurationUpdate = {
-  /** Whether or not the signal configuration should be enabled. */
-  enabled: Scalars["Boolean"]["input"];
-  /** A list of repository name patterns to exclude from the signal. */
-  excludedRepoPatterns: Array<Scalars["String"]["input"]>;
-  /** The new name for the signal configuration. */
-  name: Scalars["String"]["input"];
-};
-
 /** The only way we can recognize ownership at this point is through CODEOWNERS file entry. */
 export enum OwnershipReasonType {
-  AssignedOwner = "ASSIGNED_OWNER",
   CodeownersFileEntry = "CODEOWNERS_FILE_ENTRY",
-  RecentContributorOwnershipSignal = "RECENT_CONTRIBUTOR_OWNERSHIP_SIGNAL",
-  RecentViewOwnershipSignal = "RECENT_VIEW_OWNERSHIP_SIGNAL",
 }
+
+/** Input for configuring password policy settings in site configuration. */
+export type PasswordPolicyConfigurationInput = {
+  /** Whether password complexity requirements are enabled. */
+  enabled: Scalars["Boolean"]["input"];
+  /** Minimum password length required. */
+  minPasswordLength: Scalars["Int"]["input"];
+  /** Number of special characters required in passwords. */
+  numberOfSpecialCharacters: Scalars["Int"]["input"];
+  /** Whether at least one number is required. */
+  requireAtLeastOneNumber: Scalars["Boolean"]["input"];
+  /** Whether mixed case (upper and lower) is required. */
+  requireUpperandLowerCase: Scalars["Boolean"]["input"];
+};
 
 /**
  * A namespace represents a distinct context within which permission policies
  * are defined and enforced.
  */
 export enum PermissionNamespace {
+  /** Permissions related to access token management and auth validation. */
+  AccessTokens = "ACCESS_TOKENS",
+  /** Permissions related to advanced site configuration management. */
+  AdvancedConfig = "ADVANCED_CONFIG",
+  /**
+   * Permissions related to automations: viewing every automation and its runs,
+   * and managing automations.
+   */
+  Automations = "AUTOMATIONS",
   /** This represents the Batch Changes namespace. */
   BatchChanges = "BATCH_CHANGES",
+  /**
+   * Administering every user's agentic batch change threads: listing and
+   * opening them.
+   */
+  BatchChangeAgentAdministration = "BATCH_CHANGE_AGENT_ADMINISTRATION",
   /** This represents the Cody namespace. */
   Cody = "CODY",
+  /**
+   * Permissions related to compendia: reading them, and writing them (creating
+   * them, requesting new editions and diagrams, and leaving notes).
+   */
+  Compendia = "COMPENDIA",
+  /** Permissions related to connectors (MCP servers) that users add for their own agents. */
+  Connectors = "CONNECTORS",
   /** Permissions related to deep search functionality. */
   DeepSearch = "DEEP_SEARCH",
+  /** Permissions related to entitlement management. */
+  Entitlements = "ENTITLEMENTS",
+  /** Permissions related to managing global executor secrets. */
+  ExecutorSecrets = "EXECUTOR_SECRETS",
   /** Permissions related to exported telemetry. */
   ExportedTelemetry = "EXPORTED_TELEMETRY",
+  /** Permissions related to external services and code host management. */
+  ExternalServices = "EXTERNAL_SERVICES",
   /** Permissions related to managing IdP clients. */
   IdpClients = "IDP_CLIENTS",
+  /** Permissions related to inference provider and routing configuration. */
+  InferenceConfiguration = "INFERENCE_CONFIGURATION",
+  /** Permissions related to managing integrations (Slack, webhooks, etc.). */
+  IntegrationManagement = "INTEGRATION_MANAGEMENT",
   /** Permissions related to the prompts and saved searches library. */
   Library = "LIBRARY",
+  /** Permissions related to MCP (Model Context Protocol) access. */
+  Mcp = "MCP",
+  /** Permissions related to platform notifications and email delivery (admin notifications and test emails). */
+  Notifications = "NOTIFICATIONS",
+  /** Permissions related to observability and debugging (outbound requests, slow requests, gitserver/zoekt info, background jobs, and observability test alerts). */
+  Observability = "OBSERVABILITY",
+  /** Permissions related to out-of-band database migrations. */
+  OobMigrations = "OOB_MIGRATIONS",
   /**
    * Code ownership namespace used for permitting to assign ownership
    * within Sourcegraph.
    */
   Ownership = "OWNERSHIP",
+  /** Permissions related to repository management. */
+  RepoManagement = "REPO_MANAGEMENT",
   /**
    * Repo Metadata namespace used for permitting to edit repository
    * key-value pair metadata.
@@ -1465,8 +3881,19 @@ export enum PermissionNamespace {
   RepoPermissions = "REPO_PERMISSIONS",
   /** Permissions related to SCIP index management. */
   Scip = "SCIP",
+  /** Permissions related to managing global search contexts. */
+  SearchContexts = "SEARCH_CONTEXTS",
+  /**
+   * Permissions related to signal providers: managing providers, signal types,
+   * and provider actions, and pushing signals through the API.
+   */
+  SignalProviders = "SIGNAL_PROVIDERS",
+  /** Permissions related to user credentials. */
+  UserCredentials = "USER_CREDENTIALS",
   /** Permissions related to user external accounts. */
   UserExternalAccounts = "USER_EXTERNAL_ACCOUNTS",
+  /** Permissions related to user management. */
+  UserManagement = "USER_MANAGEMENT",
   /** Permissions related to workspace repo administration. */
   WorkspaceRepositories = "WORKSPACE_REPOSITORIES",
 }
@@ -1474,15 +3901,21 @@ export enum PermissionNamespace {
 /**
  * PermissionSource indicates where a permission originated from.
  *
- * REPO_SYNC: The permission was synced from the code host, via repo-centric permission sync.
- * USER_SYNC: The permission was synced from the code host using user-centric permission sync.
+ * SYNC: The permission was synced from the code host by a user- or repo-centric permission sync.
  * API: The permission was set explicitly via the GraphQL API.
  */
 export enum PermissionSource {
   Api = "API",
-  RepoSync = "REPO_SYNC",
-  UserSync = "USER_SYNC",
+  Sync = "SYNC",
 }
+
+/** A path or query parameter of a code host API request. */
+export type PermissionsSyncCodeHostRequestParameterInput = {
+  /** The parameter's name. */
+  name: Scalars["String"]["input"];
+  /** The parameter's value. */
+  value: Scalars["String"]["input"];
+};
 
 /** Permission sync job priority. */
 export enum PermissionsSyncJobPriority {
@@ -1506,6 +3939,16 @@ export enum PermissionsSyncJobReason {
   ReasonGithubUserMembershipAddedEvent = "REASON_GITHUB_USER_MEMBERSHIP_ADDED_EVENT",
   ReasonGithubUserMembershipRemovedEvent = "REASON_GITHUB_USER_MEMBERSHIP_REMOVED_EVENT",
   ReasonGithubUserRemovedEvent = "REASON_GITHUB_USER_REMOVED_EVENT",
+  ReasonGitlabGroupMemberAddedEvent = "REASON_GITLAB_GROUP_MEMBER_ADDED_EVENT",
+  ReasonGitlabGroupMemberRemovedEvent = "REASON_GITLAB_GROUP_MEMBER_REMOVED_EVENT",
+  ReasonGitlabGroupMemberUpdatedEvent = "REASON_GITLAB_GROUP_MEMBER_UPDATED_EVENT",
+  ReasonGitlabProjectMemberAddedEvent = "REASON_GITLAB_PROJECT_MEMBER_ADDED_EVENT",
+  ReasonGitlabProjectMemberRemovedEvent = "REASON_GITLAB_PROJECT_MEMBER_REMOVED_EVENT",
+  ReasonGitlabProjectMemberUpdatedEvent = "REASON_GITLAB_PROJECT_MEMBER_UPDATED_EVENT",
+  ReasonGitlabProjectTransferredEvent = "REASON_GITLAB_PROJECT_TRANSFERRED_EVENT",
+  ReasonGitlabProjectVisibilityChangedEvent = "REASON_GITLAB_PROJECT_VISIBILITY_CHANGED_EVENT",
+  ReasonGitlabUserBlockedEvent = "REASON_GITLAB_USER_BLOCKED_EVENT",
+  ReasonGitlabUserDestroyedEvent = "REASON_GITLAB_USER_DESTROYED_EVENT",
   ReasonManualRepoSync = "REASON_MANUAL_REPO_SYNC",
   ReasonManualUserSync = "REASON_MANUAL_USER_SYNC",
   ReasonRepoNoPerms = "REASON_REPO_NO_PERMS",
@@ -1588,6 +4031,15 @@ export type PositionInput = {
 };
 
 /**
+ * The source of a PreciseIndex record, indicating whether it originated from
+ * a user upload or from an auto-indexing job.
+ */
+export enum PreciseIndexSource {
+  AutoIndex = "AUTO_INDEX",
+  Upload = "UPLOAD",
+}
+
+/**
  * Possible states for PreciseIndexes.
  *
  * This type would more accurately be called "CodeGraphIndexJobState"
@@ -1608,7 +4060,13 @@ export enum PreciseIndexState {
   ProcessingErrored = "PROCESSING_ERRORED",
   QueuedForIndexing = "QUEUED_FOR_INDEXING",
   QueuedForProcessing = "QUEUED_FOR_PROCESSING",
+  Superseded = "SUPERSEDED",
   UploadingIndex = "UPLOADING_INDEX",
+  /**
+   * The index was processed and is being written into the new code intelligence store.
+   * It becomes COMPLETED, and is used for code navigation, once it is written.
+   */
+  Writing = "WRITING",
 }
 
 /** The input that describes a prompt template to create. */
@@ -1701,6 +4159,31 @@ export enum PromptsOrderBy {
   PromptUpdatedAt = "PROMPT_UPDATED_AT",
 }
 
+/** Input for directly publishing selected Agentic Batch Changes workspaces. */
+export type PublishBatchChangeAgentWorkspacesInput = {
+  /** The agent whose current materialized batch spec should be published. */
+  agentID: Scalars["ID"]["input"];
+  /** The batch spec visible when the user initiated the action. */
+  expectedBatchSpecID: Scalars["ID"]["input"];
+  /** Selected workspaces belonging to expectedBatchSpecID. */
+  includedWorkspaceIDs: Array<Scalars["ID"]["input"]>;
+  /** Whether to publish ready or draft changesets, or push branches only. */
+  mode: BatchChangeAgentPublicationMode;
+  /**
+   * A client-generated UUID retained when retrying an uncertain request.
+   * Replaying it with identical input returns the original result, including
+   * per-workspace rejections such as PUBLICATION_PENDING. A new user-initiated
+   * attempt must use a new UUID.
+   */
+  requestID: Scalars["String"]["input"];
+};
+
+/** Identifier for a quota-limited feature. */
+export enum QuotaSku {
+  BatchChangeAgentMessages = "BATCH_CHANGE_AGENT_MESSAGES",
+  DeepSearch = "DEEP_SEARCH",
+}
+
 /**
  * A range inside a particular blob, describing a usage of a symbol,
  * which can be used to locate other usages of the same symbol.
@@ -1729,6 +4212,17 @@ export type RangeInput = {
   start: PositionInput;
 };
 
+/** Review requests to remove from one changeset. */
+export type RemoveChangeRequestReviewRequestsInput = {
+  /** The changeset to remove review requests from. */
+  changeRequest: Scalars["ID"]["input"];
+  /**
+   * The reviewer IDs of the reviewers, from ChangeRequestReviewer.reviewerID
+   * and CodeHostTeam.reviewerID.
+   */
+  reviewers: Array<Scalars["ID"]["input"]>;
+};
+
 /** Input object for adding insight view to dashboard. */
 export type RemoveInsightViewFromDashboardInput = {
   /** ID of the dashboard. */
@@ -1737,13 +4231,148 @@ export type RemoveInsightViewFromDashboardInput = {
   insightViewId: Scalars["ID"]["input"];
 };
 
+/** A request to reopen one closed changeset. */
+export type ReopenChangeRequestInput = {
+  /** The changeset to reopen. */
+  changeRequest: Scalars["ID"]["input"];
+};
+
+/** Input for replying to a change request review thread. */
+export type ReplyToChangeRequestReviewThreadInput = {
+  /** The comment as code-host markup. */
+  body: Scalars["String"]["input"];
+  /**
+   * A key the client generates for the comment, such as a UUID, and sends again
+   * when it retries. A retry with the same key returns the comment stored first,
+   * even if its body differs, instead of storing it again.
+   */
+  idempotencyKey?: InputMaybe<Scalars["String"]["input"]>;
+  /** The thread to reply to. */
+  thread: Scalars["ID"]["input"];
+};
+
+/** Granularity of an activity graph data point. */
+export enum RepoActivityGraphGranularity {
+  Day = "DAY",
+  Month = "MONTH",
+}
+
+/** A presence report for one browser session of a page. */
+export type ReportPresenceInput = {
+  /**
+   * Whether the session is looking at the page. False removes the session
+   * immediately.
+   */
+  active: Scalars["Boolean"]["input"];
+  /**
+   * What the session is doing besides looking, from the activities its scope
+   * allows, such as "reviewing" or "typing" on change requests. Only an active
+   * session does anything.
+   */
+  activities?: Array<Scalars["String"]["input"]>;
+  /**
+   * The page, as "<scope>:<id>", such as "changerequests:<change request ID>"
+   * or "agenticbatchchanges:<agent ID>". Each scope checks that the viewer may
+   * see the page.
+   */
+  key: Scalars["String"]["input"];
+  /**
+   * A client-generated identifier of the browser session, such as one per tab,
+   * so that a user stays present while any of their sessions is active. At
+   * most 64 characters.
+   */
+  session: Scalars["String"]["input"];
+};
+
+/** The order of repositoriesWithSkippedFiles. */
+export enum RepositoriesWithSkippedFilesOrderBy {
+  /** Order by repository name, ignoring case. */
+  RepositoryName = "REPOSITORY_NAME",
+  /** Order by the number of files the index skipped. */
+  SkippedFiles = "SKIPPED_FILES",
+}
+
+/** The reason Sourcegraph did not calculate commit discovery duration. */
+export enum RepositoryFetchJobDiscoveryRejectionReason {
+  /** The operation was a clone or reclone. */
+  CloneOrReclone = "CLONE_OR_RECLONE",
+  /** The discovered commit date was not after the previous tip. */
+  CommitDateNotAfterPreviousTip = "COMMIT_DATE_NOT_AFTER_PREVIOUS_TIP",
+  /** The discovered commit date was not before the fetch. */
+  CommitDateNotBeforeFetch = "COMMIT_DATE_NOT_BEFORE_FETCH",
+  /** The discovered commit was not after the previous fetch. */
+  CommitNotAfterPreviousFetch = "COMMIT_NOT_AFTER_PREVIOUS_FETCH",
+  /** The current default-branch tip was unavailable. */
+  CurrentDefaultBranchTipMissing = "CURRENT_DEFAULT_BRANCH_TIP_MISSING",
+  /** The default-branch tip did not change. */
+  DefaultBranchUnchanged = "DEFAULT_BRANCH_UNCHANGED",
+  /** The fetch failed. */
+  FetchFailed = "FETCH_FAILED",
+  /** The fetch was not a background fetch. */
+  NotBackgroundFetch = "NOT_BACKGROUND_FETCH",
+  /** No refs changed. */
+  NoRefChange = "NO_REF_CHANGE",
+  /** The previous default-branch tip was unavailable. */
+  PreviousDefaultBranchTipMissing = "PREVIOUS_DEFAULT_BRANCH_TIP_MISSING",
+}
+
+/** The Git operation performed by a repository fetch job. */
+export enum RepositoryFetchJobOperation {
+  /** The job created a clone. */
+  Clone = "CLONE",
+  /** The job fetched an existing clone. */
+  Fetch = "FETCH",
+  /** The job replaced an existing clone. */
+  Reclone = "RECLONE",
+}
+
+/** The event that scheduled a repository fetch job. */
+export enum RepositoryFetchJobReason {
+  /** An API call requested the fetch. */
+  Api = "API",
+  /** Repository corruption recovery requested the fetch. */
+  Corruption = "CORRUPTION",
+  /** Revision resolution requested the fetch. */
+  EnsureRevision = "ENSURE_REVISION",
+  /** A repository page view requested the fetch. */
+  PageView = "PAGE_VIEW",
+  /** Repository discovery requested the fetch. */
+  RepositoryDiscovery = "REPOSITORY_DISCOVERY",
+  /** A background schedule requested the fetch. */
+  Schedule = "SCHEDULE",
+  /** The stored reason is not recognized by this Sourcegraph version. */
+  Unknown = "UNKNOWN",
+  /** A code-host webhook requested the fetch. */
+  Webhook = "WEBHOOK",
+}
+
+/** The state of a repository fetch job. */
+export enum RepositoryFetchJobState {
+  /** The job was canceled. */
+  Canceled = "CANCELED",
+  /** The worker encountered an error and may retry the job. */
+  Errored = "ERRORED",
+  /** The job failed. */
+  Failed = "FAILED",
+  /** The job is running. */
+  Processing = "PROCESSING",
+  /** The job is waiting to start. */
+  Queued = "QUEUED",
+  /** The job completed successfully. */
+  Succeeded = "SUCCEEDED",
+}
+
 /** RepositoryOrderBy enumerates the ways a repositories list can be ordered. */
 export enum RepositoryOrderBy {
+  /** Order by the last time the repository content changed (most recent activity first by default). */
+  LastChanged = "LAST_CHANGED",
   /** deprecated (use the equivalent REPOSITORY_CREATED_AT) */
   RepositoryCreatedAt = "REPOSITORY_CREATED_AT",
   RepositoryName = "REPOSITORY_NAME",
   RepoCreatedAt = "REPO_CREATED_AT",
   Size = "SIZE",
+  /** Order by the repository's star count (from the code host). */
+  Stars = "STARS",
 }
 
 /** Different repository permission levels. */
@@ -1767,6 +4396,25 @@ export type RepositoryScopeInput = {
   repositoryCriteria?: InputMaybe<Scalars["String"]["input"]>;
 };
 
+/** Represents a repository from a specific code hosting provider. */
+export type RepositorySpecInput = {
+  /** The code host kind for this repository. */
+  kind: WorkspaceCodeHostKind;
+  /**
+   * The repository name in provider-specific format:
+   * - GitHub: "owner/repo"
+   * - GitLab: "group/project"
+   * - Bitbucket Cloud: "workspace/repository" or "workspace/project/repository"
+   */
+  name: Scalars["String"]["input"];
+};
+
+/** The status of the most recent persisted text search indexing attempt. */
+export enum RepositoryTextSearchIndexLastIndexStatus {
+  Failure = "FAILURE",
+  Success = "SUCCESS",
+}
+
 /**
  * All possible types of currently supported repositories, even though they may be stored
  * as a git repository on disk.
@@ -1775,6 +4423,155 @@ export enum RepositoryType {
   GitRepository = "GIT_REPOSITORY",
   PerforceDepot = "PERFORCE_DEPOT",
 }
+
+/** A request for reviews of one changeset. */
+export type RequestChangeRequestReviewsInput = {
+  /** The changeset to request reviews of. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The reviewer IDs of the reviewers, from ChangeRequest.reviewerCandidates. */
+  reviewers: Array<Scalars["ID"]["input"]>;
+};
+
+/** A request for one more diagram of a compendium. */
+export type RequestCompendiumDiagramInput = {
+  /** The compendium. */
+  compendium: Scalars["ID"]["input"];
+  /** What the diagram should show, e.g. "the request lifecycle". */
+  request: Scalars["String"]["input"];
+};
+
+/** Input for retryBatchChangeAgentThreadMessage. */
+export type RetryBatchChangeAgentThreadMessageInput = {
+  /**
+   * The ID of the failed or cancelled message to retry. Must be the latest
+   * message of its thread.
+   */
+  messageID: Scalars["ID"]["input"];
+};
+
+/** Which chapters of a compendium to rewrite. */
+export type ReviseCompendiumInput = {
+  /**
+   * The ids of the chapters to rewrite. Omitted or null: the chapters the
+   * last freshness check found stale, and every chapter that cites code the
+   * check saw change.
+   */
+  chapters?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** The compendium. */
+  id: Scalars["ID"]["input"];
+};
+
+/** Input for revokeBatchChangeAgentCollaborator. */
+export type RevokeBatchChangeAgentCollaboratorInput = {
+  /** The ID of the collaborator grant to revoke. */
+  grantID: Scalars["ID"]["input"];
+  /** The ID of the agent. */
+  id: Scalars["ID"]["input"];
+};
+
+/** Input for rotateBatchChangeAgentReadToken. */
+export type RotateBatchChangeAgentReadTokenInput = {
+  /** The ID of the agent whose read token is being regenerated. */
+  id: Scalars["ID"]["input"];
+};
+
+/** Input for directly running selected Agentic Batch Changes workspaces. */
+export type RunBatchChangeAgentWorkspacesInput = {
+  /** The agent whose current materialized batch spec should run. */
+  agentID: Scalars["ID"]["input"];
+  /** Workspaces not to run, even when they match the filter or are included. */
+  excludedWorkspaceIDs?: InputMaybe<Array<Scalars["ID"]["input"]>>;
+  /** The batch spec visible when the user initiated the action. */
+  expectedBatchSpecID: Scalars["ID"]["input"];
+  /**
+   * Every workspace of expectedBatchSpecID that the workspace list shows for
+   * this filter, resolved when the action runs. An empty filter matches every
+   * workspace.
+   */
+  filter?: InputMaybe<BatchChangeAgentWorkspaceFilterInput>;
+  /**
+   * Workspaces of expectedBatchSpecID to run in addition to the filter's
+   * matches.
+   */
+  includedWorkspaceIDs?: InputMaybe<Array<Scalars["ID"]["input"]>>;
+  /**
+   * A client-generated UUID retained when retrying an uncertain request.
+   * Replaying it with identical input returns the original result, including
+   * per-workspace rejections such as RETRY_FAILED. A new user-initiated
+   * attempt must use a new UUID.
+   */
+  requestID: Scalars["String"]["input"];
+};
+
+/** The kind of declaration change. */
+export enum ScipDiffChangeKind {
+  /** A new declaration. */
+  Added = "ADDED",
+  /** A declaration with edited source. */
+  Modified = "MODIFIED",
+  /** A declaration moved between files, possibly with edits. */
+  Moved = "MOVED",
+  /** A deleted declaration. */
+  Removed = "REMOVED",
+  /** A declaration renamed, possibly with other edits. */
+  Renamed = "RENAMED",
+}
+
+/** One side of a SCIP diff. */
+export enum ScipDiffSide {
+  /** The destination snapshot. */
+  After = "AFTER",
+  /** The original snapshot. */
+  Before = "BEFORE",
+}
+
+/** SMTP authentication methods. */
+export enum SmtpAuthenticationMethod {
+  /** CRAM-MD5 authentication. */
+  CramMd5 = "CRAM_MD5",
+  /** No authentication. */
+  None = "NONE",
+  /** PLAIN authentication. */
+  Plain = "PLAIN",
+}
+
+/** SMTP server configuration. */
+export type SmtpConfigInput = {
+  /** Additional headers to include on SMTP messages. */
+  additionalHeaders?: InputMaybe<Array<SmtpHeaderInput>>;
+  /** The authentication method to use. */
+  authentication: SmtpAuthenticationMethod;
+  /** The domain to use for the HELO command. */
+  domain?: InputMaybe<Scalars["String"]["input"]>;
+  /** The SMTP server hostname. */
+  host: Scalars["String"]["input"];
+  /** If true, skip TLS certificate verification (not recommended for production). */
+  noVerifyTLS?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** The password for authentication (required if authentication is not "none"). */
+  password?: InputMaybe<Scalars["String"]["input"]>;
+  /** The SMTP server port. */
+  port: Scalars["Int"]["input"];
+  /** The username for authentication (required if authentication is not "none"). */
+  username?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** Input for configuring SMTP settings in the site configuration. */
+export type SmtpConfigurationInput = {
+  /** The email address to use as the sender. If null or empty, the address is removed. */
+  address?: InputMaybe<Scalars["String"]["input"]>;
+  /** The name to use as the sender. If null or empty, defaults to "Sourcegraph". */
+  senderName?: InputMaybe<Scalars["String"]["input"]>;
+  /** SMTP server configuration. If null, SMTP configuration is removed. */
+  smtp?: InputMaybe<SmtpConfigInput>;
+};
+
+/** An additional header to include on SMTP messages. */
+export type SmtpHeaderInput = {
+  /** The header key (e.g., "X-Custom-Header"). */
+  key: Scalars["String"]["input"];
+  /** The header value. */
+  value: Scalars["String"]["input"];
+};
 
 /** Input for saving a new view on an insight. */
 export type SaveInsightAsNewViewInput = {
@@ -1854,7 +4651,7 @@ export type SearchContextEditInput = {
    * any user on the instance. If a public search context contains private repositories, those are filtered out
    * for unauthorized users. Private search contexts are only available to their owners. Private user search context
    * is available only to the user, private org search context is available only to the members of the org, and private
-   * instance-level search contexts are available only to site-admins.
+   * instance-level search contexts are available only to users with SEARCH_CONTEXTS#WRITE_GLOBAL permission.
    */
   public: Scalars["Boolean"]["input"];
   /**
@@ -1882,7 +4679,7 @@ export type SearchContextInput = {
    * any user on the instance. If a public search context contains private repositories, those are filtered out
    * for unauthorized users. Private search contexts are only available to their owners. Private user search context
    * is available only to the user, private org search context is available only to the members of the org, and private
-   * instance-level search contexts are available only to site-admins.
+   * instance-level search contexts are available only to users with SEARCH_CONTEXTS#WRITE_GLOBAL permission.
    */
   public: Scalars["Boolean"]["input"];
   /**
@@ -1910,7 +4707,7 @@ export enum SearchContextsOrderBy {
 export type SearchInsightLivePreviewInput = {
   /** Whether or not to generate the timeseries results from the query capture groups. */
   generatedFromCaptureGroups: Scalars["Boolean"]["input"];
-  /** Use this field to specify a compute insight. Note: this is experimental and should be considered unstable */
+  /** Use this field to specify a compute insight. */
   groupBy?: InputMaybe<GroupByField>;
   /** The desired label for the series. Will be overwritten when series are dynamically generated. */
   label: Scalars["String"]["input"];
@@ -2006,7 +4803,7 @@ export enum SearchQueryOutputVerbosity {
 export type SearchSeriesPreviewInput = {
   /** Whether or not to generate the timeseries results from the query capture groups. */
   generatedFromCaptureGroups: Scalars["Boolean"]["input"];
-  /** Use this field to specify a compute insight. Note: this is experimental and should be considered unstable */
+  /** Use this field to specify a compute insight. */
   groupBy?: InputMaybe<GroupByField>;
   /** The desired label for the series. Will be overwritten when series are dynamically generated. */
   label: Scalars["String"]["input"];
@@ -2023,6 +4820,12 @@ export enum SearchVersion {
   /** Search syntax that defaults to standard search. */
   V3 = "V3",
 }
+
+/** Input for sendBatchChangeAgentQueuedMessageNow. */
+export type SendBatchChangeAgentQueuedMessageNowInput = {
+  /** The ID of the queued message. */
+  id: Scalars["ID"]["input"];
+};
 
 /** Input type for series display options. */
 export type SeriesDisplayOptionsInput = {
@@ -2053,6 +4856,47 @@ export type SeriesSortOptionsInput = {
   direction: SeriesSortDirection;
   /** Sort mode for series. */
   mode: SeriesSortMode;
+};
+
+/** Input for configuring session management settings in site configuration. */
+export type SessionConfigurationInput = {
+  /** Access token settings. */
+  accessTokens: AccessTokensInput;
+  /** Maximum idle time before a session expires. If null or empty, idle timeout is disabled. */
+  maxSessionIdleDuration?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * How long user login sessions are valid. Format: Go duration string (e.g., "720h", "30m", "60s").
+   * Must be at least 1 hour.
+   */
+  sessionExpiry: Scalars["String"]["input"];
+};
+
+/** Input for resolving or reopening a change request discussion. */
+export type SetChangeRequestDiscussionResolvedInput = {
+  /** The discussion to resolve or reopen. */
+  discussion: Scalars["ID"]["input"];
+  /** Whether the discussion is resolved. */
+  resolved: Scalars["Boolean"]["input"];
+};
+
+/** Whether a compendium is kept up to date automatically. */
+export type SetCompendiumAutoRefreshInput = {
+  /** Whether to keep it up to date automatically. */
+  enabled: Scalars["Boolean"]["input"];
+  /** The compendium. */
+  id: Scalars["ID"]["input"];
+};
+
+/** A share name for a compendium's URL. */
+export type SetCompendiumSlugInput = {
+  /** The compendium. */
+  id: Scalars["ID"]["input"];
+  /**
+   * Lowercase letters, digits and single hyphens, at most 80 characters,
+   * unique on the instance. Null or empty clears the slug, so the URL falls
+   * back to the public ID, which always works whatever the slug is.
+   */
+  slug?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** An edit to a JSON property in a settings JSON object. The JSON property to edit can be nested. */
@@ -2092,12 +4936,164 @@ export type SettingsMutationGroupInput = {
   subject: Scalars["ID"]["input"];
 };
 
+/** The signals that start an action. */
+export type SignalActionFilterInput = {
+  /** Conditions on indexed attributes, which all apply. */
+  attributes?: InputMaybe<Array<SignalAttributeConditionInput>>;
+  /** The names of signal types that the provider brings in. Empty means every type. */
+  signalTypes?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** Where an action run is. */
+export enum SignalActionRunState {
+  /** The run started its conversation or agent and notified the owner. */
+  Completed = "COMPLETED",
+  /** The run failed and will be retried. */
+  Errored = "ERRORED",
+  /** The run failed for good, and notified the owner. */
+  Failed = "FAILED",
+  /** The run is starting its conversation or agent, or waiting for the conversation's answer. */
+  Processing = "PROCESSING",
+  /** The run is waiting for a worker. */
+  Queued = "QUEUED",
+  /** The match came after the action's daily cap, so it didn't start a run. */
+  Skipped = "SKIPPED",
+}
+
+/** A comparison of an indexed attribute with a value. */
+export type SignalAttributeConditionInput = {
+  /** The attribute's key. */
+  name: Scalars["String"]["input"];
+  /**
+   * The comparison: = and != for keywords; also <, <=, > and >= for numbers, times and
+   * ordered values, such as severity.
+   */
+  op: Scalars["String"]["input"];
+  /**
+   * The value to compare with. A time is RFC 3339, a date such as 2026-01-02, or relative,
+   * such as "2 weeks ago".
+   */
+  value: Scalars["String"]["input"];
+};
+
+/** How an indexed attribute's values are compared. */
+export enum SignalAttributeKind {
+  /** An ordered enumeration, such as low, medium, high and critical. */
+  Enum = "ENUM",
+  /** Exact strings, or lists of strings. */
+  Keyword = "KEYWORD",
+  /** Numbers. */
+  Number = "NUMBER",
+  /** RFC 3339 timestamps. */
+  Time = "TIME",
+}
+
+/** How a signal's revision reached Sourcegraph. */
+export enum SignalOrigin {
+  /** A provider pulled it from its upstream source. */
+  Pull = "PULL",
+  /** It was pushed through the Sourcegraph API. */
+  Push = "PUSH",
+}
+
+/** What a signal provider action starts. */
+export enum SignalProviderActionKind {
+  /** A batch change agent, which can change code across repositories. */
+  BatchChangeAgent = "BATCH_CHANGE_AGENT",
+  /** A Deep Search conversation, which answers the instructions about the signal. */
+  DeepSearch = "DEEP_SEARCH",
+}
+
+/** Where a provider is in loading its signals. */
+export enum SignalProviderState {
+  /** The provider is loading its first full snapshot. Its signals don't start actions. */
+  Baselining = "BASELINING",
+  /** The provider pulls changes as they happen. */
+  Live = "LIVE",
+  /** The provider hasn't started its first full snapshot. */
+  Pending = "PENDING",
+  /** The provider is loading a new full snapshot, after its normalizer or what its configuration pulls changed. Its signals don't start actions. */
+  Rebaselining = "REBASELINING",
+}
+
+/** The state of a provider's pending pull. */
+export enum SignalProviderSyncState {
+  /** The pull is running. */
+  Processing = "PROCESSING",
+  /** The pull is waiting for a worker, including to retry after it failed. */
+  Queued = "QUEUED",
+}
+
+/** How a change to a signal arrived. */
+export enum SignalRevisionOperation {
+  /** A pushed signal was created. */
+  Create = "CREATE",
+  /** A pull provider's sync set the signal's full state. */
+  Sync = "SYNC",
+  /** A pushed signal was updated. */
+  Update = "UPDATE",
+}
+
+/** How agents and signal pages show a type's signals. */
+export type SignalTypeDisplayInput = {
+  /** Who to credit for the signals. */
+  attribution?: InputMaybe<Scalars["String"]["input"]>;
+  /** The attribute shown as a result's badge, such as severity. */
+  badge?: InputMaybe<Scalars["String"]["input"]>;
+  /** The indexed attributes that clients offer as filters. */
+  filters?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** The attribute that holds the original record's URL. */
+  linkAttribute?: InputMaybe<Scalars["String"]["input"]>;
+  /** Whether results show the signal's subjects. */
+  subjects?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** The attributes shown next to the badge. */
+  summary?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** An attribute that attribute filters can compare. */
+export type SignalTypeIndexedAttributeInput = {
+  /** The attribute's key. */
+  key: Scalars["String"]["input"];
+  /** How the attribute's values are compared. */
+  kind: SignalAttributeKind;
+  /** The values of an ordered enumeration, lowest first. Required for ENUM. */
+  order?: InputMaybe<Array<Scalars["String"]["input"]>>;
+};
+
+/** A custom signal type. */
+export type SignalTypeInput = {
+  /** How agents and signal pages show the type's signals. */
+  display?: InputMaybe<SignalTypeDisplayInput>;
+  /** The ecosystems that the type's subjects use. */
+  ecosystems?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** The attributes that attribute filters can compare. */
+  indexedAttributes?: InputMaybe<Array<SignalTypeIndexedAttributeInput>>;
+  /** The type's name: at most 63 lowercase letters, digits and single hyphens, starting with a letter and not ending with a hyphen. It can't be the name of a built-in type. */
+  name: Scalars["String"]["input"];
+  /** Attributes whose change alone doesn't start actions again. */
+  noRetrigger?: InputMaybe<Array<Scalars["String"]["input"]>>;
+  /** The JSON Schema of the type's attributes, as JSON. It must describe an object. */
+  schema: Scalars["String"]["input"];
+};
+
+/** Input for configuring signup and self-service settings in site configuration. */
+export type SignupConfigurationInput = {
+  /** Whether access requests are enabled for users who cannot sign up. */
+  accessRequestEnabled: Scalars["Boolean"]["input"];
+  /** Whether users can change their own usernames. */
+  enableUsernameChanges: Scalars["Boolean"]["input"];
+};
+
 /** SiteUserOrderBy enumerates the ways a users list can be ordered. */
 export enum SiteUserOrderBy {
+  /** When the user first became active in the current calendar month (UTC). */
+  ActiveThisMonth = "ACTIVE_THIS_MONTH",
   /** The datetime when user was added to the system. */
   CreatedAt = "CREATED_AT",
   /** The datetime when user was soft deleted. */
   DeletedAt = "DELETED_AT",
+  /** When the user was first denied a seat in the current calendar month (UTC). */
+  DeniedThisMonth = "DENIED_THIS_MONTH",
   /** User's primary email. */
   Email = "EMAIL",
   /** The total number of user's event_logs. */
@@ -2129,10 +5125,99 @@ export type SiteUsersNumberRangeInput = {
   lte?: InputMaybe<Scalars["Float"]["input"]>;
 };
 
+/** The direction in which to sort a list of results. */
+export enum SortDirection {
+  /** Ascending order. */
+  Asc = "ASC",
+  /** Descending order. */
+  Desc = "DESC",
+}
+
 /** Speaker type, human or assistant */
 export enum SpeakerType {
   Assistant = "ASSISTANT",
   Human = "HUMAN",
+}
+
+/** Input for submitBatchChangeAgentAskUserResponse. */
+export type SubmitBatchChangeAgentAskUserResponseInput = {
+  /** Answers keyed by the IDs from the ask_user tool call arguments. */
+  answers: Array<BatchChangeAgentAskUserAnswerInput>;
+  /** The processing message that contains the pending ask_user tool call. */
+  messageID: Scalars["ID"]["input"];
+  /** The model-emitted ask_user tool call ID being answered. */
+  toolCallID: Scalars["String"]["input"];
+};
+
+/** Input for submitBatchChangeAgentThreadMessage. */
+export type SubmitBatchChangeAgentThreadMessageInput = {
+  /** The user message to submit. */
+  message: BatchChangeAgentMessageInput;
+  /** Targets an existing run; omitted to submit a new message. */
+  steer?: InputMaybe<BatchChangeAgentSteerInput>;
+  /** The ID of the thread receiving the message. */
+  threadID: Scalars["ID"]["input"];
+};
+
+/** Input for submitBatchChangeAgentToolApproval. */
+export type SubmitBatchChangeAgentToolApprovalInput = {
+  /** The user's decision. */
+  decision: BatchChangeAgentToolApprovalDecision;
+  /**
+   * How far an ALLOW decision extends. Non-ONCE values are only valid when
+   * decision is ALLOW and the approval's findings name at least one secret.
+   * Omitted or null values apply to this decision only (ONCE).
+   */
+  grantScope?: InputMaybe<BatchChangeAgentToolApprovalGrantScope>;
+  /** The processing message that contains the pending, approval-gated tool call. */
+  messageID: Scalars["ID"]["input"];
+  /**
+   * Free-text feedback for the agent. Required when decision is REQUEST_CHANGES;
+   * ignored otherwise.
+   */
+  note?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * Publication choices for an ALLOW publication decision. Omit for secret
+   * approvals and REQUEST_CHANGES. When omitted on an ALLOW publication decision,
+   * approve the reviewed mode for this agent only.
+   */
+  publication?: InputMaybe<BatchChangeAgentPublicationApprovalInput>;
+  /** The model-emitted tool call ID being approved. */
+  toolCallID: Scalars["String"]["input"];
+};
+
+/** Input for submitting a review for a code-host change request. */
+export type SubmitChangeRequestReviewInput = {
+  /** The review action to submit. */
+  action: ChangeRequestReviewAction;
+  /**
+   * An optional review comment. A non-empty body is required for
+   * REQUEST_CHANGES actions, and for COMMENT actions without threads.
+   */
+  body?: InputMaybe<Scalars["String"]["input"]>;
+  /** The change request head commit that was reviewed. */
+  expectedHeadOID: Scalars["GitObjectID"]["input"];
+  /** The change request's stable identifier within its repository. */
+  externalID: Scalars["String"]["input"];
+  /** The repository containing the change request. */
+  repository: Scalars["ID"]["input"];
+  /**
+   * Threads of inline comments to start with the review. Their lines refer to
+   * the diff of expectedHeadOID. The code host posts the review and its
+   * threads together, or none of them.
+   */
+  threads?: InputMaybe<Array<ChangeRequestReviewDraftThread>>;
+};
+
+/** The outcome of submitting a change-request review. */
+export enum SubmitChangeRequestReviewStatus {
+  CredentialRequired = "CREDENTIAL_REQUIRED",
+  HeadChanged = "HEAD_CHANGED",
+  InvalidState = "INVALID_STATE",
+  NotFound = "NOT_FOUND",
+  PermissionDenied = "PERMISSION_DENIED",
+  Success = "SUCCESS",
+  Unsupported = "UNSUPPORTED",
 }
 
 /** EXPERIMENTAL: This type may make backwards-incompatible changes in the future. */
@@ -2363,55 +5448,6 @@ export enum SymbolUsageKind {
   Super = "SUPER",
 }
 
-/**
- * Options to specify a user for team membership. Multiple options can be provided,
- * with the following precedence order: (Other mismatches will be discarded)
- * - UserID
- * - Username
- * - Email
- * - External Account fields
- *
- * Examples:
- * - If ID is set and no match, return.
- * - If ID and username is set, and ID matches but username doesn't, match.
- */
-export type TeamMemberInput = {
-  /** If the email is associated to a user and verified, the user account will be matched. */
-  email?: InputMaybe<Scalars["String"]["input"]>;
-  /**
-   * If the user has an associated external account, use this.
-   * externalAccountServiceID and externalAccountServiceType must be set and
-   * either of externalAccountAccountID externalAccountLogin are required as well.
-   * Account ID is the unique identifier on the external account platform.
-   */
-  externalAccountAccountID?: InputMaybe<Scalars["String"]["input"]>;
-  /**
-   * If the user has an associated external account, use this.
-   * externalAccountServiceID and externalAccountServiceType must be set and
-   * either of externalAccountAccountID externalAccountLogin are required as well.
-   * Account Login is usually the username on the external account platform.
-   */
-  externalAccountLogin?: InputMaybe<Scalars["String"]["input"]>;
-  /**
-   * If the user has an associated external account, use this.
-   * externalAccountServiceID and externalAccountServiceType must be set and
-   * either of externalAccountAccountID externalAccountLogin are required as well.
-   * Service ID for the GitHub OAuth provider, for example, is https://github.com/.
-   */
-  externalAccountServiceID?: InputMaybe<Scalars["String"]["input"]>;
-  /**
-   * If the user has an associated external account, use this.
-   * externalAccountServiceID and externalAccountServiceType must be set and
-   * either of externalAccountAccountID externalAccountLogin are required as well.
-   * Service Type for the GitHub OAuth provider, for example, is github.
-   */
-  externalAccountServiceType?: InputMaybe<Scalars["String"]["input"]>;
-  /** Explicitly define a user by ID. */
-  userID?: InputMaybe<Scalars["ID"]["input"]>;
-  /** Explicitly define a user by username in Sourcegraph. */
-  username?: InputMaybe<Scalars["String"]["input"]>;
-};
-
 /** Billing-related metadata for a telemetry event. */
 export type TelemetryEventBillingMetadataInput = {
   /**
@@ -2474,19 +5510,40 @@ export type TelemetryEventInput = {
  * and is only exported for events tracked in the public Sourcegraph.com instance.
  */
 export type TelemetryEventMarketingTrackingInput = {
-  /** Cohort ID to identify the user as part of a specific A/B test. */
+  /**
+   * Cohort ID to identify the user as part of a specific A/B test.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   cohortID?: InputMaybe<Scalars["String"]["input"]>;
-  /** Device session ID to identify the user's session. */
+  /**
+   * Device session ID to identify the user's session.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   deviceSessionID?: InputMaybe<Scalars["String"]["input"]>;
-  /** Initial URL the user landed on. */
+  /**
+   * Initial URL the user landed on.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   firstSourceURL?: InputMaybe<Scalars["String"]["input"]>;
-  /** Last source URL visited by the user. */
+  /**
+   * Last source URL visited by the user.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   lastSourceURL?: InputMaybe<Scalars["String"]["input"]>;
-  /** Referrer URL that refers the user to Sourcegraph. */
+  /**
+   * Referrer URL that refers the user to Sourcegraph.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   referrer?: InputMaybe<Scalars["String"]["input"]>;
-  /** First URL the user visited in their current session. */
+  /**
+   * First URL the user visited in their current session.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   sessionFirstURL?: InputMaybe<Scalars["String"]["input"]>;
-  /** Session referrer URL for the user. */
+  /**
+   * Session referrer URL for the user.
+   * @deprecated use 'lib/marketingtracking' instead
+   */
   sessionReferrer?: InputMaybe<Scalars["String"]["input"]>;
   /** URL the event occurred on. */
   url?: InputMaybe<Scalars["String"]["input"]>;
@@ -2545,6 +5602,111 @@ export type TelemetryEventSourceInput = {
   clientVersion?: InputMaybe<Scalars["String"]["input"]>;
 };
 
+/** How a search index job built the shards of the generation it published. */
+export enum TextSearchIndexBuild {
+  /**
+   * The job built shards only for changed files, on top of the latest
+   * generation's shards.
+   */
+  Delta = "DELTA",
+  /** The job built every shard. */
+  Full = "FULL",
+  /**
+   * The job reused the latest generation's shards with new repository
+   * metadata, such as after a rename or visibility change.
+   */
+  Metadata = "METADATA",
+}
+
+/** How a finished search index job ended. */
+export enum TextSearchIndexJobOutcome {
+  /** The job failed. */
+  Failed = "FAILED",
+  /** The job published a new index generation. */
+  Published = "PUBLISHED",
+  /**
+   * The job published the index generation a retired repository had, because
+   * it was still current.
+   */
+  Restored = "RESTORED",
+  /**
+   * The job removed a deleted or blocked repository from search by publishing
+   * a tombstone.
+   */
+  Retired = "RETIRED",
+  /**
+   * The job had nothing to index, such as a repository that is not cloned yet.
+   * It is not retried.
+   */
+  Skipped = "SKIPPED",
+  /** A newer publication replaced the job's generation before it was searched. */
+  Superseded = "SUPERSEDED",
+  /** The job found the index already current. */
+  Unchanged = "UNCHANGED",
+}
+
+/** A step of a search index job, in the order indexers go through them. */
+export enum TextSearchIndexJobPhase {
+  /** An indexer claimed the job. */
+  Claimed = "CLAIMED",
+  /** The indexer is fetching the repository from gitserver. */
+  Fetching = "FETCHING",
+  /** The indexer is building shards. */
+  Indexing = "INDEXING",
+  /** The indexer is asking webservers to prepare the generation. */
+  Preparing = "PREPARING",
+  /** The indexer is publishing the generation. */
+  Publishing = "PUBLISHING",
+  /** The indexer is resolving the repository's index options and branches. */
+  Resolving = "RESOLVING",
+  /** The stored phase is not recognized by this Sourcegraph version. */
+  Unknown = "UNKNOWN",
+  /** The indexer is uploading shards and the manifest to object storage. */
+  Uploading = "UPLOADING",
+}
+
+/** Why a repository was queued for search indexing with the Zoekt indexer. */
+export enum TextSearchIndexJobReason {
+  /** A fetch changed the repository's refs. */
+  Fetch = "FETCH",
+  /**
+   * An older Zoekt index format or feature version built the repository's
+   * index.
+   */
+  FormatUpgrade = "FORMAT_UPGRADE",
+  /** An administrator requested reindexing. */
+  Manual = "MANUAL",
+  /** The repository has no index yet. */
+  NotIndexed = "NOT_INDEXED",
+  /** The repository's indexing options changed. */
+  Options = "OPTIONS",
+  /** The periodic reconciler found the index out of date. */
+  Reconcile = "RECONCILE",
+  /** Webservers could not load the repository's index. */
+  Repair = "REPAIR",
+  /**
+   * The repository was deleted or blocked, or its retired index can be
+   * released.
+   */
+  Retire = "RETIRE",
+  /** The stored reason is not recognized by this Sourcegraph version. */
+  Unknown = "UNKNOWN",
+}
+
+/** The state of a search index job with the Zoekt indexer. */
+export enum TextSearchIndexJobState {
+  /** An attempt failed and the job is queued to retry. */
+  Errored = "ERRORED",
+  /** The job's last attempt failed and it is not retried. */
+  Failed = "FAILED",
+  /** An indexer is running the job. */
+  Processing = "PROCESSING",
+  /** The job is waiting for an indexer. */
+  Queued = "QUEUED",
+  /** The job finished with an outcome other than FAILED, including SKIPPED. */
+  Succeeded = "SUCCEEDED",
+}
+
 /** A time scope defined using a time interval (ex. 5 days) */
 export type TimeIntervalStepInput = {
   /** The time unit for the interval. */
@@ -2566,6 +5728,134 @@ export enum TimeIntervalStepUnit {
 export type TimeScopeInput = {
   /** Sets a time scope using a step interval (intervals of time). */
   stepInterval?: InputMaybe<TimeIntervalStepInput>;
+};
+
+/** Input for transferBatchChangeAgentsOwnership. */
+export type TransferBatchChangeAgentsOwnershipInput = {
+  /** The IDs of the agents. */
+  ids: Array<Scalars["ID"]["input"]>;
+  /**
+   * New names for the agents' batch changes, set in the same transaction, for
+   * example when the new owner already has a batch change with that name. Each
+   * agent must be in ids.
+   */
+  newBatchChangeNames?: InputMaybe<Array<BatchChangeAgentNewBatchChangeNameInput>>;
+  /** The ID of the user who becomes the new owner. */
+  newOwner: Scalars["ID"]["input"];
+};
+
+/** Input for updating an auth provider wizard draft. */
+export type UpdateAuthProviderWizardDraftInput = {
+  /** If true, clears the last validation result and timestamp. */
+  clearValidationResult?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** Optional display name for this draft. */
+  displayName?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * The step configuration as a JSON string. This stores all the configuration values
+   * collected during the auth provider wizard process.
+   */
+  stepConfiguration?: InputMaybe<Scalars["JSONCString"]["input"]>;
+};
+
+/** Input for updateBatchChangeAgentQueuedMessage. */
+export type UpdateBatchChangeAgentQueuedMessageInput = {
+  /** The ID of the queued message. */
+  id: Scalars["ID"]["input"];
+  /** The new text and attachments. */
+  message: BatchChangeAgentMessageInput;
+};
+
+/** Input for updateBatchChangeAgentTitle. */
+export type UpdateBatchChangeAgentTitleInput = {
+  /** The ID of the agent whose title is being updated. */
+  id: Scalars["ID"]["input"];
+  /**
+   * The new display title for the agent. Leading and trailing whitespace is
+   * trimmed; the trimmed value must not be empty.
+   */
+  title: Scalars["String"]["input"];
+};
+
+/** Input for updateBatchChangeAgentVisibility. */
+export type UpdateBatchChangeAgentVisibilityInput = {
+  /** The ID of the agent. */
+  id: Scalars["ID"]["input"];
+  /** Who can find the agent. */
+  visibility: BatchChangeAgentVisibility;
+};
+
+/** The exact Markdown to save, including an empty string to clear the description. */
+export type UpdateChangeRequestDescriptionInput = {
+  /** The new description, without Markdown rendering or whitespace normalization. */
+  body: Scalars["String"]["input"];
+  /** The changeset to edit. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The description the viewer started editing, used to detect stale edits. */
+  expectedBody: Scalars["String"]["input"];
+};
+
+/** Input for changing a changeset's link. */
+export type UpdateChangeRequestLinkInput = {
+  /** The link. */
+  id: Scalars["ID"]["input"];
+  /**
+   * The text to show for the link, at most 100 characters. Leading and
+   * trailing whitespace is removed. Empty shows the URL's host instead.
+   */
+  label?: InputMaybe<Scalars["String"]["input"]>;
+  /** The absolute HTTP(S) URL to link to, at most 2048 characters. */
+  url: Scalars["String"]["input"];
+};
+
+/** Input for editing a change request review comment. */
+export type UpdateChangeRequestReviewCommentInput = {
+  /** The comment's new body as code-host markup. */
+  body: Scalars["String"]["input"];
+  /** The comment to edit. */
+  comment: Scalars["ID"]["input"];
+};
+
+/** The title to save. */
+export type UpdateChangeRequestTitleInput = {
+  /** The changeset to edit. */
+  changeRequest: Scalars["ID"]["input"];
+  /** The title the viewer started editing, used to detect stale edits. */
+  expectedTitle: Scalars["String"]["input"];
+  /** The new title. Surrounding whitespace is removed. */
+  title: Scalars["String"]["input"];
+};
+
+/**
+ * Input for updating a connector. The URL and the authentication type can't be
+ * changed, so that the connector's credentials never go to another server;
+ * create a new connector instead.
+ */
+export type UpdateConnectorInput = {
+  /**
+   * How Sourcegraph authenticates to the MCP server. Must be the connector's
+   * current authentication type.
+   */
+  authType: ConnectorAuthType;
+  /**
+   * New credentials for BASIC, encoded as base64(username:password) without
+   * the Basic prefix. Omit to keep the current credentials.
+   */
+  basicToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** A new bearer token for BEARER. Omit to keep the current token. */
+  bearerToken?: InputMaybe<Scalars["String"]["input"]>;
+  /** The custom headers. Omit to keep the current headers. */
+  headers?: InputMaybe<Array<ConnectorHeaderInput>>;
+  /** A human-friendly name, such as "Sourcegraph". */
+  name: Scalars["String"]["input"];
+  /** A preregistered OAuth client ID. Omit to use dynamic client registration. */
+  oauthClientID?: InputMaybe<Scalars["String"]["input"]>;
+  /**
+   * A new secret for the preregistered OAuth client. Omit to keep the current
+   * secret of the same client.
+   */
+  oauthClientSecret?: InputMaybe<Scalars["String"]["input"]>;
+  /** Prefix of the connector's tool names. */
+  slug: Scalars["String"]["input"];
 };
 
 /** Fields to update for an existing external service. */
@@ -2632,12 +5922,6 @@ export type UpdatePieChartSearchInsightInput = {
   repositoryScope: RepositoryScopeInput;
 };
 
-/** UpdateSignalConfigurationsInput represents the input for updating multiple signal configurations. */
-export type UpdateSignalConfigurationsInput = {
-  /** The signal configuration updates. */
-  configs: Array<OwnSignalConfigurationUpdate>;
-};
-
 /** A period of time in which a set of users have been active. */
 export enum UserActivePeriod {
   /** All time. */
@@ -2695,11 +5979,13 @@ export type UserSubRepoPermission = {
   /**
    * DEPRECATED
    * An array of paths that the user is not allowed to access, in glob format.
+   * @deprecated use paths instead.
    */
   pathExcludes?: InputMaybe<Array<Scalars["String"]["input"]>>;
   /**
    * DEPRECATED
    * An array of paths that the user is allowed to access, in glob format.
+   * @deprecated use paths instead.
    */
   pathIncludes?: InputMaybe<Array<Scalars["String"]["input"]>>;
   /**
@@ -2711,12 +5997,22 @@ export type UserSubRepoPermission = {
   paths?: InputMaybe<Array<Scalars["String"]["input"]>>;
 };
 
-/** Possible sort orderings for a workspace connection. */
-export enum WorkspacesSortOrder {
-  /** Sort by repository name in ascending order. */
-  RepoNameAsc = "REPO_NAME_ASC",
-  /** Sort by repository name in descending order. */
-  RepoNameDesc = "REPO_NAME_DESC",
+/** An external service configuration to validate without saving it. */
+export type ValidateExternalServiceConfigInput = {
+  /** The JSON configuration of the external service. */
+  config: Scalars["String"]["input"];
+  /** The kind of external service. */
+  kind: ExternalServiceKind;
+};
+
+/** The possible kinds of a workspace. */
+export enum WorkspaceCodeHostKind {
+  /** Currently Bitbucket.org only via api token. */
+  BitbucketCloud = "BITBUCKET_CLOUD",
+  /** Currently GitHub.com only via a Sourcegraph-owned GitHub App. */
+  Github = "GITHUB",
+  /** Currently GitLab.com only via a user-provided access token. */
+  Gitlab = "GITLAB",
 }
 
 export type OperationIdFragment = { __typename?: "BulkOperation"; id: string };
@@ -2744,8 +6040,7 @@ export type ReenqueueChangesetMutationVariables = Exact<{
 export type ReenqueueChangesetMutation = {
   __typename?: "Mutation";
   reenqueueChangeset:
-    | { __typename?: "ExternalChangeset"; id: string }
-    | { __typename?: "HiddenExternalChangeset"; id: string };
+    { __typename?: "ExternalChangeset"; id: string } | { __typename?: "HiddenExternalChangeset"; id: string };
 };
 
 export type MergeChangesetMutationVariables = Exact<{
@@ -2757,6 +6052,15 @@ export type MergeChangesetMutationVariables = Exact<{
 export type MergeChangesetMutation = {
   __typename?: "Mutation";
   mergeChangesets: { __typename?: "BulkOperation"; id: string };
+};
+
+export type DismissNotificationMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DismissNotificationMutation = {
+  __typename?: "Mutation";
+  dismissNotification: { __typename?: "Notification"; id: string; dismissedAt?: any | null };
 };
 
 export type BatchChangeFragment = {
@@ -2820,7 +6124,7 @@ type Changeset_ExternalChangeset_Fragment = {
   externalID?: string | null;
   title?: string | null;
   reviewState?: ChangesetReviewState | null;
-  checkState?: ChangesetCheckState | null;
+  checkState: ChangesetCheckState;
   id: string;
   state: ChangesetState;
   updatedAt: any;
@@ -2854,7 +6158,7 @@ export type GetChangesetsQuery = {
             externalID?: string | null;
             title?: string | null;
             reviewState?: ChangesetReviewState | null;
-            checkState?: ChangesetCheckState | null;
+            checkState: ChangesetCheckState;
             id: string;
             state: ChangesetState;
             updatedAt: any;
@@ -2892,6 +6196,74 @@ export type GetFileContentsQuery = {
       blob?: { __typename?: "GitBlob"; path: string; content: string; binary: boolean; byteSize: number } | null;
     } | null;
   } | null;
+};
+
+export type NotificationFragment = {
+  __typename?: "Notification";
+  id: string;
+  key: string;
+  severity: NotificationSeverity;
+  title: string;
+  message: string;
+  href?: string | null;
+  lastOccurredAt: any;
+};
+
+export type GetNotificationsQueryVariables = Exact<{
+  first: Scalars["Int"]["input"];
+  includePersonal: Scalars["Boolean"]["input"];
+}>;
+
+export type GetNotificationsQuery = {
+  __typename?: "Query";
+  currentUser?: {
+    __typename?: "User";
+    id: string;
+    permissions: {
+      __typename?: "PermissionConnection";
+      nodes: Array<{ __typename?: "Permission"; displayName: string }>;
+    };
+    notifications?: {
+      __typename?: "NotificationConnection";
+      totalCount: number;
+      nodes: Array<{
+        __typename?: "Notification";
+        id: string;
+        key: string;
+        severity: NotificationSeverity;
+        title: string;
+        message: string;
+        href?: string | null;
+        lastOccurredAt: any;
+      }>;
+    };
+  } | null;
+};
+
+export type GetSiteNotificationsQueryVariables = Exact<{
+  first: Scalars["Int"]["input"];
+}>;
+
+export type GetSiteNotificationsQuery = {
+  __typename?: "Query";
+  site: {
+    __typename?: "Site";
+    id: string;
+    notifications: {
+      __typename?: "NotificationConnection";
+      totalCount: number;
+      nodes: Array<{
+        __typename?: "Notification";
+        id: string;
+        key: string;
+        severity: NotificationSeverity;
+        title: string;
+        message: string;
+        href?: string | null;
+        lastOccurredAt: any;
+      }>;
+    };
+  };
 };
 
 export type RecordEventsMutationVariables = Exact<{
@@ -2970,6 +6342,17 @@ export const BlobContentsFragmentDoc = gql`
     content
     binary
     byteSize
+  }
+`;
+export const NotificationFragmentDoc = gql`
+  fragment Notification on Notification {
+    id
+    key
+    severity
+    title
+    message
+    href
+    lastOccurredAt
   }
 `;
 export const PublishChangesetDocument = gql`
@@ -3104,6 +6487,51 @@ export type MergeChangesetMutationOptions = Apollo.BaseMutationOptions<
   MergeChangesetMutation,
   MergeChangesetMutationVariables
 >;
+export const DismissNotificationDocument = gql`
+  mutation DismissNotification($id: ID!) {
+    dismissNotification(id: $id) {
+      id
+      dismissedAt
+    }
+  }
+`;
+export type DismissNotificationMutationFn = Apollo.MutationFunction<
+  DismissNotificationMutation,
+  DismissNotificationMutationVariables
+>;
+
+/**
+ * __useDismissNotificationMutation__
+ *
+ * To run a mutation, you first call `useDismissNotificationMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDismissNotificationMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [dismissNotificationMutation, { data, loading, error }] = useDismissNotificationMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDismissNotificationMutation(
+  baseOptions?: Apollo.MutationHookOptions<DismissNotificationMutation, DismissNotificationMutationVariables>,
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useMutation<DismissNotificationMutation, DismissNotificationMutationVariables>(
+    DismissNotificationDocument,
+    options,
+  );
+}
+export type DismissNotificationMutationHookResult = ReturnType<typeof useDismissNotificationMutation>;
+export type DismissNotificationMutationResult = Apollo.MutationResult<DismissNotificationMutation>;
+export type DismissNotificationMutationOptions = Apollo.BaseMutationOptions<
+  DismissNotificationMutation,
+  DismissNotificationMutationVariables
+>;
 export const GetBatchChangesDocument = gql`
   query GetBatchChanges {
     batchChanges(first: 250) {
@@ -3142,6 +6570,13 @@ export function useGetBatchChangesLazyQuery(
   const options = { ...defaultOptions, ...baseOptions };
   return Apollo.useLazyQuery<GetBatchChangesQuery, GetBatchChangesQueryVariables>(GetBatchChangesDocument, options);
 }
+// @ts-ignore
+export function useGetBatchChangesSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<GetBatchChangesQuery, GetBatchChangesQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetBatchChangesQuery, GetBatchChangesQueryVariables>;
+export function useGetBatchChangesSuspenseQuery(
+  baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetBatchChangesQuery, GetBatchChangesQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetBatchChangesQuery | undefined, GetBatchChangesQueryVariables>;
 export function useGetBatchChangesSuspenseQuery(
   baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetBatchChangesQuery, GetBatchChangesQueryVariables>,
 ) {
@@ -3195,6 +6630,13 @@ export function useGetChangesetsLazyQuery(
   const options = { ...defaultOptions, ...baseOptions };
   return Apollo.useLazyQuery<GetChangesetsQuery, GetChangesetsQueryVariables>(GetChangesetsDocument, options);
 }
+// @ts-ignore
+export function useGetChangesetsSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<GetChangesetsQuery, GetChangesetsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetChangesetsQuery, GetChangesetsQueryVariables>;
+export function useGetChangesetsSuspenseQuery(
+  baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetChangesetsQuery, GetChangesetsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetChangesetsQuery | undefined, GetChangesetsQueryVariables>;
 export function useGetChangesetsSuspenseQuery(
   baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetChangesetsQuery, GetChangesetsQueryVariables>,
 ) {
@@ -3251,6 +6693,13 @@ export function useGetFileContentsLazyQuery(
   const options = { ...defaultOptions, ...baseOptions };
   return Apollo.useLazyQuery<GetFileContentsQuery, GetFileContentsQueryVariables>(GetFileContentsDocument, options);
 }
+// @ts-ignore
+export function useGetFileContentsSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<GetFileContentsQuery, GetFileContentsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetFileContentsQuery, GetFileContentsQueryVariables>;
+export function useGetFileContentsSuspenseQuery(
+  baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetFileContentsQuery, GetFileContentsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetFileContentsQuery | undefined, GetFileContentsQueryVariables>;
 export function useGetFileContentsSuspenseQuery(
   baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetFileContentsQuery, GetFileContentsQueryVariables>,
 ) {
@@ -3261,6 +6710,153 @@ export type GetFileContentsQueryHookResult = ReturnType<typeof useGetFileContent
 export type GetFileContentsLazyQueryHookResult = ReturnType<typeof useGetFileContentsLazyQuery>;
 export type GetFileContentsSuspenseQueryHookResult = ReturnType<typeof useGetFileContentsSuspenseQuery>;
 export type GetFileContentsQueryResult = Apollo.QueryResult<GetFileContentsQuery, GetFileContentsQueryVariables>;
+export const GetNotificationsDocument = gql`
+  query GetNotifications($first: Int!, $includePersonal: Boolean!) {
+    currentUser {
+      id
+      permissions {
+        nodes {
+          displayName
+        }
+      }
+      notifications(includeDismissed: false, first: $first) @include(if: $includePersonal) {
+        totalCount
+        nodes {
+          ...Notification
+        }
+      }
+    }
+  }
+  ${NotificationFragmentDoc}
+`;
+
+/**
+ * __useGetNotificationsQuery__
+ *
+ * To run a query within a React component, call `useGetNotificationsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetNotificationsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetNotificationsQuery({
+ *   variables: {
+ *      first: // value for 'first'
+ *      includePersonal: // value for 'includePersonal'
+ *   },
+ * });
+ */
+export function useGetNotificationsQuery(
+  baseOptions: Apollo.QueryHookOptions<GetNotificationsQuery, GetNotificationsQueryVariables> &
+    ({ variables: GetNotificationsQueryVariables; skip?: boolean } | { skip: boolean }),
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useQuery<GetNotificationsQuery, GetNotificationsQueryVariables>(GetNotificationsDocument, options);
+}
+export function useGetNotificationsLazyQuery(
+  baseOptions?: Apollo.LazyQueryHookOptions<GetNotificationsQuery, GetNotificationsQueryVariables>,
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useLazyQuery<GetNotificationsQuery, GetNotificationsQueryVariables>(GetNotificationsDocument, options);
+}
+// @ts-ignore
+export function useGetNotificationsSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<GetNotificationsQuery, GetNotificationsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetNotificationsQuery, GetNotificationsQueryVariables>;
+export function useGetNotificationsSuspenseQuery(
+  baseOptions?:
+    Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetNotificationsQuery, GetNotificationsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetNotificationsQuery | undefined, GetNotificationsQueryVariables>;
+export function useGetNotificationsSuspenseQuery(
+  baseOptions?:
+    Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetNotificationsQuery, GetNotificationsQueryVariables>,
+) {
+  const options = baseOptions === Apollo.skipToken ? baseOptions : { ...defaultOptions, ...baseOptions };
+  return Apollo.useSuspenseQuery<GetNotificationsQuery, GetNotificationsQueryVariables>(
+    GetNotificationsDocument,
+    options,
+  );
+}
+export type GetNotificationsQueryHookResult = ReturnType<typeof useGetNotificationsQuery>;
+export type GetNotificationsLazyQueryHookResult = ReturnType<typeof useGetNotificationsLazyQuery>;
+export type GetNotificationsSuspenseQueryHookResult = ReturnType<typeof useGetNotificationsSuspenseQuery>;
+export type GetNotificationsQueryResult = Apollo.QueryResult<GetNotificationsQuery, GetNotificationsQueryVariables>;
+export const GetSiteNotificationsDocument = gql`
+  query GetSiteNotifications($first: Int!) {
+    site {
+      id
+      notifications(includeDismissed: false, first: $first) {
+        totalCount
+        nodes {
+          ...Notification
+        }
+      }
+    }
+  }
+  ${NotificationFragmentDoc}
+`;
+
+/**
+ * __useGetSiteNotificationsQuery__
+ *
+ * To run a query within a React component, call `useGetSiteNotificationsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSiteNotificationsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSiteNotificationsQuery({
+ *   variables: {
+ *      first: // value for 'first'
+ *   },
+ * });
+ */
+export function useGetSiteNotificationsQuery(
+  baseOptions: Apollo.QueryHookOptions<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables> &
+    ({ variables: GetSiteNotificationsQueryVariables; skip?: boolean } | { skip: boolean }),
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useQuery<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>(
+    GetSiteNotificationsDocument,
+    options,
+  );
+}
+export function useGetSiteNotificationsLazyQuery(
+  baseOptions?: Apollo.LazyQueryHookOptions<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>,
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useLazyQuery<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>(
+    GetSiteNotificationsDocument,
+    options,
+  );
+}
+// @ts-ignore
+export function useGetSiteNotificationsSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>;
+export function useGetSiteNotificationsSuspenseQuery(
+  baseOptions?:
+    Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>,
+): Apollo.UseSuspenseQueryResult<GetSiteNotificationsQuery | undefined, GetSiteNotificationsQueryVariables>;
+export function useGetSiteNotificationsSuspenseQuery(
+  baseOptions?:
+    Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>,
+) {
+  const options = baseOptions === Apollo.skipToken ? baseOptions : { ...defaultOptions, ...baseOptions };
+  return Apollo.useSuspenseQuery<GetSiteNotificationsQuery, GetSiteNotificationsQueryVariables>(
+    GetSiteNotificationsDocument,
+    options,
+  );
+}
+export type GetSiteNotificationsQueryHookResult = ReturnType<typeof useGetSiteNotificationsQuery>;
+export type GetSiteNotificationsLazyQueryHookResult = ReturnType<typeof useGetSiteNotificationsLazyQuery>;
+export type GetSiteNotificationsSuspenseQueryHookResult = ReturnType<typeof useGetSiteNotificationsSuspenseQuery>;
+export type GetSiteNotificationsQueryResult = Apollo.QueryResult<
+  GetSiteNotificationsQuery,
+  GetSiteNotificationsQueryVariables
+>;
 export const RecordEventsDocument = gql`
   mutation RecordEvents($events: [TelemetryEventInput!]!) {
     telemetry {
@@ -3309,7 +6905,26 @@ export interface PossibleTypesResultData {
 }
 const result: PossibleTypesResultData = {
   possibleTypes: {
+    BatchChangeAgent: ["HiddenBatchChangeAgent", "VisibleBatchChangeAgent"],
+    BatchChangeAgentAttachment: [
+      "BatchChangeAgentConversationReferenceBlock",
+      "BatchChangeAgentDiffCommentBlock",
+      "BatchChangeAgentFileBlock",
+      "BatchChangeAgentImageBlock",
+      "BatchChangeAgentWorkspaceReferenceBlock",
+    ],
+    BatchChangeAgentThreadEntry: [
+      "BatchChangeAgentAssistantTextThreadEntry",
+      "BatchChangeAgentCompactionThreadEntry",
+      "BatchChangeAgentErrorThreadEntry",
+      "BatchChangeAgentThinkingThreadEntry",
+      "BatchChangeAgentToolCallThreadEntry",
+      "BatchChangeAgentToolResultThreadEntry",
+      "BatchChangeAgentUserMessageThreadEntry",
+      "BatchChangeAgentUserSteerThreadEntry",
+    ],
     BatchSpecWorkspace: ["HiddenBatchSpecWorkspace", "VisibleBatchSpecWorkspace"],
+    ChangeRequestSignal: ["ChangeRequestSecurityScanSignal"],
     Changeset: ["ExternalChangeset", "HiddenExternalChangeset"],
     ChangesetApplyPreview: ["HiddenChangesetApplyPreview", "VisibleChangesetApplyPreview"],
     ChangesetDescription: ["ExistingChangesetReference", "GitBranchChangesetDescription"],
@@ -3319,8 +6934,16 @@ const result: PossibleTypesResultData = {
     CommitVerification: ["GitHubCommitVerification"],
     ComputeResult: ["ComputeMatchContext", "ComputeText"],
     Connection: [
+      "AuthProviderWizardDraftConnection",
+      "CompendiumCitedRepositoryConnection",
+      "CompendiumConnection",
+      "CompendiumEditionConnection",
+      "CompendiumHistoryEventConnection",
+      "InferenceProviderConnection",
       "InsightBackfillQueueItemConnection",
       "NewUsersConnection",
+      "NotificationConnection",
+      "OrgConnection",
       "PermissionsInfoRepositoriesConnection",
       "PermissionsInfoUsersConnection",
       "PermissionsSyncJobsConnection",
@@ -3330,6 +6953,7 @@ const result: PossibleTypesResultData = {
       "SavedSearchesConnection",
       "SiteConfigurationChangeConnection",
     ],
+    DiffAnchoredThread: ["DeepSearchDiffAnchoredThread"],
     ExternalServiceAvailability: [
       "ExternalServiceAvailabilityUnknown",
       "ExternalServiceAvailable",
@@ -3338,6 +6962,7 @@ const result: PossibleTypesResultData = {
     FeatureFlag: ["FeatureFlagBoolean", "FeatureFlagRollout"],
     File2: ["BatchSpecWorkspaceFile", "GitBlob", "VirtualFile"],
     GenericSearchResultInterface: ["CommitSearchResult", "Repository"],
+    GitNote: ["GenericGitNote"],
     GitRevSpec: ["GitObject", "GitRef", "GitRevSpecExpr"],
     GitTreeOrBlob: ["GitBlob", "GitTree"],
     HiddenApplyPreviewTargets: [
@@ -3346,6 +6971,31 @@ const result: PossibleTypesResultData = {
       "HiddenApplyPreviewTargetsUpdate",
     ],
     IncompleteDatapointAlert: ["GenericIncompleteDatapointAlert", "TimeoutDatapointAlert"],
+    InferenceModelClassIncompatibility: [
+      "InferenceModelCapabilityIncompatibility",
+      "InferenceModelNativeToolIncompatibility",
+      "InferenceModelOperationIncompatibility",
+      "InferenceModelTokenLimitsIncompatibility",
+    ],
+    InferenceProvider: [
+      "AWSBedrockInferenceProvider",
+      "AnthropicCompatibleInferenceProvider",
+      "AnthropicInferenceProvider",
+      "GeminiEnterpriseAgentPlatformInferenceProvider",
+      "OpenAICompatibleInferenceProvider",
+      "OpenAIInferenceProvider",
+      "XAIInferenceProvider",
+    ],
+    InferenceProviderAuthentication: [
+      "InferenceProviderAPIKeyAuthentication",
+      "InferenceProviderAWSAuthentication",
+      "InferenceProviderAzureIdentityAuthentication",
+      "InferenceProviderBearerAuthentication",
+      "InferenceProviderCustomHeadersAuthentication",
+      "InferenceProviderGoogleADCAuthentication",
+      "InferenceProviderGoogleServiceAccountAuthentication",
+      "InferenceProviderOAuthAuthentication",
+    ],
     InsightDataSeriesDefinition: ["InventoryStatsDataSeriesDefinition", "SearchInsightDataSeriesDefinition"],
     InsightPresentation: ["LineChartInsightViewPresentation", "PieChartInsightViewPresentation"],
     InsightRepositoryDefinition: ["InsightRepositoryScope", "RepositorySearchScope"],
@@ -3354,19 +7004,34 @@ const result: PossibleTypesResultData = {
     MonitorTrigger: ["MonitorQuery"],
     Namespace: ["Org", "User"],
     Node: [
+      "AWSBedrockInferenceProvider",
       "AccessRequest",
       "AccessToken",
+      "AnthropicCompatibleInferenceProvider",
+      "AnthropicInferenceProvider",
+      "AttachedChangeset",
+      "AuthProviderWizardDraft",
       "BackgroundJob",
       "BatchChange",
+      "BatchChangeAgentThread",
       "BatchChangesCredential",
+      "BatchChangesUserCredentialGitHubApp",
       "BatchSpec",
       "BatchSpecWorkspaceFile",
       "BulkOperation",
       "ChangesetEvent",
+      "ChangesetHookEvent",
       "CodeGraphData",
       "CodeHost",
+      "CodeIntelIndexingAgentRun",
       "CodeIntelligenceConfigurationPolicy",
-      "CodeownersIngestedFile",
+      "Compendium",
+      "CompendiumDiagramRequest",
+      "CompendiumNote",
+      "CompendiumThread",
+      "Connector",
+      "Entitlement",
+      "ExecdSession",
       "Executor",
       "ExecutorSecret",
       "ExecutorSecretAccessLog",
@@ -3374,10 +7039,12 @@ const result: PossibleTypesResultData = {
       "ExternalChangeset",
       "ExternalService",
       "ExternalServiceSyncJob",
+      "GeminiEnterpriseAgentPlatformInferenceProvider",
       "GitCommit",
       "GitHubApp",
       "GitRef",
       "GitserverInstance",
+      "HiddenBatchChangeAgent",
       "HiddenBatchSpecWorkspace",
       "HiddenChangesetSpec",
       "HiddenExternalChangeset",
@@ -3393,7 +7060,9 @@ const result: PossibleTypesResultData = {
       "MonitorSlackWebhook",
       "MonitorTriggerEvent",
       "MonitorWebhook",
-      "Notebook",
+      "Notification",
+      "OpenAICompatibleInferenceProvider",
+      "OpenAIInferenceProvider",
       "Org",
       "OrganizationInvitation",
       "OutOfBandMigration",
@@ -3409,24 +7078,25 @@ const result: PossibleTypesResultData = {
       "SavedSearch",
       "SearchContext",
       "SearchJob",
+      "Signal",
+      "SignalProvider",
       "SiteConfigurationChange",
-      "Team",
+      "TextSearchIndexJob",
       "User",
       "UserConsentedIDPClient",
+      "UserSession",
+      "VisibleBatchChangeAgent",
       "VisibleBatchSpecWorkspace",
       "VisibleChangesetSpec",
       "Webhook",
       "WebhookLog",
+      "WorkspaceCodeHost",
+      "WorkspaceScope",
+      "XAIInferenceProvider",
     ],
-    NotebookBlock: ["FileBlock", "MarkdownBlock", "QueryBlock", "SymbolBlock"],
     Ownable: ["GitBlob"],
     Owner: ["Person", "Team"],
-    OwnershipReason: [
-      "AssignedOwner",
-      "CodeownersFileEntry",
-      "RecentContributorOwnershipSignal",
-      "RecentViewOwnershipSignal",
-    ],
+    OwnershipReason: ["CodeownersFileEntry"],
     PermissionsSyncJobSubject: ["Repository", "User"],
     RepositoryComparisonInterface: ["PreviewRepositoryComparison", "RepositoryComparison"],
     RepositoryRedirect: ["Redirect", "Repository"],
@@ -3437,18 +7107,17 @@ const result: PossibleTypesResultData = {
     ],
     SearchResult: ["CommitSearchResult", "FileMatch", "Repository"],
     SettingsSubject: ["DefaultSettings", "Org", "Site", "User"],
+    SlackWorkspaceResult: ["SlackConnectionError", "SlackTokenInactive", "SlackWorkspace"],
     StatusMessage: [
       "CloningProgress",
-      "ExternalServiceSyncError",
       "GitUpdatesDisabled",
       "GitserverDiskThresholdReached",
       "IndexingProgress",
       "NoRepositoriesDetected",
-      "SyncError",
+      "PendingAccessRequests",
+      "SlackConfigurationError",
     ],
-    TeamMember: ["User"],
     TreeEntry: ["GitBlob", "GitTree"],
-    TreeEntryLSIFData: ["GitBlobLSIFData", "GitTreeLSIFData"],
     Viewer: ["User", "Visitor"],
     VisibleApplyPreviewTargets: [
       "VisibleApplyPreviewTargetsAttach",
@@ -3456,6 +7125,7 @@ const result: PossibleTypesResultData = {
       "VisibleApplyPreviewTargetsUpdate",
     ],
     WebhookLogMessage: ["WebhookLogRequest", "WebhookLogResponse"],
+    WorkspaceCodeHostDetails: ["WorkspaceBitbucketCloudDetails", "WorkspaceGitHubDetails", "WorkspaceGitLabDetails"],
   },
 };
 export default result;

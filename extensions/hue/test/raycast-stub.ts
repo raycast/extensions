@@ -14,6 +14,10 @@ export const Action = component({
 });
 export const ActionPanel = component({ Section: () => null, Submenu: () => null });
 export const Detail = component({});
+export const Widget = component({
+  List: component({ Item: () => null, Layout: { Tiles: "tiles", Rows: "rows" } }),
+  EmptyState: () => null,
+});
 export const Grid = component({
   Item: () => null,
   Section: () => null,
@@ -22,6 +26,7 @@ export const Grid = component({
 
 export const Alert = { ActionStyle: { Default: "default", Cancel: "cancel", Destructive: "destructive" } };
 export const Image = { Mask: { Circle: "circle", RoundedRectangle: "roundedRectangle" } };
+export const Color = { Yellow: "yellow", SecondaryText: "secondary-text" };
 export const Toast = { Style: { Success: "SUCCESS", Failure: "FAILURE", Animated: "ANIMATED" } };
 
 // Every icon is its name.
@@ -94,6 +99,7 @@ export const showHUD = vi.fn(async () => {});
 export const confirmAlert = vi.fn(async () => true);
 export const openExtensionPreferences = vi.fn(async () => {});
 export const updateCommandMetadata = vi.fn(async () => {});
+export const launchCommand = vi.fn(async () => {});
 export const useNavigation = () => ({ push: () => {}, pop: () => {} });
 
 export function resetRaycast() {

@@ -18,6 +18,14 @@ type BranchCacheEntry = { value: string | null; expiresAt: number };
 const branchCache = new Map<string, BranchCacheEntry>();
 const branchInflight = new Map<string, Promise<string | null>>();
 
+// null is a cached result for a directory without a branch. Only undefined is a miss.
+export function getCachedGitBranch(dir: string): string | null | undefined {
+  const cached = branchCache.get(dir);
+  if (!cached) return;
+  if (cached.expiresAt > Date.now()) return cached.value;
+  branchCache.delete(dir);
+}
+
 export async function getGitBranch(directoryPath: string): Promise<string | null> {
   let dir = directoryPath;
   if (dir.startsWith("file://")) {
@@ -33,13 +41,8 @@ export async function getGitBranch(directoryPath: string): Promise<string | null
     return null;
   }
 
-  if (branchCache.has(dir)) {
-    const cached = branchCache.get(dir);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value;
-    }
-    branchCache.delete(dir);
-  }
+  const cached = getCachedGitBranch(dir);
+  if (cached !== undefined) return cached;
   const pending = branchInflight.get(dir);
   if (pending) {
     return pending;

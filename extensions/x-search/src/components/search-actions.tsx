@@ -1,8 +1,8 @@
 import { Action, ActionPanel, type Keyboard } from "@raycast/api";
 import { type AdvancedSearchValues } from "../features/search-form";
-import { RESULTS_TAB_TITLES, RESULTS_TABS, type PreferredTab, type ResultsTab } from "../features/search-link";
+import { RESULTS_TAB_TITLES, RESULTS_TABS, type BuiltSearch, type ResultsTab } from "../features/search-link";
 
-export type SearchHandler = (values: AdvancedSearchValues, resultsTab: ResultsTab) => Promise<boolean>;
+export type SearchSubmitter = (values: AdvancedSearchValues, resultsTab: ResultsTab) => Promise<boolean>;
 
 const SEARCH_IN_SHORTCUT: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "return" },
@@ -10,21 +10,19 @@ const SEARCH_IN_SHORTCUT: Keyboard.Shortcut = {
 };
 
 export function SearchActions({
-  query,
-  searchLink,
-  preferredTab,
+  builtSearch,
+  primaryResultsTab,
   onSearch,
 }: {
-  query: string;
-  searchLink: string | null;
-  preferredTab: PreferredTab;
-  onSearch: SearchHandler;
+  builtSearch: BuiltSearch | null;
+  primaryResultsTab: ResultsTab;
+  onSearch: SearchSubmitter;
 }) {
   return (
     <ActionPanel>
       <Action.SubmitForm
-        title={`Search in ${RESULTS_TAB_TITLES[preferredTab]}`}
-        onSubmit={(values: AdvancedSearchValues) => onSearch(values, preferredTab)}
+        title={`Search in ${RESULTS_TAB_TITLES[primaryResultsTab]}`}
+        onSubmit={(values: AdvancedSearchValues) => onSearch(values, primaryResultsTab)}
       />
       <ActionPanel.Submenu title="Search in" shortcut={SEARCH_IN_SHORTCUT}>
         {RESULTS_TABS.map((resultsTab) => (
@@ -35,10 +33,10 @@ export function SearchActions({
           />
         ))}
       </ActionPanel.Submenu>
-      {searchLink !== null ? (
+      {builtSearch !== null ? (
         <>
-          <Action.CopyToClipboard title="Copy Query" content={query} />
-          <Action.CopyToClipboard title="Copy Search Link" content={searchLink} />
+          <Action.CopyToClipboard title="Copy Search Query" content={builtSearch.searchQuery} />
+          <Action.CopyToClipboard title="Copy Search Link" content={builtSearch.searchLink} />
         </>
       ) : null}
     </ActionPanel>

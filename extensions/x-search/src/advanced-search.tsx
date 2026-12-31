@@ -8,62 +8,78 @@ import {
   WordsSection,
 } from "./components/form-sections";
 import { SearchActions } from "./components/search-actions";
-import { NOTHING_TO_SEARCH, SEARCH_LINK_DID_NOT_OPEN } from "./features/failure-messages";
 import {
-  isFromDateAfterToDate,
-  restoreForm,
-  validateWholeNumber,
+  chooseAdvancedSearchResultsTab,
+  chooseInitialAdvancedSearchValues,
+} from "./features/advanced-search-launch-context";
+import { describeSearchProblem, NOTHING_TO_SEARCH, SEARCH_LINK_DID_NOT_OPEN } from "./features/failure-messages";
+import {
+  convertFormToSearchConditions,
+  validateMinimumCountText,
   type AdvancedSearchDraft,
   type AdvancedSearchValues,
 } from "./features/search-form";
-import { buildSearchLink, type ResultsTab } from "./features/search-link";
+import { buildSearch, type ResultsTab } from "./features/search-link";
+import { findProblemsInSearchConditions } from "./features/search-problems";
 import { writeSearchQuery } from "./features/search-query";
-import { openSearchLink } from "./lib/open-search-link";
+import { openSearchLinkAndCloseMainWindow } from "./lib/open-search-link";
 import { readPreferredTab } from "./lib/preferences";
 
-async function submitSearch(values: AdvancedSearchValues, resultsTab: ResultsTab): Promise<boolean> {
-  if (isFromDateAfterToDate(values.fromDate, values.toDate)) {
-    await showToast({ style: Toast.Style.Failure, title: "From is after To" });
+async function openSearchFromForm(values: AdvancedSearchValues, resultsTab: ResultsTab): Promise<boolean> {
+  const conditions = convertFormToSearchConditions(values);
+  const [firstProblem] = findProblemsInSearchConditions(conditions);
+  if (firstProblem !== undefined) {
+    await showToast({ style: Toast.Style.Failure, title: describeSearchProblem(firstProblem) });
     return false;
   }
-  const searchLink = buildSearchLink(writeSearchQuery(values), resultsTab);
-  if (searchLink === null) {
+  const builtSearch = buildSearch(writeSearchQuery(conditions), resultsTab);
+  if (builtSearch === null) {
     await showToast({ style: Toast.Style.Failure, title: NOTHING_TO_SEARCH });
     return false;
   }
-  const opened = await openSearchLink(searchLink);
-  if (!opened) {
+  const hasOpened = await openSearchLinkAndCloseMainWindow(builtSearch.searchLink);
+  if (!hasOpened) {
     await showToast({ style: Toast.Style.Failure, title: SEARCH_LINK_DID_NOT_OPEN });
     return false;
   }
   return true;
 }
 
-export default function AdvancedSearchCommand(props: LaunchProps<{ draftValues: AdvancedSearchDraft }>) {
+export default function AdvancedSearchCommand(
+  props: LaunchProps<{ draftValues: AdvancedSearchDraft; launchContext?: Record<string, unknown> }>,
+) {
   const preferredTab = readPreferredTab();
+  const primaryResultsTab = chooseAdvancedSearchResultsTab(props.launchContext, preferredTab);
   // useForm's onSubmit cannot learn which results tab was chosen, so it only reports valid fields.
   const {
     handleSubmit: validateForm,
     itemProps,
     values,
   } = useForm<AdvancedSearchValues>({
-    initialValues: restoreForm(props.draftValues),
-    validation: { minReplies: validateWholeNumber, minLikes: validateWholeNumber, minReposts: validateWholeNumber },
+    initialValues: chooseInitialAdvancedSearchValues(props.launchContext, props.draftValues),
+    validation: {
+      minReplies: validateMinimumCountText,
+      minLikes: validateMinimumCountText,
+      minReposts: validateMinimumCountText,
+    },
     onSubmit: () => true,
   });
-  async function searchIfValid(submitted: AdvancedSearchValues, resultsTab: ResultsTab): Promise<boolean> {
+  async function openSearchIfFormIsValid(submitted: AdvancedSearchValues, resultsTab: ResultsTab): Promise<boolean> {
     const isValid = await validateForm(submitted);
     if (isValid !== true) return false;
-    return submitSearch(submitted, resultsTab);
+    return openSearchFromForm(submitted, resultsTab);
   }
-  const query = writeSearchQuery(values);
-  const searchLink = buildSearchLink(query, preferredTab);
+  const builtSearch = buildSearch(writeSearchQuery(convertFormToSearchConditions(values)), primaryResultsTab);
 
   return (
     <Form
       enableDrafts
       actions={
-        <SearchActions query={query} searchLink={searchLink} preferredTab={preferredTab} onSearch={searchIfValid} />
+        <SearchActions
+          builtSearch={builtSearch}
+          primaryResultsTab={primaryResultsTab}
+          onSearch={openSearchIfFormIsValid}
+        />
       }
     >
       <WordsSection itemProps={itemProps} />

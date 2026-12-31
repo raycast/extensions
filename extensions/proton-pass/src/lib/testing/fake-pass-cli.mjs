@@ -25,9 +25,12 @@ const expectedArgs = {
   "json:item-shares": ["share", "list", "--only-items", "true", "--output", "json"],
   "json:vault-members": ["vault", "member", "list", "--share-id=vault-1", "--output", "json"],
   "json:items-full": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
+  "json:items-2.8.1": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:folders": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:folders-wrapper": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:item-view": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:item-view-attachments": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:items-attachments": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:totps-wrapper": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   "json:totps-flat": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   unlock: ["session", "unlock"],
@@ -165,6 +168,45 @@ const fixtures = {
       },
     ],
   },
+  // pass-cli 2.8.1's `item list --show-secrets`: each item has its last use by Proton Pass (2.7.1, null when never
+  // used) and whether it's pinned (2.8.1); the vault's folders come with the items (2.6.0, commands/item/list.rs).
+  "items-2.8.1": {
+    items: [
+      {
+        id: "item-login",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-06-01T12:34:56",
+        last_use_time: "2026-11-30T18:45:00",
+        folder_id: "folder-cards",
+        pinned: true,
+        content: {
+          title: "Example Login",
+          content: { Login: { username: "alice", password: "must-never-be-cached", urls: [] } },
+        },
+      },
+      {
+        id: "item-note",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-01-15T08:00:00",
+        last_use_time: null,
+        folder_id: null,
+        pinned: false,
+        content: { title: "Example Note", content: { Note: {} } },
+      },
+    ],
+    folders: [
+      { folder_id: "folder-banking", folder_name: "Banking", parent_id: null },
+      { folder_id: "folder-cards", folder_name: "Cards", parent_id: "folder-banking" },
+    ],
+  },
   // pass/src/domain/models/folder.rs: content is FolderData, whose only field is the name.
   folders: [
     { id: "folder-banking", share_id: "vault-1", parent_folder_id: null, content: { name: "Banking" } },
@@ -186,6 +228,60 @@ const fixtures = {
       },
     },
     attachments: [],
+  },
+  // pass/src/item/get_one.rs: `item view` prints the item and, beside it, its attachments (proton-pass-common's
+  // ItemAttachment), with what decrypts them, which the extension has no use for.
+  "item-view-attachments": {
+    item: {
+      id: "item-login",
+      flags: ["ItemHasFiles"],
+      content: {
+        title: "Example Login",
+        content: {
+          Login: {
+            username: "alice",
+            password: "detail-password",
+            urls: [{ url: "https://example.com/login" }],
+          },
+        },
+      },
+    },
+    attachments: [
+      {
+        id: "attachment-1",
+        size: 1258291,
+        encryption_version: 1,
+        content: { name: "passport.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-1", index: 0, size: 1258291 }],
+        encrypted_file_key: [1, 2, 3],
+      },
+      {
+        id: "attachment-2",
+        size: 86016,
+        encryption_version: 1,
+        content: { name: "contract.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-2", index: 0, size: 86016 }],
+        encrypted_file_key: [4, 5, 6],
+      },
+    ],
+  },
+  // pass/src/domain/models/item/mod.rs: an item's `flags`, ItemHasFiles for one that has attachments and
+  // ItemHasHadFiles for one that had some.
+  "items-attachments": {
+    items: [
+      {
+        id: "item-passport",
+        state: "Active",
+        flags: ["SkipHealthCheck", "ItemHasFiles"],
+        content: { title: "Passport", content: { Note: {} } },
+      },
+      {
+        id: "item-login",
+        state: "Active",
+        flags: ["ItemHasHadFiles"],
+        content: { title: "Example Login", content: { Login: { username: "alice" } } },
+      },
+    ],
   },
   // `item list` without `--show-secrets` (pass-cli 2.7.1's ItemSummary): no contents, only the type.
   "items-summary": {
@@ -391,6 +487,30 @@ switch (mode) {
   case "echo-args":
     console.log(JSON.stringify(args));
     break;
+  // `item attachment download` (pass-cli/src/commands/item/attachment/download.rs) creates the file at --output, or
+  // empties the one that's there, then fills it: a download that fails leaves a file behind.
+  case "attachment-download":
+  case "attachment-download-slow":
+  case "attachment-download-fail": {
+    const ids = ["--share-id=vault-1", "--item-id=item-login", "--attachment-id=attachment-1"];
+    const output = args[6]?.startsWith("--output=") ? args[6].slice("--output=".length) : "";
+    if (JSON.stringify(args.slice(0, 6)) !== JSON.stringify(["item", "attachment", "download", ...ids]) || !output) {
+      console.error(`Unexpected arguments for ${mode}`);
+      process.exit(3);
+    }
+    console.log("Downloading attachment...");
+    if (mode === "attachment-download-fail") {
+      writeFileSync(output, "PARTIAL");
+      // A made-up message: what matters here is the file left behind.
+      console.error("Error: The attachment couldn't be downloaded");
+      process.exitCode = 1;
+      break;
+    }
+    if (mode === "attachment-download-slow") await new Promise((resolve) => setTimeout(resolve, 400));
+    writeFileSync(output, "FAKE ATTACHMENT");
+    console.log(`Successfully downloaded attachment to: ${output}`);
+    break;
+  }
   case "auth-ok":
     break;
   case "auth-denied":

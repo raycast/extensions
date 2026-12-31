@@ -59,9 +59,7 @@ function MyMRList(props: {
   mrState: MRState;
   onSelectState: (state: MRState) => void;
   searchBarAccessory?:
-    | React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>>
-    | null
-    | undefined;
+    React.ReactElement<List.Dropdown.Props, string | React.JSXElementConstructor<any>> | null | undefined;
 }) {
   const { isShowingDetail, toggleListDetails } = useMRListDetails();
 

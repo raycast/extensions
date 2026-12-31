@@ -9,6 +9,7 @@ import {
   localIso,
   sortChoices,
 } from "../api/model";
+import { cutText } from "../api/text";
 import { toolError } from "../failure";
 import { parseId } from "./input";
 
@@ -41,12 +42,7 @@ export function toolItem(asset: Asset, place?: string): ToolItem {
 const MAX_TEXT = 500;
 
 /** `text`, cut to `MAX_TEXT` characters with an ellipsis when longer. */
-export function clipped(text: string | undefined): string | undefined {
-  const characters = Array.from(text ?? "");
-  if (characters.length <= MAX_TEXT) return text;
-  const kept = characters.slice(0, MAX_TEXT - 1).join("");
-  return `${kept.trimEnd()}…`;
-}
+export const clipped = (text: string | undefined) => (text === undefined ? undefined : cutText(text, MAX_TEXT));
 
 /** The items as the tools give them, each with the place Photos names for it. */
 export async function toolItems(assets: Asset[]): Promise<ToolItem[]> {

@@ -137,15 +137,3 @@ export const DEFAULT_SETTINGS: Aria2Settings = {
   rpcSaveUploadMetadata: true,
   btTracker: "",
 };
-
-export interface InstallInfo {
-  version: string;
-  sha256: string;
-  installPath: string;
-  installedAt: string;
-}
-
-export interface RpcErrorShape {
-  code?: number;
-  message?: string;
-}

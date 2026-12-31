@@ -85,6 +85,24 @@
           "label": "Display Exact Due Time",
           "description": "When enabled, list items show the exact time (e.g. 10:00 AM) instead of relative time (e.g. 'in 2 hours').",
           "default": false
+        },
+        {
+          "name": "searchScope",
+          "type": "dropdown",
+          "required": false,
+          "title": "Search Scope",
+          "description": "Choose whether searching filters only the selected view or all reminders across every list.",
+          "default": "current",
+          "data": [
+            {
+              "title": "Current View",
+              "value": "current"
+            },
+            {
+              "title": "Always Search All Reminders",
+              "value": "all"
+            }
+          ]
         }
       ]
     },
@@ -246,7 +264,7 @@
         {
           "name": "nextReminderShowBefore",
           "title": "Upcoming Reminder",
-          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom · in 8m\", the way Raycast shows calendar events.",
+          "description": "Show the next reminder that has a time, with a countdown such as \"Call mom \u00b7 in 8m\", the way Raycast shows calendar events.",
           "type": "dropdown",
           "required": false,
           "default": "never",

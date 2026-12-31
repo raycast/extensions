@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultPreferences, mocks } from "../../test/raycast-api";
-import { outdatedOptions, parseJobs, readPreferences, upgradeOptions } from "./preferences";
+import { auditOptions, outdatedOptions, parseJobs, readPreferences, upgradeOptions } from "./preferences";
 
 const env = { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } as const;
 const mise = (version?: string) => ({ path: "/bin/sh", env, version: version ? { version } : undefined });
@@ -18,6 +18,21 @@ describe("parseJobs", () => {
   });
 });
 
+describe("auditOptions", () => {
+  it("audits inactive installs only with the preference on and mise 2026.12.19, which added audit --inactive", () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+    const on = readPreferences();
+    for (const version of ["2026.12.19", "2026.12.21", "2027.1.0"]) {
+      expect(auditOptions(on, mise(version)), version).toEqual({ inactive: true });
+    }
+    for (const version of ["2026.12.18", "2026.11.12", undefined]) {
+      expect(auditOptions(on, mise(version)), version).toEqual({ inactive: false });
+    }
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: false });
+    expect(auditOptions(readPreferences(), mise("2026.12.21"))).toEqual({ inactive: false });
+  });
+});
+
 describe("readPreferences", () => {
   it("parses jobs to a number and passes the checkboxes through", () => {
     mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, jobs: "4", upgradeBump: true });
@@ -31,7 +46,7 @@ describe("readPreferences", () => {
   it("maps the upgrade and outdated preferences onto mise flags", () => {
     mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, jobs: "2" });
     const prefs = readPreferences();
-    expect(upgradeOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: true, jobs: 2 });
+    expect(upgradeOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: false, jobs: 2 });
     expect(outdatedOptions(prefs, mise())).toEqual({ global: false, bump: false, inactive: true });
   });
 
@@ -47,10 +62,15 @@ describe("readPreferences", () => {
     }
   });
 
-  it("leaves --global off under Include inactive tools, since mise rejects it with --inactive", () => {
-    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+  it("separates global range bumps from inactive installs", () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, upgradeBump: true });
     const prefs = readPreferences();
-    expect(upgradeOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: false, inactive: true });
-    expect(outdatedOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: false, inactive: true });
+    expect(upgradeOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: true, inactive: false, bump: true });
+    expect(upgradeOptions(prefs, mise("2026.11.0"), true)).toMatchObject({
+      global: false,
+      inactive: true,
+      bump: false,
+    });
+    expect(outdatedOptions(prefs, mise("2026.11.0"))).toMatchObject({ global: true, inactive: true });
   });
 });

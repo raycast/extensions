@@ -3,11 +3,22 @@ import { isAbsolute } from "path";
 
 import { albumId, albumName, isMediaItemId, parseAlbumIds, parseMediaItemIds } from "./model";
 
+/** Photos itself, for actions that open it without asking it anything. */
+export const PHOTOS_APP = "/System/Applications/Photos.app";
+
 /** macOS refused Raycast the right to control Photos (System Settings › Privacy & Security › Automation). */
 export class PhotosAutomationError extends Error {
   constructor() {
     super("Raycast may not control Photos. Allow it in System Settings › Privacy & Security › Automation.");
     this.name = "PhotosAutomationError";
+  }
+}
+
+/** Photos has no item or album by that id: deleted meanwhile, or Photos is showing another library. */
+export class PhotosItemMissingError extends Error {
+  constructor() {
+    super("Photos doesn't have it anymore: it may have been deleted, or Photos is showing another library.");
+    this.name = "PhotosItemMissingError";
   }
 }
 
@@ -19,6 +30,7 @@ async function tellPhotos(script: string, args: string[], options: { timeout: nu
   } catch (error) {
     const detail = `${(error as { stderr?: string }).stderr ?? ""} ${error instanceof Error ? error.message : ""}`;
     if (/-1743|not authori[sz]ed to send apple events/i.test(detail)) throw new PhotosAutomationError();
+    if (/\(-1728\)/.test(detail)) throw new PhotosItemMissingError();
     throw error;
   }
 }

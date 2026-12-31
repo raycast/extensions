@@ -1,4 +1,5 @@
-import type { Conversation, InboxParty, NetworkRequest, ThreadMessage } from "./types";
+import { escapeMarkdown, image } from "@chrismessina/raycast-markdown-kit";
+import type { Conversation, InboxParty, NetworkRequest, RequestExperience, ThreadMessage } from "./types";
 
 const ACTIONS = {
   meet: ["meet each other", "meet you", "meet"],
@@ -20,15 +21,11 @@ export function absolute(link: string): string {
   }
 }
 
-// CommonMark lets any ASCII punctuation character be backslash-escaped, which leaves the text nothing to form a
-// link, list, heading, rule, quote or HTML with. Two exceptions: Raycast renders `\(…\)` and `\[…\]` as LaTeX, so
-// brackets become character references instead, and parentheses stay as they are (they mean nothing without `[`).
-const escapeSyntax = (text: string) =>
-  text.replace(/[!-/:-@[-`{-~]/g, (c) =>
-    c === "[" ? "&#91;" : c === "]" ? "&#93;" : c === "(" || c === ")" ? c : `\\${c}`,
-  );
+/** Short server text (a name, a headline) on one line, shown exactly as written. */
+export const escapeMd = (text: string) => escapeMarkdown(text.replace(/\s+/g, " ").trim(), { newlines: "space" });
 
-export const escapeMd = (text: string) => escapeSyntax(text.replace(/\s+/g, " ").trim());
+/** For text that may keep its Markdown: images become text, so showing it never loads a remote picture. */
+export const withoutImages = (markdown: string) => markdown.replace(/!\[/g, "!&#91;").replace(/<(?=img\b)/gi, "&#60;");
 
 /**
  * A message is written in Markdown on Cosign, so it renders as Markdown here, inside a block quote so it cannot forge
@@ -38,29 +35,26 @@ export const escapeMd = (text: string) => escapeSyntax(text.replace(/\s+/g, " ")
 export const quote = (text: string) =>
   text
     .split(/\r\n|\r|\n/)
-    .map((line) => `> ${line.trimEnd().replace(/!\[/g, "!&#91;")}`)
+    .map((line) => `> ${withoutImages(line.trimEnd())}`)
     .join("\n");
 
-/** "/profile/nominee/<id>" -> "<id>"; undefined for any other path (organizations, for instance). */
-export const nomineeIdFromPath = (profileUrl: string) => /\/profile\/nominee\/([^/?#]+)/.exec(profileUrl)?.[1];
+/** "/profile/person/<id>" -> "<id>"; undefined for any other path. */
+export const personIdFromPath = (path: string | null | undefined) =>
+  /\/profile\/person\/([^/?#]+)/.exec(path ?? "")?.[1];
 
-export const nomineeUrl = (nomineeId: string) => `${COSIGN_ORIGIN}/profile/nominee/${encodeURIComponent(nomineeId)}`;
+/** "/profile/native-organization/<id>" -> "<id>"; undefined for any other path. */
+export const organizationIdFromPath = (path: string | null | undefined) =>
+  /\/profile\/native-organization\/([^/?#]+)/.exec(path ?? "")?.[1];
 
-/** A person's page: on Cosign when they're on it, else their X profile. Never the raw server `profileUrl`. */
-export const personUrl = (nomineeId: string | null, handle: string) =>
-  nomineeId ? nomineeUrl(nomineeId) : xProfile(handle).url;
-
-/** A company's logo. List entries give companies a `kind=person` image URL, which serves a blank square. */
-export const organizationImage = (organizationId: string) =>
-  `${COSIGN_ORIGIN}/api/profile-image?kind=organization&id=${encodeURIComponent(organizationId)}&size=128`;
-
-export const xProfile = (handle: string) => {
-  const name = handle.replace(/^@/, "");
-  return { label: `@${name}`, url: `https://x.com/${encodeURIComponent(name)}` };
-};
+/** A person's Cosign page: the one the server names, else the page for their id. */
+export const personUrl = (profileUrl: string | null, personIdentityId: string) =>
+  absolute(profileUrl ?? `/profile/person/${encodeURIComponent(personIdentityId)}`);
 
 export const unreadCount = (conversations: Conversation[] = [], requests: NetworkRequest[] = []) =>
-  conversations.filter((c) => c.unread).length + requests.filter((r) => !r.closed).length;
+  conversations.filter((c) => c.unread).length + requests.length;
+
+export const experienceTitle = ({ role, companyName }: RequestExperience) =>
+  role ? `${role} at ${companyName}` : companyName;
 
 /**
  * A request's one-line summary for the menu bar. People write their taglines like LinkedIn headlines, as segments
@@ -69,19 +63,16 @@ export const unreadCount = (conversations: Conversation[] = [], requests: Networ
 export function requestSubtitle({
   tagline,
   experiences,
-}: Pick<NetworkRequest, "tagline" | "experiences">): string | undefined {
+}: Pick<NetworkRequest["display"], "tagline" | "experiences">): string | undefined {
   const line = tagline?.trim();
   if (line) return line.split(/\s\|(?:\s|$)/)[0].trim();
-  const role = experiences.find((e) => /\bPresent$/.test(e.dateRange ?? ""));
-  return role ? `${role.title} at ${role.organizationName}` : undefined;
+  const current = experiences.find((e) => (e.endDate ? e.endDate === "Present" : e.startDate));
+  return current ? experienceTitle(current) : undefined;
 }
 
 export function profilePhoto(imageUrl?: string | null): string | null {
-  const url = URL.parse(imageUrl ?? "");
-  if (url?.protocol !== "https:") return null;
-  url.searchParams.set("raycast-width", "96");
-  url.searchParams.set("raycast-height", "96");
-  return `![](${url.href.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+  if (!imageUrl || URL.parse(imageUrl)?.protocol !== "https:") return null;
+  return image(imageUrl, { width: 96, height: 96 });
 }
 
 const stamp = (ms: number) =>
@@ -108,17 +99,6 @@ export function threadMarkdown(counterpart: InboxParty, messages: ThreadMessage[
     })
     .join("\n\n---\n\n");
 }
-
-const SIGNAL_LABELS: Record<string, string> = {
-  have_met: "Have met",
-  already_know_each_other: "Already know each other",
-  work_with: "Would work with",
-  meet: "Would meet",
-};
-
-export const signalLabel = (kind: string) =>
-  (Object.hasOwn(SIGNAL_LABELS, kind) ? SIGNAL_LABELS[kind] : undefined) ??
-  kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const list = (parts: string[]) =>
   parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");

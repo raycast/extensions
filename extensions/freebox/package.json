@@ -1,0 +1,143 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "freebox",
+  "title": "Freebox",
+  "description": "Surveillez et gérez votre Freebox Server, votre réseau, le Wi-Fi et vos téléchargements.",
+  "icon": "extension-icon.png",
+  "author": "chupi",
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "freebox-status",
+      "title": "État de la connexion",
+      "subtitle": "Freebox",
+      "description": "Affichez l’état de la connexion et les débits dans la barre des menus.",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "keywords": [
+        "Connection Status"
+      ]
+    },
+    {
+      "name": "authorize-freebox",
+      "title": "Associer la Freebox",
+      "subtitle": "Freebox",
+      "description": "Autorisez Raycast à accéder à votre Freebox depuis son écran.",
+      "mode": "view",
+      "keywords": [
+        "Authorize Freebox"
+      ]
+    },
+    {
+      "name": "connection-details",
+      "title": "Détails de la connexion",
+      "subtitle": "Freebox",
+      "description": "Consultez les débits, les informations du serveur et l’historique des dernières 24 heures.",
+      "mode": "view",
+      "keywords": [
+        "Connection Details"
+      ]
+    },
+    {
+      "name": "devices",
+      "title": "Appareils connectés",
+      "subtitle": "Freebox",
+      "description": "Recherchez les appareils du réseau et copiez leurs adresses IP.",
+      "mode": "view",
+      "keywords": [
+        "Network Devices"
+      ]
+    },
+    {
+      "name": "wifi",
+      "title": "Wi-Fi",
+      "subtitle": "Freebox",
+      "description": "Gérez le Wi-Fi et affichez un code QR pour vos invités.",
+      "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Téléchargements",
+      "subtitle": "Freebox",
+      "description": "Gérez les téléchargements de votre Freebox.",
+      "mode": "view",
+      "keywords": [
+        "Downloads"
+      ]
+    },
+    {
+      "name": "reboot",
+      "title": "Redémarrer la Freebox",
+      "subtitle": "Freebox",
+      "description": "Confirmez le redémarrage et suivez le rétablissement de la connexion Internet.",
+      "mode": "no-view",
+      "keywords": [
+        "Restart Freebox"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "freeboxHost",
+      "type": "textfield",
+      "title": "Adresse de la Freebox",
+      "description": "Nom ou adresse IP locale de la Freebox, ou URL HTTPS complète avec un certificat de confiance.",
+      "placeholder": "mafreebox.freebox.fr",
+      "default": "mafreebox.freebox.fr",
+      "required": false
+    },
+    {
+      "name": "allowLocalHttp",
+      "type": "checkbox",
+      "title": "HTTP local",
+      "label": "Autoriser le HTTP local",
+      "required": false,
+      "default": false,
+      "description": "Uniquement sur un réseau de confiance. Les jetons et les clés Wi-Fi circulent en clair. Privilégiez une adresse HTTPS de confiance."
+    },
+    {
+      "name": "appToken",
+      "type": "password",
+      "title": "Jeton d’application",
+      "description": "Jeton existant pour com.raycast.freebox. Laissez ce champ vide pour associer la Freebox automatiquement.",
+      "required": false,
+      "placeholder": "Jeton Freebox facultatif"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.0",
+    "@raycast/utils": "2.3.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"Use npm run publish to submit this extension to Raycast.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "freebox-overview",
+      "title": "Aperçu Freebox",
+      "description": "Consultez l’état de la connexion Internet et les débits de votre Freebox.",
+      "interval": "1m"
+    }
+  ]
+}

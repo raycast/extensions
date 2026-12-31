@@ -1,5 +1,9 @@
 # Spotify Player Changelog
 
+## [Fix Widget Flicker] - 2026-12-16
+
+- Keep “Nothing playing” visible during quick playback checks when Spotify is closed (#35062).
+
 ## [Now Playing Playlist Status & Cache] - 2026-12-13
 
 - Cache track-in-playlist membership in memory by playlist `snapshot_id` so revisiting Now Playing avoids re-scanning unchanged playlists

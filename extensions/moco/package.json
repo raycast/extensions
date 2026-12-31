@@ -78,7 +78,7 @@
     "@raycast/api": "^1.43.2",
     "@raycast/utils": "1.5.2",
     "axios": "^1.18.0",
-    "zod": "^3.20.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "18.8.3",
@@ -87,7 +87,8 @@
     "@typescript-eslint/parser": "^5.0.0",
     "eslint": "^7.32.0",
     "eslint-config-prettier": "^8.3.0",
-    "prettier": "^3.5.3"
+    "prettier": "^3.5.3",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -101,6 +102,7 @@
   ],
   "overrides": {
     "brace-expansion": "5.0.13",
-    "fast-uri": "3.1.9"
+    "fast-uri": "3.1.9",
+    "flat-cache@3": "4.0.1"
   }
 }

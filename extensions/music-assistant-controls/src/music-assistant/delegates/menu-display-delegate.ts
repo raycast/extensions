@@ -1,5 +1,6 @@
 import { StoredQueue } from "../../player-selection/use-selected-player-id";
 import { PlayerQueue, PlayerState, Player } from "../external-code/interfaces";
+import { isGroupLeader } from "./player-grouping-delegate";
 
 export function findActiveQueue(queues: PlayerQueue[], storedQueueId?: StoredQueue): PlayerQueue | undefined {
   if (queues.length === 0) return undefined;
@@ -49,9 +50,9 @@ export function createQueueSelection(queue: PlayerQueue): { title?: string; queu
 }
 
 export function isDisplayablePlayer(player: Player): boolean {
-  const isGroupLeader = player.group_childs && player.group_childs.length > 0;
+  const isLeader = isGroupLeader(player);
   const isStandalone = !player.synced_to;
-  return isGroupLeader || isStandalone;
+  return isLeader || isStandalone;
 }
 
 export function getDisplayableQueues(queues: PlayerQueue[], players: Player[]): PlayerQueue[] {

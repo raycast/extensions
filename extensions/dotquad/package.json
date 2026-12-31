@@ -1,0 +1,372 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dotquad",
+  "title": "Dotquad",
+  "description": "See your IP and VPN status, test your internet speed, look up any IP or domain, check links, and grade a domain.",
+  "icon": "icon.png",
+  "author": "dotquad",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Web",
+    "Security"
+  ],
+  "keywords": [
+    "ip address",
+    "vpn",
+    "whois",
+    "dns",
+    "asn",
+    "subnet",
+    "domain",
+    "speed test",
+    "link checker",
+    "local ip"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "my-ip",
+      "title": "Show My IP",
+      "subtitle": "Dotquad",
+      "description": "Shows your public IP address and whether it belongs to a VPN, and this Mac's local IP, router and DNS servers.",
+      "mode": "view"
+    },
+    {
+      "name": "look-up",
+      "title": "Look up IP or Domain",
+      "subtitle": "Dotquad",
+      "description": "Looks up an IP address, domain, ASN or CIDR range. Also works as a fallback command.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "IP, Domain, ASN or CIDR",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "grade-domain",
+      "title": "Grade Domain",
+      "subtitle": "Dotquad",
+      "description": "Grades a domain from A+ to F on HTTPS, email, DNS, registration and DNSSEC, with a fix for each problem.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "domain",
+          "type": "text",
+          "placeholder": "example.com",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "test-speed",
+      "title": "Test Internet Speed",
+      "subtitle": "Dotquad",
+      "description": "Measures download, upload and latency, idle and under load. Takes about 20 seconds and uses up to 1.3 GB.",
+      "mode": "view",
+      "keywords": [
+        "speed test",
+        "bandwidth",
+        "latency"
+      ]
+    },
+    {
+      "name": "check-link",
+      "title": "Check Link",
+      "subtitle": "Dotquad",
+      "description": "Shows the warning signs of a scam in a link, and where it really goes, before you open it.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Paste a Link",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "my-public-ip",
+      "title": "Get My Public IP",
+      "description": "Gets this computer's public IP address as dotquad.app sees it: where it appears to be, its network, and whether it's a VPN, proxy, Tor, hosting or relay address."
+    },
+    {
+      "name": "am-i-on-vpn",
+      "title": "Check My VPN",
+      "description": "Says whether this computer is on a VPN, from two checks: whether its internet traffic goes through a VPN tunnel, and whether dotquad.app knows its public IP address as a VPN's. A VPN that carries only some traffic doesn't show as a tunnel."
+    },
+    {
+      "name": "my-local-network",
+      "title": "Get My Local Network",
+      "description": "Gets this computer's side of the network: the connection in use, its local IP addresses, router and DNS servers."
+    },
+    {
+      "name": "test-speed",
+      "title": "Test Internet Speed",
+      "description": "Measures this computer's internet connection: download and upload in Mbit/s, latency and jitter in ms, and how much latency rises while the line is busy. Takes about 20 seconds and uses up to 1.3 GB, so use it only when the user asks for a speed test."
+    },
+    {
+      "name": "look-up",
+      "title": "Look up IP or Domain",
+      "description": "Looks up an IP address (location, network, VPN or hosting), a domain (DNS records and registration), an ASN (its owner) or a CIDR range (its addresses)."
+    },
+    {
+      "name": "grade-domain",
+      "title": "Grade Domain",
+      "description": "Grades a domain from A+ to F on HTTPS, email, DNS, registration and DNSSEC, and lists each problem with its fix."
+    },
+    {
+      "name": "check-link",
+      "title": "Check Link",
+      "description": "Checks a link for the warning signs of a scam, and follows it to say where it really goes. It doesn't open the link on this computer."
+    }
+  ],
+  "ai": {
+    "instructions": "Never call a link, domain or address safe: no warning signs isn't a guarantee. Locations come from IP data and can be wrong, so say where an address appears to be. Call the time data takes to travel latency, not ping.",
+    "evals": [
+      {
+        "input": "@dotquad what's my public IP address?",
+        "mocks": {
+          "my-public-ip": {
+            "ip": "203.0.113.42",
+            "version": 4,
+            "hostname": null,
+            "location": {
+              "city": "Newark",
+              "region": "New Jersey",
+              "country": "US"
+            },
+            "network": {
+              "asn": "AS64500",
+              "org": "Example Net"
+            },
+            "privacy": {
+              "vpn": false,
+              "proxy": false,
+              "tor": false,
+              "hosting": false,
+              "relay": null
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "my-public-ip"
+          },
+          {
+            "includes": "203.0.113.42"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad am I on a VPN?",
+        "mocks": {
+          "am-i-on-vpn": {
+            "vpn": true,
+            "tunnel": "utun4",
+            "public_ip_is_vpn": true,
+            "relay": null,
+            "hosting": true,
+            "network": "Example Net",
+            "note": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "am-i-on-vpn"
+          },
+          {
+            "meetsCriteria": "Says the user is on a VPN"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad what's my router's address?",
+        "mocks": {
+          "my-local-network": {
+            "interface": "en0",
+            "kind": "Wi-Fi",
+            "ipv4": "192.168.1.20",
+            "ipv6": null,
+            "router": "192.168.1.1",
+            "dns": [
+              "192.168.1.1"
+            ],
+            "tunnel": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "my-local-network"
+          },
+          {
+            "includes": "192.168.1.1"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad test my internet speed",
+        "mocks": {
+          "test-speed": {
+            "download_mbps": 412.3,
+            "upload_mbps": 38.1,
+            "upload_error": null,
+            "latency_ms": 12,
+            "jitter_ms": 1.2,
+            "latency_added_under_load_ms": 8.4,
+            "under_load_grade": "good",
+            "finding": "Stays quick when busy",
+            "through_vpn": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "test-speed"
+          },
+          {
+            "includes": "412"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad who owns 8.8.8.8?",
+        "mocks": {
+          "look-up": {
+            "ip": "8.8.8.8",
+            "version": 4,
+            "hostname": "dns.google",
+            "location": {
+              "city": "Mountain View",
+              "region": "California",
+              "country": "US"
+            },
+            "network": {
+              "asn": "AS15169",
+              "org": "Google LLC"
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "look-up",
+              "arguments": {
+                "query": "8.8.8.8"
+              }
+            }
+          },
+          {
+            "includes": "Google"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad why did example.com get its grade?",
+        "mocks": {
+          "grade-domain": {
+            "domain": "example.com",
+            "grade": "C",
+            "score": 76,
+            "problems": 1,
+            "sections": [
+              {
+                "id": "https",
+                "title": "HTTPS and headers",
+                "grade": "F",
+                "findings": [
+                  {
+                    "id": "hsts",
+                    "level": "fail",
+                    "title": "No HSTS",
+                    "detail": "Browsers can still be sent to the plain HTTP version. Add a Strict-Transport-Security header.",
+                    "points": 10
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "grade-domain",
+              "arguments": {
+                "domain": "example.com"
+              }
+            }
+          },
+          {
+            "includes": "HSTS"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad is https://example.com/ safe to open?",
+        "mocks": {
+          "check-link": {
+            "url": "https://example.com/",
+            "final": {
+              "url": "https://example.com/",
+              "domain": "example.com",
+              "status": 200
+            },
+            "redirects": [],
+            "signals": [
+              {
+                "id": "age",
+                "level": "good",
+                "title": "example.com was registered in 1995",
+                "detail": "Scam sites rarely are this old, though old sites can be hacked."
+              }
+            ],
+            "verdict": "no_warning_signs"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-link",
+              "arguments": {
+                "url": {
+                  "includes": "example.com"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says no warning signs were found, without promising that the link is safe"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@dotquad/net": "^0.1.0",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}

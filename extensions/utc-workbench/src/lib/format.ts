@@ -11,17 +11,21 @@ export function formatDelta(deltaMs: number): string {
   if (abs < 1000) {
     return `${sign}${abs.toString()}ms`;
   }
-  if (abs < 60_000) {
-    const s = (abs / 1000).toFixed(1);
-    return `${sign}${s}s`;
+  // Round to the smallest unit shown before splitting, so a value just under
+  // a unit boundary carries over ("2m", not "1m 60s").
+  const tenths = (abs / 1000).toFixed(1);
+  if (tenths !== "60.0" && abs < 60_000) {
+    return `${sign}${tenths}s`;
   }
-  if (abs < 3_600_000) {
-    const min = Math.floor(abs / 60_000);
-    const s = Math.round((abs % 60_000) / 1000);
+  const totalSeconds = Math.round(abs / 1000);
+  if (totalSeconds < 3600) {
+    const min = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
     return s > 0 ? `${sign}${min.toString()}m ${s.toString()}s` : `${sign}${min.toString()}m`;
   }
-  const hr = Math.floor(abs / 3_600_000);
-  const min = Math.round((abs % 3_600_000) / 60_000);
+  const totalMinutes = Math.round(abs / 60_000);
+  const hr = Math.floor(totalMinutes / 60);
+  const min = totalMinutes % 60;
   return min > 0 ? `${sign}${hr.toString()}h ${min.toString()}m` : `${sign}${hr.toString()}h`;
 }
 
@@ -63,25 +67,28 @@ export function formatRelative(epochMs: number, options?: FormatRelativeOptions)
     return "just now";
   }
 
-  if (totalSeconds < 60) {
-    const s = Math.round(totalSeconds);
-    const label = `${s.toString()}s`;
+  // Round to the smallest unit shown before splitting, as in formatDelta.
+  const roundedSeconds = Math.round(totalSeconds);
+  if (roundedSeconds < 60) {
+    const label = `${roundedSeconds.toString()}s`;
     return isPast ? `${label} ago` : `in ${label}`;
   }
-  if (totalSeconds < 3600) {
-    const m = Math.floor(totalSeconds / 60);
-    const s = Math.round(totalSeconds % 60);
+  if (roundedSeconds < 3600) {
+    const m = Math.floor(roundedSeconds / 60);
+    const s = roundedSeconds % 60;
     const label = s > 0 ? `${m.toString()}m ${s.toString()}s` : `${m.toString()}m`;
     return isPast ? `${label} ago` : `in ${label}`;
   }
-  if (totalSeconds < 86_400) {
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.round((totalSeconds % 3600) / 60);
+  const roundedMinutes = Math.round(totalSeconds / 60);
+  if (roundedMinutes < 1440) {
+    const h = Math.floor(roundedMinutes / 60);
+    const m = roundedMinutes % 60;
     const label = m > 0 ? `${h.toString()}h ${m.toString()}m` : `${h.toString()}h`;
     return isPast ? `${label} ago` : `in ${label}`;
   }
-  const d = Math.floor(totalSeconds / 86_400);
-  const h = Math.round((totalSeconds % 86_400) / 3_600);
+  const roundedHours = Math.round(totalSeconds / 3_600);
+  const d = Math.floor(roundedHours / 24);
+  const h = roundedHours % 24;
   const label = h > 0 ? `${d.toString()}d ${h.toString()}h` : `${d.toString()}d`;
   return isPast ? `${label} ago` : `in ${label}`;
 }

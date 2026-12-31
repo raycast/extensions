@@ -1,5 +1,9 @@
 # RipClip Changelog
 
+## [YouTube, TikTok and X links] - 2026-12-18
+
+- Import Video Link now names every source it takes: Kick, Twitch, YouTube, TikTok and X links, podcast episodes and video file links.
+
 ## [Initial Version] - 2026-12-15
 
 - Import Video Link: send a stream, VOD, podcast or video link to RipClip.

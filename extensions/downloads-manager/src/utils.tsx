@@ -121,24 +121,22 @@ export function getDownloadsCount(): number {
 
 type DownloadOrder = "addTime" | "createTime" | "modifiedTime" | "birthTime";
 
-function compareDownloads(a: Download, b: Download, order: DownloadOrder): number {
-  let difference: number;
+function getDownloadTime(download: Download, order: DownloadOrder): number {
   switch (order) {
     case "addTime":
-      difference = b.addedAt.getTime() - a.addedAt.getTime();
-      break;
+      return download.addedAt.getTime();
     case "createTime":
-      difference = b.createdAt.getTime() - a.createdAt.getTime();
-      break;
+      return download.createdAt.getTime();
     case "birthTime":
-      difference = b.birthAt.getTime() - a.birthAt.getTime();
-      break;
+      return download.birthAt.getTime();
     case "modifiedTime":
     default:
-      difference = b.lastModifiedAt.getTime() - a.lastModifiedAt.getTime();
-      break;
+      return download.lastModifiedAt.getTime();
   }
+}
 
+function compareDownloads(a: Download, b: Download, order: DownloadOrder): number {
+  const difference = getDownloadTime(b, order) - getDownloadTime(a, order);
   return difference || a.file.localeCompare(b.file);
 }
 
@@ -286,6 +284,12 @@ export async function getLatestDownloadAsync(): Promise<Download | undefined> {
 // Skips counting the items inside each folder, which callers of this do not need.
 export async function getDownloadsByLatestOrderAsync(): Promise<Download[]> {
   return getDownloadsInOrderAsync(latestDownloadOrder, undefined, 0, null, false);
+}
+
+// The newest downloads, using the "Latest Download Order" preference, with the time that order sorts by.
+export async function getLatestDownloadsAsync(limit: number): Promise<(Download & { time: number })[]> {
+  const downloads = await getDownloadsInOrderAsync(latestDownloadOrder, limit, 0, null, false);
+  return downloads.map((download) => ({ ...download, time: getDownloadTime(download, latestDownloadOrder) }));
 }
 
 export function getLatestDownload() {
@@ -660,6 +664,23 @@ export function formatFileSize(bytes: number): string {
   const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+}
+
+// A short relative time such as "Just now", "5m ago" or "Dec 3". Empty for a missing or invalid time.
+export function formatAge(time: number, now: number = Date.now()): string {
+  if (!Number.isFinite(time) || time <= 0) return "";
+  const difference = now - time;
+  // A time more than a minute in the future gets the date branch below.
+  if (difference >= -60_000) {
+    const minutes = Math.floor(difference / 60_000);
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+    if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d ago`;
+  }
+  const date = new Date(time);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: sameYear ? undefined : "numeric" });
 }
 
 export function getFileExtension(filename: string): string {

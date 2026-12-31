@@ -225,3 +225,24 @@ test("keeps the selected row on the page when a refresh sorts it below the cutof
   // Once every row is loaded there is nothing more to load, selection or not.
   assert.deepEqual(takePage(processes, 40, isSelected(25)), { items: processes, hasMore: false });
 });
+
+test("search shows a grouped process that matches as its own row when its group does not", () => {
+  const ssh = process({ id: 301, pid: 300, processName: "ssh", path: "/usr/bin/ssh" });
+  const terminal = process({
+    id: 300,
+    type: "aggregatedApp",
+    processName: "Terminal",
+    appName: "Terminal",
+    childProcessIds: [301],
+    childProcesses: [ssh],
+  });
+
+  assert.deepEqual(
+    selectProcesses([terminal], { ...options, query: "ssh" }).map((row) => row.id),
+    [301],
+  );
+  assert.deepEqual(
+    selectProcesses([terminal], { ...options, query: "terminal" }).map((row) => row.id),
+    [300],
+  );
+});

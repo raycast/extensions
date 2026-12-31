@@ -21,5 +21,5 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, id, ...query }: Input) => {
-  return request("get", "/sites/{site}/reports/{id}/results", { path: { site, id }, query })
+  return request("get", "/sites/{site}/reports/{reportId}/results", { path: { site, reportId: id }, query })
 })

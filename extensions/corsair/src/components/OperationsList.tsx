@@ -50,8 +50,11 @@ export function OperationsList({ app }: { app: string }) {
           key={op.path}
           icon={appIcon(app)}
           title={op.description || op.path}
-          subtitle={withInput ? undefined : op.path}
-          accessories={[{ tag: { value: op.risk, color: RISK_COLORS[op.risk] ?? Color.SecondaryText } }]}
+          subtitle={withInput || !op.description ? undefined : op.path}
+          accessories={[
+            ...(op.cost ? [{ text: op.cost }] : []),
+            { tag: { value: op.risk, color: RISK_COLORS[op.risk] ?? Color.SecondaryText } },
+          ]}
           detail={
             <List.Item.Detail
               markdown={`**${op.path}**\n\n${op.description}\n\n\`\`\`ts\n${op.input ?? op.needs ?? ""}\n\`\`\``}

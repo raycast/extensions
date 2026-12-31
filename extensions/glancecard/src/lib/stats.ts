@@ -1,6 +1,6 @@
 // The numbers behind a card, for Raycast AI: glancecard's own models, cut to what answers questions.
 import type { StarHistory } from "glancecard";
-import { isStale, keptCard, profileOf, readCard, repoOf, type Card, type Target } from "./cards";
+import { isStale, keptCard, profileOf, readCard, repoOf, reviewOf, type Card, type Target } from "./cards";
 
 /** The kept card while it is fresh, a new read otherwise. */
 export async function freshCard(target: Target): Promise<Card> {
@@ -94,5 +94,62 @@ export function repositoryStats(card: Card) {
     starHistory: starsOf(m.stars),
     readAt: card.data.fetchedAt,
     url: `https://github.com/${r.nameWithOwner}`,
+  };
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** The year card's numbers: what `glancecard year <login> --json` prints, without the calendar's days. */
+export function yearStats(card: Card) {
+  const m = reviewOf(card);
+  return {
+    login: m.user.login,
+    name: m.user.name,
+    year: m.year,
+    soFar: !m.finished,
+    from: `${m.year}-01-01`,
+    through: m.through,
+    days: m.elapsed,
+    contributions: m.total,
+    commits: m.commits,
+    repositoriesCommittedTo: m.contributedRepos,
+    pullRequests: m.prs,
+    issues: m.issues,
+    reviews: m.reviews,
+    newRepositories: m.newRepos,
+    releases: m.releases.count,
+    repositoriesWithReleases: m.releases.repos,
+    starsEarned: m.stars,
+    activeDays: m.activeDays,
+    longestStreak: m.longest,
+    busiestDay: m.busiestDay && { on: m.busiestDay.day, contributions: m.busiestDay.count },
+    busiestMonth: m.busiestMonth && { month: MONTHS[m.busiestMonth.month], contributions: m.busiestMonth.count },
+    busiestWeekday: m.busiestWeekday && {
+      weekday: WEEKDAYS[m.busiestWeekday.weekday],
+      contributions: m.busiestWeekday.count,
+    },
+    months: m.months.filter((x) => !x.future).map((x) => ({ month: MONTHS[x.month], contributions: x.count })),
+    topRepositories: m.topRepos.map((r) => ({
+      repository: `${r.owner}/${r.name}`,
+      commits: r.commits,
+      language: r.primaryLanguage?.name ?? null,
+    })),
+    languagesByCommits: m.languages.map((l) => ({ language: l.name, commits: l.count })),
+    readAt: card.data.fetchedAt,
+    url: `https://github.com/${m.user.login}`,
   };
 }

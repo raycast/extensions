@@ -2,8 +2,8 @@
 // with Grok's own web search, X search, and code execution when the user turns them
 // on, and with images the user attaches. No Raycast imports, so tests run it under plain Node with a fake `fetch`.
 
-import type { CreateParams, InputItem, ServerToolCall, Tool } from "@xai-official/sdk"
-import { codeExecution, webSearch, xSearch } from "@xai-official/sdk/tools"
+import type { CreateParams, InputItem, ServerToolCall, Tool } from "@grok/sdk"
+import { codeExecution, webSearch, xSearch } from "@grok/sdk/tools"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Clock from "effect/Clock"

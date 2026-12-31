@@ -38,14 +38,29 @@ has already cached.
 
 ### Auto Renew Authorization
 
-The 1Password CLI session expires after about ten minutes. Once it does, the next
-command has to re-authorize, and if the desktop app asks you to confirm, that request
-blocks until you answer it.
+The 1Password CLI session expires after about ten minutes of inactivity. Once it does,
+the next command has to re-authorize, and if the desktop app asks you to confirm, that
+request blocks until you answer it.
 
 This command keeps the session from getting that far. It is a background command, so
 Raycast keeps it disabled until you ask for it: open **Raycast Settings → Extensions →
-1Password → Auto Renew Authorization** and enable background refresh in that command's
-preferences.
+1Password → Auto Renew Authorization** and enable the command and background refresh in
+that command's preferences. Running the command once manually also enables background
+refresh.
+
+On Windows, a few things outside the extension's control still require one new prompt:
+
+- Restarting Raycast starts a new backend process, and 1Password ties CLI authorization
+  to that process. The first renewal or command after a restart prompts once, then
+  renewal keeps it alive again.
+- Locking 1Password (including when Windows locks) revokes all CLI authorization. After
+  you unlock 1Password, the first command you run prompts once, then renewal resumes.
+  Auto Renew Authorization won't call the CLI once the session has already expired, so
+  after a long lock or sleep the prompt waits for your next command instead of appearing
+  in the background. To avoid it entirely, turn off **Lock 1Password when computer locks**
+  in 1Password's settings.
+- If background refresh stays off or a renewal is missed past the ten-minute window, the
+  next command prompts once and renewal resumes from there.
 
 ## Preferences
 

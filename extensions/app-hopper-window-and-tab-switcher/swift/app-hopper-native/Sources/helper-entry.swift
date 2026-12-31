@@ -10,6 +10,10 @@ func helperExecutablePath() -> String {
 /// Workers use the same Store-built executable and keep their original stdout protocols.
 @raycast
 func runHelper(helper: String, args: [String]) async {
+  // The session answers from the main queue instead of holding the main actor for its lifetime.
+  if helper == "macos-session" {
+    await DesktopSession.run()
+  }
   await MainActor.run {
     do {
       switch helper {
@@ -18,14 +22,10 @@ func runHelper(helper: String, args: [String]) async {
         print(String(decoding: data, as: UTF8.self))
       case "macos-windows":
         try MacOSWindowsHelper.run(args: args)
-      case "macos-desktop":
-        try MacOSWindowsHelper.handleDesktopSnapshot()
       case "macos-application":
         try handleApplicationAction(args: args)
       case "macos-scoped-windows":
         try MacOSWindowsHelper.handleScopedWindows(args: args)
-      case "macos-ax-windows":
-        try MacOSWindowsHelper.handleAXWindows(args: args)
       case "macos-visibility":
         handleWatchVisibility()
       case "chromium-ax":

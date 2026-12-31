@@ -4,20 +4,20 @@ An interactive macOS keyboard visualizer, conflict resolver, ergonomic advisor, 
 
 ## View the map in Raycast
 
-Run **View Hotkeys Map** to see the keyboard inside Raycast. Press `⌥1` for Keyboard Map, `⌥2` for Free Keys, or `⌥3` for Heatmap. Use `⇧⌘M` to choose a modifier and `⇧⌘0` to clear it. The editor uses `⌥1`–`⌥3` for views and `⌥M` / `⌥0` for the modifier filter. In Raycast, open the action panel (`⌘K`) to see the shortcuts or change your keyboard layout and profile. A number on a key counts its bindings. An exclamation mark identifies a conflict.
+Run **View Hotkeys Map** to see the keyboard inside Raycast. Press `⌥1` for Keyboard Map, `⌥2` for Free Keys, or `⌥3` for Heatmap. Use `⇧⌘M` to choose a modifier and `⇧⌘0` to clear it. The editor uses `⌥1`–`⌥4` for views (Map, Free Keys, Heatmap, Strain) and `⇧⌘M` / `⇧⌘0` (or `⌥M` / `⌥0`) for the modifier filter. In Raycast, open the action panel (`⌘K`) to see the shortcuts or change your keyboard layout, keymap (QWERTY, QWERTZ, AZERTY, Dvorak, Colemak), and profile. You can also set your defaults in the extension preferences. A number on a key counts its bindings. An exclamation mark identifies a conflict.
 
-Press Return for **Find Shortcut**. Search by name, key, group, or alias. To find an exact binding, type its symbols (`⇧⌘V`) or its modifier names in any order (`cmd+shift+v`). Use the arrow keys to browse matches and Return to copy the selected shortcut or alias. Selecting a shortcut or alias from **Hotkeys Menu Bar** opens its details directly.
+Press Return for **Find Shortcut**. Search by name, key, group, or alias. To find an exact binding, type its symbols (`⇧⌘V`) or its modifier names in any order (`cmd+shift+v`). Use the arrow keys to browse matches, view ergonomics ratings, press Return to copy, or choose **Open Key in Editor** to jump straight to that key. Selecting a shortcut or alias from **Hotkeys Menu Bar** opens its details directly.
 
 On first use, the view shows a labeled starter map. Choose **Open in Editor** to import or sync your own shortcuts, then **Refresh Map** (`⌘R`) to reload saved changes.
 
 ## Features
 
-- **Interactive Keyboard Map:** ANSI & ISO layouts across MacBook, TKL (F-Row), and Full (Numpad) profiles with color-coded, toggleable groups.
+- **Interactive Keyboard Map & Keymaps:** ANSI & ISO layouts across MacBook, TKL (F-Row), and Full (Numpad) profiles with QWERTY, QWERTZ, AZERTY, Dvorak, and Colemak keymaps and color-coded, toggleable groups.
 - **Exact Modifier & Hyper Key Filtering:** Filter by `✦ Hyper`, `✦⇧ Hyper+Shift`, `⌃⌥`, `⇧⌘`, `⌥⌘`, `⇧⌥`, single modifiers, or `Double-Tap (×2)` with live physical key highlights (distinguishing the mapped Hyper Key from its underlying base modifiers).
-- **Rebind, Clear & Ergonomic Suggestions:** Rebind or clear any shortcut directly from the Key Inspector, get one-click ergonomic & group-consistent free-key suggestions for Medium/Stretch bindings, rename shortcuts inline, and reassign groups.
-- **Conflict Resolver & Multi-App Layers:** Detect duplicate Raycast bindings, coexistence clashes, and overlaps with macOS or other apps. Scan enabled macOS system shortcuts (`com.apple.symbolichotkeys.plist`), scan any running macOS app's menu bar, or import VS Code / Cursor / Obsidian keybindings JSON.
-- **Practice & Productivity Tools:** Flashcard Practice Trainer (streak, accuracy, reaction time), Ergonomics & Hand-Balance Dashboard, Free Keys drafting mode, Heatmap, Live Keyboard Test, Aliases prefix-overlap audit, `⌘K` Command Palette, SVG Export, JSON Import/Export, and Print / PDF Cheat Sheet.
-- **Hotkeys Menu Bar:** Quick-glance menu bar cheat sheet grouped by category with direct access to each shortcut or alias in Raycast.
+- **Drag-and-Drop Rebinding, Diff Preview & Undo/Redo:** Drag shortcuts directly onto keys on the visual keyboard with live conflict and ergonomics preview, review a Before → After Diff Preview modal before applying changes, and undo/redo edits with `⌘Z` / `⇧⌘Z`.
+- **Conflict Resolver, App Presets & Importers:** Detect duplicate Raycast bindings, coexistence clashes, and overlaps with macOS or other apps. Scan enabled macOS system shortcuts (`com.apple.symbolichotkeys.plist`), scan any running macOS app's menu bar, load built-in presets (Arc, Figma, Linear, Notion), or import VS Code / Cursor / Obsidian / Karabiner-Elements / BetterTouchTool configs.
+- **Spaced-Repetition Practice & Finger-Load Ergonomics:** Spaced-Repetition Practice Trainer with Drill by Group, persistent stats, and optional native `CGEventTap` global hotkey interception (Safe Practice) so Raycast doesn't trigger while drilling; Per-Finger Load chart and Same-Hand Strain keyboard overlay mode; Free Keys drafting, Heatmap, Live Keyboard Test, Aliases audit, `⌘K` Command Palette, SVG Export, JSON Import/Export, and Print / PDF Cheat Sheet.
+- **Hotkeys Menu Bar & Preferences:** Quick-glance menu bar cheat sheet grouped by category, plus Raycast extension preferences for default layout, keymap, profile, theme, and Hyper Key Shift setting.
 
 ## Free vs. Raycast Pro (Optional MCP Sync)
 
@@ -38,4 +38,4 @@ If you previously configured a token in the viewer, set it again in Raycast pref
 
 ## Accessibility Permission
 
-Scanning a running app's menu bar shortcuts (**+ Add App → Scan Menu Bar**) uses macOS Accessibility APIs. When prompted, grant Accessibility access to **Raycast** under **System Settings → Privacy & Security → Accessibility**, then click **Scan Menu Bar** again. All other features work without Accessibility permission.
+Scanning a running app's menu bar shortcuts (**+ Add App → Scan Menu Bar**) and optional **Safe Practice** global shortcut interception during Practice mode use macOS Accessibility APIs. When prompted, grant Accessibility access to **Raycast** under **System Settings → Privacy & Security → Accessibility**, then retry. All other features work without Accessibility permission.

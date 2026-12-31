@@ -16,6 +16,19 @@
  * partial case.
  */
 
+/**
+ * The environment every `--dry-run` preview runs under.
+ *
+ * `HOMEBREW_NO_AUTO_UPDATE` keeps a preview from triggering the first
+ * `brew update` of the day — a read-only action must not mutate the tap.
+ *
+ * `HOMEBREW_NO_ENV_HINTS` is not cosmetic here: without it brew prints a
+ * two-line "Disable this behavior by setting …" hint on STDOUT, INSIDE the
+ * dependents block (`upgrade.rb:597-605`), and the plan reads those words as
+ * fourteen packages it would upgrade.
+ */
+export const DRY_RUN_ENV = { HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ENV_HINTS: "1" };
+
 /** One package in a section — with versions when brew printed them. */
 export interface DryRunEntry {
   name: string;
@@ -134,7 +147,7 @@ export interface UpgradeDryRunPlan {
 const SIZE_UNITS = ["B", "KB", "MB", "GB"] as const;
 
 /** `757KB` → 757000. Undefined for anything that is not one of brew's sizes. */
-function parseBrewSize(text: string): number | undefined {
+export function parseBrewSize(text: string): number | undefined {
   const match = /^(\d+(?:\.\d+)?)(B|KB|MB|GB)$/.exec(text);
   if (!match) return undefined;
   return Number(match[1]) * 1000 ** SIZE_UNITS.indexOf(match[2] as (typeof SIZE_UNITS)[number]);

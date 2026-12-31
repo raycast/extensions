@@ -6,6 +6,10 @@ import { basename, join } from "node:path";
 import { CACHE_MAX_AGE_MS, download, pruneFolders, reservePath } from "./files";
 import { type Credentials } from "./wiro";
 
+/**
+ * The API key and secret from the preferences. A cached read takes them as an argument: its cache is
+ * kept by a hash of its arguments, so after a key change nothing of the other project shows.
+ */
 export function credentials(): Credentials {
   const { apiKey, apiSecret } = getPreferenceValues<Preferences>();
   return { apiKey, apiSecret: apiSecret?.trim() ? apiSecret : undefined };

@@ -59,8 +59,7 @@
     "fast-xml-parser": "^5.7.0",
     "html-entities": "2.3.2",
     "node-fetch": "^3.3.2",
-    "raycast-toolkit": "1.0.3",
-    "tempy": "2.0.0"
+    "raycast-toolkit": "1.0.3"
   },
   "devDependencies": {
     "@types/node": "16.10.9",
@@ -80,6 +79,7 @@
   },
   "overrides": {
     "brace-expansion@1": "1.1.21",
-    "js-yaml@4": "4.3.2"
+    "js-yaml@4": "4.3.2",
+    "flat-cache@3": "4.0.1"
   }
 }

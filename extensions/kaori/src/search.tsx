@@ -15,7 +15,7 @@ import {
 import { setTimeout as delay } from "node:timers/promises";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
-import { DEBOUNCE_MS, appendInboxEntry, fetchSearch, type InboxEntry } from "./client";
+import { DEBOUNCE_MS, appendInboxEntry, fetchSearch, joinPages, type InboxEntry, type SearchSection } from "./client";
 
 const cache = new Cache({ namespace: "kaori" });
 // The Node runtime's locale can differ from the user's macOS preferences.
@@ -70,22 +70,41 @@ export default function SearchKaomojiCommand() {
   const [searchText, setSearchText] = useState("");
   const abortable = useRef<AbortController | null>(null);
   // Only fetchSearch may cache results. It checks sensitive input, fallback mode and no-store.
-  const { data, isLoading, error, revalidate } = usePromise(
-    async (rawQuery: string, baseUrl: string | undefined, lang: string) => {
-      const signal = abortable.current?.signal;
-      if (rawQuery.trim()) await delay(DEBOUNCE_MS, undefined, { signal });
-      const locale = await deviceLocale;
-      signal?.throwIfAborted();
-      const response = await fetchSearch({ baseUrl, rawQuery, lang, locale, cache, signal });
-      return { rawQuery, response };
-    },
+  const { data, isLoading, error, revalidate, pagination } = usePromise(
+    (rawQuery: string, baseUrl: string | undefined, lang: string) =>
+      async ({ cursor }: { page: number; cursor?: string }) => {
+        const signal = abortable.current?.signal;
+        if (rawQuery.trim() && !cursor) await delay(DEBOUNCE_MS, undefined, { signal });
+        const locale = await deviceLocale;
+        signal?.throwIfAborted();
+        try {
+          const page = await fetchSearch({ baseUrl, rawQuery, cursor, lang, locale, cache, signal });
+          return { data: [{ rawQuery, ...page }], hasMore: !!page.next, cursor: page.next };
+        } catch (err) {
+          // usePromise drops every loaded page on an error. Keep them and end the list here instead.
+          if (!cursor || signal?.aborted) throw err;
+          void showFailureToast(err, {
+            title: "Could not load more kaomoji",
+            primaryAction: {
+              title: "Retry",
+              onAction: (toast) => {
+                void toast.hide();
+                pagination?.onLoadMore();
+              },
+            },
+          });
+          return { data: [], hasMore: false, cursor };
+        }
+      },
     [searchText, baseUrl, lang],
     { abortable, failureToastOptions: { title: "Kaori search failed" } },
   );
 
   // Never paste or save the previous result while a different query is pending.
-  const result = !isLoading && data?.rawQuery === searchText ? data.response : undefined;
-  const { items = [], mode = "default", fromCache } = result ?? {};
+  const pages = data?.filter((page) => page.rawQuery === searchText) ?? [];
+  const mode = pages[0]?.mode;
+  const sections = joinPages(pages);
+  const hasMore = !!pages.length && !!pagination?.hasMore;
 
   function quickSaveInbox(text?: string) {
     saveInbox(inboxPath, { query: searchText.trim() || "bookmark", text });
@@ -99,20 +118,12 @@ export default function SearchKaomojiCommand() {
       target={<InboxForm initialQuery={searchText} inboxPath={inboxPath} />}
     />
   );
-  const sectionTitle =
-    mode === "default"
-      ? "Curated"
-      : mode === "lexical-fallback"
-        ? "Lexical Fallback"
-        : fromCache
-          ? "Semantic (Cached 24h)"
-          : "Semantic";
 
-  function renderSection(title: string, rows: typeof items) {
-    if (!rows.length) return null;
+  function renderSection({ title, items }: SearchSection, index: number) {
+    const open = hasMore && index === sections.length - 1;
     return (
-      <List.Section title={title} subtitle={String(rows.length)}>
-        {rows.map((item) => (
+      <List.Section key={title} title={title} subtitle={`${items.length}${open ? "+" : ""}`}>
+        {items.map((item) => (
           <List.Item
             key={item.id}
             title={item.text}
@@ -144,19 +155,16 @@ export default function SearchKaomojiCommand() {
     );
   }
 
-  const recent = result?.query === "" ? items.filter((item) => item.meme) : [];
-  const remaining = recent.length ? items.filter((item) => !item.meme) : items;
-
   return (
     <List
       filtering={false}
       isLoading={isLoading}
+      pagination={pagination && { ...pagination, hasMore, pageSize: pages[0]?.sections.at(-1)?.items.length ?? 0 }}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Describe a mood or situation… (awkward silence, 고마워, あざす)"
     >
-      {renderSection("Recently Added Memes", recent)}
-      {renderSection(sectionTitle, remaining)}
+      {sections.map(renderSection)}
       <List.EmptyView
         title={isLoading ? "Searching…" : error ? "Search unavailable" : "No matching kaomoji"}
         description={

@@ -40,6 +40,13 @@ export interface Item {
   modifiedAt?: string;
   /** ISO 8601 date of the creation. */
   createdAt?: string;
+  /**
+   * ISO 8601 date of the last time Proton Pass filled the item in, which pass-cli prints from 2.7.1. Nothing when it
+   * never did, or with an older pass-cli. Uses in Raycast are kept apart: see LastUses.
+   */
+  lastUsedAt?: string;
+  /** Pinned in Proton Pass, which pass-cli prints from 2.8.1 for items listed with their contents. */
+  pinned?: boolean;
   /** Whether the item has a note. The note itself is never part of `Item`. */
   hasNote?: boolean;
   /** Shared with the user on its own: `shareId` is then that item's share, not a vault's. */
@@ -49,6 +56,8 @@ export interface Item {
    * alias's address, a Wi-Fi network's name, an identity's full name. Never a secret.
    */
   summary?: string;
+  /** Whether the item has attachments, as its vault's list says. Their names are never part of `Item`. */
+  hasAttachments?: boolean;
   /** The folder of its vault the item is in, if any. */
   folderId?: string;
   /** The item's folder and the ones it's in, from the vault's root down, once their names are known. */
@@ -66,6 +75,14 @@ export interface Folder {
 export interface FolderRef {
   id: string;
   name: string;
+}
+
+/** A file attached to an item: what tells it apart, never its contents. */
+export interface Attachment {
+  id: string;
+  name: string;
+  /** In bytes. */
+  size?: number;
 }
 
 export interface CustomField {
@@ -86,6 +103,8 @@ export interface ItemDetail extends Item {
   totpUri?: string;
   /** The filled fields of a card, identity, alias, SSH key or Wi-Fi network, by ID (see item-fields.ts). */
   fields?: Record<string, string>;
+  /** The item's attachments, kept in memory only like the rest of its details. */
+  attachments?: Attachment[];
 }
 
 export interface PasswordOptions {

@@ -1,13 +1,16 @@
-import { Icon, Image, getPreferenceValues } from "@raycast/api";
-import { MutatePromise, useCachedPromise, useCachedState } from "@raycast/utils";
+import { Icon, type Image, getPreferenceValues } from "@raycast/api";
+import { type MutatePromise, useCachedPromise, useCachedState } from "@raycast/utils";
 import { compareAsc, format, isBefore, parseISO, startOfDay, add as addDate } from "date-fns";
-import { partition } from "lodash";
+import lodash from "lodash";
+
+const { partition } = lodash;
 import React, { useMemo } from "react";
 import { getCompletedReminders } from "swift:../../swift/AppleReminders";
 
 import { displayDueDate, getDateString, isBeforeToday, isFullDay, isOverdue, isToday } from "../helpers";
+import { resolveSearchListId, type SearchScope } from "../helpers/search-scope";
 
-import { Data, Priority, Reminder } from "./useData";
+import type { Data, Priority, Reminder } from "./useData";
 
 const { useTimeOfDayGrouping } = getPreferenceValues<Preferences.MyReminders>();
 
@@ -237,8 +240,14 @@ export type Section = {
 
 export default function useViewReminders(
   listId: string,
-  { data, searchText, execute = true }: { data?: Data; searchText?: string; execute?: boolean },
+  {
+    data,
+    searchText,
+    execute = true,
+    searchScope,
+  }: { data?: Data; searchText?: string; execute?: boolean; searchScope?: SearchScope },
 ) {
+  const queryListId = resolveSearchListId(listId, searchText, searchScope);
   const [showCompletedReminders, setShowCompletedReminders] = useCachedState(
     `show-completed-reminders-${listId}`,
     false,
@@ -249,9 +258,13 @@ export default function useViewReminders(
     mutate: mutateCompletedReminders,
     isLoading: isLoadingCompletedReminders,
     error: completedRemindersError,
-  } = useCachedPromise((listId, searchText) => getCompletedReminders(listId, searchText), [listId, searchText], {
-    execute: showCompletedReminders && execute,
-  });
+  } = useCachedPromise(
+    (queryListId, searchText) => getCompletedReminders(queryListId, searchText),
+    [queryListId, searchText],
+    {
+      execute: showCompletedReminders && execute,
+    },
+  );
 
   const viewDefault = listId === "today" || listId === "scheduled" || listId === "overdue" ? "dueDate" : "default";
 
@@ -271,14 +284,14 @@ export default function useViewReminders(
   }
 
   const reminders = useMemo(() => {
-    return data?.reminders.filter(filterRemindersByListId(listId)) ?? [];
-  }, [listId, data?.reminders]);
+    return data?.reminders.filter(filterRemindersByListId(queryListId)) ?? [];
+  }, [queryListId, data?.reminders]);
 
   const completedReminders = useMemo(() => {
     return execute && !completedRemindersError
-      ? (completedRemindersData?.filter(filterRemindersByListId(listId)) ?? [])
+      ? (completedRemindersData?.filter(filterRemindersByListId(queryListId)) ?? [])
       : [];
-  }, [listId, completedRemindersData, execute, completedRemindersError]);
+  }, [queryListId, completedRemindersData, execute, completedRemindersError]);
 
   const { sortByProp, sortedReminders, orderByProp } = useMemo(() => {
     const sortedReminders = [...reminders];
@@ -343,16 +356,16 @@ export default function useViewReminders(
     switch (groupBy) {
       case "default": {
         let title = "Reminders";
-        if (listId === "all") {
+        if (queryListId === "all") {
           title = "All";
-        } else if (listId === "today") {
+        } else if (queryListId === "today") {
           title = "Today";
-        } else if (listId === "overdue") {
+        } else if (queryListId === "overdue") {
           title = "Overdue";
-        } else if (listId === "scheduled") {
+        } else if (queryListId === "scheduled") {
           title = "Scheduled";
         } else {
-          title = data?.lists.find((list) => list.id === listId)?.title ?? "Reminders";
+          title = data?.lists.find((list) => list.id === queryListId)?.title ?? "Reminders";
         }
 
         sections = [{ title, reminders: sortedReminders }];
@@ -394,7 +407,7 @@ export default function useViewReminders(
     };
 
     return { sections, groupByProp };
-  }, [sortedReminders, groupBy, setGroupBy, completedReminders, showCompletedReminders, data, listId]);
+  }, [sortedReminders, groupBy, setGroupBy, completedReminders, showCompletedReminders, data, queryListId]);
 
   const viewProps: ViewProps = {
     groupBy: groupByProp,

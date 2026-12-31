@@ -26,6 +26,7 @@ Make sure to tick the required permissions and copy the token, next you can ente
 ## Non-Ploi API Features
 
 - Open terminal session
+- Ping server IP address
 - Copy IP address
 - Open site or server in ploi.io
 

@@ -29,15 +29,18 @@ func focusWindow(
     }
   }
   raiseTarget()
-  // A Space change can swallow the first raise. Allow the desktop animation
-  // to finish before retrying just the original window, never the tab action.
+  // A Space change can swallow the first raise, or leave another application's window in
+  // front on the destination desktop. Allow the desktop animation to finish before
+  // retrying just the original window, never the tab action.
   let retryAt = ProcessInfo.processInfo.systemUptime + 0.65
-  var canRetry = application?.bundleIdentifier == "com.officecommun.search"
+  let isSearch = application?.bundleIdentifier == "com.officecommun.search"
+  var canRetry = true
   try verifyFocusedWindow(pid: pid, windowId: targetID, isFocused: { pid, id in
     if isFocusedWindow(pid: pid, windowId: id) { return true }
     guard canRetry, ProcessInfo.processInfo.systemUptime >= retryAt else { return false }
     canRetry = false
-    if application?.isTerminated == false, windowId(of: window) == id, !isWindowOnActiveDesktop(id) {
+    // Search reports focus before its window reaches the active desktop; other browsers do not.
+    if application?.isTerminated == false, windowId(of: window) == id, !isSearch || !isWindowOnActiveDesktop(id) {
       raiseTarget()
     }
     return false
@@ -45,7 +48,9 @@ func focusWindow(
 }
 
 func isFocusedWindow(pid: Int32, windowId expectedWindowId: CGWindowID) -> Bool {
-  guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid else { return false }
+  // NSWorkspace reports the application that was frontmost when this helper first asked, and
+  // does not refresh it inside the helper's main-actor job. A new instance reads the current state.
+  guard let front = NSRunningApplication(processIdentifier: pid), front.isActive else { return false }
   let application = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(application, 0.1)
   guard let rawWindow = copyAttr(application, kAXFocusedWindowAttribute) else { return false }

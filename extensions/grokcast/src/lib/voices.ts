@@ -2,7 +2,7 @@
 // signed-in user. No Raycast imports, so tests run it under plain Node with a fake
 // `fetch`.
 
-import type { CustomVoice, CustomVoiceUpdateParams, Voice } from "@xai-official/sdk"
+import type { CustomVoice, CustomVoiceUpdateParams, Voice } from "@grok/sdk"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"

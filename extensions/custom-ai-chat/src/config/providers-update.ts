@@ -1,17 +1,25 @@
-import { isMap, isSeq } from "yaml";
+import { isMap, isScalar, isSeq } from "yaml";
 import type { YAMLMap } from "yaml";
 import { getProvidersPath } from "./providers";
 import {
   createDedicatedAlias,
   getApiKeyValue,
-  hasApiKeyValue,
+  getEffectiveAlias,
   pruneUnusedDedicatedAliases,
 } from "./providers-api-keys";
 import { deriveProviderIdentity } from "./providers-identity";
 import { normalizeInput } from "./providers-input";
 import { loadConfig, writeConfig } from "./providers-io";
-import { findProviderByBaseUrl, findProviderIndex, uniqueProviderId } from "./providers-lookup";
-import type { AddModelInput, UpdateModelResult, UpdateModelTarget } from "./providers-writer-types";
+import {
+  findProviderByBaseUrl,
+  findProviderNode,
+  nodeIdEquals,
+  requireModel,
+  requireModels,
+  requireProvider,
+  uniqueProviderId,
+} from "./providers-lookup";
+import type { AddModelInput, UpdateModelResult, UpdateModelTarget } from "./providers-types";
 
 export async function updateModelInProvidersYaml(
   input: AddModelInput,
@@ -21,27 +29,13 @@ export async function updateModelInProvidersYaml(
   const normalized = normalizeInput(input);
   const { document, targetPath, raw, providers } = await loadConfig(filePath);
 
-  const sourceIndex = findProviderIndex(providers, target.providerId);
-  if (sourceIndex < 0) {
-    throw new Error(`Provider "${target.providerId}" not found`);
-  }
-  const sourceItem = providers.items[sourceIndex];
-  if (!isMap(sourceItem)) {
-    throw new Error(`Provider "${target.providerId}" has an invalid format`);
-  }
-
-  const sourceModels = sourceItem.get("models");
-  if (!isSeq(sourceModels)) {
-    throw new Error(`Provider "${target.providerId}" has models that are not an array`);
-  }
-  const modelIndex = sourceModels.items.findIndex((item) => isMap(item) && item.get("id") === target.modelId);
-  if (modelIndex < 0) {
-    throw new Error(`Model "${target.modelId}" not found in provider "${target.providerId}"`);
-  }
-  const modelNode = sourceModels.items[modelIndex];
-  if (!isMap(modelNode)) {
+  const { node: sourceItem, index: sourceIndex } = requireProvider(providers, target.providerId);
+  const sourceModels = requireModels(sourceItem, target.providerId);
+  const { node: rawModelNode, index: modelIndex } = requireModel(sourceModels, target.modelId, target.providerId);
+  if (!isMap(rawModelNode)) {
     throw new Error(`Model "${target.modelId}" has an invalid format`);
   }
+  const modelNode = rawModelNode;
 
   const matched = findProviderByBaseUrl(providers, normalized.baseUrl);
   let destItem: YAMLMap;
@@ -83,7 +77,7 @@ export async function updateModelInProvidersYaml(
 
   const sameProvider = destItem === sourceItem;
   const conflict = destModels.items.some(
-    (item, index) => isMap(item) && item.get("id") === normalized.modelId && !(sameProvider && index === modelIndex),
+    (item, index) => nodeIdEquals(item, normalized.modelId) && !(sameProvider && index === modelIndex),
   );
   if (conflict) {
     throw new Error(`Model "${normalized.modelId}" already exists in provider "${destProviderId}"`);
@@ -92,14 +86,19 @@ export async function updateModelInProvidersYaml(
   const currentName = modelNode.get("name");
   const wasDefaultName = typeof currentName !== "string" || currentName === target.modelId;
   modelNode.set("id", normalized.modelId);
-  if (wasDefaultName) {
+  if (normalized.displayName !== undefined) {
+    // Explicit value (including empty string to reset) or default when ID changed.
+    modelNode.set("name", normalized.displayName || normalized.modelId);
+  } else if (wasDefaultName) {
     modelNode.set("name", normalized.modelId);
   }
 
   // Resolve the key value for this model first.
   let keyValue: string | undefined;
   if (normalized.sourceAlias) {
-    keyValue = getApiKeyValue(destItem, normalized.sourceAlias) ?? "";
+    const sourceProvider =
+      (normalized.sourceProviderId && findProviderNode(providers, normalized.sourceProviderId)) || destItem;
+    keyValue = getApiKeyValue(sourceProvider, normalized.sourceAlias) ?? "";
   } else if (normalized.apiKey) {
     keyValue = normalized.apiKey;
   } else if (normalized.clearApiKey || !sameProvider) {
@@ -111,25 +110,34 @@ export async function updateModelInProvidersYaml(
     modelNode.set("provider", createDedicatedAlias(document, destItem, normalized.modelId, keyValue));
   }
 
-  // Apply the same value to every other model in this group that already has a key.
-  // Models without a key entry are left alone (no key is created for them).
+  // Apply the same value to every other model in this group.
+  // Each target gets its OWN dedicated alias so a shared/fallback alias is never
+  // modified — changing a shared alias would silently affect models in other groups.
   if (normalized.applyToAll && keyValue !== undefined) {
-    const apiKeys = destItem.get("api_keys");
-    if (isMap(apiKeys)) {
-      for (const item of destModels.items) {
-        if (!isMap(item) || item === modelNode) {
-          continue;
-        }
-        const aliasValue = item.get("provider");
-        const alias = typeof aliasValue === "string" ? aliasValue : undefined;
-        if (alias && apiKeys.has(alias)) {
-          // Setting a key: only update aliases that already hold a key (skip intentionally keyless models).
-          // Clearing keys: apply to all aliases (empty ones are a no-op).
-          if (keyValue === "" || hasApiKeyValue(destItem, alias)) {
-            apiKeys.set(alias, keyValue);
-          }
-        }
+    for (const item of destModels.items) {
+      if (!isMap(item) || item === modelNode) {
+        continue;
       }
+      const effectiveAlias = getEffectiveAlias(destItem, item);
+      // Setting a key: skip models that intentionally have no key. An explicit
+      // alias whose value is empty still counts as "no key" — don't hand the
+      // group credential to a model deliberately configured without one.
+      // Clearing keys: apply to every model in the group.
+      if (keyValue !== "" && (!effectiveAlias || !getApiKeyValue(destItem, effectiveAlias))) {
+        continue;
+      }
+      const rawId = item.get("id");
+      const id =
+        typeof rawId === "string"
+          ? rawId
+          : isScalar(rawId) && typeof rawId.value === "string"
+            ? rawId.value
+            : undefined;
+      if (!id) {
+        continue;
+      }
+      const dedicated = createDedicatedAlias(document, destItem, id, keyValue);
+      item.set("provider", dedicated);
     }
   }
 

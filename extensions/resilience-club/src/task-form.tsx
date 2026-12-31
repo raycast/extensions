@@ -3,10 +3,9 @@ import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@ra
 import { useEffect } from "react";
 import { createTask, fetchTaskLists, updateTask } from "./api";
 import { getDeadlineFields, getTaskDeadline } from "./deadlines";
-import { withEmoji } from "./emojis";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import SignOutAction from "./sign-out-action";
-import { getPreferredTaskList, rememberTaskList } from "./task-lists";
+import { getLastTaskListId, getPreferredTaskList, rememberTaskList } from "./task-lists";
 
 export default function TaskForm(props: {
   draftValues?: TaskFormValues;
@@ -18,13 +17,14 @@ export default function TaskForm(props: {
 }) {
   const { data: taskLists, isLoading } = useCachedPromise(fetchTaskLists);
   const initialDeadline = getTaskDeadline(props.task);
+  const initialNotes = props.task?.notesActive ? props.task.notes : "";
 
   const { handleSubmit, itemProps, setValue, values } = useForm<TaskFormValues>({
     initialValues: {
       deadline: props.draftValues?.deadline ?? initialDeadline,
       name: props.task?.name ?? (props.initialName || props.draftValues?.name) ?? "",
-      notes: props.task?.notes ?? props.draftValues?.notes ?? "",
-      taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? ""),
+      notes: props.task ? initialNotes : (props.draftValues?.notes ?? ""),
+      taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? getLastTaskListId()),
     },
     onSubmit: async (formValues) => {
       const toast = await showToast({
@@ -45,8 +45,7 @@ export default function TaskForm(props: {
           task = await updateTask(props.task.id, {
             ...(!isDeadlineUntouched && getDeadlineFields(formValues.deadline)),
             name,
-            notes,
-            notesActive: notes !== "",
+            ...(notes !== initialNotes.trim() && { notes, notesActive: notes !== "" }),
             ...(taskListId !== props.task.taskListId && { taskListId }),
           });
         } else {
@@ -74,7 +73,7 @@ export default function TaskForm(props: {
           const taskList = taskLists?.find((currentTaskList) => currentTaskList.id === taskListId);
 
           await toast.hide();
-          await showHUD(taskList ? `Task created in ${withEmoji(taskList)}` : "Task created");
+          await showHUD(taskList ? `Task created in ${taskList.name}` : "Task created");
           await popToRoot();
         }
       } catch (error) {
@@ -90,8 +89,9 @@ export default function TaskForm(props: {
 
   useEffect(() => {
     const preferredTaskList = getPreferredTaskList(taskLists ?? []);
+    const isTaskListKnown = taskLists?.some((taskList) => String(taskList.id) === values.taskListId);
 
-    if (preferredTaskList && !values.taskListId) {
+    if (!props.task && preferredTaskList && !isTaskListKnown) {
       setValue("taskListId", String(preferredTaskList.id));
     }
   }, [taskLists]);
@@ -121,8 +121,8 @@ export default function TaskForm(props: {
         <Form.Description text="This task is shared with you: its owner chooses its list." title="List" />
       ) : (
         <Form.Dropdown title="List" {...itemProps.taskListId}>
-          {(taskLists ?? []).map((taskList) => (
-            <Form.Dropdown.Item key={taskList.id} title={withEmoji(taskList)} value={String(taskList.id)} />
+          {(values.taskListId ? (taskLists ?? []) : []).map((taskList) => (
+            <Form.Dropdown.Item key={taskList.id} title={taskList.name} value={String(taskList.id)} />
           ))}
         </Form.Dropdown>
       )}

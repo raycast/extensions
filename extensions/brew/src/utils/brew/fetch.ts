@@ -38,6 +38,7 @@ import { isCask, normalizeOutdatedResults } from "./helpers";
 import { execBrew, execBrewJson } from "./commands";
 import { parseBrewVulns, VulnResults } from "./vulns";
 import { invalidateBrewMajorVersion } from "./brew-version";
+import { changingHomebrew } from "./widget-invalidation";
 import { compactCaskArtifacts } from "./link";
 import { ADOPT_INDEX_FILE, adoptIndexEntry, caskAppdir, caskOptsAppdir, type AdoptIndex } from "./adopt";
 import { AdoptIndexUnavailableError, isAbortError } from "../errors";
@@ -324,11 +325,14 @@ export function brewMapInstalled(installed?: InstallableResults): InstalledMap |
  * @param greedy - Include auto-updating casks
  * @param cancel - AbortController for cancellation
  * @param skipUpdate - Skip brew update (use cached index). Faster but may miss recent updates.
+ * @param env - Extra environment for the `brew outdated` run, such as
+ * `HOMEBREW_NO_AUTO_UPDATE` for a caller that must not update Homebrew.
  */
 export async function brewFetchOutdated(
   greedy: boolean,
   cancel?: AbortSignal,
   skipUpdate = false,
+  env?: NodeJS.ProcessEnv,
 ): Promise<OutdatedResults> {
   brewLogger.log("Fetching outdated packages", { greedy, skipUpdate });
   let cmd = `outdated --json=v2`;
@@ -340,7 +344,7 @@ export async function brewFetchOutdated(
   if (!skipUpdate) {
     await brewUpdate(cancel);
   }
-  const output = await execBrew(cmd, { signal: cancel });
+  const output = await execBrew(cmd, { signal: cancel, env });
   const results = normalizeOutdatedResults(JSON.parse(output.stdout) as OutdatedResults);
   brewLogger.log("Outdated packages fetched", {
     formulaeCount: results.formulae.length,
@@ -390,7 +394,7 @@ export async function brewFetchVulns(cancel?: AbortSignal): Promise<VulnResults>
  */
 export async function brewUpdate(cancel?: AbortSignal): Promise<void> {
   brewLogger.log("Running brew update");
-  await execBrew(`update`, { signal: cancel });
+  await changingHomebrew(() => execBrew(`update`, { signal: cancel }));
   // `brew update` can upgrade Homebrew itself, so the memoised major version is
   // now a guess. Dropping it here covers every caller (background refresh,
   // Check for Updates, the outdated fetch); the next mount re-reads.

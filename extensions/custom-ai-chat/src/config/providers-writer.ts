@@ -8,12 +8,13 @@ export type {
   DeleteModelResult,
   UpdateModelResult,
   UpdateModelTarget,
-} from "./providers-writer-types";
+} from "./providers-types";
 
 export { deriveProviderIdentity } from "./providers-identity";
 export { addModelToProvidersYaml } from "./providers-add";
 export { updateModelInProvidersYaml } from "./providers-update";
 export { deleteModelFromProvidersYaml } from "./providers-delete";
+export { renameProvidersInYaml } from "./providers-rename";
 
 export async function resetProvidersConfig(filePath: string = getProvidersPath()): Promise<{ path: string }> {
   const { targetPath, raw } = await prepareConfigTarget(filePath, true);

@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { FileOpenAction } from "$lib/components/shared/action-panel";
+import { Detail } from "@raycast/api";
+import { useEffect, useState, type ReactNode } from "react";
+import { useReadableFile } from "$lib/components/shared/file-actions";
+import { SharedActionPanel } from "$lib/components/shared/action-panel";
 import { formatFileSize } from "$lib/utils";
 import type { BridgeDeps } from "$lib/voyager/bridge";
 import { folderTreeMarkdown } from "$lib/voyager/folder-tree";
@@ -21,10 +22,13 @@ export type EntryDetailPageEntry = {
 export type EntryDetailPageProps = {
   entry: EntryDetailPageEntry;
   deps: BridgeDeps;
+  containingFolder?: ReactNode;
+  onOpenInVoyager: () => void;
 };
 
 /** Detail view for one item. Folders show a tree, text shows contents, images show a thumbnail preview. */
-export function EntryDetailPage({ entry, deps }: EntryDetailPageProps) {
+export function EntryDetailPage({ entry, deps, containingFolder, onOpenInVoyager }: EntryDetailPageProps) {
+  const file = useReadableFile(entry.kind === "file" ? entry.path : undefined);
   const [preview, setPreview] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -44,7 +48,20 @@ export function EntryDetailPage({ entry, deps }: EntryDetailPageProps) {
       markdown={preview}
       isLoading={preview === undefined}
       metadata={<Metadata entry={entry} />}
-      actions={<DetailActions entry={entry} />}
+      actions={
+        <SharedActionPanel
+          isDetail
+          file={file}
+          path={entry.path}
+          plan={[
+            { id: "open_in_voyager" },
+            ...(entry.kind === "folder" ? [] : [{ id: "open_system" } as const]),
+            { id: "copy_path", shortcut: "cmd+shift+c" },
+          ]}
+          containingFolder={containingFolder}
+          onOpenInVoyager={onOpenInVoyager}
+        />
+      }
     />
   );
 }
@@ -90,19 +107,4 @@ const Metadata = ({ entry }: { entry: EntryDetailPageEntry }) => (
       </Detail.Metadata.TagList>
     ) : null}
   </Detail.Metadata>
-);
-
-const DetailActions = ({ entry }: { entry: EntryDetailPageEntry }) => (
-  <ActionPanel>
-    <ActionPanel.Section>
-      <FileOpenAction kind="reveal" path={entry.path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
-      {entry.kind !== "folder" ? <FileOpenAction kind="open_system" path={entry.path} /> : null}
-      <Action
-        title="Copy Path"
-        icon={Icon.Clipboard}
-        shortcut={Keyboard.Shortcut.Common.Copy}
-        onAction={() => void Clipboard.copy(entry.path)}
-      />
-    </ActionPanel.Section>
-  </ActionPanel>
 );

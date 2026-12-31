@@ -20,6 +20,18 @@ export class ServiceError extends Error {
   }
 }
 
+// Raycast's toast can share its input in a GitHub error report. OAuth
+// errors may have the provider's raw response attached, so retain only
+// diagnostics that are safe to display or share.
+export function activityActionError(error: unknown, action: "sign-in" | "open"): string {
+  if (error instanceof ServiceError && Object.hasOwn(messages, error.code)) return messages[error.code];
+  if (action === "open") return "Check that Activity Widgets is enabled in Raycast, then try again.";
+  const status =
+    error instanceof Error ? /^Error while fetching tokens: ([45][0-9]{2})\b/u.exec(error.message)?.[1] : undefined;
+  if (status) return "Google sign-in returned HTTP " + status + ". Check your connection and try again.";
+  return "Make sure Google sign-in finished in your browser, then try again.";
+}
+
 export async function requestJSON<T>(url: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {

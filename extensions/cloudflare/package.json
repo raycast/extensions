@@ -119,6 +119,172 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "zone-traffic",
+      "title": "Zone Traffic",
+      "description": "Requests, visitors, bandwidth, and threats of your zones over time",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "zone",
+          "type": "textfield",
+          "required": false,
+          "title": "Zone",
+          "description": "Domain of the zone to show. Leave empty to combine your first 20 zones.",
+          "placeholder": "example.com"
+        },
+        {
+          "name": "period",
+          "type": "dropdown",
+          "required": false,
+          "title": "Period",
+          "description": "Time range of the charts",
+          "default": "24h",
+          "data": [
+            {
+              "title": "Last 24 Hours",
+              "value": "24h"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7d"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recent-deployments",
+      "title": "Recent Deployments",
+      "description": "The latest Pages and Workers deployments and their status",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "products",
+          "type": "dropdown",
+          "required": false,
+          "title": "Products",
+          "description": "Which deployments to show",
+          "default": "all",
+          "data": [
+            {
+              "title": "Pages and Workers",
+              "value": "all"
+            },
+            {
+              "title": "Pages",
+              "value": "pages"
+            },
+            {
+              "title": "Workers",
+              "value": "workers"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "certificate-expiry",
+      "title": "Certificate Expiry",
+      "description": "Days until the SSL certificates of your zones expire",
+      "interval": "6h",
+      "preferences": [
+        {
+          "name": "zones",
+          "type": "textfield",
+          "required": false,
+          "title": "Zones",
+          "description": "Comma-separated domains of the zones to show. Leave empty to check your first 30 active zones.",
+          "placeholder": "example.com, example.org"
+        }
+      ]
+    },
+    {
+      "name": "top-zones",
+      "title": "Top Zones",
+      "description": "The busiest of your first 20 active zones over the last 24 hours",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "metric",
+          "type": "dropdown",
+          "required": false,
+          "title": "Metric",
+          "description": "What to rank the zones by",
+          "default": "requests",
+          "data": [
+            {
+              "title": "Requests",
+              "value": "requests"
+            },
+            {
+              "title": "Visitors",
+              "value": "uniqueVisitors"
+            },
+            {
+              "title": "Bandwidth",
+              "value": "bandwidth"
+            },
+            {
+              "title": "Threats",
+              "value": "threats"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cache-ratio",
+      "title": "Cache Hit Ratio",
+      "description": "Share of requests served from cache per zone over the last 24 hours",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "zones",
+          "type": "textfield",
+          "required": false,
+          "title": "Zones",
+          "description": "Comma-separated domains of the zones to show. Leave empty to show the busiest of your first 20 active zones.",
+          "placeholder": "example.com, example.org"
+        }
+      ]
+    },
+    {
+      "name": "account-activity",
+      "title": "Account Activity",
+      "description": "The latest audit log entries of your accounts",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "show",
+          "type": "dropdown",
+          "required": false,
+          "title": "Show",
+          "description": "Which audit log entries to show",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Activity",
+              "value": "all"
+            },
+            {
+              "title": "Changes Only",
+              "value": "changes"
+            },
+            {
+              "title": "Failures Only",
+              "value": "failures"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "tools": [
     {
       "name": "list-zones",
@@ -232,7 +398,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^1.19.1",
     "axios": "^1.8.4"
   },

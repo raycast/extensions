@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
-import { dirname } from "node:path";
+import { Action, ActionPanel, Icon, List, useNavigation } from "@raycast/api";
+import { dirname, isAbsolute } from "node:path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EntryList } from "$lib/components/entry";
 import { FailureView } from "$lib/components/shared/failure-view";
@@ -110,14 +110,7 @@ export function CollectionBrowser({ collection, onMissing }: { collection: Catal
   }
 
   function openAction() {
-    return (
-      <Action
-        title="Open in Voyager"
-        icon={Icon.Window}
-        shortcut={Keyboard.Shortcut.Common.Open}
-        onAction={openCollection}
-      />
-    );
+    return <Action title="Open in Voyager" icon={Icon.Window} onAction={openCollection} />;
   }
 
   const items = page ? filterEntries(page.items, searchText) : [];
@@ -168,30 +161,44 @@ export function CollectionBrowser({ collection, onMissing }: { collection: Catal
       pagination={{ pageSize: PAGE_SIZE, hasMore: page?.cursor !== undefined, onLoadMore: () => void loadMore() }}
     >
       {emptyView}
-      {items.map((item, index) => (
-        <List.Item
-          key={`${item.path}:${index}`}
-          title={item.name}
-          subtitle={displayPath(dirname(item.path), homeDirectory())}
-          icon={item.kind === "folder" ? Icon.Folder : Icon.Document}
-          actions={
-            <EntryList.RowActionPanel
-              entry={{ id: item.path, name: item.name, path: item.path, kind: item.kind }}
-              target={
-                item.kind === "folder" ? (
-                  <VoyagerSessionProvider>
-                    <DirectoryBrowser path={item.path} onMissing={retry} />
-                  </VoyagerSessionProvider>
-                ) : undefined
-              }
-              detailTarget={
-                <EntryDetailPage deps={deps} entry={{ ...item, modifiedAt: parseModifiedAt(item.modifiedAt) }} />
-              }
-              onOpenInVoyager={() => void openPath(item.path, item.kind)}
-            />
-          }
-        />
-      ))}
+      {items.map((item, index) => {
+        const containingFolder =
+          isAbsolute(item.path) && dirname(item.path) !== item.path ? (
+            <VoyagerSessionProvider>
+              <DirectoryBrowser path={dirname(item.path)} focusPath={item.path} onMissing={retry} />
+            </VoyagerSessionProvider>
+          ) : undefined;
+        return (
+          <EntryList.BrowseRow
+            key={`${item.path}:${index}`}
+            subtitle={displayPath(dirname(item.path), homeDirectory())}
+            entry={{
+              id: `${item.path}:${index}`,
+              name: item.name,
+              path: item.path,
+              kind: item.kind,
+              icon: item.kind === "folder" ? Icon.Folder : Icon.Document,
+            }}
+            containingFolder={containingFolder}
+            target={
+              item.kind === "folder" ? (
+                <VoyagerSessionProvider>
+                  <DirectoryBrowser path={item.path} onMissing={retry} />
+                </VoyagerSessionProvider>
+              ) : undefined
+            }
+            detailTarget={
+              <EntryDetailPage
+                onOpenInVoyager={() => void openPath(item.path, item.kind)}
+                deps={deps}
+                containingFolder={containingFolder}
+                entry={{ ...item, modifiedAt: parseModifiedAt(item.modifiedAt) }}
+              />
+            }
+            onOpenInVoyager={() => void openPath(item.path, item.kind)}
+          />
+        );
+      })}
     </List>
   );
 }

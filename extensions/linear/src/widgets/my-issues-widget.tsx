@@ -1,19 +1,30 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand, open } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 
 import { getWidgetIssues } from "../api/getIssues";
 import { linear } from "../api/linearClient";
 import { getStatusIcon } from "../helpers/states";
+import { openWidgetTarget } from "../helpers/widgetIssues";
 
 import { authorizeWidget, getAccountKey, signInWidget, WidgetSetupRequired } from "./authorize-widget";
 
-async function openIssues(command: string, context?: { widgetIssueId: string }) {
-  try {
-    await launchCommand({ name: command, type: LaunchType.UserInitiated, context });
-  } catch (error) {
-    await showFailureToast(error, { title: "Could not open your issues" });
-  }
+function openIssues(command: string, options?: { context?: { widgetIssueId: string }; fallbackUrl?: string }) {
+  return openWidgetTarget(
+    command,
+    {
+      context: options?.context,
+      fallbackCommands: ["search-issues"],
+      fallbackUrl: options?.fallbackUrl,
+    },
+    {
+      launch: ({ name, context }) => launchCommand({ name, type: LaunchType.UserInitiated, context }),
+      openUrl: open,
+      notifyFailure: async (error, title) => {
+        await showFailureToast(error, { title });
+      },
+    },
+  );
 }
 
 export default function MyIssuesWidget() {
@@ -45,6 +56,7 @@ export default function MyIssuesWidget() {
           id: issue.id,
           title: issue.title,
           identifier: issue.identifier,
+          url: issue.url,
           state: { type: issue.state.type, color: issue.state.color, name: issue.state.name },
         })),
       };
@@ -106,8 +118,9 @@ export default function MyIssuesWidget() {
               <Action
                 title="Open Issue"
                 icon={Icon.Document}
-                onAction={() => openIssues(command, { widgetIssueId: issue.id })}
+                onAction={() => openIssues(command, { context: { widgetIssueId: issue.id }, fallbackUrl: issue.url })}
               />
+              {issue.url ? <Action.OpenInBrowser title="Open in Linear" url={issue.url} /> : null}
             </ActionPanel>
           }
         />

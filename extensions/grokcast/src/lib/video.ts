@@ -2,7 +2,7 @@
 // an image, or a video to edit or extend), then poll it until the video is ready.
 // No Raycast imports, so tests run it under plain Node with a fake `fetch`.
 
-import type { VideoEditParams, VideoExtendParams, VideoGenerateParams } from "@xai-official/sdk"
+import type { VideoEditParams, VideoExtendParams, VideoGenerateParams } from "@grok/sdk"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"

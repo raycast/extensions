@@ -140,5 +140,8 @@
     "prettier": "3.9.6",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

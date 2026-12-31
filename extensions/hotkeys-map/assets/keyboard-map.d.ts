@@ -23,6 +23,8 @@ export interface HotkeysData {
 export type Mode = "map" | "free" | "heatmap";
 export type Profile = "macbook" | "tkl" | "full";
 export type Layout = "ANSI" | "ISO";
+export type Keymap = "QWERTY" | "QWERTZ" | "AZERTY" | "Dvorak" | "Colemak";
+export const KEYMAP_ORDER: Keymap[];
 export interface Layer {
   name: string;
   hotkeys: Binding[];
@@ -50,6 +52,7 @@ export function matchesModFilter(h: Hotkey, id: string): boolean;
 export function heldKeys(id: string, settings: HyperSettings): HeldKeys;
 export function renderKeyboardSvg(options: {
   layout: Layout;
+  keymap?: Keymap;
   profile: Profile;
   mode: Mode;
   hotkeys: Hotkey[];
@@ -59,6 +62,8 @@ export function renderKeyboardSvg(options: {
   selectedKey?: string;
   conflictKeys?: string[];
   held?: HeldKeys;
+  occupied?: string[];
+  overlays?: { key: string; color: string }[];
 }): string;
 export function getExactModKey(h: Hotkey): string;
 

@@ -18,23 +18,19 @@ export const services_schema = v.array(
   }),
 );
 
+const optionalId = v.pipe(
+  v.string(),
+  v.transform((value) => (value === "" ? undefined : value)),
+);
+
 export const time_entry_post_schema = v.object({
   time_entry: v.object({
-    minutes: v.transform(v.string(), (value) => {
-      return parseInt(value);
-    }),
-    project_id: v.transform(v.string(), (value) => {
-      if (value === "") {
-        return undefined;
-      }
-      return value;
-    }),
-    service_id: v.transform(v.string(), (value) => {
-      if (value === "") {
-        return undefined;
-      }
-      return value;
-    }),
+    minutes: v.pipe(
+      v.string(),
+      v.transform((value) => parseInt(value)),
+    ),
+    project_id: optionalId,
+    service_id: optionalId,
     subtitle: v.optional(v.string()),
     note: v.optional(v.string()),
   }),
@@ -50,4 +46,4 @@ export const time_entry_schema = v.object({
   }),
 });
 
-export type TimeEntryPost = v.Output<typeof time_entry_post_schema>;
+export type TimeEntryPost = v.InferOutput<typeof time_entry_post_schema>;

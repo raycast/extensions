@@ -94,7 +94,7 @@ Widgets show Zabbix data at the top of Raycast's Root Search. Add them from **Ma
 
 Recent problems (up to 12, newest first) from the selected Zabbix server, with the same order and filters as the Problems command (minimum severity and acknowledged visibility are shared with the command; change them from the Problems command).
 
-- Each tile shows the problem name, the host name and the severity as a colored icon.
+- Each tile shows the problem name, the host name, the severity as a colored icon, the acknowledge message count and the problem duration.
 - Tile actions: copy host/problem name, open the event or history graph in the browser.
 - Card actions: **Open Problems**, **Refresh**.
 

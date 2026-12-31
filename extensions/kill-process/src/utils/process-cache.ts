@@ -26,6 +26,7 @@ export function serializeProcesses(processes: Process[]): string {
       path: item.path,
       processName: item.processName,
       appName: item.appName,
+      responsiblePid: item.responsiblePid,
       gpu: item.gpu,
       // `isNotResponding` is left out on purpose: a frozen app from last time is not news.
     })),
@@ -72,6 +73,9 @@ export function parseCachedProcesses(text: string | undefined): Process[] {
         processName: item.processName,
         appName: typeof item.appName === "string" ? item.appName : undefined,
       };
+      if (isNumber(item.responsiblePid) && item.responsiblePid > 1) {
+        process.responsiblePid = item.responsiblePid;
+      }
       if (isNumber(item.gpu)) {
         process.gpu = item.gpu;
       }

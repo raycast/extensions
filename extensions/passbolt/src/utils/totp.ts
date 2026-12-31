@@ -1,3 +1,4 @@
+import { isPasskeyType } from "./passkeys";
 import { TOTP, URI } from "otpauth";
 import { websiteMatchContext, websiteRelevanceScore } from "./website";
 export { websiteHostname, websiteMatchScore } from "./website";
@@ -12,6 +13,7 @@ function object(value: unknown): Record<string, unknown> | undefined {
 // Unknown/custom schemas are checked rather than silently omitting possible TOTP entries.
 export function resourceTypeSupportsTotp(type?: ResourceType): boolean | undefined {
   if (!type) return undefined;
+  if (isPasskeyType(type)) return false;
   if (/(^|-)totp($|-)/i.test(type.slug)) return true;
   let definition = type.definition;
   if (typeof definition === "string") {
@@ -42,6 +44,7 @@ export function parseTotpConfiguration(decrypted: string): TotpConfiguration | u
   } catch {
     return undefined;
   }
+  if (object(data)?.passkey || object(data)?.resource_type_slug === "v5-passkey") return undefined;
   const value = object(data)?.totp;
   if (value == null) return undefined;
   const raw = object(value);

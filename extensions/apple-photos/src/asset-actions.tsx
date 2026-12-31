@@ -2,10 +2,18 @@ import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { type ReactNode, useState } from "react";
 
-import { type Asset, mapsUrl } from "./api/model";
-import { revealInPhotos } from "./api/photos-app";
+import { type Asset, mapsUrl, readsText } from "./api/model";
 import { AlbumPicker } from "./add-to-album";
-import { copyItem, exportItem, openWithApps, pasteItem, setAsDesktopPicture, toggleFavorite } from "./asset-flows";
+import {
+  copyItem,
+  copyText,
+  exportItem,
+  openInPhotos,
+  openWithApps,
+  pasteItem,
+  setAsDesktopPicture,
+  toggleFavorite,
+} from "./asset-flows";
 import { showActionFailure } from "./failure";
 
 export type AssetActionsProps = {
@@ -42,6 +50,14 @@ export function AssetActions({
           shortcut={{ modifiers: ["cmd"], key: "return" }}
           onAction={() => pasteItem(asset)}
         />
+        {readsText(asset) ? (
+          <Action
+            title="Copy Text"
+            icon={Icon.Text}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+            onAction={() => copyText(asset)}
+          />
+        ) : null}
         {details ? (
           <Action.Push
             title="Show Details"
@@ -54,7 +70,7 @@ export function AssetActions({
           title="Open in Photos"
           icon={Icon.AppWindow}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => revealInPhotos(asset.id).catch((e) => showActionFailure(e, "Couldn't open Photos"))}
+          onAction={() => openInPhotos(asset)}
         />
         {asset.location ? (
           <Action.OpenInBrowser

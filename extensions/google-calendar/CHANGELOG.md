@@ -1,5 +1,17 @@
 # Google Calendar Changelog
 
+## [Organizer in the Guest List] - 2026-12-31
+
+- **Create Event**: When you invite guests, you are now listed as a guest too and marked as going, the same as in Google Calendar. The AI tools for creating and editing events do this as well.
+
+## [Search Event Details] - 2026-12-23
+
+- In **List Events**, find meetings by attendee name, email address, domain, or text in the event description.
+
+## [RSVP Notes] - 2026-12-19
+
+- **List Events**: Add **Respond with a Note** under Change Response Status (⌘⌥N / Ctrl+Alt+N). One-tap Yes, Maybe, and No still work and keep an existing note. Notes are stored on your attendee as a comment and follow the Send Invitations preference.
+
 ## [All Calendars in List Events] - 2026-12-10
 
 - Add an **All Calendars** option to the List Events calendar dropdown that shows upcoming events from every visible calendar in one list, sorted by start time. Each event shows a dot in its calendar's color, and its actions (response, delete) apply to that calendar.

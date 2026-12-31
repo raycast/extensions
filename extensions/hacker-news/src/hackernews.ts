@@ -44,9 +44,8 @@ export async function getStories(topic: Topic | null) {
   }
 
   const cachedResponse = cache.get(topic);
-  if (cachedResponse) {
-    const parsed: CacheEntry = JSON.parse(cachedResponse);
-
+  const parsed: CacheEntry | undefined = cachedResponse ? JSON.parse(cachedResponse) : undefined;
+  if (parsed) {
     const elapsed = Date.now() - parsed.timestamp;
     console.log(`${topic} cache age: ${elapsed / 1000} seconds`);
 
@@ -57,11 +56,21 @@ export async function getStories(topic: Topic | null) {
     }
   }
 
-  const [feed, ranking] = await Promise.all([
-    parser.parseURL(`https://hnrss.org/${topic}?count=30`),
-    // If the ranking can't be fetched, fall back to the hnrss order rather than failing.
-    topic === Topic.FrontPage ? getFrontPageRanking().catch(() => null) : null,
-  ]);
+  let feed, ranking;
+  try {
+    [feed, ranking] = await Promise.all([
+      parser.parseURL(`https://hnrss.org/${topic}?count=30`),
+      // If the ranking can't be fetched, fall back to the hnrss order rather than failing.
+      topic === Topic.FrontPage ? getFrontPageRanking().catch(() => null) : null,
+    ]);
+  } catch (error) {
+    if (!parsed) {
+      throw error;
+    }
+
+    console.error(`Error fetching ${topic}, using expired cache:`, error);
+    return parsed.items;
+  }
   const items = ranking ? sortByRanking(feed.items, ranking) : feed.items;
   cache.set(topic, JSON.stringify({ timestamp: Date.now(), items }));
 

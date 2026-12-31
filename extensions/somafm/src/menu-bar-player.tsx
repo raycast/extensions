@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { playStation } from "./utils/player";
 import { Station } from "./types/station";
 import { findStationForStream, stopPlayback } from "./utils/playback";
-import { EMPTY_MENU_STATE, loadMenuState } from "./utils/menu-state";
+import { EMPTY_MENU_STATE, getQuickStations, loadMenuState } from "./utils/menu-state";
 
 async function openBrowseStations() {
   try {
@@ -22,7 +22,7 @@ export default function Command() {
     initialData: EMPTY_MENU_STATE,
     keepPreviousData: true,
   });
-  const { stations, favoriteIds, recentIds, streams } = data;
+  const { stations, streams } = data;
   if (stations.length > 0) lastStations.current = stations;
 
   async function handlePlayStation(station: Station) {
@@ -42,11 +42,8 @@ export default function Command() {
 
   const isPlaying = streams.length > 0;
   const current = isPlaying ? findStationForStream(stations, streams[0].streamUrl) : undefined;
-  const favoriteStations = stations.filter((station) => favoriteIds.includes(station.id));
+  const { favorites: favoriteStations, recent: recentStations } = getQuickStations(data);
   // Without favorites, offer recently played stations instead, most recent first.
-  const recentStations = recentIds
-    .map((id) => stations.find((station) => station.id === id))
-    .filter((station): station is Station => station !== undefined);
   const quickStations = favoriteStations.length > 0 ? favoriteStations : recentStations;
   const quickTitle = favoriteStations.length > 0 ? "Favorite Stations" : "Recently Played";
 

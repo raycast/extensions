@@ -5,12 +5,13 @@ import { PAGE_SIZE, getInbox, searchMail } from "./bridge/mail";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, MailRowItem } from "./components/MailRow";
 import { usePane, usePreview } from "./components/pane";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
 import { web } from "./components/web";
 
-export default function Inbox() {
+function Inbox() {
   const [account, setAccount] = useState<string>();
   const [query, setQuery] = useState("");
   const q = query.trim();
@@ -87,3 +88,5 @@ export default function Inbox() {
     </List>
   );
 }
+
+export default withCommandSession(Inbox);

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "grades",
+  "title": "Grades.com",
+  "description": "Search and summarize reviews, draft AI replies and email review requests with your Grades.com account.",
+  "icon": "icon.png",
+  "author": "gradescom",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "keywords": [
+    "reviews",
+    "google reviews",
+    "review management",
+    "reputation",
+    "reply",
+    "review request",
+    "grades"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-reviews",
+      "title": "Search Reviews",
+      "subtitle": "Grades.com",
+      "description": "Search the reviews of your business by words, rating or whether they still need a reply.",
+      "mode": "view"
+    },
+    {
+      "name": "reviews-needing-reply",
+      "title": "Reviews Needing Reply",
+      "subtitle": "Grades.com",
+      "description": "List the reviews of your business that have no reply yet.",
+      "mode": "view"
+    },
+    {
+      "name": "draft-reply",
+      "title": "Draft Reply",
+      "subtitle": "Grades.com",
+      "description": "Pick a review and get an AI-drafted reply to copy or paste. Nothing is saved or posted.",
+      "mode": "view"
+    },
+    {
+      "name": "review-summary",
+      "title": "Review Summary",
+      "subtitle": "Grades.com",
+      "description": "Total reviews, average rating and counts per star and per review site for a period.",
+      "mode": "view"
+    },
+    {
+      "name": "send-review-request",
+      "title": "Send Review Request",
+      "subtitle": "Grades.com",
+      "description": "Email one customer a review request with your Grades.com campaign.",
+      "mode": "view"
+    },
+    {
+      "name": "search-businesses",
+      "title": "Search Businesses",
+      "subtitle": "Grades.com",
+      "description": "List the businesses your API key can reach and choose the one the other commands use.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "placeholder": "gk_live_...",
+      "description": "Your Grades.com secret API key. Create one at https://my.grades.com/connect with the scopes reviews:read, reviews:write and companies:read."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

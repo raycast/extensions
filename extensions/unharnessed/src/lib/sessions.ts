@@ -5,7 +5,7 @@ import { isSameProcess } from "@/lib/process";
 import { resolveAgentDir } from "@/lib/shell-env";
 import { getSettings } from "@/lib/preferences";
 import { isProcessAlive, readHead, readJson, readTail } from "@/lib/fs-utils";
-import type { GoalState } from "@/lib/runs/types";
+import type { GoalState, RunView } from "@/lib/runs/types";
 
 const HEAD_BYTES = 64 * 1024;
 const TAIL_BYTES = 256 * 1024;
@@ -20,6 +20,8 @@ export interface SessionInfo {
   title: string;
   goal: GoalState | null;
   running: boolean;
+  /** When the live process that holds the session took it, for the sessions listRunningSessions returns. */
+  heldSince?: Date;
 }
 
 interface SessionHeader {
@@ -87,6 +89,8 @@ function lastGoal(entries: SessionEntry[]): GoalState | null {
 interface LeaseOwner {
   pid?: number;
   sessionPath?: string;
+  /** ISO time the lease was taken, when the process opened or resumed the session. */
+  createdAt?: string;
   /** POSIX: `ps:` followed by the start time `ps -o lstart=` prints in UTC. */
   processStartId?: string;
 }
@@ -102,8 +106,18 @@ async function leaseIsLive(owner: LeaseOwner): Promise<boolean> {
   return isSameProcess({ pid: owner.pid, startedAt, utc: true });
 }
 
-/** Session files held by a live Unharnessed process, from the session leases. */
-async function liveLeasePaths(): Promise<string[]> {
+interface LiveLease {
+  file: string;
+  since?: Date;
+}
+
+function leaseTime(owner: LeaseOwner): Date | undefined {
+  const time = owner.createdAt ? new Date(owner.createdAt) : undefined;
+  return time && !Number.isNaN(time.getTime()) ? time : undefined;
+}
+
+/** Session files held by a live Unharnessed process, and since when, from the session leases. */
+async function liveLeases(): Promise<LiveLease[]> {
   const leases = path.join(await resolveAgentDir(), "session-leases");
   let entries: string[] = [];
   try {
@@ -114,17 +128,17 @@ async function liveLeasePaths(): Promise<string[]> {
   const paths = await Promise.all(
     entries
       .filter((name) => name.endsWith(".lock"))
-      .map(async (name) => {
+      .map(async (name): Promise<LiveLease | null> => {
         const owner = await readJson<LeaseOwner>(path.join(leases, name, "owner.json"));
         if (!owner?.sessionPath || !(await leaseIsLive(owner))) return null;
-        return owner.sessionPath.replace(/^\\\\\?\\/, "");
+        return { file: owner.sessionPath.replace(/^\\\\\?\\/, ""), since: leaseTime(owner) };
       }),
   );
-  return paths.filter((file): file is string => Boolean(file));
+  return paths.filter((lease): lease is LiveLease => lease !== null);
 }
 
 async function runningSessionFiles(): Promise<Set<string>> {
-  return new Set((await liveLeasePaths()).map(samePathKey));
+  return new Set((await liveLeases()).map((lease) => samePathKey(lease.file)));
 }
 
 async function readSession(file: string, running: Set<string>): Promise<SessionInfo | null> {
@@ -195,12 +209,37 @@ export async function readSessionGoal(file: string): Promise<GoalState | null> {
 
 /** Sessions a live Unharnessed process holds right now, whoever started it. Newest first. */
 export async function listRunningSessions(): Promise<SessionInfo[]> {
-  const files = [...new Set(await liveLeasePaths())];
-  const running = new Set(files.map(samePathKey));
-  const sessions = await Promise.all(files.map((file) => readSession(file, running)));
+  const since = new Map<string, Date | undefined>();
+  for (const lease of await liveLeases()) since.set(lease.file, lease.since);
+  const running = new Set([...since.keys()].map(samePathKey));
+  const sessions = await Promise.all(
+    [...since].map(async ([file, heldSince]): Promise<SessionInfo | null> => {
+      const session = await readSession(file, running);
+      return session && { ...session, heldSince };
+    }),
+  );
   return sessions
     .filter((session): session is SessionInfo => Boolean(session))
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+/** How long the live process has held a running session: a resumed old session counts from its resume. */
+export function sessionRunningSince(session: SessionInfo): Date {
+  return session.heldSince ?? session.createdAt;
+}
+
+/**
+ * Running sessions no active Raycast run holds. A session an active run started is shown as that run, but
+ * one a finished run left behind and the user resumed in a terminal is running outside Raycast again.
+ */
+export function sessionsOutsideRuns(sessions: SessionInfo[], runs: RunView[]): SessionInfo[] {
+  const held = new Set(
+    runs
+      .filter((run) => run.isActive)
+      .map((run) => run.state?.sessionId)
+      .filter(Boolean),
+  );
+  return sessions.filter((session) => !held.has(session.id));
 }
 
 export interface SessionQuery {

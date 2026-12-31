@@ -70,6 +70,24 @@ describe("playStation", () => {
     vi.mocked(getPreferenceValues).mockReturnValue({ audioPlayer: "browser" });
   });
 
+  it("bounds the Music playlist request and avoids launching a player on timeout", async () => {
+    vi.mocked(getPreferenceValues).mockReturnValue({ audioPlayer: "music" });
+    vi.mocked(showToast).mockResolvedValue(createMockToast() as Toast);
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      vi.mocked(fetch).mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"));
+      await playStation(mockStation);
+      expect(timeout).toHaveBeenCalledWith(5_000);
+      expect(fetch).toHaveBeenCalledWith(mockStation.playlists[0].url, { signal: timeout.mock.results[0].value });
+      expect(spawn).not.toHaveBeenCalled();
+      expect(addToRecentlyPlayed).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it("records recent playback and closes window after spawn", async () => {
     const toast = createMockToast();
     vi.mocked(showToast).mockResolvedValue(toast as Toast);

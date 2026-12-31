@@ -101,7 +101,7 @@ ${pullError ? '## Pull Error\n\n```bash\n' + pullError + '\n```' : ''}
                         title="Pull Latest Changes"
                         icon={Icon.Download}
                         onAction={pullLatestChanges}
-                        shortcut={projectShortcut('p')}
+                        shortcut={projectShortcut('p', ['shift'])}
                     />
                     {!canPull && (
                         <Action

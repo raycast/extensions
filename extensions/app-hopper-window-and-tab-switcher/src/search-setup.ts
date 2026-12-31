@@ -1,4 +1,4 @@
-import { isNewerCompanion, type SearchCompanionRelease } from "./browsers/companion-release";
+import { isNewerCompanion } from "./browsers/companion-release";
 import type { SearchCompanion } from "./browsers/search-companion";
 
 export interface SearchSetupStatus {
@@ -7,11 +7,10 @@ export interface SearchSetupStatus {
   versions: string[];
   missingBackground?: boolean;
   bundled: SearchCompanion;
-  release?: SearchCompanionRelease;
 }
 
-export function searchSetup({ installed, version, versions, bundled, release }: SearchSetupStatus) {
-  const available = release?.version ?? bundled.version;
+export function searchSetup({ installed, version, versions, bundled }: SearchSetupStatus) {
+  const available = bundled.version;
   const connected = versions.length > 0;
   const runningAhead = (target: string) => versions.some((running) => isNewerCompanion(running, target));
   const newerRunning = runningAhead(available);
@@ -33,9 +32,8 @@ export function searchSetup({ installed, version, versions, bundled, release }: 
     steps.push("Search is running a newer companion. Check for updates before replacing the local files.");
   }
   if (prepare) {
-    const source = release ? "download and verify" : "use the bundled";
     steps.push(
-      `Choose **Prepare Search Companion** to ${source} version ${available}. Finder will select the companion folder.`,
+      `Choose **Prepare Search Companion** to use the bundled version ${available}. Finder will select the companion folder.`,
     );
   }
   if (!connected && !update && (version || prepare)) {
@@ -48,6 +46,5 @@ export function searchSetup({ installed, version, versions, bundled, release }: 
       "Confirm **Add Extension**, then return here and choose **Check Connection**.",
     );
   }
-  const canUseBundle = prepare && !!release && !runningAhead(bundled.version);
-  return { markdown: steps.join("\n\n"), update, prepare, canUseBundle };
+  return { markdown: steps.join("\n\n"), update, prepare };
 }

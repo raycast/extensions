@@ -21,6 +21,17 @@ The first row shows today's record count and total estimated time. The next rows
 
 Press Return to open **Today** or, if you have no records yet, **Record Activity**. Press Command-K to record an activity, review **This Week**, or refresh the widget. Raycast also refreshes it every 15 minutes while hidden.
 
+## Activity widgets
+
+Add **Daily Karte Day Mosaic** or **Daily Karte Activity Overview** in **Manage Widgets**. **Daily Karte Today** is unchanged. The new widgets use the same Google sign-in as the existing extension. Press Enter to open a detailed view, and use ⌘1/⌘2 to switch between Mosaic and Overview.
+
+- **Day Mosaic**: the first card page starts with today's estimated time and the most relevant four-hour bands. Icons show the largest activity in each local clock slot. The expanded view puts every band in time order; unlogged slots, future time, and untimed entries are marked separately.
+- **Activity Overview**: today's largest categories, sorted by share of recorded duration, are on the left. Three horizontal stacked bars on one duration scale are on the right. Every percentage uses today's full logged duration, not only the top categories. Press Enter for the full week and all activity categories. Hover over a daily bar for the duration breakdown; overlapping records are additive and untimed entries do not add minutes.
+
+For Day Mosaic, Raycast fits three list rows per page at quarter width, six at half, and nine from three-quarter width. For any compact card, use ⌘⇧↑/↓ to page through its native items, or open the full chart.
+
+The two visualization widgets read only the fields needed to draw the charts. They do not create or edit activities or fetch notes. Overlapping records contribute to each activity’s estimated duration, but count once for time coverage.
+
 ## Record activities
 
 Each gallery tile shows an activity's icon, name, and default duration. Select a tile and press Return to adjust the ending time, duration, and optional note before saving. A blank duration records the activity without a time estimate. Ending times cannot be in the future.
@@ -41,13 +52,13 @@ Both clients use your machine's local timezone. Daily totals count records by th
 
 ## Shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| Return | You record the selected activity, edit the selected timeline record, or refresh This Week. |
-| Command-N | You create an activity card in Record Activity. |
-| Command-E | You edit the selected activity card in Record Activity. |
-| Command-P | You switch Today's view. |
-| Command-R | You refresh Record Activity or Today. |
+| Shortcut  | Action                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------ |
+| Return    | You record the selected activity, edit the selected timeline record, or refresh This Week. |
+| Command-N | You create an activity card in Record Activity.                                            |
+| Command-E | You edit the selected activity card in Record Activity.                                    |
+| Command-P | You switch Today's view.                                                                   |
+| Command-R | You refresh Record Activity or Today.                                                      |
 
 ## Data and connectivity
 

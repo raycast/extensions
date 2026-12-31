@@ -1,12 +1,12 @@
 import { getPreferenceValues } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
-import { parse, type BaseSchema, Output } from "valibot";
+import { parse, type GenericSchema, type InferOutput } from "valibot";
 import fetch from "cross-fetch";
 
 const preferences = getPreferenceValues<Preferences>();
 
-export function useMite<T extends BaseSchema<unknown, unknown>>(url: string, validation: T, init?: RequestInit) {
-  const fetched = useFetch<Output<T>>(`${preferences.mite_domain}${url}`, {
+export function useMite<T extends GenericSchema>(url: string, validation: T, init?: RequestInit) {
+  const fetched = useFetch<InferOutput<T>>(`${preferences.mite_domain}${url}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",

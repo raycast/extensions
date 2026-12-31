@@ -1,6 +1,6 @@
 import { closeMainWindow, getApplications, Image } from "@raycast/api";
 import { runAppleScript, useCachedPromise } from "@raycast/utils";
-import { preferences } from "../utils";
+import { ensureError, preferences, showBrewFailureToast } from "../utils";
 
 type TerminalApp = (typeof preferences)["terminalApp"];
 
@@ -66,7 +66,28 @@ const runCommandInTermAppleScript = (c: string, terminalApp: string): string => 
 
 const appleScripts: { [key in TerminalApp]: (c: string) => string } = {
   alacritty: (c: string) => runCommandInTermAppleScript(c, names.alacritty),
-  ghostty: (c: string) => runCommandInTermAppleScript(c, names.ghostty),
+  // Ghostty drops the spaces from text typed through System Events (#35602), so
+  // the command goes in through its own scripting: a new tab that starts with it
+  // as input. The command arrives as argv, so it needs no AppleScript escaping.
+  ghostty: () => `
+    on run argv
+      set cmd to item 1 of argv
+      tell application "Ghostty"
+        activate
+        set cfg to new surface configuration
+        set initial input of cfg to cmd & linefeed
+        set deadline to (current date) + 5
+        repeat while (count of windows) is 0 and (current date) < deadline
+          delay 0.1
+        end repeat
+        if (count of windows) > 0 then
+          new tab in front window with configuration cfg
+        else
+          new window with configuration cfg
+        end if
+      end tell
+    end run
+  `,
   hyper: (c: string) => runCommandInTermAppleScript(c, names.hyper),
   // c is inside `bash -c '…'` inside an AppleScript literal: shell quoting first,
   // then AppleScript quoting, since the `'\''` escape must survive as written.
@@ -134,12 +155,28 @@ export const useTerminalApp = () => {
   return {
     terminalIcon: data ? icons[preferences.terminalApp] : icons.terminal,
     terminalName: data ? names[preferences.terminalApp] : names.terminal,
-    runCommandInTerminal: async (command: string) => {
+    /** Whether the terminal took the command; a failure is shown here, so callers only stop. */
+    runCommandInTerminal: async (command: string): Promise<boolean> => {
       await closeMainWindow(); // Close Raycast in case the brew cmd typed in raycast window
       await new Promise((resolve) => setTimeout(resolve, 400)); // Wait for Raycast to close
-      const cmd = data ? appleScripts[preferences.terminalApp](command) : appleScripts.terminal(command);
-      await runAppleScript(cmd, [command]);
+      const app = data ? preferences.terminalApp : "terminal";
+      try {
+        await runAppleScript(appleScripts[app](command), [command]);
+      } catch (err) {
+        const error = ensureError(err);
+        await showBrewFailureToast(
+          `Could not open ${names[app]}`,
+          app === "ghostty"
+            ? new Error(
+                "Ghostty refused the command. Update Ghostty, and check that macos-applescript is not set to false in its config.",
+                { cause: error },
+              )
+            : error,
+        );
+        return false;
+      }
       await closeMainWindow();
+      return true;
     },
   };
 };

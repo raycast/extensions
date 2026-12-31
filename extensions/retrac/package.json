@@ -31,11 +31,9 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.61.2",
-    "@raycast/utils": "^1.16.0",
-    "axios": "^1.8.4",
-    "react-dom": "^18.2.0",
-    "react-query": "^3.39.3"
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
+    "axios": "^1.8.4"
   },
   "preferences": [
     {
@@ -49,7 +47,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.6",
     "@types/node": "18.18.4",
-    "@types/react": "18.2.27",
+    "@types/react": "19.0.10",
     "eslint": "^8.51.0",
     "prettier": "^3.0.3",
     "typescript": "^5.2.2"
@@ -62,7 +60,9 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "minimatch": "^10.0.1",
-    "picomatch": "^4.0.4"
+    "picomatch": "^4.0.4",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1",
+    "esbuild@0.27": "^0.28.2"
   }
 }

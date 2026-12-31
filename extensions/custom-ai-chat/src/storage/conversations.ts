@@ -3,12 +3,12 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import { getErrorMessage, isNodeError, isRecord } from "../lib/guards";
+import { writeTextAtomic } from "./atomic";
 import type { Conversation, Message } from "../types";
 
 const STORAGE_VERSION = 1;
 const FILE_NAME = "conversations.json";
 const BACKUP_FILE_NAME = "conversations.json.bak";
-const TEMP_FILE_NAME = "conversations.json.tmp";
 
 interface PersistedConversations {
   version: number;
@@ -87,10 +87,8 @@ export function saveConversations(conversations: Conversation[]): Promise<void> 
 }
 
 async function writeConversations(conversations: Conversation[]): Promise<void> {
-  const directory = environment.supportPath;
   const filePath = getConversationsPath();
   const backupPath = getBackupPath();
-  const tempPath = path.join(directory, TEMP_FILE_NAME);
   const raw = JSON.stringify(
     {
       version: STORAGE_VERSION,
@@ -104,14 +102,9 @@ async function writeConversations(conversations: Conversation[]): Promise<void> 
   parsePersistedConversations(raw);
 
   try {
-    await fs.mkdir(directory, { recursive: true });
-
-    await fs.writeFile(tempPath, raw, "utf8");
-    await fs.rename(tempPath, filePath);
-
+    await writeTextAtomic(filePath, raw);
     await fs.copyFile(filePath, backupPath);
   } catch (error) {
-    await fs.unlink(tempPath).catch(() => undefined);
     throw new ConversationStorageError(`Failed to save conversation history: ${getErrorMessage(error)}`);
   }
 }
@@ -140,7 +133,10 @@ function parsePersistedConversations(raw: string): PersistedConversations {
   return {
     version: STORAGE_VERSION,
     updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : Date.now(),
-    conversations: parsed.conversations,
+    conversations: parsed.conversations.map((conversation) => ({
+      ...conversation,
+      messages: conversation.messages.map((message) => ({ ...message, status: migrateMessageStatus(message.status) })),
+    })),
   };
 }
 
@@ -182,13 +178,29 @@ function isMessage(value: unknown): value is Message {
   );
 }
 
+const LEGACY_STATUSES = ["streaming", "done", "cancelled", "error", "interrupted"];
+const CURRENT_STATUSES = ["Sending", "Generating", "Done", "No Content", "Request Error", "Cancelled", "Interrupted"];
+
 function isMessageStatus(value: unknown): boolean {
-  return (
-    value === undefined ||
-    value === "streaming" ||
-    value === "done" ||
-    value === "cancelled" ||
-    value === "error" ||
-    value === "interrupted"
-  );
+  return value === undefined || LEGACY_STATUSES.includes(value as string) || CURRENT_STATUSES.includes(value as string);
+}
+
+function migrateMessageStatus(status: unknown): Message["status"] {
+  if (status === undefined) {
+    return undefined;
+  }
+  switch (status) {
+    case "streaming":
+      return "Interrupted";
+    case "done":
+      return "Done";
+    case "cancelled":
+      return "Cancelled";
+    case "error":
+      return "Request Error";
+    case "interrupted":
+      return "Interrupted";
+    default:
+      return status as Message["status"];
+  }
 }

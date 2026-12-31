@@ -192,10 +192,9 @@ describe("reference-data permission handling", () => {
 
     await getTasks("token", parentTaskId, 1, "project-id", { includeDone: true, throwOnError: true })({ page: 0 });
 
-    const requestedUrl = String(fetchWithTimeoutMock.mock.calls[0][0]);
-    expect(requestedUrl).toContain("/projects/project-id/projecttasks?");
-    expect(requestedUrl).toContain(`id%20eq%20guid%27${parentTaskId}%27`);
-    expect(requestedUrl).not.toContain("taskstatus/type%20ne%20%27done%27");
+    const requestedUrl = new URL(String(fetchWithTimeoutMock.mock.calls[0][0]));
+    expect(requestedUrl.pathname).toBe("/api/v1/projects/project-id/projecttasks");
+    expect(requestedUrl.searchParams.get("filterby")).toBe(`id eq guid'${parentTaskId}'`);
   });
 
   it("surfaces parent-task lookup failures to the AI tool", async () => {

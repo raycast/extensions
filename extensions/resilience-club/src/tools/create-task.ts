@@ -2,7 +2,6 @@ import { Tool } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
 import { createTask, fetchTaskLists } from "../api";
 import { formatDayKey, formatTime } from "../dates";
-import { withEmoji } from "../emojis";
 import { refreshMenuBar } from "../menu-bar-refresh";
 import { oauthService } from "../oauth";
 import { getPreferredTaskList, rememberTaskList } from "../task-lists";
@@ -89,7 +88,7 @@ export const confirmation: Tool.Confirmation<Input> = withAccessToken(oauthServi
   return {
     info: [
       { name: "Task", value: input.name.trim() },
-      { name: "List", value: withEmoji(taskList) },
+      { name: "List", value: taskList.name },
       ...(deadline ? [{ name: "Deadline", value: deadline.join(", ") }] : []),
       ...(input.notes?.trim() ? [{ name: "Notes", value: input.notes.trim() }] : []),
     ],

@@ -64,8 +64,10 @@ interface ConfigurationValues {
 }
 
 function toNumber(value: string, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
 function toSettings(
@@ -127,7 +129,9 @@ export default function Configuration() {
     data: loadedSettings,
     isLoading,
     revalidate,
-  } = useCachedPromise(loadSettingsOrDefaults, []);
+  } = useCachedPromise(loadSettingsOrDefaults, [], {
+    keepPreviousData: false,
+  });
   const settings = loadedSettings ?? null;
 
   async function submit(values: ConfigurationValues) {
@@ -241,8 +245,11 @@ export default function Configuration() {
     return <Form isLoading={true} />;
   }
 
+  const formKey = JSON.stringify(settings);
+
   return (
     <Form
+      key={formKey}
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -265,7 +272,11 @@ export default function Configuration() {
           <Action
             title="Open Download Folder"
             icon={Icon.Folder}
-            onAction={() => open(settings.downloadDir)}
+            onAction={() =>
+              void open(settings.downloadDir).catch((error) =>
+                showFailureToast(error, { title: "Could not open folder" }),
+              )
+            }
           />
         </ActionPanel>
       }

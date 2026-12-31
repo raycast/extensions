@@ -1,8 +1,7 @@
 import * as fs from "fs";
 import { execSync } from "child_process";
 import * as api from "@raycast/api";
-import { useSQL } from "@raycast/utils";
-import { handleErrorToastAction } from "@raycast/utils/dist/handle-error-toast-action";
+import { showFailureToast, useSQL } from "@raycast/utils";
 import { useState, useEffect, useMemo } from "react";
 import { HistoryEntry, SearchResult } from "../interfaces";
 import { getHistoryDbPath, getOptimizedHistoryQuery } from "../util";
@@ -95,12 +94,7 @@ const searchHistory = (profile: string, query?: string, enabled = true): SearchR
         }
         // Default error handling copied from useSQL
         if (api.environment.launchType !== api.LaunchType.Background) {
-          api.showToast({
-            style: api.Toast.Style.Failure,
-            title: "Failed to load history",
-            message: error.message,
-            primaryAction: handleErrorToastAction(error),
-          });
+          showFailureToast(error, { title: "Failed to load history", message: error.message });
         }
       }
     },

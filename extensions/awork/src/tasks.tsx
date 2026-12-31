@@ -1,8 +1,10 @@
+import { recordActivity } from "./composables/ActivityHistory";
 import { Action, ActionPanel, Icon, launchCommand, LaunchProps, LaunchType, List, LocalStorage } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { getProjects, getTasks, task } from "./composables/FetchData";
 import { getTokens, onTokenChange } from "./composables/WebClient";
+import { isTaskSource, taskSources, taskViews } from "./composables/TaskViews";
 import EditTask from "./editTask";
 
 const Actions = (props: {
@@ -18,7 +20,10 @@ const Actions = (props: {
 
   return (
     <ActionPanel>
-      <Action.OpenInBrowser url={`${BaseUrl}/tasks/${props.taskKey ?? props.taskId}`} />
+      <Action.OpenInBrowser
+        onOpen={() => recordActivity({ kind: "task", id: props.taskId })}
+        url={`${BaseUrl}/tasks/${props.taskKey ?? props.taskId}`}
+      />
       <Action.CopyToClipboard
         title={"Copy URL to Clipboard"}
         content={`${BaseUrl}/tasks/${props.taskKey ?? props.taskId}`}
@@ -143,20 +148,25 @@ const TaskItem = (props: { task: task; onUpdated: () => void | Promise<void> }) 
   );
 };
 
-export default function Command(props: LaunchProps) {
+export default function Command(props: LaunchProps<{ launchContext: { projectId?: string } }>) {
+  return <TaskList initialFilter={props.launchContext?.projectId ?? ""} />;
+}
+
+export function TaskList({ initialFilter }: { initialFilter: string }) {
   const { data: token, revalidate: revalidateToken } = usePromise(getTokens);
 
   useEffect(() => {
     return onTokenChange(revalidateToken);
   }, [revalidateToken]);
   const [searchText, setSearchText] = useState<string>("");
-  const [projectId, setProjectId] = useState<string>("");
+  const [filter, setFilter] = useState(initialFilter);
+  const scope = isTaskSource(filter) ? { view: filter } : filter;
   const {
     data: tasks,
     pagination,
     isLoading: isLoadingTasks,
     revalidate: revalidateTasks,
-  } = useCachedPromise(getTasks, [token?.accessToken as string, searchText, 100, projectId], {
+  } = useCachedPromise(getTasks, [token?.accessToken as string, searchText, 100, scope], {
     execute: !!token?.accessToken && !token.isExpired(),
   });
   const { data: projects, isLoading: isLoadingProjects } = useCachedPromise(
@@ -164,13 +174,11 @@ export default function Command(props: LaunchProps) {
     [token?.accessToken as string, "", 1000],
     {
       execute: !!token?.accessToken && !token.isExpired(),
-      onData: () => {
-        if (props.launchContext?.projectId) {
-          setProjectId(props.launchContext.projectId);
-        }
-      },
     },
   );
+
+  const filterListed =
+    !filter || isTaskSource(filter) || (Array.isArray(projects) && projects.some((project) => project.id === filter));
 
   return (
     <List
@@ -181,22 +189,30 @@ export default function Command(props: LaunchProps) {
       searchBarAccessory={
         <List.Dropdown
           isLoading={isLoadingProjects}
-          tooltip={"Filter by project"}
-          value={projectId}
-          onChange={(newValue) => setProjectId(newValue)}
+          tooltip="Filter by View or Project"
+          value={filter}
+          onChange={setFilter}
         >
           <List.Dropdown.Item title="All" value="" key="all" />
-          <List.Dropdown.Item title="Private Tasks" value="private" />
+          {taskSources.map((source) => (
+            <List.Dropdown.Item key={source} title={taskViews[source].title} value={source} />
+          ))}
           {projects &&
             Array.isArray(projects) &&
             projects.map((project) => <List.Dropdown.Item title={project.name} value={project.id} key={project.id} />)}
+          {/* A project from a widget or deeplink may not be listed yet, or at all if it is closed. Without
+              a matching item the dropdown would drop the selection and fall back to All. */}
+          {!filterListed && <List.Dropdown.Item title="Selected Project" value={filter} key={filter} />}
         </List.Dropdown>
       }
     >
       {tasks &&
         Array.isArray(tasks) &&
         tasks
-          .filter((task) => !projectId || (projectId === "private" ? !task.projectId : task.projectId === projectId))
+          .filter((task) => {
+            if (filter === "private") return !task.projectId;
+            return !filter || isTaskSource(filter) || task.projectId === filter;
+          })
           .map((task) => <TaskItem key={task.id} task={task} onUpdated={revalidateTasks} />)}
     </List>
   );

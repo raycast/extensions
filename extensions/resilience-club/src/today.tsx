@@ -20,7 +20,6 @@ import { useEffect, useState } from "react";
 import { removeTask, setHabitCompleted, updateTask } from "./api";
 import { formatDayKey } from "./dates";
 import { getDeadlineFields } from "./deadlines";
-import { withEmoji } from "./emojis";
 import HabitForm from "./habit-form";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import { oauthService } from "./oauth";
@@ -47,7 +46,7 @@ function Today() {
   const todayTasks = tasks.filter((task) => task.deadline === dayKey);
   const ownTaskLists = data?.taskLists ?? [];
   const taskLists = new Map(ownTaskLists.map((taskList) => [taskList.id, taskList]));
-  const pendingHabitsCount = habits.length - completedHabitsCount;
+  const pendingHabitsCount = data?.isResting ? 0 : habits.length - completedHabitsCount;
   const pendingTasksCount = tasks.filter((task) => !task.completedAt).length;
 
   useEffect(() => {
@@ -194,7 +193,7 @@ function Today() {
         title: "Undo",
       },
       style: Toast.Style.Success,
-      title: `Moved to ${withEmoji(taskList)}`,
+      title: `Moved to ${taskList.name}`,
     });
   }
 
@@ -241,7 +240,7 @@ function Today() {
       return;
     }
 
-    toast.title = `Task created in ${withEmoji(taskList)}`;
+    toast.title = `Task created in ${taskList.name}`;
 
     toast.primaryAction = {
       onAction: () => open(getWebUrl(`/tasks/${taskList.slug}`)),

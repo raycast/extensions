@@ -1,10 +1,11 @@
 import { execFile } from "child_process";
+import { getErrorMessage } from "@chrismessina/raycast-kit/errors";
 import { showError } from "@chrismessina/raycast-kit/toast";
 import { crossLaunchCommand } from "raycast-cross-extension";
 import { useEffect, useState } from "react";
 import { LaunchType, open, showToast, Toast } from "@raycast/api";
 import { isMacOS } from "../utils/host-api";
-import { isSayRunning, readAloudText, SAY_EXTENSION } from "../utils/read-aloud";
+import { isSayRunning, readAloudText, SAY_EXTENSION, sayUnavailable } from "../utils/read-aloud";
 
 const POLL_MS = 1000;
 // Say can take seconds to start speaking, as it loads voices and resolves the audio device.
@@ -101,13 +102,24 @@ export function useReadAloud(title: string, bodyMarkdown: string) {
       if (isMacOS) setStarting(true);
       else setSpeaking(true);
     } catch (error) {
-      // launchCommand throws when Say isn't installed, so offer the Store page.
+      // When Say is missing or disabled, name the extension as the Store lists it. Other errors keep
+      // their text. The Store page installs Say; it can't enable a disabled one.
+      const unavailable = sayUnavailable(getErrorMessage(error));
       await showError(error, {
         title: "Couldn't Start Read Aloud",
-        action: {
-          title: "Install Say",
-          onAction: () => open(`raycast://extensions/${SAY_EXTENSION.owner}/${SAY_EXTENSION.name}`),
-        },
+        message:
+          unavailable === "not-installed"
+            ? "Required extension 'Say - Text to Speech' not installed"
+            : unavailable === "disabled"
+              ? "Required extension 'Say - Text to Speech' is disabled"
+              : undefined,
+        action:
+          unavailable === "disabled"
+            ? undefined
+            : {
+                title: "Install Say",
+                onAction: () => open(`raycast://extensions/${SAY_EXTENSION.owner}/${SAY_EXTENSION.name}`),
+              },
       });
     }
   }

@@ -322,7 +322,8 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "overrides": {
-    "brace-expansion": "5.0.13"
+    "brace-expansion": "5.0.13",
+    "flat-cache@3": "4.0.1"
   },
   "platforms": [
     "macOS"

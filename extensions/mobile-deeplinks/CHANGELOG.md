@@ -1,5 +1,9 @@
 # Mobile Deeplinks Changelog
 
+## [USB iPhone Detection] - 2026-12-19
+
+- Fixed an issue that hid paired iPhones connected by USB when their Xcode connection was idle.
+
 ## [Initial Version] - 2026-12-10
 
 - Open any custom-scheme or universal link on iOS Simulator, Android Emulator or connected device, and physical iPhone.

@@ -1,62 +1,26 @@
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  closeMainWindow,
-  Icon,
-  showToast,
-  Toast,
-  trash,
-  type Keyboard,
-} from "@raycast/api";
-import { useRef, type ReactNode } from "react";
+import { Action, ActionPanel, Clipboard, closeMainWindow, Icon, showToast, Toast, trash, Keyboard } from "@raycast/api";
+import type { ReactNode } from "react";
 import type { BrowseShortcut, PlannedAction } from "$lib/voyager/browse";
-import { openWithSystemApp, revealInFinder } from "$lib/voyager/launcher";
+import { openWithSystemApp } from "$lib/voyager/launcher";
 import { runEntryOperation } from "$lib/voyager/operations";
-import type { EntryOperation, FileSelection, OperationOutcome } from "$lib/voyager/operations";
+import type { FileSelection } from "$lib/voyager/operations";
+import { DestinationSubmenu } from "./destination-submenu";
+import { EditItem } from "./edit-item";
+import { FileClipboardActions } from "./file-actions";
+import { FolderActions } from "./folder-actions";
+import { useFileOperation } from "./use-file-operation";
 
 const SHORTCUTS: Record<BrowseShortcut, Keyboard.Shortcut> = {
-  "cmd+o": { modifiers: ["cmd"], key: "o" },
   "cmd+shift+c": { modifiers: ["cmd", "shift"], key: "c" },
-  "cmd+shift+f": { modifiers: ["cmd", "shift"], key: "f" },
   "cmd+i": { modifiers: ["cmd"], key: "i" },
 };
 
-export function FileOpenAction({
-  kind,
-  path,
-  shortcut,
-}: {
-  kind: "reveal" | "open_system";
-  path: string;
-  shortcut?: Keyboard.Shortcut;
-}) {
-  const reveal = kind === "reveal";
-  return (
-    <Action
-      title={reveal ? "Show in Finder" : "Open with Default App"}
-      icon={reveal ? Icon.MagnifyingGlass : Icon.ArrowRightCircle}
-      shortcut={shortcut}
-      onAction={async () => {
-        const opened = await (reveal ? revealInFinder(path) : openWithSystemApp(path));
-        if (!opened) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: reveal ? "Couldn’t Show Item in Finder" : "Couldn’t Open Item",
-            message: "Check that the item is still available, then try again.",
-          });
-        }
-      }}
-    />
-  );
-}
-
 export type MutationTarget = {
-  /** Copy and move destination candidates. Built by the page from the current list context. */
-  destinations: { name: string; directory: FileSelection }[];
+  /** The folder the user is browsing, even when it has no rows. */
+  directory?: FileSelection;
   canTrash: boolean;
   /** Reloads the list after an operation finishes. */
-  onMutated: () => void;
+  onMutated: (destination?: string) => void;
 };
 
 export interface SharedActionPanelProps {
@@ -64,12 +28,15 @@ export interface SharedActionPanelProps {
   plan: PlannedAction[];
   path?: string;
   fileSelection?: FileSelection;
+  file?: FileSelection;
+  isFolder?: boolean;
+  isDetail?: boolean;
+  containingFolder?: ReactNode;
   copyTitle?: string;
   /** List pushed in from a folder row */
   target?: ReactNode;
   /** Detail view. Folders show a tree; files show a content preview. */
   detailTarget?: ReactNode;
-  /** Copy, move, and trash operations. The section only appears when a path exists. */
   mutation?: MutationTarget;
   onOpenInVoyager: () => void;
 }
@@ -78,13 +45,17 @@ export const SharedActionPanel = ({
   plan,
   path,
   fileSelection,
+  file,
+  isFolder = false,
+  isDetail = false,
+  containingFolder,
   copyTitle,
   target,
   detailTarget,
   mutation,
   onOpenInVoyager,
 }: SharedActionPanelProps) => {
-  const isMutating = useRef(false);
+  const perform = useFileOperation((destination) => mutation?.onMutated(destination));
 
   async function copyPath(value: string) {
     await Clipboard.copy(value);
@@ -127,9 +98,23 @@ export const SharedActionPanel = ({
             onCopy={() => void closeMainWindow()}
           />
         );
-      case "reveal":
       case "open_system":
-        return path ? <FileOpenAction key={planned.id} kind={planned.id} path={path} shortcut={shortcut} /> : null;
+        return path ? (
+          <Action
+            key="system"
+            title="Open with Default App"
+            icon={Icon.ArrowRightCircle}
+            onAction={async () => {
+              if (!(await openWithSystemApp(path))) {
+                await showToast({
+                  style: Toast.Style.Failure,
+                  title: "Couldn’t Open Item",
+                  message: "Check that the item is still available, then try again.",
+                });
+              }
+            }}
+          />
+        ) : null;
       case "details":
         return detailTarget ? (
           <Action.Push key="details" title="Show Details" icon={Icon.Info} shortcut={shortcut} target={detailTarget} />
@@ -137,88 +122,80 @@ export const SharedActionPanel = ({
     }
   }
 
-  async function mutate(operation: EntryOperation) {
-    if (!mutation || !fileSelection || isMutating.current) return;
-    const titles = {
-      copy: ["Copying…", "Copied", "Failed to Copy Item"],
-      move: ["Moving…", "Moved", "Failed to Move Item"],
-      trash: ["Moving to Trash…", "Moved to Trash", "Failed to Move Item to Trash"],
-    } as const;
-    const [running, done, failed] = titles[operation.kind];
-    isMutating.current = true;
-    try {
-      const toast = await showToast({ style: Toast.Style.Animated, title: running });
-      const outcome = await runEntryOperation(fileSelection, operation, trash);
-      toast.style = outcome === "done" ? Toast.Style.Success : Toast.Style.Failure;
-      toast.title = outcome === "done" ? done : failed;
-      toast.message = outcomeMessage(outcome);
-      if (
-        operation.kind === "trash" ||
-        outcome === "done" ||
-        outcome === "target_missing" ||
-        outcome === "unconfirmed" ||
-        outcome === "recovery_required"
-      )
-        mutation.onMutated();
-    } finally {
-      isMutating.current = false;
-    }
-  }
-
   const isCopyAction = (planned: PlannedAction) => planned.id === "copy_path" || planned.id === "copy_title";
   const copyActions = plan.filter(isCopyAction);
-  const openActions = plan.filter((planned) => !isCopyAction(planned));
+  const openActions = plan.filter((planned) => !isCopyAction(planned) && planned.id !== "details");
+  const directory = mutation?.directory;
   return (
     <ActionPanel>
-      <ActionPanel.Section>{openActions.map(render)}</ActionPanel.Section>
-      {mutation && fileSelection && (mutation.destinations.length > 0 || mutation.canTrash) ? (
-        <ActionPanel.Section title="Copy & Move">
-          {mutation.destinations.map(({ name, directory }) => (
+      <ActionPanel.Section>
+        {openActions.map(render)}
+        {file && !isDetail ? <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} /> : null}
+        {file ? <Action.OpenWith title="Open with…" path={file.path} /> : null}
+        {plan.filter((planned) => planned.id === "details").map(render)}
+        {containingFolder ? (
+          <Action.Push title="Browse Containing Folder" icon={Icon.Folder} target={containingFolder} />
+        ) : null}
+      </ActionPanel.Section>
+      {mutation && fileSelection ? (
+        <ActionPanel.Section title="Edit">
+          {directory ? (
             <Action
-              key={`copy-${directory.path}`}
-              title={`Copy to ${name}`}
+              title="Duplicate"
               icon={Icon.Duplicate}
-              onAction={() => void mutate({ kind: "copy", directory })}
+              shortcut={Keyboard.Shortcut.Common.Duplicate}
+              onAction={() =>
+                perform("duplicate", () =>
+                  runEntryOperation(fileSelection, { kind: "duplicate", directory, isFolder }, trash),
+                )
+              }
             />
-          ))}
-          {mutation.destinations.map(({ name, directory }) => (
-            <Action
-              key={`move-${directory.path}`}
-              title={`Move to ${name}`}
-              icon={Icon.ArrowRightCircle}
-              onAction={() => void mutate({ kind: "move", directory })}
+          ) : null}
+          {directory ? (
+            <Action.Push
+              title="Rename"
+              icon={Icon.TextCursor}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+              target={
+                <EditItem mode="rename" source={fileSelection} directory={directory} onMutated={mutation.onMutated} />
+              }
             />
+          ) : null}
+          {(["copy", "move"] as const).map((mode) => (
+            <DestinationSubmenu key={mode} mode={mode} source={fileSelection} onMutated={mutation.onMutated} />
           ))}
-          {mutation.canTrash ? (
-            <Action
-              key="trash"
-              title="Move to Trash"
-              icon={Icon.Trash}
-              style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["ctrl", "cmd"], key: "backspace" }}
-              onAction={() => void mutate({ kind: "trash" })}
+          {directory && !fileSelection.stat.isSymbolicLink() ? (
+            <Action.Push
+              title="Edit…"
+              icon={Icon.Pencil}
+              shortcut={Keyboard.Shortcut.Common.Edit}
+              target={
+                <EditItem mode="edit" source={fileSelection} directory={directory} onMutated={mutation.onMutated} />
+              }
             />
           ) : null}
         </ActionPanel.Section>
       ) : null}
-      {copyActions.length > 0 ? <ActionPanel.Section>{copyActions.map(render)}</ActionPanel.Section> : null}
+      {mutation?.directory ? <FolderActions directory={mutation.directory} onMutated={mutation.onMutated} /> : null}
+      {copyActions.length > 0 || file ? (
+        <ActionPanel.Section title="Clipboard">
+          {file ? <FileClipboardActions file={file} /> : null}
+          {copyActions.map(render)}
+        </ActionPanel.Section>
+      ) : null}
+      {mutation?.canTrash && fileSelection ? (
+        <ActionPanel.Section>
+          <Action
+            title="Move to Trash"
+            icon={Icon.Trash}
+            style={Action.Style.Destructive}
+            shortcut={{ modifiers: ["ctrl", "cmd"], key: "backspace" }}
+            onAction={async () => {
+              await perform("trash", () => runEntryOperation(fileSelection, { kind: "trash" }, trash));
+            }}
+          />
+        </ActionPanel.Section>
+      ) : null}
     </ActionPanel>
   );
 };
-
-function outcomeMessage(outcome: OperationOutcome): string | undefined {
-  switch (outcome) {
-    case "target_missing":
-      return "The item or destination changed. Select it again.";
-    case "destination_exists":
-      return "An item with the same name already exists there.";
-    case "permission_denied":
-      return "Raycast doesn't have access to the item or destination.";
-    case "unconfirmed":
-      return "Check the item and destination in Finder before trying again.";
-    case "recovery_required":
-      return "Look for the item in a Voyager Recovery folder at its original location.";
-    default:
-      return undefined;
-  }
-}

@@ -1,3 +1,5 @@
+import type { CloudSession } from "./cloud";
+
 export interface LightReport {
   node: string;
   mode: "on" | "off";
@@ -43,6 +45,12 @@ export interface PrinterConnection {
   ipAddress: string;
   accessCode: string;
   serialNumber: string;
+  /** Missing means LAN, the only mode before cloud support. */
+  connection?: "lan" | "cloud";
+  /** MQTT username of the account a cloud printer was added with. */
+  cloudUsername?: string;
+  /** Filled by getPrinters for cloud printers when signed in, never saved with the printer. */
+  cloud?: CloudSession;
 }
 
 export interface PrinterSettings extends PrinterConnection {

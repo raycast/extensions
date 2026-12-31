@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
 import { useState } from "react";
-import { childNotes, groupOf, sortKey, today, MarkdownTask } from "../../api/tasks.service";
+import { childNotes, compareTasks, groupOf, today, MarkdownTask } from "../../api/tasks.service";
 import { AddTaskAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
 import { LoadErrorView } from "./LoadErrorView";
@@ -11,18 +11,21 @@ import {
   notesPreview,
   openNoteTitle,
   openNoteUrl,
+  placeKeywords,
+  priorityAccessory,
   projectTag,
   scheduleItems,
   shortDate,
   statusIcons,
   taskKey,
   waitingIcon,
+  doingIcon,
 } from "./taskUi";
 
 type Scope = "open" | "all";
 
 function accessories(task: MarkdownTask, now: string): List.Item.Accessory[] {
-  const out: List.Item.Accessory[] = [];
+  const out: List.Item.Accessory[] = priorityAccessory(task);
   const when = task.scheduled ?? task.start;
   if (when) out.push({ icon: Icon.Calendar, text: shortDate(when), tooltip: `When ${when}` });
   if (task.due) {
@@ -39,18 +42,27 @@ function accessories(task: MarkdownTask, now: string): List.Item.Accessory[] {
  * Matches title, notes and project; projects themselves are listed too.
  */
 export function SearchTasks(props: { initialSearch?: string; navigationTitle?: string }) {
-  const { root, tasks, projects, settings, loading, error, reload, patch } = useTaskData();
+  const { root, tasks, projects, areas, settings, loading, error, reload, patch } = useTaskData();
   const [searchText, setSearchText] = useState(props.initialSearch ?? "");
   const [scope, setScope] = useState<Scope>("open");
   const [showingDetail, toggleDetail] = useDetailToggle();
   const now = today();
   const ctx: TaskActionContext | undefined = root
-    ? { root, settings, projects, reload, patch, searchText, detail: { showing: showingDetail, toggle: toggleDetail } }
+    ? {
+        root,
+        settings,
+        projects,
+        areas,
+        reload,
+        patch,
+        searchText,
+        detail: { showing: showingDetail, toggle: toggleDetail },
+      }
     : undefined;
 
   const openTasks = tasks
     .filter((t) => t.status === "open")
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.note.localeCompare(b.note));
+    .sort((a, b) => compareTasks(a, b) || a.note.localeCompare(b.note));
   const closedTasks =
     scope === "all"
       ? tasks
@@ -65,7 +77,9 @@ export function SearchTasks(props: { initialSearch?: string; navigationTitle?: s
       <List.Item
         key={taskKey(task)}
         icon={
-          overdue
+          task.status === "open" && task.doing
+            ? doingIcon
+            : overdue
             ? { source: Icon.Circle, tintColor: Color.Red }
             : task.status === "open" && task.waiting
             ? waitingIcon
@@ -75,7 +89,7 @@ export function SearchTasks(props: { initialSearch?: string; navigationTitle?: s
         }
         title={displayTitle(task)}
         subtitle={showingDetail ? undefined : notesPreview(task)}
-        keywords={[task.note, ...childNotes(task).map((l) => l.trim())]}
+        keywords={[...placeKeywords(task), ...childNotes(task).map((l) => l.trim())]}
         accessories={showingDetail ? undefined : [...accessories(task, now), projectTag(task)]}
         detail={showingDetail ? <TaskListDetail task={task} /> : undefined}
         actions={ctx ? <TaskActions task={task} ctx={ctx} /> : undefined}
@@ -135,7 +149,8 @@ export function SearchTasks(props: { initialSearch?: string; navigationTitle?: s
               key={p.relativePath}
               icon={Icon.List}
               title={p.title}
-              keywords={p.aliases}
+              subtitle={p.area}
+              keywords={p.area ? [...p.aliases, p.area] : p.aliases}
               accessories={[{ text: `${openTasks.filter((t) => t.relativePath === p.relativePath).length} open` }]}
               actions={
                 <ActionPanel>

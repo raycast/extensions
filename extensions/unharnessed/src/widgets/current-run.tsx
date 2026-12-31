@@ -20,7 +20,7 @@ import {
 import { modelName, readModelCatalog } from "@/lib/models";
 import type { RunActivity } from "@/lib/runs/activity";
 import type { RunView } from "@/lib/runs/types";
-import type { SessionInfo } from "@/lib/sessions";
+import { type SessionInfo, sessionRunningSince } from "@/lib/sessions";
 import { useActivity, useBoard } from "@/lib/widgets/data";
 
 /** A run that ended this recently stays on the card, its time stopped at the end. */
@@ -45,7 +45,7 @@ function orderLive(runs: RunView[], sessions: SessionInfo[], order: string, filt
     ...runs.filter((run) => inProject(filter, projectName(run))).map((run) => ({ run, startedAt: run.startedAt })),
     ...sessions
       .filter((session) => inProject(filter, sessionProject(session)))
-      .map((session) => ({ session, startedAt: session.createdAt })),
+      .map((session) => ({ session, startedAt: sessionRunningSince(session) })),
   ];
   const direction = order === "oldest" ? 1 : -1;
   return live.sort((a, b) => direction * (a.startedAt.getTime() - b.startedAt.getTime()));
@@ -165,8 +165,8 @@ export default function CurrentRun() {
           accessories={[
             {
               icon: Icon.Clock,
-              text: { value: formatDuration(now - session.createdAt.getTime()), color: Color.Blue },
-              tooltip: session.createdAt.toLocaleString(),
+              text: { value: formatDuration(now - sessionRunningSince(session).getTime()), color: Color.Blue },
+              tooltip: sessionRunningSince(session).toLocaleString(),
             },
           ]}
         />

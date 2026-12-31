@@ -33,6 +33,7 @@ export const WIDGET_ICONS: Record<AgentId, string> = {
   openrouter: "openrouter-icon.svg",
   raycast: "raycast-icon.svg",
   synthetic: "synthetic-icon.svg",
+  "vercel-token-pass": "vercel-token-pass-icon.svg",
   zai: "zai-icon.svg",
 };
 

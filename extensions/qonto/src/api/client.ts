@@ -24,13 +24,13 @@ export const client = initClient(contract, {
     if (preferences.demo) {
       return new Promise((resolve) => {
         if (args.path.startsWith(`${baseUrl}/organization`)) {
-          resolve({ status: 200, body: fakeOrganization });
+          resolve({ status: 200, headers: new Headers(), body: fakeOrganization });
         }
         if (args.path.startsWith(`${baseUrl}/memberships`)) {
-          resolve({ status: 200, body: fakeMemberships });
+          resolve({ status: 200, headers: new Headers(), body: fakeMemberships });
         }
         if (args.path.startsWith(`${baseUrl}/transactions`)) {
-          resolve({ status: 200, body: fakeMainAccountTransactions });
+          resolve({ status: 200, headers: new Headers(), body: fakeMainAccountTransactions });
         }
       });
     }

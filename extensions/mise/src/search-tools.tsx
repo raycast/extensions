@@ -8,6 +8,7 @@ import type { MiseLocation } from "./mise/locate";
 import { backendKind, filterRegistry, listRegistry, type RegistryTool } from "./mise/registry";
 import { remove } from "./mise/operations";
 import { listRemote } from "./mise/remote";
+import { ubiRemoved } from "./mise/removed";
 import { miseCommandLine } from "./terminal/script";
 import { docsUrl } from "./ui/docsUrl";
 import { addGloballyTo, InstallTargetDropdown, UseGloballyIn, useInstallTarget } from "./ui/InstallTarget";
@@ -39,7 +40,9 @@ function SearchTools({ location, initialSearchText }: { location: MiseLocation; 
   const [showDetail, setShowDetail] = useState(prefs.showDetails);
   const [searchText, setSearchText] = useState(initialSearchText);
 
-  const backendQuery = parseBackendQuery(useDebounced(searchText, BACKEND_DEBOUNCE_MS));
+  const backendQuery = parseBackendQuery(useDebounced(searchText, BACKEND_DEBOUNCE_MS), {
+    ubiRemoved: ubiRemoved(location),
+  });
   const abortable = useRef<AbortController>(null);
   const backend = useCachedPromise(
     (kind: Backend, query: string) =>
@@ -147,7 +150,14 @@ function SearchTools({ location, initialSearchText }: { location: MiseLocation; 
         )
       )}
       {backendQuery && (
-        <List.Section title={`${backendQuery.backend} results`} subtitle={String(backendResults.length)}>
+        <List.Section
+          title={
+            backendQuery.replaces
+              ? `${backendQuery.backend} results (mise removed ${backendQuery.replaces})`
+              : `${backendQuery.backend} results`
+          }
+          subtitle={String(backendResults.length)}
+        >
           {backendResults.map(renderBackendResult)}
         </List.Section>
       )}

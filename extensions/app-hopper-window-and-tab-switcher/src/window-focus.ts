@@ -76,12 +76,17 @@ export async function activateApplication(
   }
 
   const pids = [...new Set(app.windows.map((window) => window.pid))];
+  // With a single owner the Accessibility query does not depend on the recheck, so both run
+  // together. Reopening still waits for both: the window must exist and have no AX windows.
+  const ownerWindows = pids.length === 1 ? ops.queryAXWindows(pids[0]) : undefined;
+  // Its failure only matters once the recheck confirms the window still exists.
+  ownerWindows?.catch(() => {});
   const current = (await ops.queryWindows(undefined, { pids })).find((window) =>
     app.windows.some((original) => sameWindow(window, original)),
   );
   if (!current) return "missing";
 
-  const accessibleWindows = await ops.queryAXWindows(current.pid);
+  const accessibleWindows = await (ownerWindows ?? ops.queryAXWindows(current.pid));
   if (accessibleWindows.length > 1) return "multiple";
   if (accessibleWindows.length === 1) {
     await ops.raiseAXWindow(accessibleWindows[0]);

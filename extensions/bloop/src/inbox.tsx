@@ -5,21 +5,28 @@ import {
   Icon,
   Keyboard,
   launchCommand,
+  LaunchProps,
   LaunchType,
   List,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ComposeForm } from "./components/ComposeForm";
 import { changer, EmailSections, matches } from "./components/EmailList";
 import { needsSetup, SetupNeeded, toastUnlessSetup } from "./components/SetupNeeded";
 import * as bloop from "./lib/bloop";
 
 /** Every account's inbox together, or one account's, newest first. */
-export default function Inbox() {
+export default function Inbox(props: LaunchProps<{ launchContext?: { account?: string; unreadOnly?: boolean } }>) {
   const { showPreview } = getPreferenceValues<Preferences>();
+  // Opened from a widget, it starts on what was clicked: an account, unread only.
+  const context = props.launchContext;
   const [account, setAccount] = useCachedState("inbox-account", "");
   const [unreadOnly, setUnreadOnly] = useCachedState("inbox-unread-only", false);
+  useEffect(() => {
+    if (context?.account !== undefined) setAccount(context.account);
+    if (context?.unreadOnly !== undefined) setUnreadOnly(context.unreadOnly);
+  }, []);
   const [filter, setFilter] = useState("");
 
   const { data: accounts } = useCachedPromise(bloop.listAccounts, [], { onError: () => undefined });

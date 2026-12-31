@@ -137,7 +137,6 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
-    "test": "node --test test/*.test.mjs",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "ray publish"

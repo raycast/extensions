@@ -16,7 +16,7 @@ export function getUserDataPath() {
 }
 
 export const WINDOWS_AUTOMATION_MESSAGE =
-  "This operation is not supported by the experimental Windows backend yet. Tab search in active spaces, focusing and closing tabs, reading page text, switching spaces, and creating windows are available while Dia is open.";
+  "This operation is not supported by the experimental Windows backend yet. Tab search across spaces, focusing and closing tabs, reading page text, switching spaces, and creating windows are available while Dia is open.";
 
 export function requireMacAutomation() {
   if (isWindows) throw new Error(WINDOWS_AUTOMATION_MESSAGE);

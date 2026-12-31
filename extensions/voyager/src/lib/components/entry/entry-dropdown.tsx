@@ -1,6 +1,5 @@
-import { Icon } from "@raycast/api";
+import { Grid, Icon, List } from "@raycast/api";
 import type { EntryDropdownProps } from "./types";
-import { useEntryListComponents } from "./entry-list";
 
 const viewOptions = [
   { label: "List", value: "list", icon: Icon.AppWindowList },
@@ -9,7 +8,7 @@ const viewOptions = [
 
 /** Toggles the view (List/Grid). No sort control: ordering is owned by the same-order-as-Voyager contract. */
 export const EntryDropdown = ({ view, onViewChange }: EntryDropdownProps) => {
-  const { dropdown: Dropdown } = useEntryListComponents();
+  const Dropdown = view === "grid" ? Grid.Dropdown : List.Dropdown;
   return (
     <Dropdown
       tooltip="View"

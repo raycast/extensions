@@ -1,5 +1,11 @@
 # Bloop Changelog
 
+## [Widgets] - 2026-12-17
+
+- Seven widgets for above Raycast's search bar: Daily Brief, Unread Mail, Latest Mail, Waiting for Reply, Upcoming, Starred and Inbox Zero
+- Open in Bloop brings Bloop to the front with the email, from the menu bar, lists and widgets
+- Inbox and Browse Mailbox can open straight on what a widget shows: one account's unread mail, Snoozed or Starred
+
 ## [Store Screenshots] - 2026-12-07
 
 - New Store screenshots on Bloop.email's own artwork

@@ -233,8 +233,6 @@ export function Home({ launchContext }: LaunchProps) {
       }
       isLoading={isLoading}
     >
-      {/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
-      {/* @ts-expect-error */}
       {component}
     </List>
   );

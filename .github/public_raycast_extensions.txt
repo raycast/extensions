@@ -92,3 +92,5 @@ prisma-cli-commands
 corsair
 nohead
 bloop
+birdcom
+pyth-prices

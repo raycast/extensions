@@ -42,6 +42,7 @@ export interface Status extends Measured {
   fan_control?: { mode?: string };
   power_watts?: number;
   uptime_hours?: number;
+  neural_engine?: { active_percent?: number };
 }
 
 export interface Battery {
@@ -84,6 +85,7 @@ export interface IdleServer {
   ports?: number[];
   memory_mb?: number;
   running_hours?: number;
+  idle_minutes?: number;
 }
 
 export interface Awake {
@@ -225,4 +227,23 @@ export interface Homebrew extends Measured {
   packages: BrewPackage[];
   updates?: number;
   cleanup_would_free_mb?: number;
+}
+
+export interface HistoryPoint {
+  start: string;
+  minutes_measured?: number;
+  cpu_average_percent?: number;
+  cpu_peak_percent?: number;
+  cpu_peak_celsius?: number;
+  memory_average_gb?: number;
+  power_average_watts?: number;
+  gpu_peak_percent?: number;
+  fans_peak_rpm?: number;
+}
+
+export interface History extends Measured {
+  period?: string;
+  from?: string;
+  timeline?: HistoryPoint[];
+  cpu?: { average_percent?: number; peak_percent?: number; peak_at?: string };
 }

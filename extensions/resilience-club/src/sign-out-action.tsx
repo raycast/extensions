@@ -1,6 +1,6 @@
 import { Action, Alert, confirmAlert, Icon, popToRoot, showToast, Toast, updateCommandMetadata } from "@raycast/api";
 import { revokeToken } from "./api";
-import { removeLocalTokens } from "./oauth";
+import { removeCachedData, removeLocalTokens } from "./oauth";
 
 export default function SignOutAction() {
   async function onSignOut() {
@@ -19,6 +19,7 @@ export default function SignOutAction() {
       .catch(() => false);
 
     await removeLocalTokens();
+    await removeCachedData();
     await updateCommandMetadata({ subtitle: null });
 
     if (!isRevoked) {

@@ -9,7 +9,7 @@
 // MARK: - Imports
 
 import { Detail } from "@raycast/api"
-import { useState, useEffect } from "react"
+import { useState, useEffect, JSX } from "react"
 import { AuthLockProps } from "../../../definitions/props"
 import { SupernovaAuthentication } from "../../../managers/supernova-authentication"
 import { Onboarding } from "./onboarding"

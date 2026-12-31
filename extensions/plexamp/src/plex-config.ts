@@ -1,6 +1,7 @@
 import { LocalStorage, getPreferenceValues } from "@raycast/api";
 
-import type { LibrarySection, PlexServerResource, PlexSetupStatus } from "./types";
+import { readPendingAuthPin, removePendingAuthPin, writePendingAuthPin } from "./pending-auth-pin";
+import type { LibrarySection, PlexAuthPin, PlexServerResource, PlexSetupStatus } from "./types";
 
 interface PreferenceOverrides {
   plexampUrl?: string;
@@ -157,6 +158,7 @@ export async function saveManagedAuthToken(token: string): Promise<void> {
     LocalStorage.removeItem(MANAGED_SERVER_ID_KEY),
     LocalStorage.removeItem(MANAGED_SERVER_NAME_KEY),
     LocalStorage.removeItem(MANAGED_LIBRARY_KEY),
+    removePendingAuthPin(LocalStorage),
   ]);
   invalidateCachedConfig();
 }
@@ -169,6 +171,7 @@ export async function clearManagedConfiguration(): Promise<void> {
     LocalStorage.removeItem(MANAGED_SERVER_ID_KEY),
     LocalStorage.removeItem(MANAGED_SERVER_NAME_KEY),
     LocalStorage.removeItem(MANAGED_LIBRARY_KEY),
+    removePendingAuthPin(LocalStorage),
   ]);
   invalidateCachedConfig();
 }
@@ -230,4 +233,16 @@ export function getImageUrl(path?: string, options?: { baseUrl?: string; token?:
   const url = new URL(path, `${baseUrl}/`);
   url.searchParams.set("X-Plex-Token", token);
   return url.toString();
+}
+
+export function getPendingAuthPin(): Promise<PlexAuthPin | undefined> {
+  return readPendingAuthPin(LocalStorage);
+}
+
+export function savePendingAuthPin(pin: PlexAuthPin): Promise<void> {
+  return writePendingAuthPin(LocalStorage, pin);
+}
+
+export function clearPendingAuthPin(): Promise<void> {
+  return removePendingAuthPin(LocalStorage);
 }

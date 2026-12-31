@@ -1,3 +1,4 @@
+import type { DailyUsageBucket } from "./token-usage";
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, sep } from "node:path";
@@ -217,4 +218,116 @@ export function windowTitle({ id, duration }: UsageWindow): string {
   if (duration % (24 * 60) === 0) return `${duration / (24 * 60)}d left`;
   if (duration % 60 === 0) return `${duration / 60}h left`;
   return `${duration}m left`;
+}
+
+// Extrapolate the average percentage spent since this allowance window opened.
+// The estimate is unreliable near the start or when usage rounds to zero.
+export function estimateRunway(window: UsageWindow, now: number) {
+  if (
+    !window.duration ||
+    !window.resetsAt ||
+    !Number.isFinite(window.remaining) ||
+    window.remaining <= 0
+  )
+    return;
+  const left = window.resetsAt * 1000 - now;
+  const duration = window.duration * 60_000;
+  const elapsed = duration - left;
+  const spent = 100 - window.remaining;
+  if (
+    left <= 0 ||
+    elapsed < Math.max(15 * 60_000, duration * 0.05) ||
+    spent < 1
+  )
+    return;
+  const runway = (elapsed * window.remaining) / spent;
+  return { lastsUntilReset: runway >= left, exhaustedAt: now + runway };
+}
+
+export function nextRefreshDelay(
+  windows: UsageWindow[],
+  fetchedAt: number,
+  now: number,
+) {
+  // Ignore a reset already due when this snapshot arrived. A delayed server
+  // rollover must not trigger a tight loop.
+  let next = fetchedAt + 5 * 60_000;
+  for (const { resetsAt } of windows) {
+    if (resetsAt && resetsAt * 1000 > fetchedAt)
+      next = Math.min(next, resetsAt * 1000 + 1000);
+  }
+  return Math.max(0, next - now);
+}
+
+export function widgetMetrics(
+  style: string | undefined,
+  slots: (string | undefined)[],
+) {
+  if (style === "dials") return ["plan", "reset"];
+  if (style === "chart") return ["chart"];
+  const defaults = ["plan", "reset", "credits", "session"];
+  const ordered = defaults.map((fallback, index) => slots[index] ?? fallback);
+  return [...new Set(ordered.filter((key) => key !== "off"))];
+}
+
+type Source = "limits" | "daily" | "session";
+export type Snapshot = {
+  codexHome?: string;
+  // A null timestamp means the first request failed without a cached value.
+  staleAt?: Partial<Record<Source, number | null>>;
+  fetchedAt: number;
+  windows: UsageWindow[];
+  credits?: CreditUsage;
+  blocked?: boolean;
+  session?: SessionUsage;
+  daily?: DailyUsageBucket[] | null;
+};
+
+export function mergeWidgetSnapshot(
+  fresh: Snapshot,
+  failed: Record<Source, boolean>,
+  previous?: Snapshot,
+): Snapshot {
+  // Empty responses clear cached readings. Only failed requests reuse
+  // a previous value, keeping its original successful fetch time.
+  const prior = previous?.codexHome === fresh.codexHome ? previous : undefined;
+  const staleAt: Snapshot["staleAt"] = {};
+  const result = { ...fresh, staleAt };
+  for (const source of ["limits", "daily", "session"] as const) {
+    if (!failed[source]) continue;
+    const timestamp = prior?.staleAt?.[source];
+    const hasValue =
+      source === "limits"
+        ? prior?.blocked || prior?.windows.length || prior?.credits
+        : prior?.[source];
+    staleAt[source] = prior && hasValue ? (timestamp ?? prior.fetchedAt) : null;
+    if (!prior) continue;
+    if (source === "limits") {
+      result.windows = prior.windows;
+      result.credits = prior.credits;
+      result.blocked = prior.blocked;
+    } else if (source === "session") {
+      result.session = prior.session;
+    } else {
+      result.daily = prior.daily;
+    }
+  }
+  return result;
+}
+
+export function staleReadingTime(
+  snapshot: Snapshot,
+  key: string,
+  refreshFailed: boolean,
+) {
+  const source =
+    key === "session"
+      ? "session"
+      : ["today", "week", "chart"].includes(key)
+        ? "daily"
+        : "limits";
+  const timestamp = snapshot.staleAt?.[source];
+  return timestamp === undefined && refreshFailed
+    ? snapshot.fetchedAt
+    : timestamp;
 }

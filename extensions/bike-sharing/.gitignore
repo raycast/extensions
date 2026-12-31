@@ -1,0 +1,48 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
+/node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Raycast specific files
+raycast-env.d.ts
+.raycast-swift-build
+.swiftpm
+compiled_raycast_swift
+
+# Build outputs
+/dist
+/build
+
+# TypeScript
+*.tsbuildinfo
+
+# Coverage
+/coverage
+/.nyc_output
+
+# Caches
+.eslintcache
+.cache
+.parcel-cache
+
+# Editors/OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+
+# Environment files (keep examples)
+.env
+.env.*
+!.env.example

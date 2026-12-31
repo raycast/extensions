@@ -9,7 +9,8 @@ interface FetchStationsOptions {
 
 export async function fetchStations(options: FetchStationsOptions = {}): Promise<Station[]> {
   try {
-    const response = await fetch(SOMAFM_API_URL);
+    // Leave time for the cached fallback and a completed card within Raycast's 30-second limit.
+    const response = await fetch(SOMAFM_API_URL, { signal: AbortSignal.timeout(10_000) });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch stations: ${response.statusText}`);

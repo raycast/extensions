@@ -3,8 +3,8 @@ import { logger } from "@chrismessina/raycast-logger";
 import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useEffect, useRef, useState } from "react";
-import { type ChatMessage, ServerDownError, streamChat } from "../lib/osaurus";
-import { showServerDownToast } from "../lib/server-toast";
+import { AccessKeyError, type ChatMessage, ServerDownError, streamChat } from "../lib/osaurus";
+import { showAccessKeyToast, showServerDownToast } from "../lib/server-toast";
 
 export interface Turn {
   id: string;
@@ -104,6 +104,7 @@ export function useChat() {
         logger.error("Ask failed", error);
         update({ ...buffered, ...timing(), status: "error", error: error.message });
         if (error instanceof ServerDownError) void showServerDownToast();
+        else if (error instanceof AccessKeyError) void showAccessKeyToast(error);
         else void showFailureToast(error, { title: "Couldn't get an answer", primaryAction: copyError(error) });
       })
       .finally(() => {

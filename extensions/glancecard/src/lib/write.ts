@@ -7,7 +7,9 @@ import {
   dependabotFile,
   watchesActions,
   withDependabotEntry,
+  readProfileReadme,
   withProfileEmbed,
+  type CardChange,
 } from "./setup";
 
 const API = "https://api.github.com";
@@ -111,16 +113,9 @@ async function readContents(token: string, url: string): Promise<RepoFile | null
   return file && { path: file.path, sha: file.sha, text: decode(file.content) };
 }
 
-/**
- * The README a profile shows: README.md at the root, and no other (GitHub's docs). `/readme` is asked only
- * for the same file in another case, since it prefers `.github/README.md` and takes any extension.
- */
-async function profileReadme(token: string, repo: string, ref: string): Promise<RepoFile | null> {
-  const exact = await readContents(token, `/repos/${repo}/contents/README.md${ref}`);
-  if (exact) return exact;
-  const preferred = await readContents(token, `/repos/${repo}/readme${ref}`);
-  return preferred && /^readme\.md$/i.test(preferred.path) ? preferred : null;
-}
+/** The README a profile shows (see `readProfileReadme`), with the token that will write it. */
+const profileReadme = (token: string, repo: string, ref: string) =>
+  readProfileReadme((url) => readContents(token, url), repo, ref);
 
 /** What the viewer asked for, as it should end up on GitHub. */
 export interface Intent {
@@ -142,6 +137,8 @@ export interface Write {
   message: string;
   /** What it does, for the confirmation and the summary. */
   what: string;
+  /** The README's embed: its new cards show once the run that draws them ends. */
+  readme?: true;
 }
 
 export interface Prepared {
@@ -153,6 +150,69 @@ export interface Prepared {
   byHand: string[];
   /** The workflow file to run once the writes are in; null when the workflow does not change. */
   run: string | null;
+}
+
+type ReadmeChange = `${"end" | "place"} ${CardChange} ${CardChange}`;
+
+const ADD_YEAR = "Add the glancecard year in review to the README";
+const UPDATE_CARD = "Update the glancecard card in the README";
+const YEAR_ALONE = "Show the glancecard year in review on its own in the README";
+const PROFILE_BACK = "Put the glancecard profile card back in the README";
+
+/** What the README's commit does, by where the embed went and what became of each card; `{where}` is the README. */
+const README_WORDS: Partial<Record<ReadmeChange, [message: string, what: string]>> = {
+  // At the end of the README.
+  "end added added": [
+    "Add the glancecard cards to the README",
+    "adds your profile card at the end of {where}, with your year in review after it",
+  ],
+  "end added same": ["Add the glancecard card to the README", "adds your profile card at the end of {where}"],
+  "end same added": [ADD_YEAR, "adds your year in review at the end of {where}"],
+  // In place of the cards there.
+  "place updated updated": [
+    "Update the glancecard cards in the README",
+    "puts the new profile card and year in review in place of the old ones in {where}",
+  ],
+  "place updated added": [
+    UPDATE_CARD,
+    "puts the new profile card in place of the old one in {where}, with the year in review after it",
+  ],
+  "place updated removed": [
+    UPDATE_CARD,
+    "puts the new profile card in place of the old one in {where}, and takes out the year in review below it",
+  ],
+  "place updated same": [UPDATE_CARD, "puts the new profile card in place of the old one in {where}"],
+  "place same added": [ADD_YEAR, "adds the year in review after your profile card in {where}"],
+  "place same updated": [
+    "Update the glancecard year in review in the README",
+    "puts the new year in review in place of the old one in {where}",
+  ],
+  "place same removed": [
+    "Remove the glancecard year in review from the README",
+    "takes the year in review below your profile card out of {where}",
+  ],
+  // The year in review on its own, in the profile card's place, and back.
+  "place removed added": [YEAR_ALONE, "puts your year in review in place of your profile card in {where}"],
+  "place removed same": [YEAR_ALONE, "takes your profile card out of {where}, leaving your year in review on its own"],
+  "place removed updated": [
+    YEAR_ALONE,
+    "takes your profile card out of {where}, and puts the new year in review in place of the old one",
+  ],
+  "place added same": [PROFILE_BACK, "puts your profile card back in {where}, before your year in review"],
+  "place added updated": [
+    PROFILE_BACK,
+    "puts your profile card and the new year in review in place of your year in review in {where}",
+  ],
+  "place added removed": [PROFILE_BACK, "puts your profile card in place of your year in review in {where}"],
+};
+
+/** The README's commit, by what `withProfileEmbed` did to it: each card it writes, removes or leaves out, by name. */
+function readmeWrite({ how, profile, year }: ReturnType<typeof withProfileEmbed>, path: string) {
+  const [message, what] = README_WORDS[`${how === "added" ? "end" : "place"} ${profile} ${year}`] ?? [
+    "Update the glancecard embed in the README",
+    "updates the glancecard embed in {where}",
+  ];
+  return { message, what: what.replace("{where}", `\`${path}\``) };
 }
 
 /** The files an intent comes to, read fresh with the token that will write them. */
@@ -219,19 +279,15 @@ export async function prepare(token: string, intent: Intent): Promise<Prepared> 
   if (intent.readme) {
     // A repository created now starts with the README GitHub writes: a title.
     const base = readme?.text ?? `# ${repo.split("/")[1]}\n`;
-    const { text, how } = withProfileEmbed(base, intent.readme.embed, intent.readme.outDirs);
-    if (how !== "kept") {
+    const patched = withProfileEmbed(base, intent.readme.embed, intent.readme.outDirs);
+    if (patched.how !== "kept") {
       const path = readme?.path ?? "README.md";
       writes.push({
         path,
-        text,
+        text: patched.text,
         sha: readme?.sha,
-        message:
-          how === "replaced" ? "Update the glancecard card in the README" : "Add the glancecard card to the README",
-        what:
-          how === "replaced"
-            ? `puts the new card in place of the old one in \`${path}\``
-            : `adds the card at the end of \`${path}\``,
+        readme: true,
+        ...readmeWrite(patched, path),
       });
     }
   }

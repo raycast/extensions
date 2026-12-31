@@ -116,6 +116,7 @@ export function LocationBrowser() {
       createDetailTarget={(entry) =>
         entry.path ? (
           <EntryDetailPage
+            onOpenInVoyager={() => void openInVoyager(entry)}
             deps={session.deps}
             entry={{
               name: entry.name,

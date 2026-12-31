@@ -21,6 +21,7 @@ export default function SpotifyPlayerWidget() {
     // Widgets can't show a toast on their own, so the card shows the error instead.
     onError: () => {},
   });
+
   // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
   // search never holds back play/pause changes.
   const { data: catalogArtwork } = useCachedPromise(
@@ -29,11 +30,29 @@ export default function SpotifyPlayerWidget() {
     { execute: Boolean(playback && !playback.media.artwork), onError: () => {} },
   );
 
-  // Raycast keeps the widget running while its card is visible, so follow playback while it's on screen.
+  const idle = playback === null && !error;
   useEffect(() => {
-    const timer = setInterval(revalidate, 2_000);
-    return () => clearInterval(timer);
-  }, [revalidate]);
+    if (isLoading) return;
+
+    let cancelled = false;
+    let checking = false;
+    const timer = setInterval(async () => {
+      if (checking) return;
+      // Revalidating hides the empty state. Only refresh it when playback starts or the check fails.
+      if (idle) {
+        checking = true;
+        const result = await loadSpotifyPlayback().catch(() => undefined);
+        checking = false;
+        if (cancelled || result === null) return;
+      }
+      revalidate();
+    }, 2_000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [idle, isLoading, revalidate]);
 
   const perform = async (command: PlaybackCommand) => {
     try {

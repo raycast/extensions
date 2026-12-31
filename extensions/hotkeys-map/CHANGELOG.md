@@ -1,5 +1,16 @@
 # Raycast Hotkeys Map Changelog
 
+## [Interactive Rebinding, Practice Trainer, Ergonomics & Keymaps] - 2026-12-16
+
+- Added Raycast extension preferences for default keyboard layout, keymap, profile, theme, and Hyper Key Shift setting
+- Added QWERTZ, AZERTY, Dvorak, and Colemak keymaps in both the native Raycast keyboard view and interactive desktop editor
+- Added ergonomics comfort ratings and **Open Key in Editor** action in **Find Shortcut**
+- Added drag-and-drop rebinding on the visual keyboard with live conflict & ergonomics preview
+- Added Before → After Diff Preview modal and `⌘Z` / `⇧⌘Z` Undo/Redo edit history
+- Added Spaced-Repetition Practice Trainer with Drill by Group, persistent stats, and optional `CGEventTap` global hotkey interception (Safe Practice) so Raycast doesn't fire while practicing
+- Added Per-Finger Load chart and Same-Hand Strain keyboard overlay mode (`⌥4` / `S`)
+- Added built-in app layer presets (Arc, Figma, Linear, Notion) and Karabiner-Elements / BetterTouchTool importers
+
 ## [Security and stability improvements] - 2026-12-10
 
 - Fix an issue that prevented the keyboard and its controls from loading in the interactive viewer.

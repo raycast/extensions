@@ -14,11 +14,31 @@ import { getCalendarClient } from "../lib/google";
 import { canChangeResponseStatus } from "../lib/utils";
 import { showFailureToast } from "@raycast/utils";
 import { calendar_v3 } from "@googleapis/calendar";
+import ResponseNoteForm from "./ResponseNoteForm";
+import {
+  RESPONSE_STATUSES,
+  ResponseStatus,
+  buildOneTapResponsePatch,
+  formatOneTapToast,
+  hasResponseNote,
+  noteActionTitle,
+  responseTitle,
+} from "../lib/response";
 
 const preferences = getPreferenceValues();
 const changeResponseShortcut: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "r" },
   Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+};
+const respondWithNoteShortcut: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "opt"], key: "n" },
+  Windows: { modifiers: ["ctrl", "alt"], key: "n" },
+};
+
+const responseIcons: Record<ResponseStatus, Icon> = {
+  accepted: Icon.CheckCircle,
+  tentative: Icon.CircleDisabled,
+  declined: Icon.XMarkCircle,
 };
 
 const EventActions = ({
@@ -58,50 +78,37 @@ const EventActions = ({
       <ActionPanel.Section>
         {showChangeResponseStatus && (
           <ActionPanel.Submenu icon={Icon.CheckCircle} title="Change Response Status" shortcut={changeResponseShortcut}>
-            {["accepted", "tentative", "declined"].map((status) => {
-              const titles = {
-                accepted: "Yes",
-                tentative: "Maybe",
-                declined: "No",
-              };
-              const messages = {
-                accepted: "attending",
-                tentative: "maybe",
-                declined: "not attending",
-              };
-              const icon = {
-                accepted: Icon.CheckCircle,
-                tentative: Icon.CircleDisabled,
-                declined: Icon.XMarkCircle,
-              };
-
+            {RESPONSE_STATUSES.map((status) => {
               const currentStatus = selfAttendee?.responseStatus;
               const isCurrentStatus = status === currentStatus;
 
               return (
                 <Action
                   key={status}
-                  title={titles[status as keyof typeof titles]}
+                  title={responseTitle(status)}
                   icon={{
-                    source: icon[status as keyof typeof icon],
+                    source: responseIcons[status],
                     tintColor: isCurrentStatus ? Color.Green : Color.PrimaryText,
                   }}
                   onAction={async () => {
+                    if (!event.id || !selfAttendee?.email) {
+                      await showFailureToast(new Error("You are not an attendee of this event."), {
+                        title: "Failed changing response status",
+                      });
+                      return;
+                    }
+
                     const calendarClient = getCalendarClient();
                     try {
                       await showToast({ style: Toast.Style.Animated, title: "Changing response status" });
                       await calendarClient.events.patch({
                         calendarId: calendar?.id ?? "primary",
-                        eventId: event.id ?? undefined,
-                        requestBody: {
-                          attendees: event.attendees?.map((attendee) =>
-                            attendee.self ? { ...attendee, responseStatus: status } : attendee,
-                          ),
-                        },
+                        eventId: event.id,
+                        ...buildOneTapResponsePatch(selfAttendee.email, status),
                       });
                       await showToast({
                         style: Toast.Style.Success,
-                        title: `Changed response status to ${messages[status as keyof typeof messages]}`,
+                        title: formatOneTapToast(status),
                       });
                       revalidate();
                     } catch (error) {
@@ -111,6 +118,12 @@ const EventActions = ({
                 />
               );
             })}
+            <Action.Push
+              icon={Icon.Pencil}
+              title={noteActionTitle(hasResponseNote(selfAttendee))}
+              shortcut={respondWithNoteShortcut}
+              target={<ResponseNoteForm event={event} calendar={calendar} revalidate={revalidate} />}
+            />
           </ActionPanel.Submenu>
         )}
       </ActionPanel.Section>

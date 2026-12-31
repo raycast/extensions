@@ -1,12 +1,11 @@
-import { Icon, List } from "@raycast/api";
+import { Grid, Icon, List } from "@raycast/api";
 import { pathToFileURL } from "node:url";
-import type { ReactNode } from "react";
 import { formatFileSize } from "$lib/utils";
 import { homeDirectory } from "$lib/voyager/bridge";
 import { trashLocation } from "$lib/voyager/browse";
 import { tagColor } from "$lib/voyager/tag-colors";
 import { gridThumbnailPixels, THUMBNAIL_PIXELS, useItemThumbnail } from "$lib/voyager/thumbnails";
-import { useEntryListComponents, useEntryViewMode } from "./entry-list";
+import { useEntryViewMode } from "./entry-list";
 import type { EntryRowData, EntryRowProps } from "./types";
 import type { ExtensionPreferences } from "$lib/preferences";
 
@@ -14,20 +13,8 @@ const systemTrashIcon = pathToFileURL(
   "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/TrashIcon.icns",
 ).href;
 
-/** Renders as either List.Item or Grid.Item depending on the view. */
-type AnyItemComponent = (props: {
-  id?: string;
-  title: string;
-  icon?: unknown;
-  content?: unknown;
-  keywords?: string[];
-  accessories?: List.Item.Accessory[];
-  actions?: ReactNode;
-}) => ReactNode;
-
-export const EntryRow = ({ entry, actions, viewMode, prefs }: EntryRowProps) => {
+export const EntryRow = ({ entry, actions, viewMode, prefs, file, subtitle }: EntryRowProps) => {
   const resolvedView = useEntryViewMode(viewMode);
-  const { container } = useEntryListComponents();
   const isGrid = resolvedView === "grid";
   const isFolder = entry.kind === "folder";
   const isTrashRoot = isFolder && entry.path !== undefined && trashLocation(entry.path, homeDirectory()) === "root";
@@ -38,12 +25,14 @@ export const EntryRow = ({ entry, actions, viewMode, prefs }: EntryRowProps) => 
     { compact: isGrid, iconOnly: isFolder },
   );
   const image = icon ?? thumbnail;
-  const Item = (isGrid ? (container as unknown as { Item: AnyItemComponent }).Item : List.Item) as AnyItemComponent;
+  const quickLook = file ? { path: file.path, name: entry.name } : undefined;
   if (!isGrid) {
     return (
       <List.Item
         id={entry.id}
         title={entry.name}
+        subtitle={subtitle}
+        quickLook={quickLook}
         icon={image ?? (entry.path ? { fileIcon: entry.path } : undefined)}
         keywords={entry.locationName ? [entry.locationName] : undefined}
         accessories={createAccessories(entry, prefs)}
@@ -52,7 +41,8 @@ export const EntryRow = ({ entry, actions, viewMode, prefs }: EntryRowProps) => 
     );
   }
   return (
-    <Item
+    <Grid.Item
+      quickLook={quickLook}
       id={entry.id}
       title={entry.name}
       content={image ?? { color: "transparent" }}

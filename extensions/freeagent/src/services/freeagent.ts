@@ -45,6 +45,7 @@ import {
   Attachment,
   AttachmentResponse,
 } from "../types";
+import { parseFreeAgentErrorMessage } from "../utils/invoice";
 
 const BASE_URL = "https://api.FreeAgent.com/v2";
 const USER_AGENT = "Raycast FreeAgent Extension";
@@ -73,7 +74,8 @@ async function makeRequest<T>(endpoint: string, accessToken: string, options?: R
   });
 
   if (!response.ok) {
-    throw new FreeAgentError(`HTTP error! status: ${response.status}`, response.status);
+    const errorText = await response.text().catch(() => "");
+    throw new FreeAgentError(parseFreeAgentErrorMessage(errorText, response.status), response.status);
   }
 
   // Some endpoints return an empty body (e.g. 204 No Content, or DELETE).
@@ -130,8 +132,7 @@ export async function fetchOpenInvoices(accessToken: string): Promise<Invoice[]>
 }
 
 export async function fetchContacts(accessToken: string, view: "active" | "all" = "active"): Promise<Contact[]> {
-  const data = await makeRequest<ContactsResponse>(`/contacts?view=${view}`, accessToken);
-  return data.contacts || [];
+  return fetchAllPages<Contact, ContactsResponse>(`/contacts?view=${view}`, accessToken, (data) => data.contacts);
 }
 
 export async function fetchTimelineItems(accessToken: string): Promise<TimelineItem[]> {

@@ -9,7 +9,7 @@ import {
   getNumberOfComments,
   getPullRequestAuthor,
   getPullRequestStatus,
-  getReviewDecision,
+  getReviewStatusAccessory,
 } from "../helpers/pull-request";
 
 import PullRequestActions from "./PullRequestActions";
@@ -36,7 +36,7 @@ export default function PullRequestListItem({
   const numberOfComments = useMemo(() => getNumberOfComments(pullRequest), [pullRequest]);
   const author = showAuthor ? getPullRequestAuthor(pullRequest) : null;
   const status = getPullRequestStatus(pullRequest);
-  const reviewDecision = getReviewDecision(pullRequest.reviewDecision);
+  const reviewStatus = getReviewStatusAccessory(pullRequest);
 
   const accessories: List.Item.Accessory[] = [
     {
@@ -54,7 +54,7 @@ export default function PullRequestListItem({
   });
 
   accessories.unshift(
-    reviewDecision ?? { icon: { source: Icon.Circle, tintColor: Color.SecondaryText }, tooltip: "No review requested" },
+    reviewStatus ?? { icon: { source: Icon.Circle, tintColor: Color.SecondaryText }, tooltip: "No review requested" },
   );
 
   if (pullRequest.repository.autoMergeAllowed && pullRequest.autoMergeRequest) {

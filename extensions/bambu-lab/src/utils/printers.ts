@@ -1,5 +1,6 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { randomUUID } from "node:crypto";
+import { getCloudSessions } from "./cloud";
 import { Printer, PrinterSettings } from "./types";
 
 const PRINTER_KEY_PREFIX = "printer:";
@@ -7,14 +8,23 @@ const LEGACY_PRINTER_ID = "legacy";
 const LEGACY_PRINTER_KEY = `${PRINTER_KEY_PREFIX}${LEGACY_PRINTER_ID}`;
 
 export async function getPrinters(): Promise<Printer[]> {
-  const items = await LocalStorage.allItems<Record<string, LocalStorage.Value>>();
+  const [items, sessions] = await Promise.all([
+    LocalStorage.allItems<Record<string, LocalStorage.Value>>(),
+    getCloudSessions(),
+  ]);
   const printers: Printer[] = [];
 
   for (const [key, value] of Object.entries(items)) {
     if (key.startsWith(PRINTER_KEY_PREFIX) && typeof value === "string") {
       try {
         const settings: PrinterSettings = JSON.parse(value);
-        printers.push({ ...settings, id: key.slice(PRINTER_KEY_PREFIX.length) });
+        const id = key.slice(PRINTER_KEY_PREFIX.length);
+        printers.push({
+          ...settings,
+          id,
+          cloud:
+            settings.connection === "cloud" && settings.cloudUsername ? sessions[settings.cloudUsername] : undefined,
+        });
       } catch {
         throw new Error("A saved printer configuration could not be read.");
       }

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkshelf",
   "title": "LinkShelf",
-  "description": "Search bookmarks, browse collections, and save links with a free LinkShelf account.",
+  "description": "Search your LinkShelf bookmarks, browse collections, and save links on Mac and Windows.",
   "icon": "linkshelf-rounded.png",
   "author": "btwitskaif69",
   "categories": [
@@ -15,7 +15,7 @@
       "name": "save-bookmark",
       "title": "Quick Save Bookmark",
       "subtitle": "LinkShelf",
-      "description": "Review and save a link from your active browser tab or clipboard",
+      "description": "Review a copied URL or an active tab on macOS, then add a title, tags, or a collection before saving",
       "mode": "view"
     },
     {
@@ -46,8 +46,8 @@
       "type": "password",
       "required": false,
       "title": "LinkShelf API Token",
-      "description": "Generate a Raycast token from the account menu in your LinkShelf dashboard.",
-      "placeholder": "Paste your LinkShelf token (ls_it_…)"
+      "description": "In the LinkShelf dashboard, click your name at the bottom of the sidebar and choose Integrations → Raycast. Select Generate, then Copy.",
+      "placeholder": "Paste your Raycast token (ls_it_…)"
     }
   ],
   "dependencies": {

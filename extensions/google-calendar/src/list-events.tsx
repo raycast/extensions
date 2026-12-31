@@ -5,6 +5,7 @@ import { formatRecurrence } from "./lib/utils";
 import useCalendars from "./hooks/useCalendars";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import EventActions from "./components/EventActions";
+import { eventSearchKeywords } from "./lib/event-search";
 import { ListedEvent } from "./lib/all-calendars";
 import CalendarSelector from "./components/CalendarSelector";
 import {
@@ -13,6 +14,7 @@ import {
   isContactsBirthdaysCalendar,
   resolvePickerCalendarId,
 } from "./lib/event-types";
+import { formatAttendeesTooltip, formatStatusTooltip } from "./lib/response";
 
 function getAccessories(
   event: calendar_v3.Schema$Event,
@@ -60,7 +62,7 @@ function getAccessories(
     const accessory: List.Item.Accessory = {
       text: `${event.attendees.length}`,
       icon: Icon.Person,
-      tooltip: event.attendees.map((attendee) => `${attendee.email} (${attendee.responseStatus})`).join("\n"),
+      tooltip: formatAttendeesTooltip(event.attendees),
     };
     accessories.push(accessory);
   }
@@ -97,8 +99,8 @@ function getStatusIcon(event: calendar_v3.Schema$Event) {
 }
 
 function getStatusTooltip(event: calendar_v3.Schema$Event) {
-  const status = event.attendees?.find((attendee) => attendee.self)?.responseStatus;
-  return `Status: ${status ?? "-"}`;
+  const selfAttendee = event.attendees?.find((attendee) => attendee.self);
+  return formatStatusTooltip(selfAttendee?.responseStatus, selfAttendee?.comment);
 }
 
 function getIcon(event: calendar_v3.Schema$Event) {
@@ -254,7 +256,7 @@ function Command(props: LaunchProps) {
     <List
       isLoading={isLoading || calendarsIsLoading}
       pagination={isMounted ? pagination : undefined}
-      searchBarPlaceholder="Search events…"
+      searchBarPlaceholder="Search by event, attendee, domain, or description…"
       searchBarAccessory={
         isDropdownReady ? (
           <CalendarSelector
@@ -310,6 +312,7 @@ function Command(props: LaunchProps) {
                   return (
                     <List.Item
                       key={event.calendarId ? `${event.calendarId}-${event.id}` : event.id}
+                      keywords={eventSearchKeywords(event)}
                       icon={getIcon(event)}
                       title={event.summary ?? "Untitled Event"}
                       subtitle={formatEventTime(event, section)}

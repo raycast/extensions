@@ -149,11 +149,13 @@ export async function createPlexAuthPin(): Promise<PlexAuthPin> {
     body: "strong=true",
   });
 
+  const expiresIn = response.expiresIn ?? 300;
   return {
     id: String(response.id),
     code: response.code,
     authUrl: buildPlexAuthUrl(response.code, clientIdentifier),
-    expiresIn: response.expiresIn,
+    expiresIn,
+    expiresAt: Date.now() + expiresIn * 1000,
   };
 }
 
@@ -164,7 +166,7 @@ export async function checkPlexAuthPin(pin: PlexAuthPin): Promise<string | undef
     undefined,
   );
 
-  return response.authToken;
+  return response.authToken || undefined;
 }
 
 export async function discoverPlexServers(): Promise<PlexServerResource[]> {

@@ -5,11 +5,17 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** Where Vitals keeps a link to its command, and where Homebrew puts it. */
+/**
+ * Where Vitals keeps a link to its command, where Homebrew puts it, and the command inside the app
+ * itself. The link appears once Let AI Assistants Ask Vitals is on; before that the app's own copy
+ * answers with what to turn on, rather than the extension saying Vitals isn't installed.
+ */
 const KNOWN_PATHS = [
   join(homedir(), "Library/Application Support/Vitals/vitals"),
   "/opt/homebrew/bin/vitals",
   "/usr/local/bin/vitals",
+  "/Applications/Vitals.app/Contents/Helpers/vitals",
+  join(homedir(), "Applications/Vitals.app/Contents/Helpers/vitals"),
 ];
 
 export const VITALS_SITE = "https://vitalsmac.com";

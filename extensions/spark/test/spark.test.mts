@@ -666,13 +666,52 @@ test("windows cli: the user PATH from the registry, then the process PATH", asyn
   assert.deepEqual(windowsSearchDirs(undefined, undefined), []);
 });
 
-test("codes: recent subjects with a 4 to 8 digit code, newest first", async () => {
-  const { codeInSubject, recentCodes } = await import("../src/lib/codes.ts");
+test("codes: verification subjects, code from the subject or else every number in the body, newest first", async () => {
+  const { codesInBody, codeInSubject, isCodeSubject, recentCodes } = await import("../src/lib/codes.ts");
   assert.equal(codeInSubject("Your code is 482913"), "482913");
-  assert.equal(codeInSubject("G-1234 is your verification code"), "1234");
+  assert.equal(codeInSubject("G-123456 is your verification code"), "123456");
+  assert.equal(codeInSubject("Your code is 1234"), undefined);
   assert.equal(codeInSubject("Order #123 shipped"), undefined);
   assert.equal(codeInSubject("Ref 123456789"), undefined);
   assert.equal(codeInSubject(undefined), undefined);
+
+  assert.ok(isCodeSubject("Your verification code"));
+  assert.ok(isCodeSubject("Ihr Bestätigungscode"));
+  assert.ok(isCodeSubject("Your OTP"));
+  assert.ok(isCodeSubject("您的验证码"));
+  assert.ok(!isCodeSubject("Order 123456 shipped"));
+  assert.ok(!isCodeSubject("New sign-in to your OpenAI account"));
+  assert.ok(isCodeSubject("Your login code"));
+  assert.ok(isCodeSubject("Authentication required"));
+  assert.ok(!isCodeSubject("Shopping list"));
+  assert.ok(!isCodeSubject(undefined));
+
+  const codesOf = (body: string | undefined) => codesInBody(body).map(({ code }) => code);
+  // Every number is offered, closest to a keyword first; links and addresses are skipped.
+  assert.deepEqual(codesOf("Hi,\n\nYour verification code is 774411.\n\n© 2026 Example"), ["774411"]);
+  assert.deepEqual(codesOf("Ticket 20261 — enter this code: 51500 to continue"), ["51500", "20261"]);
+  assert.deepEqual(codesOf("Open https://example.com/v?id=12345678 or use 90900"), ["90900"]);
+  assert.deepEqual(codesOf("Write to user12345@example.com, then type 43210"), ["43210"]);
+  // A code above the keyword comes before a ZIP code below it.
+  assert.deepEqual(codesOf("774411\nUse this code to sign in.\nExample Inc., San Francisco, CA 94107"), [
+    "774411",
+    "94107",
+  ]);
+  // Equally close on both sides: the number after the keyword comes first.
+  assert.deepEqual(codesOf("11111 code 22222"), ["22222", "11111"]);
+  // No keyword: in order of appearance. A repeated code is listed once.
+  assert.deepEqual(codesOf("Use 12345 or 67890"), ["12345", "67890"]);
+  assert.deepEqual(codesOf("Your code is 12345. Again: 12345"), ["12345"]);
+  assert.deepEqual(codesOf("No digits here"), []);
+  assert.deepEqual(codesOf("Your code was requested on Dec 16, 2026 at 1430"), []);
+  assert.deepEqual(codesOf(undefined), []);
+
+  // Each code carries the text around it on one line, cut with an ellipsis.
+  const footer = "Example Inc., 1 Market Street, Suite 400, San Francisco, CA 94107";
+  assert.deepEqual(codesInBody(`774411\n\nUse this code to sign in.\n\n${footer}`), [
+    { code: "774411", context: "774411 Use this code to sign in. Example Inc.,…" },
+    { code: "94107", context: "…Street, Suite 400, San Francisco, CA 94107" },
+  ]);
 
   const now = new Date("2026-12-08T12:00:00Z");
   const email = (id: number, minutesAgo: number, subject: string, isComment = false) => ({
@@ -681,23 +720,51 @@ test("codes: recent subjects with a 4 to 8 digit code, newest first", async () =
     date: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
     subject,
     is_comment: isComment,
-    flags: [],
+    flags: [] as never[],
   });
-  const matches = recentCodes(
+  const bodies: Record<number, string> = {
+    6: "Use 606060 to sign in.\nExample Inc., CA 94107",
+    7: "Thanks for signing up!",
+  };
+  const asked: number[] = [];
+  const matches = await recentCodes(
     [
-      email(1, 9, "Your code: 1111"),
-      email(2, 11, "Your code: 2222"),
+      email(1, 9, "Your code: 11111"),
+      email(2, 11, "Your code: 22222"),
       email(3, 1, "Sign-in code 333333"),
-      email(4, 2, "Lunch at noon?"),
-      email(5, 3, "Use 5555 when asked", true),
+      email(4, 2, "Order 444444 shipped"),
+      email(5, 3, "Your code: 55555", true),
+      email(6, 4, "Your verification code"),
+      email(7, 5, "Verify your email"),
+      email(8, 6, "Your login code"),
     ],
+    async ({ id }) => {
+      asked.push(id);
+      return bodies[id];
+    },
     now,
   );
   assert.deepEqual(
     matches.map((m) => [m.email.id, m.code]),
     [
       [3, "333333"],
-      [1, "1111"],
+      [6, "606060"],
+      [6, "94107"],
+      [1, "11111"],
     ],
+  );
+  // Bodies are fetched only for recent verification subjects without a code.
+  assert.deepEqual(asked.sort(), [6, 7, 8]);
+
+  // A body that can't be read fails the search, not just that email.
+  await assert.rejects(
+    recentCodes(
+      [email(1, 1, "Your code: 11111"), email(2, 2, "Your verification code")],
+      async () => {
+        throw new Error("Spark Desktop took too long to respond.");
+      },
+      now,
+    ),
+    /took too long/,
   );
 });

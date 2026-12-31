@@ -101,14 +101,15 @@
       "type": "checkbox",
       "required": false,
       "title": "Strict Redaction",
-      "label": "Also hide URL query strings and fragments in logs",
+      "label": "Also hide emails, URL queries and fragments",
       "description": "Turn on before reproducing an issue, then share only the new log lines.",
       "default": false
     }
   ],
   "dependencies": {
     "@chrismessina/raycast-kit": "^0.3.0",
-    "@chrismessina/raycast-logger": "^1.5.0",
+    "@chrismessina/raycast-logger": "^2.0.0",
+    "@chrismessina/raycast-markdown-kit": "^0.1.2",
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },

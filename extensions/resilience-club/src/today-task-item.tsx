@@ -3,7 +3,6 @@ import { ReactNode } from "react";
 import { formatDayKey, formatTime } from "./dates";
 import { getTomorrow } from "./deadlines";
 import { getDetailMarkdown } from "./details";
-import { withEmoji } from "./emojis";
 import { moveShortcut, postponeShortcut, setDeadlineShortcut } from "./shortcuts";
 import { getWebUrl } from "./urls";
 
@@ -62,7 +61,7 @@ export default function TodayTaskItem(props: {
                   <Action
                     key={otherTaskList.id}
                     onAction={() => props.onMove(otherTaskList)}
-                    title={withEmoji(otherTaskList)}
+                    title={otherTaskList.name}
                   />
                 ))}
               </ActionPanel.Submenu>
@@ -94,7 +93,7 @@ export default function TodayTaskItem(props: {
           markdown={getDetailMarkdown(task)}
           metadata={
             <List.Item.Detail.Metadata>
-              {taskList && <List.Item.Detail.Metadata.Label text={withEmoji(taskList)} title="List" />}
+              {taskList && <List.Item.Detail.Metadata.Label text={taskList.name} title="List" />}
               {isShared && (
                 <List.Item.Detail.Metadata.Label icon={Icon.TwoPeople} text="Shared with you" title="Owner" />
               )}

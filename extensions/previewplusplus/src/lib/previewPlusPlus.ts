@@ -19,6 +19,7 @@ export interface PreviewWorkspace {
   name: string;
   root_path: string | null;
   color: string;
+  created_at?: number;
   last_opened_at: number;
   sort_order: number;
   tab_count: number;
@@ -87,13 +88,14 @@ const PREVIEW_STATE_SQL = `
       'name', w.name,
       'root_path', w.root_path,
       'color', w.color,
+      'created_at', w.created_at,
       'last_opened_at', w.last_opened_at,
       'sort_order', w.sort_order,
       'tab_count', (SELECT COUNT(*) FROM workspace_tabs t WHERE t.workspace_id = w.id)
     )) FROM (
-      SELECT id, name, root_path, color, last_opened_at, sort_order
+      SELECT id, name, root_path, color, created_at, last_opened_at, sort_order
       FROM workspaces
-      ORDER BY sort_order ASC, last_opened_at DESC
+      ORDER BY sort_order ASC, created_at ASC
     ) w) AS workspaces_json,
     (SELECT json_group_array(json_object(
       'id', g.id,
@@ -169,6 +171,165 @@ export function mapDocumentKindIcon(kind: string): Icon {
   }
 }
 
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+export function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
+function isWordBoundary(text: string, idx: number): boolean {
+  if (idx === 0) return true;
+  const ch = text[idx - 1];
+  return ch === " " || ch === "-" || ch === "_" || ch === "." || ch === "/";
+}
+
+function scoreWord(
+  word: string,
+  field: string | null | undefined,
+): number | null {
+  if (!field) return null;
+  const t = normalizeSearchText(field);
+  if (!t) return null;
+
+  if (t === word) {
+    return 10000 - t.length;
+  }
+  if (t.startsWith(word)) {
+    return 5000 + word.length * 40 - t.length * 2;
+  }
+
+  let searchFrom = 0;
+  while (searchFrom <= t.length - word.length) {
+    const idx = t.indexOf(word, searchFrom);
+    if (idx === -1) break;
+    if (isWordBoundary(t, idx)) {
+      return 3000 + word.length * 30 - idx * 5 - t.length;
+    }
+    searchFrom = idx + 1;
+  }
+
+  const subIdx = t.indexOf(word);
+  if (subIdx !== -1) {
+    return 1500 + word.length * 20 - subIdx * 4 - t.length;
+  }
+
+  let wi = 0;
+  let firstIdx = -1;
+  let lastIdx = -1;
+  let bonus = 0;
+  let gapPenalty = 0;
+
+  for (let ti = 0; ti < t.length && wi < word.length; ti++) {
+    if (t[ti] === word[wi]) {
+      if (firstIdx === -1) firstIdx = ti;
+      if (lastIdx !== -1) {
+        const gap = ti - lastIdx - 1;
+        if (gap === 0) {
+          bonus += 20;
+        } else {
+          gapPenalty += gap * 2;
+        }
+      }
+      if (isWordBoundary(t, ti)) {
+        bonus += 25;
+      }
+      lastIdx = ti;
+      wi++;
+    }
+  }
+
+  if (wi < word.length) return null;
+  return Math.max(1, 500 + bonus - gapPenalty - firstIdx * 3 - t.length);
+}
+
+export function scoreSearchMatch(
+  query: string,
+  primary: string,
+  secondary?: string | null,
+): number | null {
+  const trimmed = normalizeSearchText(query).trim();
+  if (!trimmed) return 0;
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  let total = 0;
+
+  for (const word of words) {
+    const p = scoreWord(word, primary);
+    const s = word.length >= 2 ? scoreWord(word, secondary) : null;
+    if (p === null && s === null) return null;
+    total +=
+      p !== null ? p * 3 + (s !== null ? Math.floor(s * 0.25) : 0) : (s ?? 0);
+  }
+
+  return total;
+}
+
+export function filterWorkspaces(
+  workspaces: PreviewWorkspace[],
+  query: string,
+): PreviewWorkspace[] {
+  if (!query.trim()) return workspaces;
+
+  const scored: Array<{
+    workspace: PreviewWorkspace;
+    index: number;
+    score: number;
+  }> = [];
+
+  for (let index = 0; index < workspaces.length; index++) {
+    const workspace = workspaces[index];
+    const secondary = workspace.root_path
+      ? shortenHomePath(workspace.root_path)
+      : null;
+    const score = scoreSearchMatch(query, workspace.name, secondary);
+    if (score !== null) {
+      scored.push({ workspace, index, score });
+    }
+  }
+
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      naturalCompare(a.workspace.name, b.workspace.name) ||
+      a.index - b.index,
+  );
+
+  return scored.map(({ workspace }) => workspace);
+}
+
+export function filterGroups(
+  groups: PreviewGroup[],
+  query: string,
+): PreviewGroup[] {
+  if (!query.trim()) return groups;
+
+  const scored: Array<{ group: PreviewGroup; score: number }> = [];
+
+  for (const group of groups) {
+    const primary = group.workspace_name
+      ? `${group.workspace_name} ${group.name}`
+      : group.name;
+    const secondary = group.workspace_root_path
+      ? shortenHomePath(group.workspace_root_path)
+      : null;
+    const score = scoreSearchMatch(query, primary, secondary);
+    if (score !== null) {
+      scored.push({ group, score });
+    }
+  }
+
+  scored.sort(
+    (a, b) => b.score - a.score || naturalCompare(a.group.name, b.group.name),
+  );
+
+  return scored.map(({ group }) => group);
+}
+
 export function usePreviewState() {
   const dbExists = fs.existsSync(DB_PATH);
   const { data, isLoading, error, revalidate, permissionView } =
@@ -190,11 +351,17 @@ export function usePreviewState() {
       };
     }
 
+    const workspaces = row.workspaces_json
+      ? (JSON.parse(row.workspaces_json) as PreviewWorkspace[]).sort(
+          (a, b) =>
+            a.sort_order - b.sort_order ||
+            (a.created_at ?? 0) - (b.created_at ?? 0),
+        )
+      : [];
+
     return {
       dbExists: true,
-      workspaces: row.workspaces_json
-        ? (JSON.parse(row.workspaces_json) as PreviewWorkspace[])
-        : [],
+      workspaces,
       groups: row.groups_json
         ? (JSON.parse(row.groups_json) as PreviewGroup[])
         : [],

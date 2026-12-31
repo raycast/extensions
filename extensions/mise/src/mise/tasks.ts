@@ -1,5 +1,7 @@
 import { isRecord, isStringArray, miseJson, MiseOutputError } from "./exec";
 import type { MiseLocation } from "./locate";
+import { runTask, type MiseOperation } from "./operations";
+import { atLeast } from "./version";
 
 // `run` is empty for a file task, whose script is `file`. Older releases may omit both.
 // `tags` is set only when the task has some; mise added them in 2026.11.2, and older releases refuse
@@ -13,8 +15,17 @@ export type Task = {
   run: string[];
   file?: string;
   tags?: string[];
+  // The config environments (`ci,test`) whose files give the task its env, vars and tools, from
+  // `mise_env`. mise added it in 2026.12.17 (jdx/mise#17378).
+  miseEnv?: string;
   // Tasks mise runs before (depends) and after (depends_post) this one.
   depends?: string[];
+  // Set when a run step is a table rather than a script: { task = "x" }, { tasks = [...] }, or from
+  // mise 2026.12.0 { parallel = [...] } (jdx/mise#16279). `run` shows each as one line, which the
+  // one-command edit field can't write back.
+  structuredRun?: true;
+  // From `tasks ls --json` on mise 2026.11.7 and later (see TASK_LS_HISTORY_SINCE).
+  history?: TaskRunSummary;
 };
 
 export function parseTasks(raw: unknown): Task[] {
@@ -36,16 +47,31 @@ export function parseTasks(raw: unknown): Task[] {
       aliases: entry.aliases,
       source: entry.source,
       dir: entry.dir,
-      run: isStringArray(entry.run) ? entry.run : [],
+      run: Array.isArray(entry.run) ? entry.run.flatMap(describeRunStep) : [],
     };
+    if (Array.isArray(entry.run) && entry.run.some((step) => typeof step !== "string")) task.structuredRun = true;
+    // History only adds to the row, so a summary this extension can't read is left off.
+    const history = isRecord(entry.history) ? readRunSummary(entry.history) : undefined;
+    if (history) task.history = history;
     if (typeof entry.file === "string") task.file = entry.file;
     if (isStringArray(entry.tags) && entry.tags.length > 0) task.tags = entry.tags;
+    // mise prints the value as written, and one with only commas or spaces selects nothing.
+    if (typeof entry.mise_env === "string" && /[^,\s]/.test(entry.mise_env)) task.miseEnv = entry.mise_env;
     const depends = [entry.depends, entry.depends_post].flatMap((list) =>
       Array.isArray(list) ? list.map(describeDependency) : [],
     );
     if (depends.length > 0) task.depends = depends;
     return task;
   });
+}
+
+function describeRunStep(step: unknown): string[] {
+  if (typeof step === "string") return [step];
+  if (!isRecord(step)) return [];
+  if (isStringArray(step.parallel)) return [`in parallel: ${step.parallel.join(" · ")}`];
+  if (isStringArray(step.tasks)) return [`tasks in parallel: ${step.tasks.join(" · ")}`];
+  if (typeof step.task === "string") return [`task: ${step.task}`];
+  return [JSON.stringify(step)];
 }
 
 // mise reports a dependency as a name ("lint"), a name with arguments (["build", "--release"]), or,
@@ -81,33 +107,43 @@ export function parseTaskHistory(raw: unknown): TaskHistory {
   if (!Array.isArray(raw)) throw new MiseOutputError("mise tasks history: expected an array", JSON.stringify(raw));
   return Object.fromEntries(
     raw.map((entry) => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.task !== "string" ||
-        typeof entry.runs !== "number" ||
-        typeof entry.failures !== "number" ||
-        typeof entry.last_ms !== "number" ||
-        typeof entry.last_status !== "string" ||
-        typeof entry.last_started_at !== "string"
-      ) {
+      const summary = isRecord(entry) ? readRunSummary(entry) : undefined;
+      if (!summary || !isRecord(entry) || typeof entry.task !== "string") {
         throw new MiseOutputError("mise tasks history: summary is malformed", JSON.stringify(entry));
       }
-      const summary: TaskRunSummary = {
-        runs: entry.runs,
-        failures: entry.failures,
-        lastMs: entry.last_ms,
-        lastStatus: entry.last_status,
-        lastStartedAt: entry.last_started_at,
-      };
-      if (typeof entry.median_ms === "number") summary.medianMs = entry.median_ms;
       return [entry.task, summary] as const;
     }),
   );
 }
 
+function readRunSummary(entry: Record<string, unknown>): TaskRunSummary | undefined {
+  if (
+    typeof entry.runs !== "number" ||
+    typeof entry.failures !== "number" ||
+    typeof entry.last_ms !== "number" ||
+    typeof entry.last_status !== "string" ||
+    typeof entry.last_started_at !== "string"
+  ) {
+    return undefined;
+  }
+  const summary: TaskRunSummary = {
+    runs: entry.runs,
+    failures: entry.failures,
+    lastMs: entry.last_ms,
+    lastStatus: entry.last_status,
+    lastStartedAt: entry.last_started_at,
+  };
+  if (typeof entry.median_ms === "number") summary.medianMs = entry.median_ms;
+  return summary;
+}
+
 // mise records task runs from this release, per directory. Every command here runs from ~, so this
 // is the history of the runs started from Raycast or from a shell in the home directory.
 export const TASK_HISTORY_SINCE = "2026.11.3";
+
+// From this release `tasks ls --json` carries each task's history summary (jdx/mise#15522), so the
+// separate `tasks history --summary` call is needed only from TASK_HISTORY_SINCE up to here.
+export const TASK_LS_HISTORY_SINCE = "2026.11.7";
 
 export function listTaskHistory(location: MiseLocation): Promise<TaskHistory> {
   return miseJson(location, ["tasks", "history", "--summary"], parseTaskHistory);
@@ -117,6 +153,16 @@ export function listTaskHistory(location: MiseLocation): Promise<TaskHistory> {
 export function taskGroup(name: string): string | undefined {
   const index = name.indexOf(":");
   return index > 0 ? name.slice(0, index) : undefined;
+}
+
+// From this release `mise run --global` takes a task name (jdx/mise#16765) and runs the global task
+// even in a project with one of the same name. Its dependencies still resolve from the working
+// directory. Older mise exits 2: the argument '--global' cannot be used with '[TASK]'.
+export const RUN_GLOBAL_SINCE = "2026.12.8";
+
+// For a task from listTasks. Every place that runs, plans or shows the command goes through here.
+export function runListedTask(location: MiseLocation, name: string): MiseOperation {
+  return runTask(name, { global: atLeast(location.version, RUN_GLOBAL_SINCE) });
 }
 
 // mise added `tasks add`, `tasks set` and `tasks rm` in this release.
@@ -130,7 +176,7 @@ export function canEditTask(task: Task): boolean {
 
 // mise writes almost any name, but `mise run` reads some as something else: a leading - as a flag,
 // a leading : or // and ... as monorepo paths, and * ? [ ] { } as a glob over other tasks.
-// Whitespace also runs, but would break the `mise run <task>` this extension copies and types.
+// Whitespace also runs, but only if the name is quoted wherever it is typed.
 export function validateTaskName(name: string, taken: string[] = []): string | undefined {
   if (!name) return "Enter a name";
   if (/\s/.test(name)) return "Use : or - instead of spaces";

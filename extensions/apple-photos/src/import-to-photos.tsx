@@ -14,6 +14,7 @@ import { systemLocale } from "./api/locale";
 import { albumNameError, counted, importable, photosId, sortChoices } from "./api/model";
 import {
   type ImportResult,
+  PHOTOS_APP,
   PhotosAutomationError,
   importIntoPhotos,
   importTarget,
@@ -24,7 +25,6 @@ import { runWithToast, showActionFailure } from "./failure";
 
 /** How long an import with the duplicate check runs before the toast says Photos may be asking about one. */
 const DUPLICATE_HINT_MS = 8000;
-const PHOTOS_APP = "/System/Applications/Photos.app";
 
 type Source = { from: "finder" | "clipboard" | "none"; files: string[]; skipped: number };
 

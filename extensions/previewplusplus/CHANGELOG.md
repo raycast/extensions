@@ -1,5 +1,10 @@
 # Preview++ Changelog
 
+## [Improved Search & Workspace Ordering] - 2026-12-16
+
+- Match Preview++'s saved workspace order instead of sorting alphabetically
+- Improve search matching so short workspace and group names match from the first letter
+
 ## [Initial Version] - 2026-12-10
 
 - Added **Open Workspace or Group** command with unified search, type filter dropdown, and drill-down into workspace groups and saved open tabs

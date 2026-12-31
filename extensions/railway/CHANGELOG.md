@@ -1,5 +1,12 @@
 # Railway Changelog
 
+## [Add Railway Overview Widget] - 2026-12-16
+
+- Add Railway Overview to Root Search through Manage Widgets in Raycast 2.16 or later
+- See current usage and the estimated bill for your first available workspace with an account or workspace token
+- Check your latest deployment's service, status, and age across starred projects, or recent projects if none are starred
+- Open billing or deployment details in Railway directly from the widget
+
 ## [Services, Usage & Menu Bar] - 2026-10-07
 
 - Press Enter on a project to see its services with deployments, logs, variables, domains, and metrics

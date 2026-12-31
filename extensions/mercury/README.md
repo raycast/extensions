@@ -49,6 +49,8 @@ For this Raycast extension, a **Read Only** token is sufficient and recommended.
 - Search every transaction across all accounts, and export them
 - Download monthly statements
 - Keep your balance in the menu bar
+- Add widgets to Raycast: your total or one account, a list of accounts, or a 30-day balance chart
+- Choose which accounts count toward the menu bar total and widgets in **Manage Accounts**
 - Copy account numbers, routing numbers, and wire details
 - View your debit and credit cards and their transactions
 - Ask `@mercury` in Raycast AI about balances, transactions, cards, Treasury, and cash flow

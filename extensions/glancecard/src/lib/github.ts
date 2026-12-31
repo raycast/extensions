@@ -95,6 +95,16 @@ export function parseRepository(text: string): string | null {
   return REPOSITORY.test(full) ? full : null;
 }
 
+/** A login a tool was given, or the signed-in user's when none; an error that says what to give otherwise. */
+export async function loginOrViewer(given: unknown, own: string): Promise<string> {
+  const typed = String(given ?? "").trim();
+  if (!typed) return viewerLogin();
+  const login = parseLogin(typed);
+  if (!login)
+    throw new Error(`"${typed}" is not a GitHub login: give a login such as "octocat", or nothing for your ${own}`);
+  return login;
+}
+
 /** "@login", "https://github.com/login" → "login", or null. */
 export function parseLogin(text: string): string | null {
   const login = text

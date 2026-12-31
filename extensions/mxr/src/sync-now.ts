@@ -1,9 +1,10 @@
 import { showHUD } from "@raycast/api";
-import { BridgeError } from "./bridge/client";
+import { BridgeError, resetSessionTarget } from "./bridge/client";
 import { syncMailNow } from "./bridge/mail";
 import { message } from "./components/previewed";
 
 export default async function SyncNowCommand() {
+  resetSessionTarget();
   try {
     await showHUD("Syncing mail…");
     const result = await syncMailNow();
@@ -30,7 +31,9 @@ export default async function SyncNowCommand() {
     await showHUD(`Sync failed: ${result.failures.join(", ")}`);
   } catch (failure) {
     await showHUD(
-      failure instanceof BridgeError && (failure.status === 404 || failure.status === 405 || failure.status === 426)
+      failure instanceof BridgeError &&
+        !failure.remote &&
+        (failure.status === 404 || failure.status === 405 || failure.status === 426)
         ? "Update mxr to the latest version to sync all accounts"
         : message(failure),
     );

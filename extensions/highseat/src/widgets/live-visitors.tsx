@@ -14,7 +14,7 @@ import { api } from "../lib/highseat"
 const REFRESH_SECONDS = 60
 
 async function fetchOverviews() {
-  const { data } = await api.get("/sites/overview")
+  const { data } = await api.get("/stats/sites")
   return data
 }
 

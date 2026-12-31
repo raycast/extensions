@@ -44,12 +44,22 @@ test("a plain shell has no session, and the row does not even carry the field", 
   assert.equal("orcaSessionId" in shell, false);
 });
 
-test("an agent that lives in no terminal, like a bot chat, adds no row", () => {
+test("an agent that lives in no terminal, like a bot chat, adds one chat row", () => {
   const rows = mergeAgents(terminals, worktrees);
 
+  // The restored pane's agent is found by handle, so it does not come twice.
   assert.deepEqual(
     rows.map((row) => row.handle),
-    ["term_api-live", "term_api-restored", "term_shell-1"],
+    [
+      "term_api-live",
+      "term_api-restored",
+      "term_shell-1",
+      "orca_session_id:a1b2c3d4-0003-4000-8000-000000000003",
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.chat ?? false),
+    [false, false, false, true],
   );
 });
 

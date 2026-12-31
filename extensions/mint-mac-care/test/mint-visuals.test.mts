@@ -140,11 +140,7 @@ test("Auto Care lines say what is on, and a plan-less Mac says so", () => {
   assert.equal(diskCare({ tasks: [] }), "Off");
   assert.equal(memoryCare({ memory: { available: true, enabled: false } }), "Off");
   const cards = folderCards(
-    [
-      { path: "/Users/x/Desktop", toSort: 2 },
-      { path: "/Users/x/Downloads", toSort: 0 },
-      { path: "/Users/x/Inbox" },
-    ],
+    [{ path: "/Users/x/Desktop", toSort: 2 }, { path: "/Users/x/Downloads", toSort: 0 }, { path: "/Users/x/Inbox" }],
     care,
   );
   assert.deepEqual(
@@ -257,6 +253,8 @@ test("a copy belongs to the AI tool whose folder holds it, the longest root winn
   assert.equal(sourceOf("/Users/x/.codex/sessions/a.jsonl", home), "agent:codex");
   assert.equal(sourceOf("/Users/x/Library/Application Support/Claude/vm/a", home), "agent:claudeCode");
   assert.equal(sourceOf("/Users/x/.cache/huggingface/hub/m.bin", home), "agent:huggingFace");
+  assert.equal(sourceOf("/Users/x/.kimi-code/sessions/a/context.jsonl", home), "agent:kimiCode");
+  assert.equal(sourceOf("/Users/x/.config/goose/mcp-hermit/cache/pkg/node-22.14.0/bin/node", home), "agent:goose");
   assert.equal(sourceOf("/private/tmp/build/a.o", home), "tmp");
   assert.equal(sourceOf("/Users/x/Library/Containers/app/a", home), "apps");
   assert.equal(sourceOf("/Users/x/Documents/a.pdf", home), "files");
@@ -328,18 +326,15 @@ test("a trend leaves a gap where Mint did not record the entry", () => {
     startLabel: "Sep 1",
     endLabel: "Sep 5",
   });
-  // One column of dots per moment; the moments mapped to the missing entry have none.
-  const columns = new Set(
-    [...svg.matchAll(/<circle cx="([\d.]+)" cy="(\d[\d.]*)"/g)].filter((m) => Number(m[2]) > 70).map((m) => m[1]),
-  );
-  assert.ok(columns.size > 30 && columns.size < 60, `${columns.size} columns drawn`);
+  // Two lines, one each side of the missing entry, never a line through zero.
+  const strokes = [...svg.matchAll(/<path d="(M[^"]+)" fill="none" stroke="#336E00"/g)].map((m) => m[1]);
+  assert.equal(strokes.length, 2);
+  assert.ok(strokes.every((d) => (d.match(/[ML]/g) ?? []).length === 2));
   assert.ok(!svg.includes("NaN"));
 });
 
-test("Disk Growth's line reads at a glance: one lit dot per moment in full ink, the window in the accent", () => {
+test("Disk Growth is a line again (Yukun 2026-11-12): the accent line, the window shaded, a dot at now", () => {
   for (const appearance of ["dark", "light"] as const) {
-    const ink = appearance === "dark" ? "rgba(255,255,255,0.94)" : "rgba(0,0,0,0.9)";
-    const unlit = appearance === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.12)";
     const accentInk = appearance === "dark" ? "#BDFE3A" : "#336E00";
     const { svg } = trendSVG({
       appearance,
@@ -348,28 +343,27 @@ test("Disk Growth's line reads at a glance: one lit dot per moment in full ink, 
       color: accentInk,
       points: Array.from({ length: 30 }, (_, day) => ({ at: day, bytes: 400e9 + (day % 7) * 10e9 })),
       windowStart: 23,
+      windowLabel: "7 days",
       format: formatCompact,
       startLabel: "Aug 19",
       endLabel: "Now",
     });
-    const dots = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="[\d.]+" fill="([^"]+)"([^/]*)\/>/g)]
-      .filter((m) => Number(m[2]) > 70)
-      .map((m) => ({ x: Number(m[1]), fill: m[3], rest: m[4] }));
-    const byColumn = new Map<number, typeof dots>();
-    for (const dot of dots) byColumn.set(dot.x, [...(byColumn.get(dot.x) ?? []), dot]);
-    assert.equal(byColumn.size, 60);
-    for (const column of byColumn.values()) {
-      const lit = column.filter((dot) => dot.fill !== unlit);
-      assert.equal(lit.length, 1, "one lit dot per moment");
-      assert.ok([ink, accentInk].includes(lit[0].fill), lit[0].fill);
-    }
-    // The unlit grid is Inkdot's unlit ink, never thinned further.
-    assert.ok(dots.filter((dot) => dot.fill === unlit).every((dot) => !dot.rest.includes("fill-opacity")));
-    const columns = [...byColumn.keys()].sort((a, b) => a - b);
-    const litOf = (x: number) => byColumn.get(x)!.find((dot) => dot.fill !== unlit)!.fill;
-    assert.equal(litOf(columns[0]), ink, "before the window: full ink");
-    assert.equal(litOf(columns[columns.length - 1]), accentInk, "the last 7 days: the accent");
+    const strokes = [...svg.matchAll(/<path d="(M[^"]+)" fill="none" stroke="([^"]+)"/g)];
+    assert.equal(strokes.length, 1, "one unbroken line");
+    assert.equal(strokes[0][2], accentInk);
+    assert.equal((strokes[0][1].match(/[ML]/g) ?? []).length, 30, "one vertex per recorded moment");
+    // The line moves: its vertices are not all at one height.
+    const ys = new Set([...strokes[0][1].matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((m) => m[1]));
+    assert.ok(ys.size > 3);
+    // No dot column: the only dots are the change's and the last moment's.
+    const dots = [...svg.matchAll(/<circle [^>]*fill="([^"]+)"/g)];
+    assert.equal(dots.length, 2);
+    assert.ok(dots.every((m) => m[1] === accentInk));
+    assert.ok(svg.includes("<rect"), "the last 7 days are shaded");
     assert.match(words(svg), /419\.8 GB −62\.5 GB in 7 days/);
+    assert.match(words(svg), /7 days/);
+    assert.match(words(svg), /Aug 19.*Now/);
+    assert.ok(!svg.includes("NaN"));
   }
 });
 
@@ -410,7 +404,11 @@ test("the Disk and Memory bars light in the legend's tints, Keep in neutral ink,
     volume: { freeBytes: 57.2e9, totalBytes: 494.4e9 },
     groups: { optimizableBytes: 0.7e9, safeToCleanBytes: 1.3e9, yoursBytes: 50e9, keepBytes: 371e9 },
   };
-  const memory = { usedBytes: 14.2e9, totalBytes: 17.2e9, piles: { idleBytes: 4.9e9, inUseBytes: 6.8e9, keepBytes: 2.5e9 } };
+  const memory = {
+    usedBytes: 14.2e9,
+    totalBytes: 17.2e9,
+    piles: { idleBytes: 4.9e9, inUseBytes: 6.8e9, keepBytes: 2.5e9 },
+  };
   const { svg } = glanceSVG({
     appearance: "dark",
     format: formatCompact,
@@ -439,8 +437,14 @@ test("the Disk and Memory bars light in the legend's tints, Keep in neutral ink,
     ["#F5BD45", "#62A3FF", "rgba(255,255,255,0.48)", "rgba(255,255,255,0.14)"],
   );
   // Every legend dot's colour is in its bar.
-  const legendFills = [...svg.matchAll(/<circle cx="[\d.]+" cy="(96\.5|114\.5)" r="1.7" fill="([^"]+)"/g)].map((m) => m[2]);
-  for (const fill of legendFills) assert.ok(bar.some((dot) => dot.fill === fill), fill);
+  const legendFills = [...svg.matchAll(/<circle cx="[\d.]+" cy="(96\.5|114\.5)" r="1.7" fill="([^"]+)"/g)].map(
+    (m) => m[2],
+  );
+  for (const fill of legendFills)
+    assert.ok(
+      bar.some((dot) => dot.fill === fill),
+      fill,
+    );
 });
 
 test("a 1.1.2 cleanup scan's 0.54 never shows: the bar is the forecast, the file gives phase and count", () => {
@@ -522,7 +526,9 @@ test("discovery pairs a marked forecast with observed activity and fills only fr
   assert.match(words(after.svg), /(^| )33% /);
   assert.doesNotMatch(words(after.svg), /~|\d %/);
   assert.match(words(after.svg), /Safe to clean estimated/);
-  assert.match(after.svg, />Searching style-clone-lab</);
+  // Never Mint's own words or a person's folder name (Yukun, 2026-11-13): what is known, in the extension's English.
+  assert.match(after.svg, />Reading files…</);
+  assert.doesNotMatch(after.svg, /style-clone-lab|Searching/);
   assert.doesNotMatch(after.svg, /entries checked|122 found|elapsed|<animate/);
   for (const estimate of [0, 0.1, 0.53, 0.54, 0.8, 0.9999, 1, NaN, Infinity]) {
     const picture = scanProgressSVG({ appearance: "dark", title: "Scanning", estimate });
@@ -551,6 +557,9 @@ test("discovery fits a long or localized location and checked count on one quiet
     assert.equal((picture.svg.match(/<text /g) ?? []).length, 5);
     assert.equal(picture.height, 104);
     assert.doesNotMatch(picture.svg, /122|font-size="20"/);
+    // Localized or not, the row is the extension's English, never Mint's text (Yukun, 2026-11-13).
+    assert.equal(labels[0], "Reading files…");
+    assert.doesNotMatch(picture.svg, /very-long-project-name|正在|搜尋|搜索/);
   }
 });
 

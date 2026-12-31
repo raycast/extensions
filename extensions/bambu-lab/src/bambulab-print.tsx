@@ -28,6 +28,7 @@ export default function Command() {
     <PrinterList
       actionTitle="Open Printer"
       actionIcon={Icon.Print}
+      lanOnly
       renderPrinter={(printer) => <PrinterFiles printer={printer} />}
     />
   );

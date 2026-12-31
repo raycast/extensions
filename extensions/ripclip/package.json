@@ -16,6 +16,7 @@
     "twitch",
     "kick",
     "vod",
+    "youtube",
     "tiktok",
     "video editor"
   ],
@@ -29,7 +30,7 @@
       "name": "import-link",
       "title": "Import Video Link",
       "subtitle": "RipClip",
-      "description": "Send a stream, VOD, podcast or video link to RipClip.",
+      "description": "Send a Kick, Twitch, YouTube, TikTok, X, podcast or video link to RipClip.",
       "mode": "view"
     },
     {

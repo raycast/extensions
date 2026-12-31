@@ -1,5 +1,11 @@
 # Unharnessed Changelog
 
+## [Runs Outside Raycast in the Menu Bar] - 2026-12-16
+
+- The menu bar lists the runs started outside Raycast under Running Elsewhere and counts them in its title, with a Runs Outside Raycast preference to hide them
+- A session a finished Raycast run left behind and you resumed in a terminal shows as running outside Raycast again, in the list, the widgets and the menu bar
+- A session running outside Raycast shows how long it has run since it was opened or resumed, instead of the age of the session
+
 ## [Continue Stopped Runs] - 2026-12-13
 
 - Continue Run starts a stopped run again in the background over the same session: it answers a blocked goal, resumes a paused one, restarts a goal that ended in error or out of budget, or sends a follow-up

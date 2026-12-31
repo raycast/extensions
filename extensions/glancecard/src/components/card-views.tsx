@@ -16,7 +16,7 @@ import {
 } from "@raycast/api";
 import { REPO_SECTIONS } from "glancecard";
 import { STARS } from "glancecard/setup";
-import { runAppleScript, showFailureToast } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -33,22 +33,38 @@ import {
   type CardOptions,
   type Target,
 } from "../lib/cards";
+import { parseLogin, viewerLogin } from "../lib/github";
 import { useCard, useCardOptions } from "../lib/hooks";
 import { choiceFor, defaultLook, lookGroups, lookTitle, otherSide, seasonNote } from "../lib/looks";
-import { UseOnGitHub, type SetupRequest } from "./setup-form";
+import type { SetupRequest } from "../lib/setup";
+import { UseOnGitHub } from "./setup-form";
+
+/** A login's card, the profile's or its year's: the login typed, or whoever signed in. */
+export function LoginLookGrid({ kind, typed: raw }: { kind: "profile" | "year"; typed?: string }) {
+  const typed = raw?.trim() ?? "";
+  const login = typed ? parseLogin(typed) : null;
+  // No login typed: the card of whoever signed in.
+  const { data: viewer, error } = usePromise(viewerLogin, [], { execute: !typed });
+  if (typed && !login) return <Detail markdown={`# "${typed}" is not a GitHub login`} />;
+  if (error) return <Detail markdown={`# Could not read your GitHub\n\n${error.message}`} />;
+  const who = login ?? viewer;
+  if (!who) return <Detail isLoading markdown="" />;
+  return <LookGrid target={{ kind, login: who }} />;
+}
 
 /** Every look of a card, each drawn with the card's own data: picking a look is seeing it. */
 export function LookGrid({ target, pushed = false }: { target: Target; pushed?: boolean }) {
   const { card, isLoading, error, revalidate } = useCard(target);
   const [options, setOptions] = useCardOptions();
   const [selected, setSelected] = useState(defaultLook(environment.appearance));
-  const profile = target.kind === "profile";
+  // A repository's card is long: its Grid shows the top of it. A profile's and a year's are shown whole.
+  const thumb = target.kind === "repo";
   return (
     <Grid
       onSelectionChange={(id) => id && setSelected(id)}
       isLoading={isLoading}
       columns={3}
-      aspectRatio={profile ? "3/4" : "3/2"}
+      aspectRatio={thumb ? "3/2" : "3/4"}
       fit={Grid.Fit.Contain}
       navigationTitle={pushed ? targetTitle(card?.target ?? target) : undefined}
       searchBarPlaceholder="Filter looks"
@@ -72,7 +88,7 @@ export function LookGrid({ target, pushed = false }: { target: Target; pushed?: 
               <Grid.Item
                 key={look}
                 id={look}
-                content={{ source: cardFile(card, look, options, !profile) }}
+                content={{ source: cardFile(card, look, options, thumb) }}
                 // The full card is drawn for the selected look alone: 25 of them on every render filled the support folder.
                 quickLook={
                   look === selected ? { path: cardFile(card, look, options), name: exportName(card, look) } : undefined
@@ -140,6 +156,7 @@ interface CardActionsProps {
 
 function CardActions({ card, look, options, setOptions, onRefresh, show, onSide }: CardActionsProps) {
   const repo = card.target.kind === "repo";
+  const year = card.target.kind === "year";
   const side = otherSide(look);
   // The full card is drawn only when an action needs it, not for every look of the Grid.
   const svg = () => readFileSync(cardFile(card, look, options), "utf8");
@@ -149,13 +166,16 @@ function CardActions({ card, look, options, setOptions, onRefresh, show, onSide 
     if (!sections.length) return showToast({ style: Toast.Style.Failure, title: "A card needs one section at least" });
     setOptions({ ...options, sections });
   };
-  // What the setup takes from this card: the card itself, its look and how it is drawn.
-  const request: SetupRequest = {
-    profile: card.target.kind === "profile",
-    repo: card.target.kind === "repo" ? card.target.full : undefined,
-    choice: { ...choiceFor(look), calendar: options.calendar, stars: options.starsChart },
-    sections: repo ? options.sections : undefined,
-  };
+  // What the setup takes from this card: the card itself, its look and how it is drawn. The year is
+  // drawn beside the profile card, by its step: it asks for both, and leaves its stars chart alone.
+  const request: SetupRequest = year
+    ? { profile: true, year: true, choice: { ...choiceFor(look), calendar: options.calendar } }
+    : {
+        profile: card.target.kind === "profile",
+        repo: card.target.kind === "repo" ? card.target.full : undefined,
+        choice: { ...choiceFor(look), calendar: options.calendar, stars: options.starsChart },
+        sections: repo ? options.sections : undefined,
+      };
   return (
     <ActionPanel>
       <ActionPanel.Section>
@@ -242,16 +262,19 @@ function CardActions({ card, look, options, setOptions, onRefresh, show, onSide 
             />
           ))}
         </ActionPanel.Submenu>
-        <ActionPanel.Submenu title="Stars" icon={Icon.Star}>
-          {STARS.map((value) => (
-            <Action
-              key={value}
-              title={lookTitle(value)}
-              icon={options.starsChart === value ? Icon.CheckCircle : Icon.Circle}
-              onAction={() => setOptions({ ...options, starsChart: value })}
-            />
-          ))}
-        </ActionPanel.Submenu>
+        {/* The year's stars are a tile, not a chart. */}
+        {year ? null : (
+          <ActionPanel.Submenu title="Stars" icon={Icon.Star}>
+            {STARS.map((value) => (
+              <Action
+                key={value}
+                title={lookTitle(value)}
+                icon={options.starsChart === value ? Icon.CheckCircle : Icon.Circle}
+                onAction={() => setOptions({ ...options, starsChart: value })}
+              />
+            ))}
+          </ActionPanel.Submenu>
+        )}
         {repo ? (
           <ActionPanel.Submenu
             title="Sections"

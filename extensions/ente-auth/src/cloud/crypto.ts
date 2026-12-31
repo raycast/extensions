@@ -1,3 +1,4 @@
+import "./webcrypto";
 import sodium from "libsodium-wrappers-sumo";
 import { parseSecretURL } from "../helpers/parse-secret";
 import { Secret } from "../helpers/types";

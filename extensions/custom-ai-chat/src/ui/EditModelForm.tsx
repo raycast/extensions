@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { loadModelCatalogSync, normalizeBaseUrl } from "../config/providers";
 import { updateModelInProvidersYaml, deriveProviderIdentity } from "../config/providers-writer";
-import { getKeyOptions, NO_KEY_VALUE } from "../lib/api-key-options";
+import { getKeyOptions, NO_KEY_VALUE, parseKeyValue } from "../lib/api-key-options";
 import type { ModelRef } from "../types";
 import { ApiKeyFields } from "./ApiKeyFields";
 
@@ -72,11 +72,7 @@ export function EditModelForm({ model, onSaved, onDelete }: EditModelFormProps) 
     if (changed) {
       if (apiKey) {
         setApiKey("");
-        void showToast({
-          style: Toast.Style.Animated,
-          title: "New address — key cleared",
-          message: "Enter a key only if the new address requires one.",
-        });
+        void showToast({ style: Toast.Style.Success, title: "API key cleared for new address" });
       }
       // Always reset the key source so no alias from the old group can leak through.
       setUseExistingKey(false);
@@ -88,18 +84,21 @@ export function EditModelForm({ model, onSaved, onDelete }: EditModelFormProps) 
   }
 
   async function handleDelete() {
-    const deleted = await onDelete();
-    if (deleted) {
-      pop();
-    }
+    // onDelete already pops the navigation stack on success.
+    await onDelete();
   }
 
   async function handleSubmit(values: Form.Values) {
     const nextBaseUrl = baseUrl.trim();
     const modelId = String(values.modelId ?? "").trim();
+    if (!modelId || !nextBaseUrl) {
+      await showToast({ style: Toast.Style.Failure, title: "Model ID and Base URL are required" });
+      return false;
+    }
     const keyInput = apiKey.trim();
     const noKeySelected = useExistingKey && selectedAlias === NO_KEY_VALUE;
-    const sourceAlias = useExistingKey && selectedAlias !== NO_KEY_VALUE ? selectedAlias : undefined;
+    const source = useExistingKey && selectedAlias !== NO_KEY_VALUE ? parseKeyValue(selectedAlias) : undefined;
+    const sourceAlias = source?.alias;
     const newKeyValue = !useExistingKey ? keyInput : sourceAlias ? "(existing key)" : "";
 
     if (applyToAll && showApplyToAll) {
@@ -123,9 +122,11 @@ export function EditModelForm({ model, onSaved, onDelete }: EditModelFormProps) 
         {
           baseUrl: nextBaseUrl,
           modelId,
+          displayName: String(values.displayName ?? "").trim(),
           apiKey: !useExistingKey ? keyInput || undefined : undefined,
           clearApiKey: (!useExistingKey && !keyInput && !!model.apiKey) || noKeySelected,
           sourceAlias,
+          sourceProviderId: source?.providerId,
           applyToAll: applyToAll && showApplyToAll,
         },
         { providerId: model.providerId, modelId: model.modelId },
@@ -158,6 +159,20 @@ export function EditModelForm({ model, onSaved, onDelete }: EditModelFormProps) 
     >
       <Form.Description title={groupInfo.label} text={groupInfo.text} />
       <Form.TextField
+        id="displayName"
+        title="Display Name"
+        defaultValue={model.modelName === model.modelId ? "" : model.modelName}
+        placeholder="e.g. GPT-6.3 Astra"
+        info="Optional; how the model appears in lists (defaults to Model ID)"
+      />
+      <Form.TextField
+        id="modelId"
+        title="Model ID"
+        defaultValue={model.modelId}
+        placeholder="e.g. your-model-id"
+        info="The model identifier your provider expects"
+      />
+      <Form.TextField
         id="baseUrl"
         title="Base URL"
         value={baseUrl}
@@ -183,13 +198,6 @@ export function EditModelForm({ model, onSaved, onDelete }: EditModelFormProps) 
           info="All models keep their own key entries"
         />
       ) : null}
-      <Form.TextField
-        id="modelId"
-        title="Model ID"
-        defaultValue={model.modelId}
-        placeholder="e.g. your-model-id"
-        info="The model identifier your provider expects"
-      />
     </Form>
   );
 }

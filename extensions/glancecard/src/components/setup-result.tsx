@@ -3,13 +3,17 @@
 // Every change is a GitHub page the viewer commits, so reading is all the extension needs; whoever
 // lets it write gets it committed and run in one confirmation instead ("… for Me").
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, open, showHUD, showToast, Toast } from "@raycast/api";
-import { REPO_SECTIONS } from "glancecard";
-import { plan, seasonHint } from "glancecard/setup";
+import { seasonHint } from "glancecard/setup";
+import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import {
   DEPENDABOT_PATH,
+  FALLBACK_RELEASE,
   WORKFLOW_PATH,
   actionRef,
+  cardPatch,
+  needsYearRelease,
+  withYearRelease,
   dependabotEntry,
   buildPrompt,
   buildWorkflow,
@@ -24,12 +28,13 @@ import {
   repositoryEmbed,
   workflowRunUrl,
   type FoundWorkflow,
+  type SetupRequest,
   type SetupStatus,
   type Setup,
 } from "../lib/setup";
-import { lineDiff, placeCard, reposBeside, type CardRef } from "../lib/workflow-patch";
+import { lineDiff, outDirFor, reposBeside } from "../lib/workflow-patch";
+import { REVIEWED_YEAR } from "../lib/cards";
 import { CommitForMe } from "./commit-for-me";
-import type { SetupRequest } from "./setup-form";
 
 const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trimEnd()}\n\`\`\``;
 
@@ -105,16 +110,10 @@ function WorkflowAction({
   );
 }
 
-/** A whole workflow, for a viewer without one or starting over. */
-export function SetupResult({ setup, status }: { setup: Setup; status: SetupStatus }) {
-  const { login, home, workflow: existing } = status;
+/** A whole setup's workflow, README embeds and prompt; throws when glancecard's editor cannot write the choice. */
+function setupTexts(setup: Setup, login: string, version: string, branch: string) {
   const repo = profileRepo(login);
-  // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
-  const branch = home?.branch ?? "HEAD";
-  const version = actionRef(status.latest);
   const p = planOf(setup);
-  const yaml = buildWorkflow(setup, login, version);
-  const path = existing?.path ?? WORKFLOW_PATH;
   const profile = setup.profile ? profileEmbed(p, login) : undefined;
   const embeds: Embed[] = [
     ...(profile ? [{ full: repo, title: "Profile", text: profile }] : []),
@@ -124,14 +123,40 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
       text: repositoryEmbed(p, full, fileBase(setup.repos, full), { login, branch }),
     })),
   ];
+  // The prompt sets up the profile card always, so it is offered only with it.
+  const prompt = setup.profile ? buildPrompt(setup, version) : undefined;
+  return { p, yaml: buildWorkflow(setup, login, version), profile, embeds, prompt };
+}
+
+/** A whole workflow, for a viewer without one or starting over. */
+export function SetupResult({ setup, status }: { setup: Setup; status: SetupStatus }) {
+  const { login, home, workflow: existing } = status;
+  const repo = profileRepo(login);
+  // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
+  const branch = home?.branch ?? "HEAD";
+  const version = actionRef(status.latest ?? FALLBACK_RELEASE);
+  let texts: ReturnType<typeof setupTexts>;
+  try {
+    texts = setupTexts(setup, login, version, branch);
+  } catch (error) {
+    return (
+      <Detail
+        navigationTitle="Your Glancecard Setup"
+        markdown={`# Could not prepare the setup\n\n${error instanceof Error ? error.message : String(error)}\n\nGo back to the form and change the choice.`}
+      />
+    );
+  }
+  const { p, yaml, profile, embeds, prompt } = texts;
+  const path = existing?.path ?? WORKFLOW_PATH;
+  const unread = existing?.unread ?? [];
   const needsDependabot = !status.dependabot.watchesActions;
 
   const markdown = [
     `# Your glancecard setup`,
-    version === status.latest
+    !status.latest || version === status.latest
       ? `glancecard **${version}**, refreshing the cards in \`${repo}\`.`
       : `glancecard **${version}**, which follows every release (now ${status.latest}), refreshing the cards in \`${repo}\`.`,
-    `*Set up for Me* commits all of it${setup.profile ? ", your profile card in the README included," : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
+    `*Set up for Me* commits all of it${setup.profile ? `, ${setup.year === "alone" ? "your year in review" : `your profile card${setup.year ? " and year in review" : ""}`} in the README included,` : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
     !home
       ? `**Your profile repository**, \`${repo}\`, does not exist yet: *Set up for Me* creates it. By hand, create it with a README (tick *Add a README file*): the cards live there, and its README is the first one people see. Then open *Set up Glancecard* again, and the workflow and the embeds go there in a click.`
@@ -139,6 +164,9 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
     existing
       ? `**This replaces \`${path}\`**, the whole file${existing.steps > 1 ? ` and its ${existing.steps} glancecard steps` : ""}: to change one card and keep the rest, open that card and use *Use on GitHub*. The action copies the whole file: in GitHub's editor, select all (⌘A) and paste over it.`
       : `**The workflow**, \`${WORKFLOW_PATH}\`:`,
+    unread.length
+      ? `**Not kept from your workflow**: ${unread.map((u) => `\`${u}\``).join(", ")}. The form cannot show ${unread.length > 1 ? "them" : "it"}, so this file writes the form's choice or the Action's default instead.`
+      : "",
     fence("yaml", yaml),
     needsDependabot
       ? status.dependabot.present
@@ -164,7 +192,16 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
               changes={{
                 workflow: { path, text: yaml, was: existing?.text ?? null },
                 dependabot: needsDependabot,
-                readme: profile ? { embed: profile, outDirs: [existing?.outDir] } : undefined,
+                // The profile's own step may write to a folder of its own, after a step for the repositories.
+                readme: profile
+                  ? {
+                      embed: profile,
+                      outDirs: [
+                        existing?.outDir,
+                        existing ? outDirFor(existing.text, { kind: "profile", login }) : undefined,
+                      ],
+                    }
+                  : undefined,
               }}
               extra={embeds
                 .filter((e) => e.full !== repo)
@@ -207,12 +244,12 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
             )}
           </ActionPanel.Section>
           <ActionPanel.Section title="Copy">
-            {setup.profile ? (
+            {prompt ? (
               <Action
                 title="Copy Prompt for a Coding Agent"
                 icon={Icon.Terminal}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                onAction={() => copy(buildPrompt(setup, version), "the prompt: paste it into Claude Code or Codex")}
+                onAction={() => copy(prompt, "the prompt: paste it into Claude Code or Codex")}
               />
             ) : null}
             <Action
@@ -241,35 +278,33 @@ export function PatchResult({
   const { login, home } = status;
   const repo = profileRepo(login);
   const branch = home?.branch ?? "main";
-  const card: CardRef = request.repo ? { kind: "repo", full: request.repo } : { kind: "profile", login };
-  const p = plan({
-    ...request.choice,
-    sections: request.sections && request.sections.length < REPO_SECTIONS.length ? request.sections : undefined,
-    // The embed's credit line says how often the workflow already refreshes.
-    refresh: { often: workflow.setup.choice.refresh.often },
-  });
   const result = useMemo(() => {
     try {
-      const want = {
-        theme: p.theme ?? "both",
-        calendar: p.calendar ?? "chart",
-        stars: p.stars ?? "steps",
-        sections: p.sections ?? "all",
-      };
-      return { patched: placeCard(workflow.text, card, want) };
+      return cardPatch(workflow, request, login);
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
-  }, [workflow.text, JSON.stringify(card), JSON.stringify(p)]);
+  }, [workflow.text, JSON.stringify(request), login]);
+  // The year on a release that cannot draw it moves glancecard on first, which may ask GitHub for a commit.
+  const placed = "error" in result ? null : result.patched;
+  const moving = Boolean(placed && needsYearRelease(placed));
+  const release = usePromise(
+    async (patch: typeof placed, latest: string | null) => (patch ? withYearRelease(patch, latest) : null),
+    [placed, status.latest],
+    { execute: moving, onError: () => undefined },
+  );
 
-  if ("error" in result) {
+  if ("error" in result || release.error) {
+    const failed = "error" in result ? result.error : release.error?.message;
     return (
       <Detail
-        markdown={`# Could not change \`${workflow.path}\`\n\n${result.error}\n\nUse *Set up Glancecard* to start over with a new workflow.`}
+        markdown={`# Could not change \`${workflow.path}\`\n\n${failed}\n\nUse *Set up Glancecard* to start over with a new workflow.`}
       />
     );
   }
-  const { patched } = result;
+  if (moving && !release.data) return <Detail isLoading markdown="" />;
+  const { card, plan: p } = result;
+  const patched = release.data ?? result.patched;
   const unchanged = patched.text === workflow.text;
   const outDir = patched.outDir;
   const embed: Embed =
@@ -284,18 +319,21 @@ export function PatchResult({
             outDir,
           }),
         };
-  const what = card.kind === "profile" ? "Your profile card" : card.full;
+  // The year on its own: its embed is the year card, whichever card asked.
+  const what =
+    request.year || p.yearAlone ? "Your year in review" : card.kind === "profile" ? "Your profile card" : card.full;
 
   const markdown = [
     `# ${what} on GitHub`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
+    request.year ? `The year in review is drawn by your profile card's step, in its looks: ${REVIEWED_YEAR}.` : "",
     unchanged
       ? `Your workflow, \`${workflow.path}\`, already draws ${card.kind === "profile" ? "it" : "this card"} this way: only the embed is left.`
       : `**A change to \`${workflow.path}\`**, the rest of the file as it is:\n\n${patched.changes.map((c) => `- ${c}`).join("\n")}\n\n${fence("diff", lineDiff(workflow.text, patched.text))}`,
     unchanged
       ? ""
       : `*Commit for Me* commits it${card.kind === "profile" ? " and the card's embed in your README" : ""} and runs it once, after you confirm. By hand, *Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
-    `**The embed** for ${card.kind === "profile" ? "your profile README" : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
+    `**The embed** for ${card.kind === "profile" ? `your profile README${p.year ? (p.yearAlone ? ", the year in review on its own, in place of the profile card" : ", the year in review after the profile card") : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
     fence("html", embed.text),
   ]
     .filter(Boolean)

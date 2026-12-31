@@ -5,7 +5,7 @@ import { copyFile } from "fs/promises";
 import { basename, dirname, join } from "path";
 import { promisify } from "util";
 
-import { type EditState, editState } from "./library";
+import { withEditsNow } from "./library";
 import {
   type Asset,
   clipboardImageName,
@@ -76,19 +76,12 @@ async function exportKept(rootName: string, kept: number, asset: Asset, original
   }
 }
 
-/** The item's edits now: the grid read them when it loaded, and an edit made in Photos since then must reach the export. */
-async function editsNow(asset: Asset): Promise<EditState> {
-  return (await editState(asset.uuid).catch(() => undefined)) ?? { edited: asset.edited };
-}
-
-const editedNow = async (asset: Asset) => (await editsNow(asset)).edited;
-
 /**
  * A file of the item for the clipboard, exported from Photos each time so it carries the current
  * edits: an unedited PNG, JPEG, GIF or video as its original, anything else as Photos' rendered JPEG.
  */
 export const exportForClipboard = async (asset: Asset) =>
-  exportKept("exports", KEPT_EXPORTS, asset, copiesOriginal({ ...asset, edited: await editedNow(asset) }));
+  exportKept("exports", KEPT_EXPORTS, asset, copiesOriginal(await withEditsNow(asset)));
 
 /** Files exported for another app, by item and edits: the same item, edited no further, is exported once while its file lasts. */
 const opened = new Map<string, string>();
@@ -98,8 +91,8 @@ const opening = new Map<string, Promise<string>>();
 
 /** A file of the item for another app: an unedited item as its original, in its own format; an edited one as Photos renders it. */
 export async function exportForOpening(asset: Asset): Promise<string> {
-  const { edited, revision } = await editsNow(asset);
-  const key = `${asset.uuid} ${edited} ${revision ?? ""}`;
+  const { edited, editedAt } = await withEditsNow(asset);
+  const key = `${asset.uuid} ${edited} ${editedAt ?? ""}`;
   const kept = opened.get(key);
   // Gone when newer exports made way.
   if (kept && existsSync(kept)) return kept;
@@ -119,6 +112,30 @@ export async function exportForOpening(asset: Asset): Promise<string> {
 /** The item as Photos renders it, edits included, kept where macOS can read it while it is the desktop picture. */
 export const exportDesktopPicture = (asset: Asset) =>
   exportKept("desktop-pictures", KEPT_DESKTOP_PICTURES, asset, false);
+
+/**
+ * The photo as Photos renders it, edits included, while `use` reads it; removed after. For a photo
+ * the library keeps no preview of.
+ */
+export const withRenderedImage = <T>(asset: Asset, use: (file: string) => Promise<T>, signal?: AbortSignal) =>
+  inScratchFolder("rendered", asset, async (target) => use(await exportInto(target, asset, false, signal)));
+
+/**
+ * Runs `work` in a new folder of `rootName`'s for the item, removed after, as is what an earlier run
+ * left there and never cleared.
+ */
+async function inScratchFolder<T>(rootName: string, asset: Asset, work: (target: string) => Promise<T>): Promise<T> {
+  const root = folder(rootName);
+  sweepStale(root);
+  // A folder of its own, made before `try`: two runs for the same item never share one, and one
+  // that fails to make it never removes another's.
+  const target = mkdtempSync(join(root, `${asset.uuid}-`));
+  try {
+    return await work(target);
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+}
 
 /**
  * Removes what an export left in `root` and never cleared (its command unloaded while Photos
@@ -142,13 +159,9 @@ export function sweepStale(root: string, maxAgeMs = LONG_WORK_MS, now = Date.now
  */
 export async function exportToFolder(asset: Asset, destination: string, originals: boolean): Promise<string[]> {
   if (!existsSync(destination)) throw new ExportFolderError(destination);
-  const root = folder("staging");
-  sweepStale(root);
-  const staging = join(root, `${asset.uuid}-${Date.now()}`);
-  try {
-    mkdirSync(staging);
+  return inScratchFolder("staging", asset, async (staging) => {
     // Unmodified originals whatever the edits; otherwise the edits as they are now decide.
-    const wholeOriginals = originals || exportsOriginal({ ...asset, edited: await editedNow(asset) }, false);
+    const wholeOriginals = originals || exportsOriginal(await withEditsNow(asset), false);
     await exportFromPhotos(asset.id, staging, wholeOriginals);
     const names = exportedMedia(readdirSync(staging));
     if (names.length === 0) throw new Error("Photos exported no file for this item");
@@ -168,9 +181,7 @@ export async function exportToFolder(asset: Asset, destination: string, original
       throw error;
     }
     return written;
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+  });
 }
 
 /**

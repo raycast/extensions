@@ -35,7 +35,18 @@
       "subtitle": "Unharnessed",
       "description": "Show Unharnessed runs in the macOS menu bar and notify when a run completes, blocks or runs out of budget. macOS only.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "showElsewhere",
+          "type": "checkbox",
+          "required": false,
+          "title": "Runs Outside Raycast",
+          "label": "Show runs started outside Raycast",
+          "description": "List the sessions an Unharnessed process started in a terminal is running, and count them in the menu bar title.",
+          "default": true
+        }
+      ]
     },
     {
       "name": "resume-session",

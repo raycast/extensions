@@ -1,7 +1,20 @@
 import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { checkPairing, MAC_DOWNLOAD, saveKey, startPairing, typedKey, type Pairing } from "./api";
+import {
+  CHECK_EXPORT_PAGE,
+  checkPairing,
+  clearPendingPairing,
+  DESKTOP_DOWNLOAD,
+  DESKTOP_DOWNLOAD_TITLE,
+  loadPendingPairing,
+  MERGE_EXPORTS_PAGE,
+  saveKey,
+  savePendingPairing,
+  startPairing,
+  typedKey,
+  type Pairing,
+} from "./api";
 
 type Step =
   | { name: "start" }
@@ -11,7 +24,7 @@ type Step =
   | { name: "failed"; message: string };
 
 const ABOUT =
-  "Slashtype keeps your snippets in one library in the cloud and types them on every Mac you use. Connect this extension to your library to search, paste and add snippets from Raycast.";
+  "Slashtype keeps your snippets in one library in the cloud and types them on every Mac and Windows PC you use. Connect this extension to your library to search, paste and add snippets from Raycast.";
 
 function markdown(step: Step): string {
   switch (step.name) {
@@ -30,7 +43,7 @@ function markdown(step: Step): string {
       return [
         "# Connect in your browser",
         "",
-        "Your browser opened slashtype.co. Make a free library there or sign in, check that the page shows this code, and choose **Connect Raycast**:",
+        "Your browser opened slashtype.co. Make a free library there or sign in, type this code on the page, and choose **Connect Raycast**:",
         "",
         `## ${step.pairing.code}`,
         "",
@@ -45,8 +58,17 @@ function markdown(step: Step): string {
   }
 }
 
+export function ExportActions() {
+  return (
+    <>
+      <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
+      <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
+    </>
+  );
+}
+
 /** Shown by every command while this Raycast has no key: connects it in the browser, then hands back to the command. */
-export function Connect(props: { onConnected: () => void }) {
+export function Connect(props: { onConnected: () => void; importing?: boolean }) {
   const [step, setStep] = useState<Step>({ name: "start" });
   const activeSecretRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -58,6 +80,17 @@ export function Connect(props: { onConnected: () => void }) {
       timerRef.current = undefined;
     }
   }
+
+  const { isLoading: isRestoring } = usePromise(loadPendingPairing, [], {
+    onData: (pending) => {
+      if (!pending) return;
+      activeSecretRef.current = pending.secret;
+      setStep((current) => (current.name === "start" ? { name: "waiting", pairing: pending } : current));
+    },
+    onError: () => {
+      // Ignore storage read failures so the user can still start a fresh pairing code.
+    },
+  });
 
   useEffect(() => {
     activeSecretRef.current = waitingSecret;
@@ -72,7 +105,9 @@ export function Connect(props: { onConnected: () => void }) {
     clearPollTimer();
     setStep({ name: "starting" });
     try {
+      await clearPendingPairing();
       const pairing = await startPairing();
+      await savePendingPairing(pairing);
       activeSecretRef.current = pairing.secret;
       setStep({ name: "waiting", pairing });
       await open(pairing.url);
@@ -94,10 +129,12 @@ export function Connect(props: { onConnected: () => void }) {
         if (result.state === "ready") {
           clearPollTimer();
           await saveKey(result.key);
+          await clearPendingPairing();
           if (activeSecretRef.current !== secret) return;
           props.onConnected();
         } else if (result.state === "ended") {
           clearPollTimer();
+          await clearPendingPairing();
           setStep({ name: "ended" });
         } else {
           clearPollTimer();
@@ -121,8 +158,13 @@ export function Connect(props: { onConnected: () => void }) {
   const waiting = step.name === "waiting";
   return (
     <Detail
-      isLoading={step.name === "starting"}
-      markdown={markdown(step)}
+      isLoading={isRestoring || step.name === "starting"}
+      markdown={
+        props.importing && step.name === "start"
+          ? markdown(step) +
+            "\n\nRun **Export Snippets** in Raycast. In Actions, choose **Check Export in Browser** to preview one file or **Merge Two Exports in Browser** to compare shortcuts from two Macs. Both work locally before you connect."
+          : markdown(step)
+      }
       actions={
         <ActionPanel>
           {waiting ? (
@@ -131,7 +173,8 @@ export function Connect(props: { onConnected: () => void }) {
             <Action title="Connect in Browser" icon={Icon.Link} onAction={begin} />
           )}
           {waiting && <Action title="Get a Fresh Code" icon={Icon.ArrowClockwise} onAction={begin} />}
-          <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
+          {props.importing && <ExportActions />}
+          <Action.OpenInBrowser title={DESKTOP_DOWNLOAD_TITLE} icon={Icon.Download} url={DESKTOP_DOWNLOAD} />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }

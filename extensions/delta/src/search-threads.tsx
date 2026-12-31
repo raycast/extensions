@@ -17,7 +17,7 @@ import { showDeltaFailure } from "./lib/feedback";
 import {
   filterThreads,
   isAskableQuestion,
-  sortThreadsNewestFirst,
+  sortThreadsByActivity,
   ThreadFilter,
   threadMatchesSearch,
   THREADS_PER_QUESTION,
@@ -39,7 +39,7 @@ function SearchThreads() {
 
   const visibleThreads = useMemo(
     () =>
-      sortThreadsNewestFirst(
+      sortThreadsByActivity(
         filterThreads(threads ?? [], filter).filter((thread) => threadMatchesSearch(thread, searchText)),
       ),
     [threads, filter, searchText],

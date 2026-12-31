@@ -53,7 +53,7 @@ export function SelectEnvironmentMenu() {
       icon={Icon.Key}
       shortcut={{
         macOS: { modifiers: ["cmd", "shift"], key: "p" },
-        windows: { modifiers: ["ctrl", "shift"], key: "p" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "p" },
       }}
     >
       {allEnvironments.map((env) => (
@@ -87,7 +87,7 @@ export function EnvironmentActions() {
         target={<ManageVariablesList />}
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "v" },
-          windows: { modifiers: ["ctrl", "shift"], key: "v" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "v" },
         }}
       />
     </>
@@ -104,7 +104,7 @@ export function HistoryActions() {
         target={<HistoryView />}
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "h" },
-          windows: { modifiers: ["ctrl", "shift"], key: "h" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "h" },
         }}
       />
       <Action
@@ -116,7 +116,7 @@ export function HistoryActions() {
         }}
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "d" },
-          windows: { modifiers: ["ctrl", "shift"], key: "d" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "d" },
         }}
       />
     </>
@@ -219,7 +219,7 @@ export function CopyVariableAction({
       icon={Icon.Key}
       shortcut={{
         macOS: { modifiers: ["cmd", "shift"], key: "i" },
-        windows: { modifiers: ["ctrl", "shift"], key: "i" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "i" },
       }}
     >
       {allKeys.length > 0 ? (
@@ -262,7 +262,7 @@ export function NewRequestFromCurlAction() {
       icon={Icon.Clipboard}
       shortcut={{
         macOS: { modifiers: ["cmd", "shift"], key: "u" },
-        windows: { modifiers: ["ctrl", "shift"], key: "u" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "u" },
       }}
       onAction={async () => {
         if (!currentCollection) {
@@ -337,7 +337,7 @@ export function SortRequestsMenu({
       icon={Icon.ArrowUpCircle}
       shortcut={{
         macOS: { modifiers: ["cmd", "shift"], key: "s" },
-        windows: { modifiers: ["ctrl", "shift"], key: "s" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "s" },
       }}
     >
       <Action
@@ -380,7 +380,7 @@ export function GlobalActions() {
         icon={Icon.HardDrive}
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "b" },
-          windows: { modifiers: ["ctrl", "shift"], key: "b" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "b" },
         }}
         onAction={async () => {
           const toast = await showToast({ style: Toast.Style.Animated, title: "Creating backup..." });
@@ -459,7 +459,7 @@ export function GlobalActions() {
         target={<HelpView />}
         shortcut={{
           macOS: { modifiers: ["cmd"], key: "/" },
-          windows: { modifiers: ["ctrl"], key: "/" },
+          Windows: { modifiers: ["ctrl"], key: "/" },
         }}
       />
     </ActionPanel.Section>

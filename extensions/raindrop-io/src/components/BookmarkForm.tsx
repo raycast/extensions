@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Form, getPreferenceValues, Icon } from "@raycast/api";
-import { FormValidation, useForm } from "@raycast/utils";
+import { FormValidation, useCachedState, useForm } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FormValues } from "../types";
+import { CollectionItem, FormValues } from "../types";
 
+import { bookmarkDestination, savedDestination } from "../helpers/bookmarkDestination";
 import { buildCollectionsOptions } from "../helpers/collections";
 import { useCollections } from "../hooks/useCollections";
 import { useTags } from "../hooks/useTags";
@@ -59,17 +60,43 @@ type BookmarkFormProps = {
 export const BookmarkForm = (props: BookmarkFormProps) => {
   const mode = props.bookmarkId ? "edit" : "create";
   const preferences = getPreferenceValues<Preferences>();
-  const { data: collectionsData, isLoading: isLoadingCollections, error: collectionsError } = useCollections();
+  const {
+    data: collectionsData,
+    isLoading: isLoadingCollections,
+    error: collectionsError,
+    revalidate,
+  } = useCollections();
   const { data: tags } = useTags();
-  const [dropdownValue, setDropdownValue] = useState(props.defaultValues?.collection ?? "-1");
-  const [showCollectionCreation, setShowCollectionCreation] = useState(false);
+  const [lastDestination, setLastDestination] = useCachedState("last-added-collection", "-1", {
+    cacheNamespace: "bookmark-form",
+  });
+  const [selection, setSelection] = useState<string>();
+  const [createdCollection, setCreatedCollection] = useState<CollectionItem>();
+  const showCollectionCreation = selection === "-2";
   const linkRef = useRef<string>(props.defaultValues?.link ?? "");
   const collections = useMemo(() => {
-    return collectionsData?.result ? buildCollectionsOptions(collectionsData) : [];
-  }, [collectionsData]);
+    const options = collectionsData?.result ? buildCollectionsOptions(collectionsData) : [];
+    // An inline save can finish before the refreshed collection list includes its destination.
+    if (createdCollection && !options.some(({ value }) => value === createdCollection.value)) {
+      return [...options, createdCollection];
+    }
+    return options;
+  }, [collectionsData, createdCollection]);
+  const remember = mode === "create" && preferences.useLastCollection;
+  const dropdownValue =
+    selection ??
+    bookmarkDestination(collections, remember ? lastDestination : undefined, props.defaultValues?.collection);
+  const waitingForDestination =
+    remember &&
+    !selection &&
+    !props.defaultValues?.collection &&
+    Number(lastDestination) > 0 &&
+    dropdownValue === "-1" &&
+    isLoadingCollections;
   const { handleSubmit, itemProps, setValue, reset, focus } = useForm<FormValues>({
     async onSubmit(values) {
       props.onWillSave?.();
+      values = { ...values, collection: dropdownValue };
 
       try {
         const response =
@@ -86,15 +113,22 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
                 showCollectionCreation,
               });
 
-        if (response.status === 200) {
-          if (mode !== "edit") {
-            reset({ link: "", collection: "-1", tags: [] });
-            focus("link");
+        if (mode === "create") {
+          const destination = await savedDestination(response, dropdownValue);
+          if (remember && destination) setLastDestination(destination);
+          if (showCollectionCreation) {
+            if (destination && Number(destination) > 0 && values.newCollection) {
+              setCreatedCollection({ value: Number(destination), label: values.newCollection });
+            }
+            void revalidate();
           }
-          props.onSaved?.();
-        } else {
+          setSelection(undefined);
+          reset({ link: "", collection: remember ? destination : "-1", tags: [] });
+          focus("link");
+        } else if (!response.ok) {
           throw new Error(response.statusText);
         }
+        props.onSaved?.();
       } catch (error) {
         if (error instanceof Error) {
           props.onError?.(error);
@@ -103,6 +137,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
     },
     validation: {
       link: FormValidation.Required,
+      collection: () => (waitingForDestination ? "Please wait for your saved collection to load" : undefined),
       newCollection: (value) => {
         if (showCollectionCreation && value === "") {
           return "This field is required";
@@ -112,7 +147,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
     initialValues: {
       link: props.defaultLink ?? "",
       title: undefined,
-      collection: "-1",
+      collection: dropdownValue,
       ...props.defaultValues,
     },
   });
@@ -142,7 +177,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
 
   return (
     <Form
-      isLoading={props.isLoading}
+      isLoading={props.isLoading || waitingForDestination}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -177,15 +212,12 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
         title="Collection"
         isLoading={isLoadingCollections}
         value={dropdownValue}
-        onChange={(newValue: string) => {
-          setShowCollectionCreation(newValue === "-2");
-          setDropdownValue(newValue);
-        }}
+        onChange={setSelection}
       >
         <Form.Dropdown.Item key="-2" value="-2" title="Create Collection" icon={Icon.Plus} />
         <Form.Dropdown.Item key="-1" value="-1" title="Unsorted" icon={Icon.Tray} />
         <Form.Dropdown.Section title="Collections">
-          {collectionsError ? (
+          {collectionsError && !collections.length ? (
             <Form.Dropdown.Item
               key="collections-error"
               value="-1"

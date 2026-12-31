@@ -50,16 +50,28 @@ const LANGUAGE_CODES = [
   "vi",
 ] as const;
 
+export type LanguageCode = (typeof LANGUAGE_CODES)[number];
+
+/** False for ANY_LANGUAGE, which is no language code. */
+export function isLanguageCode(value: unknown): value is LanguageCode {
+  return LANGUAGE_CODES.some((code) => code === value);
+}
+
+/** Returns null for ANY_LANGUAGE and for any value that is not a language code. */
+export function parseLanguageCode(value: unknown): LanguageCode | null {
+  return isLanguageCode(value) ? value : null;
+}
+
 const englishLanguageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
-function byEnglishTitle(left: LanguageOption, right: LanguageOption): number {
+function compareByEnglishTitle(left: LanguageOption, right: LanguageOption): number {
   return left.title.localeCompare(right.title, "en");
 }
 
 const languagesByEnglishTitle = LANGUAGE_CODES.map((code) => ({
   value: code,
   title: englishLanguageNames.of(code) ?? code,
-})).sort(byEnglishTitle);
+})).sort(compareByEnglishTitle);
 
 export const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
   { value: ANY_LANGUAGE, title: "Any language" },

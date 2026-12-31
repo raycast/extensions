@@ -5,8 +5,9 @@ import { format } from "date-fns";
 import { getGitHubClient } from "../api/githubClient";
 import { PullRequestDetailsFieldsFragment, PullRequestFieldsFragment, UserFieldsFragment } from "../generated/graphql";
 import { pluralize, RevalidateList } from "../helpers";
-import { getPullRequestAuthor, getPullRequestReviewers, getPullRequestStatus } from "../helpers/pull-request";
+import { getPullRequestAuthor, getPullRequestStatus } from "../helpers/pull-request";
 import { getCheckStatePresentation } from "../helpers/pull-request-checks";
+import { getPullRequestReviewerGroups, getPullRequestReviewStatus } from "../helpers/pull-request-reviews";
 import { getGitHubUser } from "../helpers/users";
 import { useViewer } from "../hooks/useViewer";
 
@@ -44,9 +45,10 @@ export default function PullRequestDetail({ initialPullRequest, mutateList, isRo
   }
 
   const status = getPullRequestStatus(pullRequest);
+  const reviewStatus = getPullRequestReviewStatus(pullRequest);
   const checks = getCheckStatePresentation(pullRequest.commits.nodes?.[0]?.commit.statusCheckRollup?.state);
   const author = getPullRequestAuthor(pullRequest);
-  const reviewers = getPullRequestReviewers(pullRequest);
+  const reviewerGroups = getPullRequestReviewerGroups(pullRequest);
 
   return (
     <Detail
@@ -61,6 +63,14 @@ export default function PullRequestDetail({ initialPullRequest, mutateList, isRo
             <Detail.Metadata.TagList.Item {...status} />
             {pullRequest.autoMergeRequest && <Detail.Metadata.TagList.Item text="Auto-merge" color={Color.Yellow} />}
           </Detail.Metadata.TagList>
+
+          {reviewStatus ? (
+            <Detail.Metadata.Label
+              title="Review"
+              text={reviewStatus.text}
+              icon={{ source: Icon[reviewStatus.icon], tintColor: Color[reviewStatus.color] }}
+            />
+          ) : null}
 
           {checks ? <Detail.Metadata.Label title="Checks" text={checks.text} icon={Icon[checks.icon]} /> : null}
 
@@ -80,15 +90,35 @@ export default function PullRequestDetail({ initialPullRequest, mutateList, isRo
 
           <Detail.Metadata.Label title="Author" {...author} />
 
-          {reviewers.length > 0 ? (
-            <Detail.Metadata.TagList title={pluralize(reviewers.length, "Reviewer")}>
-              {reviewers.map((reviewer) => {
-                if (!reviewer) {
-                  return null;
-                }
+          {reviewerGroups.changesRequested.length > 0 ? (
+            <Detail.Metadata.TagList title="Changes Requested">
+              {reviewerGroups.changesRequested.map((reviewer) => (
+                <Detail.Metadata.TagList.Item key={reviewer.id} {...getGitHubUser(reviewer)} color={Color.Red} />
+              ))}
+            </Detail.Metadata.TagList>
+          ) : null}
 
-                return <Detail.Metadata.TagList.Item key={reviewer.id} {...reviewer} />;
-              })}
+          {reviewerGroups.approved.length > 0 ? (
+            <Detail.Metadata.TagList title="Approved">
+              {reviewerGroups.approved.map((reviewer) => (
+                <Detail.Metadata.TagList.Item key={reviewer.id} {...getGitHubUser(reviewer)} color={Color.Green} />
+              ))}
+            </Detail.Metadata.TagList>
+          ) : null}
+
+          {reviewerGroups.commented.length > 0 ? (
+            <Detail.Metadata.TagList title="Commented">
+              {reviewerGroups.commented.map((reviewer) => (
+                <Detail.Metadata.TagList.Item key={reviewer.id} {...getGitHubUser(reviewer)} color={Color.Blue} />
+              ))}
+            </Detail.Metadata.TagList>
+          ) : null}
+
+          {reviewerGroups.pending.length > 0 ? (
+            <Detail.Metadata.TagList title="Pending Review">
+              {reviewerGroups.pending.map((reviewer) => (
+                <Detail.Metadata.TagList.Item key={reviewer.id} {...getGitHubUser(reviewer)} color={Color.Yellow} />
+              ))}
             </Detail.Metadata.TagList>
           ) : null}
 

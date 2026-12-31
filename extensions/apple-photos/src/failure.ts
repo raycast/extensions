@@ -2,8 +2,14 @@ import { Icon, Toast, open, openExtensionPreferences, showToast } from "@raycast
 import { showFailureToast } from "@raycast/utils";
 
 import { ExportFolderError } from "./api/export";
-import { LibraryAccessError, LibraryMissingError, LibrarySchemaError, OtherLibraryError } from "./api/library";
-import { PhotosAutomationError } from "./api/photos-app";
+import {
+  LibraryAccessError,
+  LibraryBusyError,
+  LibraryMissingError,
+  LibrarySchemaError,
+  OtherLibraryError,
+} from "./api/library";
+import { PhotosAutomationError, PhotosItemMissingError } from "./api/photos-app";
 
 const FULL_DISK_ACCESS = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 const AUTOMATION = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
@@ -44,6 +50,12 @@ function knownFailure(error: unknown): Failure | undefined {
       message: `${error.message} Open the System Photo Library in Photos (hold ⌥ while opening Photos), or make this one the System Photo Library in Photos › Settings › General.`,
       icon: Icon.Folder,
     };
+  }
+  if (error instanceof LibraryBusyError) {
+    return { title: "Your Photos library is busy", message: error.message, icon: Icon.Hourglass };
+  }
+  if (error instanceof PhotosItemMissingError) {
+    return { title: "Photos doesn't have it", message: error.message, icon: Icon.QuestionMark };
   }
   if (error instanceof LibraryMissingError || error instanceof LibrarySchemaError) {
     return { title: "Can't read your Photos library", message: error.message, icon: Icon.ExclamationMark };

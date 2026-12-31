@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { fakerKey } from "@chrismessina/raycast-faker";
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
-import { balancesLock, withFileLock } from "./file-lock";
+import { balancesLock, historyKey, snapshotKey, withFileLock } from "./file-lock";
 import { getOrganization, log, MercuryAuthError, toError } from "./mercury";
 
 /**
@@ -24,7 +24,7 @@ const STORAGE_KEY = "mercury-logins";
 /** SHA-256 of the legacy preference token last imported, so a removed login is not re-imported. */
 const LEGACY_FINGERPRINT_KEY = "legacy-token-fingerprint";
 
-async function readLogins(): Promise<MercuryLogin[]> {
+export async function readLogins(): Promise<MercuryLogin[]> {
   const raw = await LocalStorage.getItem<string>(fakerKey(STORAGE_KEY));
   return raw ? (JSON.parse(raw) as MercuryLogin[]) : [];
 }
@@ -55,7 +55,7 @@ async function importLegacyToken(logins: MercuryLogin[]): Promise<MercuryLogin[]
   } catch (error) {
     // A rejected token will never succeed, so stop retrying it. A network failure might, so leave it.
     if (error instanceof MercuryAuthError) await LocalStorage.setItem(fakerKey(LEGACY_FINGERPRINT_KEY), print);
-    log.log("Legacy API key not imported:", error instanceof Error ? error.message : String(error));
+    log.log("Legacy API key not imported", { reason: toError(error).message });
     return logins;
   }
 }
@@ -105,7 +105,8 @@ export async function removeLogin(id: string) {
   // Under the balances lock, so a save that already checked the login can't write it back.
   await withFileLock(balancesLock(id), async () => {
     await writeLogins((await readLogins()).filter((login) => login.id !== id));
-    await LocalStorage.removeItem(fakerKey(`balances:${id}`));
+    await LocalStorage.removeItem(fakerKey(snapshotKey(id)));
+    await LocalStorage.removeItem(fakerKey(historyKey(id)));
   });
 }
 

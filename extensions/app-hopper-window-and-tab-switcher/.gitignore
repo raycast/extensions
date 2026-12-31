@@ -13,6 +13,7 @@ compiled_raycast_rust
 
 # misc
 .DS_Store
+.vscode/
 
 # Swift package build output
 .build

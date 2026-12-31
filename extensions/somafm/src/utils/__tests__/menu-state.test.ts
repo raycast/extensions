@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { environment } from "@raycast/api";
 
 vi.mock("../api", () => ({ fetchStations: vi.fn() }));
 vi.mock("../playback", () => ({ findRunningStreams: vi.fn() }));
@@ -16,6 +17,7 @@ const playing = [{ pid: 42, streamUrl: "https://api.somafm.com/groovesalad256.pl
 
 describe("loadMenuState", () => {
   beforeEach(() => {
+    environment.entryPointName = "menu-bar-player";
     vi.mocked(getFavorites).mockResolvedValue(["groovesalad"]);
     vi.mocked(getRecentlyPlayed).mockResolvedValue([{ stationId: "dronezone", playedAt: "2026-11-30T00:00:00Z" }]);
   });
@@ -30,6 +32,15 @@ describe("loadMenuState", () => {
     expect(state.streams).toEqual(playing);
     expect(state.favoriteIds).toEqual(["groovesalad"]);
     expect(state.recentIds).toEqual(["dronezone"]);
+  });
+
+  it("refreshes idle Favorites before falling back to cached stations", async () => {
+    environment.entryPointName = "somafm-favorites";
+    vi.mocked(findRunningStreams).mockResolvedValue([]);
+    vi.mocked(fetchStations).mockResolvedValueOnce([]).mockResolvedValueOnce(lastStations);
+    const state = await loadMenuState([]);
+    expect(state.stations).toEqual(lastStations);
+    expect(fetchStations).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the last station list when SomaFM can't be reached", async () => {

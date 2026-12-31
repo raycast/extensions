@@ -1,7 +1,7 @@
 // Image generation and editing with the xAI SDK, as the signed-in user. No Raycast
 // imports, so tests run it under plain Node with a fake `fetch`.
 
-import type { ImageEditParams, ImageGenerateParams } from "@xai-official/sdk"
+import type { ImageEditParams, ImageGenerateParams } from "@grok/sdk"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"

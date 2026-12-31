@@ -19,11 +19,6 @@ export function openAppLink(address: VoyagerAddress, link: string, run: CommandR
   return run("/usr/bin/open", ["-b", address.bundleId, link]);
 }
 
-/** Reveals an item in Finder. Folders open themselves; files are selected in their parent folder. */
-export function revealInFinder(path: string, run: CommandRunner = runCommand): Promise<boolean> {
-  return run("/usr/bin/open", ["-R", path]);
-}
-
 /** Opens a file with its default macOS application. */
 export function openWithSystemApp(path: string, run: CommandRunner = runCommand): Promise<boolean> {
   return run("/usr/bin/open", [path]);

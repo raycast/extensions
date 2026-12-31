@@ -1,12 +1,26 @@
 import { Action, ActionPanel, getApplications, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { formatRate } from "../lib/format";
 import { sampleNetwork } from "../lib/monitor";
 import { combinedRate, QUIET_BYTES_PER_SECOND, sortApps, visibleApps } from "../lib/usage";
 import { preferences } from "../preferences";
 
+const REFRESH_MS = 5000;
+
+let applications: ReturnType<typeof getApplications> | undefined;
+
+/** Looks up installed apps once per run, so live samples don't repeat it. A failed lookup is retried. */
+function installedApplications() {
+  applications ??= getApplications().catch((error) => {
+    applications = undefined;
+    throw error;
+  });
+  return applications;
+}
+
 async function busiestApps(hideSystemDaemons: boolean) {
-  const snapshot = await sampleNetwork(getApplications());
+  const snapshot = await sampleNetwork(installedApplications());
   return sortApps(visibleApps(snapshot, hideSystemDaemons))
     .filter((app) => combinedRate(app) >= QUIET_BYTES_PER_SECOND)
     .slice(0, 12)
@@ -22,6 +36,14 @@ async function busiestApps(hideSystemDaemons: boolean) {
 export default function TopNetworkApps() {
   const prefs = preferences();
   const { data, error, isLoading, revalidate } = useCachedPromise(busiestApps, [prefs.hideSystemDaemons]);
+
+  // Raycast stops the widget when its card is hidden, so this only repeats while the card is on screen.
+  useEffect(() => {
+    if (isLoading) return;
+    const timer = setTimeout(revalidate, REFRESH_MS);
+    return () => clearTimeout(timer);
+  }, [isLoading, revalidate]);
+
   return (
     <Widget.List
       layout="rows"
@@ -51,7 +73,6 @@ export default function TopNetworkApps() {
                 text: formatRate(app.downloadBps + app.uploadBps, prefs.units),
                 tooltip: `↓ ${download} · ↑ ${upload}`,
               },
-              ...(prefs.showUpload ? [{ text: `↑ ${upload}`, tooltip: "Upload" }] : []),
             ]}
           />
         );

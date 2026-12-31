@@ -3,7 +3,7 @@
   "name": "cursor-recent-projects",
   "title": "Grok Build",
   "description": "Search and open recent projects in the Grok Build AI code editor, open Finder items in Grok Build and install or manage Grok Build extensions.",
-  "icon": "cursor-icon.png",
+  "icon": "logo.png",
   "author": "degouville",
   "contributors": [
     "pernielsentikaer",
@@ -15,7 +15,8 @@
     "iloveitaly",
     "tahashariff",
     "Hadi04",
-    "radouane-tamouss"
+    "radouane-tamouss",
+    "tofrankie"
   ],
   "categories": [
     "Applications",

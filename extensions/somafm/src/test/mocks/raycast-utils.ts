@@ -10,6 +10,7 @@ export const createDeeplink = vi.fn((params: DeeplinkParams) => {
 });
 
 export const showFailureToast = vi.fn();
+export const useCachedPromise = vi.fn();
 
 // Runs the wrapped function every time; tests control what it returns through its own mocks.
 export const withCache = vi.fn(<Fn extends (...args: never[]) => Promise<unknown>>(fn: Fn) =>

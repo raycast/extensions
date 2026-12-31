@@ -113,6 +113,7 @@
   },
   "overrides": {
     "brace-expansion": "5.0.13",
-    "fast-uri": "3.1.9"
+    "fast-uri": "3.1.9",
+    "flat-cache@3": "4.0.1"
   }
 }

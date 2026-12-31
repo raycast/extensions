@@ -1,9 +1,8 @@
-import { environment } from "@raycast/api";
-import { readdirSync, rename, statSync, writeFile, existsSync, promises as fsPromises } from "fs";
-import path from "path";
+import { unzipSync, strFromU8 } from "fflate";
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import fetch from "node-fetch";
-import extract from "extract-zip";
-import { repoName } from "./constants";
+import { repoName, repoURL } from "./constants";
 import { FormValues } from "./types";
 
 // Utility functions to replicate PHP string functions
@@ -41,125 +40,50 @@ const replaceContent = (content: string, values: FormValues): string => {
   return updatedContent;
 };
 
-export const downloadZip = async (url: string) => {
-  const response = await fetch(url);
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  const zipFilePath = `${environment.supportPath}/master.zip`;
-  return new Promise<string>((resolve, reject) => {
-    writeFile(zipFilePath, buffer, (err) => {
-      if (err) {
-        console.error("Error writing file:", err);
-        reject(err);
-      } else {
-        console.log("File saved successfully to:", zipFilePath);
-        resolve(zipFilePath);
+export async function createPlugin(values: FormValues) {
+  const { pluginSlug, outputDirectory } = values;
+  if (!outputDirectory[0] || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(pluginSlug)) {
+    throw new Error("Invalid plugin destination.");
+  }
+
+  const response = await fetch(repoURL, { size: 10 * 1024 * 1024 });
+  if (!response.ok) throw new Error("Failed to download plugin template.");
+
+  const prefix = repoName + "/plugin-name/";
+  let size = 0;
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()), {
+    filter({ name, originalSize }) {
+      if (!name.startsWith(prefix) || name.endsWith("/")) return false;
+      const parts = name.slice(prefix.length).split("/");
+      if (parts.some((part) => !part || part.includes("\0") || /[\\:]|[. ]$/.test(part))) {
+        throw new Error("Invalid plugin template path.");
       }
-    });
+      size += originalSize;
+      if (size > 20 * 1024 * 1024) throw new Error("Plugin template too large.");
+      return true;
+    },
   });
-};
-export const findPluginNameDirectory = async (basePath: string): Promise<string | null> => {
-  const items = readdirSync(basePath); // Use async readdir
-  for (const item of items) {
-    const itemPath = path.join(basePath, item);
-    const statResult = statSync(itemPath); // Use async stat
-    if (statResult.isDirectory() && item === "plugin-name") {
-      return itemPath;
-    }
-  }
-  return null;
-};
+  if (!Object.keys(files).length) throw new Error("Plugin template not found.");
 
-export const findFilesReplace = async (basePath: string, values: FormValues): Promise<string[]> => {
-  const { pluginSlug } = values;
-  let results: string[] = [];
-  const items = await fsPromises.readdir(basePath); // Use async readdir
-
-  const renameAndProcessFile = async (itemPath: string, item: string) => {
-    const newName = item.replace("plugin-name", pluginSlug);
-    const newPath = path.join(basePath, newName);
-    await fsPromises.rename(itemPath, newPath);
-
-    try {
-      const content = await fsPromises.readFile(newPath, "utf-8");
-      const updatedContent = replaceContent(content, values);
-      await fsPromises.writeFile(newPath, updatedContent);
-      results.push(newPath);
-    } catch (error) {
-      console.error(`Error reading file: ${newPath}`, error);
-    }
-  };
-
-  const filePromises = items.map(async (item) => {
-    const itemPath = path.join(basePath, item);
-    const stat = await fsPromises.stat(itemPath);
-
-    if (stat.isDirectory()) {
-      results = results.concat(await findFilesReplace(itemPath, values));
-    } else {
-      await renameAndProcessFile(itemPath, item);
-    }
-  });
-
-  await Promise.all(filePromises);
-  return results;
-};
-
-export async function moveDirectory(source: string, destination: string): Promise<void> {
-  // Check if the source directory exists
-  if (!existsSync(source)) {
-    throw new Error(`Source directory does not exist: ${source}`);
-  }
-
-  const destPath = path.join(destination, path.basename(source));
-  await fsPromises.rename(source, destPath); // Use fsPromises for async rename
-}
-
-export const extractZip = async (zipFilePath: string) => {
-  const extractPath = `${environment.supportPath}/`;
-  await extract(zipFilePath, { dir: extractPath });
-  return `${extractPath}/${repoName}`;
-};
-
-export const renameDirectory = async (dirPath: string, pluginSlug: string) => {
-  return new Promise<string>((resolve, reject) => {
-    const renamePath = `${environment.supportPath}/${repoName}/${pluginSlug}`;
-    rename(dirPath, renamePath, (err) => {
-      if (err) {
-        reject(err);
-      } else {
-        resolve(renamePath);
-      }
-    });
-  });
-};
-
-// Placeholder function to delete files in a directory
-async function deleteFilesInDirectory(directory: string) {
-  const files = await fsPromises.readdir(directory);
-  for (const file of files) {
-    const filePath = path.join(directory, file);
-    const stat = await fsPromises.stat(filePath);
-    if (stat.isFile()) {
-      await fsPromises.unlink(filePath); // Delete the file
-    } else if (stat.isDirectory()) {
-      await deleteFilesInDirectory(filePath); // Recursively delete files in subdirectory
-      await fsPromises.rmdir(filePath); // Remove the directory after its contents are deleted
-    }
-  }
-}
-
-export async function cleanSupportPath() {
+  // Create only regular files in a fresh directory, never links from the archive.
+  const staging = await mkdtemp(path.join(outputDirectory[0], ".wppb-"));
   try {
-    await deleteFilesInDirectory(environment.supportPath);
+    for (const [name, data] of Object.entries(files)) {
+      const { dir, base } = path.posix.parse(name.slice(prefix.length));
+      const dest = path.join(staging, dir, base.replace("plugin-name", pluginSlug));
+      await mkdir(path.dirname(dest), { recursive: true });
+      await writeFile(dest, replaceContent(strFromU8(data), values), { flag: "wx" });
+    }
+    await rename(staging, path.join(outputDirectory[0], pluginSlug));
   } catch (error) {
-    console.error("Failed to clean support path:", error);
+    await rm(staging, { force: true, recursive: true });
+    throw error;
   }
 }
 
 export const directoryExists = async (values: FormValues): Promise<boolean> => {
   try {
-    const stats = await fsPromises.stat(`${values.outputDirectory[0]}/${values.pluginSlug}`);
+    const stats = await stat(`${values.outputDirectory[0]}/${values.pluginSlug}`);
     return stats.isDirectory();
   } catch {
     return false;

@@ -1,4 +1,4 @@
-import { formatRelativeTime, formatTypeLabel, toOpenableUrl, websiteLabels } from "./format";
+import { formatFileSize, formatRelativeTime, formatTypeLabel, toOpenableUrl, websiteLabels } from "./format";
 import { folderPathLabel } from "./folders";
 import { fieldsOf, lastDigitsOf } from "./item-fields";
 import { CustomField, Item, ItemDetail } from "./types";
@@ -10,7 +10,8 @@ export type PanelValue =
   | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "code"; code: string; remainingSeconds?: number; period?: number }
-  | { kind: "websites"; websites: { label: string; url: string }[] };
+  | { kind: "websites"; websites: { label: string; url: string }[] }
+  | { kind: "attachments"; labels: string[] };
 
 export interface PanelRow {
   id: string;
@@ -26,7 +27,7 @@ export interface PanelRows {
    * A note's is its note. Custom items have none: all they hold are their custom fields.
    */
   main: PanelRow[];
-  /** What tells about the item: a login's websites, the note, vault, folder, type and last change. */
+  /** What tells about the item: a login's websites, the note, attachments, vault, folder, type and last change. */
   details: PanelRow[];
   customFields: PanelRow[];
 }
@@ -76,6 +77,7 @@ export function getPanelRows({ item, detail, totp, totpFailed, isLoading, error,
     details: [
       ...(item.type === "login" ? [websiteRow(item, detail)] : []),
       ...(item.type === "note" ? [] : [noteRow]),
+      attachmentsRow(item, detail, notLoaded),
       { id: "vault", title: "Vault", value: text(item.vaultName) },
       { id: "folder", title: "Folder", value: text(item.folderPath && folderPathLabel(item.folderPath)) },
       { id: "type", title: "Type", value: text(formatTypeLabel(item.type)) },
@@ -123,6 +125,21 @@ function websiteRow(item: Item, detail: ItemDetail | undefined): PanelRow {
       ? { kind: "websites", websites: urls.map((url, index) => ({ label: labels[index], url: toOpenableUrl(url) })) }
       : EMPTY;
   return { id: "website", title: "Website", value: websites };
+}
+
+/**
+ * "passport.pdf · 1.2 MB" for each attachment. The list only says that an item has some: which ones comes with its
+ * details, which are also newer than the list.
+ */
+function attachmentsRow(item: Item, detail: ItemDetail | undefined, notLoaded: PanelValue): PanelRow {
+  let value = EMPTY;
+  if (detail?.attachments?.length) {
+    const labels = detail.attachments.map(({ name, size }) =>
+      size === undefined ? name : `${name} · ${formatFileSize(size)}`,
+    );
+    value = { kind: "attachments", labels };
+  } else if (!detail && item.hasAttachments) value = notLoaded;
+  return { id: "attachments", title: "Attachments", value };
 }
 
 /** The fields of a card, identity, alias, SSH key or Wi-Fi network, which are only known once its details are loaded. */

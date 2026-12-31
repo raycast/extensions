@@ -35,6 +35,18 @@ function getAliasValue(value: unknown): string | undefined {
   return isScalar(value) && typeof value.value === "string" ? value.value : undefined;
 }
 
+/** Raw stored value for an alias, including empty strings (does not treat empty as missing). */
+function getApiKeyValueRaw(apiKeys: unknown, alias: string): unknown {
+  if (!isMap(apiKeys)) {
+    return undefined;
+  }
+  const pair = apiKeys.items.find((item) => getAliasFromKey(item.key) === alias);
+  if (!pair) {
+    return undefined;
+  }
+  return isScalar(pair.value) ? pair.value.value : pair.value;
+}
+
 export function getApiKeyValue(provider: YAMLMap, alias: string): string | undefined {
   const raw = provider.get("api_keys");
   if (!isMap(raw)) {
@@ -45,10 +57,6 @@ export function getApiKeyValue(provider: YAMLMap, alias: string): string | undef
     return undefined;
   }
   return getAliasValue(pair.value);
-}
-
-export function hasApiKeyValue(provider: YAMLMap, alias: string): boolean {
-  return getApiKeyValue(provider, alias) !== undefined;
 }
 
 export function createDedicatedAlias(
@@ -75,8 +83,44 @@ export function createDedicatedAlias(
 }
 
 /**
+ * Resolve the alias a model actually uses at runtime, matching parseProviders:
+ * an explicit `provider` alias wins if present in api_keys (even when its value
+ * is empty), otherwise the model falls back to the first non-empty key.
+ */
+export function getEffectiveAlias(provider: YAMLMap, model: YAMLMap): string | undefined {
+  const apiKeys = provider.get("api_keys");
+  if (!isMap(apiKeys)) {
+    return undefined;
+  }
+
+  const providerValue = model.get("provider");
+  const explicit =
+    typeof providerValue === "string"
+      ? providerValue
+      : isScalar(providerValue) && typeof providerValue.value === "string"
+        ? providerValue.value
+        : undefined;
+  // Match parseProviders: an explicit alias only resolves when its stored value
+  // is a string (empty string included). Non-string values fall through to fallback.
+  if (explicit && typeof getApiKeyValueRaw(apiKeys, explicit) === "string") {
+    return explicit;
+  }
+
+  // Match parseProviders' firstApiKeyEntry: only a non-empty *string* counts as a
+  // fallback. A non-string value (e.g. 123) must not be treated as usable, or
+  // pruneUnusedDedicatedAliases could delete the key actually in use.
+  const firstNonEmpty = apiKeys.items.find((pair) => {
+    const value = isScalar(pair.value) ? pair.value.value : pair.value;
+    return typeof value === "string" && value.length > 0;
+  });
+  return firstNonEmpty ? getAliasFromKey(firstNonEmpty.key) : undefined;
+}
+
+/**
  * Remove orphaned `model-*` aliases that no model references anymore.
  * Only dedicated aliases are pruned; user-defined/shared aliases are left intact.
+ * Fallback users (models without an explicit provider) count as referencing the
+ * alias they inherit, so their key is never pruned out from under them.
  */
 export function pruneUnusedDedicatedAliases(provider: YAMLMap): void {
   const apiKeys = provider.get("api_keys");
@@ -91,14 +135,7 @@ export function pruneUnusedDedicatedAliases(provider: YAMLMap): void {
       if (!isMap(item)) {
         continue;
       }
-      const providerValue = item.get("provider");
-      // YAMLMap.get() returns plain JS values for nested mappings; also accept Scalar nodes.
-      const alias =
-        typeof providerValue === "string"
-          ? providerValue
-          : isScalar(providerValue)
-            ? String(providerValue.value)
-            : undefined;
+      const alias = getEffectiveAlias(provider, item);
       if (alias) {
         referenced.add(alias);
       }

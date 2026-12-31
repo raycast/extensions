@@ -167,10 +167,19 @@ export function parseDevicectlDevices(jsonText: string): PhysicalIosDevice[] {
       continue;
     }
 
-    const connectionState =
+    const transportType = asString(connProps?.transportType);
+    let connectionState =
       asString(connProps?.state)?.toLowerCase() ??
       asString(connProps?.tunnelState)?.toLowerCase() ??
       "unknown";
+    // devicectl lists paired USB devices as available even when their tunnel is idle.
+    if (
+      connectionState === "disconnected" &&
+      transportType?.toLowerCase() === "wired" &&
+      asString(connProps?.pairingState)?.toLowerCase() === "paired"
+    ) {
+      connectionState = "available";
+    }
     const isReachable =
       connectionState === "connected" || connectionState === "available";
     if (!isReachable) {
@@ -195,8 +204,6 @@ export function parseDevicectlDevices(jsonText: string): PhysicalIosDevice[] {
     const osVersion =
       asString(osVersionObj?.stringValue) ??
       asString(legacyDeviceProps?.osVersionNumber);
-    const transportType = asString(connProps?.transportType);
-
     devices.push({
       identifier: identifier ?? udid,
       udid,

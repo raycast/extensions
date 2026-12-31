@@ -1,0 +1,311 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "roman-date",
+  "title": "Roman Date",
+  "description": "Convert dates to and from Latin, explore the Roman calendar, and copy today’s Roman date.",
+  "icon": "roman-date.png",
+  "author": "davidyannick",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "convert-to-roman",
+      "title": "Convert to Roman Date",
+      "subtitle": "Roman Date",
+      "description": "Convert a civil date to Latin.",
+      "mode": "view",
+      "keywords": [
+        "roman",
+        "latin",
+        "kalends",
+        "ides",
+        "nones",
+        "auc"
+      ],
+      "arguments": [
+        {
+          "name": "date",
+          "placeholder": "Date (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "convert-from-roman",
+      "title": "Convert from Roman Date",
+      "subtitle": "Roman Date",
+      "description": "Convert a Latin Roman date to a civil date.",
+      "mode": "view",
+      "keywords": [
+        "latin",
+        "kalends",
+        "ides",
+        "nones",
+        "reverse"
+      ],
+      "arguments": [
+        {
+          "name": "romanDate",
+          "placeholder": "a. d. XII Kal. Ian.",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "roman-date-calculator",
+      "title": "Roman Date Calculator",
+      "subtitle": "Roman Date",
+      "description": "Select a date, era, and numeral style to calculate a Roman date.",
+      "mode": "view",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "copy-today",
+      "title": "Copy Today’s Roman Date",
+      "subtitle": "Roman Date",
+      "description": "Copy today’s abbreviated Roman date.",
+      "mode": "no-view",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Roman Date in Menu Bar",
+      "subtitle": "Roman Date",
+      "description": "Show today’s Roman date in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "menuBarFormat",
+          "title": "Display",
+          "description": "Choose what appears in the menu bar.",
+          "type": "dropdown",
+          "required": false,
+          "default": "abbreviated",
+          "data": [
+            {
+              "title": "Short",
+              "value": "abbreviated"
+            },
+            {
+              "title": "Capitals",
+              "value": "capitals"
+            },
+            {
+              "title": "Short with year",
+              "value": "abbreviatedYear"
+            },
+            {
+              "title": "Icon only",
+              "value": "icon"
+            }
+          ]
+        }
+      ],
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "calendar",
+      "title": "Monthly Roman Calendar",
+      "description": "Browse Roman festivals and liturgical observances by month.",
+      "mode": "view",
+      "keywords": [
+        "liturgy",
+        "saints",
+        "fasti",
+        "month"
+      ],
+      "icon": "roman-date.png"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today’s Roman Date",
+      "description": "Show today’s Roman date, weekday, and year.",
+      "interval": "10m",
+      "icon": "roman-date.png"
+    }
+  ],
+  "tools": [
+    {
+      "name": "convert-date-to-roman",
+      "title": "Convert to Roman Date",
+      "description": "Convert a civil date to Latin.",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "convert-roman-to-date",
+      "title": "Convert from Roman Date",
+      "description": "Convert a Latin date to a civil date.",
+      "icon": "roman-date.png"
+    },
+    {
+      "name": "get-today-roman-date",
+      "title": "Get Today’s Roman Date",
+      "description": "Get today’s Roman date or a nearby date.",
+      "icon": "roman-date.png"
+    }
+  ],
+  "ai": {
+    "instructions": "Always use the conversion tools for dates. Give the abbreviated and full Latin forms with the English translation returned by the tool. Use negative years for BCE. There is no year zero. Include relevant historical notes and respect the user’s preferences unless they request different options.",
+    "evals": [
+      {
+        "input": "@roman-date What is the Roman date for March 15, 44 BCE?",
+        "mocks": {
+          "convert-date-to-roman": {
+            "date": "15 March 44 BCE",
+            "abbreviated": "Id. Mart. DCCX A.V.C.",
+            "latin": "Idibus Martiis anno DCCX ab Urbe condita",
+            "weekday": "dies Mercurii",
+            "translation": "Wednesday, Ides of March, year 710 since the founding of Rome"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "convert-date-to-roman",
+              "arguments": {
+                "year": -44,
+                "month": 3,
+                "day": 15
+              }
+            }
+          },
+          {
+            "includes": "Idibus Martiis"
+          }
+        ]
+      },
+      {
+        "input": "@roman-date What date is pridie Kalendas Ianuarias MMDCCLXXIX A.V.C.?",
+        "mocks": {
+          "convert-roman-to-date": {
+            "date": "Thursday, 31 December 2026",
+            "iso": "2026-12-31"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "convert-roman-to-date"
+          },
+          {
+            "includes": "31 December 2026"
+          }
+        ]
+      },
+      {
+        "input": "@roman-date What is today’s date in Latin?",
+        "mocks": {
+          "get-today-roman-date": {
+            "date": "Monday, 21 December 2026",
+            "abbreviated": "a. d. XII Kal. Ian. MMDCCLXXIX A.V.C.",
+            "latin": "dies Lunae ante diem duodecimum Kalendas Ianuarias anno MMDCCLXXIX ab Urbe condita"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-today-roman-date"
+          },
+          {
+            "includes": "Kal. Ian."
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "yearCounting",
+      "title": "Year Reckoning",
+      "description": "Count from the founding of Rome (A.V.C.) or use Anno Domini (A.D.).",
+      "type": "dropdown",
+      "required": false,
+      "default": "auc",
+      "data": [
+        {
+          "title": "Founding of Rome",
+          "value": "auc"
+        },
+        {
+          "title": "Common Era",
+          "value": "ad"
+        }
+      ]
+    },
+    {
+      "name": "numerals",
+      "title": "Roman Numerals",
+      "description": "Choose IV and IX or IIII and VIIII.",
+      "type": "dropdown",
+      "required": false,
+      "default": "subtractive",
+      "data": [
+        {
+          "title": "Subtractive",
+          "value": "subtractive"
+        },
+        {
+          "title": "Additive",
+          "value": "additive"
+        }
+      ]
+    },
+    {
+      "name": "gregorianShift",
+      "title": "Gregorian Adjustment",
+      "label": "Convert to Julian",
+      "description": "Convert Gregorian dates to Julian dates before counting.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "macrons",
+      "title": "Latin",
+      "label": "Show macrons",
+      "description": "Mark long vowels in Latin.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "grammar",
+      "title": "Grammar",
+      "label": "Explain case and inclusive counting",
+      "description": "Explain the Latin case and inclusive count.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to the Store, run `npm run publish` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

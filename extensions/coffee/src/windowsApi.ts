@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getSleepOptions } from "./sleepOptions";
 import {
   get_caffeinate_state,
   list_processes,
@@ -36,7 +36,7 @@ export async function windowsStartCaffeinate(
   endsAt?: number,
 ): Promise<{ sessionId: string; prevention: SessionPrevention }> {
   const { durationSeconds, pid, windowHandle } = parseArgs(additionalArgs);
-  const { preventDisplay, preventSystem } = getPreferenceValues<Preferences>();
+  const { preventDisplay, preventSystem } = await getSleepOptions();
 
   const sessionId = await start_caffeinate({
     preventDisplay,

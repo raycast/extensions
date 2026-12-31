@@ -19,12 +19,12 @@ interface Trend {
 }
 
 async function fetchTraffic() {
-  const { data: sites } = await api.get("/sites/overview")
+  const { data: sites } = await api.get("/stats/sites")
 
   // Every site is read, not only the ones shown, so the All Sites line covers them all.
   return Promise.all(
     sites.map(async site => {
-      const { data } = await api.get("/sites/{site}/timeseries", {
+      const { data } = await api.get("/sites/{site}/stats/timeseries", {
         path: { site: site.id },
         query: { period: "24h", granularity: "hour", compare: "off" },
       })

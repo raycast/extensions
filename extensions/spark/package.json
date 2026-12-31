@@ -310,5 +310,8 @@
     "lint": "ray lint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mts",
     "typecheck": "tsc --noEmit"
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

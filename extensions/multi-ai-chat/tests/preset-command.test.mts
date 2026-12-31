@@ -17,6 +17,7 @@ registerHooks({
 });
 const { preparePresetExecution } =
   await import("../src/lib/preset-execution.ts");
+const { openPrompt } = await import("../src/lib/open-prompt.ts");
 const source = await readFile(
   new URL("../src/preset-command.tsx", import.meta.url),
   "utf8",
@@ -29,7 +30,7 @@ const preset: presets.PromptPreset = {
   id: "test",
   name: "Test",
   template: "Hello",
-  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0 },
+  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
 };
 
 async function runCachedPreset(
@@ -54,8 +55,12 @@ async function runCachedPreset(
         if (browserFails) throw new Error("Browser unavailable");
       },
       popToRoot: async () => {},
+      getPreferenceValues: () => ({ autoSendGrok: false }),
     },
+    "@raycast/utils": { getFavicon: () => undefined },
     "./lib/prompt-urls.js": promptUrls,
+    "./lib/open-prompt.js": { openPrompt },
+    "./lib/browser-url.js": {},
     "./lib/preset-execution.js": { preparePresetExecution },
     "./lib/presets.js": presets,
     "./preset-config-form.js": {},
@@ -110,7 +115,7 @@ test("browser failures do not hide the cached execution's cloud warning", async 
 test("a disabled cached preset still reports its sync warning", async () => {
   const result = await runCachedPreset({
     ...preset,
-    serviceCounts: { chatgpt: 0, claude: 0, grok: 0, perplexity: 0 },
+    serviceCounts: { chatgpt: 0, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
   });
   assert.equal(result.opened, 0);
   assert.match(

@@ -21,7 +21,7 @@
 
 - **Search by name, handle or topic.** Searches run when you press Enter, because Cosign rate limits its search tools.
 - **Full profiles in the sidebar.** Experience, cosigns, founders and people for a company, loaded as you move through results.
-- **Funding and investors.** A company's rounds, its investors grouped by round with a round filter, and an investor's portfolio.
+- **Funding and investors.** A company's funding rounds, and its investors one keypress away.
 - **Open roles.** A company's open jobs, filterable by team, with an explicit Load More.
 - **Favorites.** Star people and companies into two private Cosign lists, so they also show up in the Cosign web app.
 - **Inbox.** Read your Cosign conversations and accept or archive connection requests, with a menu bar count of what needs you.
@@ -79,7 +79,7 @@ Windows uses `Ctrl` in place of `⌘`.
 ## Known Issues
 
 - **Investor firms can't be favorited.** Cosign treats investing firms as organizations everywhere else
-  (they have profiles, appear as investors, and have portfolios), but its companies list refuses them:
+  (they have profiles and appear as investors), but its companies list refuses them:
   adding one fails with "Investing firms are not eligible for this list." No other list kind
   (people, jobs, products) fits a firm, so the extension can't save one. This is a Cosign rule, not an extension bug.
 - **Topic search is capped at 300 results, 10 per request.** The count shown ("20 of 300") is the cap on ranked
@@ -87,12 +87,15 @@ Windows uses `Ctrl` in place of `⌘`.
   semantic search budget (30 per minute, 200 per hour, 600 per day).
 - **Open Roles are matched by company name.** Cosign's job search has no company filter, so the extension asks for
   roles at an employer by name. Two companies with the same name can share results.
+- **No portfolios.** Cosign's MCP no longer shares what a person or firm has invested in, so there is no Portfolio or
+  Investments view.
 - **Avatars are missing in some submenus.** Founders, People, Investors and Cosigned submenus don't show images yet.
 - **No Follow or Claim.** Cosign's MCP has no tool to follow or claim a company, so the extension can't offer those actions.
 - **Messages can be read but not sent.** Cosign's MCP has no tool to reply to or start a conversation, so "Reply on
   Cosign" and "Message on Cosign" open the thread (or the profile, when there is no thread yet) in the browser.
-  "Message on Cosign" appears only for people who are on Cosign.
 
 ---
+
+Want to contribute? See [CONTRIBUTING.md](https://github.com/chrismessina/raycast-cosign/blob/main/CONTRIBUTING.md).
 
 MIT © [Chris Messina](https://github.com/chrismessina)
