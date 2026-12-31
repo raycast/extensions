@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "spork",
+    title: "Spork",
+    description:
+      "Web, document, image and audio utility tools for AI assistants: headless Chromium website screenshots, URL-to-Markdown conversion (webpages plus PDF, DOCX, XLSX and CSV), structured JSON extraction, HTML-to-PDF rendering, image background removal, image transforms and 2x AI upscaling, Whisper audio transcription, FLUX.2 image generation, plus zero-credit balance, cost estimation and job history/purge helpers. Official server run by Family Media LLC (Spork). Hosted Streamable HTTP server at https://mcp.spork.run/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) or a scoped Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Spork account is required for /mcp: free accounts include 500 credits with no card required, prepaid packs start at $10 (valid 12 months), and failed calls charge 0 credits (https://spork.run/pricing); a zero-auth 10-credit weekly sandbox is also available at https://mcp.spork.run/try. Workspace owners can configure per-connection spend caps; URL tools block private and loopback IPs and support `store: false` for zero file retention.",
+    icon: "https://spork.run/favicon.svg",
+    homepage: "https://spork.run/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.spork.run/mcp"],
+    },
+    remoteUrl: "https://mcp.spork.run/mcp",
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:

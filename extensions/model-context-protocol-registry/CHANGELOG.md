@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Spork MCP Server] - {PR_MERGE_DATE}
+
+- Add Spork to the official registry: headless Chromium screenshots, URL-to-Markdown conversion, structured JSON extraction, HTML-to-PDF rendering, background removal, image transforms, Whisper audio transcription, and FLUX.2 image generation. Hosted Streamable HTTP server at https://mcp.spork.run/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free accounts start with 500 credits (no card required), with prepaid packs from $10 and 0 credits charged on failures.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
