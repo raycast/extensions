@@ -1,49 +1,32 @@
-import { Action, ActionPanel, Detail } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Detail, Keyboard } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { runPulseBar } from "./utils";
 
-export function PulseBarCommandView({
-  title,
-  args,
-}: {
-  title: string;
-  args: string[];
-}) {
-  const [markdown, setMarkdown] = useState<string>(
-    `Running \`pulsebar ${args.join(" ")}\`…`,
+export function PulseBarCommandView({ args }: { args: string[] }) {
+  const { data, isLoading, revalidate } = usePromise(
+    async (cmdArgs: string[]) => runPulseBar(cmdArgs),
+    [args],
   );
-  const [raw, setRaw] = useState<string>("");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  async function refresh() {
-    setIsLoading(true);
-    const res = await runPulseBar(args);
-    setRaw(res.raw);
-    setMarkdown(res.markdown);
-    setIsLoading(false);
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
+  const markdown = data?.markdown ?? `Running \`pulsebar ${args.join(" ")}\`…`;
+  const raw = data?.raw ?? "";
 
   return (
     <Detail
-      navigationTitle={title}
       isLoading={isLoading}
       markdown={markdown}
       actions={
         <ActionPanel>
           <Action
             title="Refresh"
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
-            onAction={refresh}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={revalidate}
           />
           {raw ? (
             <Action.CopyToClipboard title="Copy Output" content={raw} />
           ) : null}
           <Action.OpenInBrowser
-            title="Pulsebar Releases"
+            title="Open PulseBar Releases"
             url="https://github.com/gaecoli/pulsebar/releases"
           />
         </ActionPanel>
