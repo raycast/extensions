@@ -161,7 +161,7 @@ function parseAIMetadata(raw: string): MetadataItem[] {
   const tokens = raw.match(/Today\s*:\s*([\d.]+[KMB]?\s*tokens)/i);
   const cost = raw.match(/·\s*(\$[\d.]+)/);
   const saved = raw.match(/saved\s*(\$[\d.]+)/i);
-  const cache = raw.match(/cache\s*([\d.]+%)/i);
+  const cache = raw.match(/cache\s*(?::\s*hit\s*)?([\d.]+%)/i);
   const quotaCount = (raw.match(/^\s*-\s+/gm) ?? []).length;
 
   if (tokens)
