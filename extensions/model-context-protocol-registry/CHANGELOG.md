@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add VitalSentinel MCP Server] - {PR_MERGE_DATE}
+
+- Add VitalSentinel to the official registry: Google Search Console, indexing, site health, Core Web Vitals, server logs, web analytics and uptime data for your verified websites. Hosted Streamable HTTP server at https://mcp.vitalsentinel.com/mcp with OAuth sign-in, connected through `mcp-remote`.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
