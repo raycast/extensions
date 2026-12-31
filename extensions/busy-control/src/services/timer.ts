@@ -52,8 +52,8 @@ export async function startSession(api: BusyApi, minutes?: number): Promise<void
 
 export async function setPaused(api: BusyApi, isPaused: boolean): Promise<void> {
   const current = await api.snapshot();
-  if (current.snapshot.type === "NOT_STARTED") throw new BusyError("invalid-input", "No timer is active.");
-  const left = getTimeLeft(current);
+  const { active, left } = timerState(current);
+  if (!active) throw new BusyError("invalid-input", "No timer is active.");
   const snapshot = { ...current.snapshot, is_paused: isPaused };
   if (snapshot.type === "SIMPLE" && left !== null) snapshot.time_left_ms = left;
   if (snapshot.type === "INTERVAL" && left !== null) snapshot.current_interval_time_left_ms = left;
@@ -73,12 +73,20 @@ export function getTimeLeft({ snapshot, snapshot_timestamp_ms }: TimerSnapshot, 
   return Math.max(0, left - elapsed);
 }
 
-export function describeTimer(timer: TimerSnapshot, now = Date.now()): string {
+export function timerState(timer: TimerSnapshot, now = Date.now()) {
   const { snapshot } = timer;
-  if (snapshot.type === "NOT_STARTED") return "Not Running";
   const left = getTimeLeft(timer, now);
+  if (snapshot.type === "NOT_STARTED" || (snapshot.type === "SIMPLE" && left === 0)) {
+    return { active: false, paused: false, ticking: false, left, label: "Not Running" };
+  }
   const time = left === null ? "Until Stopped" : `${formatDuration(left)} Left`;
-  return snapshot.is_paused ? `Paused, ${time}` : time;
+  return {
+    active: true,
+    left,
+    paused: snapshot.is_paused,
+    ticking: !snapshot.is_paused && left !== null && left > 0,
+    label: snapshot.is_paused ? `Paused, ${time}` : time,
+  };
 }
 
 function formatDuration(ms: number): string {

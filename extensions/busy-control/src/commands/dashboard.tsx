@@ -1,9 +1,21 @@
-import { Action, ActionPanel, Color, Detail, Icon, Keyboard, launchCommand, LaunchType, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Detail,
+  Icon,
+  Keyboard,
+  launchCommand,
+  LaunchType,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { PreferencesAction, RefreshAction } from "../components/actions";
 import { ErrorView } from "../components/error-view";
 import { useDevice } from "../components/use-device";
 import { getDashboard, type Dashboard as DashboardData, type Reading } from "../services/device";
-import { describeTimer } from "../services/timer";
+import { timerState } from "../services/timer";
 import { frameToPng } from "../utils/png";
 import { formatUptime } from "../utils/uptime";
 
@@ -14,7 +26,7 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder="Search dashboard">
         <ErrorView error={error} onRetry={revalidate} />
       </List>
     );
@@ -30,7 +42,7 @@ export default function Dashboard() {
           <RefreshAction onRefresh={revalidate} />
           <ActionPanel.Section>
             <OpenCommand
-              title="Launch App"
+              title="Launch BUSY App"
               icon={Icon.AppWindowGrid3x3}
               name="launch-app"
               shortcut={Keyboard.Shortcut.Common.Open}
@@ -56,7 +68,18 @@ export default function Dashboard() {
 }
 
 function OpenCommand({ name, ...props }: { name: string; title: string; icon: Icon; shortcut: Keyboard.Shortcut }) {
-  return <Action {...props} onAction={() => launchCommand({ name, type: LaunchType.UserInitiated })} />;
+  async function open() {
+    try {
+      await launchCommand({ name, type: LaunchType.UserInitiated });
+    } catch {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Could not open ${props.title}`,
+        message: `Check that ${props.title} is enabled in Raycast Settings.`,
+      });
+    }
+  }
+  return <Action {...props} onAction={open} />;
 }
 
 function toMarkdown(data: DashboardData): string {
@@ -79,7 +102,11 @@ function DashboardMetadata({ data }: { data: DashboardData }) {
         text={show(data.runningApp, (app) => app?.name ?? "None")}
         icon={Icon.AppWindow}
       />
-      <Detail.Metadata.Label title="Timer" text={show(data.timer, (timer) => describeTimer(timer))} icon={Icon.Clock} />
+      <Detail.Metadata.Label
+        title="Timer"
+        text={show(data.timer, (timer) => timerState(timer).label)}
+        icon={Icon.Clock}
+      />
       <Detail.Metadata.Label
         title="Brightness"
         text={show(data.brightness, (value) => (value === "auto" ? "Auto" : `${value}%`))}

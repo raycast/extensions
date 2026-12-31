@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Form, Icon, List, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
+import { useEffect, useReducer } from "react";
 import type { BusyApi } from "../api/busy-api";
 import { toBusyError } from "../api/errors";
 import { PreferencesAction, RefreshAction, runAction } from "../components/actions";
@@ -9,7 +10,7 @@ import { getApi } from "../preferences";
 import { parsePercent, setBrightness, setMode, setVolume } from "../services/controls";
 import { getBrightness, read } from "../services/device";
 import { clearDisplay } from "../services/media";
-import { describeTimer, parseMinutes, setPaused, startProfile, startSession, stopTimer } from "../services/timer";
+import { parseMinutes, setPaused, startProfile, startSession, stopTimer, timerState } from "../services/timer";
 import type { Brightness, DeviceMode } from "../types/display";
 
 const BRIGHTNESS_LEVELS: Brightness[] = ["auto", 10, 25, 50, 75, 100];
@@ -43,25 +44,31 @@ async function loadControls(api: BusyApi) {
 type Command = Parameters<typeof runAction>[0];
 
 export default function ControlDisplay() {
-  const { data, error, isLoading, revalidate } = useDevice(loadControls);
+  const { data, error, isLoading, revalidate } = useDevice(loadControls, 5000);
+  const [, tick] = useReducer((count: number) => count + 1, 0);
+  const timer = data?.timer && timerState(data.timer);
+  useEffect(() => {
+    if (!timer?.ticking) return;
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [timer?.ticking]);
 
   async function run(command: Command) {
     await runAction(command);
     revalidate();
   }
 
-  if (error && !isLoading) {
+  if (error) {
     return (
-      <List>
+      <List isLoading={isLoading} searchBarPlaceholder="Search controls">
         <ErrorView error={error} onRetry={revalidate} />
       </List>
     );
   }
   if (!data) return <List isLoading searchBarPlaceholder="Search controls" />;
 
-  const session = data.timer?.snapshot;
-  const isActive = session !== undefined && session.type !== "NOT_STARTED";
-  const isPaused = isActive && session.is_paused;
+  const isActive = timer?.active;
+  const isPaused = timer?.paused;
 
   const item = (options: {
     title: string;
@@ -92,7 +99,7 @@ export default function ControlDisplay() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search controls, for example brightness 50">
-      <List.Section title="Timer" subtitle={data.timer ? describeTimer(data.timer) : UNKNOWN}>
+      <List.Section title="Timer" subtitle={timer?.label ?? UNKNOWN}>
         {isActive &&
           item({
             title: isPaused ? "Resume Timer" : "Pause Timer",
@@ -302,7 +309,7 @@ function ExactForm({ title, icon, label, validate, onSubmit, onDone }: ExactProp
         </ActionPanel>
       }
     >
-      <Form.TextField title={label} {...itemProps.value} />
+      <Form.TextField title={label} placeholder={label === "Minutes" ? "25" : "50"} {...itemProps.value} />
     </Form>
   );
 }

@@ -153,6 +153,7 @@ export default function SendToBusy() {
       {kind !== "sound" && (
         <Form.TextField
           title="Seconds"
+          placeholder="10"
           info="Time on the display. 0 keeps it until you clear it."
           {...itemProps.duration}
         />
