@@ -114,8 +114,10 @@ const AMOUNT = new RegExp(
   [
     // 0 and 1 stand for no letter.
     "^(?=.*\\p{L}).*[01]",
-    // Sizes and lengths of several parts: 3x5cm, x2, 5ft2in and 2h45m.
-    `^\\d+(?:x\\d+)+${UNIT}?$|^x\\d+$`,
+    // What running text keeps whole: 3x5cm, 2x8B and 5cmx7cm.
+    `^${MEASUREMENT}$`,
+    // Lengths of several parts: x2, 5ft2in and 2h45m.
+    "^x\\d+$",
     "^\\d+(?:ft|feet)\\d+(?:in|inch|inches)?$|^\\d+h\\d+m$|^\\d+m\\d+s$",
     // $ is the letter ش in $3r (شعر).
     `^\\$\\d(?:${SCALE}$|\\d+[a-z]*$)|^\\d+${SCALE}?\\$$`,
