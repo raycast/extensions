@@ -1,6 +1,6 @@
 # ghq plus Changelog
 
-## [Raycast API 2] - {PR_MERGE_DATE}
+## [Raycast API 2] - 2026-12-31
 
 - Update to Raycast API 2.18, with no changes to the commands
 
