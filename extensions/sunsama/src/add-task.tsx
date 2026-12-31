@@ -10,6 +10,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { FormValidation, useCachedPromise, useForm } from "@raycast/utils";
+import { withAccountCheck } from "./components/with-account-check";
 import { useEffect, useRef, useState } from "react";
 import {
   createTask,
@@ -49,7 +50,7 @@ const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s);
 
 const TIME_HINT = "1h 30m · 90 · 1:15 · 45m";
 
-export default function AddTask() {
+function AddTask() {
   const [submitting, setSubmitting] = useState(false);
   // A second submit would create the task twice.
   const inFlight = useRef(false);
@@ -295,3 +296,5 @@ export default function AddTask() {
     </Form>
   );
 }
+
+export default withAccountCheck(AddTask, <Form isLoading />);

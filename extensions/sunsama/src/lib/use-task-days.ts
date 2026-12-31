@@ -1,7 +1,7 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { DayTasks, getActiveTimers, withActiveTimers } from "./sunsama-client";
-import { reportError } from "./errors";
+import { AuthRequiredError, reportError } from "./errors";
 import { taskActions } from "./task-actions";
 
 /**
@@ -29,7 +29,9 @@ export function useTaskDays(
     { onError: () => undefined },
   );
 
-  const days = (data ?? []).map((d) => ({
+  // Signed out while the list was open: its tasks may not be the next account's.
+  const signedOut = error instanceof AuthRequiredError;
+  const days = (signedOut ? [] : (data ?? [])).map((d) => ({
     ...d,
     tasks: withActiveTimers(d.tasks, timers ?? []),
   }));
@@ -55,7 +57,7 @@ export function useTaskDays(
     days,
     isLoading,
     // Only when there is nothing to show; over cached tasks the toast is enough.
-    error: data === undefined ? error : undefined,
+    error: data === undefined || signedOut ? error : undefined,
     now,
     revalidate: refresh,
     actions: taskActions(mutate, revalidateTimers),

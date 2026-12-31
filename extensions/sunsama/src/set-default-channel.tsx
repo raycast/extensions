@@ -8,6 +8,7 @@ import {
   showHUD,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "./components/with-account-check";
 import { getDefaultChannel, setDefaultChannel } from "./lib/sunsama-client";
 import {
   RefreshChannelsAction,
@@ -16,7 +17,7 @@ import {
 import { matchesChannel, matchesNoChannel } from "./lib/channels";
 import { reportError } from "./lib/errors";
 
-export default function SetDefaultChannel() {
+function SetDefaultChannel() {
   const channels = useChannels();
   const { list, isLoading, ready, query, onSearchTextChange } = channels;
   // Filtered here, not by Raycast: handling the search text so the server can
@@ -95,3 +96,5 @@ export default function SetDefaultChannel() {
     </List>
   );
 }
+
+export default withAccountCheck(SetDefaultChannel, <List isLoading />);

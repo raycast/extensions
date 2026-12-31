@@ -7,6 +7,7 @@ import {
   Widget,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "../components/with-account-check";
 import {
   emptyText,
   OpenWeekAction,
@@ -63,7 +64,7 @@ function accessories(task: Task): Widget.Accessory[] {
   return items;
 }
 
-export default function TasksWidget() {
+function TasksWidget() {
   const { range, workspaceUrl, useDeepLinks, weekStartsOn } =
     getPreferenceValues<Preferences.Widgets.Tasks>();
   const workspace = workspaceSlug(workspaceUrl);
@@ -152,3 +153,5 @@ export default function TasksWidget() {
     </Widget.List>
   );
 }
+
+export default withAccountCheck(TasksWidget, <Widget.List isLoading />);

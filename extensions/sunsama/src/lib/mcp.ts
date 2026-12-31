@@ -302,16 +302,23 @@ let clientPromise: Promise<Client> | null = null;
 /** The client `clientPromise` resolved to. */
 let currentClient: Client | undefined;
 
+/**
+ * Remove the last account's data when nobody is signed in, since whoever signs
+ * in next may be someone else. This is what catches a logout from Raycast's
+ * settings, which leaves everything but the tokens behind. Returns whether
+ * someone is signed in.
+ */
+export async function clearIfSignedOut(): Promise<boolean> {
+  if ((await oauthClient.getTokens())?.accessToken) return true;
+  const expired = await LocalStorage.getItem<string>(EXPIRED_KEY);
+  await clearAccountData(Boolean(expired));
+  return false;
+}
+
 async function connect(): Promise<Client> {
-  if (!(await oauthClient.getTokens())?.accessToken) {
-    // Whoever signs in next may be someone else. This also catches a logout
-    // from Raycast's settings, which leaves everything but the tokens behind.
-    const expired = await LocalStorage.getItem<string>(EXPIRED_KEY);
-    await clearAccountData(Boolean(expired));
-    // Signed out with no way to ask: stop before the SDK registers a client or
-    // starts a sign-in that can't finish.
-    if (!mayPrompt) throw new AuthRequiredError();
-  }
+  // Signed out with no way to ask: stop before the SDK registers a client or
+  // starts a sign-in that can't finish.
+  if (!(await clearIfSignedOut()) && !mayPrompt) throw new AuthRequiredError();
   const provider = new RaycastOAuthProvider(await lastSignOut());
   // First attempt uses stored tokens (refreshing if needed); on Unauthorized
   // the SDK has already sent the user through the browser via the provider, so

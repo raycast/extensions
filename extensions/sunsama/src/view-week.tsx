@@ -8,6 +8,7 @@ import {
   List,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "./components/with-account-check";
 import { useState } from "react";
 import { AddObjectiveForm } from "./components/add-objective-form";
 import { LoadErrorItem, LoadErrorView } from "./components/load-error-view";
@@ -19,7 +20,7 @@ import {
   setObjectiveCompleted,
 } from "./lib/sunsama-client";
 import { dayLabel, todayString } from "./lib/date";
-import { reportError, runWithToast } from "./lib/errors";
+import { AuthRequiredError, reportError, runWithToast } from "./lib/errors";
 import { xShortcut } from "./lib/shortcuts";
 import { escapeMarkdown } from "./lib/notes";
 import { formatDuration } from "./lib/time";
@@ -35,7 +36,7 @@ function daySummary(tasks: Task[]): string {
   return planned > 0 ? `${count} · ${formatDuration(planned)}` : count;
 }
 
-export default function ViewWeek() {
+function ViewWeek() {
   const {
     showCompleted,
     showDetails,
@@ -52,7 +53,7 @@ export default function ViewWeek() {
     start,
   );
   const {
-    data: objectives = [],
+    data: savedObjectives = [],
     isLoading: isLoadingObjectives,
     error: objectivesError,
     mutate: mutateObjectives,
@@ -60,6 +61,10 @@ export default function ViewWeek() {
   } = useCachedPromise(getObjectives, [today], {
     onError: (error) => reportError(error, "Failed to load objectives"),
   });
+
+  // As with the tasks, nothing stays on screen after signing out.
+  const objectives =
+    objectivesError instanceof AuthRequiredError ? [] : savedObjectives;
 
   const [searchText, setSearchText] = useState("");
   const isSearching = searchText.trim().length > 0;
@@ -224,3 +229,5 @@ export default function ViewWeek() {
     </List>
   );
 }
+
+export default withAccountCheck(ViewWeek, <List isLoading />);

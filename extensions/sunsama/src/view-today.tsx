@@ -7,6 +7,7 @@ import {
   List,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "./components/with-account-check";
 import { useState } from "react";
 import { LoadErrorView } from "./components/load-error-view";
 import { SignOutAction } from "./components/sign-out-action";
@@ -29,7 +30,7 @@ const loadDay = async (day: string): Promise<DayTasks[]> => [
   await getTasksForDay(day),
 ];
 
-export default function ViewToday() {
+function ViewToday() {
   const today = todayString();
   const { days, isLoading, error, now, revalidate, actions } = useTaskDays(
     loadDay,
@@ -127,3 +128,5 @@ export default function ViewToday() {
     </List>
   );
 }
+
+export default withAccountCheck(ViewToday, <List isLoading />);

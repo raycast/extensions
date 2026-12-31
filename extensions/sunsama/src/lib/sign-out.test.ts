@@ -200,6 +200,18 @@ describe("stored account data", () => {
     expect(caches.size).toBe(3);
   });
 
+  it("is cleared by the check that runs before a command shows", async () => {
+    const mcp = await import("./mcp");
+    expect(await mcp.clearIfSignedOut()).toBe(true);
+    expect(store.has("sunsama-channels")).toBe(true);
+    expect(caches.size).toBe(0);
+
+    tokens = undefined;
+    expect(await mcp.clearIfSignedOut()).toBe(false);
+    expect(store.has("sunsama-channels")).toBe(false);
+    expect(caches.size).toBe(3);
+  });
+
   it("keeps the default channel when the sign-in only expired", async () => {
     serve(async () => undefined);
     authorize.mockRejectedValue(new Error("dismissed"));

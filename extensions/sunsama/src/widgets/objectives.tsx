@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "../components/with-account-check";
 import {
   emptyText,
   OpenWeekAction,
@@ -15,7 +16,7 @@ import { runWithToast } from "../lib/errors";
 import { Objective } from "../lib/types";
 import { WIDGET_LIMIT } from "../lib/week";
 
-export default function ObjectivesWidget() {
+function ObjectivesWidget() {
   const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
     getObjectives,
     [todayString()],
@@ -91,3 +92,5 @@ export default function ObjectivesWidget() {
     </Widget.List>
   );
 }
+
+export default withAccountCheck(ObjectivesWidget, <Widget.List isLoading />);
