@@ -2,7 +2,7 @@
 
 ## [Add AiWebInfra MCP Server] - {PR_MERGE_DATE}
 
-- Add AiWebInfra to the official registry: build and run a website by asking for it, with pages, blog posts, a small shop and members-only pages. Hosted Streamable HTTP server at https://mcp.aiwebinfra.com/mcp with OAuth sign-in in the browser, connected through `mcp-remote`.
+- Add AiWebInfra to the official registry: build and run a website by asking for it, with pages, blog posts, a small shop and, on paid plans, members-only pages. Hosted Streamable HTTP server at https://mcp.aiwebinfra.com/mcp with OAuth sign-in in the browser, connected through `mcp-remote`.
 
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 

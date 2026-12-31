@@ -10936,7 +10936,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "aiwebinfra",
     title: "AiWebInfra",
     description:
-      "Build and run a website by asking for it: start from a template, edit pages, menus, colors and fonts, write blog posts, and run a small shop or members-only pages. Some tools publish, delete, send mail or move money. A new site goes online when it is made, unless you ask to keep it unpublished, and price and stock changes take effect at once. Requires an AiWebInfra account (there is a free plan, and paid plans) and Node.js. Official server run by AiWebInfra, LLC, as a hosted, closed-source service. Streamable HTTP server at https://mcp.aiwebinfra.com/mcp with OAuth sign-in in the browser, connected through `mcp-remote`.",
+      "Build and run a website by asking for it: start from a template, edit pages, menus, colors and fonts, write blog posts, and run a small shop or members-only pages. Members-only pages need a paid plan. Some tools publish, delete, send mail or move money. A new site goes online when it is made, unless you ask to keep it unpublished, and price and stock changes take effect at once. Requires an AiWebInfra account (there is a free plan, and paid plans) and Node.js. Official server run by AiWebInfra, LLC, as a hosted, closed-source service. Streamable HTTP server at https://mcp.aiwebinfra.com/mcp with OAuth sign-in in the browser, connected through `mcp-remote`.",
     icon: "https://www.aiwebinfra.com/assets/72e09bbf-a72d-4645-a719-fae0ebaa40f9",
     homepage: "https://www.aiwebinfra.com/connect/",
     configuration: {
