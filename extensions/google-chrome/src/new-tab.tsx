@@ -1,7 +1,7 @@
 import { useState, ReactNode, useEffect } from "react";
 import { getPreferenceValues, Icon, List } from "@raycast/api";
 import { useHistorySearch } from "./hooks/useHistorySearch";
-import { ChromeActions, ChromeListItems } from "./components";
+import { ChromeActions, ChromeListItems, FullDiskAccessItem } from "./components";
 import { useTabSearch } from "./hooks/useTabSearch";
 import { useCachedState } from "@raycast/utils";
 import { ChromeProfile, HistoryEntry, Preferences, SearchResult } from "./interfaces";
@@ -49,7 +49,8 @@ export default function Command() {
           {
             data: currentProfileHistory.data,
             isLoading: currentProfileHistory.isLoading,
-            errorView: currentProfileHistory.errorView,
+            // Opening a tab doesn't need Full Disk Access, so only the history section asks for it.
+            errorView: currentProfileHistory.needsFullDiskAccess ? undefined : currentProfileHistory.errorView,
             revalidate: currentProfileHistory.revalidate,
             profile: currentProfile,
           },
@@ -103,6 +104,11 @@ export default function Command() {
           />
         ))}
       </List.Section>
+      {currentProfileHistory.needsFullDiskAccess && (
+        <List.Section title="History">
+          <FullDiskAccessItem subtitle="To search your history" />
+        </List.Section>
+      )}
       {orderByLastVisited(profile, profileHistories)
         .filter((p) => p?.profile?.id)
         .map((p) => (

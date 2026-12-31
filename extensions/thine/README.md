@@ -4,7 +4,7 @@ Look up a conversation without leaving Raycast. **Search Conversations** finds m
 
 ## Setup
 
-1. Use a [Thine account with MCP access](https://www.thine.com/mcp). This is included in Thine Intelligence, a paid plan.
+1. Record a conversation in Thine. [Any Thine account can connect](https://www.thine.com/mcp). Free lets you search the last 7 days of conversation summaries and meeting notes. Thine Intelligence and some older Lifetime plans include your full history.
 2. Launch **Search Conversations** and choose **Connect Thine**. Sign in to the same account you use for recording and approve read access.
 3. Browse recent conversations or type a topic. Use the dropdown to search meeting notes instead. Press Return to read a result or ⇧⌘C to copy an excerpt.
 

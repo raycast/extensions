@@ -3,9 +3,10 @@ import { Action, ActionPanel, Detail, showToast, Toast } from "@raycast/api";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { failToast } from "@chrismessina/raycast-kit";
-import { isWindows } from "../../util/platform";
+import { isWindows, getBrowserName } from "../../util/platform";
 
 export function NotInstalledError() {
+  const originBeta = getBrowserName() === "Brave Origin Beta";
   const [isLoading, setIsLoading] = useState(false);
   return (
     <Detail
@@ -13,7 +14,10 @@ export function NotInstalledError() {
       markdown="# Brave was not found\nInstall the selected Brave browser channel or set its executable path in extension preferences."
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Download Brave" url="https://brave.com/download/" />
+          <Action.OpenInBrowser
+            title="Download Brave"
+            url={originBeta ? "https://brave.com/origin/#beta" : "https://brave.com/download/"}
+          />
           {!isWindows && (
             <Action
               title="Install with Homebrew"
@@ -22,7 +26,10 @@ export function NotInstalledError() {
                 setIsLoading(true);
                 const toast = await showToast({ style: Toast.Style.Animated, title: "Installing Brave�" });
                 try {
-                  await promisify(execFile)("/bin/zsh", ["-lc", "brew install --cask brave-browser"]);
+                  await promisify(execFile)("/bin/zsh", [
+                    "-lc",
+                    originBeta ? "brew install --cask brave-origin@beta" : "brew install --cask brave-browser",
+                  ]);
                   toast.style = Toast.Style.Success;
                   toast.title = "Installed! Go Back and Try Again";
                 } catch (error) {

@@ -1,5 +1,10 @@
 # Gopeed Changelog
 
+## [Lighter Widget Updates and Link Validation] - 2026-12-30
+
+- Request only unfinished tasks for the widget and keep running downloads first.
+- Reject incomplete magnet links and malformed web addresses before sending them to Gopeed.
+
 ## [Initial Version] - 2026-12-14
 
 - Add URLs to Gopeed, monitor download progress, and pause or resume transfers.

@@ -20,12 +20,12 @@ const externalLinks: ExternalLink[] = [
 ];
 
 export function ModelBreakdown() {
-  const { topModels: models, isLoading, error } = useSessionUsage();
+  const { topModels: models, sessionCount, isLoading, error } = useSessionUsage();
 
   const topModelsList = useMemo(() => (models ? getTopModels(models, 10) : []), [models]);
 
-  const { totalTokens, totalCost, totalSessions } = useMemo(
-    () => (models ? calculateModelAggregates(models) : { totalTokens: 0, totalCost: 0, totalSessions: 0 }),
+  const { totalTokens, totalCost } = useMemo(
+    () => (models ? calculateModelAggregates(models) : { totalTokens: 0, totalCost: 0 }),
     [models],
   );
 
@@ -71,7 +71,7 @@ export function ModelBreakdown() {
         <List.Item.Detail.Metadata.Label title="Usage Distribution" />
         <List.Item.Detail.Metadata.Label title="Total Tokens" text={formatTokens(totalTokens)} />
         <List.Item.Detail.Metadata.Label title="Total Cost" text={formatCost(totalCost)} />
-        <List.Item.Detail.Metadata.Label title="Total Sessions" text={totalSessions.toString()} />
+        <List.Item.Detail.Metadata.Label title="Total Sessions" text={sessionCount.toString()} />
         <List.Item.Detail.Metadata.Separator />
 
         {mostEfficientModel && (

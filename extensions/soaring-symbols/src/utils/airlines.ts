@@ -1,15 +1,15 @@
 import type { Airline, Alliance, AllianceAssetType, AssetType, HistoricalMarks } from "soaring-symbols";
 
-// The npm release line the extension reads, served by jsDelivr. Every 0.6.x
-// release (new airlines, fixed SVGs) arrives without a store update; a
-// breaking 0.7.0 never does. Move this, and the soaring-symbols dependency,
+// The npm release line the extension reads, served by jsDelivr. Every 1.0.x
+// release (new airlines, fixed SVGs) arrives without a store update; 1.1.0,
+// which can remove data, and a breaking 2.0.0 never do. Move this, and the soaring-symbols dependency,
 // to the next line in the same extension update.
-export const DATA_LINE = "0.6";
+export const DATA_LINE = "1.0";
 
-// Asks jsDelivr which release the line points at now, e.g. "0.2.4"
+// Asks jsDelivr which release the line points at now, e.g. "1.0.2"
 export const RESOLVE_URL = `https://data.jsdelivr.com/v1/packages/npm/soaring-symbols/resolved?specifier=${DATA_LINE}`;
 
-// An exact release in the line, e.g. "0.2.4"
+// An exact release in the line, e.g. "1.0.2"
 export const isLineRelease = (version: unknown): version is string =>
   typeof version === "string" && version.startsWith(`${DATA_LINE}.`) && /^\d+\.\d+\.\d+$/.test(version);
 
@@ -40,6 +40,12 @@ export const dataFileUrl = (file: string) => `${cdnBase(dataVersion)}/${file}`;
 // until the bundled dependency's AssetType has it.
 const ASSET_TYPES = ["logo", "logo-stacked", "icon", "tail"] as const;
 
+// An airline's or an alliance's page on the website, which lists every one
+// in the package release it was last deployed with
+const WEBSITE = "https://soaringsymbols.org";
+export const airlinePageUrl = (airline: Pick<Airline, "slug">) => `${WEBSITE}/airlines/${airline.slug}`;
+export const alliancePageUrl = (alliance: Pick<Alliance, "slug">) => `${WEBSITE}/alliances/${alliance.slug}`;
+
 // The names a renamed airline flew under before, oldest first (T'way Air
 // for Trinity Airways); `former` also lists codes that changed on their own
 export const formerNames = (airline: Airline): string[] =>
@@ -51,8 +57,43 @@ export const formerNames = (airline: Airline): string[] =>
 type WithAliases = Airline & { aliases?: readonly { name: string }[] };
 export const aliasNames = (airline: WithAliases): string[] => (airline.aliases ?? []).map((alias) => alias.name);
 
-// What both commands search: name, codes, slug, callsign, aliases and former
-// names
+// The codes and callsigns an airline used before, one line per change, oldest
+// first: "IATA HA (until 2026)", "ICAO HAL, Callsign HAWAIIAN (until 2025)".
+// A renamed airline's item lists only the codes that changed with the name.
+export const formerCodes = (airline: Airline): string[] =>
+  (airline.former ?? []).flatMap((item) => {
+    const codes = [
+      item.iata && `IATA ${item.iata}`,
+      item.icao && `ICAO ${item.icao}`,
+      item.callsign && `Callsign ${item.callsign}`,
+    ].filter(Boolean);
+
+    return codes.length ? [`${codes.join(", ")} (until ${item.until})`] : [];
+  });
+
+// The IATA code as IATA lists it: a controlled duplicate, a code IATA gave
+// to two airlines, has an asterisk on every holder but one (SAS Connect's
+// SL*, beside Thai Lion Air's SL). None for an airline IATA gave no code
+// (Vietstar Airlines).
+export const iataCode = (airline: Partial<Pick<Airline, "iata" | "iata_duplicate">>): string | undefined =>
+  airline.iata_duplicate ? `${airline.iata}*` : airline.iata;
+
+// A business model as the website labels it, the value capitalized: "ultra-low-cost" is Ultra-low-cost
+export const businessModelLabel = (model: string): string => model.charAt(0).toUpperCase() + model.slice(1);
+
+// The colors the airline's current logo paints with, else its icon's, for
+// the palette in Airline Information. A mark drawn with gradients paints with
+// dozens of stops, which say nothing about its brand: none then.
+const MAX_PALETTE = 8;
+export const markColors = (airline: Airline): { title: string; colors: readonly string[] } => {
+  const logo = airline.assets.logo?.colors ?? [];
+  const [title, colors] = logo.length ? ["Logo Colors", logo] : ["Icon Colors", airline.assets.icon?.colors ?? []];
+
+  return { title, colors: colors.length <= MAX_PALETTE ? colors : [] };
+};
+
+// What both commands search: name, codes, slug, callsign, aliases, former
+// names and codes, business model, countries and hubs
 export const searchKeywords = (airline: Airline): string[] =>
   [
     airline.name,
@@ -62,8 +103,18 @@ export const searchKeywords = (airline: Airline): string[] =>
     airline.callsign,
     ...aliasNames(airline),
     ...formerNames(airline),
+    // Hawaiian Airlines by HA, the code it flew under before Alaska's
+    ...(airline.former ?? []).flatMap((item) => [item.iata, item.icao, item.callsign]),
+    // Typing "low-cost" or "charter" lists the airlines of that model
+    airline.business_model,
     // Typing "cargo" lists the cargo airlines and brands
     airline.cargo ? "cargo" : undefined,
+    // Typing "Japan" lists the airlines of that country, "Denmark" also its
+    // joint flag carrier. Names only: the code VN is Vietnam Airlines' too
+    ...new Set([airline.country, ...flagCarrierCountries(airline)].map(countryName)),
+    airline.flag_carrier ? "flag carrier" : undefined,
+    // Typing "HAN" lists the airlines with a hub there
+    ...(airline.hubs ?? []),
   ].filter((k): k is string => Boolean(k));
 
 // The airline that owns each one, and the ones each owns, looked up by slug.
