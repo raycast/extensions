@@ -71,6 +71,10 @@ export function serverProblems(server: OverviewServer): string[] {
   if (usage?.cpu_high) problems.push(`CPU ${Math.round(usage.cpu_percent ?? 0)}%`);
   if (usage?.ram_low) problems.push(`memory ${Math.round(usage.ram_percent ?? 0)}%`);
   if (usage?.disk_low || usage?.disk_critical) problems.push(`disk ${Math.round(usage.disk_percent ?? 0)}%`);
+  // xCloud also warns about things without a figure here, such as a reboot that is needed
+  if (problems.length === 0 && ["Error", "Disconnected", "Warning"].includes(server.state ?? "")) {
+    problems.push(server.state === "Warning" ? "needs attention" : (server.state as string).toLowerCase());
+  }
   return problems;
 }
 

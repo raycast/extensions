@@ -1,4 +1,5 @@
 import { Alert, Toast, confirmAlert, open, openExtensionPreferences, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ApiError } from "./api";
 
 export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -20,8 +21,7 @@ function setFailure(toast: Toast, title: string, error: unknown) {
 }
 
 export async function showError(title: string, error: unknown): Promise<void> {
-  const toast = await showToast({ style: Toast.Style.Failure, title });
-  setFailure(toast, title, error);
+  await showFailureToast(error, { title, primaryAction: errorAction(error) });
 }
 
 type Outcome = { title: string; message?: string; style?: Toast.Style; primaryAction?: Toast.ActionOptions };

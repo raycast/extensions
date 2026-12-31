@@ -1,19 +1,19 @@
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { getScope, getSelectedTeam } from "./api";
-import { showError } from "./feedback";
 import type { Page } from "./types";
 
-/** The account and team all lists belong to. Undefined until it is read from storage. */
-export function useScope() {
-  const { data } = usePromise(async () => ({ key: await getScope(), team: await getSelectedTeam() }), [], {
-    onError: (error) => showError("Could not read your xCloud settings", error),
+/** The account and team all lists belong to. Undefined until it is read from storage. `quiet` shows no toast. */
+export function useScope({ quiet = false } = {}) {
+  const { data, error } = usePromise(async () => ({ key: await getScope(), team: await getSelectedTeam() }), [], {
+    failureToastOptions: { title: "Could not read your xCloud settings" },
+    ...(quiet ? { onError: () => undefined } : {}),
   });
-  return data;
+  return { scope: data, scopeError: error };
 }
 
 /** A searchable, paginated list, shown from cache first. `filters` must hold everything `load` depends on. */
 export function usePagedList<T>(name: string, filters: string[], load: (page: number) => Promise<Page<T>>) {
-  const scope = useScope();
+  const { scope, scopeError } = useScope();
   const result = useCachedPromise(
     // The arguments are the cache key
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -26,20 +26,30 @@ export function usePagedList<T>(name: string, filters: string[], load: (page: nu
     {
       execute: Boolean(scope),
       keepPreviousData: true,
-      onError: (error) => showError(`Could not load ${name}`, error),
+      failureToastOptions: { title: `Could not load ${name}` },
     },
   );
-  return { ...result, isLoading: result.isLoading || !scope, team: scope?.team };
+  return {
+    ...result,
+    error: scopeError ?? result.error,
+    isLoading: result.isLoading || (!scope && !scopeError),
+    team: scope?.team,
+  };
 }
 
 /** One cached read that belongs to the current account and team. */
 export function useScoped<T>(name: string, load: () => Promise<T>) {
-  const scope = useScope();
+  const { scope, scopeError } = useScope();
   const result = useCachedPromise(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async (_scope: string, _name: string) => load(),
     [scope?.key ?? "", name],
-    { execute: Boolean(scope), onError: (error) => showError("Could not load from xCloud", error) },
+    { execute: Boolean(scope), failureToastOptions: { title: "Could not load from xCloud" } },
   );
-  return { ...result, isLoading: result.isLoading || !scope, team: scope?.team };
+  return {
+    ...result,
+    error: scopeError ?? result.error,
+    isLoading: result.isLoading || (!scope && !scopeError),
+    team: scope?.team,
+  };
 }

@@ -1,7 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { api } from "../lib/api";
-import { showError } from "../lib/feedback";
 import { codeBlock, taskIcon } from "../lib/format";
 import { usePagedList } from "../lib/hooks";
 import type { Site } from "../lib/types";
@@ -9,7 +8,7 @@ import { ListEmpty } from "./list-empty";
 
 export function EventOutput({ siteUuid, taskUuid }: { siteUuid: string; taskUuid: string }) {
   const { data, isLoading, revalidate } = useCachedPromise(api.event, [siteUuid, taskUuid], {
-    onError: (error) => showError("Could not load the output", error),
+    failureToastOptions: { title: "Could not load the output" },
   });
   const output = data?.output?.trim();
   return (

@@ -134,6 +134,8 @@ export type Todo = {
 
 export type TodoList = { items: Todo[]; counts: { todo?: number; needs_attention?: number; ignored?: number } };
 
+export type TodoStatus = { is_terminal: boolean; target_counts: Record<string, number> };
+
 export type Alert = {
   uuid: string;
   category: string;

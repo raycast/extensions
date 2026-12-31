@@ -2,18 +2,18 @@ import { Action, ActionPanel, Color, Icon, List, popToRoot, showHUD } from "@ray
 import { usePromise } from "@raycast/utils";
 import { ListEmpty } from "./components/list-empty";
 import { api, getSelectedTeam, selectTeam } from "./lib/api";
-import { showError } from "./lib/feedback";
 import type { Team } from "./lib/types";
 
 export default function SwitchTeam() {
   const { data, isLoading, error } = usePromise(
     async () => {
       const [teams, selected] = await Promise.all([api.teams(), getSelectedTeam()]);
-      const current = teams.find((team) => team.uuid === selected?.uuid) ?? teams.find((team) => team.is_default);
-      return { teams, currentUuid: current?.uuid };
+      // Every other command keeps using the saved team, so never show another one as current
+      const current = teams.find((team) => (selected ? team.uuid === selected.uuid : team.is_default));
+      return { teams, currentUuid: current?.uuid, lost: selected && !current ? selected.name : undefined };
     },
     [],
-    { onError: (reason) => showError("Could not load your teams", reason) },
+    { failureToastOptions: { title: "Could not load your teams" } },
   );
 
   const choose = async (team: Team) => {
@@ -25,7 +25,14 @@ export default function SwitchTeam() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter teams">
       <ListEmpty error={error} isLoading={isLoading} title="No Teams Found" icon={Icon.TwoPeople} />
-      <List.Section title="Teams" subtitle="Missing one? Create a token that includes it">
+      <List.Section
+        title="Teams"
+        subtitle={
+          data?.lost
+            ? `Your token cannot open ${data.lost} any more. Choose another team`
+            : "Missing one? Create a token that includes it"
+        }
+      >
         {data?.teams.map((team) => (
           <List.Item
             key={team.uuid}

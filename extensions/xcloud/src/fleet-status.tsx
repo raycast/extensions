@@ -1,4 +1,13 @@
-import { Color, Icon, LaunchType, MenuBarExtra, launchCommand, open, openExtensionPreferences } from "@raycast/api";
+import {
+  Color,
+  Icon,
+  LaunchType,
+  MenuBarExtra,
+  launchCommand,
+  open,
+  openExtensionPreferences,
+  showHUD,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { ApiError, api, dashboardLink, getSelectedTeam } from "./lib/api";
 import { errorMessage } from "./lib/feedback";
@@ -15,7 +24,9 @@ async function optional<T>(read: Promise<T>): Promise<T | undefined> {
   }
 }
 
-async function loadFleet() {
+// The account and team are the cache key
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function loadFleet(_scope: string) {
   const [team, overview, todos, alerts] = await Promise.all([
     getSelectedTeam(),
     api.overview(),
@@ -36,20 +47,31 @@ async function loadFleet() {
   };
 }
 
-const launch = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
+/** Fails when someone has turned the other command off in Raycast. */
+async function launch(name: string, title: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD(`Could not open ${title}. Check that it is enabled in Raycast Settings`);
+  }
+}
 
 export default function FleetStatus() {
-  const scope = useScope();
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { data, isLoading, error } = useCachedPromise(async (_scope: string) => loadFleet(), [scope?.key ?? ""], {
+  const { scope, scopeError } = useScope({ quiet: true });
+  const {
+    data,
+    isLoading,
+    error: loadError,
+  } = useCachedPromise(loadFleet, [scope?.key ?? ""], {
     execute: Boolean(scope),
     onError: () => undefined, // shown in the menu: a toast from the background would be noise
   });
 
+  const error = scopeError ?? loadError;
   const problems = data?.problems ?? [];
   return (
     <MenuBarExtra
-      isLoading={isLoading || !scope}
+      isLoading={isLoading || (!scope && !scopeError)}
       icon={{ source: Icon.Cloud, tintColor: problems.length ? Color.Red : Color.PrimaryText }}
       title={problems.length ? String(problems.length) : undefined}
       tooltip="xCloud Fleet Status"
@@ -79,20 +101,20 @@ export default function FleetStatus() {
             icon={Icon.HardDrive}
             title="Servers"
             subtitle={String(data.servers)}
-            onAction={() => launch("search-servers")}
+            onAction={() => launch("search-servers", "Search Servers")}
           />
           <MenuBarExtra.Item
             icon={Icon.Globe}
             title="Sites"
             subtitle={String(data.sites)}
-            onAction={() => launch("search-sites")}
+            onAction={() => launch("search-sites", "Search Sites")}
           />
           {data.todos !== undefined && (
             <MenuBarExtra.Item
               icon={Icon.CheckList}
               title="To-Dos"
               subtitle={String(data.todos)}
-              onAction={() => launch("view-todos")}
+              onAction={() => launch("view-todos", "View To-Dos")}
             />
           )}
           {data.alerts !== undefined && (
@@ -100,13 +122,17 @@ export default function FleetStatus() {
               icon={Icon.Bell}
               title="Unread Alerts"
               subtitle={String(data.alerts)}
-              onAction={() => launch("view-alerts")}
+              onAction={() => launch("view-alerts", "View Alerts")}
             />
           )}
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item title="Switch Team" icon={Icon.TwoPeople} onAction={() => launch("switch-team")} />
+        <MenuBarExtra.Item
+          title="Switch Team"
+          icon={Icon.TwoPeople}
+          onAction={() => launch("switch-team", "Switch Team")}
+        />
         <MenuBarExtra.Item title="Open xCloud" icon={Icon.Cloud} onAction={() => open(dashboardLink("/") ?? "")} />
       </MenuBarExtra.Section>
     </MenuBarExtra>

@@ -13,6 +13,7 @@ import type {
   SudoUser,
   Team,
   TodoList,
+  TodoStatus,
   UpdateOperation,
   Vulnerability,
   WordPressUpdates,
@@ -188,7 +189,9 @@ export const api = {
 
   todos: (status?: "pending" | "ignored" | "snoozed") => request<TodoList>("/todos", { query: { status } }),
   todoAction: (key: string, action: string, body: { target?: string; duration?: string } = {}) =>
-    request<{ poll_url?: string }>(`/todos/${id(key)}/actions/${id(action)}`, { method: "POST", body }),
+    request<unknown>(`/todos/${id(key)}/actions/${id(action)}`, { method: "POST", body }),
+
+  todoStatus: (key: string, target?: string) => request<TodoStatus>(`/todos/${id(key)}/status`, { query: { target } }),
 
   alerts: (query: { unread?: boolean; page?: number; per_page?: number }) =>
     request<Page<Alert> & { unread_count: number }>("/alerts", {

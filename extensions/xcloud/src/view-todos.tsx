@@ -1,10 +1,11 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast } from "@raycast/api";
 import { useState } from "react";
 import { ListEmpty } from "./components/list-empty";
 import { api, dashboardLink } from "./lib/api";
 import { confirm, withToast } from "./lib/feedback";
 import { severityColor } from "./lib/format";
 import { useScoped } from "./lib/hooks";
+import { poll } from "./lib/poll";
 import type { Todo } from "./lib/types";
 
 type Status = Todo["status"];
@@ -31,9 +32,25 @@ export default function ViewTodos() {
 
   const fix = async (todo: Todo, action: "fix" | "fix_all", target?: { ref: string; name?: string }) => {
     const title = target?.name ? `Fix ${target.name}?` : "Fix everything in this to-do?";
-    if (await confirm(title, fixMessage(todo), "Fix")) {
-      await run(todo, action, "Fix started", target ? { target: target.ref } : undefined);
-    }
+    if (!(await confirm(title, fixMessage(todo), "Fix"))) return;
+    await withToast({ loading: "Fixing…", failure: "Could not start the fix" }, async (toast) => {
+      await api.todoAction(todo.key, action, target ? { target: target.ref } : undefined);
+      toast.message = todo.title;
+      revalidate();
+      // The fix goes on without us, so a refused read here does not mean that it failed
+      const result = await poll(
+        () => api.todoStatus(todo.key, target?.ref),
+        (value) => value.is_terminal,
+        { timeoutMs: 10 * 60_000 },
+      ).catch(() => undefined);
+      revalidate();
+      if (!result) return { title: "Fix started", message: "See To-Dos in xCloud for the result" };
+      const { failed = 0, fixed = 0 } = result.target_counts;
+      if (failed > 0) {
+        return { title: "Could not fix everything", message: todo.title, style: Toast.Style.Failure };
+      }
+      return { title: fixed > 0 ? "Fixed" : "Fix finished", message: todo.title };
+    });
   };
 
   const row = (todo: Todo) => {
@@ -126,7 +143,6 @@ export default function ViewTodos() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={team ? `To-Dos: ${team.name}` : undefined}
       searchBarPlaceholder="Filter to-dos"
       searchBarAccessory={
         <List.Dropdown tooltip="Status" onChange={(value) => setStatus(value as Status)}>
@@ -137,7 +153,9 @@ export default function ViewTodos() {
       }
     >
       <ListEmpty error={error} isLoading={isLoading} title="Nothing to Do" icon={Icon.CheckCircle} />
-      <List.Section title="Needs Attention">{items.filter((todo) => todo.needs_attention).map(row)}</List.Section>
+      <List.Section title="Needs Attention" subtitle={team?.name}>
+        {items.filter((todo) => todo.needs_attention).map(row)}
+      </List.Section>
       <List.Section title="News">{items.filter((todo) => !todo.needs_attention).map(row)}</List.Section>
     </List>
   );

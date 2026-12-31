@@ -25,7 +25,6 @@ export default function ViewAlerts() {
     <List
       isLoading={isLoading}
       pagination={pagination}
-      navigationTitle={team ? `Alerts: ${team.name}` : undefined}
       searchBarPlaceholder="Filter alerts"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter" onChange={setFilter}>
@@ -35,42 +34,44 @@ export default function ViewAlerts() {
       }
     >
       <ListEmpty error={error} isLoading={isLoading} title="No Alerts" icon={Icon.Bell} />
-      {data?.map((alert) => (
-        <List.Item
-          key={alert.uuid}
-          icon={
-            alert.is_recovery
-              ? { source: Icon.CheckCircle, tintColor: Color.Green }
-              : { source: Icon.Bell, tintColor: severityColor(alert.severity) }
-          }
-          title={alert.title}
-          subtitle={alert.resource.name}
-          keywords={[alert.resource.name, alert.category]}
-          accessories={[
-            ...(alert.is_read ? [] : [{ tag: { value: "Unread", color: Color.Blue } }]),
-            { date: new Date(alert.recorded_at), tooltip: new Date(alert.recorded_at).toLocaleString() },
-          ]}
-          actions={
-            <ActionPanel>
-              <Action.OpenInBrowser
-                title={alert.resource.kind === "server" ? "Open Server in xCloud" : "Open Site in xCloud"}
-                url={dashboardLink(`/${alert.resource.kind}/${alert.resource.uuid}/dashboard`) ?? ""}
-              />
-              <Action
-                title={alert.is_read ? "Mark as Unread" : "Mark as Read"}
-                icon={alert.is_read ? Icon.Circle : Icon.CheckCircle}
-                onAction={() => mark(alert)}
-              />
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={revalidate}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
+      <List.Section title={team?.name}>
+        {data?.map((alert) => (
+          <List.Item
+            key={alert.uuid}
+            icon={
+              alert.is_recovery
+                ? { source: Icon.CheckCircle, tintColor: Color.Green }
+                : { source: Icon.Bell, tintColor: severityColor(alert.severity) }
+            }
+            title={alert.title}
+            subtitle={alert.resource.name}
+            keywords={[alert.resource.name, alert.category]}
+            accessories={[
+              ...(alert.is_read ? [] : [{ tag: { value: "Unread", color: Color.Blue } }]),
+              { date: new Date(alert.recorded_at), tooltip: new Date(alert.recorded_at).toLocaleString() },
+            ]}
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser
+                  title={alert.resource.kind === "server" ? "Open Server in xCloud" : "Open Site in xCloud"}
+                  url={dashboardLink(`/${alert.resource.kind}/${alert.resource.uuid}/dashboard`) ?? ""}
+                />
+                <Action
+                  title={alert.is_read ? "Mark as Unread" : "Mark as Read"}
+                  icon={alert.is_read ? Icon.Circle : Icon.CheckCircle}
+                  onAction={() => mark(alert)}
+                />
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
     </List>
   );
 }

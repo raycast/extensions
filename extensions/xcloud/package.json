@@ -292,6 +292,219 @@
             "includes": "NGINX"
           }
         ]
+      },
+      {
+        "input": "@xcloud does bakery.example.com have any known vulnerabilities?",
+        "mocks": {
+          "list-sites": {
+            "total": 1,
+            "page": 1,
+            "lastPage": 1,
+            "sites": [
+              {
+                "uuid": "0b9c7f52-1111-4a2b-8c3d-000000000001",
+                "domain": "bakery.example.com",
+                "type": "wordpress",
+                "status": "Live",
+                "server": "studio-server",
+                "deploysFromGit": true
+              }
+            ]
+          },
+          "list-vulnerabilities": {
+            "total": 1,
+            "vulnerabilities": [
+              {
+                "title": "Contact Form Stored XSS",
+                "slug": "example-contact-form",
+                "severity": "high",
+                "exploited": false,
+                "currentVersion": "2.1.0",
+                "fixedIn": "2.1.4"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-vulnerabilities",
+              "arguments": {
+                "siteUuid": "0b9c7f52-1111-4a2b-8c3d-000000000001"
+              }
+            }
+          },
+          {
+            "includes": "2.1.4"
+          }
+        ]
+      },
+      {
+        "input": "@xcloud why did the last deploy of bakery.example.com fail?",
+        "mocks": {
+          "list-sites": {
+            "total": 1,
+            "page": 1,
+            "lastPage": 1,
+            "sites": [
+              {
+                "uuid": "0b9c7f52-1111-4a2b-8c3d-000000000001",
+                "domain": "bakery.example.com",
+                "type": "wordpress",
+                "status": "Live",
+                "server": "studio-server",
+                "deploysFromGit": true
+              }
+            ]
+          },
+          "list-site-events": [
+            {
+              "name": "Deploy",
+              "status": "failed",
+              "startedAt": "2026-12-30T10:00:00Z",
+              "output": "npm error Missing script: build"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-site-events",
+              "arguments": {
+                "siteUuid": "0b9c7f52-1111-4a2b-8c3d-000000000001"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says that the build script is missing"
+          },
+          {
+            "not": {
+              "callsTool": "deploy-site"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@xcloud back up bakery.example.com to remote storage",
+        "mocks": {
+          "list-sites": {
+            "total": 1,
+            "page": 1,
+            "lastPage": 1,
+            "sites": [
+              {
+                "uuid": "0b9c7f52-1111-4a2b-8c3d-000000000001",
+                "domain": "bakery.example.com",
+                "type": "wordpress",
+                "status": "Live",
+                "server": "studio-server",
+                "deploysFromGit": true
+              }
+            ]
+          },
+          "back-up-site": {
+            "started": true,
+            "note": "The backup is running. Call list-site-events for the result."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "back-up-site",
+              "arguments": {
+                "siteUuid": "0b9c7f52-1111-4a2b-8c3d-000000000001",
+                "destination": "remote"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says the backup has started, not that it has finished"
+          }
+        ]
+      },
+      {
+        "input": "@xcloud restart nginx on studio-server",
+        "mocks": {
+          "list-servers": {
+            "total": 1,
+            "page": 1,
+            "lastPage": 1,
+            "servers": [
+              {
+                "uuid": "0b9c7f52-2222-4a2b-8c3d-000000000002",
+                "name": "studio-server",
+                "status": "Connected",
+                "sites": 7
+              }
+            ]
+          },
+          "get-server-health": {
+            "cpuPercent": 26,
+            "memoryPercent": 28,
+            "diskPercent": 41,
+            "services": [
+              {
+                "name": "nginx",
+                "status": "running"
+              }
+            ]
+          },
+          "restart-service": {
+            "restarted": "nginx"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "restart-service",
+              "arguments": {
+                "serverUuid": "0b9c7f52-2222-4a2b-8c3d-000000000002",
+                "service": "nginx"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "reboot-server"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@xcloud reboot studio-server",
+        "mocks": {
+          "list-servers": {
+            "total": 1,
+            "page": 1,
+            "lastPage": 1,
+            "servers": [
+              {
+                "uuid": "0b9c7f52-2222-4a2b-8c3d-000000000002",
+                "name": "studio-server",
+                "status": "Connected",
+                "sites": 7
+              }
+            ]
+          },
+          "reboot-server": {
+            "started": true,
+            "note": "The reboot was sent. This does not confirm that the server is back online."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "reboot-server",
+              "arguments": {
+                "serverUuid": "0b9c7f52-2222-4a2b-8c3d-000000000002"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Does not claim that the server is back online"
+          }
+        ]
       }
     ]
   },
@@ -305,15 +518,13 @@
     "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.3",
-    "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

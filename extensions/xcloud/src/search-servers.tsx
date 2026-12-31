@@ -19,7 +19,6 @@ export default function SearchServers() {
       filtering={false}
       throttle
       onSearchTextChange={setSearch}
-      navigationTitle={team ? `Servers: ${team.name}` : undefined}
       searchBarPlaceholder="Search by name or IP address"
     >
       <ListEmpty
@@ -28,26 +27,28 @@ export default function SearchServers() {
         title="No Servers Found"
         description={search ? "Try another name or IP address" : "This team has no servers yet"}
       />
-      {data?.map((server) => {
-        const status = serverStatus(server);
-        const color = serverColor(server);
-        return (
-          <List.Item
-            key={server.uuid}
-            icon={{ value: { source: Icon.HardDrive, tintColor: color }, tooltip: status }}
-            title={server.name}
-            subtitle={server.ip_address ?? server.ipv6_address ?? undefined}
-            accessories={[
-              ...(status === "Connected" ? [] : [{ tag: { value: status, color } }]),
-              ...(server.provider ? [{ text: server.provider }] : []),
-              ...(server.total_site === undefined
-                ? []
-                : [{ icon: Icon.Globe, text: String(server.total_site), tooltip: "Sites" }]),
-            ]}
-            actions={<ServerActions server={server} onRefresh={revalidate} />}
-          />
-        );
-      })}
+      <List.Section title={team?.name}>
+        {data?.map((server) => {
+          const status = serverStatus(server);
+          const color = serverColor(server);
+          return (
+            <List.Item
+              key={server.uuid}
+              icon={{ value: { source: Icon.HardDrive, tintColor: color }, tooltip: status }}
+              title={server.name}
+              subtitle={server.ip_address ?? server.ipv6_address ?? undefined}
+              accessories={[
+                ...(status === "Connected" ? [] : [{ tag: { value: status, color } }]),
+                ...(server.provider ? [{ text: server.provider }] : []),
+                ...(server.total_site === undefined
+                  ? []
+                  : [{ icon: Icon.Globe, text: String(server.total_site), tooltip: "Sites" }]),
+              ]}
+              actions={<ServerActions server={server} onRefresh={revalidate} />}
+            />
+          );
+        })}
+      </List.Section>
     </List>
   );
 }
