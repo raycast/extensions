@@ -90,14 +90,15 @@ export default function ToolResult({ slug, title, target, body }: Props) {
       }
       actions={
         <ActionPanel>
-          <Action.Push
-            title="Show Raw JSON"
-            icon={Icon.Code}
-            target={<RawJson title={title} json={json} />}
-          />
+          <Action.Push title="Show Raw JSON" icon={Icon.Code} target={<RawJson title={title} json={json} />} />
           <Action.CopyToClipboard title="Copy JSON" content={json} shortcut={Keyboard.Shortcut.Common.Copy} />
           <Action.CopyToClipboard title="Copy Target" content={target} />
-          <Action title="Run Again" icon={Icon.ArrowClockwise} onAction={revalidate} shortcut={Keyboard.Shortcut.Common.Refresh} />
+          <Action
+            title="Run Again"
+            icon={Icon.ArrowClockwise}
+            onAction={revalidate}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+          />
           <Action.OpenInBrowser title="Open DomainTrips" url={SITE_URL} />
         </ActionPanel>
       }

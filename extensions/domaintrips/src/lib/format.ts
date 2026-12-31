@@ -76,9 +76,7 @@ function objectLines(value: JsonObject): string[] {
 function dnsRecordLines(records: JsonObject[]): string[] {
   const answer = (side: unknown) => {
     if (!isObject(side)) return "—";
-    const values = Array.isArray(side.records)
-      ? side.records.filter(isObject).map((r) => String(r.data ?? ""))
-      : [];
+    const values = Array.isArray(side.records) ? side.records.filter(isObject).map((r) => String(r.data ?? "")) : [];
     return values.length ? values.join("<br>").replace(/\|/g, "\\|") : String(side.status ?? "—");
   };
   const ttl = (side: unknown) => {
@@ -113,7 +111,9 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
     lines.push("## Findings", "");
     for (const finding of findings) {
       const icon = SEVERITY_ICONS[String(finding.severity ?? "").toLowerCase()] ?? "⚪";
-      lines.push(`- ${icon} **${finding.title ?? finding.id ?? "Finding"}**${finding.detail ? `: ${finding.detail}` : ""}`);
+      lines.push(
+        `- ${icon} **${finding.title ?? finding.id ?? "Finding"}**${finding.detail ? `: ${finding.detail}` : ""}`,
+      );
       if (finding.fix) lines.push(`  - Fix: ${finding.fix}`);
     }
     lines.push("");
@@ -136,7 +136,10 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
       } else if (objects.length) {
         body = table(objects);
       } else {
-        body = value.filter(isScalar).slice(0, MAX_ROWS * 2).map((v) => `- ${formatScalar(v)}`);
+        body = value
+          .filter(isScalar)
+          .slice(0, MAX_ROWS * 2)
+          .map((v) => `- ${formatScalar(v)}`);
       }
       if (body.length) lines.push(`## ${label(key)}`, "", ...body, "");
       continue;
