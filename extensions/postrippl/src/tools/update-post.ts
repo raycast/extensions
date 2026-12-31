@@ -1,8 +1,9 @@
 import type { Tool } from "@raycast/api";
 import { getPost, updatePost } from "../lib/api";
-import { formatWhen, toIsoTime } from "../lib/dates";
+import { describeCard, listMedia, toCard, toReplies, toSettings } from "../lib/confirmation";
+import { toIsoTime } from "../lib/dates";
 import { describeMedia, uploadFiles } from "../lib/media";
-import { describeAccounts, getTime, toCaptionsById, toInfo } from "../lib/tools";
+import { toCaptionsById } from "../lib/tools";
 
 type Input = {
   /** The id of the post to change, from list-posts. */
@@ -64,27 +65,33 @@ function getMediaChange({ files, mediaUrls }: Input, current: string[]) {
   };
 }
 
-/** Every change asks first, a draft's too: it can't be undone. */
+/** As the API does it: a new thread replaces everything, a new first comment keeps what follows it. */
+function getReplies({ firstComment, thread }: Input, saved: string[] | undefined): string[] | undefined {
+  if (firstComment === undefined && thread === undefined) {
+    return saved;
+  }
+  return toReplies({ firstComment, thread: thread ?? saved?.slice(1) }) ?? [];
+}
+
+/** Every change asks first, a draft's too: it can't be undone. The card is the post after the change. */
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const post = await getPost(input.postId);
-  const isDraft = post.status === "draft";
-  const time = input.scheduledFor ? toIsoTime(input.scheduledFor) : getTime(post);
-  const accountIds =
-    input.accountIds ?? (isDraft ? post.draft?.snsAccountIds : post.platforms.map(({ snsAccountId }) => snsAccountId));
-  const media = getMediaChange(input, post.mediaUrls ?? []);
+  const saved = toCard(post);
+  const media = getMediaChange(input, saved.media);
+  const accountIds = input.accountIds ?? saved.accountIds;
+  const choices = toSettings(input);
+  const info = await describeCard({
+    accountIds,
+    caption: input.caption ?? saved.caption,
+    when: input.postNow ? undefined : input.scheduledFor ? toIsoTime(input.scheduledFor) : saved.when,
+    media: media?.after ?? saved.media,
+    captions: { ...saved.captions, ...toCaptionsById(input.platformCaptions) },
+    settings: Object.fromEntries(accountIds.map((id) => [id, { ...saved.settings[id], ...choices }])),
+    replies: getReplies(input, saved.replies),
+  });
   return {
-    message: `${getQuestion(input, isDraft)}${media?.warning ?? ""}`,
-    // An empty value is a removal, so it says "None" instead of leaving the row out.
-    info: toInfo({
-      Text: (input.caption ?? post.caption) || (input.caption === undefined ? undefined : "None"),
-      When: time && !input.postNow ? formatWhen(new Date(time)) : undefined,
-      Accounts: accountIds && (accountIds.length > 0 ? await describeAccounts(accountIds) : "None"),
-      "Other Texts": input.platformCaptions?.map(({ caption }) => caption || "Same as the post").join("\n\n"),
-      "First Comment": input.firstComment === "" ? "None" : input.firstComment,
-      Thread: input.thread && (input.thread.join("\n\n") || "None"),
-      Media: media && (media.after.join("\n") || "None"),
-      "Removed Media": media?.removed.join("\n"),
-    }),
+    message: `${getQuestion(input, post.status === "draft")}${media?.warning ?? ""}`,
+    info: media?.removed.length ? [...info, { name: "Removed Media", value: listMedia(media.removed) }] : info,
   };
 };
 

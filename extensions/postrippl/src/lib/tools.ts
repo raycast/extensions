@@ -1,25 +1,4 @@
-import type { Tool } from "@raycast/api";
-import { listAccounts } from "./api";
-import { getPlatformName } from "./platforms";
 import type { Post } from "./types";
-
-type Info = NonNullable<NonNullable<Awaited<ReturnType<Tool.Confirmation<unknown>>>>["info"]>;
-
-/** "Instagram (studiohana), X (hana)" for a confirmation. */
-export async function describeAccounts(accountIds: string[]): Promise<string> {
-  const accounts = await listAccounts();
-  return accountIds
-    .map((id) => {
-      const account = accounts.find((candidate) => candidate.id === id);
-      return account ? `${getPlatformName(account.platform)} (${account.username})` : `Unknown account ${id}`;
-    })
-    .join(", ");
-}
-
-/** The rows of a confirmation, without the empty ones. */
-export function toInfo(rows: Record<string, string | undefined>): Info {
-  return Object.entries(rows).flatMap(([name, value]) => (value ? [{ name, value }] : []));
-}
 
 /** When a post goes out: a draft may have no time. */
 export function getTime(post: Post): string | null {

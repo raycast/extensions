@@ -2,6 +2,7 @@ import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation 
 import { useCachedPromise, useCachedState, useForm } from "@raycast/utils";
 import { createPost, getCacheScope, listAccounts, WEB_URL } from "../lib/api";
 import { formatWhen } from "../lib/dates";
+import { fromWhenValue, toWhenValue, type When } from "../lib/form-drafts";
 import { findMediaProblem, uploadFiles } from "../lib/media";
 import { getPlatformIcon, getPlatformName, joinPlatforms, TIKTOK_PRIVACY } from "../lib/platforms";
 import { describeSaved } from "../lib/posts";
@@ -10,12 +11,11 @@ import type { Platform, TikTokPrivacy } from "../lib/types";
 import { useOneAtATime } from "../lib/use-one-at-a-time";
 import { RetryActions } from "./retry-actions";
 
-type When = "schedule" | "now" | "draft";
-
 export interface PostFormValues extends Form.Values {
   caption: string;
   accountIds: string[];
   files: string[];
+  /** With the API key it was written with, see form-drafts. */
   when: string;
   scheduledFor: Date | null;
   tiktokPrivacy: string;
@@ -67,7 +67,7 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
       caption: draftValues?.caption ?? "",
       accountIds: draftValues?.accountIds ?? lastAccountIds,
       files: draftValues?.files ?? [],
-      when: draftValues?.when ?? "schedule",
+      when: draftValues?.when ?? toWhenValue("schedule"),
       scheduledFor: draftValues?.scheduledFor ?? null,
       tiktokPrivacy: draftValues?.tiktokPrivacy ?? "",
       tiktokComments: draftValues?.tiktokComments ?? false,
@@ -100,7 +100,7 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
     onSubmit: (submitted) => runOnce(() => save(submitted)),
   });
 
-  const when = (values.when as When) || "schedule";
+  const when = fromWhenValue(values.when);
   const isDraft = when === "draft";
   const selected = active.filter(({ id }) => values.accountIds?.includes(id));
   const goesTo = (platform: Platform) => selected.some((account) => account.platform === platform);
@@ -148,7 +148,15 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
         pop();
         return;
       }
-      reset({ accountIds, caption: "", files: [], scheduledFor: null, pinterestTitle: "", pinterestLink: "" });
+      reset({
+        accountIds,
+        caption: "",
+        files: [],
+        when: toWhenValue("schedule"),
+        scheduledFor: null,
+        pinterestTitle: "",
+        pinterestLink: "",
+      });
       focus("caption");
     } catch (error) {
       // The form keeps everything, so sending it again is one key away.
@@ -203,9 +211,9 @@ export function PostForm({ draftValues, enableDrafts, onSaved }: PostFormProps) 
       <Form.Separator />
 
       <Form.Dropdown title="When" {...itemProps.when}>
-        <Form.Dropdown.Item icon={Icon.Calendar} title="Schedule" value="schedule" />
-        <Form.Dropdown.Item icon={Icon.Airplane} title="Publish Now" value="now" />
-        <Form.Dropdown.Item icon={Icon.Document} title="Save as Draft" value="draft" />
+        <Form.Dropdown.Item icon={Icon.Calendar} title="Schedule" value={toWhenValue("schedule")} />
+        <Form.Dropdown.Item icon={Icon.Airplane} title="Publish Now" value={toWhenValue("now")} />
+        <Form.Dropdown.Item icon={Icon.Document} title="Save as Draft" value={toWhenValue("draft")} />
       </Form.Dropdown>
       {when === "schedule" && (
         <Form.DatePicker

@@ -1,5 +1,5 @@
 import type { Image } from "@raycast/api";
-import type { Platform, TikTokPrivacy } from "./types";
+import type { Platform, TikTokPrivacy, YouTubeVisibility } from "./types";
 
 const PLATFORM_NAMES: Record<Platform, string> = {
   instagram: "Instagram",
@@ -20,6 +20,12 @@ export const TIKTOK_PRIVACY: { value: TikTokPrivacy; title: string }[] = [
   { value: "MUTUAL_FOLLOW_FRIENDS", title: "Friends (Followers You Follow Back)" },
   { value: "SELF_ONLY", title: "Only Me" },
 ];
+
+export const YOUTUBE_VISIBILITY: Record<YouTubeVisibility, string> = {
+  public: "Everyone",
+  unlisted: "People With the Link",
+  private: "Only Me",
+};
 
 export function getPlatformName(platform: Platform): string {
   return PLATFORM_NAMES[platform] ?? platform;

@@ -1,8 +1,10 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
-import { updatePost } from "../lib/api";
+import { getPost, updatePost } from "../lib/api";
 import { formatWhen } from "../lib/dates";
-import { describeSaved, hasOwnCaptions, hasTime } from "../lib/posts";
+import { describeMedia } from "../lib/media";
+import { describeSaved, findOvertaken, hasOwnCaptions, hasTime } from "../lib/posts";
+import { getTime } from "../lib/tools";
 import { showError } from "../lib/show-error";
 import type { Post, UpdatePostInput } from "../lib/types";
 import { useOneAtATime } from "../lib/use-one-at-a-time";
@@ -11,6 +13,25 @@ interface EditValues {
   caption: string;
   scheduledFor: Date | null;
   schedule: boolean;
+}
+
+/** Someone on the team was faster: nothing of theirs is replaced without a yes. */
+function confirmOverwrite(latest: Post, overtaken: string[], changes: UpdatePostInput): Promise<boolean> {
+  const time = getTime(latest);
+  const now = [
+    overtaken.includes("text") && `Text now: ${latest.caption || "None"}`,
+    overtaken.includes("time") && `Time now: ${time ? formatWhen(new Date(time)) : "None"}`,
+    overtaken.includes("media") && `Media now: ${describeMedia(latest.mediaUrls ?? []) || "None"}`,
+  ];
+  return confirmAlert({
+    title: "This post changed while you were editing",
+    message: now.filter(Boolean).join("\n\n"),
+    primaryAction: {
+      title: changes.schedule ? "Schedule Anyway" : "Replace With Mine",
+      style: Alert.ActionStyle.Destructive,
+    },
+    dismissAction: { title: "Keep Editing" },
+  });
 }
 
 /** The text and the time of a post that hasn't gone out. */
@@ -52,6 +73,12 @@ export function EditPostForm({ post, onSaved }: { post: Post; onSaved: () => voi
     }
     const toast = await showToast({ style: Toast.Style.Animated, title: "Saving your changes" });
     try {
+      const latest = await getPost(post.id);
+      const overtaken = findOvertaken(post, latest, changes);
+      if (overtaken.length > 0 && !(await confirmOverwrite(latest, overtaken, changes))) {
+        await toast.hide();
+        return;
+      }
       const saved = await updatePost(post.id, changes);
       toast.style = Toast.Style.Success;
       toast.title = goesOut ? describeSaved(saved, "schedule") : "Changes saved";

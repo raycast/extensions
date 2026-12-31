@@ -1,8 +1,9 @@
 import type { Tool } from "@raycast/api";
 import { createPost } from "../lib/api";
-import { formatWhen, toIsoTime } from "../lib/dates";
+import { describeCard, toReplies, toSettings } from "../lib/confirmation";
+import { toIsoTime } from "../lib/dates";
 import { uploadFiles } from "../lib/media";
-import { describeAccounts, toCaptionsById, toInfo } from "../lib/tools";
+import { toCaptionsById } from "../lib/tools";
 
 type Input = {
   /** Ids of the accounts to post to, from list-accounts. May be empty only for a draft. */
@@ -54,20 +55,17 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   if (input.when === "draft" && !input.files?.length) {
     return undefined;
   }
-  const media = [...(input.files ?? []), ...(input.mediaUrls ?? [])];
+  const settings = toSettings(input);
   return {
     message: QUESTIONS[input.when],
-    info: toInfo({
-      Accounts: await describeAccounts(input.accountIds),
-      When:
-        input.scheduledFor && input.when === "schedule"
-          ? formatWhen(new Date(toIsoTime(input.scheduledFor)))
-          : undefined,
-      Text: input.caption,
-      "Other Texts": input.platformCaptions?.map(({ caption }) => caption).join("\n\n"),
-      "First Comment": input.firstComment,
-      Thread: input.thread?.join("\n\n"),
-      Media: media.join("\n"),
+    info: await describeCard({
+      accountIds: input.accountIds,
+      caption: input.caption,
+      when: input.scheduledFor && input.when === "schedule" ? toIsoTime(input.scheduledFor) : undefined,
+      media: [...(input.files ?? []), ...(input.mediaUrls ?? [])],
+      captions: toCaptionsById(input.platformCaptions) ?? {},
+      settings: Object.fromEntries(input.accountIds.map((id) => [id, settings])),
+      replies: toReplies(input),
     }),
   };
 };

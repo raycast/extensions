@@ -1,5 +1,6 @@
 import { WEB_URL } from "./api";
-import type { Platform, Post, SavedPost } from "./types";
+import { getTime } from "./tools";
+import type { Platform, Post, SavedPost, UpdatePostInput } from "./types";
 
 export interface Target {
   id: string;
@@ -68,4 +69,19 @@ export function describeSaved(saved: SavedPost, asked: "draft" | "schedule" | "n
 /** Text as it is, not as Markdown. */
 export function toMarkdown(text: string): string {
   return text.replace(/[\\`*_{}[\]<>#+\-!|~]/g, "\\$&").replace(/\n/g, "  \n");
+}
+
+/**
+ * What someone else changed since the post was opened, and that saving would
+ * replace. Sending a draft out sends all of it, so there every change counts.
+ */
+export function findOvertaken(opened: Post, latest: Post, changes: UpdatePostInput): string[] {
+  const toMs = (post: Post) => new Date(getTime(post) ?? 0).getTime();
+  const isTouched = (field: keyof UpdatePostInput) => changes.schedule === true || changes[field] !== undefined;
+  const overtaken = [
+    isTouched("caption") && (opened.caption ?? "") !== (latest.caption ?? "") && "text",
+    isTouched("scheduledFor") && toMs(opened) !== toMs(latest) && "time",
+    changes.schedule === true && String(opened.mediaUrls ?? []) !== String(latest.mediaUrls ?? []) && "media",
+  ];
+  return overtaken.filter((part) => part !== false);
 }

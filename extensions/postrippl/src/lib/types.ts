@@ -28,7 +28,29 @@ export interface PostTarget {
   caption: string | null;
   failureReason: string | null;
   publishedAt?: string | null;
-  platformMetadata?: { publishedUrl?: string } | null;
+  platformMetadata?: (AccountSettings & Replies & { publishedUrl?: string }) | null;
+}
+
+export type YouTubeVisibility = "public" | "unlisted" | "private";
+
+/** What someone chose for one account of a post, as the API keeps it. */
+export interface AccountSettings {
+  tiktokPostMode?: "direct" | "draft";
+  privacyLevel?: TikTokPrivacy;
+  disableComment?: boolean;
+  visibility?: YouTubeVisibility;
+  instagramVideoType?: "reel" | "story";
+  boardId?: string;
+  pinTitle?: string;
+  destinationUrl?: string;
+  madeWithAi?: boolean;
+  paidPromotion?: boolean;
+}
+
+/** What goes out right under a post. */
+export interface Replies {
+  firstComment?: string;
+  thread?: string[];
 }
 
 export interface Post {
@@ -41,8 +63,13 @@ export interface Post {
   scheduledFor: string;
   platforms: PostTarget[];
   createdVia?: string | null;
-  /** Drafts only, when read one by one: its accounts, and its time if it has one. */
-  draft?: { snsAccountIds: string[]; scheduledFor: string | null };
+  /** Drafts only, when read one by one: what it is set to post, and its time if it has one. */
+  draft?: Replies & {
+    snsAccountIds: string[];
+    scheduledFor: string | null;
+    platformCaptions?: Record<string, string>;
+    platformSettings?: Record<string, AccountSettings>;
+  };
   /** Drafts only, in lists. */
   hasDate?: boolean;
   /** Drafts only, in lists. */
@@ -64,7 +91,7 @@ export interface PostOptions {
   pinterestBoardId?: string;
   pinterestTitle?: string;
   pinterestLink?: string;
-  youtubeVisibility?: "public" | "unlisted" | "private";
+  youtubeVisibility?: YouTubeVisibility;
   instagramStory?: boolean;
   madeWithAi?: boolean;
   paidPromotion?: boolean;
