@@ -1,6 +1,6 @@
 # Netease-Music Changelog
 
-## [Adaptive App Icon] - {PR_MERGE_DATE}
+## [Adaptive App Icon] - 2026-12-31
 
 - The NeteaseMusic icon now follows Raycast’s theme and keeps its original size across all commands.
 
