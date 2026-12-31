@@ -13,8 +13,10 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { join } from "node:path";
+import { stat } from "node:fs/promises";
+import { runAppleScript } from "@raycast/utils";
 import { exec } from "./lib/util";
 import {
   getTranscript,
@@ -24,12 +26,6 @@ import {
 } from "./lib/search";
 import type { SessionItem } from "./lib/types";
 import { formatDateTime, formatRelative, truncate } from "./lib/util";
-
-interface Preferences {
-  qodercliPath: string;
-  terminal: "Terminal" | "iTerm2" | "Warp" | "Ghostty";
-  includeSubagents: boolean;
-}
 
 const sourceIcon = (item: SessionItem) => {
   const kind = originKind(item);
@@ -46,11 +42,10 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function appleScriptString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
-
-function resumeCommand(item: SessionItem, preferences: Preferences): string {
+function resumeCommand(
+  item: SessionItem,
+  preferences: Preferences.SearchSessions,
+): string {
   const cli = preferences.qodercliPath?.trim() || "qodercli";
   const parts: string[] = [];
   if (item.projectPath) parts.push(`cd ${shellQuote(item.projectPath)}`);
@@ -62,8 +57,30 @@ async function run(command: string, args: string[]): Promise<void> {
   await exec(command, args, { timeout: 12_000 });
 }
 
-async function runAppleScript(script: string): Promise<void> {
-  await run("/usr/bin/osascript", ["-e", script]);
+async function assertResumableEnvironment(
+  item: SessionItem,
+  preferences: Preferences.SearchSessions,
+): Promise<string | undefined> {
+  if (item.projectPath) {
+    try {
+      const info = await stat(item.projectPath);
+      if (!info.isDirectory()) return `Not a directory: ${item.projectPath}`;
+    } catch {
+      return `Directory does not exist: ${item.projectPath}`;
+    }
+  }
+  const cli = preferences.qodercliPath?.trim() || "qodercli";
+  try {
+    const out = await exec(
+      "/bin/zsh",
+      ["-lic", 'command -v "$1"', "check-cli", cli],
+      { timeout: 10_000 },
+    );
+    if (!out.trim()) return `Command not found: ${cli}`;
+  } catch {
+    return `Command not found: ${cli}. Update the Qoder CLI preference or your PATH.`;
+  }
+  return undefined;
 }
 
 function localPathOf(value: string): string {
@@ -152,49 +169,77 @@ async function copyTranscript(item: SessionItem): Promise<void> {
   }
 }
 
+const TERMINAL_APPLESCRIPT = `on run argv
+  set shellCmd to item 1 of argv
+  tell application "Terminal"
+    activate
+    do script shellCmd
+  end tell
+end run`;
+
+const ITERM_APPLESCRIPT = `on run argv
+  set shellCmd to item 1 of argv
+  tell application "iTerm"
+    activate
+    set newWindow to (create window with default profile)
+    tell current session of newWindow
+      write text shellCmd
+    end tell
+  end tell
+end run`;
+
 async function resume(
   item: SessionItem,
-  preferences: Preferences,
+  preferences: Preferences.SearchSessions,
 ): Promise<void> {
+  const problem = await assertResumableEnvironment(item, preferences);
+  if (problem) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Cannot Resume Session",
+      message: problem,
+    });
+    return;
+  }
+
   const command = resumeCommand(item, preferences);
   const terminal = preferences.terminal;
 
   if (terminal === "Warp" || terminal === "Ghostty") {
-    await Clipboard.copy(command);
-    await showToast({
-      style: Toast.Style.Success,
-      title: `${terminal} Resume Command Copied`,
-      message: `Direct command injection is not supported in ${terminal}. Paste the command in your terminal.`,
-    });
+    try {
+      await Clipboard.copy(command);
+      await showToast({
+        style: Toast.Style.Success,
+        title: `${terminal} Resume Command Copied`,
+        message: `Paste the command into ${terminal} to resume.`,
+      });
+    } catch {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Failed to Copy Command",
+      });
+    }
     return;
   }
 
   try {
     if (terminal === "iTerm2") {
-      await runAppleScript(
-        `tell application "iTerm"
-  activate
-  create window with default profile command "${appleScriptString(command)}"
-end tell`,
-      );
+      await runAppleScript(ITERM_APPLESCRIPT, [command]);
     } else {
-      await runAppleScript(
-        `tell application "Terminal"
-  activate
-  do script "${appleScriptString(command)}"
-end tell`,
-      );
+      await runAppleScript(TERMINAL_APPLESCRIPT, [command]);
     }
     await showToast({
       style: Toast.Style.Success,
-      title: "Resumed Session in Terminal",
+      title: "Resume Command Sent to Terminal",
+      message: `Sent to ${terminal}. Check its window to confirm the session started.`,
     });
   } catch {
     await Clipboard.copy(command);
     await showToast({
       style: Toast.Style.Failure,
-      title: "Failed to Open Terminal",
-      message: "Resume command copied. Paste it manually in your terminal.",
+      title: "Terminal Automation Failed",
+      message:
+        "Resume command copied. Allow Automation access for Raycast or paste it manually.",
     });
   }
 }
@@ -294,13 +339,23 @@ function TranscriptDetail({ item }: { item: SessionItem }) {
   );
 }
 
+function SessionInfoDetail({ item }: { item: SessionItem }) {
+  return (
+    <Detail
+      navigationTitle="Session Info"
+      markdown={detailMarkdown(item)}
+      metadata={itemMetadata(item)}
+    />
+  );
+}
+
 function SessionActions({
   item,
   preferences,
   onRefresh,
 }: {
   item: SessionItem;
-  preferences: Preferences;
+  preferences: Preferences.SearchSessions;
   onRefresh: () => void;
 }) {
   const kind = originKind(item);
@@ -369,6 +424,11 @@ function SessionActions({
       ) : null}
 
       <ActionPanel.Section>
+        <Action.Push
+          title="View Session Info"
+          icon={Icon.Info}
+          target={<SessionInfoDetail item={item} />}
+        />
         {!isWorkspaceFilePath(localPathOf(item.projectPath)) ? (
           <Action
             title="Open Project Folder"
@@ -405,12 +465,13 @@ function SessionActions({
 }
 
 export default function SearchQoderSessions() {
-  const preferences = getPreferenceValues<Preferences>();
+  const preferences = getPreferenceValues<Preferences.SearchSessions>();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SessionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [refreshKey, setRefreshKey] = useState(0);
+  const lastWarnedError = useRef<string>("");
 
   useEffect(() => {
     let cancelled = false;
@@ -422,8 +483,21 @@ export default function SearchQoderSessions() {
             includeSubagents: preferences.includeSubagents,
           });
           if (!cancelled) {
-            setItems(result);
-            setError(undefined);
+            setItems(result.items);
+            const errorsText = result.errors.join("\n");
+            setError(
+              result.items.length === 0 && errorsText ? errorsText : undefined,
+            );
+            if (errorsText && errorsText !== lastWarnedError.current) {
+              lastWarnedError.current = errorsText;
+              await showToast({
+                style: Toast.Style.Failure,
+                title: "Some Session Sources Failed to Load",
+                message: result.errors[0],
+              });
+            } else if (!errorsText) {
+              lastWarnedError.current = "";
+            }
           }
         } catch (reason) {
           if (!cancelled)
@@ -487,12 +561,6 @@ export default function SearchQoderSessions() {
             sourceLabel(item),
           ]}
           accessories={[{ text: formatRelative(item.updatedAt) }]}
-          detail={
-            <List.Item.Detail
-              markdown={detailMarkdown(item)}
-              metadata={itemMetadata(item)}
-            />
-          }
           actions={
             <SessionActions
               item={item}

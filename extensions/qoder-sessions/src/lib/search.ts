@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { getCliTranscript, listCliSessions, searchCliSessions } from "./cli";
 import {
   getDesktopTranscript,
@@ -5,6 +6,7 @@ import {
   searchDesktopSessions,
 } from "./desktop";
 import { listIdeSessions, searchIdeSessions } from "./ide";
+import { DESKTOP_DB, IDE_DB } from "./paths";
 import type { LoadOptions, SessionItem } from "./types";
 
 function mergeLocal(
@@ -41,10 +43,32 @@ function mergeLocal(
   return byId;
 }
 
+interface SourceResult<T> {
+  data: T;
+  error?: string;
+}
+
+async function settleSource<T>(
+  label: string,
+  run: () => Promise<T[]>,
+): Promise<SourceResult<T[]>> {
+  try {
+    return { data: await run() };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    return { data: [], error: `${label}: ${msg}` };
+  }
+}
+
+export interface LoadResult {
+  items: SessionItem[];
+  errors: string[];
+}
+
 export async function loadSessions(
   query: string,
   options: LoadOptions,
-): Promise<SessionItem[]> {
+): Promise<LoadResult> {
   const q = query.trim();
   const sourceFilter: OriginKind | undefined =
     q.toLowerCase() === "qoderide"
@@ -55,29 +79,66 @@ export async function loadSessions(
           ? "qoder"
           : undefined;
   const effectiveQuery = sourceFilter ? "" : q;
-  const [cli, desktop, ide] = await Promise.all([
-    (effectiveQuery
-      ? searchCliSessions(effectiveQuery, options)
-      : listCliSessions(options)
-    ).catch(() => []),
-    (effectiveQuery
-      ? searchDesktopSessions(effectiveQuery)
-      : listDesktopSessions()
-    ).catch(() => []),
-    (effectiveQuery
-      ? searchIdeSessions(effectiveQuery)
-      : listIdeSessions()
-    ).catch(() => []),
+
+  const hasDesktopDb = existsSync(DESKTOP_DB);
+  const hasIdeDb = existsSync(IDE_DB);
+
+  const [cliHit, desktopHit, ideHit] = await Promise.all([
+    settleSource("Qoder CLI", () =>
+      effectiveQuery
+        ? searchCliSessions(effectiveQuery, options)
+        : listCliSessions(options),
+    ),
+    hasDesktopDb
+      ? settleSource("Qoder App", () =>
+          effectiveQuery
+            ? searchDesktopSessions(effectiveQuery)
+            : listDesktopSessions(),
+        )
+      : Promise.resolve<SourceResult<SessionItem[]>>({ data: [] }),
+    hasIdeDb
+      ? settleSource("Qoder IDE", () =>
+          effectiveQuery
+            ? searchIdeSessions(effectiveQuery)
+            : listIdeSessions(),
+        )
+      : Promise.resolve<SourceResult<SessionItem[]>>({ data: [] }),
   ]);
 
-  const local = mergeLocal(cli, desktop);
-  const ideIds = new Set(ide.map((i) => i.id));
-  const merged = new Map<string, SessionItem>();
-  for (const [key, item] of local) {
-    if (!ideIds.has(item.id)) merged.set(key, item);
+  const errors = [cliHit.error, desktopHit.error, ideHit.error].filter(
+    (e): e is string => Boolean(e),
+  );
+
+  // Cross-source merge must use full metadata so a match in only one store keeps
+  // both the origin label and the sibling transcript/resume capability.
+  let allLocal = mergeLocal(cliHit.data, desktopHit.data);
+  if (effectiveQuery) {
+    const [cliAll, desktopAll] = await Promise.all([
+      settleSource("Qoder CLI", () => listCliSessions(options)),
+      hasDesktopDb
+        ? settleSource("Qoder App", () => listDesktopSessions())
+        : Promise.resolve<SourceResult<SessionItem[]>>({ data: [] }),
+    ]);
+    for (const e of [cliAll.error, desktopAll.error]) {
+      if (e && !errors.includes(e)) errors.push(e);
+    }
+    allLocal = mergeLocal(cliAll.data, desktopAll.data);
   }
-  for (const item of ide) {
-    const localTwin = local.get(item.id);
+
+  const matchedLocalIds = new Set<string>();
+  for (const item of cliHit.data) matchedLocalIds.add(item.id);
+  for (const item of desktopHit.data) matchedLocalIds.add(item.id);
+
+  const ideIds = new Set(ideHit.data.map((i) => i.id));
+  const merged = new Map<string, SessionItem>();
+
+  for (const [key, item] of allLocal) {
+    if (ideIds.has(item.id)) continue;
+    if (effectiveQuery && !matchedLocalIds.has(item.id)) continue;
+    merged.set(key, item);
+  }
+  for (const item of ideHit.data) {
+    const localTwin = allLocal.get(item.id);
     merged.set(`ide:${item.id}`, {
       ...item,
       ...(localTwin?.transcriptPath
@@ -88,10 +149,12 @@ export async function loadSessions(
     });
   }
 
-  return [...merged.values()]
+  const items = [...merged.values()]
     .filter((item) => !sourceFilter || originKind(item) === sourceFilter)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 300);
+
+  return { items, errors };
 }
 
 export async function getTranscript(item: SessionItem): Promise<string | null> {

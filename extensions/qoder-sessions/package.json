@@ -33,7 +33,8 @@
           "description": "Command used to resume a session, for example qodercli or qoder",
           "type": "textfield",
           "required": false,
-          "default": "qodercli"
+          "default": "qodercli",
+          "placeholder": "qodercli"
         },
         {
           "name": "terminal",
@@ -82,7 +83,8 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -91,6 +93,5 @@
     "eslint": "^9.39.4",
     "prettier": "^3.10.3",
     "typescript": "^5.7.0"
-  },
-  "version": "0.1.0"
+  }
 }

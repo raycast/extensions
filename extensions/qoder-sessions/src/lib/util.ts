@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { executeSQL } from "@raycast/utils";
 
 const execFileAsync = promisify(execFile);
 
@@ -21,12 +22,7 @@ export async function sqliteJson<T = Record<string, unknown>>(
   db: string,
   sql: string,
 ): Promise<T[]> {
-  const out = await exec("/usr/bin/sqlite3", ["-json", db, sql], {
-    timeout: 25_000,
-  });
-  const trimmed = out.trim();
-  if (!trimmed) return [];
-  return JSON.parse(trimmed) as T[];
+  return executeSQL<T>(db, sql);
 }
 
 export function sqlString(value: string): string {
