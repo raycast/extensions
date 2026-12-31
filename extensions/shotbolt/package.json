@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "shotbolt",
   "title": "Shotbolt",
-  "description": "Capture, record, and open screenshots in Shotbolt.",
+  "description": "Capture screenshots, extract text, record screens and step guides, browse history, annotate or pin images, and run presets and workflows with Shotbolt.",
   "icon": "shotbolt.png",
   "author": "rymoio",
   "license": "MIT",
@@ -463,7 +463,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -485,9 +486,125 @@
       "description": "Open Shotbolt to capture an area, window, fullscreen, or previous area with an optional one-time action. The user finishes any selection in Shotbolt. Returns no image."
     },
     {
+      "name": "resolve-preset",
+      "title": "Look up a Saved Preset",
+      "description": "Look up a saved preset by exact label or slot (1–3) before running it. Returns its version for run-preset without performing the action."
+    },
+    {
       "name": "run-preset",
       "title": "Run a Saved Preset",
-      "description": "Run a Shotbolt preset saved in Raycast by its exact label or slot (1–3). Call only when the user explicitly asks to run a preset."
+      "description": "Run a saved Shotbolt preset only on explicit request. First call resolve-preset, then pass the same preset and the returned version unchanged."
     }
-  ]
+  ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@shotbolt Capture an area",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "area"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Capture a window and copy it",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "window",
+                "action": "copy"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Capture my entire screen",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "fullscreen"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Run preset 2",
+        "usedAsExample": true,
+        "mocks": {
+          "resolve-preset": {
+            "version": "d30c43834b4e6372"
+          },
+          "run-preset": "Sent the preset to Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "resolve-preset",
+              "arguments": {
+                "preset": "2"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "run-preset",
+              "arguments": {
+                "preset": "2",
+                "version": "d30c43834b4e6372"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Run my Bug Report preset",
+        "usedAsExample": false,
+        "mocks": {
+          "resolve-preset": {
+            "version": "d30c43834b4e6372"
+          },
+          "run-preset": "Sent the preset to Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "resolve-preset",
+              "arguments": {
+                "preset": "Bug Report"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "run-preset",
+              "arguments": {
+                "preset": "Bug Report",
+                "version": "d30c43834b4e6372"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -5,7 +5,7 @@ import {
   LocalStorage,
   updateCommandMetadata,
 } from "@raycast/api";
-import { captureRequest } from "./capture-options";
+import { captureActions, captureRequest } from "./capture-options";
 import { runShotbolt, ShotboltRequest, showFailure } from "./shotbolt";
 
 export const slots = [1, 2, 3] as const;
@@ -34,16 +34,71 @@ export type Preset = {
   path?: string;
 };
 
+export type PresetState = Preset | "invalid" | "unavailable" | undefined;
+
+function validOption(value: unknown, choices: readonly string[]) {
+  return (
+    value === undefined ||
+    value === "" ||
+    (typeof value === "string" && choices.includes(value))
+  );
+}
+
+export async function readPreset(slot: Slot): Promise<PresetState> {
+  let saved;
+  try {
+    saved = await LocalStorage.getItem(`shotbolt-preset-${slot}`);
+  } catch {
+    return "unavailable";
+  }
+  if (saved === undefined) return undefined;
+  if (typeof saved !== "string") return "invalid";
+  try {
+    const p = JSON.parse(saved);
+    if (
+      typeof p?.label !== "string" ||
+      !p.label.trim() ||
+      typeof p.command !== "string" ||
+      !Object.hasOwn(presetCommands, p.command) ||
+      !validOption(p.action, captureActions) ||
+      !validOption(p.seconds, ["3", "5", "10"]) ||
+      !validOption(p.mode, ["area", "window", "fullscreen"]) ||
+      !validOption(p.source, ["clipboard", "latest"]) ||
+      !validOption(p.direction, ["up", "down"]) ||
+      (p.path !== undefined && typeof p.path !== "string") ||
+      (p.workflow !== undefined && typeof p.workflow !== "string") ||
+      (p.command === "workflow" && !p.workflow?.trim())
+    )
+      return "invalid";
+    return p;
+  } catch {
+    return "invalid";
+  }
+}
+
 export async function getPreset(slot: Slot): Promise<Preset | undefined> {
-  const saved = await LocalStorage.getItem<string>(`shotbolt-preset-${slot}`);
-  return saved ? JSON.parse(saved) : undefined;
+  const saved = await readPreset(slot);
+  if (saved === "unavailable")
+    throw new Error(`Could not read preset ${slot}. Try again.`);
+  if (saved === "invalid")
+    throw new Error(
+      `Repair or clear preset ${slot} in Configure Shotbolt Presets.`,
+    );
+  return saved;
 }
 
 export async function setPreset(slot: Slot, preset?: Preset) {
   const key = `shotbolt-preset-${slot}`;
   if (preset) await LocalStorage.setItem(key, JSON.stringify(preset));
   else await LocalStorage.removeItem(key);
-  await launchCommand({ name: `preset-${slot}`, type: LaunchType.Background });
+  try {
+    await launchCommand({
+      name: `preset-${slot}`,
+      type: LaunchType.Background,
+    });
+  } catch (error) {
+    console.error("Could not refresh the preset subtitle", error);
+  }
 }
 
 export function presetRequest(preset: Preset): ShotboltRequest {

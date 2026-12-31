@@ -3,9 +3,10 @@ import {
   closeMainWindow,
   getApplications,
   open,
-  showToast,
-  Toast,
+  environment,
+  LaunchType,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 const bundleId = "nl.breukr.shotbolt";
 
@@ -50,11 +51,11 @@ async function getShotbolt() {
 }
 
 export async function showFailure(title: string, error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+  if (environment.launchType === LaunchType.Background) {
+    console.error(title, error);
+    return;
+  }
+  await showFailureToast(error, { title });
 }
 
 export async function withShotbolt(

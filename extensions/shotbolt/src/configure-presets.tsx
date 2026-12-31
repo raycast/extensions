@@ -14,7 +14,8 @@ import {
 import { useEffect, useState } from "react";
 import { captureActions } from "./capture-options";
 import {
-  getPreset,
+  readPreset,
+  PresetState,
   Preset,
   presetCommands,
   presetRequest,
@@ -29,10 +30,12 @@ type FormValues = Omit<Preset, "path"> & { image?: string[] };
 function PresetForm({
   slot,
   preset,
+  navigationTitle,
   onChange,
 }: {
   slot: Slot;
   preset?: Preset;
+  navigationTitle?: string;
   onChange?: (preset: Preset) => void;
 }) {
   const [command, setCommand] = useState<Preset["command"]>(
@@ -79,7 +82,7 @@ function PresetForm({
 
   return (
     <Form
-      navigationTitle={`Shotbolt Preset ${slot}`}
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Preset" onSubmit={save} />
@@ -192,27 +195,29 @@ function PresetForm({
 export default function ConfigurePresets({
   launchContext,
 }: LaunchProps<{ launchContext: { slot?: Slot } }>) {
-  const [presets, setPresets] = useState<Partial<Record<Slot, Preset>>>();
+  const [presets, setPresets] = useState<PresetState[]>();
   const slot = launchContext?.slot;
 
   useEffect(() => {
-    Promise.all(
-      slots.map(async (slot) => [slot, await getPreset(slot)] as const),
-    )
-      .then((entries) => setPresets(Object.fromEntries(entries)))
-      .catch((error) => showFailure("Could not load presets", error));
+    void Promise.all(slots.map(readPreset)).then(setPresets);
   }, []);
 
-  if (slot && presets) return <PresetForm slot={slot} preset={presets[slot]} />;
+  const current = slot && presets?.[slot - 1];
+  if (slot && presets && typeof current !== "string")
+    return <PresetForm slot={slot} preset={current} />;
 
-  function update(slot: Slot, preset?: Preset) {
-    setPresets((current) => ({ ...current, [slot]: preset }));
+  function update(slot: Slot, preset?: PresetState) {
+    setPresets((entries) =>
+      entries?.map((entry, index) => (index === slot - 1 ? preset : entry)),
+    );
   }
 
-  async function clear(slot: Slot, preset: Preset) {
+  async function clear(slot: Slot, preset?: Preset) {
     if (
       !(await confirmAlert({
-        title: `Clear “${preset.label}”?`,
+        title: preset
+          ? `Clear “${preset.label}”?`
+          : `Clear damaged preset ${slot}?`,
         primaryAction: {
           title: "Clear Preset",
           style: Alert.ActionStyle.Destructive,
@@ -235,12 +240,37 @@ export default function ConfigurePresets({
     >
       {presets &&
         slots.map((slot) => {
-          const preset = presets[slot];
+          const state = presets[slot - 1];
+          if (state === "unavailable") {
+            return (
+              <List.Item
+                key={slot}
+                title={`Shotbolt Preset ${slot}`}
+                subtitle="Could not read preset"
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Retry"
+                      onAction={async () =>
+                        update(slot, await readPreset(slot))
+                      }
+                    />
+                  </ActionPanel>
+                }
+              />
+            );
+          }
+          const damaged = state === "invalid";
+          const preset = damaged ? undefined : state;
           return (
             <List.Item
               key={slot}
               title={`Shotbolt Preset ${slot}`}
-              subtitle={preset?.label || "Set Up"}
+              subtitle={
+                damaged
+                  ? "Damaged preset · Set up again or clear"
+                  : preset?.label || "Set Up"
+              }
               accessories={
                 preset ? [{ text: presetCommands[preset.command] }] : []
               }
@@ -250,13 +280,20 @@ export default function ConfigurePresets({
                     title={preset ? "Edit Preset" : "Set up Preset"}
                     target={
                       <PresetForm
+                        navigationTitle={`Shotbolt Preset ${slot}`}
                         slot={slot}
                         preset={preset}
                         onChange={(next) => update(slot, next)}
                       />
                     }
                   />
-                  {preset && (
+                  {(preset || damaged) && (
+                    <Action.CopyToClipboard
+                      title="Copy Preset Command"
+                      content={`Shotbolt Preset ${slot}`}
+                    />
+                  )}
+                  {(preset || damaged) && (
                     <Action
                       title="Clear Preset"
                       shortcut={Keyboard.Shortcut.Common.Remove}
