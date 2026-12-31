@@ -1,5 +1,5 @@
 import type { Tool } from "@raycast/api";
-import { about, advised, inRoom, isShuffled, knownZone, loadShown } from "../ai";
+import { about, advised, checkZone, inRoom, isShuffled, knownZone, loadShown } from "../ai";
 import { type Kind, play } from "../music";
 import { showScreen } from "../run";
 import type { Started } from "../screens";
@@ -17,15 +17,18 @@ type Input = {
   subtitle?: string;
   /** The exact name of a zone from find-music. The room that the user named can also be one of the outputs of a zone. If it is neither, ask instead of playing. If the user named no room, take the zone with isCurrent, unless a note says to ask. */
   zone: string;
+  /** The id of that zone exactly as find-music returned it. */
+  zoneId: string;
 };
 
 /** Plays a result of find-music now, in place of what plays in that zone. */
-export default async function playMusic({ zone, ...wanted }: Input) {
+export default async function playMusic({ zone, zoneId, ...wanted }: Input) {
   return advised(async () => {
     const music = await loadShown(wanted);
     let started: Started | undefined;
     let isMuted = false;
     const message = await inRoom(async (roon, target) => {
+      checkZone(target, zoneId);
       const played = await play(roon, target, music);
       started = { title: music.title, about: about(music), image: music.image, zone: savedZone(target) };
       isMuted = isSilent(target);
@@ -48,11 +51,12 @@ const QUESTIONS: Record<Kind, string> = {
   station: "Start this radio station",
 };
 
-export const confirmation: Tool.Confirmation<Input> = async ({ zone: name, ...wanted }) =>
+export const confirmation: Tool.Confirmation<Input> = async ({ zone: name, zoneId, ...wanted }) =>
   advised(async () => {
     const music = await loadShown(wanted);
     const { kind, title, subtitle, cover, copy, alike, entries } = music;
     const { zone: room, isRecent } = await knownZone(name);
+    checkZone(room, zoneId);
     const zone = room.display_name;
     const matches = copy
       ? `${copy} of ${alike} with this title and artist`

@@ -1,4 +1,4 @@
-import { about, advised, knownZone, loadFound } from "../ai";
+import { about, advised, checkZone, knownZone, loadFound } from "../ai";
 import type { Kind } from "../music";
 import { showScreen } from "../run";
 import type { Offer } from "../screens";
@@ -12,12 +12,15 @@ type Input = {
   ids: string[];
   /** The exact name of the zone from find-music in which the choice will play, as for play-music. If it is not clear which one, ask for the room first. */
   zone: string;
+  /** The id of that zone exactly as find-music returned it. */
+  zoneId: string;
 };
 
 /** Opens a screen that shows results of find-music with their covers, so that the user can choose one. Plays nothing. */
-export default async function offerMusic({ kind, ids, zone: name }: Input) {
+export default async function offerMusic({ kind, ids, zone: name, zoneId }: Input) {
   return advised(async () => {
     const { zone, isRecent } = await knownZone(name);
+    checkZone(zone, zoneId);
     const found = await loadFound(kind);
     const wanted = [...new Set(ids)].map((id) => {
       const item = found.find((other) => other.id === id);

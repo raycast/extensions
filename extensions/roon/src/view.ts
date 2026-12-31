@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type Settings = { loop: "disabled" | "loop" | "loop_one"; shuffle: boolean; auto_radio: boolean };
 export type Volume = {
   type: "number" | "db" | "incremental" | string;
@@ -274,6 +276,7 @@ export function volumeLabel({ volume }: Output): string {
 
 // A zone in words, for the AI. The outputs tell which rooms a group such as "Study + 1" plays in.
 export type ZoneInWords = {
+  id: string;
   name: string;
   isCurrent: boolean;
   state: Zone["state"];
@@ -282,8 +285,21 @@ export type ZoneInWords = {
   album?: string;
   outputs: { name: string; volume: string }[];
 };
+// Made from the devices of a zone, their names and the scale and limits of each. So it is another id as soon as another
+// device has the name, or a level means something else.
+export function zoneIdOf({ display_name: name, outputs = [] }: Zone) {
+  const devices = outputs.map(({ output_id: id, display_name, volume: v }) =>
+    JSON.stringify([id, display_name, v?.type, v?.min, v?.max, v?.hard_limit_min, v?.hard_limit_max]),
+  );
+  return createHash("sha256")
+    .update([name, ...devices.sort()].join("\n"))
+    .digest("hex")
+    .slice(0, 8);
+}
+
 export function describeZone(zone: Zone, isCurrent: boolean): ZoneInWords {
   const { line1: title, line2: artists, line3: album } = zone.now_playing?.three_line ?? {};
   const outputs = (zone.outputs ?? []).map((output) => ({ name: output.display_name, volume: volumeLabel(output) }));
-  return { name: zone.display_name, isCurrent, state: zone.state, title, artists, album, outputs };
+  const { display_name: name, state } = zone;
+  return { id: zoneIdOf(zone), name, isCurrent, state, title, artists, album, outputs };
 }

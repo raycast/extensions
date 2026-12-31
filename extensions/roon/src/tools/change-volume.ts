@@ -1,7 +1,7 @@
-import { LocalStorage, type Tool } from "@raycast/api";
-import { advised, inList, inRoom, knownZone, loadTold } from "../ai";
-import { checkVolume, findZone, volumeLabel, type Zone } from "../view";
-import { adjustable, mute, setVolume, stepVolume } from "../volume";
+import type { Tool } from "@raycast/api";
+import { advised, checkZone, inList, inRoom, knownZone } from "../ai";
+import { findZone, volumeLabel, type Zone } from "../view";
+import { checkLevel, mute, setVolume, stepVolume } from "../volume";
 
 type Input = {
   /** "up" and "down" go a few steps from where it is. "set" goes to an exact level. Call get-zones before "set", so that the user sees the level of now. */
@@ -12,13 +12,15 @@ type Input = {
   level?: number;
   /** The exact name of a zone from get-zones. If the user named no room, leave it out and do not guess one. Only "set" always needs it: then take the zone with isCurrent, unless a note says to ask. */
   zone?: string;
+  /** Only for "set", which always needs it: the id of that zone exactly as get-zones returned it. */
+  zoneId?: string;
   /** Only for a zone with several outputs, when the user named one of those rooms: the exact name of that output from get-zones. Left out, all of them change. */
   output?: string;
 };
 
 /** Changes the volume of a zone or of one of its outputs, or mutes it. */
 export default async function changeVolume(input: Input) {
-  const { change, steps = 3, level = NaN, zone: name, output } = input;
+  const { change, steps = 3, level = NaN, zone: name, zoneId, output } = input;
   return advised(() =>
     inRoom(async (roon, whole) => {
       const zone = only(whole, output);
@@ -27,10 +29,7 @@ export default async function changeVolume(input: Input) {
       const fixed = zone.outputs?.filter(({ volume }) => !volume).map(({ display_name }) => display_name) ?? [];
       const rest = fixed.length ? ` (fixed volume: ${inList(fixed)})` : "";
       if (change === "set") {
-        checkLevel(zone, level);
-        if (targetOf(zone) !== (await shownTarget(input, whole))) {
-          throw new Error(`${zone.display_name} may have changed since its volume was shown`);
-        }
+        checkZone(whole, zoneId);
         return told(`${await setVolume(roon, zone, String(level))}${rest}`);
       }
       const count = Math.max(1, Math.min(Math.round(steps), 5));
@@ -56,48 +55,16 @@ function only(zone: Zone, name?: string): Zone {
   throw new Error(`${zone.display_name} has no output ${name}. Outputs: ${names}`);
 }
 
-// What a level is meant for. By now the name can be that of another output, or the output can have another scale, and 0 is
-// silence on one scale and the loudest on the other.
-const targetOf = ({ outputs = [] }: Zone) =>
-  outputs
-    .flatMap(({ output_id: id, volume }) => (volume ? [[id, volume.type, volume.min, volume.max].join()] : []))
-    .sort()
-    .join("\n");
-
-const cardKey = ({ zone, output, level }: Input) => `card-${JSON.stringify([zone, output, level])}`;
-
-// What the user has approved on the card for this level. Raycast can approve without one, and then it is what the AI has
-// seen last.
-async function shownTarget(input: Input, { display_name: name }: Zone) {
-  const key = cardKey(input);
-  const approved = await LocalStorage.getItem<string>(key);
-  // Once only, because the next time there may be no card.
-  if (approved) await LocalStorage.removeItem(key);
-  const seen = approved ? undefined : findZone(await loadTold(), { name });
-  return approved ?? (seen && targetOf(only(seen, input.output)));
-}
-
-// Returns the outputs that take this level.
-function checkLevel(zone: Zone, level: number) {
-  const outputs = adjustable(zone);
-  for (const output of outputs) checkVolume(output, String(level));
-  // 0 is silence on one scale and the loudest in decibels.
-  if (new Set(outputs.map(({ volume }) => volume?.type)).size > 1) {
-    throw new Error(`The outputs of ${zone.display_name} have different scales`);
-  }
-  return outputs;
-}
-
 // A wrong level can be far too loud. The rest is small, or undone in a moment.
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  const { change, level = NaN, zone: name, output } = input;
+  const { change, level = NaN, zone: name, zoneId, output } = input;
   return change === "set"
     ? advised(async () => {
         const known = await knownZone(name);
+        checkZone(known.zone, zoneId);
         const zone = only(known.zone, output);
         // Here too, because a card for a level that Roon refuses would be of no use.
-        const outputs = checkLevel(zone, level);
-        await LocalStorage.setItem(cardKey(input), targetOf(zone));
+        const outputs = checkLevel(zone, String(level)).map((change) => change.output);
         const wanted = outputs[0].volume?.type === "db" ? `${level} dB` : String(level);
         const levels = outputs.map((output) => `${output.display_name} ${volumeLabel(output)}`);
         const current = levels.length > 1 ? inList(levels) : volumeLabel(outputs[0]);

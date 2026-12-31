@@ -5,7 +5,7 @@ import type { Choice, Kind, Music } from "./music";
 import type { Roon } from "./roon";
 import { explain, runForAI, zonesForAI } from "./run";
 import { loadLast, loadRecent, loadZone } from "./store";
-import { findZone, isPlaying, pickZone, type Zone } from "./view";
+import { findZone, isPlaying, pickZone, type Zone, zoneIdOf } from "./view";
 
 export const inList = (names: string[]) => new Intl.ListFormat("en").format(names);
 
@@ -29,12 +29,12 @@ const NEXT: [RegExp, string][] = [
   [/interrupted|did not answer/, "It may have worked all the same, so look with get-zones before you repeat a change."],
   [/choose what to play/, "Roon does not play this directly. Take another result, or ask."],
   [/^Nothing to play/, "Find something with find-music, then start it with play-music."],
-  [/different scales/, 'Nothing was done. Set one output at a time, or offer "up" or "down" instead.'],
+  [/different volume scales/, 'Nothing was done. Set one output at a time, or offer "up" or "down" instead.'],
   [/has no output/, "Nothing was done. Use one of these names, or ask which room is meant."],
   [/takes a level/, "Nothing was done. Tell the user this range, and do not pick another level yourself."],
   [
-    /since its volume was shown/,
-    "Nothing was done. Call get-zones, then try again with a level that is right on the scale it shows.",
+    /since get-zones returned it/,
+    "Nothing was done. Call get-zones, then try again with the name and the id it returns now. A level has to be right on the scale it shows.",
   ],
   [/only supports volume up and down/, 'Nothing was done. Offer "up" or "down" instead.'],
 ];
@@ -79,14 +79,15 @@ export async function knownZone(name = ""): Promise<{ zone: Zone; isCurrent: boo
   throw new Error(name ? `${name} was not there when Roon was last asked` : "No zone was named");
 }
 
-const TOLD_KEY = "told-zones";
-// The zones as the AI has seen them last.
-export const loadTold = async (): Promise<Zone[]> => JSON.parse((await LocalStorage.getItem<string>(TOLD_KEY)) ?? "[]");
+// By now another device can have the name that the AI has seen, also between a card and the tool that follows it. These two
+// share only what the AI passes on, so the id in there tells both whether it still is the same zone.
+export function checkZone(zone: Zone, id: string | undefined) {
+  if (zoneIdOf(zone) !== id) throw new Error(`${zone.display_name} may have changed since get-zones returned it`);
+}
 
 // The notes say when to ask, because the AI may have a result without the instructions at hand.
 export async function describeZones({ zones }: Roon) {
   const described = await zonesForAI(zones);
-  await LocalStorage.setItem(TOLD_KEY, JSON.stringify(zones));
   const current = zones[described.findIndex(({ isCurrent }) => isCurrent)];
   const where = doubt(zones, current);
   const notes: string[] = [];

@@ -307,9 +307,7 @@ export async function connectRoon(options: Options): Promise<() => void> {
   const timer = setInterval(() => tick().catch(() => undefined), TICK);
   // Raycast ends commands without unmounting them, and the others would wait for the entry to expire.
   process.once("exit", release);
-  await tick(!isPolite);
-
-  return () => {
+  const stop = () => {
     closed = true;
     clearInterval(timer);
     clearTimeout(lost);
@@ -317,6 +315,14 @@ export async function connectRoon(options: Options): Promise<() => void> {
     process.off("exit", release);
     release();
   };
+  try {
+    await tick(!isPolite);
+  } catch (error) {
+    // Whoever has called this gets nothing to stop it with.
+    stop();
+    throw error;
+  }
+  return stop;
 }
 
 type SessionEvents = {

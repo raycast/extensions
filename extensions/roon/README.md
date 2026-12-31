@@ -175,6 +175,7 @@ Volume notes:
 - `Set Volume` uses the scale Roon shows for the zone, such as 0 to 100 or decibels.
 - Volume commands do not work on zones with a fixed volume.
 - Some outputs only support volume up and down. `Toggle Mute` skips them, and `Set Volume` does not work in a zone that has one.
+- In a group whose outputs use different scales, such as 0 to 100 and decibels, `Set Volume` changes nothing because the same number can be silence on one and full volume on the other. `Increase Volume` and `Decrease Volume` still work there.
 
 ## Limitations
 

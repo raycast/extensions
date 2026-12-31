@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { useEffect, useState } from "react";
 import { connectRoon, type Control, type Roon } from "./roon";
-import { open, withRoon } from "./run";
+import { open, showFailure, withRoon } from "./run";
 import { loadLast, loadRecent, loadZone, saveLast, saveRecent, saveZone, store, turn } from "./store";
 import {
   emptyState,
@@ -57,7 +57,7 @@ export function useRoon({ polite = false, only }: Options = {}) {
     };
     // Raycast fails a run that is still loading after 30 seconds.
     const timeout = setTimeout(async () => {
-      const saved = await loadLast();
+      const saved = await loadLast().catch(() => undefined);
       if (!seen && !unmounted) lost(saved);
     }, 8000);
     // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
@@ -105,7 +105,14 @@ export function useRoon({ polite = false, only }: Options = {}) {
       setRoon(next);
       setIsLoading(false);
     };
-    start().then((stop) => (unmounted ? stop() : (disconnect = stop)));
+    const failed = (error: unknown) => {
+      if (unmounted) return;
+      clearTimeout(timeout);
+      lost(undefined);
+      // The widget and the menu bar player start again and again in the background, where a message would only disturb.
+      if (!polite) showFailure(error);
+    };
+    start().then((stop) => (unmounted ? stop() : (disconnect = stop)), failed);
     return () => {
       unmounted = true;
       clearTimeout(timeout);

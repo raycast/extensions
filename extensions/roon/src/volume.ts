@@ -37,9 +37,17 @@ export async function stepVolume(roon: Pick<Roon, "stepVolume">, zone: Zone, ste
   return steps > 0 ? "Volume Up" : "Volume Down";
 }
 
+// The outputs that take this level. All of them are checked first, so a group is never left half changed.
+export function checkLevel(zone: Zone, level: string) {
+  const outputs = adjustable(zone);
+  // 0 is silence on one scale and the loudest in decibels.
+  if (new Set(outputs.map(({ volume }) => volume?.type)).size > 1) {
+    throw new Error(`The outputs of ${zone.display_name} have different volume scales`);
+  }
+  return outputs.map((output) => ({ output, value: checkVolume(output, level) }));
+}
+
 export async function setVolume(roon: Pick<Roon, "setVolume">, zone: Zone, level: string) {
-  // Every output is checked first, so a group is never left half changed.
-  const changes = adjustable(zone).map((output) => ({ output, value: checkVolume(output, level) }));
-  await Promise.all(changes.map(({ output, value }) => roon.setVolume(output, value)));
+  await Promise.all(checkLevel(zone, level).map(({ output, value }) => roon.setVolume(output, value)));
   return `Volume ${level.trim()}`;
 }
