@@ -33,12 +33,12 @@ The generator accepts 16–128 characters or 5–20 words from AI and defaults t
 
 > 1 - Get the secrets from your account [security settings](https://vault.bitwarden.com/#/settings/security/security-keys) (`View API Key` button). For more information check the official [documentation](https://bitwarden.com/help/personal-api-key/#get-your-personal-api-key)
 >
-> <img src="assets/setup-secrets-1.png" width="700" />
+> <img src="media/setup-secrets-1.png" width="700" />
 
 > 2 - Paste the secrets in the corresponding fields the **first time you use** the extension or in the **extension settings**.
 >
-> <img src="assets/setup-secrets-2.png" width="700" />
-> <img src="assets/setup-secrets-3.png" width="700" />
+> <img src="media/setup-secrets-2.png" width="700" />
+> <img src="media/setup-secrets-3.png" width="700" />
 
 You're all set! 🎉
 
