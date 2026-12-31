@@ -1,4 +1,5 @@
 import fs from "fs";
+import { join, parse } from "path";
 
 import { FileSystemItem } from "@raycast/api";
 import isSvg from "is-svg";
@@ -16,7 +17,7 @@ interface SVGItem {
  * file path at the position before the file extension.
  * If the file name has no file extension, it appends the string ".min.svg"
  * to the file name.
- * @param {string} path - The absolute file path.
+ * @param {string} filePath - The absolute file path.
  * @returns {string} The modified file path.
  * @example
  * processFilePath('/path/to/file.svg')
@@ -24,19 +25,10 @@ interface SVGItem {
  * processFilePath('/path/to/file'));
  * // => "/path/to/file.min.svg"
  */
-const processFilePath = async (path: string) => {
-  const filenameStartIdx = path.lastIndexOf("/") + 1;
-  const fileExtensionIdx = path.lastIndexOf(".");
-  const hasFileExtension = fileExtensionIdx > filenameStartIdx;
+const processFilePath = (filePath: string) => {
+  const { dir, name, ext } = parse(filePath);
 
-  if (hasFileExtension) {
-    const filename = path.substring(filenameStartIdx, fileExtensionIdx);
-    const fileExtension = path.substring(fileExtensionIdx);
-
-    return `${path.substring(0, filenameStartIdx)}${filename}.min${fileExtension}`;
-  } else {
-    return `${path}.min.svg`;
-  }
+  return join(dir, `${name}.min${ext || ".svg"}`);
 };
 
 /**
@@ -47,7 +39,7 @@ const processFilePath = async (path: string) => {
  */
 const processFileList = async (list: SVGItem[]) => {
   for (const svg of list) {
-    const target = await processFilePath(svg.path);
+    const target = processFilePath(svg.path);
 
     await fs.promises.writeFile(target, svg.data);
   }

@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "raycast-svgo",
   "title": "SVGO",
-  "description": "Optimize SVG files selected in Finder or SVG code on your clipboard with SVGO, with configurable plugins.",
+  "description": "Optimize SVG files selected in Finder or File Explorer, or SVG code on your clipboard with SVGO, with configurable plugins.",
   "icon": "svgo.png",
   "author": "kaichi",
   "contributors": [
     "kgrhartlage",
-    "dangkhoipro"
+    "dangkhoipro",
+    "just_me"
   ],
   "keywords": [
     "optimize",
@@ -65,7 +66,7 @@
     {
       "name": "optimize-files",
       "title": "Optimize SVG Files",
-      "description": "Creates one or multiple optimized SVG files based on the current Finder selection.",
+      "description": "Creates one or multiple optimized SVG files based on the current Finder or File Explorer selection.",
       "mode": "no-view"
     }
   ],
@@ -99,7 +100,8 @@
     "test": "node test/optimizer-provider.test.cjs"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "overrides": {
     "brace-expansion@1": "1.1.21",

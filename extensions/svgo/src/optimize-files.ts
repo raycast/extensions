@@ -11,7 +11,18 @@ const command = async () => {
 
   try {
     const plugins = configHelper.getEnabledPlugins();
-    const items = await getSelectedFinderItems();
+    const selectedItems = await getSelectedFinderItems();
+    // On Windows this also returns what is selected in other File Explorer windows, so anything that isn't an SVG is skipped.
+    const items =
+      process.platform === "win32"
+        ? selectedItems.filter(({ path }) => path.toLowerCase().endsWith(".svg"))
+        : selectedItems;
+
+    if (items.length === 0) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "No SVG files selected";
+      return;
+    }
 
     await optimizeItems(items, plugins);
     await closeMainWindow();

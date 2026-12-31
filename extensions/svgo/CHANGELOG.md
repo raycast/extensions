@@ -1,5 +1,10 @@
 # SVGO Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- SVGO is now available on Windows: select SVG files in File Explorer, or copy SVG code, and optimize them from Raycast
+- `Optimize SVG Files` now tells you when no SVG file is selected instead of reporting success
+
 ## [OXVG provider & SVGO v4] - 2026-06-29
 
 - Add **Optimization Provider** preference to choose between SVGO (default) and OXVG (experimental, faster on large SVGs)
