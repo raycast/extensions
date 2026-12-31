@@ -5,6 +5,9 @@
   "description": "Clean text copied from AI agent terminal UIs like Claude Code by removing box-drawing characters, pipes and extra indentation.",
   "icon": "command-icon.png",
   "author": "rhuk",
+  "contributors": [
+    "just_me"
+  ],
   "categories": [
     "Developer Tools"
   ],
