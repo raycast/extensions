@@ -42,7 +42,7 @@ function DraftCreated(props: { study: Study; settings: Settings; settingsError?:
       toast.style = Toast.Style.Success;
       toast.title = "Language and interview length saved";
     } catch (error) {
-      setSettingsError(errorMessage(error));
+      setSettingsError(errorMessage(error) || "Frank AI Researcher could not save the language and interview length.");
       toast.style = Toast.Style.Failure;
       toast.title = "Could not save language and interview length";
       toast.message = errorMessage(error);
@@ -112,7 +112,8 @@ export default function Command() {
             study = await saveDraftSettings(pending, settings.language, settings.duration);
           } catch (error) {
             study = pending;
-            settingsError = errorMessage(error);
+            settingsError =
+              errorMessage(error) || "Frank AI Researcher could not save the language and interview length.";
           }
         } else {
           const result = await createDraftStudy({
@@ -125,7 +126,9 @@ export default function Command() {
             researchType: values.researchType,
           });
           study = result.study;
-          settingsError = result.settingsSaved ? undefined : result.settingsError;
+          settingsError = result.settingsSaved
+            ? undefined
+            : result.settingsError || "Frank AI Researcher could not save the language and interview length.";
         }
         unfinished.current = settingsError ? study : undefined;
         if (settingsError) {
@@ -153,7 +156,7 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.Description text="Frank runs AI-moderated voice interviews. This creates a draft; you publish it in Frank." />
+      <Form.Description text="A Frank AI Researcher account is required. Frank AI Researcher runs voice interviews, with optional participant video. This creates a draft; you publish it in Frank AI Researcher." />
       <Form.TextField title="Study Name" placeholder="Why new users don't upgrade" {...itemProps.name} />
       <Form.TextArea
         title="Study Goal"

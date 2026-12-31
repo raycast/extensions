@@ -107,6 +107,9 @@ export async function callTool<T = unknown>(name: string, args: Record<string, u
     throw new FrankError(call.data.error.message);
   }
   const result = call.data?.result as ToolResult | undefined;
+  if (result === undefined || result === null) {
+    throw new FrankError("Frank AI Researcher returned no result for " + name + ". Try again.");
+  }
   const text = (result?.content ?? [])
     .filter((c) => c.type === "text" && c.text)
     .map((c) => c.text)

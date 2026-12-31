@@ -1,6 +1,8 @@
 # Frank AI Researcher
 
-Frank AI Researcher (Frank for short) runs AI-moderated voice interviews with your customers. This extension lets you draft a new customer study and open your recent studies without leaving Raycast.
+Frank AI Researcher (Frank for short) runs voice interviews with your customers, with optional participant video, in 50+ interview languages. This extension lets you draft a new customer study and open your recent studies without leaving Raycast.
+
+**A Frank AI Researcher account is required to use this extension.** Free plan available.
 
 ## Commands
 
@@ -19,7 +21,9 @@ No API key is needed. To disconnect, open Raycast Settings, Extensions, Frank AI
 
 ## Requirements
 
-A Frank account. The Free plan includes 225 signup credits plus 60 voice minutes a month, no card required. See [hifrank.ai/pricing](https://hifrank.ai/pricing).
+A Frank AI Researcher account is required. Free plan available. See [hifrank.ai/pricing](https://hifrank.ai/pricing).
+
+Frank AI Researcher is SOC 2 Type II and GDPR compliant.
 
 ## Permissions
 
@@ -27,5 +31,5 @@ The extension asks Frank for `research:read` and `research:write`: read your stu
 
 ## Notes
 
-- Interviews created here are voice interviews. Video and WhatsApp interviews are coming soon.
+- Studies created here use voice interviews.
 - The extension talks to Frank's MCP server at `https://api.hifrank.ai/mcp`.

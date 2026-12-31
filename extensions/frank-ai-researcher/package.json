@@ -2,12 +2,25 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "frank-ai-researcher",
   "title": "Frank AI Researcher",
-  "description": "Draft voice interview studies in Frank AI Researcher and open recent studies and interview links. Requires a Frank account.",
+  "description": "Draft voice interview studies and open recent studies and interview links. Requires a Frank AI Researcher account.",
   "icon": "frank-icon.png",
   "author": "nar-vardanyan",
-  "platforms": ["macOS", "Windows"],
-  "categories": ["Productivity", "Data"],
-  "keywords": ["frank", "customer interviews", "user research", "voice interviews", "customer study", "mcp"],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Data"
+  ],
+  "keywords": [
+    "frank",
+    "customer interviews",
+    "user research",
+    "voice interviews",
+    "customer study",
+    "mcp"
+  ],
   "license": "MIT",
   "commands": [
     {

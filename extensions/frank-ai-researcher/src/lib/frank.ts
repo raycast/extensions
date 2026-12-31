@@ -70,8 +70,14 @@ export function toStudy(raw: unknown): Study | undefined {
 }
 
 function toStudyList(raw: unknown): Study[] {
-  const list = Array.isArray(raw) ? raw : [];
-  return list.map(toStudy).filter((s): s is Study => Boolean(s));
+  if (!Array.isArray(raw)) {
+    throw new Error("Frank AI Researcher returned an unexpected list of studies. Try again.");
+  }
+  const studies = raw.map(toStudy).filter((s): s is Study => Boolean(s));
+  if (raw.length > 0 && studies.length === 0) {
+    throw new Error("Frank AI Researcher returned studies that could not be read. Try again.");
+  }
+  return studies;
 }
 
 export type NewStudy = {
@@ -123,7 +129,11 @@ export async function createDraftStudy(input: NewStudy): Promise<DraftResult> {
   try {
     return { study: await saveDraftSettings(study, input.language, input.duration), settingsSaved: true };
   } catch (error) {
-    return { study, settingsSaved: false, settingsError: message(error) };
+    return {
+      study,
+      settingsSaved: false,
+      settingsError: message(error) || "Frank AI Researcher could not save the language and interview length.",
+    };
   }
 }
 
@@ -133,6 +143,9 @@ export async function listStudies(): Promise<Study[]> {
 
 export async function getStudyMarkdown(id: string): Promise<string> {
   const raw = await callTool("get_research", { researchId: id });
+  if (raw === null || raw === undefined || (typeof raw === "string" && !raw.trim())) {
+    throw new Error("Frank AI Researcher returned no study details. Try again.");
+  }
   if (typeof raw === "string") {
     return raw;
   }
