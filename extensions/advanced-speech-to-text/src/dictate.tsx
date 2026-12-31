@@ -314,8 +314,8 @@ export default function Dictate() {
           subtitle={errorMessage}
           actions={
             <ActionPanel>
-              <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
               <Action title="Try Again" onAction={handleNewRecording} icon={Icon.ArrowClockwise} />
+              <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
               <Action
                 title="Start Live Glass Dictate (Gemini)"
                 onAction={handleLaunchLiveGlassDictate}

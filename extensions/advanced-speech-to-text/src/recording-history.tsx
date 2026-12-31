@@ -560,12 +560,16 @@ export default function RecordingHistory() {
                   {file.transcription ? (
                     <>
                       <Action.CopyToClipboard title="Copy Transcription" content={file.transcription} />
-                      <Action.Paste title="Paste Transcription" content={file.transcription} />
                       <Action
                         title="Re-Transcribe"
                         icon={Icon.Repeat}
                         shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
                         onAction={() => handleTranscribeOpenAIFile(file)}
+                      />
+                      <Action.Paste
+                        title="Paste Transcription"
+                        content={file.transcription}
+                        shortcut={{ modifiers: ["opt"], key: "return" }}
                       />
                     </>
                   ) : null}
