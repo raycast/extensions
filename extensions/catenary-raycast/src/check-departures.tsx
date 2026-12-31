@@ -2,12 +2,10 @@ import { Action, ActionPanel, Color, Icon, List, LocalStorage } from "@raycast/a
 import { useEffect, useMemo, useState } from "react";
 import { useFetch } from "@raycast/utils";
 import type {
-  NearbyDeparturesFromCoordsV2Response,
+  NearbyDeparturesFromCoordsV3Response,
   SearchResultResponse,
-  NearbyDepartureV2,
-  NearbyDirectionV2,
-  Trip,
-  Stop,
+  NearbyLocalRouteV3,
+  NearbyStopV3,
   SearchResultStop,
 } from "./birchtypes";
 
@@ -15,6 +13,8 @@ const BIRCH = "https://birch.catenarymaps.org";
 const CF_GEO_URL = "https://cf-object.quacksire.workers.dev/";
 const DEFAULT_RADIUS_METERS = 3500;
 const DEPARTURE_CUTOFF_SECS = 150 * 60;
+// Highest value the API accepts. Its default of 10 is shared by every route at a station.
+const MAX_DEPARTURES_PER_STATION = 100;
 
 const RECENT_STOPS_KEY = "recent_stops";
 const MAX_RECENT_STOPS = 5;
@@ -34,12 +34,22 @@ type CfGeoResponse = {
   region?: string;
 };
 
+type Route = Omit<NearbyLocalRouteV3, "headsigns">;
+
+type Trip = {
+  stop_id: string;
+  departure_schedule: number | null;
+  departure_realtime: number | null;
+  trip_short_name?: string | null;
+  cancelled: boolean;
+  last_stop: boolean;
+};
+
 type TripEntry = {
-  dep: NearbyDepartureV2;
-  dir: NearbyDirectionV2;
+  dep: Route;
+  headsign: string;
   t: Trip;
   when: number;
-  directionId: string;
 };
 
 type ChildGroup = {
@@ -50,7 +60,7 @@ type ChildGroup = {
   lon: number;
   trips: TripEntry[];
   minDistance: number;
-  stopInfo: Stop;
+  stopInfo: NearbyStopV3;
 };
 
 type ParentGroup = {
@@ -280,10 +290,11 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
     })();
   }, [location]);
 
-  const { isLoading, data, revalidate } = useFetch<NearbyDeparturesFromCoordsV2Response>(
-    `${BIRCH}/nearbydeparturesfromcoordsv2?lat=${location.lat}&lon=${location.lon}&radius=${DEFAULT_RADIUS_METERS}`,
+  const { isLoading, data, error, revalidate } = useFetch<NearbyDeparturesFromCoordsV3Response>(
+    `${BIRCH}/nearbydeparturesfromcoordsv3?lat=${location.lat}&lon=${location.lon}&radius=${DEFAULT_RADIUS_METERS}&limit_per_station=${MAX_DEPARTURES_PER_STATION}`,
     {
-      parseResponse: async (res) => res.json() as Promise<NearbyDeparturesFromCoordsV2Response>,
+      parseResponse: parseNearbyDepartures,
+      failureToastOptions: { title: "Could not load departures" },
     },
   );
 
@@ -306,7 +317,7 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
             ...c,
             trips: c.trips.filter((t) => {
               // Filter out circular trips (headsign matches selected location)
-              if (t.dir.headsign === location.name) return false;
+              if (t.headsign === location.name) return false;
 
               const rt = t.dep.route_type;
               if (filterType === "bus") return rt === 3 || rt === 11 || (rt >= 700 && rt < 800);
@@ -353,7 +364,7 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
               c.trips.map((t) => ({ ...t, stopName: c.displayName, stopId: c.stopId, stopLat: c.lat, stopLon: c.lon })),
             );
 
-            // Group trips by route and directionId
+            // Group trips by route and headsign
             const groups = groupTrips(allTrips);
             if (groups.length === 0) return null;
 
@@ -361,7 +372,7 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
               <List.Section key={parent.baseName} title={parent.baseName} subtitle={formatDistance(parent.minDistance)}>
                 {groups.map((group) => {
                   const first = group.trips[0];
-                  const { dep, dir } = first;
+                  const { dep, headsign } = first;
 
                   // Calculate times
                   const times = group.trips
@@ -381,7 +392,7 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
                   const timeString = times.join(", ");
 
                   // Title is Headsign
-                  const title = dir.headsign;
+                  const title = headsign;
 
                   // Subtitle is Route Name + Bay info if applicable
                   const routeName = dep.short_name || dep.long_name || "Route";
@@ -421,7 +432,7 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
 
                   return (
                     <List.Item
-                      key={`${parent.baseName}-${dep.route_id}-${first.directionId}`}
+                      key={`${parent.baseName}-${dep.chateau_id}-${dep.route_id}-${headsign}`}
                       icon={{
                         source: routeIcon,
                         tintColor: dep.color ? { light: dep.color, dark: dep.color } : undefined,
@@ -446,7 +457,21 @@ function NearbyStopsView({ location }: { location: LocationChoice }) {
               </List.Section>
             );
           })
-        : !isLoading && <List.EmptyView title="No nearby departures" description="Try another location or radius." />}
+        : !isLoading &&
+          (error ? (
+            <List.EmptyView
+              icon={Icon.Warning}
+              title="Could Not Load Departures"
+              description={error.message}
+              actions={
+                <ActionPanel>
+                  <Action title="Try Again" icon={Icon.Repeat} onAction={() => revalidate()} />
+                </ActionPanel>
+              }
+            />
+          ) : (
+            <List.EmptyView title="No nearby departures" description="Try another location or radius." />
+          ))}
     </List>
   );
 }
@@ -456,8 +481,8 @@ type FlatTripEntry = TripEntry & { stopName: string; stopId: string; stopLat: nu
 function groupTrips(trips: FlatTripEntry[]) {
   const groups: Record<string, { trips: FlatTripEntry[] }> = {};
   for (const trip of trips) {
-    // Group by route_id and directionId
-    const key = `${trip.dep.route_id}_${trip.directionId}`;
+    // Group by route and headsign. Route IDs are only unique within a chateau
+    const key = `${trip.dep.chateau_id}_${trip.dep.route_id}_${trip.headsign}`;
     if (!groups[key]) {
       groups[key] = { trips: [] };
     }
@@ -483,49 +508,76 @@ function formatDistance(m: number | undefined | null): string {
   return `${mi.toFixed(1)} mi`;
 }
 
-function buildStopGroups(data: NearbyDeparturesFromCoordsV2Response, now: number): ParentGroup[] {
-  const allStops: Stop[] = Object.values(data.stop).flatMap((feed) => Object.values(feed));
+async function parseNearbyDepartures(res: Response): Promise<NearbyDeparturesFromCoordsV3Response> {
+  if (!res.ok) throw new Error(`Catenary returned an error (HTTP ${res.status}). Please try again later.`);
+  const data = (await res.json().catch(() => null)) as NearbyDeparturesFromCoordsV3Response | null;
+  if (!data?.local || !data.long_distance) {
+    throw new Error("Catenary returned an empty or invalid response. Please try again later.");
+  }
+  return data;
+}
 
+function buildStopGroups(data: NearbyDeparturesFromCoordsV3Response, now: number): ParentGroup[] {
   const childMap: Record<string, ChildGroup> = {};
 
-  for (const dep of data.departures) {
-    // v2: directions is Record<string, Record<string, NearbyDirectionV2>>
-    // Outer key is directionId (e.g. "0", "1")
-    for (const [directionId, dirGroup] of Object.entries(dep.directions)) {
-      for (const dir of Object.values(dirGroup)) {
-        for (const t of dir.trips) {
-          const stopId = t.stop_id;
-          const stopInfo =
-            allStops.find((s) => s.gtfs_id === stopId) ??
-            ({
-              gtfs_id: stopId,
-              name: stopId,
-              lat: 0,
-              lon: 0,
-            } as unknown as Stop);
+  const addTrip = (dep: Route, headsign: string, t: Trip, stopInfo: NearbyStopV3) => {
+    // The trip ends here, so there is nothing to board
+    if (t.last_stop) return;
 
-          if (!childMap[stopId]) {
-            childMap[stopId] = {
-              stopId,
-              baseName: normalizeStopName(stopInfo.name),
-              displayName: stopInfo.name,
-              lat: stopInfo.lat,
-              lon: stopInfo.lon,
-              trips: [],
-              minDistance: dep.closest_distance,
-              stopInfo,
-            };
-          }
+    // Stop IDs are only unique within a chateau
+    const key = `${dep.chateau_id}:${t.stop_id}`;
+    if (!childMap[key]) {
+      childMap[key] = {
+        stopId: t.stop_id,
+        baseName: normalizeStopName(stopInfo.name),
+        displayName: stopInfo.name,
+        lat: stopInfo.lat,
+        lon: stopInfo.lon,
+        trips: [],
+        minDistance: dep.closest_distance,
+        stopInfo,
+      };
+    }
 
-          const when = t.departure_realtime ?? t.departure_schedule ?? 0;
-          // Include cancelled trips in the list, but we might want to sort them or handle them
-          // The user said "remove deleted trips", which might mean "don't show past trips".
-          // We already filter by `when > now` later.
-          // But for cancelled trips, `when` might still be valid (scheduled time).
-          childMap[stopId].trips.push({ dep, dir, t, when, directionId });
-          childMap[stopId].minDistance = Math.min(childMap[stopId].minDistance, dep.closest_distance);
-        }
+    const when = t.departure_realtime ?? t.departure_schedule ?? 0;
+    // Include cancelled trips in the list, but we might want to sort them or handle them
+    // The user said "remove deleted trips", which might mean "don't show past trips".
+    // We already filter by `when > now` later.
+    // But for cancelled trips, `when` might still be valid (scheduled time).
+    childMap[key].trips.push({ dep, headsign, t, when });
+    childMap[key].minDistance = Math.min(childMap[key].minDistance, dep.closest_distance);
+  };
+
+  for (const route of data.local) {
+    for (const [headsign, trips] of Object.entries(route.headsigns)) {
+      for (const t of trips) {
+        const stopInfo = data.stops[route.chateau_id]?.[t.stop_id] ?? {
+          gtfs_id: t.stop_id,
+          name: t.stop_id,
+          lat: 0,
+          lon: 0,
+        };
+        // Some feeds only report a realtime arrival
+        const departure_realtime = t.departure_realtime ?? t.arrival_realtime;
+        addTrip(route, headsign, { ...t, departure_realtime }, stopInfo);
       }
+    }
+  }
+
+  for (const station of data.long_distance) {
+    for (const d of station.departures) {
+      const route = data.routes[d.chateau_id]?.[d.route_id];
+      if (!route) continue;
+      addTrip(
+        { ...route, chateau_id: d.chateau_id, route_id: d.route_id, closest_distance: station.distance_m },
+        d.headsign,
+        {
+          ...d,
+          departure_schedule: d.scheduled_departure,
+          departure_realtime: d.realtime_departure ?? d.realtime_arrival,
+        },
+        { gtfs_id: d.stop_id, name: station.station_name, lat: station.lat, lon: station.lon },
+      );
     }
   }
 
@@ -578,7 +630,7 @@ function buildCatenaryUrl({
   stopLat: number;
   stopLon: number;
   trip: Trip;
-  dep: NearbyDepartureV2;
+  dep: Route;
 }): string {
   return `https://maps.catenarymaps.org/?screen=route&chateau=${dep.chateau_id}&route_id=${dep.route_id}&pos=13/${stopLat}/${stopLon}`;
 }
