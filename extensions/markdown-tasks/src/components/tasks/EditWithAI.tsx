@@ -1,7 +1,18 @@
-import { Action, ActionPanel, AI, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  AI,
+  Alert,
+  confirmAlert,
+  Icon,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { buildEditPrompt, describeEdit, parseEdit, TaskEdit } from "../../api/aiEdit";
+import { buildEditPrompt, describeEdit, parseEdit, removedNotes, TaskEdit } from "../../api/aiEdit";
 import { applyTaskUpdate, TASK_CHANGED } from "../../api/aiTools.service";
 import { Area } from "../../api/areas";
 import { Project } from "../../api/captureTask.service";
@@ -11,6 +22,20 @@ import { TaskSettings } from "../../api/taskSettings";
 import { refreshMenuBar } from "./launch";
 import { displayTitle } from "./taskUi";
 import { runUndoable } from "./undoUi";
+
+const MAX_LINES_SHOWN = 8;
+
+/** Asks before an edit deletes or rewords existing notes or subtasks. */
+async function confirmNotes(task: MarkdownTask, edit: TaskEdit): Promise<boolean> {
+  const removed = removedNotes(task, edit);
+  if (removed.length === 0) return true;
+  const more = removed.length - MAX_LINES_SHOWN;
+  return confirmAlert({
+    title: edit.clearNotes ? "Delete all notes and subtasks?" : "Replace notes and subtasks?",
+    message: `Removes:\n${removed.slice(0, MAX_LINES_SHOWN).join("\n")}${more > 0 ? `\nand ${more} more` : ""}`,
+    primaryAction: { title: edit.clearNotes ? "Delete" : "Replace", style: Alert.ActionStyle.Destructive },
+  });
+}
 
 /** Changes one task from a typed instruction. A list, not a form, so Enter submits straight from the text. */
 export function EditWithAI(props: {
@@ -35,7 +60,10 @@ export function EditWithAI(props: {
     try {
       const prompt = buildEditPrompt(task, text, projects, areas, settings.inboxNotePath);
       const reply = await AI.ask(prompt, { creativity: "none", signal });
-      if (!signal.aborted) return parseEdit(reply, task, projects, areas, settings.inboxNotePath);
+      if (!signal.aborted) {
+        const edit = parseEdit(reply, task, projects, areas, settings.inboxNotePath);
+        if ((await confirmNotes(task, edit)) && !signal.aborted) return edit;
+      }
     } catch (error) {
       if (!signal.aborted) {
         await showFailureToast(error, { title: "Task not changed" });
@@ -90,16 +118,18 @@ export function EditWithAI(props: {
       filtering={false}
       isLoading={isLoading}
     >
-      <List.Item
-        title={displayTitle(task)}
-        subtitle={task.note}
-        icon={Icon.Stars}
-        actions={
-          <ActionPanel>
-            <Action title="Apply Edit" icon={Icon.Checkmark} onAction={submit} />
-          </ActionPanel>
-        }
-      />
+      <List.Section title="Sends this task and your project and area details to Raycast AI">
+        <List.Item
+          title={displayTitle(task)}
+          subtitle={task.note}
+          icon={Icon.Stars}
+          actions={
+            <ActionPanel>
+              <Action title="Apply Edit" icon={Icon.Checkmark} onAction={submit} />
+            </ActionPanel>
+          }
+        />
+      </List.Section>
     </List>
   );
 }

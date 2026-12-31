@@ -9,8 +9,10 @@ type Input = {
   title?: string;
   /** Lines to add below the current notes, separated by \n. Use this for "add a note". */
   addNotes?: string;
-  /** Notes that replace all current notes and subtasks, separated by \n, or "none" to clear them. Only when the user asks to rewrite or clear notes. */
+  /** Notes that replace all current notes and subtasks, separated by \n. Only when the user asks to rewrite notes. */
   notes?: string;
+  /** True to delete all current notes and subtasks. Only when the user asks to clear them. Omit when sending notes. */
+  clearNotes?: boolean;
   /** New When date (the day the user plans to do it), yyyy-mm-dd, or "none" to clear it. Omit to keep it. */
   when?: string;
   /** New deadline, yyyy-mm-dd, or "none" to clear it. Omit to keep it. */
@@ -45,6 +47,7 @@ function changes(input: Input, currentNotes: string, destination?: string) {
     if (currentNotes) rows.push({ name: "Replaces notes", value: currentNotes });
     rows.push({ name: "Notes", value: set(input.notes) });
   }
+  if (input.clearNotes && currentNotes) rows.push({ name: "Deletes notes", value: currentNotes });
   if (set(input.addNotes)) rows.push({ name: "Add notes", value: set(input.addNotes) });
   return rows;
 }

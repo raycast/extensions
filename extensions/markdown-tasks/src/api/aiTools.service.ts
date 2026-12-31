@@ -536,7 +536,9 @@ export function unchanged(fresh: string[], expected: string[]): true {
 export interface TaskUpdate {
   id: string;
   title?: string;
+  /** Replaces all notes and subtasks. Always literal text: only clearNotes deletes them. */
   notes?: string;
+  clearNotes?: boolean;
   addNotes?: string;
   when?: string;
   due?: string;
@@ -577,6 +579,7 @@ export function editBlock(block: string[], u: Partial<TaskUpdate>, followUp?: st
   const due = dateChange(u.due, "due");
   const priority = priorityChange(u.priority);
 
+  if (u.clearNotes && u.notes?.trim()) throw new Error("Send notes or clearNotes, not both.");
   if (u.waiting && u.doing) throw new Error("A task can't be waiting and doing at once.");
   const title = u.title?.trim();
   if (title) {
@@ -608,8 +611,7 @@ export function editBlock(block: string[], u: Partial<TaskUpdate>, followUp?: st
         ? lineEdits.cancel(line, now)
         : lineEdits.reopen(line);
   }
-  const notes = u.notes?.trim();
-  let children = !notes ? block.slice(1) : CLEAR.has(notes.toLowerCase()) ? [] : notesToChildren(u.notes ?? "", line);
+  let children = u.clearNotes ? [] : u.notes?.trim() ? notesToChildren(u.notes, line) : block.slice(1);
   if (u.addNotes?.trim()) children = [...children, ...notesToChildren(u.addNotes, line)];
   return [line, ...children];
 }

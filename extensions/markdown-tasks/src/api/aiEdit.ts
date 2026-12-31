@@ -44,7 +44,8 @@ export function buildEditPrompt(
 Fields
 - title: string. Keep the user's wording; change it only when asked to.
 - addNotes: string, lines added below the current notes. Use this to add a note or subtask.
-- notes: string that replaces ALL current notes and subtasks, or "none" to clear them. Only when the user asks to rewrite, change, remove or clear existing notes. Keep every line they didn't ask to change.
+- notes: string that replaces ALL current notes and subtasks. Only when the user asks to rewrite, change or remove some of them. Keep every line they didn't ask to change.
+- clearNotes: true to delete ALL notes and subtasks. Only when the user asks for that. Never send it with notes.
 - when: yyyy-mm-dd, the day the user plans to do it, or "none" to clear it. A bare date ("friday") is a when date.
 - due: yyyy-mm-dd deadline, or "none" to clear it. Only for words like due, by, deadline.
 - priority: "highest", "high", "medium", "low", "lowest", or "none" to clear it.
@@ -122,7 +123,10 @@ export function parseEdit(
 
   const currentNotes = childNotes(task).join("\n");
   const notes = text("notes");
-  if (notes && notes !== (currentNotes || "none")) edit.notes = notes;
+  const clearNotes = flag("clearNotes");
+  if (notes && clearNotes) throw new Error(UNUSABLE);
+  if (notes && notes !== currentNotes) edit.notes = notes;
+  if (clearNotes && currentNotes) edit.clearNotes = true;
   const addNotes = text("addNotes");
   if (addNotes) edit.addNotes = addNotes;
 
@@ -176,6 +180,21 @@ export function parseEdit(
   return edit;
 }
 
+/** Current notes and subtasks an edit would delete or reword, to confirm before saving. */
+export function removedNotes(task: MarkdownTask, edit: TaskEdit): string[] {
+  if (!edit.clearNotes && !edit.notes) return [];
+  const clean = (line: string) => line.trim().replace(/^[-*+]\s+/, "");
+  const kept = edit.clearNotes ? [] : (edit.notes ?? "").split(/\r?\n/).map(clean);
+  return childNotes(task)
+    .map(clean)
+    .filter((line) => {
+      if (!line) return false;
+      const at = kept.indexOf(line);
+      if (at >= 0) kept.splice(at, 1);
+      return at < 0;
+    });
+}
+
 /** What an edit changed, for the toast: "when 2026-12-18, high priority, note added". */
 export function describeEdit(edit: TaskEdit, projects: Project[]): string {
   const date = (label: string, value?: string) =>
@@ -183,7 +202,7 @@ export function describeEdit(edit: TaskEdit, projects: Project[]): string {
   const project = projects.find((p) => p.relativePath === edit.project)?.title ?? edit.project ?? edit.area;
   return [
     // Replacing notes can drop lines, so it goes first where the toast can't truncate it.
-    edit.notes && (edit.notes.trim().toLowerCase() === "none" ? "notes cleared" : "notes replaced"),
+    edit.clearNotes ? "notes cleared" : edit.notes && "notes replaced",
     edit.status && (edit.status === "open" ? "reopened" : edit.status === "cancelled" ? "canceled" : "completed"),
     project && `moved to ${project}`,
     edit.title && "title",
