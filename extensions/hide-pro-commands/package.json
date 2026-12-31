@@ -1,0 +1,49 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "hide-pro-commands",
+  "title": "Hide Pro Commands",
+  "description": "Turn off the commands that need Raycast Pro, all at once or one by one, and restore them later",
+  "icon": "icon.png",
+  "author": "kikidoyouloveme",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "manage",
+      "title": "Manage Pro Commands",
+      "description": "Lists the commands that need Raycast Pro and turns them on or off",
+      "mode": "view"
+    },
+    {
+      "name": "verify",
+      "title": "Compare Two Raycast Exports",
+      "description": "Checks that the last change worked and lists any other setting that differs",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0"
+  }
+}
