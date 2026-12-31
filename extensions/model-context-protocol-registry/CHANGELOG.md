@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add VDClip MCP Server] - {PR_MERGE_DATE}
+
+- Add VDClip to the official registry: turn long videos into captioned short clips and schedule social posts. Hosted Streamable HTTP server at https://mcp.vdclip.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
