@@ -1,4 +1,5 @@
 import { showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execa } from "execa";
 import RepromptForm from "~/components/RepromptForm";
 import { useSession } from "~/context/session";
@@ -39,7 +40,7 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
       isPasswordCorrect = await session.confirmMasterPassword(password);
     } catch (error) {
       captureException("Failed to confirm master password", error);
-      await showToast(Toast.Style.Failure, "Confirmation failed", "Please try again");
+      await showFailureToast(error, { title: "Confirmation failed" });
       if (attemptedBiometrics) await reopenWindow();
       return;
     }

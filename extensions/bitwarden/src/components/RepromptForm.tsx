@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { captureException } from "~/utils/development";
 import { platform } from "~/utils/platform";
@@ -25,7 +26,7 @@ const RepromptForm = (props: RepromptFormProps) => {
       await onConfirm(password);
     } catch (error) {
       captureException("Failed to confirm master password", error);
-      await showToast(Toast.Style.Failure, "Confirmation failed", "Please try again");
+      await showFailureToast(error, { title: "Confirmation failed" });
     } finally {
       setIsLoading(false);
     }

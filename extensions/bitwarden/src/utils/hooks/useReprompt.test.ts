@@ -1,4 +1,5 @@
 import { getPreferenceValues, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execa } from "execa";
 import { ReactElement } from "react";
 import RepromptForm, { RepromptFormProps } from "~/components/RepromptForm";
@@ -12,6 +13,10 @@ jest.mock("react/jsx-runtime", () => ({
   Fragment: Symbol.for("react.fragment"),
   jsx: (type: unknown, props: Record<string, unknown>) => ({ type, props }),
   jsxs: (type: unknown, props: Record<string, unknown>) => ({ type, props }),
+}));
+
+jest.mock("@raycast/utils", () => ({
+  showFailureToast: jest.fn(),
 }));
 
 jest.mock("execa", () => ({
@@ -30,6 +35,7 @@ jest.mock("~/context/session", () => ({
 
 const execaMock = jest.mocked(execa);
 const showToastMock = jest.mocked(showToast);
+const showFailureToastMock = jest.mocked(showFailureToast);
 const useSessionMock = jest.mocked(useSession);
 const useNavigationMock = jest.mocked(useNavigation);
 const getPreferenceValuesMock = jest.mocked(getPreferenceValues);
@@ -116,13 +122,14 @@ describe("useReprompt", () => {
   });
 
   it("surfaces a failure toast when confirmMasterPassword rejects unexpectedly", async () => {
-    const confirmMasterPassword = jest.fn().mockRejectedValue(new Error("hashing failed"));
+    const error = new Error("hashing failed");
+    const confirmMasterPassword = jest.fn().mockRejectedValue(error);
     const { onConfirm, pop } = SetupReprompt(confirmMasterPassword);
 
     await onConfirm("secret");
 
     expect(captureExceptionMock).toHaveBeenCalled();
-    expect(showToastMock).toHaveBeenCalledWith(Toast.Style.Failure, "Confirmation failed", "Please try again");
+    expect(showFailureToastMock).toHaveBeenCalledWith(error, { title: "Confirmation failed" });
     expect(execaMock).not.toHaveBeenCalled();
     expect(pop).not.toHaveBeenCalled();
   });
@@ -130,7 +137,8 @@ describe("useReprompt", () => {
 
 describe("RepromptForm", () => {
   it("shows a failure toast when onConfirm rejects", async () => {
-    const onConfirm = jest.fn().mockRejectedValue(new Error("boom"));
+    const error = new Error("boom");
+    const onConfirm = jest.fn().mockRejectedValue(error);
     const tree = RepromptForm({ description: "Copy password", onConfirm }) as unknown as {
       props: {
         actions: { props: { children: Array<{ props?: { title?: string; onAction?: () => Promise<void> } }> } };
@@ -144,6 +152,6 @@ describe("RepromptForm", () => {
     await confirmAction!.props!.onAction!();
 
     expect(captureExceptionMock).toHaveBeenCalled();
-    expect(showToastMock).toHaveBeenCalledWith(Toast.Style.Failure, "Confirmation failed", "Please try again");
+    expect(showFailureToastMock).toHaveBeenCalledWith(error, { title: "Confirmation failed" });
   });
 });
