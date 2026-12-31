@@ -1,5 +1,10 @@
 # Open in Visual Studio Code Changelog
 
+## [Open the Right Folder on Windows] - {PR_MERGE_DATE}
+
+- Folders and files with letters such as ż, é or ü in their name now open correctly
+- With several File Explorer windows or tabs open, the one in front is used
+
 ## [Fix: Localized File Explorer Support] - 2025-12-19
 
 - Fixed compatibility with localized File Explorer names by using frontmost application detection

@@ -23,60 +23,34 @@ export const getSelectedFinderWindow = async (): Promise<string> => {
   }
 };
 
-export const getSelectedFileExplorerItems = async () => {
-  const script = `
-function Get-SelectedExplorerItemsInternal {
-    [CmdletBinding()]
-    Param()
-    $shell = New-Object -ComObject Shell.Application
-    $selectedPaths = @()
-    foreach ($window in $shell.Windows()) {
-        try {
-            if ($window.Document -and $window.Document.Folder -and $window.Document.SelectedItems) {
-                $items = $window.Document.SelectedItems()
-                if ($items.Count -gt 0) {
-                    foreach ($item in $items) {
-                        $selectedPaths += $item.Path
-                    }
-                    return $selectedPaths
-                }
-            }
-        }
-        catch { }
-    }
-    return $selectedPaths
-}
-Get-SelectedExplorerItemsInternal | ForEach-Object { Write-Output $_ }
-  `;
+// Shell.Application lists File Explorer tabs in the order they were opened, so UI Automation is used to find the
+// window in front, and its title to find the visible tab. Without UTF-8 output, non-ASCII paths come back garbled.
+const frontExplorerTabScript = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$tabs = @((New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.Document.Folder })
+$isExplorer = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'CabinetWClass')
+$front = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $isExplorer)
+if ($front) { $tabs = @($tabs | Where-Object { $_.HWND -eq $front.Current.NativeWindowHandle }) }
+$tab = $tabs | Where-Object { $front -and ($front.Current.Name.StartsWith($_.LocationName) -or $front.Current.Name.StartsWith($_.Document.Folder.Self.Path)) } | Select-Object -First 1
+if (-not $tab) { $tab = $tabs | Select-Object -First 1 }
+`;
 
-  const rawOutput = await runPowerShellScript(script);
-  const paths = rawOutput
+export const getSelectedFileExplorerItems = async () => {
+  const rawOutput = await runPowerShellScript(`${frontExplorerTabScript}
+if ($tab) { $tab.Document.SelectedItems() | ForEach-Object { $_.Path } }
+`);
+
+  return rawOutput
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "")
-    .flatMap((path) => ({ path: path }));
-  return paths;
+    .map((path) => ({ path }));
 };
 
 export const getCurrentExplorerPath = async () => {
-  const script = `
-        function Get-CurrentExplorerPathInternal {
-            $shell = New-Object -ComObject Shell.Application
-            $foundPath = ""
-            foreach ($window in $shell.Windows()) {
-                try {
-                    if ($window.Document -and $window.Document.Folder -and $window.Document.Folder.Self.Path) {
-                        $path = $window.Document.Folder.Self.Path
-                        $foundPath = $path
-                        break
-                    }
-                }
-                catch { }
-            }
-            return $foundPath
-        }
-        Get-CurrentExplorerPathInternal
-    `;
-  const path = (await runPowerShellScript(script)).trim();
+  const path = await runPowerShellScript(`${frontExplorerTabScript}
+if ($tab -and $tab.Document.Folder.Self.IsFileSystem) { $tab.Document.Folder.Self.Path }
+`);
 
-  return path;
+  return path.trim();
 };
