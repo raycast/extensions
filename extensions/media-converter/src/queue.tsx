@@ -46,9 +46,15 @@ export default function Command() {
           ? (await resolveTargetSizeQuality(job.input, job.outputFormat, job.quality, job.targetSizeMb, job.trim))
               .quality
           : job.quality;
+        let dateWarning: string | undefined;
         const output = await convertMedia(job.input, job.outputFormat, quality, {
+          onDateWarning: () => {
+            dateWarning = "Modification date not preserved";
+          },
           outputDir: job.outputDir,
           stripMetadata: job.stripMetadata,
+          removeLocation: job.removeLocation,
+          preserveFileDates: job.preserveFileDates,
           replaceOriginal: job.replaceOriginal,
           trim: job.trim,
           signal: controller.signal,
@@ -59,7 +65,7 @@ export default function Command() {
             );
           },
         });
-        await patchQueueJob(job.id, { status: "completed", progress: 100, output, error: undefined });
+        await patchQueueJob(job.id, { status: "completed", progress: 100, output, error: dateWarning });
         try {
           await recordConversionHistory({
             input: job.input,
@@ -69,6 +75,8 @@ export default function Command() {
             mediaType: job.mediaType,
             trim: job.trim,
             stripMetadata: job.stripMetadata,
+            removeLocation: job.removeLocation,
+            preserveFileDates: job.preserveFileDates,
             outputDir: job.outputDir,
             durationMs: Date.now() - startedAt,
             inputBytes,
@@ -195,6 +203,7 @@ export default function Command() {
 
 function statusLabel(job: QueueJob): string {
   if (job.status === "running") return `${job.progress}%`;
+  if (job.status === "completed" && job.error) return `Completed · ${job.error}`;
   if (job.error && ["failed", "interrupted"].includes(job.status)) return `${job.status} · ${job.error}`;
   return job.status;
 }

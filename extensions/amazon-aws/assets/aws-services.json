@@ -12,17 +12,6 @@
       }
     },
     {
-      "id": "a4b",
-      "title": "Alexa for Business",
-      "subtitle": "Alexa for Business Provides Tools to Manage Alexa in Your Organization",
-      "match": "a4b Alexa for Business",
-      "arg": "/a4b/home",
-      "autocomplete": "Alexa for Business",
-      "icon": {
-        "path": "./aws-icons/a4b.png"
-      }
-    },
-    {
       "id": "access-analyzer",
       "title": "Access Analyzer",
       "match": "access-analyzer Access Analyzer",
@@ -252,17 +241,6 @@
       }
     },
     {
-      "id": "chime",
-      "title": "Amazon Chime",
-      "subtitle": "Amazon Chime is a communications service that transforms online meetings",
-      "match": "chime Amazon Chime",
-      "arg": "https://chime.aws.amazon.com",
-      "autocomplete": "Amazon Chime",
-      "icon": {
-        "path": "./aws-icons/chime.png"
-      }
-    },
-    {
       "id": "cloud9",
       "title": "Cloud9",
       "subtitle": "A Cloud IDE for Writing, Running, and Debugging Code",
@@ -322,7 +300,7 @@
       "title": "CloudSearch",
       "subtitle": "Managed Search Service",
       "match": "cs CloudSearch",
-      "arg": "/cloudsearch/home",
+      "arg": "/cloudsearchv2/home",
       "autocomplete": "CloudSearch",
       "icon": {
         "path": "./aws-icons/cs.png"
@@ -453,7 +431,7 @@
       "id": "cfgr",
       "title": "Config Rules",
       "match": "cfgr Config Rules",
-      "arg": "/configrules/home",
+      "arg": "/config/home#/rules",
       "autocomplete": "Config Rules",
       "icon": {
         "path": "./aws-icons/cfgr.png"
@@ -525,39 +503,6 @@
       }
     },
     {
-      "id": "deepcomposer",
-      "title": "AWS DeepComposer",
-      "subtitle": "AWS DeepComposer allows developers of all skill levels to get started with Generative AI.",
-      "match": "deepcomposer AWS DeepComposer",
-      "arg": "/deepcomposer/home",
-      "autocomplete": "AWS DeepComposer",
-      "icon": {
-        "path": "./aws-icons/deepcomposer.png"
-      }
-    },
-    {
-      "id": "deeplens",
-      "title": "AWS DeepLens",
-      "subtitle": "Deep Learning Enabled Video Camera",
-      "match": "deeplens AWS DeepLens",
-      "arg": "/deeplens/home",
-      "autocomplete": "AWS DeepLens",
-      "icon": {
-        "path": "./aws-icons/deeplens.png"
-      }
-    },
-    {
-      "id": "deepracer",
-      "title": "AWS DeepRacer",
-      "subtitle": "Fully autonomous 1/18th scale race car, driven by machine learning",
-      "match": "deepracer AWS DeepRacer",
-      "arg": "/deepracer/home",
-      "autocomplete": "AWS DeepRacer",
-      "icon": {
-        "path": "./aws-icons/deepracer.png"
-      }
-    },
-    {
       "id": "detective",
       "title": "Detective",
       "subtitle": "Investigate and analyze potential security issues",
@@ -595,7 +540,7 @@
       "title": "Direct Connect",
       "subtitle": "Dedicated Network Connection to AWS",
       "match": "dc Direct Connect",
-      "arg": "/directconnect/home",
+      "arg": "/directconnect/v2/home",
       "autocomplete": "Direct Connect",
       "icon": {
         "path": "./aws-icons/dc.png"
@@ -671,7 +616,7 @@
       "id": "spt",
       "title": "EC2 Spot",
       "match": "spt EC2 Spot",
-      "arg": "/ec2spot/home",
+      "arg": "/ec2/home#SpotInstances:",
       "autocomplete": "EC2 Spot",
       "icon": {
         "path": "./aws-icons/spt.png"
@@ -741,17 +686,6 @@
       "autocomplete": "EMR",
       "icon": {
         "path": "./aws-icons/emr.png"
-      }
-    },
-    {
-      "id": "ets",
-      "title": "Elastic Transcoder",
-      "subtitle": "Easy-to-Use Scalable Media Transcoding",
-      "match": "ets Elastic Transcoder",
-      "arg": "/elastictranscoder/home",
-      "autocomplete": "Elastic Transcoder",
-      "icon": {
-        "path": "./aws-icons/ets.png"
       }
     },
     {
@@ -908,17 +842,6 @@
       }
     },
     {
-      "id": "honeycode",
-      "title": "Amazon Honeycode",
-      "subtitle": "Build mobile and web apps without programming",
-      "match": "honeycode Amazon Honeycode",
-      "arg": "/honeycode/home",
-      "autocomplete": "Amazon Honeycode",
-      "icon": {
-        "path": "./aws-icons/honeycode.png"
-      }
-    },
-    {
       "id": "iam",
       "title": "IAM",
       "subtitle": "Manage access to AWS resources",
@@ -956,7 +879,7 @@
       "title": "Inspector",
       "subtitle": "Analyze Application Security",
       "match": "ins Inspector",
-      "arg": "/inspector/home",
+      "arg": "/inspector/v2/home",
       "autocomplete": "Inspector",
       "icon": {
         "path": "./aws-icons/ins.png"
@@ -974,28 +897,6 @@
       }
     },
     {
-      "id": "iot1click",
-      "title": "IoT 1-Click",
-      "subtitle": "Trigger AWS Lambda functions from simple devices",
-      "match": "iot1click IoT 1-Click",
-      "arg": "/iot1click/home",
-      "autocomplete": "IoT 1-Click",
-      "icon": {
-        "path": "./aws-icons/iot1click.png"
-      }
-    },
-    {
-      "id": "iotanalytics",
-      "title": "IoT Analytics",
-      "subtitle": "Collect, preprocess, store, analyze and visualize data of IoT devices",
-      "match": "iotanalytics IoT Analytics",
-      "arg": "/iotanalytics/home",
-      "autocomplete": "IoT Analytics",
-      "icon": {
-        "path": "./aws-icons/iotanalytics.png"
-      }
-    },
-    {
       "id": "iotdm",
       "title": "IoT Device Management",
       "subtitle": "Securely Manage Fleets as Small as One Device, or as Broad as Millions of Devices",
@@ -1007,17 +908,6 @@
       }
     },
     {
-      "id": "iotevents",
-      "title": "IoT Events",
-      "subtitle": "Monitor device fleets for changes and trigger alerts to respond",
-      "match": "iotevents IoT Events",
-      "arg": "/iotevents/home",
-      "autocomplete": "IoT Events",
-      "icon": {
-        "path": "./aws-icons/iotevents.png"
-      }
-    },
-    {
       "id": "iotsitewise",
       "title": "IoT SiteWise",
       "subtitle": "Data driven decisions in Industrial operations",
@@ -1026,17 +916,6 @@
       "autocomplete": "IoT SiteWise",
       "icon": {
         "path": "./aws-icons/iotsitewise.png"
-      }
-    },
-    {
-      "id": "iq",
-      "title": "AWS IQ",
-      "subtitle": "Complete projects faster with help from third-party AWS Certified experts",
-      "match": "iq AWS IQ",
-      "arg": "https://iq.aws.amazon.com/?utm=csl",
-      "autocomplete": "AWS IQ",
-      "icon": {
-        "path": "./aws-icons/iq.png"
       }
     },
     {
@@ -1064,8 +943,8 @@
     {
       "id": "kia",
       "title": "Kinesis Analytics",
-      "match": "kia Kinesis Analytics",
-      "arg": "/kinesisanalytics/home",
+      "match": "kia Kinesis Analytics Managed Service for Apache Flink",
+      "arg": "/flink/home",
       "autocomplete": "Kinesis Analytics",
       "icon": {
         "path": "./aws-icons/kia.png"
@@ -1120,7 +999,7 @@
       "title": "Amazon Lex",
       "subtitle": "Build Voice and Text Chatbots",
       "match": "lex Amazon Lex",
-      "arg": "/lex/home",
+      "arg": "/lexv2/home",
       "autocomplete": "Amazon Lex",
       "icon": {
         "path": "./aws-icons/lex.png"
@@ -1259,17 +1138,6 @@
       }
     },
     {
-      "id": "mh",
-      "title": "Mobile Hub",
-      "subtitle": "Build, Test, and Monitor Mobile Apps",
-      "match": "mh Mobile Hub",
-      "arg": "/mobilehub/home",
-      "autocomplete": "Mobile Hub",
-      "icon": {
-        "path": "./aws-icons/mh.png"
-      }
-    },
-    {
       "id": "msk",
       "title": "MSK",
       "subtitle": "Fully managed, highly available, and secure service for Apache Kafka",
@@ -1347,17 +1215,6 @@
       }
     },
     {
-      "id": "qldb",
-      "title": "Amazon QLDB",
-      "subtitle": "Fully managed ledger database",
-      "match": "qldb Amazon QLDB",
-      "arg": "/qldb/home",
-      "autocomplete": "Amazon QLDB",
-      "icon": {
-        "path": "./aws-icons/qldb.png"
-      }
-    },
-    {
       "id": "qs",
       "title": "QuickSight",
       "subtitle": "Fast, easy to use business analytics",
@@ -1421,17 +1278,6 @@
       "autocomplete": "Resource Groups &amp; Tag Editor",
       "icon": {
         "path": "./aws-icons/resource-groups.png"
-      }
-    },
-    {
-      "id": "robomaker",
-      "title": "AWS RoboMaker",
-      "subtitle": "Develop, test, and deploy intelligent robotics applications",
-      "match": "robomaker AWS RoboMaker",
-      "arg": "/robomaker/home",
-      "autocomplete": "AWS RoboMaker",
-      "icon": {
-        "path": "./aws-icons/robomaker.png"
       }
     },
     {
@@ -1509,17 +1355,6 @@
       "autocomplete": "Serverless Application Repository",
       "icon": {
         "path": "./aws-icons/serverlessrepo.png"
-      }
-    },
-    {
-      "id": "servermigration",
-      "title": "Server Migration Service",
-      "subtitle": "Migrate on-premises servers to AWS",
-      "match": "servermigration Server Migration Service",
-      "arg": "/servermigration/home",
-      "autocomplete": "Server Migration Service",
-      "icon": {
-        "path": "./aws-icons/servermigration.png"
       }
     },
     {
@@ -1615,7 +1450,7 @@
       "title": "SWF",
       "subtitle": "Workflow Service for Coordinating Application Components",
       "match": "swf SWF",
-      "arg": "/swf/home",
+      "arg": "/swf/v2/home",
       "autocomplete": "SWF",
       "icon": {
         "path": "./aws-icons/swf.png"
@@ -1625,7 +1460,7 @@
       "id": "synthetics",
       "title": "Synthetics",
       "match": "synthetics Synthetics",
-      "arg": "/synthetics/home",
+      "arg": "/cloudwatch/home#synthetics:",
       "autocomplete": "Synthetics",
       "icon": {
         "path": "./aws-icons/home.png"
@@ -1651,17 +1486,6 @@
       "autocomplete": "Amazon Textract",
       "icon": {
         "path": "./aws-icons/textract.png"
-      }
-    },
-    {
-      "id": "thingsgraph",
-      "title": "IoT Things Graph",
-      "subtitle": "Easily connect devices and web services to build IoT applications",
-      "match": "thingsgraph IoT Things Graph",
-      "arg": "/thingsgraph/home",
-      "autocomplete": "IoT Things Graph",
-      "icon": {
-        "path": "./aws-icons/thingsgraph.png"
       }
     },
     {
@@ -1753,17 +1577,6 @@
       }
     },
     {
-      "id": "worklink",
-      "title": "WorkLink",
-      "subtitle": "Enable secure mobile access to internal websites and web apps",
-      "match": "worklink WorkLink",
-      "arg": "/worklink/home",
-      "autocomplete": "WorkLink",
-      "icon": {
-        "path": "./aws-icons/worklink.png"
-      }
-    },
-    {
       "id": "wkm",
       "title": "WorkMail",
       "subtitle": "Secure Email and Calendaring Service",
@@ -1779,7 +1592,7 @@
       "title": "WorkSpaces",
       "subtitle": "Desktops in the Cloud",
       "match": "wks WorkSpaces",
-      "arg": "/workspaces/home",
+      "arg": "/workspaces/v2/home",
       "autocomplete": "WorkSpaces",
       "icon": {
         "path": "./aws-icons/wks.png"
@@ -1872,39 +1685,6 @@
       }
     },
     {
-      "id": "poirot",
-      "title": "Amazon Lookout for Metrics",
-      "subtitle": "Accurately detect anomalies in your business metrics and quickly understand why",
-      "match": "poirot Amazon Lookout for Metrics",
-      "arg": "/lookoutmetrics/home",
-      "autocomplete": "Amazon Lookout for Metrics",
-      "icon": {
-        "path": "./aws-icons/lookoutformetrics.png"
-      }
-    },
-    {
-      "id": "omni",
-      "title": "AWS Panorama",
-      "subtitle": "Enabling computer vision applications at the edge",
-      "match": "omni AWS Panorama",
-      "arg": "/panorama/home",
-      "autocomplete": "AWS Panorama",
-      "icon": {
-        "path": "./aws-icons/panorama.png"
-      }
-    },
-    {
-      "id": "hogun",
-      "title": "Amazon Lookout for Equipment",
-      "subtitle": "Detect abnormal equipment behavior by analyzing sensor data",
-      "match": "hogun Amazon Lookout for Equipment",
-      "arg": "/lookoutequipment/home",
-      "autocomplete": "Amazon Lookout for Equipment",
-      "icon": {
-        "path": "./aws-icons/lookoutforequipment.png"
-      }
-    },
-    {
       "id": "grafana",
       "title": "Amazon Grafana",
       "subtitle": "Fully managed Grafana service for interactive data visualizations and dashboarding",
@@ -1916,17 +1696,6 @@
       }
     },
     {
-      "id": "sumerian",
-      "title": "Amazon Sumerian",
-      "subtitle": "Build VR, AR, and 3D applications",
-      "match": "sumerian Amazon Sumerian",
-      "arg": "/sumerianv2/home",
-      "autocomplete": "Amazon Sumerian",
-      "icon": {
-        "path": "./aws-icons/sumerian.png"
-      }
-    },
-    {
       "id": "stealfire",
       "title": "Amazon Prometheus",
       "subtitle": "A fully managed Prometheus-compatible monitoring service.",
@@ -1935,28 +1704,6 @@
       "autocomplete": "Amazon Prometheus",
       "icon": {
         "path": "./aws-icons/prometheus.png"
-      }
-    },
-    {
-      "id": "ops",
-      "title": "OpsWorks",
-      "subtitle": "Configuration Management with Chef and Puppet",
-      "match": "ops OpsWorks",
-      "arg": "/opsworks/landing/home",
-      "autocomplete": "OpsWorks",
-      "icon": {
-        "path": "./aws-icons/ops.png"
-      }
-    },
-    {
-      "id": "lyra",
-      "title": "Amazon Lookout for Vision",
-      "subtitle": "Identify defects using computer vision to automate quality inspection.",
-      "match": "lyra Amazon Lookout for Vision",
-      "arg": "/lookoutvision/home",
-      "autocomplete": "Amazon Lookout for Vision",
-      "icon": {
-        "path": "./aws-icons/lookoutforvision.png"
       }
     },
     {
@@ -2091,16 +1838,6 @@
       }
     },
     {
-      "id": "storagegatewayv3",
-      "title": null,
-      "match": "storagegatewayv3 null",
-      "arg": "/storagegatewayv3/home",
-      "autocomplete": null,
-      "icon": {
-        "path": "./aws-icons/storagegatewayv3.png"
-      }
-    },
-    {
       "id": "aos",
       "title": "OpenSearch Service",
       "subtitle": "Run and Scale OpenSearch Clusters",
@@ -2109,16 +1846,6 @@
       "autocomplete": "OpenSearch Service",
       "icon": {
         "path": "./aws-icons/aos.png"
-      }
-    },
-    {
-      "id": "harrier",
-      "title": null,
-      "match": "harrier null",
-      "arg": "/elasticviews/home",
-      "autocomplete": null,
-      "icon": {
-        "path": "./aws-icons/harrier.png"
       }
     },
     {
@@ -2184,16 +1911,6 @@
       "autocomplete": "Launch Wizard",
       "icon": {
         "path": "./aws-icons/launchwizard.png"
-      }
-    },
-    {
-      "id": "wam",
-      "title": null,
-      "match": "wam null",
-      "arg": "/wam/home",
-      "autocomplete": null,
-      "icon": {
-        "path": "./aws-icons/wam.png"
       }
     },
     {

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Grid, ActionPanel, Action, Icon } from "@raycast/api";
 
+import EditMovieTagsForm from "@/lib/components/EditMovieTagsForm";
 import { OpenPreferencesAction } from "@/lib/components/OpenPreferencesAction";
 import { useInstanceManager } from "@/lib/hooks/useInstanceManager";
 import { useMovies } from "@/lib/hooks/useRadarrAPI";
@@ -68,6 +69,14 @@ export default function MovieLibrary() {
               )}
             </ActionPanel.Section>
             <ActionPanel.Section>
+              {selectedInstance && (
+                <Action.Push
+                  title="Edit Tags"
+                  icon={Icon.Tag}
+                  shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
+                  target={<EditMovieTagsForm movie={movie} instance={selectedInstance} onSaved={mutate} />}
+                />
+              )}
               <Action title="Refresh" icon={Icon.RotateClockwise} onAction={mutate} />
             </ActionPanel.Section>
             {instances.length > 1 && (

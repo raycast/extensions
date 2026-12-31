@@ -5,12 +5,39 @@ import { CopilotUsage, fetchCopilotUsage } from "../services/copilot";
 
 type Quota = CopilotUsage["chatMessages"];
 
-async function fetchWidgetUsage(): Promise<CopilotUsage | null> {
+async function fetchWidgetUsage(): Promise<CopilotUsage | undefined> {
   const tokens = await client.getTokens();
-  if (!tokens) {
-    return null;
+  if (!tokens?.accessToken) {
+    return undefined;
   }
-  return fetchCopilotUsage(tokens.accessToken);
+
+  let token = tokens.accessToken;
+  if (tokens.refreshToken && tokens.isExpired()) {
+    // OAuthService's refresh flow can fall back to interactive authorization.
+    const response = await fetch(provider.refreshTokenUrl ?? provider.tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: provider.clientId,
+        refresh_token: tokens.refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to refresh GitHub token: ${response.status} ${response.statusText}`);
+    }
+    const refreshedTokens = provider.tokenRefreshResponseParser(await response.json());
+    if (typeof refreshedTokens.access_token !== "string" || !refreshedTokens.access_token) {
+      throw new Error("Failed to refresh GitHub token: no access token returned");
+    }
+    await client.setTokens({
+      ...refreshedTokens,
+      refresh_token: refreshedTokens.refresh_token ?? tokens.refreshToken,
+    });
+    token = refreshedTokens.access_token;
+  }
+
+  return fetchCopilotUsage(token);
 }
 
 function getUsageColor(percentageUsed: number): Color {
@@ -35,7 +62,7 @@ function formatResetDate(resetAt: string): string {
 
 function UsageGaugeItem(props: { id: string; title: string; icon: string; quota: Quota; resetAt: string }) {
   const { id, title, icon, quota, resetAt } = props;
-  const subtitle = `Resets ${formatResetDate(resetAt)}`;
+  const subtitle = resetAt ? `Resets ${formatResetDate(resetAt)}` : undefined;
   const gaugeIcon = { source: icon, tintColor: Color.PrimaryText };
 
   if (quota.limit === null) {
@@ -65,9 +92,9 @@ function UsageGaugeItem(props: { id: string; title: string; icon: string; quota:
   );
 }
 
-export default function CopilotUsageWidget() {
+function CopilotUsageWidget() {
   const preferences = getPreferenceValues<Preferences.Widgets.CopilotUsage>();
-  const { data: usage, isLoading, error, revalidate } = usePromise(fetchWidgetUsage);
+  const { data: usage, isLoading, error, revalidate } = usePromise(fetchWidgetUsage, []);
 
   async function connectGitHub() {
     try {
@@ -85,7 +112,7 @@ export default function CopilotUsageWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {usage === null ? <Action title="Connect GitHub" icon={Icon.Link} onAction={connectGitHub} /> : null}
+          {error || !usage ? <Action title="Connect GitHub" icon={Icon.Link} onAction={connectGitHub} /> : null}
           <Action.OpenInBrowser url="https://github.com/settings/billing/budgets" title="Manage Paid AI Credits" />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
@@ -93,7 +120,7 @@ export default function CopilotUsageWidget() {
     >
       {error ? (
         <Widget.EmptyState title="Could not load data" subtitle={error.message} />
-      ) : usage === null ? (
+      ) : !usage ? (
         <Widget.EmptyState title="Connect GitHub to load Copilot usage" />
       ) : usage && !hasEnabledPane ? (
         <Widget.EmptyState title="No usage panes enabled" subtitle="Choose panes in Widget Settings" />
@@ -131,3 +158,5 @@ export default function CopilotUsageWidget() {
     </Widget.Gauges>
   );
 }
+
+export default CopilotUsageWidget;

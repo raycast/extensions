@@ -114,7 +114,7 @@ export function BlockDetail(props: {
               <List.Item.Detail.Metadata.TagList.Item text={area.name} color={area.color} />
             </List.Item.Detail.Metadata.TagList>
           ) : null}
-          {activity ? <List.Item.Detail.Metadata.Label title="Activity" text={activity.name} /> : null}
+          {activity ? <List.Item.Detail.Metadata.Label title="Activity Type" text={activity.name} /> : null}
           {group ? <List.Item.Detail.Metadata.Label title="Group" text={groupTag(event)} /> : null}
           {group ? (
             <List.Item.Detail.Metadata.Label title="Shield" text={shieldLabel(event, areas, activityTypes)} />
