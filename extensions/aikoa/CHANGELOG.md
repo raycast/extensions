@@ -1,6 +1,6 @@
 # Aikoa Changelog
 
-## [Client, Time and Reminder in the Title] - {PR_MERGE_DATE}
+## [Client, Time and Reminder in the Title] - 2026-12-31
 
 - Type `#client` and `~2h` in the title to set who a task is for and the time it took.
 - End the title with a time, such as `at 16:00`, in Add Task to Today to get a reminder.
