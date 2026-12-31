@@ -1,0 +1,12 @@
+node_modules/
+dist/
+raycast-env.d.ts
+.DS_Store
+*.log
+
+# Local test evidence can show a real device. Never commit it.
+evidence/
+
+.env*
+*.pem
+*.key

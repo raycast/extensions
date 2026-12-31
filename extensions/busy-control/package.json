@@ -1,0 +1,150 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "busy-control",
+  "title": "BUSY Control",
+  "description": "Launch apps, set timers, change the display, and send text, images, and sounds to your BUSY Bar.",
+  "icon": "extension-icon.png",
+  "author": "ryan_caldwell",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "license": "MIT",
+  "version": "1.0.0",
+  "keywords": [
+    "busy bar",
+    "status",
+    "timer",
+    "focus",
+    "pomodoro",
+    "led",
+    "hardware"
+  ],
+  "commands": [
+    {
+      "name": "dashboard",
+      "title": "BUSY Dashboard",
+      "subtitle": "BUSY Control",
+      "description": "See the display, current app, timer, and device state.",
+      "mode": "view"
+    },
+    {
+      "name": "launch-app",
+      "title": "Launch BUSY App",
+      "subtitle": "BUSY Control",
+      "description": "Find and start an app that is installed on your BUSY Bar.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-apps",
+      "title": "Manage BUSY Apps",
+      "subtitle": "BUSY Control",
+      "description": "See which app is running, and launch, quit, or restart apps.",
+      "mode": "view"
+    },
+    {
+      "name": "control-display",
+      "title": "Control Display",
+      "subtitle": "BUSY Control",
+      "description": "Change the timer, brightness, volume, and display mode.",
+      "mode": "view",
+      "keywords": [
+        "brightness",
+        "volume",
+        "timer",
+        "busy"
+      ]
+    },
+    {
+      "name": "send-to-busy",
+      "title": "Send to BUSY",
+      "subtitle": "BUSY Control",
+      "description": "Send text, images, animations, and sounds to your BUSY Bar.",
+      "mode": "view"
+    },
+    {
+      "name": "device-settings",
+      "title": "Test BUSY Connection",
+      "subtitle": "BUSY Control",
+      "description": "Check the connection, access, and firmware compatibility of your BUSY Bar.",
+      "mode": "view",
+      "keywords": [
+        "busy",
+        "connection",
+        "password"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "host",
+      "title": "Device Address",
+      "description": "Hostname or IP address of your BUSY Bar. Try busybar.local first.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "busybar.local"
+    },
+    {
+      "name": "password",
+      "title": "Password",
+      "description": "HTTP access password from the BUSY Bar web interface. Leave it empty for USB.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Only for Wi-Fi"
+    },
+    {
+      "name": "timeout",
+      "title": "Request Timeout",
+      "description": "Time to wait for an answer from the BUSY Bar.",
+      "type": "dropdown",
+      "required": false,
+      "default": "5",
+      "data": [
+        {
+          "title": "3 seconds",
+          "value": "3"
+        },
+        {
+          "title": "5 seconds",
+          "value": "5"
+        },
+        {
+          "title": "10 seconds",
+          "value": "10"
+        },
+        {
+          "title": "20 seconds",
+          "value": "20"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "exifr": "^7.1.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "6.0",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:device": "node scripts/test-device.mjs",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
