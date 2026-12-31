@@ -17,6 +17,7 @@ import {
   Toast,
   Widget,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import {
   ArcaData,
   fetchAssignedTasks,
@@ -101,30 +102,48 @@ export function useArcaTasks() {
   const apiKey = rawApiKey?.trim() || undefined;
   const widgetName = environment.entryPointName;
   const [rawData, setRawData] = useState<ArcaData | null>(null);
-  const [widgetFilter, setWidgetFilterState] = useState(() => getCachedWidgetFilter(widgetName));
-  const [error, setError] = useState<string | null>(null);
+  const [widgetFilter, setWidgetFilterState] = useState(() => getCachedWidgetFilter(apiKey, widgetName));
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const [filterError, setFilterError] = useState<string | null>(null);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isFilterLoading, setIsFilterLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    setIsFilterLoading(true);
     const applyFilter = (filter: ReturnType<typeof getCachedWidgetFilter>) => {
       if (!cancelled) setWidgetFilterState(filter);
     };
 
-    loadWidgetFilter(widgetName)
-      .then(applyFilter)
-      .catch(() => undefined)
+    if (!apiKey) {
+      setIsFilterLoading(false);
+      return;
+    }
+
+    loadWidgetFilter(apiKey, widgetName)
+      .then((filter) => {
+        if (!cancelled) {
+          applyFilter(filter);
+          setFilterError(null);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setFilterError(error instanceof Error ? error.message : "Could not read saved widget filters");
+        }
+      })
       .finally(() => {
         if (!cancelled) setIsFilterLoading(false);
       });
-    const unsubscribe = subscribeWidgetFilter(widgetName, () => applyFilter(getCachedWidgetFilter(widgetName)));
+    const unsubscribe = subscribeWidgetFilter(apiKey, widgetName, () =>
+      applyFilter(getCachedWidgetFilter(apiKey, widgetName)),
+    );
 
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, [widgetName]);
+  }, [apiKey, widgetName]);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,7 +151,7 @@ export function useArcaTasks() {
     async function load() {
       if (!apiKey) {
         if (!cancelled) {
-          setError("Add your Arca API key in the extension preferences.");
+          setTaskError("Add your Arca API key in the extension preferences.");
           setIsDataLoading(false);
         }
         return;
@@ -143,10 +162,10 @@ export function useArcaTasks() {
         if (!cancelled) {
           setRawData(result);
           const failed = result.failedWorkspaces ?? [];
-          setError(failed.length > 0 ? `Couldn't load tasks from ${failed.join(", ")}` : null);
+          setTaskError(failed.length > 0 ? `Couldn't load tasks from ${failed.join(", ")}` : null);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Request failed");
+        if (!cancelled) setTaskError(err instanceof Error ? err.message : "Request failed");
       } finally {
         if (!cancelled) setIsDataLoading(false);
       }
@@ -160,7 +179,7 @@ export function useArcaTasks() {
 
   const data = rawData ? filterTasksByWidgetFilter(rawData, widgetFilter) : null;
 
-  return { apiKey, data, error, isLoading: isDataLoading || isFilterLoading };
+  return { apiKey, data, error: taskError ?? filterError, isLoading: isDataLoading || isFilterLoading };
 }
 
 // ── Task helpers ──────────────────────────────────────────────────────────────
@@ -275,16 +294,26 @@ export function buildTaskPrompt(task: Task, slugMap: Map<number, string>, descri
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
+async function launchArcaCommand(
+  name: "planned" | "my-tasks" | "create-task",
+  context?: { configureWidget?: boolean; widget?: string },
+) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not launch command" });
+  }
+}
+
 export function ChooseWorkspacesAction() {
   return (
     <Action
       title="Choose Widget Filters…"
       icon={Icon.Building}
       onAction={() =>
-        launchCommand({
-          name: "my-tasks",
-          type: LaunchType.UserInitiated,
-          context: { configureWidget: true, widget: environment.entryPointName },
+        launchArcaCommand("my-tasks", {
+          configureWidget: true,
+          widget: environment.entryPointName,
         })
       }
     />
@@ -324,21 +353,9 @@ export function TaskActionPanel({
       {includeWidgetActions && (
         <>
           <ChooseWorkspacesAction />
-          <Action
-            title="Open Planned Tasks"
-            icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "planned", type: LaunchType.UserInitiated })}
-          />
-          <Action
-            title="Open My Tasks"
-            icon={Icon.List}
-            onAction={() => launchCommand({ name: "my-tasks", type: LaunchType.UserInitiated })}
-          />
-          <Action
-            title="Create Task"
-            icon={Icon.Plus}
-            onAction={() => launchCommand({ name: "create-task", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Planned Tasks" icon={Icon.Calendar} onAction={() => launchArcaCommand("planned")} />
+          <Action title="Open My Tasks" icon={Icon.List} onAction={() => launchArcaCommand("my-tasks")} />
+          <Action title="Create Task" icon={Icon.Plus} onAction={() => launchArcaCommand("create-task")} />
         </>
       )}
     </ActionPanel>
@@ -351,33 +368,17 @@ export function SetupActionPanel({ primary = "planned" }: { primary?: "planned" 
       {primary === "configure" ? (
         <>
           <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          <Action
-            title="Open Planned Tasks"
-            icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "planned", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Planned Tasks" icon={Icon.Calendar} onAction={() => launchArcaCommand("planned")} />
         </>
       ) : (
         <>
-          <Action
-            title="Open Planned Tasks"
-            icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "planned", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Planned Tasks" icon={Icon.Calendar} onAction={() => launchArcaCommand("planned")} />
           <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </>
       )}
       <ChooseWorkspacesAction />
-      <Action
-        title="Open My Tasks"
-        icon={Icon.List}
-        onAction={() => launchCommand({ name: "my-tasks", type: LaunchType.UserInitiated })}
-      />
-      <Action
-        title="Create Task"
-        icon={Icon.Plus}
-        onAction={() => launchCommand({ name: "create-task", type: LaunchType.UserInitiated })}
-      />
+      <Action title="Open My Tasks" icon={Icon.List} onAction={() => launchArcaCommand("my-tasks")} />
+      <Action title="Create Task" icon={Icon.Plus} onAction={() => launchArcaCommand("create-task")} />
     </ActionPanel>
   );
 }
@@ -385,21 +386,9 @@ export function SetupActionPanel({ primary = "planned" }: { primary?: "planned" 
 export function TaskListCardActions() {
   return (
     <ActionPanel>
-      <Action
-        title="Open Planned Tasks"
-        icon={Icon.Calendar}
-        onAction={() => launchCommand({ name: "planned", type: LaunchType.UserInitiated })}
-      />
-      <Action
-        title="Open My Tasks"
-        icon={Icon.List}
-        onAction={() => launchCommand({ name: "my-tasks", type: LaunchType.UserInitiated })}
-      />
-      <Action
-        title="Create Task"
-        icon={Icon.Plus}
-        onAction={() => launchCommand({ name: "create-task", type: LaunchType.UserInitiated })}
-      />
+      <Action title="Open Planned Tasks" icon={Icon.Calendar} onAction={() => launchArcaCommand("planned")} />
+      <Action title="Open My Tasks" icon={Icon.List} onAction={() => launchArcaCommand("my-tasks")} />
+      <Action title="Create Task" icon={Icon.Plus} onAction={() => launchArcaCommand("create-task")} />
       <ChooseWorkspacesAction />
       <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel>
@@ -409,21 +398,9 @@ export function TaskListCardActions() {
 export function MyTasksCardActions() {
   return (
     <ActionPanel>
-      <Action
-        title="Open My Tasks"
-        icon={Icon.List}
-        onAction={() => launchCommand({ name: "my-tasks", type: LaunchType.UserInitiated })}
-      />
-      <Action
-        title="Create Task"
-        icon={Icon.Plus}
-        onAction={() => launchCommand({ name: "create-task", type: LaunchType.UserInitiated })}
-      />
-      <Action
-        title="Open Planned Tasks"
-        icon={Icon.Calendar}
-        onAction={() => launchCommand({ name: "planned", type: LaunchType.UserInitiated })}
-      />
+      <Action title="Open My Tasks" icon={Icon.List} onAction={() => launchArcaCommand("my-tasks")} />
+      <Action title="Create Task" icon={Icon.Plus} onAction={() => launchArcaCommand("create-task")} />
+      <Action title="Open Planned Tasks" icon={Icon.Calendar} onAction={() => launchArcaCommand("planned")} />
       <ChooseWorkspacesAction />
       <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel>
@@ -436,7 +413,7 @@ export function itemActionLaunch(name: "planned" | "my-tasks") {
       <Action
         title={name === "planned" ? "Open Planned Tasks" : "Open My Tasks"}
         icon={name === "planned" ? Icon.Calendar : Icon.List}
-        onAction={() => launchCommand({ name, type: LaunchType.UserInitiated })}
+        onAction={() => launchArcaCommand(name)}
       />
     </ActionPanel>
   );

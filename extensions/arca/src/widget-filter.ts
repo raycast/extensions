@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { Cache, LocalStorage } from "@raycast/api";
 import { ArcaData } from "./shared";
 
@@ -31,12 +32,20 @@ const LEGACY_CACHE_PREFIX = "widget-filter:";
 const LEGACY_WORKSPACE_PREFIX = "widget-workspace-filter:";
 const cache = new Cache();
 
-function storageKey(widgetName: string): string {
+function accountFingerprint(apiKey: string): string {
+  return createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
+}
+
+function storageKey(apiKey: string, widgetName: string): string {
+  return `${STORAGE_PREFIX}${accountFingerprint(apiKey)}:${widgetName}`;
+}
+
+function legacyStorageKey(widgetName: string): string {
   return `${STORAGE_PREFIX}${widgetName}`;
 }
 
-function cacheKey(widgetName: string): string {
-  return `${CACHE_PREFIX}${widgetName}`;
+function cacheKey(apiKey: string, widgetName: string): string {
+  return `${CACHE_PREFIX}${accountFingerprint(apiKey)}:${widgetName}`;
 }
 
 function legacyCacheKey(widgetName: string): string {
@@ -114,45 +123,52 @@ function parseLegacyWorkspaceFilter(raw: string | undefined | null): WidgetFilte
 }
 
 /** Synchronous cached snapshot for initial render and live subscriber updates. */
-export function getCachedWidgetFilter(widgetName: string): WidgetFilter {
-  return parseWidgetFilter(cache.get(cacheKey(widgetName))) ?? defaultWidgetFilter();
+export function getCachedWidgetFilter(apiKey: string | undefined, widgetName: string): WidgetFilter {
+  if (!apiKey) return defaultWidgetFilter();
+  return parseWidgetFilter(cache.get(cacheKey(apiKey, widgetName))) ?? defaultWidgetFilter();
 }
 
-/** Reads the durable filter from LocalStorage, migrating any legacy Cache entries. */
-export async function loadWidgetFilter(widgetName: string): Promise<WidgetFilter> {
-  const stored = parseWidgetFilter(await LocalStorage.getItem<string>(storageKey(widgetName)));
-  if (stored) {
-    cache.set(cacheKey(widgetName), JSON.stringify(stored));
+/** Reads the durable, account-scoped filter from LocalStorage, migrating legacy entries. */
+export async function loadWidgetFilter(apiKey: string, widgetName: string): Promise<WidgetFilter> {
+  const storedRaw = await LocalStorage.getItem<string>(storageKey(apiKey, widgetName));
+  if (storedRaw != null) {
+    const stored = parseWidgetFilter(storedRaw);
+    if (!stored) throw new Error("Saved widget filters could not be read.");
+    cache.set(cacheKey(apiKey, widgetName), storedRaw);
     return stored;
   }
 
+  const legacyLocalRaw = await LocalStorage.getItem<string>(legacyStorageKey(widgetName));
   const legacy =
+    parseWidgetFilter(legacyLocalRaw) ??
+    parseLegacyWorkspaceFilter(legacyLocalRaw) ??
     parseWidgetFilter(cache.get(legacyCacheKey(widgetName))) ??
     parseLegacyWorkspaceFilter(cache.get(legacyWorkspaceKey(widgetName)));
   if (legacy) {
-    await persistWidgetFilter(widgetName, legacy);
+    await persistWidgetFilter(apiKey, widgetName, legacy);
     return legacy;
   }
 
   const fallback = defaultWidgetFilter();
-  cache.set(cacheKey(widgetName), JSON.stringify(fallback));
+  cache.set(cacheKey(apiKey, widgetName), JSON.stringify(fallback));
   return fallback;
 }
 
-async function persistWidgetFilter(widgetName: string, filter: WidgetFilter): Promise<void> {
+async function persistWidgetFilter(apiKey: string, widgetName: string, filter: WidgetFilter): Promise<void> {
   const raw = JSON.stringify(filter);
-  await LocalStorage.setItem(storageKey(widgetName), raw);
-  cache.set(cacheKey(widgetName), raw);
+  await LocalStorage.setItem(storageKey(apiKey, widgetName), raw);
+  cache.set(cacheKey(apiKey, widgetName), raw);
+  await LocalStorage.removeItem(legacyStorageKey(widgetName));
   cache.remove(legacyCacheKey(widgetName));
   cache.remove(legacyWorkspaceKey(widgetName));
 }
 
-export async function setWidgetFilter(widgetName: string, filter: WidgetFilter): Promise<void> {
-  await persistWidgetFilter(widgetName, filter);
+export async function setWidgetFilter(apiKey: string, widgetName: string, filter: WidgetFilter): Promise<void> {
+  await persistWidgetFilter(apiKey, widgetName, filter);
 }
 
-export function subscribeWidgetFilter(widgetName: string, listener: () => void): () => void {
-  const key = cacheKey(widgetName);
+export function subscribeWidgetFilter(apiKey: string, widgetName: string, listener: () => void): () => void {
+  const key = cacheKey(apiKey, widgetName);
   return cache.subscribe((changedKey) => {
     if (changedKey === key) listener();
   });

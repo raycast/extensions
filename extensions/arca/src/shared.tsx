@@ -24,6 +24,7 @@ export type Task = {
   due_date: string | null;
   start_date: string | null;
   created_at: string;
+  completed_at?: string | null;
   status: Status | null;
   assignees: Assignee[];
   labels?: Label[];
@@ -251,12 +252,24 @@ export function toDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function toLocalDateStr(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return null;
+  return toDateStr(date);
+}
+
 export function taskDueDateStr(task: Task): string | null {
-  return task.due_date ? String(task.due_date).substring(0, 10) : null;
+  return toLocalDateStr(task.due_date);
 }
 
 export function taskStartDateStr(task: Task): string | null {
-  return task.start_date ? String(task.start_date).substring(0, 10) : null;
+  return toLocalDateStr(task.start_date);
+}
+
+export function taskCompletedDateStr(task: Task): string | null {
+  return toLocalDateStr(task.completed_at);
 }
 
 /** Primary planning date: the deadline when there is one, otherwise the start date. */
@@ -300,9 +313,17 @@ export function dateValueTimestamp(raw: string | null | undefined, boundary: "st
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-export function taskDeadlineTimestamp(task: Task): number | null {
-  if (task.due_date) return dateValueTimestamp(task.due_date, "end");
+export function taskDueTimestamp(task: Task): number | null {
+  return dateValueTimestamp(task.due_date, "end");
+}
+
+export function taskStartTimestamp(task: Task): number | null {
   return dateValueTimestamp(task.start_date, "start");
+}
+
+export function taskDeadlineTimestamp(task: Task): number | null {
+  if (task.due_date) return taskDueTimestamp(task);
+  return taskStartTimestamp(task);
 }
 
 export function formatBucketDate(dateStr: string): string {

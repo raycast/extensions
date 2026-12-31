@@ -1,5 +1,13 @@
 import { Color, Widget } from "@raycast/api";
-import { formatBucketDate, isDone, Task, taskDeadlineTimestamp, taskDueDateStr, taskStartDateStr } from "../shared";
+import {
+  formatBucketDate,
+  isDone,
+  Task,
+  taskDueDateStr,
+  taskDueTimestamp,
+  taskStartDateStr,
+  taskStartTimestamp,
+} from "../shared";
 import { SetupActionPanel, TaskActionPanel, todayStrings, useArcaTasks } from "../widget-shared";
 
 const HOUR_MS = 3_600_000;
@@ -23,18 +31,20 @@ export default function NextDeadlineWidget() {
   }).length;
 
   const now = Date.now();
-  const deadlines = openTasks
-    .map((task) => {
-      const dateStr = taskDueDateStr(task) ?? taskStartDateStr(task);
-      const isDue = taskDueDateStr(task) != null;
-      const end = taskDeadlineTimestamp(task);
-      return { task, dateStr, isDue, end };
-    })
-    .filter(
-      (entry): entry is { task: Task; dateStr: string; isDue: boolean; end: number } =>
-        entry.dateStr != null && entry.end != null && entry.end > now,
-    )
-    .sort((a, b) => a.end - b.end);
+  const deadlines: Array<{ task: Task; dateStr: string; isDue: boolean; end: number }> = [];
+  for (const task of openTasks) {
+    const dueStr = taskDueDateStr(task);
+    const dueEnd = taskDueTimestamp(task);
+    if (dueStr && dueEnd != null && dueEnd > now) {
+      deadlines.push({ task, dateStr: dueStr, isDue: true, end: dueEnd });
+    }
+    const startStr = taskStartDateStr(task);
+    const startEnd = taskStartTimestamp(task);
+    if (startStr && startEnd != null && startEnd > now && startEnd !== dueEnd) {
+      deadlines.push({ task, dateStr: startStr, isDue: false, end: startEnd });
+    }
+  }
+  deadlines.sort((a, b) => a.end - b.end);
 
   const next = deadlines[0];
   const remaining = next ? next.end - now : 0;

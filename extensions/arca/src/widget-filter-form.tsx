@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Action, ActionPanel, Color, Form, getPreferenceValues, Icon, popToRoot, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   fetchWorkspaceFolders,
   fetchWorkspaceLabels,
@@ -126,6 +126,7 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   const labels = optionsData?.labels ?? [];
   const optionsLoaded = Boolean(optionsData);
   const [isFilterLoading, setIsFilterLoading] = useState(true);
+  const [filterLoadError, setFilterLoadError] = useState<string | null>(null);
   const isLoading = isDataLoading || isFilterLoading;
 
   function applyFilter(filter: WidgetFilter) {
@@ -143,21 +144,27 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadWidgetFilter(initialWidget)
+    loadWidgetFilter(apiKey, initialWidget)
       .then((filter) => {
         if (!cancelled) {
           setWidgetName(initialWidget);
           applyFilter(filter);
+          setFilterLoadError(null);
         }
       })
-      .catch(() => undefined)
+      .catch((error) => {
+        if (!cancelled) {
+          setFilterLoadError(error instanceof Error ? error.message : "Could not read saved widget filters");
+          void showFailureToast(error, { title: "Could not load widget filters" });
+        }
+      })
       .finally(() => {
         if (!cancelled) setIsFilterLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [initialWidget]);
+  }, [apiKey, initialWidget]);
 
   useEffect(() => {
     if (isLoading || !optionsLoaded) return;
@@ -190,9 +197,14 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   }, [workspaceMode, selectedWorkspaceIds, lists, statuses, labels, isLoading, optionsLoaded]);
 
   async function handleWidgetChange(name: string) {
-    const filter = await loadWidgetFilter(name);
-    setWidgetName(name);
-    applyFilter(filter);
+    try {
+      const filter = await loadWidgetFilter(apiKey, name);
+      setFilterLoadError(null);
+      setWidgetName(name);
+      applyFilter(filter);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not load widget filters" });
+    }
   }
 
   async function handleSubmit(values: {
@@ -208,6 +220,10 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
     labelMode: Mode;
     labelIds?: string[];
   }) {
+    if (filterLoadError) {
+      await showFailureToast(new Error(filterLoadError), { title: "Could not save widget filters" });
+      return;
+    }
     if (values.workspaceMode === "specific" && (!values.workspaceIds || values.workspaceIds.length === 0)) {
       await showToast({ style: Toast.Style.Failure, title: "Select at least one workspace" });
       return;
@@ -251,7 +267,12 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
           ? { mode: "specific", ids: values.labelIds.map(Number).filter(Number.isFinite) }
           : { mode: "all" },
     };
-    await setWidgetFilter(values.widget, filter);
+    try {
+      await setWidgetFilter(apiKey, values.widget, filter);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save widget filters" });
+      return;
+    }
 
     const widgetTitle = WIDGET_OPTIONS.find((option) => option.name === values.widget)?.title ?? values.widget;
     await showToast({ style: Toast.Style.Success, title: `${widgetTitle} filters updated` });
@@ -278,7 +299,13 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
         </ActionPanel>
       }
     >
-      <Form.Description text="Choose which Arca workspaces, lists, statuses, priorities, and labels this widget shows. Each widget keeps its own selection." />
+      <Form.Description
+        text={
+          filterLoadError
+            ? `Could not load saved widget filters: ${filterLoadError}`
+            : "Choose which Arca workspaces, lists, statuses, priorities, and labels this widget shows. Each widget keeps its own selection."
+        }
+      />
       <Form.Dropdown id="widget" title="Widget" value={widgetName} onChange={(name) => void handleWidgetChange(name)}>
         {WIDGET_OPTIONS.map((option) => (
           <Form.Dropdown.Item key={option.name} value={option.name} title={option.title} icon={Icon.AppWindow} />

@@ -1,5 +1,5 @@
 import { Color, Widget } from "@raycast/api";
-import { isDone, taskDueDateStr } from "../shared";
+import { isDone, taskCompletedDateStr, taskDueDateStr } from "../shared";
 import { itemActionLaunch, SetupActionPanel, TaskListCardActions, todayStrings, useArcaTasks } from "../widget-shared";
 
 const COMPLETED_CATEGORIES = new Set(["done", "completed"]);
@@ -18,7 +18,7 @@ export default function TaskBreakdownWidget() {
   }).length;
   const dueToday = openTasks.filter((task) => taskDueDateStr(task) === todayStr).length;
   const doneToday = allTasks.filter(
-    (task) => COMPLETED_CATEGORIES.has(task.status?.category ?? "") && taskDueDateStr(task) === todayStr,
+    (task) => COMPLETED_CATEGORIES.has(task.status?.category ?? "") && taskCompletedDateStr(task) === todayStr,
   ).length;
   const inProgress = openTasks.filter((task) => task.status?.category === "in_progress").length;
   const highPriority = openTasks.filter((task) => task.priority === "urgent" || task.priority === "high").length;
