@@ -23,7 +23,8 @@ export function SecretForm(props: SecretFormProps) {
   const { existing } = props;
   const finish = useFinish(props.onSaved);
   const projects = props.projects.filter((project) => project.canEdit && project.environments.length > 0);
-  const [chosenId, setChosenId] = useState(props.environmentId ?? "");
+  // Kept from the start, so a refresh of the projects never changes where the secret goes.
+  const [chosenId, setChosenId] = useState(props.environmentId ?? projects[0]?.environments[0]?.id ?? "");
   const [folder, setFolder] = useState(props.folder ?? "");
   const [key, setKey] = useState(existing?.key ?? "");
   const [value, setValue] = useState("");
