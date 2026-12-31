@@ -6,7 +6,7 @@ import path from "path";
 import { useEffect, useMemo, useState } from "react";
 import { build } from "./preferences";
 import { EntryLike, RecentEntries } from "./types";
-import { isSameEntry, isWin } from "./utils";
+import { isMac, isSameEntry, isWin } from "./utils";
 import { execFilePromise } from "../utils/exec";
 import { getDataFolderName, getProductJSONPath } from "./vscode";
 
@@ -346,6 +346,11 @@ function getGlobalStorageDirectory() {
   if (isWin) {
     const appDataPath = process.env.APPDATA ?? path.join(homedir(), "AppData", "Roaming");
     return path.join(appDataPath, build, "User", "globalStorage");
+  }
+
+  if (!isMac) {
+    const configPath = process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config");
+    return path.join(configPath, build, "User", "globalStorage");
   }
 
   return path.join(homedir(), "Library", "Application Support", build, "User", "globalStorage");

@@ -272,7 +272,7 @@ function LocalItem(
   const getAction =
     (revert = false) =>
     () =>
-      openLocalProject(props.uri, editorApp, closeOtherWindows !== revert);
+      openLocalProject(props.uri, editorApp, closeOtherWindows !== revert, isFileEntry(props.entry));
 
   const accessories = [];
   if (showGitBranch && gitBranch) {

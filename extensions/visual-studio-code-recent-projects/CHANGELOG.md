@@ -3,6 +3,7 @@
 ## [Fix crash on Linux] - {PR_MERGE_DATE}
 
 - Open local and remote projects through the editor CLI when not running on Windows or macOS, instead of failing silently.
+- Read recent projects from `$XDG_CONFIG_HOME` or `~/.config` when not running on Windows or macOS.
 - Fall back to the `code` CLI and `/usr/share/code` when not running on Windows or macOS, instead of throwing `The "path" argument must be of type string`.
 
 ## [Add Ask AI Support] - 2026-12-08
