@@ -427,18 +427,24 @@ export default function RecordingHistory() {
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section title="Clean Version">
-                      <Action.Paste title="Paste Clean Version" content={pasteCleanContent} />
-                      <Action.CopyToClipboard title="Copy Clean Version" content={item.cleanText} />
+                      <Action.Paste title="Paste Clean Version" icon={Icon.Pencil} content={pasteCleanContent} />
+                      <Action.CopyToClipboard
+                        title="Copy Clean Version"
+                        icon={Icon.Clipboard}
+                        content={item.cleanText}
+                      />
                     </ActionPanel.Section>
 
                     <ActionPanel.Section title="Raw Spoken Version">
                       <Action.Paste
                         title="Paste Raw Spoken Version"
+                        icon={Icon.Pencil}
                         content={item.rawText}
                         shortcut={{ modifiers: ["opt"], key: "return" }}
                       />
                       <Action.CopyToClipboard
                         title="Copy Raw Spoken Version"
+                        icon={Icon.Clipboard}
                         content={item.rawText}
                         shortcut={Keyboard.Shortcut.Common.Copy}
                       />
@@ -559,7 +565,11 @@ export default function RecordingHistory() {
 
                   {file.transcription ? (
                     <>
-                      <Action.CopyToClipboard title="Copy Transcription" content={file.transcription} />
+                      <Action.CopyToClipboard
+                        title="Copy Transcription"
+                        icon={Icon.Clipboard}
+                        content={file.transcription}
+                      />
                       <Action
                         title="Re-Transcribe"
                         icon={Icon.Repeat}
@@ -568,6 +578,7 @@ export default function RecordingHistory() {
                       />
                       <Action.Paste
                         title="Paste Transcription"
+                        icon={Icon.Pencil}
                         content={file.transcription}
                         shortcut={{ modifiers: ["opt"], key: "return" }}
                       />
