@@ -282,14 +282,6 @@
       "mode": "view"
     }
   ],
-  "widgets": [
-    {
-      "name": "verification-codes",
-      "title": "Verification Codes",
-      "description": "Open the Bitwarden authenticator to see current codes and their countdowns.",
-      "icon": "authenticator.png"
-    }
-  ],
   "tools": [
     {
       "name": "open-bitwarden",
