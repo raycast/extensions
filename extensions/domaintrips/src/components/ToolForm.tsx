@@ -4,12 +4,22 @@ import { ToolField, ToolInfo } from "../lib/api";
 import { label } from "../lib/format";
 import ToolResult from "./ToolResult";
 
-type Values = Record<string, string | boolean>;
+type Values = Record<string, string>;
+
+const BOOLEAN_OPTIONS = [
+  { value: "false", title: "No" },
+  { value: "true", title: "Yes" },
+];
 
 function placeholder(field: ToolField): string | undefined {
   const example = Array.isArray(field.example) ? field.example.join(",") : field.example;
   if (example === undefined || example === null || typeof example === "object") return undefined;
   return String(example).replace(/example\.(com|org|net)/g, "github.com");
+}
+
+function optionsOf(field: ToolField): { value: string; title: string }[] {
+  if (field.type === "boolean") return BOOLEAN_OPTIONS;
+  return (field.options ?? []).map((option) => ({ value: option, title: option }));
 }
 
 function info(field: ToolField): string | undefined {
@@ -25,8 +35,8 @@ function listOf(text: string): string[] {
     .filter(Boolean);
 }
 
-function validate(field: ToolField, value: string | boolean | undefined): string | undefined {
-  const text = typeof value === "string" ? value.trim() : "";
+function validate(field: ToolField, value: string | undefined): string | undefined {
+  const text = value?.trim() ?? "";
   if (!text) return field.required ? "Required" : undefined;
   if (field.type === "integer" && !Number.isInteger(Number(text))) return "Enter a whole number";
   if (field.type === "number" && !Number.isFinite(Number(text))) return "Enter a number";
@@ -39,14 +49,10 @@ function validate(field: ToolField, value: string | boolean | undefined): string
 function toBody(tool: ToolInfo, values: Values): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const field of tool.fields) {
-    const raw = values[field.name];
-    if (field.type === "boolean") {
-      body[field.name] = raw === true;
-      continue;
-    }
-    const text = typeof raw === "string" ? raw.trim() : "";
+    const text = values[field.name]?.trim() ?? "";
     if (!text) continue;
-    if (field.type === "integer" || field.type === "number") body[field.name] = Number(text);
+    if (field.type === "boolean") body[field.name] = text === "true";
+    else if (field.type === "integer" || field.type === "number") body[field.name] = Number(text);
     else if (field.type === "array")
       body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
     else body[field.name] = text;
@@ -66,15 +72,10 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
   const { push } = useNavigation();
   const { handleSubmit, itemProps } = useForm<Values>({
     initialValues: Object.fromEntries(
-      tool.fields.map((field) => [
-        field.name,
-        field.type === "boolean" ? false : field.required && field.options?.length ? field.options[0] : "",
-      ]),
+      tool.fields.map((field) => [field.name, field.required ? (optionsOf(field)[0]?.value ?? "") : ""]),
     ),
     validation: Object.fromEntries(
-      tool.fields
-        .filter((field) => field.type !== "boolean")
-        .map((field) => [field.name, (value?: string | boolean) => validate(field, value)]),
+      tool.fields.map((field) => [field.name, (value?: string) => validate(field, value)]),
     ),
     onSubmit(values) {
       const body = toBody(tool, values);
@@ -94,27 +95,13 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
       <Form.Description text={tool.cost ? `${tool.description}\n\nCost: ${tool.cost}.` : tool.description} />
       {tool.fields.map((field) => {
         const title = label(field.name) + (field.required ? "" : " (optional)");
-        if (field.type === "boolean") {
+        const options = optionsOf(field);
+        if (options.length) {
           return (
-            <Form.Checkbox
-              key={field.name}
-              label={title}
-              info={info(field)}
-              {...(itemProps[field.name] as Form.ItemProps<boolean>)}
-            />
-          );
-        }
-        if (field.options?.length) {
-          return (
-            <Form.Dropdown
-              key={field.name}
-              title={title}
-              info={info(field)}
-              {...(itemProps[field.name] as Form.ItemProps<string>)}
-            >
+            <Form.Dropdown key={field.name} title={title} info={info(field)} {...itemProps[field.name]}>
               {!field.required && <Form.Dropdown.Item value="" title="Default" />}
-              {field.options.map((option) => (
-                <Form.Dropdown.Item key={option} value={option} title={option} />
+              {options.map((option) => (
+                <Form.Dropdown.Item key={option.value} value={option.value} title={option.title} />
               ))}
             </Form.Dropdown>
           );
@@ -125,7 +112,7 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
             title={title}
             placeholder={placeholder(field)}
             info={info(field)}
-            {...(itemProps[field.name] as Form.ItemProps<string>)}
+            {...itemProps[field.name]}
           />
         );
       })}
