@@ -30,7 +30,7 @@ import { OneClientError } from "./oneclient";
 import { PackSource, PackView } from "./pack-view";
 import { addPackage, Content, getContent, inOrder, remove, swap } from "./packages";
 import { fitsProject, Project, projectUrl, Provider, PROVIDERS, searchProjects } from "./projects";
-import { shortcut } from "./shortcuts";
+import { DETAILS, shortcut } from "./shortcuts";
 import { withToast } from "./toast";
 
 interface Scope {
@@ -379,7 +379,7 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
             <Action.Push
               title="Show Details"
               icon={Icon.Info}
-              shortcut={shortcut("d")}
+              shortcut={DETAILS}
               target={
                 <FileDetails
                   title={title(d)}

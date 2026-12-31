@@ -5,7 +5,8 @@
 - Install Content: add mods, packs, shaders and modpacks from your downloads, Modrinth, CurseForge or a link
 - Open a Modrinth modpack to install it whole, add its mods to an instance, or start a new instance with the ones you pick
 - Manage Content: update, replace, turn off or delete what is installed
-- Launch as another account, cancel a launch, and update mods first
+- Launch as another account, and cancel a launch
+- Launching now updates your mods first, which you can turn off in the settings
 - Restart a running game after installing something
 - See playtime and streaks for each instance
 - Search older logs and crash reports, and copy or upload them without your name in them

@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { copyRedacted, CopyLogActions, shownNames } from "./copy";
-import { tail } from "./logs";
+import { readLog, tail } from "./logs";
 
 export function LiveLog({ title, path }: { title: string; path: string }) {
   const { data, error, isLoading, revalidate } = usePromise(tail, [path], { onError: () => {} });
@@ -46,7 +46,15 @@ export function LiveLog({ title, path }: { title: string; path: string }) {
               <Action
                 title="Copy Line"
                 icon={Icon.Clipboard}
-                onAction={() => copyRedacted("line", async () => text, shownNames())}
+                onAction={() =>
+                  copyRedacted(
+                    "line",
+                    async () => text,
+                    shownNames(),
+                    undefined,
+                    () => readLog(path),
+                  )
+                }
               />
               <Action.Open title="Open Log" target={path} />
               <CopyLogActions name={title} path={path} />

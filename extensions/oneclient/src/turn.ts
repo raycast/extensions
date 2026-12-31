@@ -7,7 +7,10 @@ import { setTimeout } from "node:timers/promises";
 const ABANDONED = 30_000;
 const BEAT = 1000;
 
-const claims = async (lock: string) => (await readdir(lock).catch(() => [])).length;
+const owner = async (lock: string) => {
+  const [held, claims] = await Promise.all([stat(lock).catch(() => undefined), readdir(lock).catch(() => [])]);
+  return `${held?.ino} ${claims.length}`;
+};
 
 async function takeOver(lock: string, { ino, mtimeMs }: Stats, signal?: AbortSignal) {
   await setTimeout(2.5 * BEAT, undefined, { signal });
@@ -20,8 +23,8 @@ async function takeOver(lock: string, { ino, mtimeMs }: Stats, signal?: AbortSig
   }
 }
 
-export async function inTurn<T>(work: () => Promise<T>, onWait: () => void, signal?: AbortSignal) {
-  const lock = join(environment.supportPath, "launching");
+export async function inTurn<T>(work: () => Promise<T>, onWait: () => void, signal?: AbortSignal, name = "launching") {
+  const lock = join(environment.supportPath, name);
   await mkdir(environment.supportPath, { recursive: true });
   for (;;) {
     signal?.throwIfAborted();
@@ -37,11 +40,11 @@ export async function inTurn<T>(work: () => Promise<T>, onWait: () => void, sign
     await setTimeout(300, undefined, { signal });
   }
   const timer = setInterval(() => utimes(lock, new Date(), new Date()).catch(() => {}), BEAT);
-  const mine = await claims(lock);
+  const mine = await owner(lock);
   try {
     return await work();
   } finally {
     clearInterval(timer);
-    if ((await claims(lock)) === mine) await rm(lock, { recursive: true, force: true }).catch(() => {});
+    if ((await owner(lock)) === mine) await rm(lock, { recursive: true, force: true }).catch(() => {});
   }
 }

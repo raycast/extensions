@@ -1,5 +1,6 @@
 import { Alert, confirmAlert } from "@raycast/api";
 import { executeSQL } from "@raycast/utils";
+import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import { mapSome, remember, sha1 } from "./downloads";
 import { alsoIn, byGameDir, getInstances, Instance } from "./instances";
 import { Contents, Kind, KIND_TITLES, KINDS, Metadata, readContents } from "./jar";
 import { databasePath, dataDir } from "./paths";
+import { inTurn } from "./turn";
 
 export interface Content extends Metadata {
   instance: Instance;
@@ -40,7 +42,7 @@ interface Row {
 let last: Promise<unknown> = Promise.resolve();
 
 export function inOrder<T>(work: () => Promise<T>): Promise<T> {
-  const next = last.then(work);
+  const next = last.then(() => inTurn(work, () => {}, undefined, "changing"));
   last = next.catch(() => {});
   return next;
 }
@@ -167,18 +169,29 @@ export async function replace(instance: Instance, old: string[], hash: string, a
       const wereOn = old.filter((o) => before.get(o));
       if (wereOn.length) await cluster(instance, "package", "enable", ...wereOn);
     } catch {
-      throw new Error(`${message}. The previous version is off now, turn it on in Manage Content`);
+      const now = await getState(instance);
+      if (old.some((o) => before.get(o) && !now.get(o)))
+        throw new Error(`${message}. The previous version is off now, turn it on in Manage Content`);
     }
     throw error;
   }
 }
 
+async function undoAdd(instance: Instance, added: string[], error: Error): Promise<never> {
+  await cluster(instance, "package", "disable", "--force", ...added).catch(() => {
+    throw new Error(`${error.message}. Both versions may be on now, turn one off in Manage Content`);
+  });
+  throw error;
+}
+
 export function turnOn(content: Content, installed: Content[]) {
-  const { ids, instance } = content;
+  const { ids, instance, project } = content;
   const hash = content.hash!;
-  return replace(instance, hashes(conflicts(ids, hash, instance, installed)), hash, () =>
-    cluster(instance, "package", "enable", hash),
+  const others = installed.filter(
+    (c) => project && c.project === project && c.instance.id === instance.id && c.enabled && c.hash !== hash,
   );
+  const old = new Set(hashes([...conflicts(ids, hash, instance, installed), ...others]));
+  return replace(instance, [...old], hash, () => cluster(instance, "package", "enable", hash));
 }
 
 export async function addPackage(instance: Instance, ...sources: string[]) {
@@ -192,8 +205,14 @@ export async function addPackage(instance: Instance, ...sources: string[]) {
     },
   );
   const installed = await getContent([instance]);
-  for (const added of installed.filter((c) => c.hash && c.enabled && !before.get(c.hash))) {
-    if (conflicts(added.ids, added.hash!, instance, installed).length) await turnOn(added, installed);
+  const pinned = sources.some((source) => /\/(version|files)\/[^/]/.test(source));
+  const added = installed.filter((c) => c.hash && (c.enabled ? !before.get(c.hash) : pinned && !before.has(c.hash)));
+  if (pinned && !added.length)
+    throw new Error(`That version is already in ${instance.name}. If it is off, turn it on in Manage Content`);
+  for (const c of added) {
+    if (!c.enabled) await turnOn(c, installed);
+    else if (conflicts(c.ids, c.hash!, instance, installed).length)
+      await turnOn(c, installed).catch((error) => undoAdd(instance, [c.hash!], error));
   }
   return failed;
 }
@@ -205,18 +224,19 @@ export async function replaceDataPacks(
   add: () => Promise<unknown>,
 ) {
   const backup = await mkdtemp(join(tmpdir(), "oneclient-"));
-  const removed: string[] = [];
+  const removed: { copy: string; path: string }[] = [];
   try {
     for (const { path, file } of old) {
       const copy = join(backup, file);
       await copyFile(path, copy);
+      removed.push({ copy, path });
       await cluster(instance, "world", "datapack", "rm", "--", world, file);
-      removed.push(copy);
     }
     await add();
   } catch (error) {
     try {
-      for (const copy of removed) await cluster(instance, "world", "datapack", "add", "--", world, copy);
+      for (const { copy, path } of removed)
+        if (!existsSync(path)) await cluster(instance, "world", "datapack", "add", "--", world, copy);
     } catch {
       throw new Error(`${(error as Error).message}. The previous data pack is in the Trash`);
     }
@@ -283,8 +303,9 @@ export async function swap(
   const after = await checkNew();
   if (!after.has(hash)) return;
   await cluster(instance, "package", "disable", "--force", hash).catch(async (error) => {
-    await cluster(instance, "package", "disable", "--force", ...[...after].filter((key) => !before.has(key)));
-    throw error;
+    if (!(await getState(instance)).get(hash)) return;
+    const added = [...after].filter((key) => !before.has(key));
+    await undoAdd(instance, added, error);
   });
 }
 

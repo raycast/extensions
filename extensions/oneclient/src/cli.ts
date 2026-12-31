@@ -19,6 +19,7 @@ export const CLI_DOWNLOAD = "https://github.com/Polyfrost/OneLauncher/releases/l
 const PROBLEMS = {
   missing: "Install the OneClient CLI, or pick it in the extension's settings",
   mismatch: "The OneClient app and its CLI are different versions. Update the CLI, then restart OneClient",
+  denied: "The OneClient CLI is not allowed to run. Run chmod +x on it in Terminal",
   outdated: "This needs a newer OneClient CLI",
   timeout: "OneClient took too long to answer",
 };
@@ -33,7 +34,7 @@ export class CliError extends Error {
 }
 
 export const isUnusable = (error: unknown) =>
-  error instanceof CliError && (error.problem === "missing" || error.problem === "mismatch");
+  error instanceof CliError && ["missing", "mismatch", "denied"].includes(error.problem);
 
 export function cliPath() {
   const path = getPreferenceValues<Preferences>().cli || folders.map((f) => join(f, file)).find(existsSync);
@@ -81,6 +82,7 @@ export async function runOnce(
     if (error instanceof CliError || signal?.aborted) throw error;
     const { stdout = "", stderr = "", killed } = error as { stdout?: string; stderr?: string; killed?: boolean };
     const message = (stdout + stderr).replace(/^(warning: .*\n?|error: )/gm, "").trim();
+    if ((error as NodeJS.ErrnoException).code === "EACCES") throw new CliError("denied");
     if (killed) throw new CliError("timeout");
     if (message.includes("is a different version")) throw new CliError("mismatch");
     if (/^(unrecognized subcommand|unexpected argument)/.test(message)) throw new CliError("outdated");

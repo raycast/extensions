@@ -32,7 +32,8 @@ const HIDDEN = [
   /^cluster log (show|follow|upload)$/,
   /^cluster (package|world|world datapack) rm$/,
 ];
-const RISKY = /^(rm|remove|reset|clean|restore|discard-old|stop|unlink|unset|quit|disable|decline|publish|accept)$/;
+const RISKY =
+  /^(rm|remove|reset|clean|restore|discard-old|stop|unlink|unset|quit|disable|decline|publish|accept|dedicated|shared)$/;
 
 const OVERWRITES =
   /^cluster (sync|modpack (add|update)|world datapack add|share (pull|cloud (sync|resolve)))$|^cloud sync$/;

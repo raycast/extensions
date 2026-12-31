@@ -25,8 +25,8 @@ async function startTime(pid: number) {
     return time ? Number(time) : undefined;
   }
   try {
-    const { stdout } = await run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { env: { LC_ALL: "C" } });
-    return Date.parse(stdout.trim()) / 1000;
+    const { stdout } = await run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { env: { LC_ALL: "C", TZ: "UTC" } });
+    return Date.parse(`${stdout.trim()} UTC`) / 1000;
   } catch (error) {
     if ((error as { code?: unknown }).code === 1) return undefined;
     throw error;

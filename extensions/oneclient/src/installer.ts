@@ -5,7 +5,7 @@ import { fit, madeFor } from "./compat";
 import { Download, sha1, title } from "./downloads";
 import { alsoIn, Instance } from "./instances";
 import { Kind, KIND_TITLES } from "./jar";
-import { conflicts, Content, getWorlds, hashes, replace, replaceDataPacks } from "./packages";
+import { conflicts, Content, getContent, getWorlds, hashes, replace, replaceDataPacks } from "./packages";
 import { withZip } from "./zip";
 
 export interface Job {
@@ -93,7 +93,11 @@ export async function install(job: Job, installed: Content[]) {
   } else if (world) {
     await addDataPack(job, installed);
   } else {
-    const old = replaced(job, installed);
+    const now = await getContent([instance]);
+    const agreed = warnings([job], installed);
+    if (warnings([job], now).some((warning) => !agreed.includes(warning)))
+      throw new Error(`${instance.name} changed in the meantime. Nothing was replaced`);
+    const old = replaced(job, now);
     await replace(instance, hashes(old), hash, async () => {
       await cluster(instance, "package", "import", "--kind", kind, path);
       await cluster(instance, "package", "enable", hash);

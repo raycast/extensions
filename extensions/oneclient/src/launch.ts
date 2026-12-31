@@ -173,7 +173,7 @@ export async function launch(instance: Instance, options: Options = {}) {
         async () => {
           if (await alreadyRunning()) return false;
           await putBack();
-          const accounts = await getAccounts();
+          const accounts = await orCancel(getAccounts(), signal);
           const usual = accounts.find((a) => a.isDefault);
           const player = account ?? usual;
           inApp = await appIsOpen();
@@ -199,9 +199,9 @@ export async function launch(instance: Instance, options: Options = {}) {
               outdated = true;
             });
             updating = false;
-            signal?.throwIfAborted();
           }
           if (await alreadyRunning()) return false;
+          signal?.throwIfAborted();
           say("Starting");
           started = true;
           try {
@@ -237,8 +237,10 @@ export async function launch(instance: Instance, options: Options = {}) {
     }
     say("Opening Minecraft");
     await orCancel(setTimeout(5000), signal);
+    const running = await findGame(instance);
+    signal?.throwIfAborted();
     const problems = [...(outdated ? ["some mods could not be updated"] : []), ...(restored ? [] : [STUCK])];
-    if (!(await findGame(instance))) {
+    if (!running) {
       toast.style = Toast.Style.Failure;
       toast.title = `${name} closed while loading`;
       toast.message = problems.length ? `But ${problems.join(" and ")}` : undefined;

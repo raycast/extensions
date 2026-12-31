@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, environment, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Install } from "./install-content";
 import { Instance } from "./instances";
 import { KIND_TITLES, KINDS } from "./jar";
@@ -32,6 +32,8 @@ export function InstanceStats({ instance: first }: { instance: Instance }) {
   const { data: all, begin, cancel, end } = useInstances();
   const status = all?.find((s) => s.instance.id === instance.id);
   const active = all?.some((s) => s.busy);
+  const pid = status?.game?.pid;
+  useEffect(() => void revalidate(), [pid, revalidate]);
 
   const days = RANGES[range];
   const picture =

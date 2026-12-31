@@ -27,11 +27,17 @@ const confirmNameLeft = (verb: string, what: string) =>
     primaryAction: { title: `${verb} Anyway` },
   });
 
-export async function copyRedacted(what: string, read: () => Promise<string>, show: Show, asFile?: string) {
+export async function copyRedacted(
+  what: string,
+  read: () => Promise<string>,
+  show: Show,
+  asFile?: string,
+  readAll?: () => Promise<string>,
+) {
   try {
-    const [text, accounts] = await Promise.all([read(), getAccounts().catch(() => undefined)]);
+    const [text, all, accounts] = await Promise.all([read(), readAll?.(), getAccounts().catch(() => undefined)]);
     if (!accounts && !show.name && !(await confirmNameLeft("Copy", what))) return;
-    const safe = redact(text, accounts ?? [], show);
+    const safe = redact(text, accounts ?? [], show, undefined, all);
     if (asFile) {
       const file = join(await mkdtemp(join(tmpdir(), "oneclient-")), asFile.replace(/[\\/:*?"<>|]/g, "-"));
       await writeFile(file, safe);

@@ -10,7 +10,7 @@ import { Kind, KIND_TITLES, KINDS } from "./jar";
 import { launch } from "./launch";
 import { OneClientError } from "./oneclient";
 import { Content, getContent, hashes, inOrder, remove, turnOff, turnOn } from "./packages";
-import { shortcut } from "./shortcuts";
+import { DETAILS, shortcut } from "./shortcuts";
 import { withToast } from "./toast";
 
 export const KIND_ICONS: Record<Kind, Icon> = {
@@ -177,7 +177,7 @@ export function ContentList({ instance, pick }: Props) {
           <Action.Push
             title="Show Details"
             icon={Icon.Info}
-            shortcut={shortcut("d")}
+            shortcut={DETAILS}
             target={
               <FileDetails
                 title={c.name}

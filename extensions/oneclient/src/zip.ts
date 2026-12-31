@@ -54,6 +54,7 @@ async function entries(file: FileHandle) {
       offset: list.readUInt32LE(p + 42),
     });
     p = nameEnd + list.readUInt16LE(p + 30) + list.readUInt16LE(p + 32);
+    if (p > list.length || (i === count - 1 && p !== list.length)) throw new Error(DAMAGED);
   }
   return found;
 }
