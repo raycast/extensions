@@ -29,6 +29,54 @@ export type RecentConnection = {
   openedAt: number;
 };
 
+export function recentFieldsForProtocol(
+  protocol: RemoteProtocol,
+  fields: {
+    host?: string;
+    port?: number;
+    username?: string;
+    rdpFile?: string;
+    rustdeskId?: string;
+    anydeskId?: string;
+    customUrl?: string;
+  },
+): {
+  host?: string;
+  port?: number;
+  username?: string;
+  rdpFile?: string;
+  rustdeskId?: string;
+  anydeskId?: string;
+  customUrl?: string;
+} {
+  switch (protocol) {
+    case "rdp":
+      return {
+        ...(fields.host ? { host: fields.host } : {}),
+        ...(fields.port ? { port: fields.port } : {}),
+        ...(fields.username ? { username: fields.username } : {}),
+        ...(fields.rdpFile ? { rdpFile: fields.rdpFile } : {}),
+      };
+    case "rustdesk":
+      return {
+        ...(fields.host ? { host: fields.host } : {}),
+        ...(fields.port ? { port: fields.port } : {}),
+        ...(fields.rustdeskId ? { rustdeskId: fields.rustdeskId } : {}),
+      };
+    case "anydesk":
+      return fields.anydeskId ? { anydeskId: fields.anydeskId } : {};
+    case "ssh":
+    case "vnc":
+      return {
+        ...(fields.host ? { host: fields.host } : {}),
+        ...(fields.port ? { port: fields.port } : {}),
+        ...(fields.username ? { username: fields.username } : {}),
+      };
+    case "url":
+      return fields.customUrl ? { customUrl: fields.customUrl } : {};
+  }
+}
+
 export function recentStorageKey(protocol: RemoteProtocol, target: string): string {
   // Old keys folded the entire target. Keep new entries separate until old records are deduplicated.
   let identity = target;
@@ -67,19 +115,22 @@ export function parseRecentValue(key: string, value: unknown): RecentConnection 
     const rustdeskId = typeof parsed.rustdeskId === "string" ? normalizeRustDeskTarget(parsed.rustdeskId) : undefined;
     const anydeskId = typeof parsed.anydeskId === "string" ? normalizeAnyDeskTarget(parsed.anydeskId) : undefined;
     const customUrl = typeof parsed.customUrl === "string" ? normalizeCustomUrl(parsed.customUrl) : undefined;
+    const used = recentFieldsForProtocol(protocol, {
+      host,
+      port,
+      username,
+      rdpFile,
+      rustdeskId,
+      anydeskId,
+      customUrl,
+    });
 
     return {
       key,
       label,
       protocol,
       target,
-      ...(host ? { host } : {}),
-      ...(port ? { port } : {}),
-      ...(username ? { username } : {}),
-      ...(rdpFile ? { rdpFile } : {}),
-      ...(rustdeskId ? { rustdeskId } : {}),
-      ...(anydeskId ? { anydeskId } : {}),
-      ...(customUrl ? { customUrl } : {}),
+      ...used,
       openedAt,
     };
   } catch {

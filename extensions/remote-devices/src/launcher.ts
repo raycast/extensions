@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { environment, getPreferenceValues, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { SavedDevice } from "./devices-logic";
+import { isRdpProfilePath, SavedDevice } from "./devices-logic";
 import {
   buildAnyDeskUrl,
   buildRdpFileContent,
@@ -34,12 +34,13 @@ export type ConnectionTarget = {
   sshAlias?: string;
 };
 
-async function fileExists(filePath: string): Promise<boolean> {
+async function readRdpProfileStat(filePath: string): Promise<"missing" | "invalid" | "ok"> {
+  if (!isRdpProfilePath(filePath)) return "invalid";
   try {
-    await access(filePath);
-    return true;
+    const info = await lstat(filePath);
+    return info.isFile() ? "ok" : "invalid";
   } catch {
-    return false;
+    return "missing";
   }
 }
 
@@ -117,8 +118,8 @@ export function resolveConnectionTarget(
   sshHosts: SshConfigHost[],
   directPort?: number,
 ): ConnectionTarget {
-  if (target.protocol !== "ssh" || !["rdp", "vnc", "rustdesk"].includes(protocol)) return target;
-  if (target.sshAlias) return { ...target, port: undefined };
+  if (!["rdp", "vnc", "rustdesk"].includes(protocol)) return target;
+  if (target.sshAlias) return { ...target, port: directPort };
 
   const alias = target.host?.toLowerCase();
   const match = sshHosts.find((entry) => entry.alias.toLowerCase() === alias);
@@ -127,7 +128,7 @@ export function resolveConnectionTarget(
   return {
     ...target,
     host: match.host,
-    port: directPort,
+    port: target.protocol === "ssh" ? directPort : (target.port ?? directPort),
     username: target.username ?? match.username,
   };
 }
@@ -178,7 +179,14 @@ export async function connectToTarget(target: ConnectionTarget, protocolOverride
     switch (protocol) {
       case "rdp": {
         if (target.rdpFile) {
-          if (!(await fileExists(target.rdpFile))) {
+          const profileState = await readRdpProfileStat(target.rdpFile);
+          if (profileState === "invalid") {
+            await showFailureToast(new Error("Only .rdp or .rdpw profile files can be opened."), {
+              title: "Invalid RDP Profile",
+            });
+            return false;
+          }
+          if (profileState === "missing") {
             await showFailureToast(new Error(`Profile not found: ${target.rdpFile}`), {
               title: "Could Not Find .rdp File",
             });
@@ -280,10 +288,10 @@ export async function connectToTarget(target: ConnectionTarget, protocolOverride
       host: protocol === "ssh" ? (target.sshAlias ?? target.host) : target.host,
       port: target.port,
       username: target.username,
-      rdpFile: target.rdpFile,
-      rustdeskId: target.rustdeskId,
-      anydeskId: target.anydeskId,
-      customUrl: target.customUrl,
+      rdpFile: protocol === "rdp" ? target.rdpFile : undefined,
+      rustdeskId: protocol === "rustdesk" ? target.rustdeskId : undefined,
+      anydeskId: protocol === "anydesk" ? target.anydeskId : undefined,
+      customUrl: protocol === "url" ? target.customUrl : undefined,
     });
   } catch (error) {
     await showFailureToast(error, { title: "Could Not Update Recents" });

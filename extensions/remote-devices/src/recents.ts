@@ -1,6 +1,12 @@
 import { LocalStorage } from "@raycast/api";
 import { RemoteProtocol } from "./protocols";
-import { collectRecents, RecentConnection, recentPrefix, recentStorageKey } from "./recents-logic";
+import {
+  collectRecents,
+  RecentConnection,
+  recentFieldsForProtocol,
+  recentPrefix,
+  recentStorageKey,
+} from "./recents-logic";
 
 export type { RecentConnection };
 
@@ -22,17 +28,12 @@ export async function recordRecent(entry: {
   customUrl?: string;
 }): Promise<void> {
   const key = recentStorageKey(entry.protocol, entry.target);
+  const used = recentFieldsForProtocol(entry.protocol, entry);
   const payload = {
     label: entry.label,
     protocol: entry.protocol,
     target: entry.target,
-    ...(entry.host ? { host: entry.host } : {}),
-    ...(entry.port ? { port: entry.port } : {}),
-    ...(entry.username ? { username: entry.username } : {}),
-    ...(entry.rdpFile ? { rdpFile: entry.rdpFile } : {}),
-    ...(entry.rustdeskId ? { rustdeskId: entry.rustdeskId } : {}),
-    ...(entry.anydeskId ? { anydeskId: entry.anydeskId } : {}),
-    ...(entry.customUrl ? { customUrl: entry.customUrl } : {}),
+    ...used,
     openedAt: Date.now(),
   };
 

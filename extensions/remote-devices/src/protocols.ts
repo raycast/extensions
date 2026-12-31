@@ -221,11 +221,12 @@ export function rustdeskLaunchTarget(target: {
 }): string | undefined {
   const base = normalizeRustDeskTarget(target.rustdeskId ?? target.host);
   if (!base) return undefined;
-  if (/^\d{6,12}$/.test(base) || !target.port) return base;
+  if (/^\d{6,12}$/.test(base)) return base;
 
   const parsed = splitHostAndPort(base);
-  if (!parsed || parsed.port) return base;
-  return formatHostForAuthority(parsed.host, target.port);
+  if (!parsed) return base;
+  const port = target.port ?? parsed.port;
+  return port ? formatHostForAuthority(parsed.host, port) : parsed.host;
 }
 
 export function buildRustDeskUrl(target: string, style: RustDeskUriStyle = "connection-new"): string {

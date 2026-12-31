@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -10,6 +10,8 @@ import {
   Icon,
   Keyboard,
   List,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { DeviceForm } from "./device-form";
@@ -89,6 +91,18 @@ export default function Command() {
 
   const isLoading =
     devicesState.isLoading || recentsState.isLoading || rdpProfilesState.isLoading || sshHostsState.isLoading;
+  const rdpFolderError = rdpProfilesState.error;
+
+  useEffect(() => {
+    if (!rdpFolderError || filter === "rdp") return;
+    const message =
+      rdpFolderError instanceof Error ? rdpFolderError.message : "Check the .rdp Files Folder preference.";
+    void showToast({
+      style: Toast.Style.Failure,
+      title: "Could Not Read .rdp Folder",
+      message,
+    });
+  }, [filter, rdpFolderError]);
 
   const showSaved = filter === "all" || filter === "saved";
   const showRdp = filter === "all" || filter === "rdp";
@@ -126,7 +140,10 @@ export default function Command() {
 
   async function launch(target: ConnectionTarget, protocolOverride?: RemoteProtocol) {
     const protocol = protocolOverride ?? target.protocol;
-    const resolved = resolveConnectionTarget(target, protocol, sshEnabled ? sshHosts : []);
+    const resolved =
+      target.protocol === "ssh" || target.sshAlias
+        ? resolveConnectionTarget(target, protocol, sshEnabled ? sshHosts : [])
+        : target;
     if (await connectToTarget(resolved, protocolOverride)) {
       await revalidateStorage();
       await closeMainWindow();
@@ -439,15 +456,30 @@ export default function Command() {
     );
   }
 
-  if (rdpProfilesState.error && (filter === "all" || filter === "rdp")) {
+  if (rdpFolderError && filter === "rdp") {
     return (
-      <List isLoading={isLoading}>
+      <List
+        isLoading={isLoading}
+        searchBarAccessory={
+          <List.Dropdown
+            tooltip="Filter Source"
+            value={filter}
+            onChange={(nextValue) => setFilter(nextValue as FilterValue)}
+          >
+            <List.Dropdown.Item value="all" title="All" />
+            <List.Dropdown.Item value="saved" title="Saved Devices" />
+            <List.Dropdown.Item value="rdp" title=".rdp Profiles" />
+            <List.Dropdown.Item value="ssh" title="SSH Config" />
+            <List.Dropdown.Item value="recents" title="Recents" />
+          </List.Dropdown>
+        }
+      >
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Read .rdp Folder"
           description={
-            rdpProfilesState.error instanceof Error
-              ? rdpProfilesState.error.message
+            rdpFolderError instanceof Error
+              ? rdpFolderError.message
               : "Check the .rdp Files Folder preference and try again."
           }
           actions={

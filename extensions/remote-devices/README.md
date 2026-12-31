@@ -37,7 +37,7 @@ Use your existing remote desktop clients over your local network or VPN. Each cl
 ### SSH
 
 - Set **SSH / Terminal App** to pick a preferred terminal app that handles `ssh://` links (Terminal, iTerm, Ghostty, etc.), or leave blank for the system default.
-- **`~/.ssh/config` discovery:** When **SSH Config Hosts** is enabled (default), non-wildcard `Host` entries are read directly from `~/.ssh/config` (read-only). Entries containing `*`, `?`, or `!` are skipped. First-match-wins rules are applied for `HostName`, `User`, and `Port`. SSH launches use the `Host` alias so settings such as `IdentityFile` and `ProxyJump` still apply. RDP, VNC, and RustDesk launches use the resolved `HostName`.
+- **`~/.ssh/config` discovery:** When **SSH Config Hosts** is enabled (default), non-wildcard `Host` entries are read from `~/.ssh/config` and any `Include` files (read-only). Entries containing `*`, `?`, or `!` are skipped. First-match-wins rules are applied for `HostName`, `User`, and `Port`. SSH launches use the `Host` alias so settings such as `IdentityFile` and `ProxyJump` still apply. RDP, VNC, and RustDesk launches use the resolved `HostName`.
 - **Copy SSH Command** is available for devices with a host and a shell-safe username, or with no username set.
 
 ### VNC / Screen Sharing
@@ -70,10 +70,10 @@ Unsafe schemes (`javascript:`, `data:`, `vbscript:`, `file:`) are blocked.
 
 ### Resolution order for Connect to Device
 
-1. **Saved devices** — exact normalized nickname match
-2. **`.rdp` profiles** — filename match (without extension) in **.rdp Files Folder**
-3. **`~/.ssh/config` hosts** — exact alias or hostname match (when enabled)
-4. **Direct target** — explicit protocol URL (`rustdesk://`, `anydesk:`, `ssh://`, `vnc://`, or safe custom URL), `user@host`, or a bare host/IP/ID when a protocol argument is provided
+1. **Saved devices**: exact normalized nickname match
+2. **`.rdp` profiles**: filename match (without extension) in **.rdp Files Folder**
+3. **`~/.ssh/config` hosts**: exact alias or hostname match (when enabled)
+4. **Direct target**: explicit protocol URL (`rustdesk://`, `anydesk:`, `ssh://`, `vnc://`, or safe custom URL), `user@host`, or a bare host/IP/ID when a protocol argument is provided
 
 ## Preferences Reference
 
@@ -115,6 +115,6 @@ All standard actions use Raycast's built-in cross-platform `Common` shortcuts so
 - **A `rustdesk://`, `anydesk:`, or `vnc://` link does nothing:** Launch the target app at least once so macOS or Windows registers its URL scheme.
 - **`.rdp` files open in the wrong app:** Set **RDP App** explicitly in extension preferences (on macOS, select **Windows App**).
 - **RustDesk direct IP connection fails:** Make sure **Settings > Security > Enable direct IP access** is turned on inside RustDesk on the remote machine, and that both computers can reach each other over LAN or VPN.
-- **An SSH host does not show up:** Wildcard entries (`Host *`, `Host dev-*`) and entries with invalid hostnames are intentionally skipped. Save them directly with **Add Remote Device** if needed.
+- **An SSH host does not show up:** Wildcard entries (`Host *`, `Host dev-*`) and entries with invalid hostnames are intentionally skipped. Hosts from `Include` files are listed when those files can be read. Save anything else directly with **Add Remote Device** if needed.
 - **On Windows with a custom `.rdp` folder:** Make sure the directory contains `.rdp` or `.rdpw` files directly (subfolders are not scanned).
 - **The `.rdp` folder cannot be read:** Confirm the folder still exists and that Raycast can access it, then refresh the list.

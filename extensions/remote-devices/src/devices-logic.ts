@@ -47,9 +47,16 @@ export function normalizeTag(value: string | undefined): string | undefined {
   return tag;
 }
 
+const rdpProfilePathPattern = /\.(rdp|rdpw)$/i;
+
+export function isRdpProfilePath(value: string | undefined): boolean {
+  const raw = value?.trim();
+  return Boolean(raw && !hasControlChar(raw) && rdpProfilePathPattern.test(raw));
+}
+
 export function normalizeRdpFilePath(value: string | undefined): string | undefined {
   const raw = value?.trim();
-  if (!raw || hasControlChar(raw)) return undefined;
+  if (!raw || !isRdpProfilePath(raw)) return undefined;
   return raw;
 }
 

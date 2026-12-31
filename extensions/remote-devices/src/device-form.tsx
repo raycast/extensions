@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 import { nicknameMaxLength, normalizeNickname, SavedDevice, tagMaxLength, upsertDevice } from "./devices";
+import { isRdpProfilePath } from "./devices-logic";
 import {
   normalizeAnyDeskTarget,
   normalizeCustomUrl,
@@ -97,6 +98,10 @@ export function DeviceForm({
       customUrl: (value) => {
         if (protocol !== "url" && !value?.trim()) return undefined;
         return normalizeCustomUrl(value) ? undefined : "Enter a valid remote URL (e.g. parsec://… or anydesk:…).";
+      },
+      rdpFile: (value) => {
+        if (!value?.trim()) return undefined;
+        return isRdpProfilePath(value) ? undefined : "Choose a .rdp or .rdpw profile file.";
       },
       tag: (value) =>
         !value?.trim() || value.trim().length <= tagMaxLength
@@ -243,7 +248,7 @@ export function DeviceForm({
       {protocol !== "rustdesk" && rustdeskField}
       {protocol !== "anydesk" && anydeskField}
       {protocol !== "url" && customUrlField}
-      <Form.Description text="Stored locally in Raycast. Never enter passwords here — RDP opens with credential prompting enabled." />
+      <Form.Description text="Stored locally in Raycast. Never enter passwords here. RDP opens with credential prompting enabled." />
     </Form>
   );
 }
