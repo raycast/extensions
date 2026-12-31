@@ -13,7 +13,7 @@ type Input = {
    * attached to the chat. One file per call.
    */
   path: string
-  /** Alt text for an image: what it shows, for people who can't see it. */
+  /** Alt text for an image or a video: what it shows, for people who can't see it. */
   alt?: string
 }
 
@@ -37,7 +37,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 /**
  * Uploads a file from this computer to a project's assets, such as one attached
  * to the chat. An asset field takes the returned `id`; rich text shows an
- * image by its `url`. Only when asked to.
+ * image or an MP4, M4V, MOV or WebM video by its `url`, both as `![alt](url)`,
+ * on a line of its own, and links to any other file. Only when asked to.
  */
 export default async function tool(input: Input) {
   const file = localFile(input.path)

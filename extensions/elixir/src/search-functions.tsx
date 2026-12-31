@@ -19,7 +19,7 @@ const ModuleSection = ({
 }: {
   module: ModuleDoc;
   types: GenericType[];
-}): JSX.Element => {
+}): React.JSX.Element => {
   return (
     <List.Section title={module.name} key={module.name}>
       {types.includes(GenericType.Function) && (

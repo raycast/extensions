@@ -21,9 +21,12 @@ Tasks are Markdown checkboxes with date markers, which are plain text and readab
 - **Deadline:** `📅`
 - **Inline fields:** set **Date Format** to Inline Fields to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses. To rewrite existing tasks in either format, run **Convert Task Dates** (undoable).
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
+- **Doing:** a `#doing` tag marks the one task you are working on now. **Start Doing** (⌘⇧N) adds it and removes it from any other task. The doing task sits in a Doing section at the top of every list and of the menu bar, and the menu bar title shows it. **Start Doing with Focus** also starts a Raycast Focus session with the task as its goal, blocking the categories in **Focus Categories**. **Focus Lengths** sets the session lengths offered. Completing or canceling the task removes the tag, and ends the Focus session if it was started from that task.
 - **Priority:** `🔺 ⏫ 🔼 🔽 ⏬` (highest to lowest, as in Obsidian Tasks), `[priority:: high]`, or todo.txt's `(A)` to `(E)` at the start of the task. All three are always read; **Priority Format** picks the one written for new priorities, and a task keeps the format it already uses. Set it from the Capture and Edit forms or with **Set Priority** (⌘⇧P). Tasks on the same day sort by priority.
 - **Task Tag (optional):** set one, like `#task`, and only checkboxes with it count as tasks. New tasks get it, and it can be hidden in titles.
-- **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
+- **Copy Task** (⌘⇧C) copies the title, full notes and subtasks, area, project and deadline as Markdown, e.g. to paste into an AI chat.
+- **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's **List** menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
+- **Areas:** add `area: Work` to a project's frontmatter to put it in an area, like Things. Lists grouped by project show each area's tasks with no project, then its projects, and every list can be filtered by area. Those loose tasks live in the area's own note, marked `type: area` and created in `Areas/` when you add the first one. `area: "[[Work]]"` works too. The Inbox never has an area.
 
 The folder can start empty: the inbox note and project notes are created as you add tasks.
 

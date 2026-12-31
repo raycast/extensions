@@ -14,6 +14,7 @@ import { listOutdated, parseOutdated, parseUnchecked } from "./mise/outdated";
 import * as version from "./mise/version";
 import auditFixture from "./mise/fixtures/audit.json";
 import audit2026125Fixture from "./mise/fixtures/audit-2026.12.5.json";
+import auditInactiveFixture from "./mise/fixtures/audit-inactive-2026.12.21.json";
 import outdatedFixture from "./mise/fixtures/outdated.json";
 import inactiveFixture from "./mise/fixtures/outdated-inactive.json";
 import notInstalledFixture from "./mise/fixtures/outdated-not-installed.json";
@@ -21,6 +22,7 @@ import Command from "./show-outdated";
 
 const launch: LaunchProps = { arguments: {}, launchType: LaunchType.UserInitiated };
 const uncheckedStderr = readFileSync(join(__dirname, "mise/fixtures/outdated-unchecked-stderr.txt"), "utf8");
+const deprecatedStderr = readFileSync(join(__dirname, "mise/fixtures/outdated-deprecated-stderr.txt"), "utf8");
 
 describe("Show Outdated Tools", () => {
   it("lists each outdated tool as current → latest and writes the count as the command subtitle", async () => {
@@ -315,6 +317,89 @@ describe("Show Outdated Tools mise update", () => {
   });
 });
 
+describe("Show Outdated Tools deprecated tools", () => {
+  const deprecatedSection = (root: ReactTestInstance) =>
+    root.findAllByType(List.Section).find((n) => n.props.title === "Deprecated");
+  const actionsOf = async (item: ReactTestInstance) => (await render(item.props.actions)).root;
+
+  it("lists each deprecated tool with mise's reason and its replacement, without counting it as outdated", async () => {
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated({}, deprecatedStderr));
+    const { root } = await render(<Command {...launch} />);
+
+    expect(root.findAllByType(List.EmptyView)).toEqual([]);
+    const section = deprecatedSection(root);
+    expect(section?.props.subtitle).toBe("3");
+    const items = section?.findAllByType(List.Item) ?? [];
+    expect(items.map((n) => n.props.title)).toEqual(["actionlint", "jactionlint", "localstack"]);
+    const reason = "the LocalStack CLI has been superseded by lstk. Run `mise use lstk` instead.";
+    expect(items[2].props).toMatchObject({
+      subtitle: { value: reason, tooltip: reason },
+      accessories: [{ text: "use lstk" }],
+    });
+    expect(mocks.updateCommandMetadata).toHaveBeenCalledWith({ subtitle: "All up to date" });
+  });
+
+  it("lists a tool that is outdated and deprecated in both sections, Outdated first", async () => {
+    const actionlint = { ...outdatedFixture.gh, name: "actionlint" };
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated({ actionlint }, deprecatedStderr));
+    const { root } = await render(<Command {...launch} />);
+    expect(
+      root
+        .findAllByType(List.Section)
+        .map((n) => [n.props.title, n.findAllByType(List.Item).map((item) => item.props.title)]),
+    ).toEqual([
+      ["Outdated", ["actionlint"]],
+      ["Deprecated", ["actionlint", "jactionlint", "localstack"]],
+    ]);
+    expect(mocks.updateCommandMetadata).toHaveBeenCalledWith({ subtitle: "1 outdated" });
+  });
+
+  it("shows and copies the message, copies the replacement command and refreshes, but runs nothing", async () => {
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated({}, deprecatedStderr));
+    const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    const localstack = deprecatedSection(root)?.findAllByType(List.Item)[2];
+    if (!localstack) throw new Error("expected a localstack row");
+    const panel = await actionsOf(localstack);
+    const reason = "the LocalStack CLI has been superseded by lstk. Run `mise use lstk` instead.";
+
+    const push = panel.findByType(Action.Push);
+    expect(push.props.title).toBe("Show Message");
+    expect((await render(push.props.target)).root.findByType(Detail).props.markdown).toBe(reason);
+    expect(panel.findAllByType(Action.CopyToClipboard).map((n) => [n.props.title, n.props.content])).toEqual([
+      ["Copy Message", `localstack is deprecated: ${reason}`],
+      ["Copy Replacement Command", "mise use -g lstk"],
+    ]);
+    const [refresh, ...others] = panel.findAllByType(Action);
+    expect(others).toEqual([]);
+    expect(refresh.props.title).toBe("Refresh");
+    await flush(() => refresh.props.onAction());
+    expect(useCachedPromiseFixtures.revalidateOf(listOutdated)).toHaveBeenCalledTimes(1);
+    expect(runMise).not.toHaveBeenCalled();
+  });
+
+  it("offers no replacement when mise's reason names none", async () => {
+    useCachedPromiseFixtures.set(listOutdated, {
+      tools: [],
+      unchecked: [],
+      deprecated: [{ name: "foo", reason: "archived upstream" }],
+    });
+    const { root } = await render(<Command {...launch} />);
+    const item = root.findByType(List.Item);
+    expect(item.props.accessories).toEqual([]);
+    const copies = (await actionsOf(item)).findAllByType(Action.CopyToClipboard);
+    expect(copies.map((n) => n.props.title)).toEqual(["Copy Message"]);
+  });
+
+  it("shows a list cached by a release that knew no deprecated tools", async () => {
+    const { tools, unchecked } = parseOutdated(outdatedFixture);
+    useCachedPromiseFixtures.set(listOutdated, { tools, unchecked });
+    const { root } = await render(<Command {...launch} />);
+    expect(deprecatedSection(root)).toBeUndefined();
+    expect(root.findAllByType(List.Item)).toHaveLength(4);
+  });
+});
+
 describe("Show Outdated Tools vulnerabilities", () => {
   const withAudit = (miseVersion: string | undefined) =>
     vi.spyOn(version, "readVersion").mockResolvedValue(miseVersion ? { version: miseVersion } : undefined);
@@ -354,6 +439,33 @@ describe("Show Outdated Tools vulnerabilities", () => {
     expect(jq.props.accessories[1]).toEqual({ tag: { value: "high 8.2", color: "Red" }, tooltip: "CVSS 8.2" });
     const open = (await actionsOf(jq)).findAllByType(Action.Open).find((n) => n.props.title === "Open Config File");
     expect(open?.props.target).toBe("/Users/me/.config/mise/config.toml");
+  });
+
+  it("audits inactive installs with Include Inactive Tools, marks them and upgrades them in a second run", async () => {
+    withAudit("2026.12.21");
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true, upgradeBump: true });
+    useCachedPromiseFixtures.set(listOutdated, parseOutdated({}));
+    const miseJson = vi
+      .spyOn(exec, "miseJson")
+      .mockImplementation(async (_l, _a, parse) => parse(auditInactiveFixture, ""));
+    const run = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const { root } = await render(<Command {...launch} />);
+    expect(miseJson).toHaveBeenCalledWith(expect.anything(), ["audit", "--inactive"], parseAudit, { okCodes: [1] });
+
+    const [active, inactive] = vulnerableSection(root)?.findAllByType(List.Item) ?? [];
+    expect(active.props.accessories).not.toContainEqual({ tag: "Inactive" });
+    expect([inactive.props.subtitle, inactive.props.accessories[0]]).toEqual(["1.7.1", { tag: "Inactive" }]);
+    const panel = await actionsOf(inactive);
+    await flush(() =>
+      panel
+        .findAllByType(Action)
+        .find((n) => n.props.title === "Upgrade Vulnerable Tools")
+        ?.props.onAction(),
+    );
+    expect(run.mock.calls.map((call) => call[1])).toEqual([
+      ["upgrade", "--vulnerable", "--global", "--bump"],
+      ["upgrade", "--vulnerable", "--inactive", "--", "jq"],
+    ]);
   });
 
   it("lists vulnerable tools above the outdated ones", async () => {

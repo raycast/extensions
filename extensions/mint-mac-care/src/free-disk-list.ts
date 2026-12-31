@@ -8,7 +8,7 @@
 import { FREE_DISK_COMMAND, KEEP_REMOVAL_PERSON, formatCompact, plural } from "./mint-cli";
 import type { MintSurfaceRequest } from "./mint-cli";
 import { bucketsOf, chipsOf, isDone, keepRemovable, startsTicked } from "./mint-panes";
-import { REUSE_MS, canActOn, diskSource, lastScanAt, looksAgain, scannedAgo } from "./recent-answer";
+import { REUSE_MS, canActOn, diskSource, lastScanAt, looksAgain, mintScannedSince, scannedAgo } from "./recent-answer";
 import { cleanOutcome } from "./disk-run";
 import type { DiskClean, DiskRun, RunPhase } from "./disk-run";
 import type { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan } from "./mint-panes";
@@ -115,6 +115,8 @@ export type GroupInput = {
   answered: boolean;
   /** A run here has answered. */
   receipt: boolean;
+  /** Its rows in hand are not all of them and the rest is on its way: no figure until then. */
+  partial?: boolean;
 };
 
 export type Row = { entry: Entry; ticked: boolean };
@@ -139,7 +141,7 @@ export function sectionsOf(groups: GroupInput[], filter: Filter, ticks: Ticks): 
     // Keep offers nothing: drawn only with rows in it.
     if (key === "keep" && !group.bucket.entries.some((entry) => !isDone(entry.ids, group.gone))) return [];
     const { bucket } = group;
-    const rows = bucket.entries
+    const rows = (group.partial ? [] : bucket.entries)
       .filter((entry) => !isDone(entry.ids, group.gone))
       .map((entry) => ({ entry, ticked: isTicked(key, entry, ticks) }));
     const state: SectionState = rows.length
@@ -148,7 +150,7 @@ export function sectionsOf(groups: GroupInput[], filter: Filter, ticks: Ticks): 
         ? "freed"
         : group.scanning
           ? "scanning"
-          : group.reading
+          : group.reading || group.partial
             ? "reading"
             : group.answered
               ? "nothing"
@@ -462,15 +464,24 @@ export function keptGivesWay(input: {
 /**
  * When the listed rows were found, for every place that says "Last Scan" (the title, the search bar, the facts). Mint's
  * menu bar time stands in only beside rows of a Scan (it has no rows of its own): with nothing listed, there is no
- * Scan to show, said once (W3-DA: "Last Scan 8 min ago" beside "— no Scan yet").
+ * Scan to show, said once (W3-DA: "Last Scan 8 min ago" beside "— no Scan yet"). While a newer Scan is being read
+ * (`catchingUp`), the rows still listed keep their own time (VM walk 9 12-22: 30 s of the old "7.7 GB can come back"
+ * beside "last Scan just now").
  */
 export function shownScanAt(
   listed: boolean,
   listedAt: number | undefined,
   menuBarAt: number | undefined,
   raycastAt?: number,
+  asking = false,
 ) {
+  if (listed && catchingUp(asking, listedAt, menuBarAt)) return listedAt;
   return listed ? lastScanAt({ shown: listedAt, mint: menuBarAt, raycast: raycastAt }) : undefined;
+}
+
+/** Whether what is listed is older than the Scan Mint is being asked for (`asking`). */
+export function catchingUp(asking: boolean, listedAt: number | undefined, menuBarAt: number | undefined): boolean {
+  return asking && listedAt !== undefined && mintScannedSince(listedAt, menuBarAt);
 }
 
 /** One part of a figure a Mac Status pane lists under it: a chip of the rows behind it, or a place of the Disk page. */
@@ -490,6 +501,8 @@ function chipParts(bucket: Bucket | undefined): FigurePart[] {
 export function freeDiskFigures(
   kept: KeptAnswer | undefined,
   grouped: boolean,
+  /** Mint has scanned since (`mintScannedSince`): Free Disk shows this answer and no longer acts on it. */
+  newerInMint = false,
 ): { at: number; safeToCleanBytes: number; session?: string; parts: FigurePart[]; otherScan: boolean } | undefined {
   if (!kept?.data.disk) return undefined;
   const buckets = bucketsOf(kept.data.disk, kept.data.copies, grouped, kept.data.present);
@@ -497,7 +510,7 @@ export function freeDiskFigures(
   return {
     at: kept.at,
     safeToCleanBytes: safe?.bytes ?? 0,
-    session: kept.data.disk.sessionID || undefined,
+    session: newerInMint ? undefined : kept.data.disk.sessionID || undefined,
     parts: chipParts(safe),
     // Another command's Scan: it gives way to Mint's last Scan of the same look, as Free Disk lists it (round 14).
     otherScan: otherCommandsScan(kept),

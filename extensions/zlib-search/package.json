@@ -26,6 +26,13 @@
       "subtitle": "Z-Library",
       "description": "Review and bulk-download books you've saved for later",
       "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Downloads",
+      "subtitle": "Z-Library",
+      "description": "See ongoing and completed downloads",
+      "mode": "view"
     }
   ],
   "preferences": [

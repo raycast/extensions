@@ -1,16 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  Icon,
-  Keyboard,
-  List,
-  Toast,
-  confirmAlert,
-  environment,
-  showToast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, Toast, confirmAlert, showToast } from "@raycast/api";
+import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
@@ -64,7 +53,7 @@ function FreeMemory({ cli }: { cli: string }) {
   const fresh = !scan.isLoading && !busy && Boolean(scan.data) && spent !== scan.data?.sessionID;
   const piles = everyPile(pilesOf(scan.data));
   const used = scan.data?.usedBytes ?? 0;
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const everyApp = piles.flatMap((pile) => pile.apps);
 
   // What is chosen: Idle, as the page ticks it, on each new answer; the person's own choices stay for apps still there.

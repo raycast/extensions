@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, List, closeMainWindow, confirmAlert } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call } from "./lib";
@@ -30,7 +30,16 @@ export default function Command() {
             <ActionPanel>
               <Action
                 title="Focus"
-                onAction={() => act("Focus window", () => call("windows.focus", { window: w.id }), revalidate)}
+                onAction={() =>
+                  act(
+                    "Focus window",
+                    async () => {
+                      await call("windows.focus", { window: w.id });
+                      await closeMainWindow();
+                    },
+                    revalidate,
+                  )
+                }
               />
               <Action
                 title="New Window"

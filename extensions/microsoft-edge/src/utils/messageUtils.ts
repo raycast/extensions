@@ -1,4 +1,4 @@
-import { getApplicationImage, getApplicationName, isStableVersion } from "./appUtils";
+import { getApplicationImage, getApplicationName, isStableVersion, isWindows } from "./appUtils";
 
 export const getDownloadText = () => `
   # 🚨Error: ${getApplicationName()} browser is not installed
@@ -6,7 +6,9 @@ export const getDownloadText = () => `
   
   ${
     isStableVersion()
-      ? `If you have [Homebrew](https://brew.sh/) installed then press ⏎ (Enter Key) to install ${getApplicationName()} browser.
+      ? isWindows
+        ? "## Please install from [here](https://www.microsoft.com/en-us/edge/download) manually."
+        : `If you have [Homebrew](https://brew.sh/) installed then press ⏎ (Enter Key) to install ${getApplicationName()} browser.
         [Click here](https://www.microsoft.com/en-us/edge/download) if you want to download manually.`
       : "## Please install from [here](https://www.microsoft.com/en-us/edge/download/insider) manually."
   }

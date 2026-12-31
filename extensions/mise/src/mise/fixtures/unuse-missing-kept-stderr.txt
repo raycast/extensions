@@ -1,0 +1,6 @@
+mise WARN  no matching tool request found in ~/.config/mise/config.toml; nothing was removed
+mise scanning tracked configs resolving tools for this directory
+mise scanning tracked configs listing installed versions
+mise scanning tracked configs checking running processes
+mise scanning tracked configs ✓ done
+mise jq@1.7.1 is kept: required by ~/src/app/mise.toml

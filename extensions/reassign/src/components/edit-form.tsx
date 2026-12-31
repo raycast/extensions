@@ -127,7 +127,7 @@ export function EditForm(props: {
       await showToast({
         style: Toast.Style.Failure,
         title: "Choose an end time",
-        message: "Pick a date and time for the end of the block.",
+        message: "Pick a date and time for the end of the activity.",
       });
       return;
     }
@@ -139,7 +139,8 @@ export function EditForm(props: {
         await showToast({
           style: Toast.Style.Failure,
           title: "Check the end time",
-          message: "The end must be 5 minutes to 7 days after the start. For an overnight block, choose the next day.",
+          message:
+            "The end must be 5 minutes to 7 days after the start. For an overnight activity, choose the next day.",
         });
         return;
       }
@@ -191,7 +192,7 @@ export function EditForm(props: {
         await showToast({
           style: Toast.Style.Failure,
           title: "A copy style covers the whole series",
-          message: "Set “Applies to” to “This and all later blocks” or “Every block in the series”.",
+          message: "Set “Applies to” to “This and all later activities” or “Every activity in the series”.",
         });
         return;
       }
@@ -215,7 +216,7 @@ export function EditForm(props: {
       await showToast({
         style: Toast.Style.Failure,
         title: "The copies cover the whole series",
-        message: "Set “Applies to” to “This and all later blocks” or “Every block in the series”.",
+        message: "Set “Applies to” to “This and all later activities” or “Every activity in the series”.",
       });
       return;
     }
@@ -232,7 +233,7 @@ export function EditForm(props: {
         await showToast({
           style: Toast.Style.Failure,
           title: "This series has no calendar",
-          message: "Choose a default calendar in Reassign, or add the copies to “This and all later blocks”.",
+          message: "Choose a default calendar in Reassign, or add the copies to “This and all later activities”.",
         });
         return;
       }
@@ -281,7 +282,7 @@ export function EditForm(props: {
   return (
     <Form
       isLoading={seriesRead.isLoading}
-      navigationTitle={`Edit “${event.name || "block"}”`}
+      navigationTitle={`Edit “${event.name || "activity"}”`}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Changes" icon={Icon.Check} onSubmit={submit} />
@@ -296,12 +297,12 @@ export function EditForm(props: {
           title="End"
           type={Form.DatePicker.Type.DateTime}
           defaultValue={localToDate(event.end)}
-          info="Change the end to make the block longer or shorter."
+          info="Change the end to make the activity longer or shorter."
         />
       )}
       <Form.Checkbox
         id="showDetails"
-        label={group ? "Show the shield and notes" : "Show area, activity, calendar, and notes"}
+        label={group ? "Show the shield and notes" : "Show area, activity type, calendar, and notes"}
         value={showDetails}
         onChange={setShowDetails}
       />
@@ -343,7 +344,7 @@ export function EditForm(props: {
           {!group && activityTypes.length > 0 && (
             <Form.Dropdown
               id="activityTypeId"
-              title="Activity"
+              title="Activity Type"
               value={details.activityTypeId ?? currentActivity?.id ?? ""}
               onChange={(activityTypeId) => setDetails((current) => ({ ...current, activityTypeId }))}
             >
@@ -379,7 +380,7 @@ export function EditForm(props: {
               title="Copies"
               text={
                 occurrence
-                  ? "With “Every block in the series”, Reassign only also removes the copies."
+                  ? "With “Every activity in the series”, Reassign only also removes the copies."
                   : "Reassign only also removes the copies."
               }
             />

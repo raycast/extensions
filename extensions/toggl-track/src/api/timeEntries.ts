@@ -86,6 +86,7 @@ export async function refetchRunningTimeEntry() {
 }
 
 type CreateTimeEntryParameters = {
+  projectDetails?: Pick<TimeEntryMetaData, "project_name" | "client_name" | "project_color">;
   projectId?: number;
   workspaceId: number;
   description: string;
@@ -96,6 +97,7 @@ type CreateTimeEntryParameters = {
   startTimeOffset?: number;
 };
 export async function createTimeEntry({
+  projectDetails,
   projectId,
   workspaceId,
   description,
@@ -130,7 +132,13 @@ export async function createTimeEntry({
   });
   if (response) {
     // POST returns tags:null — normalize before caching
-    const normalized: TimeEntry = { ...response, tags: response.tags ?? [] };
+    // The create endpoint omits display fields. Preserve them when resuming a cached entry.
+    const normalized: TimeEntry & TimeEntryMetaData = { ...response, tags: response.tags ?? [] };
+    if (projectDetails && response.project_id === projectId) {
+      normalized.project_name ??= projectDetails.project_name;
+      normalized.client_name ??= projectDetails.client_name;
+      normalized.project_color ??= projectDetails.project_color;
+    }
     cacheHelper.set("runningTimeEntry", normalized);
     // Prepend to timeEntries cache so the running entry has metadata (project color, client name)
     const cachedEntries = cacheHelper.get<TimeEntry[]>("timeEntries") ?? cacheHelper.getRaw<TimeEntry[]>("timeEntries");

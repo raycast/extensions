@@ -24,6 +24,9 @@ const tail = (text: string) => (text.length > MAX_RETAINED_OUTPUT ? text.slice(-
 /** Grace period after SIGTERM before escalating to SIGKILL, so a child that ignores SIGTERM still exits and `close` still fires. */
 export const KILL_GRACE_MS = 4_000;
 
+/** The steps an idle window is counted in (see `waitQuiet`). */
+const IDLE_STEP_MS = 5_000;
+
 /** The longest delay a timer takes (2^31-1 ms, about 24.8 days); a longer one fires immediately. */
 export const MAX_TIMER_MS = 2_147_483_647;
 
@@ -41,6 +44,9 @@ function failureLine(text: string): string {
   return errors.at(-1) ?? lines.slice(-3).join("\n");
 }
 
+/** yt-dlp's words for a social post without a video (X, Bluesky, Tumblr). The post can still have images. */
+const NO_VIDEO_IN_POST = /No video could be found in this (?:tweet|post)/i;
+
 /**
  * True when the tool failed because the link has nothing it can download (no
  * extractor for the site, or a page without a video) rather than a network,
@@ -51,6 +57,7 @@ function failureLine(text: string): string {
  */
 export function isNoMediaError(text: string, videoSite = false): boolean {
   const line = failureLine(text);
+  if (NO_VIDEO_IN_POST.test(line)) return true;
   // On a site known for its videos, "No video formats found" is this video
   // failing to load (a region block, a site change yt-dlp hasn't caught up
   // with), not a page without one: the download is still worth trying.
@@ -61,6 +68,9 @@ export function isNoMediaError(text: string, videoSite = false): boolean {
 /** What a failure says when the tool finds nothing to download at the link (the form, the download view, the chat). */
 export const NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
 
+/** What a failure says when yt-dlp finds no video in a social post: it says nothing about the post's images. */
+export const NO_VIDEO_IN_POST_MESSAGE = "There's no video in this post. If it has images, download it as Image.";
+
 /** What a failure says when a video site's video has no formats to offer (see `isNoMediaError`'s `videoSite`). */
 export const NO_FORMATS_MESSAGE =
   "yt-dlp found no formats for this video. It may be blocked where you are, or the site changed and yt-dlp needs an update (Update Libraries).";
@@ -69,20 +79,18 @@ export const NO_FORMATS_MESSAGE =
 export const DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
 
 /**
- * What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice.
- * Cookies from Browser alone covers a video on a gallery site (an Instagram reel,
- * a Reddit video); any other video needs Video: Browser Cookies as well.
+ * What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice. Also shown when the login was
+ * used and wasn't enough: then the browser isn't signed in to the site.
  */
 export const LOGIN_HINT =
-  "To use your login, choose the browser you're signed in with under Cookies from Browser in the extension's preferences, and for a video site turn on Video: Browser Cookies too.";
+  "This needs your login: sign in to the site in your browser, and choose that browser under Cookies from Browser in the extension's preferences.";
 
 /**
- * The same where no login is ever used: Chat About Link and the Raycast AI
- * tools read a video without the browser's cookies, so turning the preference
- * on changes nothing for them. Download does use it.
+ * The same where no login is ever used: the Raycast AI tools read a video
+ * without the browser's cookies, since the AI may have picked the link itself.
  */
-export const CHAT_LOGIN_HINT =
-  "Chat About Link and Raycast AI read a video without your login, so they can't open this one. The Download command can: choose your browser under Cookies from Browser in the extension's preferences (and for a video site turn on Video: Browser Cookies), then download it there.";
+export const AI_LOGIN_HINT =
+  "Raycast AI reads a video without your login, so it can't open this one. Chat About Link and Download can: sign in to the site in your browser, and choose that browser under Cookies from Browser in the extension's preferences.";
 
 /**
  * True when the tool failed because the site wants a login (yt-dlp's `Use --cookies…` advice).
@@ -97,6 +105,41 @@ export function needsLogin(text: string): boolean {
   );
 }
 
+/**
+ * True when a site kept its video from a guest and someone signed in may get it: it asks for a login, says who may see
+ * it, or refuses its page. Not a page of an unknown site (yt-dlp's generic reader), which refuses programs, and not
+ * the video file itself, which is refused for other reasons.
+ */
+export function refusesGuest(text: string): boolean {
+  if (isSiteBlock(text) || cookieIssue(text)) return false;
+  const line = failureLine(text);
+  return (
+    needsLogin(text) ||
+    /\bmembers[- ]only\b|\bprivate (?:video|account|profile)\b|\b(?:video|account|profile|post) is private\b|\bregistered users\b/i.test(
+      line,
+    ) ||
+    (/Unable to download (?!video data).*HTTP Error 40[13]\b/i.test(line) && !/\[generic\]/.test(line))
+  );
+}
+
+/** Which login a run of yt-dlp has: from the start, or once the site has refused a guest. Both are browser specs. */
+export type LoginChoice = { cookiesFromBrowser?: string; loginIfRefused?: string };
+
+/**
+ * `run` as a guest, and once more with the login in `loginIfRefused` when the site keeps this from guests. With
+ * `cookiesFromBrowser` it has the login from the start and runs once.
+ */
+export async function orWithLogin<T>(o: LoginChoice, run: (cookiesFromBrowser?: string) => Promise<T>): Promise<T> {
+  try {
+    return await run(o.cookiesFromBrowser);
+  } catch (error) {
+    if (o.cookiesFromBrowser || !o.loginIfRefused || error instanceof AbortError || error instanceof PausedError)
+      throw error;
+    if (!refusesGuest(error instanceof Error ? error.message : String(error))) throw error;
+    return run(o.loginIfRefused);
+  }
+}
+
 export function cookieIssue(text: string): string | undefined {
   if (isSiteBlock(text) || !/\bcookies?\b|cookies\.sqlite/i.test(text)) return;
   if (/could not copy .*cookie database|database is locked|sharing violation|used by another process/i.test(text)) {
@@ -107,7 +150,9 @@ export function cookieIssue(text: string): string | undefined {
       text,
     )
   ) {
-    return "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
+    return /DPAPI/i.test(text)
+      ? "Windows keeps this browser's cookies from other apps. Sign in to the site in Firefox or a browser built on it (Zen, Floorp, LibreWolf), and choose that one under Cookies from Browser in preferences."
+      : "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
   }
   if (
     /(?:could not find|cannot find|no such file).*?(?:profile|cookies?)|(?:profile|cookie database).*?not found/i.test(
@@ -135,6 +180,7 @@ export function errorSummary(
     return SITE_BLOCK_MESSAGE;
   const cookies = cookieIssue(text);
   if (cookies) return cookies;
+  if (NO_VIDEO_IN_POST.test(failureLine(text))) return NO_VIDEO_IN_POST_MESSAGE;
   if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
   if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
   // optparse (yt-dlp) and argparse (gallery-dl) on an option they don't know yet.
@@ -149,6 +195,31 @@ export function errorSummary(
   if (needsLogin(text) && !/\bUse --cookies\b/i.test(failureLine(text))) return loginHint;
   const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;
+}
+
+/**
+ * Told a spawned tool's pid, so a caller can record which process to end later. A function it returns is called
+ * once that tool has exited: from then on its pid may be given to another process and must not be signalled.
+ */
+export type OnSpawn = (pid: number) => unknown;
+
+/** Call `onSpawn` for `child`, and what it returned once the child has exited. A listener that fails is ignored. */
+export function reportSpawn(child: Pick<ChildProcess, "pid" | "once">, onSpawn: OnSpawn | undefined): void {
+  if (!onSpawn || typeof child.pid !== "number") return;
+  let exited: unknown;
+  try {
+    exited = onSpawn(child.pid);
+  } catch {
+    /* a listener that fails must not take the run down with it */
+  }
+  if (typeof exited !== "function") return;
+  child.once("exit", () => {
+    try {
+      (exited as () => void)();
+    } catch {
+      /* as above */
+    }
+  });
 }
 
 export type RunOptions = {
@@ -173,7 +244,27 @@ export type RunOptions = {
   idleKillMessage?: string;
   /** Aborting the signal kills the child and rejects with an AbortError. Used for cancel buttons and component-unmount cleanup. */
   abortSignal?: AbortSignal;
+  /** Called once with the child's pid right after it is spawned (see `OnSpawn`). */
+  onSpawn?: OnSpawn;
+  /**
+   * Aborting the signal asks the tool to finish what it has (a live recording's Stop and Save): `SIGINT` to the
+   * child alone on POSIX, which yt-dlp takes as Ctrl+C and answers by closing the file and running its
+   * post-processing. Windows has no such signal to send, so there the tree is ended at once. Either way the run
+   * settles as the tool's exit does (a code, or the kill), never as an `AbortError`.
+   */
+  interruptSignal?: AbortSignal;
+  /** How long an interrupted tool has to exit or start a post-processing step before it is ended. Default `INTERRUPT_GRACE_MS`. */
+  interruptGraceMs?: number;
+  /** True while the tool is in a step an interrupt must not cut short (yt-dlp merging a recording's streams). */
+  finishing?: () => boolean;
 };
+
+/**
+ * How long a tool asked to finish (see `RunOptions.interruptSignal`) has before it is ended as a stop ends it.
+ * yt-dlp needs a moment to send ffmpeg its `q` and for ffmpeg to close the file; a tool still busy after this
+ * ignored the request, and what it left behind is finished from its `.part` instead.
+ */
+export const INTERRUPT_GRACE_MS = 30_000;
 
 /** Thrown when a child is killed because the caller aborted its signal. Distinct from a watchdog kill — caller-initiated, not the timeout. */
 export class AbortError extends Error {
@@ -181,6 +272,24 @@ export class AbortError extends Error {
     super("aborted");
     this.name = "AbortError";
   }
+}
+
+/**
+ * Thrown by a download whose pause signal fired: its tool was ended as for a stop, but its partial files are left for
+ * a resume to go on from. `reason` is set when nobody asked for the pause: `interrupted`, a direct file whose
+ * connection stayed lost, which keeps what it downloaded and waits to be resumed.
+ */
+export class PausedError extends Error {
+  constructor(readonly reason?: "interrupted") {
+    super("paused");
+    this.name = "PausedError";
+  }
+}
+
+/** The one signal a tool listens to for a stop and a pause: either ends it. */
+export function eitherSignal(...signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
+  const given = signals.filter((s): s is AbortSignal => s !== undefined);
+  return given.length <= 1 ? given[0] : AbortSignal.any(given);
 }
 
 /**
@@ -221,6 +330,51 @@ export function killProcessTree(child: Pick<ChildProcess, "pid" | "kill">, signa
   } catch {
     /* child may already be dead */
   }
+}
+
+/** How often a process group is looked at while it is being waited for. */
+export const GROUP_POLL_MS = 100;
+
+/**
+ * POSIX: whether the process group with this id still has a member. EPERM means a member exists that belongs to
+ * someone else; only ESRCH means the group is empty. Never true for an id that cannot name a group of its own (0 and
+ * 1 would address the caller's group or every process).
+ */
+export function processGroupAlive(pgid: number): boolean {
+  if (process.platform === "win32" || !Number.isSafeInteger(pgid) || pgid <= 1) return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
+/**
+ * POSIX: SIGKILL to the process group, but only while it has a member. Safe after its leader has exited and been
+ * reaped: a pid is never given to a new process while a process group with that id still has a member, so a group
+ * that was the tool's stays the tool's until it is empty, and an empty one makes the signal fail (ESRCH). Between the
+ * group emptying and this call the pid would have to be handed out again, which takes the system's pid counter going
+ * round in between.
+ */
+export function killProcessGroup(pgid: number): void {
+  if (!processGroupAlive(pgid)) return;
+  try {
+    process.kill(-pgid, "SIGKILL");
+  } catch {
+    /* emptied in between */
+  }
+}
+
+/** POSIX: resolves true once the process group is empty, false when `ms` passed with a member still in it. */
+export async function waitForGroupGone(pgid: number, ms: number): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (processGroupAlive(pgid)) {
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(GROUP_POLL_MS, left)));
+  }
+  return true;
 }
 
 export type RunResult = {
@@ -267,6 +421,8 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       // Windows has no POSIX process groups; fall back to a direct child kill.
       detached: isPosix,
     });
+    // No pid means the spawn failed; the `error` event below reports that.
+    reportSpawn(child, options.onSpawn);
     let stdout = "";
     let stderr = "";
     let stdoutLineBuffer = "";
@@ -279,13 +435,19 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     // Why we're tearing the child down, if at all. The `close` handler reads
-    // this to decide whether to resolve (normal exit) or reject (abort/idle).
-    let termination: "abort" | "idle" | null = null;
+    // this to decide whether to resolve (normal exit, or an interrupted tool
+    // that had to be ended) or reject (abort/idle).
+    let termination: "abort" | "idle" | "interrupt" | null = null;
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    // When the SIGKILL of a termination is (or was) due.
+    let killAt = 0;
 
     const cleanup = () => {
       if (idleTimer) clearTimeout(idleTimer);
       if (killTimer) clearTimeout(killTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       options.abortSignal?.removeEventListener("abort", onAbort);
+      options.interruptSignal?.removeEventListener("abort", onInterrupt);
     };
     const settleResolve = (value: RunResult) => {
       if (settled) return;
@@ -302,13 +464,26 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
 
     const killGroup = (signal?: NodeJS.Signals) => killProcessTree(child, signal);
 
-    const beginTermination = (reason: "abort" | "idle") => {
-      if (settled || termination) return;
+    const beginTermination = (reason: "abort" | "idle" | "interrupt") => {
+      if (settled) return;
+      // A cancel while an interrupted tool is being ended is still a cancel: the caller then deletes what it left.
+      // So is one while the idle watchdog ends a tool that can be interrupted (a recording, whose cancel is Discard
+      // Recording); any other run keeps the watchdog's error, as it always did.
+      if (
+        reason === "abort" &&
+        (termination === "interrupt" || (termination === "idle" && options.interruptSignal !== undefined))
+      ) {
+        termination = "abort";
+        return;
+      }
+      if (termination) return;
       termination = reason;
       if (idleTimer) clearTimeout(idleTimer);
+      if (graceTimer) clearTimeout(graceTimer);
       // Escalate to SIGKILL if the child ignores SIGTERM, so `close` is
       // guaranteed to fire and the promise can settle. Set the timer before
       // the first signal so a synchronous close (in tests) can clear it.
+      killAt = Date.now() + KILL_GRACE_MS;
       killTimer = setTimeout(() => killGroup("SIGKILL"), KILL_GRACE_MS);
       killGroup();
     };
@@ -316,12 +491,44 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     const onAbort = () => beginTermination("abort");
     options.abortSignal?.addEventListener("abort", onAbort, { once: true });
 
+    const onInterrupt = () => {
+      if (settled || termination || graceTimer) return;
+      // Exited, though its output may not have closed yet: its pid may already be someone else's.
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      if (!isPosix || typeof child.pid !== "number") {
+        beginTermination("interrupt");
+        return;
+      }
+      try {
+        // The child alone, not its group: ffmpeg must not quit under yt-dlp, which tells it to with `q`.
+        process.kill(child.pid, "SIGINT");
+      } catch {
+        /* already gone: `close` settles the run */
+      }
+      // Ended after the grace unless it is busy with a step that finishes the recording (the merge), which
+      // the idle watchdog still watches.
+      graceTimer = setTimeout(() => {
+        if (!options.finishing?.()) beginTermination("interrupt");
+      }, options.interruptGraceMs ?? INTERRUPT_GRACE_MS);
+    };
+    if (options.interruptSignal?.aborted) queueMicrotask(onInterrupt);
+    else options.interruptSignal?.addEventListener("abort", onInterrupt, { once: true });
+
+    // The window is counted in short steps, each worth its own length however long it took. A computer that sleeps
+    // stops the tool and this process alike, and one timer for the whole window would be due the moment it wakes: the
+    // tool would be killed before it had a chance to reconnect.
+    const waitQuiet = (left: number) => {
+      const step = Math.min(left, IDLE_STEP_MS);
+      idleTimer = setTimeout(() => {
+        if (left > step) waitQuiet(left - step);
+        else beginTermination("idle");
+      }, step);
+    };
     const resetIdle = () => {
       if (settled || termination) return;
       if (idleTimer) clearTimeout(idleTimer);
-      // Past 2^31-1 ms, setTimeout fires at once instead of never.
       idleWindowMs = Math.min(options.idleMs * (options.idleScale?.() ?? 1), MAX_TIMER_MS);
-      idleTimer = setTimeout(() => beginTermination("idle"), idleWindowMs);
+      waitQuiet(idleWindowMs);
     };
     resetIdle();
 
@@ -355,6 +562,26 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
         options.onStdoutLine(stdoutLineBuffer);
         stdoutLineBuffer = "";
       }
+      // `close` only says the tool and whatever held our pipes are gone. A member of its group that holds other pipes
+      // (a merge's ffmpeg talks to yt-dlp, not to us) can still be writing the files a caller is about to remove or
+      // finish, so a run that ended its tool settles only once the whole group is gone, SIGKILL after the grace.
+      const pgid = child.pid;
+      if (termination !== null && isPosix && typeof pgid === "number" && processGroupAlive(pgid)) {
+        if (killTimer) clearTimeout(killTimer);
+        killTimer = undefined;
+        void (async () => {
+          if (!(await waitForGroupGone(pgid, killAt - Date.now()))) {
+            // Safe without the leader: see killProcessGroup.
+            killProcessGroup(pgid);
+            await waitForGroupGone(pgid, KILL_GRACE_MS);
+          }
+          settleClosed(code);
+        })();
+        return;
+      }
+      settleClosed(code);
+    });
+    const settleClosed = (code: number | null) => {
       if (termination === "abort") {
         settleReject(new AbortError());
       } else if (termination === "idle") {
@@ -368,7 +595,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       } else {
         settleResolve({ code, stdout, stderr });
       }
-    });
+    };
   });
 }
 
