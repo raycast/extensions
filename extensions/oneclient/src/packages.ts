@@ -1,9 +1,10 @@
 import { Alert, confirmAlert } from "@raycast/api";
 import { executeSQL } from "@raycast/utils";
-import { readdir, stat } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cluster } from "./cli";
-import { mapSome, remember } from "./downloads";
+import { cluster, runOnce, whenFree } from "./cli";
+import { mapSome, remember, sha1 } from "./downloads";
 import { alsoIn, byGameDir, Instance } from "./instances";
 import { Contents, Kind, KIND_TITLES, KINDS, Metadata, readContents } from "./jar";
 import { databasePath, dataDir } from "./paths";
@@ -189,8 +190,36 @@ export async function addPackage(instance: Instance, ...sources: string[]) {
   return failed;
 }
 
+export async function replaceDataPacks(
+  instance: Instance,
+  world: string,
+  old: Pick<Content, "path" | "file">[],
+  add: () => Promise<unknown>,
+) {
+  const backup = await mkdtemp(join(tmpdir(), "oneclient-"));
+  const removed: string[] = [];
+  try {
+    for (const { path, file } of old) {
+      const copy = join(backup, file);
+      await copyFile(path, copy);
+      await cluster(instance, "world", "datapack", "rm", "--", world, file);
+      removed.push(copy);
+    }
+    await add();
+  } catch (error) {
+    try {
+      for (const copy of removed) await cluster(instance, "world", "datapack", "add", "--", world, copy);
+    } catch {
+      throw new Error(`${(error as Error).message}. The previous data pack is in the Trash`);
+    }
+    throw error;
+  } finally {
+    await rm(backup, { recursive: true, force: true });
+  }
+}
+
 export async function swap(
-  { instance, kind, hash, path, world, file }: Content,
+  { instance, kind, hash, path, world, file, name }: Content,
   { url, ...link }: { url: string; kind: Kind },
 ) {
   const oneClientPicksFile =
@@ -200,14 +229,31 @@ export async function swap(
   }
   const active = async () =>
     new Set((await getContent([instance])).filter((c) => c.enabled).map((c) => c.hash ?? c.path));
+  if (!hash) {
+    const confirmed = await confirmAlert({
+      title: `Replace ${name} in ${world}?`,
+      message: `${file} moves from ${world} to the Trash.${await alsoIn(instance)}`,
+      primaryAction: { title: "Replace", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return false;
+  }
   const before = await active();
-  if (hash) await addPackage(instance, url);
-  else await cluster(instance, "package", "add", "--world", world!, url);
-  const after = await active();
-  if ([...after].every((key) => before.has(key))) throw new Error("It is already installed");
-  if (!after.has(hash ?? path)) return;
-  if (hash) await cluster(instance, "package", "disable", "--force", hash);
-  else await cluster(instance, "world", "datapack", "rm", "--", world!, file);
+  const checkNew = async () => {
+    const after = await active();
+    if ([...after].every((key) => before.has(key))) throw new Error("It is already installed");
+    return after;
+  };
+  if (!hash) {
+    const old = await sha1(path);
+    before.delete(path);
+    return replaceDataPacks(instance, world!, [{ path, file }], async () => {
+      await cluster(instance, "package", "add", "--world", world!, url);
+      const after = await checkNew();
+      if (after.has(path) && (await sha1(path)) === old) throw new Error("It is already installed");
+    });
+  }
+  await addPackage(instance, url);
+  if ((await checkNew()).has(hash)) await cluster(instance, "package", "disable", "--force", hash);
 }
 
 export async function remove(contents: Content[], name = contents[0].name) {
@@ -236,23 +282,30 @@ export async function remove(contents: Content[], name = contents[0].name) {
 }
 
 async function deletePackages(instance: Instance, contents: Content[], name: string) {
-  const rm = async (...flags: string[]) => {
-    const now = await getState(instance);
-    const on = contents.find((c) => !c.enabled && now.get(c.hash!));
-    if (on) throw new Error(`${on.name} was turned on in the meantime. Nothing was deleted`);
-    await cluster(instance, "package", "rm", ...flags, ...hashes(contents));
-  };
-  try {
-    await rm();
-  } catch (error) {
-    const { message } = error as Error;
-    if (!message.includes("--yes")) throw error;
-    const everywhere = await confirmAlert({
-      title: `Delete ${name} from all of them?`,
-      message: message.replace(/\s*Run again with --yes.*$/s, ""),
-      primaryAction: { title: "Delete from All", style: Alert.ActionStyle.Destructive },
-    });
-    if (!everywhere) return false;
-    await rm("--yes");
+  const rm = (...flags: string[]) =>
+    runOnce(["cluster", String(instance.id), "package", "rm", ...flags, ...hashes(contents)]);
+  for (let agreed = ""; ;) {
+    try {
+      await whenFree(async () => {
+        const now = await getState(instance);
+        const on = contents.find((c) => !c.enabled && now.get(c.hash!));
+        if (on) throw new Error(`${on.name} was turned on in the meantime. Nothing was deleted`);
+        await rm().catch((error: Error) => {
+          if (!agreed || error.message !== agreed) throw error;
+          return rm("--yes");
+        });
+      });
+      return;
+    } catch (error) {
+      const { message } = error as Error;
+      if (!message.includes("--yes")) throw error;
+      const everywhere = await confirmAlert({
+        title: `Delete ${name} from all of them?`,
+        message: message.replace(/\s*Run again with --yes.*$/s, ""),
+        primaryAction: { title: "Delete from All", style: Alert.ActionStyle.Destructive },
+      });
+      if (!everywhere) return false;
+      agreed = message;
+    }
   }
 }

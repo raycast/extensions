@@ -1,13 +1,11 @@
 import { confirmAlert } from "@raycast/api";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { cluster, oneclient } from "./cli";
 import { fit, madeFor } from "./compat";
 import { Download, sha1, title } from "./downloads";
 import { alsoIn, Instance } from "./instances";
 import { Kind, KIND_TITLES } from "./jar";
-import { conflicts, Content, hashes, replace } from "./packages";
+import { conflicts, Content, getWorlds, hashes, replace, replaceDataPacks } from "./packages";
 import { withZip } from "./zip";
 
 export interface Job {
@@ -72,28 +70,15 @@ export async function confirmInstall(jobs: Job[], installed: Content[]) {
   });
 }
 
-async function addDataPack({ download, instance, world }: Job, old: Content[]) {
-  const add = (path: string) => cluster(instance!, "world", "datapack", "add", "--", world!, path);
-  const backup = await mkdtemp(join(tmpdir(), "oneclient-"));
-  const removed: string[] = [];
-  try {
-    for (const { path, file } of old) {
-      const copy = join(backup, file);
-      await copyFile(path, copy);
-      await cluster(instance!, "world", "datapack", "rm", "--", world!, file);
-      removed.push(copy);
-    }
-    await add(download.path);
-  } catch (error) {
-    try {
-      for (const copy of removed) await add(copy);
-    } catch {
-      throw new Error(`${(error as Error).message}. The previous data pack is in the Trash`);
-    }
-    throw error;
-  } finally {
-    await rm(backup, { recursive: true, force: true });
-  }
+async function addDataPack(job: Job, installed: Content[]) {
+  const { download, instance, world } = job;
+  const agreed = overwritten(job, installed).map((c) => c.path);
+  const old = overwritten(job, await getWorlds([instance!]));
+  const added = old.find((c) => !agreed.includes(c.path));
+  if (added) throw new Error(`${added.file} was added to ${world} in the meantime. Nothing was replaced`);
+  await replaceDataPacks(instance!, world!, old, () =>
+    cluster(instance!, "world", "datapack", "add", "--", world!, download.path),
+  );
 }
 
 export async function install(job: Job, installed: Content[]) {
@@ -106,7 +91,7 @@ export async function install(job: Job, installed: Content[]) {
   } else if (!instance) {
     throw new Error(`A ${KIND_TITLES[kind].toLowerCase()} needs an instance`);
   } else if (world) {
-    await addDataPack(job, overwritten(job, installed));
+    await addDataPack(job, installed);
   } else {
     const old = replaced(job, installed);
     await replace(instance, hashes(old), hash, async () => {

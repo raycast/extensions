@@ -43,12 +43,11 @@ export function cliPath() {
 
 const BUSY = "another terminal is running a OneClient command";
 
-export async function runCli(...options: Parameters<typeof runOnce>) {
-  const [, , , signal] = options;
+export async function whenFree<T>(work: () => Promise<T>, signal?: AbortSignal) {
   const giveUp = Date.now() + 15_000;
   for (;;) {
     try {
-      return await runOnce(...options);
+      return await work();
     } catch (error) {
       if (!(error as Error).message.startsWith(BUSY) || Date.now() > giveUp) throw error;
       await setTimeout(100, undefined, { signal });
@@ -56,7 +55,14 @@ export async function runCli(...options: Parameters<typeof runOnce>) {
   }
 }
 
-async function runOnce(args: string[], timeout = 30 * 60_000, onOutput?: (text: string) => void, signal?: AbortSignal) {
+export const runCli = (...options: Parameters<typeof runOnce>) => whenFree(() => runOnce(...options), options[3]);
+
+export async function runOnce(
+  args: string[],
+  timeout = 30 * 60_000,
+  onOutput?: (text: string) => void,
+  signal?: AbortSignal,
+) {
   try {
     const running = run(cliPath(), args, {
       cwd: homedir(),

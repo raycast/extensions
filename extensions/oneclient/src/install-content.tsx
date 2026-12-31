@@ -83,7 +83,7 @@ const useAdd =
       `Installed ${name}`,
       `Could not install ${name}`,
       async (toast) => {
-        await work();
+        if ((await work()) === false) return false;
         onDone?.();
         return [where, instance && (await offerRestart(toast, [instance]))].filter(Boolean).join(" · ");
       },

@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { oneclient } from "./cli";
 import { readDownload } from "./downloads";
 import { useInstall } from "./install-warning";
-import { getInstances, Instance } from "./instances";
+import { createInstance, getInstances, Instance } from "./instances";
 import { KIND_TITLES, LOADERS } from "./jar";
 import { offerRestart } from "./launch";
 import { KIND_ICONS } from "./manage-content";
@@ -86,7 +86,11 @@ export function PackView({ source, instance, onDone }: Props) {
       icon={Icon.Plus}
       onAction={async () => {
         if ("path" in source) {
-          if (await install([{ download: await readDownload(source.path), kind: "modpack" }])) onDone?.();
+          try {
+            if (await install([{ download: await readDownload(source.path), kind: "modpack" }])) onDone?.();
+          } catch (error) {
+            await showFailureToast(error, { title: `Could not install ${pack.name}` });
+          }
           return;
         }
         await run(async () => {
@@ -107,13 +111,7 @@ export function PackView({ source, instance, onDone }: Props) {
     <Action
       title={`New Instance with ${what}`}
       icon={Icon.Plus}
-      onAction={() =>
-        run(async () => {
-          const before = new Set((await getInstances()).map((i) => i.id));
-          await oneclient("clusters", "create", "--version", pack.minecraft, "--loader", pack.loader, "--", pack.name);
-          return add((await getInstances()).find((i) => !before.has(i.id))!);
-        })
-      }
+      onAction={() => run(async () => add(await createInstance(pack.name, pack.minecraft, pack.loader)))}
     />
   );
 

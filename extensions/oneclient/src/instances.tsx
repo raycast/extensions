@@ -1,6 +1,7 @@
 import { Action, environment, Icon } from "@raycast/api";
 import { createDeeplink, executeSQL } from "@raycast/utils";
 import { join } from "node:path";
+import { oneclient } from "./cli";
 import { LOADERS } from "./jar";
 import { requireOneClient } from "./oneclient";
 import { artPath, databasePath, gameDir } from "./paths";
@@ -28,6 +29,20 @@ export async function getInstances(): Promise<Instance[]> {
        cover_path FROM clusters ORDER BY last_played DESC, name`,
   );
   return instances.map((i) => ({ ...i, art: artPath(i.folder_name, i.mc_version, i.cover_path) }));
+}
+
+export function allowedName(name: string) {
+  const allowed = name.replace(/[^\p{Alphabetic}\p{N} !-[\]-~]/gu, "").trim();
+  return /[\p{Alphabetic}\p{N}]/u.test(allowed) ? [...allowed].slice(0, 20).join("").trim() : "Modpack";
+}
+
+export async function createInstance(name: string, minecraft: string, loader: string) {
+  const args = ["--version", minecraft, "--loader", loader, "--", allowedName(name)];
+  const output = await oneclient("clusters", "create", ...args);
+  const id = Number(output.match(/^Created .*#(\d+)/m)?.[1]);
+  const created = (await getInstances()).find((i) => i.id === id);
+  if (!created) throw new Error("OneClient made the instance, but did not say which one it is");
+  return created;
 }
 
 export function versionLabel({ name, mc_version, mc_loader }: Pick<Instance, "name" | "mc_version" | "mc_loader">) {
