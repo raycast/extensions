@@ -100,9 +100,7 @@ export function BindingForm({
     },
     validation: {
       nickname: (value) =>
-        normalizeNickname(value)
-          ? undefined
-          : `Use 1–${nicknameMaxLength} characters: letters, numbers, spaces, . _ : -`,
+        normalizeNickname(value) ? undefined : `Use 1–${nicknameMaxLength} characters: letters, numbers, spaces, . _ -`,
       target: (value) => (normalizeTarget(activeKind, value) ? undefined : targetHint(activeKind)),
       note: (value) =>
         !value?.trim() || normalizeNote(value) ? undefined : `Keep notes to ${noteMaxLength} characters or fewer.`,

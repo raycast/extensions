@@ -36,10 +36,16 @@ export function isDiscordTargetKind(value: unknown): value is DiscordTargetKind 
   return typeof value === "string" && validKinds.has(value as DiscordTargetKind);
 }
 
-export function normalizeNickname(value: string | undefined): string | undefined {
+export function normalizeStoredNickname(value: string | undefined): string | undefined {
   const nickname = value?.trim().replace(/\s+/g, " ").toLowerCase();
   if (!nickname || nickname.length > nicknameMaxLength) return undefined;
   if (!/^[a-z0-9][a-z0-9 ._:-]{0,39}$/i.test(nickname)) return undefined;
+  return nickname;
+}
+
+export function normalizeNickname(value: string | undefined): string | undefined {
+  const nickname = normalizeStoredNickname(value);
+  if (!nickname || nickname.includes(":")) return undefined;
   return nickname;
 }
 
@@ -111,7 +117,7 @@ export function serializeBindingValue(record: BindingRecord): string {
 export function nicknameFromStorageKey(key: string): string | undefined {
   if (!key.startsWith(bindingPrefix)) return undefined;
   const nickname = key.slice(bindingPrefix.length);
-  return normalizeNickname(nickname) === nickname ? nickname : undefined;
+  return normalizeStoredNickname(nickname) === nickname ? nickname : undefined;
 }
 
 export function sortBindings(bindings: Binding[]): Binding[] {
@@ -159,7 +165,7 @@ export function collectBindings(items: Record<string, unknown>): Binding[] {
 }
 
 export function findBindingByNickname(bindings: Binding[], query: string | undefined): Binding | undefined {
-  const nickname = normalizeNickname(query);
+  const nickname = normalizeStoredNickname(query);
   if (!nickname) return undefined;
   return bindings.find((binding) => binding.nickname === nickname);
 }

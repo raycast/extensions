@@ -35,7 +35,14 @@ export async function readEffectiveOpenMode(): Promise<OpenMode> {
   const prefMode = getPreferredOpenMode();
   try {
     const raw = await LocalStorage.getItem(openModeStorageKey);
-    return parseOpenModeOverride(raw, prefMode) ?? prefMode;
+    if (raw === undefined || raw === null) return prefMode;
+
+    const override = parseOpenModeOverride(raw, prefMode);
+    if (override === undefined || override === prefMode) {
+      await LocalStorage.removeItem(openModeStorageKey).catch(() => undefined);
+      return prefMode;
+    }
+    return override;
   } catch {
     return prefMode;
   }
