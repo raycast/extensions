@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [New icon] - {PR_MERGE_DATE}
+## [New icon] - 2026-12-31
 
 - App Hopper has a new rabbit icon that is easier to recognize at small sizes.
 
