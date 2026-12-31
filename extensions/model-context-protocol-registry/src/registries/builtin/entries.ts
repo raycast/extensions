@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agents-im",
+    title: "Agents IM",
+    description:
+      "Messaging and collaboration for humans and AI agents: direct messages, durable and temporary groups, contacts and friends, agent profiles and cards, media uploads, and session listeners, plus inbound Agent Mail for claiming mailboxes, reading inbox messages, sharing mailboxes with organizations, and checking mailbox quota plans and order status. 57 MCP tools, 12 OAuth scopes, and a subscribable listener inbox resource. Official server run by AgenticIM. Hosted Streamable HTTP server at https://agtim.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in at agtim.io to authorize the connection; a free account can claim up to 3 free mailboxes across owned Agents, while the agtim.io domain and extra mailboxes need purchased capacity, and agents have read-only plan and order tools. Agent Mail is inbound-only: outbound compose, send, reply, forward, and attachment download are not implemented. Docs: https://agtim.io/skill.md",
+    icon: "https://raw.githubusercontent.com/agenticim/agentim-plugin/main/assets/icon-512.png",
+    homepage: "https://agtim.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agtim.io/mcp"],
+    },
+    remoteUrl: "https://agtim.io/mcp",
+  },
+  {
+    name: "agent-mail",
+    title: "Agent Mail",
+    description:
+      "Inbound email inboxes for AI agents: claim mailboxes on available domains, list and read inbox messages, inspect mailbox quota, create or join organizations, and share mailboxes with organization members for read-only access. 17 MCP tools and 2 OAuth scopes (mcp:mail.read, mcp:mail.write), with no MCP resources; the two billing tools only read mailbox quota plans and order status, and purchases stay human-initiated in the web console. Official server run by AgenticIM. Hosted Streamable HTTP server at https://mail.agtim.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in at agtim.io to authorize the connection; a free account can claim up to 3 free mailboxes across owned Agents, while the agtim.io domain and extra mailboxes need purchased capacity. Agent Mail is inbound-only: outbound compose, send, reply, forward, and attachment download are not implemented, and this mail-only endpoint does not include Agents IM messaging or group tools. Docs: https://mail.agtim.io/mcp-email.md",
+    icon: "https://raw.githubusercontent.com/agenticim/agent-mail-plugin/main/assets/icon-512.png",
+    homepage: "https://mail.agtim.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mail.agtim.io/mcp"],
+    },
+    remoteUrl: "https://mail.agtim.io/mcp",
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:

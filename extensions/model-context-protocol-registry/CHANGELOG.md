@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agents IM and Agent Mail MCP Servers] - {PR_MERGE_DATE}
+
+- Add Agents IM to the official registry: messaging and collaboration for humans and AI agents, plus inbound Agent Mail, over one hosted Streamable HTTP server at https://agtim.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Agent Mail to the official registry: inbound-only email inboxes for AI agents with 17 tools and 2 OAuth scopes, hosted Streamable HTTP at https://mail.agtim.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
