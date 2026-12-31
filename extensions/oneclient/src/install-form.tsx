@@ -10,7 +10,7 @@ import { safeMarkdown } from "./markdown";
 import { errorDetails } from "./oneclient";
 import { useInstall } from "./install-warning";
 import { offerRestart, relaunch } from "./launch";
-import { Content, getContent, getWorlds } from "./packages";
+import { Content, getContent, getWorlds, inOrder } from "./packages";
 import { withToast } from "./toast";
 
 const NEW = "new";
@@ -50,16 +50,18 @@ export async function runInstall(jobs: Job[]): Promise<Result[] | undefined> {
   let results: Result[] = [];
   const what = jobs.length === 1 ? title(jobs[0].download) : `${jobs.length} files`;
   try {
-    await withToast(`Installing ${what}`, `Installed ${what}`, `Could not install ${what}`, async (toast) => {
-      const targets = [...new Map(jobs.flatMap((j) => (j.instance ? [[j.instance.id, j.instance]] : []))).values()];
-      const installed = targets.length ? await getContent(targets) : [];
-      if (!(await confirmInstall(jobs, installed))) return false;
-      results = await installAll(jobs, installed);
-      const failed = results.filter((r) => r.error);
-      if (failed.length === 1 && jobs.length === 1) throw new Error(failed[0].error);
-      if (failed.length) throw new Error(`${failed.length} of ${jobs.length} failed`);
-      return [jobs.length === 1 && target(jobs[0]), await offerRestart(toast, targets)].filter(Boolean).join(" · ");
-    });
+    await withToast(`Installing ${what}`, `Installed ${what}`, `Could not install ${what}`, (toast) =>
+      inOrder(async () => {
+        const targets = [...new Map(jobs.flatMap((j) => (j.instance ? [[j.instance.id, j.instance]] : []))).values()];
+        const installed = targets.length ? await getContent(targets) : [];
+        if (!(await confirmInstall(jobs, installed))) return false;
+        results = await installAll(jobs, installed);
+        const failed = results.filter((r) => r.error);
+        if (failed.length === 1 && jobs.length === 1) throw new Error(failed[0].error);
+        if (failed.length) throw new Error(`${failed.length} of ${jobs.length} failed`);
+        return [jobs.length === 1 && target(jobs[0]), await offerRestart(toast, targets)].filter(Boolean).join(" · ");
+      }),
+    );
   } finally {
     installing = false;
   }
@@ -108,12 +110,18 @@ export function InstallForm({ paths, instance, replaces, onDone }: Props) {
     if (!data) return [];
     const kind = kindOf(d);
     if (kind === "datapack" && !replaces?.hash) {
-      return data.worlds.map((w) => ({
-        value: `${w.instance.folder_name}/${w.world}`,
-        title: `${w.instance.name} · ${w.world}`,
-        icon: Icon.Globe,
-        job: { download: d, kind, instance: w.instance, world: w.world },
-      }));
+      const first = replaces?.instance.id ?? instance?.id;
+      const paths = [...new Set(data.worlds.map((w) => w.path))];
+      return paths.map((path) => {
+        const same = data.worlds.filter((w) => w.path === path);
+        const w = same.find((o) => o.instance.id === first) ?? same[0];
+        return {
+          value: `${w.instance.folder_name}/${w.world}`,
+          title: `${same.map((o) => o.instance.name).join(", ")} · ${w.world}`,
+          icon: Icon.Globe,
+          job: { download: d, kind, instance: w.instance, world: w.world },
+        };
+      });
     }
     const all = data.instances.map((i) => {
       const fits = fit({ ...d.contents, kinds: [kind] }, i);

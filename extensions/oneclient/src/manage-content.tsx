@@ -9,7 +9,7 @@ import { getInstances, Instance, keywords } from "./instances";
 import { Kind, KIND_TITLES, KINDS } from "./jar";
 import { launch } from "./launch";
 import { OneClientError } from "./oneclient";
-import { Content, getContent, hashes, remove, turnOff, turnOn } from "./packages";
+import { Content, getContent, hashes, inOrder, remove, turnOff, turnOn } from "./packages";
 import { shortcut } from "./shortcuts";
 import { withToast } from "./toast";
 
@@ -89,7 +89,7 @@ export function ContentList({ instance, pick }: Props) {
     }
   };
   const change = (doing: string, done: string, failed: string, work: () => Promise<false | void | string>) =>
-    once(() => withToast(doing, done, failed, async () => (await work()) ?? undefined));
+    once(() => withToast(doing, done, failed, () => inOrder(async () => (await work()) ?? undefined)));
   const perInstance =
     (contents: Content[], work: (instance: Instance, hashes: string[]) => Promise<unknown>) => async () => {
       for (const i of new Set(contents.map((c) => c.instance))) {
@@ -110,7 +110,7 @@ export function ContentList({ instance, pick }: Props) {
     change(`Deleting ${name}`, `Deleted ${name}`, `Could not delete ${name}`, () => remove(contents, name));
 
   const deleteOff = (i: Instance) => {
-    const off = data!.content.filter((c) => c.instance === i && c.hash && !c.enabled);
+    const off = shown!.filter((c) => c.instance === i && c.hash && !c.enabled);
     if (off.length < 2) return null;
     return (
       <Action
@@ -169,7 +169,7 @@ export function ContentList({ instance, pick }: Props) {
               icon={Icon.CheckCircle}
               onAction={() =>
                 change(`Turning on ${c.name}`, `${c.name} is on`, `Could not turn on ${c.name}`, () =>
-                  turnOn(c, data!.content),
+                  getContent([c.instance]).then((installed) => turnOn(c, installed)),
                 )
               }
             />

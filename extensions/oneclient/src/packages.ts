@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cluster, runOnce, whenFree } from "./cli";
 import { mapSome, remember, sha1 } from "./downloads";
-import { alsoIn, byGameDir, Instance } from "./instances";
+import { alsoIn, byGameDir, getInstances, Instance } from "./instances";
 import { Contents, Kind, KIND_TITLES, KINDS, Metadata, readContents } from "./jar";
 import { databasePath, dataDir } from "./paths";
 
@@ -35,6 +35,14 @@ interface Row {
   icon: string | null;
   project: string | null;
   update: string | null;
+}
+
+let last: Promise<unknown> = Promise.resolve();
+
+export function inOrder<T>(work: () => Promise<T>): Promise<T> {
+  const next = last.then(work);
+  last = next.catch(() => {});
+  return next;
 }
 
 const metadata = (path: string, key: string): Promise<Contents> =>
@@ -218,6 +226,25 @@ export async function replaceDataPacks(
   }
 }
 
+async function keepOthers(instance: Instance, world: string, replaced: string, add: () => Promise<unknown>) {
+  const backup = await mkdtemp(join(tmpdir(), "oneclient-"));
+  try {
+    const others = (await getWorlds([instance])).filter(
+      (c) => c.kind === "datapack" && c.world === world && c.path !== replaced,
+    );
+    for (const { path, file } of others) await copyFile(path, join(backup, file));
+    await add();
+    for (const { path, file } of others) {
+      const copy = join(backup, file);
+      if ((await sha1(path).catch(() => "")) === (await sha1(copy))) continue;
+      await copyFile(copy, path);
+      throw new Error(`${file} is already in ${world}. Replace that one instead`);
+    }
+  } finally {
+    await rm(backup, { recursive: true, force: true });
+  }
+}
+
 export async function swap(
   { instance, kind, hash, path, world, file, name }: Content,
   { url, ...link }: { url: string; kind: Kind },
@@ -247,13 +274,18 @@ export async function swap(
     const old = await sha1(path);
     before.delete(path);
     return replaceDataPacks(instance, world!, [{ path, file }], async () => {
-      await cluster(instance, "package", "add", "--world", world!, url);
+      await keepOthers(instance, world!, path, () => cluster(instance, "package", "add", "--world", world!, url));
       const after = await checkNew();
       if (after.has(path) && (await sha1(path)) === old) throw new Error("It is already installed");
     });
   }
   await addPackage(instance, url);
-  if ((await checkNew()).has(hash)) await cluster(instance, "package", "disable", "--force", hash);
+  const after = await checkNew();
+  if (!after.has(hash)) return;
+  await cluster(instance, "package", "disable", "--force", hash).catch(async (error) => {
+    await cluster(instance, "package", "disable", "--force", ...[...after].filter((key) => !before.has(key)));
+    throw error;
+  });
 }
 
 export async function remove(contents: Content[], name = contents[0].name) {
@@ -281,17 +313,34 @@ export async function remove(contents: Content[], name = contents[0].name) {
   return deletePackages(instance, contents, name);
 }
 
+async function alsoLost(instance: Instance, contents: Content[]) {
+  const sharing = byGameDir(await getInstances()).find(([, group]) => group.some((i) => i.id === instance.id))?.[1];
+  const others = await mapSome(
+    (sharing ?? []).filter((i) => i.id !== instance.id),
+    async (i) => ({
+      name: i.name,
+      has: await getState(i),
+    }),
+  );
+  return contents.flatMap(({ name, version, hash }) => {
+    const names = others.filter(({ has }) => has.has(hash!)).map((o) => o.name);
+    return names.length ? [`${[name, version].filter(Boolean).join(" ")}: also in ${names.join(", ")}`] : [];
+  });
+}
+
 async function deletePackages(instance: Instance, contents: Content[], name: string) {
   const rm = (...flags: string[]) =>
     runOnce(["cluster", String(instance.id), "package", "rm", ...flags, ...hashes(contents)]);
   for (let agreed = ""; ;) {
+    let lost: string[] = [];
     try {
       await whenFree(async () => {
         const now = await getState(instance);
         const on = contents.find((c) => !c.enabled && now.get(c.hash!));
         if (on) throw new Error(`${on.name} was turned on in the meantime. Nothing was deleted`);
+        lost = await alsoLost(instance, contents);
         await rm().catch((error: Error) => {
-          if (!agreed || error.message !== agreed) throw error;
+          if (!agreed || [error.message, ...lost].join("\n") !== agreed) throw error;
           return rm("--yes");
         });
       });
@@ -301,11 +350,13 @@ async function deletePackages(instance: Instance, contents: Content[], name: str
       if (!message.includes("--yes")) throw error;
       const everywhere = await confirmAlert({
         title: `Delete ${name} from all of them?`,
-        message: message.replace(/\s*Run again with --yes.*$/s, ""),
+        message: lost.length
+          ? `These are in a game folder that other instances use:\n${lost.join("\n")}`
+          : message.replace(/\s*Run again with --yes.*$/s, ""),
         primaryAction: { title: "Delete from All", style: Alert.ActionStyle.Destructive },
       });
       if (!everywhere) return false;
-      agreed = message;
+      agreed = [message, ...lost].join("\n");
     }
   }
 }

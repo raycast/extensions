@@ -57,14 +57,16 @@ export const readPack = (path: string) =>
       files: { env?: { client?: string }; downloads: string[] }[];
     };
     const loader = ["fabric-loader", "quilt-loader", "neoforge", "forge"].find((l) => dependencies[l]) ?? "vanilla";
-    const projects = files
-      .filter((f) => f.env?.client !== "unsupported")
-      .flatMap((f) => f.downloads[0]?.match(/^https:\/\/cdn\.modrinth\.com\/data\/(\w+)\//)?.[1] ?? []);
+    const wanted = files.filter((f) => f.env?.client !== "unsupported");
+    const projects = wanted.flatMap(
+      (f) => f.downloads[0]?.match(/^https:\/\/cdn\.modrinth\.com\/data\/(\w+)\//)?.[1] ?? [],
+    );
     return {
       name,
       minecraft: dependencies.minecraft,
       loader: loader.replace("-loader", ""),
       projects: [...new Set(projects)],
+      elsewhere: wanted.length - projects.length,
     };
   });
 

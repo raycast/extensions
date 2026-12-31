@@ -98,11 +98,19 @@ async function exits(game: Game) {
   return false;
 }
 
+function signal({ pid }: Game, name: NodeJS.Signals) {
+  try {
+    process.kill(pid, name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
+}
+
 async function stopWithoutCli(game: Game) {
   if (!(await isRunning(game))) return;
-  process.kill(game.pid, "SIGTERM");
+  signal(game, "SIGTERM");
   if (await exits(game)) return;
-  process.kill(game.pid, "SIGKILL");
+  signal(game, "SIGKILL");
   if (!(await exits(game))) throw new Error("It is still running");
 }
 

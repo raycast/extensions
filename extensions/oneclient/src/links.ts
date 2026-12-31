@@ -57,7 +57,8 @@ const safe = (name: string) => basename(name).replace(/[\\/:*?"<>|]/g, "-");
 
 async function save(response: Response, path: string) {
   if (!response.ok || !response.body) throw new Error(`The site answered with ${response.status}`);
-  if (response.headers.get("content-type")?.startsWith("text/html")) throw new Error("The link is not a file");
+  if (response.url.startsWith("http:")) throw new Error("The link leads to a site that is not secure");
+  if (/^text\/html/i.test(response.headers.get("content-type") ?? "")) throw new Error("The link is not a file");
   await pipeline(Readable.fromWeb(response.body), createWriteStream(path));
   return path;
 }

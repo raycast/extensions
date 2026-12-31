@@ -14,7 +14,7 @@ import {
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { runCli } from "./cli";
-import { buildArgs, Command, Field, friendly, getCommands, isRisky } from "./commands";
+import { buildArgs, Command, Field, friendly, getCommands, isRisky, overwrites } from "./commands";
 import { Instance } from "./instances";
 import { OneClientError } from "./oneclient";
 
@@ -84,7 +84,7 @@ function useRun(command: Command, instance?: Instance) {
     if (isRisky(command)) {
       const confirmed = await confirmAlert({
         title: `${titleOf(command)}${command.path[0] === "cluster" && instance ? ` in ${instance.name}` : ""}?`,
-        message: `${command.about}\n\noneclient ${args.join(" ")}`,
+        message: `${command.about}${overwrites(command) ? ". It can replace files that are already there." : ""}\n\noneclient ${args.join(" ")}`,
         primaryAction: { title: titleOf(command), style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;

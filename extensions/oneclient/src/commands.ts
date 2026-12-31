@@ -34,7 +34,12 @@ const HIDDEN = [
 ];
 const RISKY = /^(rm|remove|reset|clean|restore|discard-old|stop|unlink|unset|quit|disable|decline|publish|accept)$/;
 
-export const isRisky = ({ path, asks }: Command) => asks || RISKY.test(path[path.length - 1]);
+const OVERWRITES =
+  /^cluster (sync|modpack (add|update)|world datapack add|share (pull|cloud (sync|resolve)))$|^cloud sync$/;
+
+export const overwrites = ({ path }: Pick<Command, "path">) => OVERWRITES.test(path.join(" "));
+export const isRisky = (command: Command) =>
+  command.asks || overwrites(command) || RISKY.test(command.path[command.path.length - 1]);
 
 function section(help: string, heading: string) {
   const lines = help.split("\n");

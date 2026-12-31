@@ -1,13 +1,18 @@
 import { environment } from "@raycast/api";
 import { Stats } from "node:fs";
-import { mkdir, rm, stat, utimes } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 const ABANDONED = 30_000;
+const BEAT = 1000;
 
-async function takeOver(lock: string, { ino, mtimeMs }: Stats) {
+const claims = async (lock: string) => (await readdir(lock).catch(() => [])).length;
+
+async function takeOver(lock: string, { ino, mtimeMs }: Stats, signal?: AbortSignal) {
+  await setTimeout(2.5 * BEAT, undefined, { signal });
   try {
+    if ((await stat(lock)).mtimeMs !== mtimeMs) return false;
     await mkdir(join(lock, String(mtimeMs)));
     return (await stat(lock)).ino === ino;
   } catch {
@@ -27,15 +32,16 @@ export async function inTurn<T>(work: () => Promise<T>, onWait: () => void, sign
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
     const held = await stat(lock).catch(() => undefined);
-    if (held && Date.now() - held.mtimeMs > ABANDONED && (await takeOver(lock, held))) break;
+    if (held && Date.now() - held.mtimeMs > ABANDONED && (await takeOver(lock, held, signal))) break;
     onWait();
     await setTimeout(300, undefined, { signal });
   }
-  const timer = setInterval(() => utimes(lock, new Date(), new Date()).catch(() => {}), 5000);
+  const timer = setInterval(() => utimes(lock, new Date(), new Date()).catch(() => {}), BEAT);
+  const mine = await claims(lock);
   try {
     return await work();
   } finally {
     clearInterval(timer);
-    await rm(lock, { recursive: true, force: true }).catch(() => {});
+    if ((await claims(lock)) === mine) await rm(lock, { recursive: true, force: true }).catch(() => {});
   }
 }

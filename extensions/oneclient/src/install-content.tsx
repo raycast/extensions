@@ -28,7 +28,7 @@ import { download, Link, looksLikeLink, parseLink } from "./links";
 import { ContentList, KIND_ICONS } from "./manage-content";
 import { OneClientError } from "./oneclient";
 import { PackSource, PackView } from "./pack-view";
-import { addPackage, Content, getContent, remove, swap } from "./packages";
+import { addPackage, Content, getContent, inOrder, remove, swap } from "./packages";
 import { fitsProject, Project, projectUrl, Provider, PROVIDERS, searchProjects } from "./projects";
 import { shortcut } from "./shortcuts";
 import { withToast } from "./toast";
@@ -83,7 +83,7 @@ const useAdd =
       `Installed ${name}`,
       `Could not install ${name}`,
       async (toast) => {
-        if ((await work()) === false) return false;
+        if ((await inOrder(work)) === false) return false;
         onDone?.();
         return [where, instance && (await offerRestart(toast, [instance]))].filter(Boolean).join(" · ");
       },
@@ -329,7 +329,7 @@ export function Install({ instance, replaces }: { instance?: Instance; replaces?
               `Deleting ${name} from ${i.name}`,
               `Deleted ${name} from ${i.name}`,
               `Could not delete ${name}`,
-              async () => (await remove(builds, name)) ?? undefined,
+              () => inOrder(async () => (await remove(builds, name)) ?? undefined),
               `${d.hash} ${i.id}`,
             );
             revalidate();

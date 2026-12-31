@@ -105,6 +105,7 @@ async function launchInApp(instance: Instance, player: Account, usual: Account |
   const { onStatus } = options;
   const swap = usual && usual.id !== player.id;
   let quiet = 0;
+  let restored = true;
   const timer = setInterval(async () => {
     const stage = (await getStages().catch(() => undefined))?.get(instance.id);
     quiet = stage ? 0 : quiet + 1;
@@ -119,8 +120,13 @@ async function launchInApp(instance: Instance, player: Account, usual: Account |
     await cluster(instance, "launch", "--detach");
   } finally {
     clearInterval(timer);
-    if (swap) await restoreAccount();
+    if (swap)
+      restored = await restoreAccount().then(
+        () => true,
+        () => false,
+      );
   }
+  return restored;
 }
 
 export async function launch(instance: Instance, options: Options = {}) {
@@ -134,6 +140,7 @@ export async function launch(instance: Instance, options: Options = {}) {
   };
   let outdated = false;
   let updating = false;
+  let restored = true;
   let started = false;
   let game: Game | undefined;
   let inApp = false;
@@ -189,7 +196,7 @@ export async function launch(instance: Instance, options: Options = {}) {
           say("Starting");
           started = true;
           try {
-            if (inApp && player) await launchInApp(instance, player, usual, { ...options, onStatus: say });
+            if (inApp && player) restored = await launchInApp(instance, player, usual, { ...options, onStatus: say });
             else {
               const args = ["cluster", String(id), "launch", "--detach", ...(player ? ["--account", player.id] : [])];
               await runCli(args, undefined, undefined, inApp ? undefined : signal);
@@ -225,7 +232,11 @@ export async function launch(instance: Instance, options: Options = {}) {
       toast.message = undefined;
       return;
     }
-    await showHUD(outdated ? `${name} is running, but some mods could not be updated` : `${name} is running`);
+    const problems = [
+      ...(outdated ? ["some mods could not be updated"] : []),
+      ...(restored ? [] : ["your usual account could not be set back"]),
+    ];
+    await showHUD(`${name} is running${problems.length ? `, but ${problems.join(" and ")}` : ""}`);
   } catch (error) {
     if (!(error instanceof Canceled) && !signal?.aborted) {
       await showFailureToast(error, { title: `Could not launch ${name}` });

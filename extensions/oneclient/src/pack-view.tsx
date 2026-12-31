@@ -9,7 +9,7 @@ import { KIND_TITLES, LOADERS } from "./jar";
 import { offerRestart } from "./launch";
 import { KIND_ICONS } from "./manage-content";
 import { errorDetails } from "./oneclient";
-import { addPackage, getContent } from "./packages";
+import { addPackage, getContent, inOrder } from "./packages";
 import { fetchPack, getPackMods, PackMod, readPack } from "./packs";
 import { withToast } from "./toast";
 
@@ -73,7 +73,7 @@ export function PackView({ source, instance, onDone }: Props) {
       `Installed ${pack.name}`,
       `Could not install ${pack.name}`,
       async (toast) => {
-        const where = await work();
+        const where = await inOrder(work);
         onDone?.();
         return [where, to && (await offerRestart(toast, [to]))].filter(Boolean).join(" · ");
       },
@@ -111,7 +111,14 @@ export function PackView({ source, instance, onDone }: Props) {
     <Action
       title={`New Instance with ${what}`}
       icon={Icon.Plus}
-      onAction={() => run(async () => add(await createInstance(pack.name, pack.minecraft, pack.loader)))}
+      onAction={() =>
+        run(async () => {
+          const made = await createInstance(pack.name, pack.minecraft, pack.loader);
+          return add(made).catch((error: Error) => {
+            throw new Error(`${made.name} was made, but nothing is in it. ${error.message}`);
+          });
+        })
+      }
     />
   );
 
@@ -154,7 +161,10 @@ export function PackView({ source, instance, onDone }: Props) {
     <List navigationTitle={pack.name} searchBarPlaceholder={`Search what is in ${pack.name}`}>
       <List.Section
         title={pack.name}
-        subtitle={`${pack.minecraft} ${LOADERS.find((l) => l.toLowerCase() === pack.loader)}`}
+        subtitle={[
+          `${pack.minecraft} ${LOADERS.find((l) => l.toLowerCase() === pack.loader)}`,
+          ...(pack.elsewhere ? [`${pack.elsewhere} not on Modrinth, only in the whole pack`] : []),
+        ].join(" · ")}
       >
         <List.Item
           id="whole"
