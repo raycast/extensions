@@ -56,7 +56,7 @@ export async function runCli(...options: Parameters<typeof runOnce>) {
   }
 }
 
-async function runOnce(args: string[], timeout = 5 * 60_000, onOutput?: (text: string) => void, signal?: AbortSignal) {
+async function runOnce(args: string[], timeout = 30 * 60_000, onOutput?: (text: string) => void, signal?: AbortSignal) {
   try {
     const running = run(cliPath(), args, {
       cwd: homedir(),

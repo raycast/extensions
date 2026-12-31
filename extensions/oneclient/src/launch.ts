@@ -170,9 +170,11 @@ export async function launch(instance: Instance, options: Options = {}) {
                 primaryAction: { title: `Launch as ${player.name}` },
               });
               if (!confirmed) throw new Canceled();
-              say("Closing OneClient");
-              await orCancel(closeApp(), signal);
-              inApp = false;
+              if (!(await getRunning()).length) {
+                say("Closing OneClient");
+                await orCancel(closeApp(), signal);
+                inApp = false;
+              }
             }
           }
           if (update) {
@@ -183,6 +185,7 @@ export async function launch(instance: Instance, options: Options = {}) {
             updating = false;
             signal?.throwIfAborted();
           }
+          if (await alreadyRunning()) return false;
           say("Starting");
           started = true;
           try {

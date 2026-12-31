@@ -26,7 +26,12 @@ export const friendly = (text: string) =>
     .replace(/\ba instance/g, "an instance")
     .replace(/\bA instance/g, "An instance");
 
-const HIDDEN = [/^(setup|ps|help)$/, /^clusters? (launch|stop|bisect)$/, /^cluster log (show|follow|upload)$/];
+const HIDDEN = [
+  /^(setup|ps|help)$/,
+  /^clusters? (launch|stop|bisect)$/,
+  /^cluster log (show|follow|upload)$/,
+  /^cluster (package|world|world datapack) rm$/,
+];
 const RISKY = /^(rm|remove|reset|clean|restore|discard-old|stop|unlink|unset|quit|disable|decline|publish|accept)$/;
 
 export const isRisky = ({ path, asks }: Command) => asks || RISKY.test(path[path.length - 1]);
@@ -115,7 +120,7 @@ async function read(path: string[]): Promise<Command[]> {
 export async function getCommands() {
   const path = cliPath();
   const { mtimeMs, size } = await stat(path);
-  return remember(`commands ${path} ${mtimeMs} ${size}`, () => read([]));
+  return remember(`all commands ${path} ${mtimeMs} ${size}`, () => read([]));
 }
 
 export function buildArgs(command: Command, id: number | undefined, values: Record<string, unknown>) {

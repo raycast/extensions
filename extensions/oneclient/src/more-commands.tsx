@@ -84,7 +84,7 @@ function useRun(command: Command, instance?: Instance) {
     if (isRisky(command)) {
       const confirmed = await confirmAlert({
         title: `${titleOf(command)}${command.path[0] === "cluster" && instance ? ` in ${instance.name}` : ""}?`,
-        message: command.about,
+        message: `${command.about}\n\noneclient ${args.join(" ")}`,
         primaryAction: { title: titleOf(command), style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
@@ -121,7 +121,7 @@ function CommandForm({ command, instance }: { command: Command; instance?: Insta
       navigationTitle={titleOf(command)}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={titleOf(command)} onSubmit={run} />
+          <Action.SubmitForm title={titleOf(command)} icon={Icon.Terminal} onSubmit={run} />
         </ActionPanel>
       }
     >

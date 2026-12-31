@@ -18,7 +18,7 @@ const VALUE = String.raw`("(?:\\.|[^"\\\r\n])*"?|\\+"[^"\\\r\n]*|'[^'\r\n]*|[^\s
 const HEADERS = /((?:authorization|cookie)\\*["']?[ \t]*(?:[:=]|->)[ \t]*)[^\r\n]+/gi;
 const BEARER = /(\bbearer[ \t]+)[^\s"',;\])}\\]+/gi;
 const KEYS = new RegExp(
-  String.raw`((?:token|secret|password|passwd|api[_-]?key)s?\\*["']?[ \t]*(?:[:=]|->)[ \t]*|[?&](?:code|key|sig|signature)=)${VALUE}`,
+  String.raw`((?:token|secret|password|passwd|api[_-]?key)s?\\*["']?[ \t]*(?:[:=]|->)[ \t]*|[?&](?:[\w-]*[-_])?(?:code|key|sig|signature|credential)=|--[\w-]*(?:token|secret|password|passwd|pass|api[_-]?key)[ \t]+)${VALUE}`,
   "gi",
 );
 const LOGIN = /(:\/\/)[^\s/@"']+@/g;
