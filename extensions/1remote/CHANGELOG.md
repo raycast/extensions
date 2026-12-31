@@ -1,6 +1,6 @@
 # 1Remote Changelog
 
-## [Safer Edits and Invalid Entries] - {PR_MERGE_DATE}
+## [Safer Edits and Invalid Entries] - 2026-12-31
 
 - Save only the fields you changed, and leave the rest of the connection as it is.
 - Stop an edit, duplicate or delete when 1Remote has switched to another database since the list was loaded.
