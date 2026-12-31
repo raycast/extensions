@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { readAskState } from "./appearance";
 import { AskSetupRequired, listSpaces } from "./ask-cli";
 import { openChats } from "./chat-navigation";
@@ -13,29 +13,10 @@ async function loadChats() {
 }
 
 export default function SearchChats() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadChats>>>();
-  const [error, setError] = useState<Error>();
-  const [loading, setLoading] = useState(true);
-  const request = useRef(0);
-
-  async function refresh() {
-    const id = ++request.current;
-    setLoading(true);
-    try {
-      const next = await loadChats();
-      if (id !== request.current) return;
-      setData(next);
-      setError(undefined);
-    } catch (cause) {
-      if (id !== request.current) return;
-      setData(undefined);
-      setError(cause instanceof Error ? cause : new Error("Couldn’t read Ask chats."));
-    } finally {
-      if (id === request.current) setLoading(false);
-    }
-  }
-
-  useEffect(() => { void refresh(); }, []);
+  const { data: result, error, isLoading: loading, revalidate: refresh } = usePromise(loadChats, [], {
+    onError() { /* Setup and read errors are shown inline. */ },
+  });
+  const data = error ? undefined : result;
   if (error instanceof AskSetupRequired) return <Setup setup={error} loading={loading} refresh={refresh} />;
 
   const actions = (
@@ -45,7 +26,7 @@ export default function SearchChats() {
     </>
   );
   return (
-    <List isLoading={loading} navigationTitle={data?.space.name} searchBarPlaceholder="Search chat titles and messages…">
+    <List isLoading={loading} searchBarPlaceholder="Search chat titles and messages…">
       {!loading && (
         <List.EmptyView
           icon={Icon.Bubble}

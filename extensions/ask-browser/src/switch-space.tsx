@@ -1,9 +1,9 @@
 import { Setup } from "./setup";
 import { readAppearance } from "./appearance";
-import { Action, ActionPanel, Icon, List, showHUD, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, showHUD } from "@raycast/api";
 import { activateSpace, numberKeys } from "./activate-space";
 import { AskSetupRequired, listSpaces, Space } from "./ask-cli";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 
 function groupByProfile(spaces: Space[]) {
   const groups = new Map<number | "default", { title: string; items: { space: Space; index: number }[] }>();
@@ -27,41 +27,29 @@ async function switchSpace(space: Space) {
   }
 }
 
+async function loadSpaces() {
+  const items = await listSpaces();
+  const icons = await readAppearance();
+  return items.map(space => ({ ...space, icon: icons.get(space.id) }));
+}
+
 export default function SwitchSpace() {
-  const [spaces, setSpaces] = useState<Space[]>([]);
-  const [setup, setSetup] = useState<AskSetupRequired>();
-  const [loading, setLoading] = useState(true);
-
-  async function refresh() {
-    setLoading(true);
-    try {
-      const items = await listSpaces();
-      const icons = await readAppearance();
-      setSetup(undefined);
-      setSpaces(items.map((space) => ({ ...space, icon: icons.get(space.id) })));
-    } catch (error) {
-      setSpaces([]);
-      setSetup(error instanceof AskSetupRequired ? error : undefined);
-      if (error instanceof AskSetupRequired) return;
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn’t load Ask spaces",
-        message: String(error),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { void refresh(); }, []);
-
-  if (setup) return <Setup setup={setup} loading={loading} refresh={refresh} />;
+  const { data, error, isLoading: loading, revalidate: refresh } = usePromise(loadSpaces, [], {
+    onError(error) {
+      if (!(error instanceof AskSetupRequired)) {
+        void showFailureToast(error, { title: "Couldn’t load Ask spaces" });
+      }
+    },
+  });
+  if (error instanceof AskSetupRequired) return <Setup setup={error} loading={loading} refresh={refresh} />;
+  const spaces = error ? [] : data ?? [];
 
   const reload = <Action title="Refresh Spaces" icon={Icon.ArrowClockwise} shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={refresh} />;
   return (
     <List isLoading={loading} searchBarPlaceholder="Search spaces or profiles…">
       {!loading && !spaces.length && (
-        <List.EmptyView title="No Spaces Available" description="Open Ask and check its terminal tool."
+        <List.EmptyView title={error ? "Couldn’t Load Spaces" : "No Spaces Available"}
+          description={error?.message || "Open Ask and check its terminal tool."}
           actions={<ActionPanel>{reload}</ActionPanel>} />
       )}
       {groupByProfile(spaces).map(([key, { title, items }]) => (

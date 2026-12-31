@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { closeMainWindow } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,7 +19,7 @@ export async function activateSpace(spaceId: number) {
   await run("/usr/bin/open", ["-b", "dev.ask.browser"]);
   if (target.current) return;
 
-  await run("/usr/bin/osascript", ["-e", `
+  await runAppleScript(`
     tell application "System Events"
       repeat 40 times
         if frontmost of first application process whose bundle identifier is "dev.ask.browser" then
@@ -28,7 +29,7 @@ export async function activateSpace(spaceId: number) {
         delay 0.05
       end repeat
       error "Ask did not come to the front."
-    end tell`]);
+    end tell`);
   for (let attempt = 0; attempt < 5; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 150));
     if ((await listSpaces()).some((item) => item.id === target.id && item.current)) return;

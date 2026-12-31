@@ -3,11 +3,13 @@ import type { Tool } from "@raycast/api";
 import { executeAsk } from "../ask-cli";
 
 type Input = {
+  /** Use tools to discover operations, attach to connect a tab, tool or repl to act, and close to end the session. */
   command: "tools" | "attach" | "tool" | "repl" | "close";
   /** Operation name for tools or tool, tab ID or active for attach, inline JavaScript for repl. */
   value?: string;
   /** Inline JSON object for tool. */
   parameters?: string;
+  /** Exact Ask space name, only when the user specifies one. */
   space?: string;
   /** Required except for tools. Pick a fresh name per task and reuse only for that task. */
   session?: string;

@@ -7,22 +7,29 @@ type Input = {
   prompt: string;
   /** Only enable for actions the user explicitly requested that require typing or changes. */
   allowChanges?: boolean;
+  /** Absolute HTTP or HTTPS URLs without embedded credentials. */
   urls?: string[];
   /** Only share a tab when requested. Use active or a tab ID. */
   tabs?: string[];
   /** Only when named by the user. */
   space?: string;
+  /** Inline context text up to 32 KiB, without a leading - or @. */
   context?: string;
   /** Absolute paths explicitly supplied by the user for attachment. */
   files?: string[];
   /** Inline JSON schema for structured output. */
   schema?: string;
+  /** Set true to enable Ask research mode. */
   research?: boolean;
   /** Leave model settings unset unless requested. */
   model?: string;
+  /** Provider identifier from Ask’s model list, only if requested. */
   provider?: string;
+  /** Reasoning effort level supported by the selected model. */
   effort?: string;
+  /** Fallback model IDs in order of preference, or ["none"] to disable fallback. */
   fallback?: string[];
+  /** Task timeout in whole seconds, from 1 to 3600. */
   timeoutSeconds?: number;
 };
 

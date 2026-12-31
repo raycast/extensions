@@ -16,10 +16,4 @@
 >[!NOTE]
 > Ask is currently available by invitation only, and you need an email address to request access.
 
-## Local development
-
-1. Install Ask and Raycast on macOS. Verify that `~/.local/bin/ask spaces` lists your spaces.
-2. Run `npm ci` and `npm run dev` in this directory.
-3. Allow Raycast to use Accessibility and automate System Events when prompted.
-
-Run `npm run typecheck` for TypeScript checks and `npm run build` for a local Raycast build.
+Allow Raycast to use Accessibility and automate System Events when prompted.

@@ -4,7 +4,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { historyPath, searchHistory } from "../src/history.ts";
+import { historyPath, searchHistory as search } from "../src/history.ts";
+
+function searchHistory(path, query) {
+  return search(path, query, { readRows: async (db, sql) =>
+    JSON.parse(execFileSync("/usr/bin/sqlite3", ["-json", db, sql], { encoding: "utf8" }) || "[]") });
+}
 
 test("history follows the selected space profile", () => {
   const space_profiles = { 48: 50 };
@@ -27,4 +32,10 @@ test("shows recent web pages and treats query terms literally", async t => {
   assert.deepEqual(rows.map(row => row.visited), [2000, 1000]);
   assert.deepEqual(await searchHistory(db, "100% EXAMPLE Adam's"), [rows[1]]);
   assert.deepEqual(await searchHistory(db, "' OR 1=1 --"), []);
+  execFileSync("/usr/bin/sqlite3", [db, `
+    INSERT INTO urls VALUES ('https://school.org','École',11644473600001000,0);
+    WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<501)
+    INSERT INTO urls SELECT 'https://example.org/' || i, 'Café',11644473603000000+i,0 FROM seq;`]);
+  assert.deepEqual((await searchHistory(db, "école")).map(row => row.title), ["École"]);
+  assert.equal((await searchHistory(db, "CAFÉ")).length, 200);
 });

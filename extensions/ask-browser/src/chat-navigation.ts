@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { closeMainWindow, showHUD } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -17,7 +18,7 @@ export async function openChats(space?: number, title = "") {
       return await showHUD("Ask space changed. Refresh chats first.");
     }
     await openAskBrowser();
-    const { stdout } = await run("/usr/bin/osascript", ["-e", script, "--", title], { timeout: 8000 });
+    const stdout = await runAppleScript(script, [title], { timeout: 8000 });
     if (stdout.trim() === "manual") await showHUD("Select the conversation in Ask’s chat history.");
   } catch (error) {
     await showHUD(/assistive|authorized|keystrokes/i.test(String(error))

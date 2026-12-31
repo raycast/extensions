@@ -3,7 +3,9 @@ import type { Tool } from "@raycast/api";
 import { executeAsk } from "../ask-cli";
 
 type Input = {
+  /** Ask CLI operation to inspect browser state or manage a run. */
   command: "spaces" | "tabs" | "extensions" | "models" | "sessions" | "list" | "status" | "wait" | "steer" | "resume" | "answer" | "cancel";
+  /** Exact run ID returned by Ask for status, wait, steer, resume, answer or cancel. */
   runId?: string;
   /** For resume only. Enable only for explicitly requested changes. */
   allowChanges?: boolean;

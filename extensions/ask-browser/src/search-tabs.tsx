@@ -1,12 +1,14 @@
 import { readFavicons, siteInfo } from "./favicons";
 import { Action, ActionPanel, Icon, List, open } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { setTimeout as delay } from "node:timers/promises";
+import { usePromise } from "@raycast/utils";
 import { focusTab, loadTabs } from "./tabs";
 import { AskSetupRequired } from "./ask-cli";
 import { Setup } from "./setup";
 
 import { readSidebar } from "./appearance";
-import { historyPath, searchHistory, Visit } from "./history";
+import { historyPath, searchHistory } from "./history";
 
 export default function SearchTabs() {
   return <Search initialScope="tabs" />;
@@ -15,76 +17,41 @@ export default function SearchTabs() {
 export function Search({ initialScope, allSpaces = false }: { initialScope: string; allSpaces?: boolean }) {
   const [scope, setScope] = useState(initialScope);
   const [query, setQuery] = useState("");
-  const [revision, setRevision] = useState(0);
-  const [visits, setVisits] = useState<Visit[]>([]);
-  const [historyError, setHistoryError] = useState(false);
-  const [searching, setSearching] = useState(false);
   const includeTabs = scope !== "history";
   const includeHistory = scope !== "tabs";
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadTabs>>>();
-  const [icons, setIcons] = useState(new Map<string, string>());
-  const [error, setError] = useState<Error>();
-  const [loading, setLoading] = useState(true);
+  const { data: result, error, isLoading: loading, revalidate: refreshTabs } = usePromise(loadTabs, [allSpaces], {
+    execute: includeTabs,
+    onError() { /* Setup and read errors are shown inline. */ },
+  });
+  const data = error ? undefined : result;
+  const { data: icons = new Map<string, string>(), revalidate: refreshIcons } = usePromise(readFavicons);
 
-  const request = useRef(0);
+  const abortable = useRef<AbortController | null>(null);
+  const history = usePromise(async (text: string) => {
+    const signal = abortable.current?.signal;
+    if (text) await delay(160, undefined, { signal });
+    return searchHistory(historyPath(await readSidebar()), text, { signal });
+  }, [query], {
+    execute: includeHistory,
+    abortable,
+    onError() { /* History may be unavailable while tabs are still usable. */ },
+  });
+  const visits = history.error || history.isLoading ? [] : history.data ?? [];
 
   function refresh() {
-    setRevision(value => value + 1);
-  }
-
-  async function refreshTabs() {
-    const id = ++request.current;
-    setLoading(true);
-    try {
-      const next = await loadTabs(allSpaces);
-      if (id !== request.current) return;
-      setData(next);
-      setError(undefined);
-    } catch (cause) {
-      if (id !== request.current) return;
-      setData(undefined);
-      setError(cause instanceof Error ? cause : new Error("Couldn’t read Ask tabs."));
-    } finally {
-      if (id === request.current) setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void readFavicons().then(setIcons);
+    void refreshIcons();
     if (includeTabs) void refreshTabs();
-    return () => { request.current++; };
-  }, [includeTabs, revision]);
-
-  useEffect(() => {
-    setVisits([]);
-    setHistoryError(false);
-    setSearching(includeHistory);
-    if (!includeHistory) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchHistory(historyPath(await readSidebar()), query);
-        if (!cancelled) setVisits(results);
-      } catch {
-        if (!cancelled) setHistoryError(true);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, query ? 160 : 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [includeHistory, query, revision]);
+    if (includeHistory) void history.revalidate();
+  }
 
   if (scope === "tabs" && error instanceof AskSetupRequired) return <Setup setup={error} loading={loading} refresh={refreshTabs} />;
 
   const reload = <Action title="Refresh Results" icon={Icon.ArrowClockwise} shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={refresh} />;
   const terms = query.toLowerCase().trim().split(/\s+/);
-  const busy = (includeTabs && loading) || (includeHistory && searching);
-  const problem = includeHistory && historyError ? "Couldn’t read Ask history. Refresh to retry." : includeTabs ? error?.message : undefined;
+  const busy = (includeTabs && loading) || (includeHistory && history.isLoading);
+  const problem = includeHistory && history.error ? "Couldn’t read Ask history. Refresh to retry." : includeTabs ? error?.message : undefined;
   return (
-    <List isLoading={busy} navigationTitle={problem || (includeTabs ? allSpaces ? "Search All" : data?.[0]?.name : "Search History")}
+    <List isLoading={busy}
       filtering={!includeHistory} onSearchTextChange={setQuery}
       searchBarPlaceholder={includeTabs ? allSpaces ? "Search tabs and history by title or URL, or find tabs by space or group…" : "Search titles, URLs, or groups…" : "Search history by title or URL…"}
       searchBarAccessory={

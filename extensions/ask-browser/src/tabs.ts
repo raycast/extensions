@@ -1,12 +1,9 @@
+import { runAppleScript } from "@raycast/utils";
 import { showHUD } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { activateSpace } from "./activate-space";
 import { readSidebar } from "./appearance";
 import { listSpaces, runAsk } from "./ask-cli";
 import { groupTabs, reconcileTabs, Tab } from "./tab-groups";
-
-const run = promisify(execFile);
 
 export async function loadTabs(allSpaces = false) {
   const spaces = await listSpaces();
@@ -40,11 +37,11 @@ export async function focusTab(tab: Tab) {
       if (state.space !== tab.space || !target) break;
       if (target.id === state.active) return;
       const key = step === 0 && slot < keys.length ? keys[slot] : 30;
-      await run("/usr/bin/osascript", ["-e", `
+      await runAppleScript(`
         tell application "System Events"
           if not (frontmost of first application process whose bundle identifier is "dev.ask.browser") then error "Ask lost focus."
           key code ${key} using ${key === 30 ? "{command down, shift down}" : "command down"}
-        end tell`]);
+        end tell`);
       await new Promise(resolve => setTimeout(resolve, 160));
       [state] = await loadTabs();
     }
