@@ -73,23 +73,40 @@ export function historyFiles(home = homedir()): string[] {
     .filter((file) => existsSync(file));
 }
 
-function dirMtime(dir: string): number {
-  let latest = 0;
-  for (const file of [wordsFileForDir(dir), historyFileForDir(dir), `${historyFileForDir(dir)}-wal`, dir]) {
+function folderActivity(dir: string): { hasData: number; dataMtime: number; dirMtime: number } {
+  let dataMtime = 0;
+  for (const file of [
+    wordsFileForDir(dir),
+    historyFileForDir(dir),
+    `${historyFileForDir(dir)}-wal`,
+    `${historyFileForDir(dir)}-shm`,
+  ]) {
     try {
       const mtime = statSync(file).mtimeMs;
-      if (mtime > latest) latest = mtime;
+      if (mtime > dataMtime) dataMtime = mtime;
     } catch {
       continue;
     }
   }
-  return latest;
+  let dirMtime = 0;
+  try {
+    dirMtime = statSync(dir).mtimeMs;
+  } catch {
+    dirMtime = 0;
+  }
+  return { hasData: dataMtime > 0 ? 1 : 0, dataMtime, dirMtime };
 }
 
 /** Choose once when a command opens. A new dictation can change the newest folder at any time. */
 export function activeYapFolder(home = homedir()): YapFolder | null {
   const existing = yapFolders(home).filter(({ dir }) => existsSync(dir));
-  existing.sort((a, b) => dirMtime(b.dir) - dirMtime(a.dir));
+  existing.sort((a, b) => {
+    const fa = folderActivity(a.dir);
+    const fb = folderActivity(b.dir);
+    if (fb.hasData !== fa.hasData) return fb.hasData - fa.hasData;
+    if (fb.dataMtime !== fa.dataMtime) return fb.dataMtime - fa.dataMtime;
+    return fb.dirMtime - fa.dirMtime;
+  });
   return existing[0] ?? null;
 }
 
@@ -111,6 +128,8 @@ function loadWordsStore(folder: YapFolder) {
     const tmp = `${file}.${randomUUID()}.tmp`;
     try {
       writeFileSync(tmp, `${JSON.stringify(store)}\n`, { flag: "wx", mode: 0o600 });
+      // Yap does not use an external lockfile for custom-words.json; this optimistic check before
+      // atomic rename catches concurrent edits in practice, with a narrow TOCTOU window if Yap writes simultaneously.
       if (readWordsText(file) !== text) throw new Error("Yap Words changed during the save. Please try again.");
       renameSync(tmp, file);
     } finally {

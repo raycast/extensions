@@ -8,6 +8,8 @@ Yap is an offline dictation app for Mac: hold a key, talk, let go, and your word
 
 This extension needs the Yap app. [Download Yap for Mac](https://yapapp.cc/from/raycast), or get it from the Mac App Store, Homebrew, or Setapp. Every edition works.
 
+This Raycast extension is free. Yap itself includes a free trial (3 days free with a free account, no card required) and requires a paid Yap Pro plan (monthly, annual, or one-time lifetime license) or a Setapp subscription after the trial ends. See [Yap pricing](https://yapapp.cc/pricing) for current options.
+
 ## Commands
 
 - **Search Dictations**: everything you dictated, newest first. Type to filter, then paste it into the app in front, copy it, or save it as a Raycast snippet.
