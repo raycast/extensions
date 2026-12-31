@@ -11,7 +11,8 @@
     "tleo19",
     "faridrashidi",
     "pernielsentikaer",
-    "muhammadrizo"
+    "muhammadrizo",
+    "0xdhrv"
   ],
   "categories": [
     "Applications",
@@ -113,6 +114,10 @@
         {
           "title": "Brave Browser Nightly",
           "value": "Brave Browser Nightly"
+        },
+        {
+          "title": "Brave Origin Beta",
+          "value": "Brave Origin Beta"
         }
       ]
     },

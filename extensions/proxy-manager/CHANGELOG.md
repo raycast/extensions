@@ -1,5 +1,10 @@
 # Proxy Manager Changelog
 
+## [Form Validation] - 2026-12-30
+
+- Validate every form as you leave a field, not only on submit, and keep the error
+  visible until the value is valid
+
 ## [Initial Version] - 2026-12-02
 
 - Add `Proxy Manager`: routing state, the site in the active browser tab, the app

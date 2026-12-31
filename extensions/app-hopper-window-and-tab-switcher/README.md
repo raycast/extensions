@@ -31,7 +31,7 @@ App Hopper asks for confirmation before force quitting or quitting multiple inst
 
 ### Search
 
-1. Select **Search** in App Hopper and choose **⌘K → Set up Search Integration → Prepare Search Companion**. App Hopper verifies the download from GitHub Releases and shows the folder in Finder. Offline setup uses the bundled copy.
+1. Select **Search** in App Hopper and choose **⌘K → Set up Search Integration → Prepare Search Companion**. App Hopper copies the bundled companion and shows the folder in Finder. This works offline.
 2. In **Search → Settings → Extensions**, choose the **companion** folder under **Load an unpacked extension**. Confirm **Load Extension → Add Extension**, then choose **Check Connection** in Raycast.
 3. When **Update Search Companion** appears, choose it and reload the extension in each Search profile. Choose **Check Connection** again to verify the running version. [Search setup and repair](https://github.com/chenghsj/app-hopper/blob/main/docs/browser-tab-switching.md#optional-search-companion)
 
@@ -39,7 +39,7 @@ The optional companion switches public tabs by ID. With one button per Search Sp
 
 ### Firefox and Zen
 
-Firefox and Zen share a Mozilla-signed add-on. Each browser has its own setup and updates independently of Search. To search background URLs, select Firefox or Zen, press **⌘K**, and choose its setup action. Choose **Enable Firefox Integration** or **Enable Zen Integration**, confirm in the browser, then choose **Check Connection** in Raycast. [Firefox guide](https://github.com/chenghsj/app-hopper/blob/main/docs/firefox-integration.md) · [Zen guide](https://github.com/chenghsj/app-hopper/blob/main/docs/zen-integration.md)
+Firefox and Zen share a Mozilla-signed add-on. Each browser has its own setup. Update App Hopper to get new companion versions. To search background URLs, select Firefox or Zen, press **⌘K**, and choose its setup action. Choose **Enable Firefox Integration** or **Enable Zen Integration**, confirm in the browser, then choose **Check Connection** in Raycast. [Firefox guide](https://github.com/chenghsj/app-hopper/blob/main/docs/firefox-integration.md) · [Zen guide](https://github.com/chenghsj/app-hopper/blob/main/docs/zen-integration.md)
 
 To search other Zen Spaces with the sidebar hidden, connect the companion, then choose **Install Workspace Bridge** in **Set up Zen Integration** and restart Zen. This optional [bridge](https://github.com/chenghsj/app-hopper/blob/main/docs/zen-integration.md#local-cross-workspace-bridge) writes two files inside `Zen.app` and **disables the AutoConfig sandbox** for all profiles using that copy of Zen. To keep the sandbox enabled, show the sidebar and its Space buttons.
 

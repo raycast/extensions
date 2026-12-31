@@ -6,7 +6,6 @@ export interface Website {
   llmsFullTxtUrl?: string;
   category: Category;
   favicon?: string;
-  url: string;
 }
 
 export type Category = Exclude<Preferences["defaultCategory"], "all">;

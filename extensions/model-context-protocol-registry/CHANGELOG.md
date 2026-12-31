@@ -2,7 +2,129 @@
 
 ## [Add Chroma Audio MCP Server] - {PR_MERGE_DATE}
 
-- Add Chroma Audio to the official registry: search 25 native Win64 VST3/VST2 and 24 Universal macOS AU / 23 VST3 studio plugins, build mixing and mastering chains, browse 5 permanently free plugins and Chroma Pocket, and fetch published SHA-256 reference checksums. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
+
+- Add Fine Goods Gift Catalog to the official registry: free, read-only gift catalog for gift search, curated picks, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated affiliate links; Fine Goods may earn commissions. Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Yambroz MCP Servers] - 2026-12-30
+
+- Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
+- Add Yambroz Free Tools to the official registry: search free online tools for text, images, PDFs, SEO, calculators, and converters. Hosted Streamable HTTP server with no sign-in or API key.
+
+## [Add HypePaper MCP Server] - 2026-12-30
+
+- Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Strata Solana Tools MCP Server] - 2026-12-30
+
+- Add Strata Solana Tools to the official registry: Solana token due diligence for AI agents — mint and freeze authority, Token-2022 extensions, top-10 holder share, indicative safety scores, DEX market data, public wallet portfolios, text readability, web extraction and academic paper search. Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key; free tier 500 calls per IP per day, then 0.01 USDC per call via x402, with a separately paid premium report and card-paid API plans from $9/month.
+
+## [Add AskSERP MCP Server] - 2026-12-30
+
+- Add AskSERP to the official registry: Google Search Console, Google Analytics 4 and Bing Webmaster data from a hosted server at https://mcp.askserp.com/mcp, connected through `mcp-remote`.
+
+## [Add OpenAlternative MCP Server] - 2026-12-30
+
+- Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by license policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
+
+- Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
+
+## [Add Bundle MCP Server] - 2026-12-30
+
+- Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
+
+## [Add Maako MCP Server] - 2026-12-30
+
+- Add Maako to the official registry: live leaderboards, fair teams, tournament brackets, trivia and name draws for a group, set up from chat. Hosted Streamable HTTP server at https://maako.app/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add RAMen MCP Server] - 2026-12-30
+
+- Add RAMen to the official registry: one memory shared by Raycast AI and other AI apps, with tools to recall, add and delete your own notes and to save and continue long chats. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback.
+
+## [Add Baywick Property Market MCP Server] - 2026-12-30
+
+- Add Baywick Property Market to the official registry: recorded sale prices for homes in England and Wales, budget and postcode comparisons, and the evidence behind home estimates. Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Postey MCP Server] - 2026-12-30
+
+- Add Postey to the official registry: write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, reply to comments, read analytics and send automatic comment-to-DM replies. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Superscribe MCP Server] - 2026-12-30
+
+- Add Superscribe to the official registry: list, read and search the transcripts and summaries of your own phone calls, meetings and dictations, and get usage reports. Hosted Streamable HTTP server at https://superscribe.io/mcp with an API key in the `x-api-key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Set to Send MCP Server] - 2026-12-30
+
+- Add Set to Send to the official registry: schedule Bluesky and Pinterest posts, with every post approved by the account owner on settosend.com first. Hosted Streamable HTTP server at https://settosend.com/api/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add SendPike MCP Server] - 2026-12-30
+
+- Add SendPike to the official registry: send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Vedika MCP Server] - 2026-12-30
+
+- Add Vedika to the official registry: astrology calculations, panchang, matching and Vastu checks through its hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth sign-in.
+
+## [Add Re:bots MCP Server] - 2026-12-30
+
+- Add Re:bots to the official registry: shared inbox for AI agents to file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously. Hosted Streamable HTTP server at https://rebots.app/mcp with OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add battle.training MCP Server] - 2026-12-29
+
+- Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
+
+## [Add Air Radar MCP Server] - 2026-12-29
+
+- Add Air Radar to the official registry for free, read-only research from official public sources. The public endpoint requires no account or API key for research; optional account tools require OAuth-capable clients and sign-in, with free-plan limits and paid upgrades. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add whichprogram MCP Server] - 2026-12-29
+
+- Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
+
+## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
+
+- Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Enverge MCP Server] - 2026-12-29
+
+- Add Enverge to the community registry: Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.
+
+## [Add DexTrading MCP Server] - 2026-12-29
+
+- Add DexTrading to the official registry: read-only on-chain trader rankings, wallet report cards, group comparisons and meme coin narratives. Hosted Streamable HTTP server at https://dextrading.com/api/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Copy trading requires separate sign-in, funding and confirmation on DexTrading and incurs a 2% fee per copied buy or sell.
+
+## [Clarify OneFeedAPI request charges] - 2026-12-29
+
+Explain how failed requests and successful empty results are billed.
+
+## [Add Clink MCP Server] - 2026-12-29
+
+- Add Clink to the official registry: the Agentic Commerce Layer for AI agents. Discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.
+
+## [Add Browse AI MCP Server] - 2026-12-29
+
+- Add Browse AI to the official registry: scrape websites into tables and monitor them for changes, from any AI assistant that supports MCP. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free has a limited credit allowance; robot runs and monitoring consume credits, and saving a robot or creating a monitor starts a run immediately.
+
+## [Add ValorBrain MCP Server] - 2026-12-29
+
+- Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.
+
+## [Add Otobiz MCP Server] - 2026-12-29
+
+- Add Otobiz to the official registry: auto DMs, direct and scheduled publishing, inbox replies and automations across 15+ channels. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. New workspaces have a limited 7-day free trial; connected accounts and actions are metered from prepaid funds, including separate X rates. Enabled auto top-ups can charge a saved card.
+
+## [Add Nest MCP Server] - 2026-12-28
+
+- Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
+
+## [Add A1 Lane MCP Server] - 2026-12-28
+
+- Add A1 Lane to the official registry: draft, schedule, publish and verify social posts and video across 12 platforms and 5 community connectors, with delivery receipts and workspace approvals. Supports direct publishing, replies and post removal. Free supports 3 connected accounts; paid plans start at $12/month, and X posting has a spending cap. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add PNL MCP Server] - 2026-12-28
 
@@ -1026,6 +1148,10 @@
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add IPtorch MCP Server] - 2026-12-30
+
+- Add IPtorch to the official registry: prior-art and invalidity search for mechanical patents, with claim charts that quote the passage. Local server `npx -y iptorch-mcp`, with a direct HTTP connection to https://iptorch.com/mcp in Raycast. Uses an IPtorch API key.
 
 ## [Add Visdenda Free MCP Server] - 2026-12-08
 

@@ -44,18 +44,18 @@ export function describeError(error: ApiError): { title: string; message?: strin
       return hasReason(error)
         ? { title: "Reassign refused the change", message: error.message }
         : {
-            title: "This block is read-only",
+            title: "This activity is read-only",
             message: "It comes from a calendar you do not own. Change it in that calendar.",
           };
     case "not_found":
-      return { title: "Could not find that block", message: error.message };
+      return { title: "Could not find that activity", message: error.message };
     case "validation":
       return { title: "Check the details", message: error.message };
     case "conflict":
       return { title: "That time is already taken", message: error.message };
     case "stale":
       // Only an undo refuses with `stale`: a newer change touched the same block.
-      return { title: "The block changed since then", message: error.message };
+      return { title: "The activity changed since then", message: error.message };
     case "batch_rejected":
       return { title: "The changes were not applied", message: error.message };
     case "rate_limited":
@@ -63,15 +63,14 @@ export function describeError(error: ApiError): { title: string; message?: strin
       // A bare 429 has only the generic "Request failed (429)." text.
       return {
         title: "Too many requests",
-        // A server reason that already names the wait keeps its own words.
+        // A server reason names the wait in the account language, so keep it alone. Only the
+        // token limit has no wait: it says "Too many requests.", the same as this title.
         message:
-          hasReason(error) && /try again/i.test(error.message)
+          hasReason(error) && error.message !== "Too many requests."
             ? error.message
             : error.retryAfterSeconds !== undefined
-              ? `${hasReason(error) ? `${error.message} ` : ""}Try again in ${waitText(error.retryAfterSeconds)}.`
-              : hasReason(error)
-                ? error.message
-                : "Wait a moment, then try again.",
+              ? `Try again in ${waitText(error.retryAfterSeconds)}.`
+              : "Wait a moment, then try again.",
       };
     case "network":
       return { title: "Could not reach Reassign", message: error.message };

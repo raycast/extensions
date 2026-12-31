@@ -44,14 +44,14 @@ export function modelUsed(spec: Pick<RunSpec, "model" | "vendor" | "profile" | "
 export const runTitle = (r: Pick<RunRecord, "pattern">, answer: string | undefined) => answerLead(answer) ?? r.pattern;
 
 /**
- * Where a run's answer can be read (ISC-131.2, 136.4): its saved file while that still exists, else the
- * copy in its own record, which every run keeps for 7 days, so a saved file you moved or deleted still
- * leaves the run its answer and first words.
+ * Where a run's answer can be read (ISC-131.2, 157.2): the copy in its own private record, which every run
+ * keeps for 7 days, else its saved file. The saved file sits in a folder anything can write to, so another
+ * file put under its name is never shown, copied or pasted as the run's answer. Open Answer File opens it.
  */
 export function answerPath(runsDir: string, r: Pick<RunRecord, "id" | "output">): string | undefined {
-  if (r.output && existsSync(r.output)) return r.output;
   const own = join(runsDir, r.id, "answer.md");
-  return existsSync(own) ? own : undefined;
+  if (existsSync(own)) return own;
+  return r.output && existsSync(r.output) ? r.output : undefined;
 }
 
 const LEAD_CHARS = 24;

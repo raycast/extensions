@@ -39,7 +39,7 @@ import { STOPPING } from "./result";
 import { countRun, modelPinFor, prefs, usageStore } from "./storage";
 import { raycastReaders } from "./input-source";
 import { deleteAlert, STOP_TITLE, stopAlert, stopFailed } from "./run-actions";
-import { STATUS_LOOK } from "./run-look";
+import { RUN_AGAIN_SHORTCUT, STATUS_LOOK } from "./run-look";
 
 /** The detail pane's markdown. A lost run never exited, so it has no code and no failure to classify. */
 function detailBody(r: RunRecord, answer: string | undefined, md: (a: string) => string): string {
@@ -301,7 +301,7 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
               <Action
                 title="Run Again…"
                 icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
+                shortcut={RUN_AGAIN_SHORTCUT}
                 onAction={() => runAgain(r)}
               />
             )}
