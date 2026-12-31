@@ -39,14 +39,21 @@ export interface Listing {
 export const SOCKET_PATH = join(homedir(), "Library", "Application Support", "Leapdeck", "spaces.sock");
 
 const RETRY_MS = 1000;
+/** Leapdeck answers as soon as it is asked, so one that has said nothing by now is not going to. */
+const ANSWER_MS = 2000;
 
 /**
- * Calls back with the Spaces now and at every change, or with null while Leapdeck is not there to ask: not running, or
- * a version from before it listed its Spaces. Keeps trying until the function it returns is called.
+ * Calls back with the Spaces now and at every change, or with null while Leapdeck is not there to ask: not running, not
+ * answering, or a version from before it listed its Spaces. Keeps trying until the function it returns is called.
  */
-export function watchSpaces(onChange: (listing: Listing | null) => void, path = SOCKET_PATH): () => void {
+export function watchSpaces(
+  onChange: (listing: Listing | null) => void,
+  path = SOCKET_PATH,
+  answerMs = ANSWER_MS,
+): () => void {
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
+  let silence: NodeJS.Timeout | undefined;
   let hangUp = () => {};
 
   const open = () => {
@@ -54,16 +61,21 @@ export function watchSpaces(onChange: (listing: Listing | null) => void, path = 
     hangUp = () => socket.destroy();
     socket.setEncoding("utf8");
     let held = "";
+    // The socket stays open: a late answer is still an answer.
+    silence = setTimeout(() => onChange(null), answerMs);
     socket.on("data", (text: string) => {
       const lines = (held + text).split("\n");
       held = lines.pop() ?? "";
       // Only the last one is still true.
       const listing = lines.length > 0 ? parse(lines[lines.length - 1]) : undefined;
-      if (listing && !stopped) onChange(listing);
+      if (!listing || stopped) return;
+      clearTimeout(silence);
+      onChange(listing);
     });
     // "close" follows, and says the same.
     socket.on("error", () => {});
     socket.on("close", () => {
+      clearTimeout(silence);
       if (stopped) return;
       onChange(null);
       retry = setTimeout(open, RETRY_MS);
@@ -74,6 +86,7 @@ export function watchSpaces(onChange: (listing: Listing | null) => void, path = 
   return () => {
     stopped = true;
     clearTimeout(retry);
+    clearTimeout(silence);
     hangUp();
   };
 }
@@ -81,20 +94,37 @@ export function watchSpaces(onChange: (listing: Listing | null) => void, path = 
 function parse(line: string): Listing | undefined {
   try {
     const listing = JSON.parse(line);
-    return Array.isArray(listing.spaces) && Array.isArray(listing.displays) ? listing : undefined;
+    if (!Array.isArray(listing.spaces) || !Array.isArray(listing.displays)) return undefined;
+    // One entry that is not what it should be costs that entry, not the list.
+    return { ...listing, spaces: listing.spaces.filter(isSpace), displays: listing.displays.filter(isDisplay) };
   } catch {
     return undefined;
   }
 }
 
+function isSpace(one: Partial<Space> | null): one is Space {
+  return (
+    Number.isInteger(one?.number) &&
+    typeof one?.name === "string" &&
+    typeof one.macOSName === "string" &&
+    typeof one.display === "string"
+  );
+}
+
+function isDisplay(one: Partial<Display> | null): one is Display {
+  return typeof one?.id === "string" && typeof one.name === "string";
+}
+
 /**
  * What to call a Space in a link that is kept, such as a quicklink: its name, which follows it when it is moved in
- * Mission Control, or its number when the name would reach another Space or be read as a number.
+ * Mission Control, or its number when the name would reach another Space or be read as a number. Leapdeck trims what a
+ * link says, so a name with a space at either end cannot be reached by it.
  */
 export function lastingTarget(space: Space, spaces: Space[]): string {
   const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
   const reached = spaces.find((s) => same(s.name, space.name)) ?? spaces.find((s) => same(s.macOSName, space.name));
-  return reached?.number === space.number && !/^\d+$/.test(space.name) ? space.name : String(space.number);
+  const plain = space.name === space.name.trim() && !/^\d+$/.test(space.name);
+  return plain && reached?.number === space.number ? space.name : String(space.number);
 }
 
 /** The Spaces display by display, in Mission Control's order. */
