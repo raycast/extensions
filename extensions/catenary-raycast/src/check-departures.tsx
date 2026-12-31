@@ -511,10 +511,15 @@ function formatDistance(m: number | undefined | null): string {
 async function parseNearbyDepartures(res: Response): Promise<NearbyDeparturesFromCoordsV3Response> {
   if (!res.ok) throw new Error(`Catenary returned an error (HTTP ${res.status}). Please try again later.`);
   const data = (await res.json().catch(() => null)) as NearbyDeparturesFromCoordsV3Response | null;
-  if (!data?.local || !data.long_distance) {
+  if (!Array.isArray(data?.local) || !Array.isArray(data.long_distance) || !data.routes || !data.stops) {
     throw new Error("Catenary returned an empty or invalid response. Please try again later.");
   }
   return data;
+}
+
+// Some feeds only report a realtime arrival. A late one delays the departure, but an early one doesn't move it forward
+function realtimeDeparture(schedule: number | null, departure: number | null, arrival: number | null) {
+  return departure ?? (arrival !== null && arrival > (schedule ?? 0) ? arrival : null);
 }
 
 function buildStopGroups(data: NearbyDeparturesFromCoordsV3Response, now: number): ParentGroup[] {
@@ -557,8 +562,7 @@ function buildStopGroups(data: NearbyDeparturesFromCoordsV3Response, now: number
           lat: 0,
           lon: 0,
         };
-        // Some feeds only report a realtime arrival
-        const departure_realtime = t.departure_realtime ?? t.arrival_realtime;
+        const departure_realtime = realtimeDeparture(t.departure_schedule, t.departure_realtime, t.arrival_realtime);
         addTrip(route, headsign, { ...t, departure_realtime }, stopInfo);
       }
     }
@@ -574,7 +578,7 @@ function buildStopGroups(data: NearbyDeparturesFromCoordsV3Response, now: number
         {
           ...d,
           departure_schedule: d.scheduled_departure,
-          departure_realtime: d.realtime_departure ?? d.realtime_arrival,
+          departure_realtime: realtimeDeparture(d.scheduled_departure, d.realtime_departure, d.realtime_arrival),
         },
         { gtfs_id: d.stop_id, name: station.station_name, lat: station.lat, lon: station.lon },
       );
