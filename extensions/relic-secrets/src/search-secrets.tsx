@@ -4,6 +4,7 @@ import {
   Alert,
   Clipboard,
   confirmAlert,
+  getFrontmostApplication,
   getPreferenceValues,
   Icon,
   Keyboard,
@@ -18,6 +19,7 @@ import { EnvironmentListDropdown, useProjects } from "./components/environments"
 import { ErrorView, showError } from "./components/errors";
 import { SecretForm } from "./components/secret-form";
 import { relic } from "./lib/client";
+import { pasteOrCopy } from "./lib/paste";
 import type { SecretName, SecretRef } from "./lib/relic";
 import { findSelection, groupByFolder, secretReference } from "./lib/selection";
 
@@ -29,7 +31,19 @@ async function copyValue(ref: SecretRef) {
 
 async function pasteValue(ref: SecretRef) {
   await showToast({ style: Toast.Style.Animated, title: `Decrypting ${ref.key}` });
-  await Clipboard.paste(await relic.secretValue(ref));
+  const result = await pasteOrCopy({
+    frontmostApp: getFrontmostApplication,
+    load: () => relic.secretValue(ref),
+    paste: (value) => Clipboard.paste(value),
+    copy: (value) => Clipboard.copy(value, { concealed: true }),
+  });
+  if (result === "copied") {
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Copied ${ref.key}`,
+      message: "Not pasted, because the app in front changed.",
+    });
+  }
 }
 
 export default function SearchSecrets() {

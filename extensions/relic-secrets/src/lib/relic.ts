@@ -77,7 +77,7 @@ export class Relic {
       // The CLI drops one trailing newline, so add one to keep the value exact.
       { input: `${value}\n` },
     );
-    return parseJson<{ status: "created" | "updated" }>(result, [value]).status;
+    return parseJson<{ status: "created" | "updated" }>(result).status;
   }
 
   async deleteSecret(ref: SecretRef): Promise<void> {
@@ -107,7 +107,7 @@ export class Relic {
     const result = await this.run(["vault", "add", "--stdin", "--json"], {
       input: JSON.stringify(input),
     });
-    parseJson(result, Object.values(input.fields));
+    parseJson(result);
   }
 
   async deleteVaultItem(id: string): Promise<void> {

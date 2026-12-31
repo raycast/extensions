@@ -32,5 +32,7 @@ New accounts start with a 7-day trial of Pro or Team, which needs a card. See [p
 
 - New values go to the CLI over stdin, never in arguments.
 - Copied values are marked as concealed, so Raycast leaves them out of Clipboard History.
+- Paste Value pastes only if the same app is still in front after decryption. Otherwise it copies the value.
+- Error messages never include output of the CLI.
 - Project, environment, and folder names are cached on your Mac. Secret names, vault item names, and values are not.
 - Vault values show only in your terminal, because `relic vault reveal` asks a person to confirm. The extension copies that command and does not run it.
