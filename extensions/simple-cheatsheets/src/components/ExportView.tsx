@@ -123,6 +123,7 @@ export function ExportView({ record }: ExportViewProps) {
       <Form.TextField
         id="filename"
         title="File Name"
+        placeholder="cheatsheet.md"
         info="Use a name ending in .md. The file name never changes the cheatsheet title."
         value={filename}
         error={filenameError}

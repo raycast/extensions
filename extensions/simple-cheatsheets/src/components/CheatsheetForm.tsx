@@ -38,10 +38,11 @@ interface CheatsheetFormProps {
   mode: "create" | "edit";
   record?: Cheatsheet;
   initialDraft?: CheatsheetDraft;
+  isRoot?: boolean;
   onSaved: (outcome: SaveOutcome) => void | Promise<void>;
 }
 
-export function CheatsheetForm({ mode, record, initialDraft, onSaved }: CheatsheetFormProps) {
+export function CheatsheetForm({ mode, record, initialDraft, isRoot = false, onSaved }: CheatsheetFormProps) {
   const { pop } = useNavigation();
   const [title, setTitle] = useState(record?.title ?? initialDraft?.title ?? "");
   const [description, setDescription] = useState(record?.description ?? initialDraft?.description ?? "");
@@ -261,7 +262,7 @@ export function CheatsheetForm({ mode, record, initialDraft, onSaved }: Cheatshe
 
   return (
     <Form
-      navigationTitle={formTitle}
+      navigationTitle={isRoot ? undefined : formTitle}
       isLoading={isSaving}
       actions={
         <ActionPanel>

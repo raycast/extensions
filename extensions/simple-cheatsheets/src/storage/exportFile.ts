@@ -13,8 +13,8 @@ export class ExportTargetExistsError extends Error {
 }
 
 export async function prepareExportTarget(directoryInput: string, filenameInput: string): Promise<ExportTarget> {
-  const directory = directoryInput.trim();
-  if (!directory) {
+  const directory = directoryInput;
+  if (!directoryInput.trim()) {
     return { ok: false, error: "Choose a destination folder." };
   }
 

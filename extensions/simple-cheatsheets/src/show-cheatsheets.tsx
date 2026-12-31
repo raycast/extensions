@@ -10,6 +10,7 @@ import { CheatsheetForm } from "./components/CheatsheetForm";
 import { ExportView } from "./components/ExportView";
 import { RecordDetail } from "./components/RecordDetail";
 import UnreadableView from "./unreadable-records";
+import { describeError } from "./components/errorMessage";
 import { showFailure, showSuccess } from "./components/notifications";
 
 const ALL_CATEGORIES = "__all__";
@@ -26,12 +27,14 @@ export default function ShowCheatsheets() {
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | undefined>();
 
   const reload = useCallback(async (preferredId?: string) => {
     try {
       const snapshot = await cheatsheetRepository.loadLibrary();
       setRecords(snapshot.records);
       setUnreadable(snapshot.unreadable);
+      setLoadError(undefined);
       setHasLoaded(true);
       setSelectedId((current) => {
         if (preferredId && snapshot.records.some((record) => record.id === preferredId)) {
@@ -44,6 +47,7 @@ export default function ShowCheatsheets() {
       });
     } catch (error) {
       setHasLoaded(true);
+      setLoadError(describeError(error));
       await showFailure("Could not load your cheatsheets", error);
     } finally {
       setIsLoading(false);
@@ -51,6 +55,11 @@ export default function ShowCheatsheets() {
   }, []);
 
   useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const retryLoad = useCallback(() => {
+    setIsLoading(true);
     void reload();
   }, [reload]);
 
@@ -168,16 +177,18 @@ export default function ShowCheatsheets() {
     unreadableCount > 0
       ? ` ${unreadableCount} other stored item${unreadableCount === 1 ? "" : "s"} could not be loaded.`
       : "";
-  const emptyTitle =
-    records.length === 0
+  const emptyTitle = loadError
+    ? "Could not load your cheatsheets"
+    : records.length === 0
       ? unreadableCount > 0
         ? "No readable cheatsheets"
         : "No cheatsheets yet"
       : isFilteringCategory && !trimmedSearch
         ? "No cheatsheets in this category"
         : "No matching cheatsheets";
-  const emptyDescription =
-    records.length === 0
+  const emptyDescription = loadError
+    ? `${loadError} Nothing was changed. Try loading again.`
+    : records.length === 0
       ? unreadableCount > 0
         ? `${unreadableCount} stored item${unreadableCount === 1 ? "" : "s"} could not be loaded. Nothing was changed or deleted; inspect the details to see what needs repair.`
         : "Your library only contains Markdown documents you create. Nothing is bundled or downloaded."
@@ -187,7 +198,6 @@ export default function ShowCheatsheets() {
 
   return (
     <List
-      navigationTitle="Cheatsheets"
       searchBarPlaceholder="Search titles, descriptions, categories and Markdown…"
       searchBarAccessory={
         <List.Dropdown
@@ -242,6 +252,22 @@ export default function ShowCheatsheets() {
           }
         />
       ))}
+      {loadError && records.length > 0 ? (
+        <List.Section title="Could not refresh cheatsheets">
+          <List.Item
+            key="load-error"
+            id="load-error"
+            title="Could not refresh your cheatsheets"
+            subtitle={loadError}
+            icon={Icon.Warning}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retryLoad} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
       {results.length > 0 && unreadableCount > 0 ? (
         <List.Section title={`${unreadableCount} stored item${unreadableCount === 1 ? "" : "s"} could not be loaded`}>
           <List.Item
@@ -266,9 +292,10 @@ export default function ShowCheatsheets() {
         <List.EmptyView
           title={emptyTitle}
           description={emptyDescription}
-          icon={unreadableCount > 0 ? Icon.Warning : Icon.Document}
+          icon={loadError || unreadableCount > 0 ? Icon.Warning : Icon.Document}
           actions={
             <ActionPanel>
+              {loadError && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retryLoad} />}
               {trimmedSearch && (
                 <Action title="Clear Search" icon={Icon.XMarkCircle} onAction={() => setSearchText("")} />
               )}

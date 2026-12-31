@@ -31,8 +31,11 @@ export function buildExportFilename(input: string): string {
     base = "cheatsheet";
   }
 
-  if (WINDOWS_RESERVED_NAMES.has(base.toUpperCase())) {
-    base = `${base}_`;
+  const firstSegment = base.split(".", 1)[0].trimEnd().toUpperCase();
+  if (WINDOWS_RESERVED_NAMES.has(firstSegment)) {
+    const segments = base.split(".");
+    segments[0] = `${segments[0]}_`;
+    base = segments.join(".");
   }
 
   return `${base}.md`;

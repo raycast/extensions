@@ -6,6 +6,7 @@ export default function CreateCheatsheet() {
   return (
     <CheatsheetForm
       mode="create"
+      isRoot
       onSaved={async (outcome) => {
         try {
           await showHUD(`Saved “${outcome.record.title}”`, { popToRootType: PopToRootType.Immediate });
