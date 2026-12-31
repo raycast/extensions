@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "vdclip",
+    title: "VDClip",
+    description:
+      "Turn long videos into captioned short clips, export MP4s, and post or schedule them to TikTok, Instagram, YouTube, Facebook, LinkedIn and Threads after you approve a preview. Official server run by VDClip. Hosted Streamable HTTP server with OAuth sign-in; needs a VDClip account, and creating clips spends credits.",
+    icon: "https://vdclip.com/wp-content/uploads/fbrfg/web-app-manifest-512x512.png",
+    homepage: "https://vdclip.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vdclip.com/mcp"],
+    },
+    remoteUrl: "https://mcp.vdclip.com/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
