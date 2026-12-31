@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -10,8 +10,6 @@ import {
   Icon,
   Keyboard,
   List,
-  showToast,
-  Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { DeviceForm } from "./device-form";
@@ -39,6 +37,12 @@ import { clearRecents, readRecents, RecentConnection, removeRecent } from "./rec
 import { readSshConfigHosts, SshConfigHost } from "./ssh-config";
 
 type FilterValue = "all" | "saved" | "rdp" | "ssh" | "recents";
+
+const searchPlaceholder = "Search devices, .rdp profiles, SSH hosts, tags…";
+
+function loadErrorDescription(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message.trim() ? error.message : fallback;
+}
 
 function iconForProtocol(protocol: RemoteProtocol): Icon {
   switch (protocol) {
@@ -79,9 +83,15 @@ export default function Command() {
   const { rdpFolder, includeSshConfig } = getPreferenceValues<Preferences>();
   const sshEnabled = includeSshConfig !== false;
 
-  const devicesState = usePromise(readDevices);
-  const recentsState = usePromise(readRecents);
-  const rdpProfilesState = usePromise((folder?: string) => readRdpProfiles(folder), [rdpFolder]);
+  const devicesState = usePromise(readDevices, [], {
+    failureToastOptions: { title: "Could Not Load Devices" },
+  });
+  const recentsState = usePromise(readRecents, [], {
+    failureToastOptions: { title: "Could Not Load Recents" },
+  });
+  const rdpProfilesState = usePromise((folder?: string) => readRdpProfiles(folder), [rdpFolder], {
+    failureToastOptions: { title: "Could Not Read .rdp Folder" },
+  });
   const sshHostsState = usePromise((enabled: boolean) => readSshConfigHosts(enabled), [sshEnabled]);
 
   const devices = devicesState.data ?? [];
@@ -92,17 +102,7 @@ export default function Command() {
   const isLoading =
     devicesState.isLoading || recentsState.isLoading || rdpProfilesState.isLoading || sshHostsState.isLoading;
   const rdpFolderError = rdpProfilesState.error;
-
-  useEffect(() => {
-    if (!rdpFolderError || filter === "rdp") return;
-    const message =
-      rdpFolderError instanceof Error ? rdpFolderError.message : "Check the .rdp Files Folder preference.";
-    void showToast({
-      style: Toast.Style.Failure,
-      title: "Could Not Read .rdp Folder",
-      message,
-    });
-  }, [filter, rdpFolderError]);
+  const recentsError = recentsState.error;
 
   const showSaved = filter === "all" || filter === "saved";
   const showRdp = filter === "all" || filter === "rdp";
@@ -441,11 +441,11 @@ export default function Command() {
 
   if (devicesState.error) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Load Devices"
-          description="Try loading your saved remote devices again."
+          description={loadErrorDescription(devicesState.error, "Try loading your saved remote devices again.")}
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateAll} />
@@ -456,10 +456,12 @@ export default function Command() {
     );
   }
 
-  if (rdpFolderError && filter === "rdp") {
+  if ((rdpFolderError && filter === "rdp") || (recentsError && filter === "recents")) {
+    const recentsFailed = Boolean(recentsError && filter === "recents");
     return (
       <List
         isLoading={isLoading}
+        searchBarPlaceholder={searchPlaceholder}
         searchBarAccessory={
           <List.Dropdown
             tooltip="Filter Source"
@@ -476,11 +478,11 @@ export default function Command() {
       >
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title="Could Not Read .rdp Folder"
+          title={recentsFailed ? "Could Not Load Recents" : "Could Not Read .rdp Folder"}
           description={
-            rdpFolderError instanceof Error
-              ? rdpFolderError.message
-              : "Check the .rdp Files Folder preference and try again."
+            recentsFailed
+              ? loadErrorDescription(recentsError, "Try loading recent connections again.")
+              : loadErrorDescription(rdpFolderError, "Check the .rdp Files Folder preference and try again.")
           }
           actions={
             <ActionPanel>
@@ -513,7 +515,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search devices, .rdp profiles, SSH hosts, tags…"
+      searchBarPlaceholder={searchPlaceholder}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter Source"
