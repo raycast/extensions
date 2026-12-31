@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-31
 
 - Launch Instagram DMs by nickname, @username, or profile URL via public deep links.
 - Save nicknames for 1:1 DMs and group chats from thread URLs or IDs, with pin, tag, edit, and search.
