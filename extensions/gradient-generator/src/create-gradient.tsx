@@ -157,7 +157,18 @@ export default function CreateGradient() {
                 icon={Icon.Clipboard}
                 title={`Paste Color ${i + 1}`}
                 onAction={async () => {
-                  const txt = (await Clipboard.readText())?.trim();
+                  let txt: string | undefined;
+                  try {
+                    txt = (await Clipboard.readText())?.trim();
+                  } catch {
+                    await showToast({
+                      style: Toast.Style.Failure,
+                      title: 'Could Not Read Clipboard',
+                      message:
+                        'Paste the color into the field directly or try again.',
+                    });
+                    return;
+                  }
                   if (txt && isValidHex(txt)) setStop(i, txt.toUpperCase());
                   else
                     await showToast({
