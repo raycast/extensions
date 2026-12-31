@@ -20,14 +20,15 @@ try {
 `;
 
 export function spawnWindowsGuard(file: string) {
-  const root = process.env.SystemRoot;
-  if (!root || !win32.isAbsolute(root) || win32.parse(root).root.length === 1)
+  // Raycast workers can omit SystemRoot. Never resolve the helper via PATH or a network share.
+  const root = process.env.SystemRoot ?? "C:\\Windows";
+  if (!win32.isAbsolute(root) || !/^[a-z]:\\Windows(?: [a-z0-9_-]+)*\\?$/i.test(root))
     throw new Error("Request guard unavailable");
   return spawn(
     win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
     ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
     {
-      env: { ...process.env, LUXAFOR_GUARD_FILE: file },
+      env: { ...process.env, SystemRoot: root, LUXAFOR_GUARD_FILE: file },
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
     },
