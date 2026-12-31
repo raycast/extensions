@@ -1,32 +1,41 @@
 import { Action, ActionPanel, Form, Toast, open, showToast } from "@raycast/api";
-import { getDashboardUrl } from "./dashboard-url";
-import { setToastFailure, startDaytonaAnimatedToast } from "./daytona-toast";
+import type { DaytonaV2Client } from "@daytona/sdk";
+import { ImageBuilder, RequestTimeoutError } from "@daytona/sdk/v2";
+import { createDaytonaClient } from "./daytona-client";
+import { DASHBOARD_URL } from "./dashboard-url";
+import { getDaytonaPreferences, resolveDaytonaRegion } from "./daytona-preferences";
+import { setToastFailure } from "./daytona-toast";
 
 type FormValues = {
   name?: string;
   image: string;
-  cpu?: string;
-  memory?: string;
-  disk?: string;
   entrypoint?: string;
 };
 
-export default function CreateSnapshotCommand() {
-  function generateSnapshotName(): string {
-    const randomSuffix = Math.random().toString(36).slice(2, 8);
-    return `snapshot-${Date.now()}-${randomSuffix}`;
-  }
+const READY_TIMEOUT_SECONDS = 10 * 60;
 
-  function parseOptionalInteger(value: string | undefined, label: string): number | undefined {
-    const trimmed = value?.trim();
-    if (!trimmed) return undefined;
+// Daytona refuses "us" and "eu" as too broad for an image, but sandboxes in them can use an image from these regions.
+const IMAGE_REGIONS = { us: "us-east", eu: "eu-central" };
 
-    const parsed = Number(trimmed);
-    if (!Number.isInteger(parsed) || parsed < 1) {
-      throw new Error(`${label} must be an integer >= 1`);
+async function waitForImage(daytona: DaytonaV2Client, id: string): Promise<"ready" | "pending"> {
+  try {
+    const image = await daytona.images.get(id, { wait: "ready", timeoutSeconds: READY_TIMEOUT_SECONDS });
+    if (image.status !== "ready") {
+      throw new Error(image.error ?? `The image is ${image.status}`);
     }
+    return "ready";
+  } catch (error) {
+    // Only the wait ran out. Daytona goes on preparing the image.
+    if (error instanceof RequestTimeoutError) return "pending";
+    throw error;
+  }
+}
 
-    return parsed;
+// The command keeps its v0 name, which saved hotkeys and aliases refer to.
+export default function CreateImageCommand() {
+  function generateImageName(): string {
+    const randomSuffix = Math.random().toString(36).slice(2, 8);
+    return `image-${Date.now()}-${randomSuffix}`;
   }
 
   function parseOptionalEntrypoint(value: string | undefined): string[] | undefined {
@@ -41,9 +50,9 @@ export default function CreateSnapshotCommand() {
   }
 
   async function handleSubmit(values: FormValues) {
-    const imageName = values.image.trim();
+    const baseImage = values.image.trim();
 
-    if (!imageName) {
+    if (!baseImage) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Base image is required",
@@ -51,30 +60,32 @@ export default function CreateSnapshotCommand() {
       return;
     }
 
-    const snapshotName = values.name?.trim() || generateSnapshotName();
-    const { preferences, daytona, toast } = await startDaytonaAnimatedToast("Creating snapshot");
+    const name = values.name?.trim() || generateImageName();
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Creating image" });
 
     try {
-      const cpu = parseOptionalInteger(values.cpu, "CPU");
-      const memory = parseOptionalInteger(values.memory, "Memory");
-      const disk = parseOptionalInteger(values.disk, "Disk");
+      const preferences = getDaytonaPreferences();
+      const daytona = createDaytonaClient(preferences);
+      const region = resolveDaytonaRegion(preferences);
+      const entrypoint = parseOptionalEntrypoint(values.entrypoint);
+      const builder = ImageBuilder.fromRegistry(baseImage);
 
-      const snapshot = await daytona.snapshot.create({
-        name: snapshotName,
-        image: imageName,
-        resources: cpu || memory || disk ? { cpu, memory, disk } : undefined,
-        entrypoint: parseOptionalEntrypoint(values.entrypoint),
+      const { id } = await daytona.images.build(entrypoint ? builder.entrypoint(...entrypoint) : builder, {
+        name,
+        // SDK 2.22 renames this option to `builderSandbox`, which 2.20 and 2.21 refuse.
+        region: region && IMAGE_REGIONS[region],
       });
+      const status = await waitForImage(daytona, id);
 
       toast.style = Toast.Style.Success;
-      toast.title = "Snapshot created";
-      toast.message = `${snapshot.name} (${snapshot.id})`;
+      toast.title = status === "ready" ? "Image created" : "Image is still being prepared";
+      toast.message = `${name} (${id})`;
       toast.primaryAction = {
         title: "Open in Dashboard",
-        onAction: () => open(getDashboardUrl(preferences.apiUrl, `snapshots?snapshotId=${snapshot.id}`)),
+        onAction: () => open(`${DASHBOARD_URL}/images`),
       };
     } catch (error) {
-      setToastFailure(toast, "Failed to create snapshot", error);
+      setToastFailure(toast, "Failed to create image", error);
     }
   }
 
@@ -82,22 +93,19 @@ export default function CreateSnapshotCommand() {
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Create Snapshot" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Create Image" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" placeholder="my-awesome-snapshot" />
-      <Form.TextField id="image" title="Base Image" defaultValue="daytonaio/sandbox:0.6.0" />
-      <Form.Separator />
-      <Form.TextField id="cpu" title="CPU Cores" placeholder="Integer value (e.g. 2)" />
-      <Form.TextField id="memory" title="Memory (GiB)" placeholder="Integer value (e.g. 4)" />
-      <Form.TextField id="disk" title="Disk (GiB)" placeholder="Integer value (e.g. 8)" />
+      <Form.TextField id="name" title="Name" placeholder="my-awesome-image" />
+      <Form.TextField id="image" title="Base Image" placeholder="Registry image (e.g. python:3.12-slim)" />
       <Form.Separator />
       <Form.TextField
         id="entrypoint"
         title="Entrypoint"
         placeholder="Comma-separated args, e.g. /bin/bash,-lc,echo hello"
       />
+      <Form.Description text="Create Sandbox can use the image by its name. CPU, memory and disk are set there." />
     </Form>
   );
 }

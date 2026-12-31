@@ -1,13 +1,29 @@
 import { Action, ActionPanel, Detail, Form, Toast, showToast, useNavigation } from "@raycast/api";
-import { CodeLanguage } from "@daytona/sdk";
+import { SandboxTerminalStateError, type InterpreterResult } from "@daytona/sdk/v2";
 import { useState } from "react";
-import { setToastFailure, startDaytonaAnimatedToast } from "./daytona-toast";
+import { createDaytonaClient } from "./daytona-client";
+import { getDaytonaPreferences, resolveDaytonaRegion } from "./daytona-preferences";
+import { setToastFailure } from "./daytona-toast";
+import { startSandbox } from "./sandbox-lifecycle";
+
+const CodeLanguage = { PYTHON: "python", TYPESCRIPT: "typescript", JAVASCRIPT: "javascript" } as const;
+type CodeLanguage = (typeof CodeLanguage)[keyof typeof CodeLanguage];
+
+const START_TIMEOUT_SECONDS = 2 * 60;
 
 type FormValues = {
   code: string;
 };
 
-function RunResultDetail(props: { language: string; sandboxId: string; exitCode: number; output: string }) {
+function formatOutput({ logs, results, error }: InterpreterResult): string {
+  const errorText = error && (error.traceback.join("\n") || `${error.name}: ${error.value}`);
+  return [logs.stdout, logs.stderr, ...results.map((result) => result.text), errorText]
+    .map((part) => part?.trimEnd())
+    .filter(Boolean)
+    .join("\n");
+}
+
+function RunResultDetail(props: { language: string; sandboxId: string; exitCode: number | string; output: string }) {
   const outputBlock = props.output.trim().length > 0 ? props.output : "(no output)";
 
   return (
@@ -53,7 +69,7 @@ export default function RunCodeCommand() {
       /^\s*def\s+\w+\s*\(/m,
       /^\s*class\s+\w+\s*[:(]/m,
       /^\s*from\s+\w+(\.\w+)*\s+import\s+/m,
-      /^\s*import\s+\w+(\.\w+)*/m,
+      /^\s*import\s+\w+(\.\w+)*(?!.*\bfrom\b)/m,
       /\bif\s+__name__\s*==\s*["']__main__["']\s*:/m,
       /^\s*print\(.+\)\s*$/m,
     ];
@@ -62,6 +78,7 @@ export default function RunCodeCommand() {
     }
 
     const jsPatterns = [
+      /^\s*import\s.*\bfrom\s+["']/m,
       /\b(const|let|var)\s+\w+\s*=/m,
       /\bfunction\s+\w+\s*\(/m,
       /\b(console\.log|require\(|module\.exports)\b/m,
@@ -91,35 +108,52 @@ export default function RunCodeCommand() {
       return;
     }
 
-    const { daytona, toast } = await startDaytonaAnimatedToast("Running code in sandbox");
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Running code in sandbox" });
 
-    let sandbox: Awaited<ReturnType<typeof daytona.create>> | undefined;
+    let sandboxId: string | undefined;
 
     try {
-      sandbox = await daytona.create({
-        language,
+      const preferences = getDaytonaPreferences();
+      const sandbox = await createDaytonaClient(preferences).create({
+        region: resolveDaytonaRegion(preferences),
+        waitSeconds: START_TIMEOUT_SECONDS,
+        createTimeoutSeconds: START_TIMEOUT_SECONDS,
+        // Daytona deletes the sandbox if this command is closed before it can.
+        lifecyclePolicy: {
+          timeoutSeconds: 60 * 60,
+          onTimeout: "delete",
+          idleExpirySeconds: 5 * 60,
+          onIdleTimeout: "delete",
+        },
       });
+      sandboxId = sandbox.id;
 
-      const response = await sandbox.process.codeRun(values.code);
+      if (sandbox.state !== "started" && !(await startSandbox(sandbox))) {
+        throw new Error("The sandbox did not start in time. Try again later.");
+      }
+
+      const result = await sandbox.runCode(values.code, { language });
+      const exitCode = result.process.exitCode ?? result.process.reason;
 
       toast.style = Toast.Style.Success;
       toast.title = "Code executed";
-      toast.message = `Exit code ${response.exitCode}`;
+      toast.message = `Exit code ${exitCode}`;
 
       push(
         <RunResultDetail
           language={language}
           sandboxId={sandbox.id}
-          exitCode={response.exitCode}
-          output={response.result}
+          exitCode={exitCode}
+          output={formatOutput(result)}
         />,
       );
     } catch (error) {
+      if (error instanceof SandboxTerminalStateError) sandboxId = error.sandboxId;
       setToastFailure(toast, "Execution failed", error);
     } finally {
-      if (sandbox) {
+      if (sandboxId) {
         try {
-          await sandbox.delete();
+          await createDaytonaClient().delete(sandboxId);
         } catch {
           // Ignore cleanup errors for this quick-run command.
         }
@@ -145,6 +179,7 @@ export default function RunCodeCommand() {
       <Form.Dropdown
         id="language"
         title="Language"
+        info="TypeScript and JavaScript run on Deno. Load modules with import instead of require()."
         value={language}
         onChange={(value) => setLanguage(value as CodeLanguage)}
       >

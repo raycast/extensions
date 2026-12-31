@@ -1,7 +1,6 @@
-import { getPreferenceValues, open } from "@raycast/api";
-import { getDashboardBaseUrl } from "./dashboard-url";
+import { open } from "@raycast/api";
+import { DASHBOARD_URL } from "./dashboard-url";
 
 export default async function OpenDashboardCommand() {
-  const preferences = getPreferenceValues<Preferences>();
-  await open(getDashboardBaseUrl(preferences.apiUrl));
+  await open(DASHBOARD_URL);
 }

@@ -1,36 +1,63 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, Toast, open, showToast } from "@raycast/api";
-import { Sandbox } from "@daytona/sdk";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Icon,
+  List,
+  Toast,
+  open,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
+import type { Sandbox } from "@daytona/sdk/v2";
 import { useMemo } from "react";
-import { getDaytonaErrorMessage } from "./daytona-client";
-import { getDashboardUrl } from "./dashboard-url";
-import { getDaytonaPreferences } from "./daytona-preferences";
-import { useDaytonaClient, useSandboxList } from "./use-sandbox-list";
+import { createDaytonaClient } from "./daytona-client";
+import { getSandboxUrl, getWebTerminalUrl, V0_DASHBOARD_URL } from "./dashboard-url";
+import { setToastFailure } from "./daytona-toast";
+import { isBeingCreated, isComingUp, isResting, isWaitingToStart, startSandbox } from "./sandbox-lifecycle";
+import { useSandboxList } from "./use-sandbox-list";
 
-const WEB_TERMINAL_PORT = 22222;
-const WEB_TERMINAL_SIGNED_TTL_SECONDS = 3600;
+const START_ERRORS: Record<string, string> = {
+  queue_timed_out: "There was no free capacity in time",
+  boot_timed_out: "The sandbox did not boot in time",
+  image_build_timed_out: "The image was not built in time",
+};
 
 export default function ManageSandboxesCommand() {
-  const preferences = getDaytonaPreferences();
-  const daytona = useDaytonaClient();
-  const { sandboxes, isLoading, loadingError, loadSandboxes } = useSandboxList();
-
-  function getStateValue(sandbox: Sandbox): string {
-    return sandbox.state?.toString().toLowerCase() || "unknown";
-  }
+  const { sandboxes, isLoading, loadingError, loadSandboxes, updateSandbox } = useSandboxList();
 
   function getStateAccessory(sandbox: Sandbox): List.Item.Accessory {
-    const state = getStateValue(sandbox);
+    const { state, error, lastError } = sandbox;
 
+    if (isWaitingToStart(sandbox)) {
+      return {
+        tag: { value: "Waiting to Start", color: Color.Yellow },
+        tooltip: "Starts when there is free capacity and its image is ready",
+      };
+    }
+    if (isComingUp(sandbox)) return { tag: { value: "Starting", color: Color.Blue } };
     if (state === "started") return { tag: { value: "Started", color: Color.Green } };
-    if (state === "stopped") return { tag: { value: "Stopped", color: Color.Orange } };
-    if (state === "archived") return { tag: { value: "Archived", color: Color.SecondaryText } };
-    if (state === "error") return { tag: { value: "Error", color: Color.Red } };
+    if (isResting(sandbox)) {
+      return {
+        tag: { value: state === "stopped" ? "Stopped" : "Paused", color: Color.Orange },
+        tooltip: lastError === "QUEUE_TIMEOUT" ? "The last start found no free capacity in time" : undefined,
+      };
+    }
+    if (state === "error") {
+      return { tag: { value: "Error", color: Color.Red }, tooltip: error && (START_ERRORS[error] ?? error) };
+    }
 
-    return { tag: { value: state || "Unknown", color: Color.SecondaryText } };
+    return { tag: { value: state, color: Color.SecondaryText } };
+  }
+
+  function getLastActivity(sandbox: Sandbox): string | undefined {
+    return sandbox.lifecyclePolicy?.lastActivityAt || sandbox.updatedAt || sandbox.createdAt;
   }
 
   function getDateAccessory(sandbox: Sandbox): List.Item.Accessory | null {
-    const value = sandbox.lastActivityAt || sandbox.updatedAt || sandbox.createdAt;
+    const value = getLastActivity(sandbox);
     if (!value) return null;
 
     const date = new Date(value);
@@ -39,12 +66,18 @@ export default function ManageSandboxesCommand() {
     return { date, tooltip: "Last Activity" };
   }
 
+  function getKeywords(sandbox: Sandbox): string[] {
+    const { id, region, cpu, memoryMib = 0, diskMib = 0 } = sandbox;
+    return [id, region || "", `${cpu}cpu`, `${memoryMib / 1024}gib`, `${diskMib / 1024}gib`];
+  }
+
   async function runSandboxAction(
     sandbox: Sandbox,
     options: {
       loadingTitle: string;
       successTitle: string;
-      run: (refreshedSandbox: Sandbox) => Promise<void>;
+      /** Returns a title to show instead of `successTitle`, if there is one. */
+      run: (refreshedSandbox: Sandbox) => Promise<string | void>;
     },
   ) {
     const toast = await showToast({
@@ -52,17 +85,18 @@ export default function ManageSandboxesCommand() {
       title: options.loadingTitle,
     });
 
+    let refreshedSandbox: Sandbox | undefined;
+
     try {
-      const refreshedSandbox = await daytona.get(sandbox.id);
-      await options.run(refreshedSandbox);
+      refreshedSandbox = await createDaytonaClient().get(sandbox.id);
+      const title = await options.run(refreshedSandbox);
       toast.style = Toast.Style.Success;
-      toast.title = options.successTitle;
+      toast.title = title ?? options.successTitle;
       toast.message = refreshedSandbox.name || refreshedSandbox.id;
-      await loadSandboxes();
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Operation failed";
-      toast.message = getDaytonaErrorMessage(error);
+      setToastFailure(toast, "Operation failed", error);
+    } finally {
+      if (refreshedSandbox) updateSandbox(refreshedSandbox);
     }
   }
 
@@ -70,8 +104,17 @@ export default function ManageSandboxesCommand() {
     await runSandboxAction(sandbox, {
       loadingTitle: "Starting sandbox",
       successTitle: "Sandbox started",
+      run: async (current) => ((await startSandbox(current)) ? undefined : "Sandbox is waiting to start"),
+    });
+  }
+
+  async function handleCancelStart(sandbox: Sandbox) {
+    await runSandboxAction(sandbox, {
+      loadingTitle: "Canceling start",
+      successTitle: "Start canceled",
       run: async (current) => {
-        await current.start();
+        // Daytona drops a pending start when the sandbox is stopped.
+        await current.stop();
       },
     });
   }
@@ -86,22 +129,10 @@ export default function ManageSandboxesCommand() {
     });
   }
 
-  async function handleArchive(sandbox: Sandbox) {
-    await runSandboxAction(sandbox, {
-      loadingTitle: "Archiving sandbox",
-      successTitle: "Sandbox archived",
-      run: async (current) => {
-        if (getStateValue(current) === "started") {
-          await current.stop();
-        }
-        await current.archive();
-      },
-    });
-  }
-
   async function handleDelete(sandbox: Sandbox) {
+    const isNew = isBeingCreated(sandbox);
     const confirmed = await confirmAlert({
-      title: "Delete Sandbox?",
+      title: isNew ? "Cancel Creation?" : "Delete Sandbox?",
       message: `This will permanently delete ${sandbox.name || sandbox.id}.`,
       primaryAction: {
         title: "Delete",
@@ -112,8 +143,8 @@ export default function ManageSandboxesCommand() {
     if (!confirmed) return;
 
     await runSandboxAction(sandbox, {
-      loadingTitle: "Deleting sandbox",
-      successTitle: "Sandbox deleted",
+      loadingTitle: isNew ? "Canceling creation" : "Deleting sandbox",
+      successTitle: isNew ? "Creation canceled" : "Sandbox deleted",
       run: async (current) => {
         await current.delete();
       },
@@ -126,31 +157,35 @@ export default function ManageSandboxesCommand() {
       title: "Opening web terminal",
     });
 
+    let current: Sandbox | undefined;
+
     try {
-      const current = await daytona.get(sandbox.id);
-      if (getStateValue(current) !== "started") {
+      current = await createDaytonaClient().get(sandbox.id);
+      if (current.state !== "started") {
         toast.title = "Starting sandbox";
-        await current.start();
       }
 
-      const signedUrl = await current.getSignedPreviewUrl(WEB_TERMINAL_PORT, WEB_TERMINAL_SIGNED_TTL_SECONDS);
-      await open(signedUrl.url);
-
+      if (current.state === "started" || (await startSandbox(current))) {
+        await open(getWebTerminalUrl(current.id));
+        toast.title = "Web terminal opened";
+        toast.message = current.name || current.id;
+      } else {
+        toast.title = "Sandbox is waiting to start";
+        toast.message = "Open the web terminal once it has started";
+      }
       toast.style = Toast.Style.Success;
-      toast.title = "Web terminal opened";
-      toast.message = current.name || current.id;
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to open web terminal";
-      toast.message = getDaytonaErrorMessage(error);
+      setToastFailure(toast, "Failed to open web terminal", error);
+    } finally {
+      if (current) updateSandbox(current);
     }
   }
 
   const sortedSandboxes = useMemo(
     () =>
       [...sandboxes].sort((a, b) => {
-        const aDate = new Date(a.lastActivityAt || a.updatedAt || a.createdAt || 0).getTime();
-        const bDate = new Date(b.lastActivityAt || b.updatedAt || b.createdAt || 0).getTime();
+        const aDate = new Date(getLastActivity(a) || 0).getTime();
+        const bDate = new Date(getLastActivity(b) || 0).getTime();
         return bDate - aDate;
       }),
     [sandboxes],
@@ -163,10 +198,30 @@ export default function ManageSandboxesCommand() {
       isShowingDetail={false}
       filtering={true}
     >
-      {loadingError ? <List.EmptyView title="Failed to load sandboxes" description={loadingError} /> : null}
+      {loadingError ? (
+        <List.EmptyView
+          title="Failed to load sandboxes"
+          description={loadingError}
+          actions={
+            <ActionPanel>
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={loadSandboxes} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
 
       {!loadingError && sortedSandboxes.length === 0 && !isLoading ? (
-        <List.EmptyView title="No sandboxes found" description="Create a sandbox and refresh this command." />
+        <List.EmptyView
+          title="No sandboxes found"
+          description="Create one with the Create Sandbox command. Sandboxes from Daytona v0 are not listed here: find them in the v0 dashboard."
+          actions={
+            <ActionPanel>
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={loadSandboxes} />
+              <Action.OpenInBrowser title="Open Daytona V0 Dashboard" url={V0_DASHBOARD_URL} />
+            </ActionPanel>
+          }
+        />
       ) : null}
 
       {sortedSandboxes.map((sandbox) => {
@@ -174,50 +229,62 @@ export default function ManageSandboxesCommand() {
         const dateAccessory = getDateAccessory(sandbox);
         if (dateAccessory) accessories.push(dateAccessory);
 
+        const canStart = isResting(sandbox) && !sandbox.startPending;
+        // Only a persistent sandbox can be stopped. An ephemeral one can only be deleted.
+        const canStop = sandbox.state === "started" && sandbox.persistent !== false;
+
         return (
           <List.Item
             key={sandbox.id}
             title={sandbox.name || sandbox.id}
             subtitle={sandbox.id}
             accessories={accessories}
-            keywords={[sandbox.target || "", `${sandbox.cpu}cpu`, `${sandbox.memory}gib`, `${sandbox.disk}gib`]}
+            keywords={getKeywords(sandbox)}
             actions={
               <ActionPanel>
-                {getStateValue(sandbox) === "started" ? (
+                {canStop ? (
                   <Action
                     title="Stop Sandbox"
                     icon={Icon.Stop}
                     onAction={() => handleStop(sandbox)}
                     shortcut={{ modifiers: ["cmd"], key: "s" }}
                   />
-                ) : (
+                ) : null}
+                {canStart ? (
                   <Action
-                    title="Start Sandbox"
+                    title={sandbox.state === "paused" ? "Resume Sandbox" : "Start Sandbox"}
                     icon={Icon.Play}
                     onAction={() => handleStart(sandbox)}
                     shortcut={{ modifiers: ["cmd"], key: "s" }}
                   />
-                )}
-                <Action
-                  title="Open Web Terminal"
-                  icon={Icon.Terminal}
-                  onAction={() => handleOpenWebTerminal(sandbox)}
-                  shortcut={{ modifiers: ["cmd"], key: "t" }}
-                />
+                ) : null}
+                {sandbox.startPending ? (
+                  <Action
+                    title="Cancel Start"
+                    icon={Icon.XMarkCircle}
+                    onAction={() => handleCancelStart(sandbox)}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "s" },
+                      Windows: { modifiers: ["ctrl"], key: "s" },
+                    }}
+                  />
+                ) : null}
+                {sandbox.state === "started" || canStart || sandbox.startPending ? (
+                  <Action
+                    title="Open Web Terminal"
+                    icon={Icon.Terminal}
+                    onAction={() => handleOpenWebTerminal(sandbox)}
+                    shortcut={{ modifiers: ["cmd"], key: "t" }}
+                  />
+                ) : null}
                 <Action
                   title="Open in Dashboard"
                   icon={Icon.Globe}
-                  onAction={() => open(getDashboardUrl(preferences.apiUrl, `sandboxes?sandboxId=${sandbox.id}`))}
+                  onAction={() => open(getSandboxUrl(sandbox.id))}
                   shortcut={{ modifiers: ["cmd"], key: "o" }}
                 />
                 <Action
-                  title="Archive Sandbox"
-                  icon={Icon.ArrowDownCircle}
-                  onAction={() => handleArchive(sandbox)}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-                />
-                <Action
-                  title="Delete Sandbox"
+                  title={isBeingCreated(sandbox) ? "Cancel Creation" : "Delete Sandbox"}
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={() => handleDelete(sandbox)}

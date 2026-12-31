@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "daytona",
   "title": "Daytona",
-  "description": "Create and manage Daytona sandboxes, run code in them, build snapshots from base images and open a sandbox web terminal.",
+  "description": "Create and manage Daytona sandboxes, run code in them, create images from a container registry and open a sandbox web terminal.",
   "icon": "icon.png",
   "author": "jurajstefanic",
   "categories": [
@@ -28,9 +28,12 @@
     },
     {
       "name": "create-snapshot",
-      "title": "Create Snapshot",
-      "description": "Create a Daytona snapshot from a base image.",
-      "mode": "view"
+      "title": "Create Image",
+      "description": "Create a Daytona image from a base image.",
+      "mode": "view",
+      "keywords": [
+        "snapshot"
+      ]
     },
     {
       "name": "instant-sandbox",
@@ -74,15 +77,15 @@
     {
       "name": "apiUrl",
       "title": "API URL",
-      "description": "Daytona API URL.",
+      "description": "Only Daytona Cloud is supported. With the URL of a self-hosted Daytona, commands stop without sending your API key.",
       "type": "textfield",
       "required": false,
-      "default": "https://app.daytona.io/api"
+      "default": "https://api.daytona.com"
     },
     {
       "name": "target",
-      "title": "Default Target",
-      "description": "Default region target for new sandboxes.",
+      "title": "Default Region",
+      "description": "Region for new sandboxes and images. Auto uses the default region of your Daytona project. US and EU can cost more.",
       "type": "dropdown",
       "required": false,
       "default": "auto",
@@ -103,13 +106,12 @@
     }
   ],
   "dependencies": {
-    "@daytona/sdk": "^0.183.0",
+    "@daytona/sdk": "^2.20.0",
     "@raycast/api": "^1.104.19",
     "tslib": "^2.8.1"
   },
   "overrides": {
     "protobufjs": "^8.3.0",
-    "tar": "7.5.22",
     "brace-expansion": "5.0.9"
   },
   "devDependencies": {
