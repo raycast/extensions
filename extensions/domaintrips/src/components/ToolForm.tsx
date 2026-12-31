@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import { ToolField, ToolInfo } from "../lib/api";
 import { label } from "../lib/format";
 import ToolResult from "./ToolResult";
+
+type Values = Record<string, string | boolean>;
 
 function placeholder(field: ToolField): string | undefined {
   const example = Array.isArray(field.example) ? field.example.join(",") : field.example;
@@ -16,6 +18,41 @@ function info(field: ToolField): string | undefined {
   return text || undefined;
 }
 
+function listOf(text: string): string[] {
+  return text
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function validate(field: ToolField, value: string | boolean | undefined): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return field.required ? "Required" : undefined;
+  if (field.type === "integer" && !Number.isInteger(Number(text))) return "Enter a whole number";
+  if (field.type === "number" && !Number.isFinite(Number(text))) return "Enter a number";
+  if (field.itemType === "integer" && listOf(text).some((item) => !Number.isInteger(Number(item)))) {
+    return "Enter whole numbers separated by commas";
+  }
+  return undefined;
+}
+
+function toBody(tool: ToolInfo, values: Values): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const field of tool.fields) {
+    const raw = values[field.name];
+    if (field.type === "boolean") {
+      body[field.name] = raw === true;
+      continue;
+    }
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (!text) continue;
+    if (field.type === "integer" || field.type === "number") body[field.name] = Number(text);
+    else if (field.type === "array") body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
+    else body[field.name] = text;
+  }
+  return body;
+}
+
 function targetOf(body: Record<string, unknown>): string {
   for (const key of ["domain", "host", "url", "query", "value", "name", "domains", "keywords"]) {
     const value = body[key];
@@ -26,64 +63,30 @@ function targetOf(body: Record<string, unknown>): string {
 
 export default function ToolForm({ tool }: { tool: ToolInfo }) {
   const { push } = useNavigation();
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-
-  function clearError(name: string) {
-    if (errors[name]) setErrors({ ...errors, [name]: undefined });
-  }
-
-  function submit(values: Record<string, unknown>) {
-    const body: Record<string, unknown> = {};
-    const found: Record<string, string> = {};
-
-    for (const field of tool.fields) {
-      const raw = values[field.name];
-      if (field.type === "boolean") {
-        if (raw === true) body[field.name] = true;
-        continue;
-      }
-      const text = typeof raw === "string" ? raw.trim() : "";
-      if (!text) {
-        if (field.required) found[field.name] = "Required";
-        continue;
-      }
-      if (field.type === "integer" || field.type === "number") {
-        const number = Number(text);
-        if (!Number.isFinite(number) || (field.type === "integer" && !Number.isInteger(number))) {
-          found[field.name] = "Enter a number";
-          continue;
-        }
-        body[field.name] = number;
-        continue;
-      }
-      if (field.type === "array") {
-        const items = text
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean);
-        if (field.itemType === "integer" && items.some((item) => !Number.isInteger(Number(item)))) {
-          found[field.name] = "Enter whole numbers separated by commas";
-          continue;
-        }
-        body[field.name] = field.itemType === "integer" ? items.map(Number) : items;
-        continue;
-      }
-      body[field.name] = text;
-    }
-
-    if (Object.keys(found).length) {
-      setErrors(found);
-      return;
-    }
-    push(<ToolResult slug={tool.slug} title={tool.name} target={targetOf(body)} body={body} />);
-  }
+  const { handleSubmit, itemProps } = useForm<Values>({
+    initialValues: Object.fromEntries(
+      tool.fields.map((field) => [
+        field.name,
+        field.type === "boolean" ? false : field.required && field.options?.length ? field.options[0] : "",
+      ]),
+    ),
+    validation: Object.fromEntries(
+      tool.fields
+        .filter((field) => field.type !== "boolean")
+        .map((field) => [field.name, (value?: string | boolean) => validate(field, value)]),
+    ),
+    onSubmit(values) {
+      const body = toBody(tool, values);
+      push(<ToolResult slug={tool.slug} title={tool.name} target={targetOf(body)} body={body} nested />);
+    },
+  });
 
   return (
     <Form
       navigationTitle={tool.name}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Run Tool" icon={Icon.Play} onSubmit={submit} />
+          <Action.SubmitForm title="Run Tool" icon={Icon.Play} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -91,17 +94,18 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
       {tool.fields.map((field) => {
         const title = label(field.name) + (field.required ? "" : " (optional)");
         if (field.type === "boolean") {
-          return <Form.Checkbox key={field.name} id={field.name} label={title} info={info(field)} />;
+          return (
+            <Form.Checkbox
+              key={field.name}
+              label={title}
+              info={info(field)}
+              {...(itemProps[field.name] as Form.ItemProps<boolean>)}
+            />
+          );
         }
         if (field.options?.length) {
           return (
-            <Form.Dropdown
-              key={field.name}
-              id={field.name}
-              title={title}
-              info={info(field)}
-              defaultValue={field.required ? field.options[0] : ""}
-            >
+            <Form.Dropdown key={field.name} title={title} info={info(field)} {...(itemProps[field.name] as Form.ItemProps<string>)}>
               {!field.required && <Form.Dropdown.Item value="" title="Default" />}
               {field.options.map((option) => (
                 <Form.Dropdown.Item key={option} value={option} title={option} />
@@ -112,12 +116,10 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
         return (
           <Form.TextField
             key={field.name}
-            id={field.name}
             title={title}
             placeholder={placeholder(field)}
             info={info(field)}
-            error={errors[field.name]}
-            onChange={() => clearError(field.name)}
+            {...(itemProps[field.name] as Form.ItemProps<string>)}
           />
         );
       })}

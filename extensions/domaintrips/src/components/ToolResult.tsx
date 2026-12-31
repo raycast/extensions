@@ -9,6 +9,7 @@ type Props = {
   title: string;
   target: string;
   body: Record<string, unknown>;
+  nested?: boolean;
 };
 
 function errorHint(error: Error): string {
@@ -33,7 +34,8 @@ function RawJson({ title, json }: { title: string; json: string }) {
   );
 }
 
-export default function ToolResult({ slug, title, target, body }: Props) {
+export default function ToolResult({ slug, title, target, body, nested }: Props) {
+  const navigationTitle = nested ? title : undefined;
   const abortable = useRef<AbortController>(null);
   const { data, isLoading, error, revalidate } = usePromise(
     async (toolSlug: string, toolBody: Record<string, unknown>) =>
@@ -46,7 +48,7 @@ export default function ToolResult({ slug, title, target, body }: Props) {
     const hint = errorHint(error);
     return (
       <Detail
-        navigationTitle={title}
+        navigationTitle={navigationTitle}
         markdown={`# ${title} failed\n\n\`${target}\`\n\n${error.message}${hint ? `\n\n${hint}` : ""}`}
         actions={
           <ActionPanel>
@@ -62,7 +64,9 @@ export default function ToolResult({ slug, title, target, body }: Props) {
 
   const result = data?.data;
   if (!result) {
-    return <Detail isLoading={isLoading} navigationTitle={title} markdown={`# ${title}\n\nChecking \`${target}\`…`} />;
+    return (
+      <Detail isLoading={isLoading} navigationTitle={navigationTitle} markdown={`# ${title}\n\nChecking \`${target}\`…`} />
+    );
   }
 
   const json = rawJson(result);
@@ -71,7 +75,7 @@ export default function ToolResult({ slug, title, target, body }: Props) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={title}
+      navigationTitle={navigationTitle}
       markdown={toMarkdown(title, target, result)}
       metadata={
         <Detail.Metadata>
