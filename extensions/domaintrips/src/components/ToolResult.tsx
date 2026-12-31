@@ -1,0 +1,106 @@
+import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
+import { runTool, SITE_URL, ToolError } from "../lib/api";
+import { metadataFields, rawJson, toMarkdown } from "../lib/format";
+
+type Props = {
+  slug: string;
+  title: string;
+  target: string;
+  body: Record<string, unknown>;
+};
+
+function errorHint(error: Error): string {
+  if (!(error instanceof ToolError)) return "Check your internet connection and try again.";
+  if (error.status === 401) return "Check the API key in the extension preferences.";
+  if (error.status === 402) return "Your DomainTrips account has run out of credits.";
+  if (error.status === 429) return "Too many checks at once. Wait a minute and try again.";
+  return "";
+}
+
+function RawJson({ title, json }: { title: string; json: string }) {
+  return (
+    <Detail
+      navigationTitle={title}
+      markdown={"```json\n" + json + "\n```"}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy JSON" content={json} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+export default function ToolResult({ slug, title, target, body }: Props) {
+  const abortable = useRef<AbortController>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (toolSlug: string, toolBody: Record<string, unknown>) =>
+      runTool(toolSlug, toolBody, abortable.current?.signal),
+    [slug, body],
+    { abortable, failureToastOptions: { title: `${title} failed` } },
+  );
+
+  if (error) {
+    const hint = errorHint(error);
+    return (
+      <Detail
+        navigationTitle={title}
+        markdown={`# ${title} failed\n\n\`${target}\`\n\n${error.message}${hint ? `\n\n${hint}` : ""}`}
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            <Action.OpenInBrowser title="Manage API Keys" url={`${SITE_URL}/dashboard/api-keys`} />
+            <Action.OpenInBrowser title="View Plans" url={`${SITE_URL}/pricing`} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
+  const result = data?.data;
+  if (!result) {
+    return <Detail isLoading={isLoading} navigationTitle={title} markdown={`# ${title}\n\nChecking \`${target}\`…`} />;
+  }
+
+  const json = rawJson(result);
+  const credits = data?.credits;
+
+  return (
+    <Detail
+      isLoading={isLoading}
+      navigationTitle={title}
+      markdown={toMarkdown(title, target, result)}
+      metadata={
+        <Detail.Metadata>
+          {metadataFields(result).map((field) => (
+            <Detail.Metadata.Label key={field.title} title={field.title} text={field.text} />
+          ))}
+          <Detail.Metadata.Separator />
+          {credits?.charged !== undefined && (
+            <Detail.Metadata.Label title="Credits Used" text={String(credits.charged)} />
+          )}
+          {credits?.remaining !== undefined && (
+            <Detail.Metadata.Label title="Credits Left" text={credits.remaining.toLocaleString("en-US")} />
+          )}
+          <Detail.Metadata.Label title="Cached" text={data?.cached ? "Yes" : "No"} />
+        </Detail.Metadata>
+      }
+      actions={
+        <ActionPanel>
+          <Action.Push
+            title="Show Raw JSON"
+            icon={Icon.Code}
+            target={<RawJson title={title} json={json} />}
+          />
+          <Action.CopyToClipboard title="Copy JSON" content={json} shortcut={Keyboard.Shortcut.Common.Copy} />
+          <Action.CopyToClipboard title="Copy Target" content={target} />
+          <Action title="Run Again" icon={Icon.ArrowClockwise} onAction={revalidate} shortcut={Keyboard.Shortcut.Common.Refresh} />
+          <Action.OpenInBrowser title="Open DomainTrips" url={SITE_URL} />
+        </ActionPanel>
+      }
+    />
+  );
+}

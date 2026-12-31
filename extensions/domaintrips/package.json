@@ -1,0 +1,143 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "domaintrips",
+  "title": "DomainTrips",
+  "description": "Look up WHOIS, DNS records, SSL grades, security headers and IP details, and run any DomainTrips domain, DNS, email or website check.",
+  "icon": "extension-icon.png",
+  "author": "nightwalkers",
+  "owner": "domaintrips",
+  "access": "public",
+  "license": "MIT",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["Developer Tools", "Web", "Security"],
+  "keywords": ["whois", "rdap", "dns", "ssl", "tls", "domain", "security headers", "ip lookup", "seo"],
+  "commands": [
+    {
+      "name": "whois-lookup",
+      "title": "WHOIS Lookup",
+      "subtitle": "DomainTrips",
+      "description": "Look up the registration record of a domain: registrar, dates, status codes and name servers.",
+      "mode": "view",
+      "arguments": [{ "name": "domain", "placeholder": "Domain", "type": "text", "required": true }]
+    },
+    {
+      "name": "dns-lookup",
+      "title": "DNS Lookup",
+      "subtitle": "DomainTrips",
+      "description": "Look up a domain's DNS records from a public resolver and from its own name servers.",
+      "mode": "view",
+      "arguments": [{ "name": "domain", "placeholder": "Domain", "type": "text", "required": true }]
+    },
+    {
+      "name": "ssl-check",
+      "title": "Check SSL Certificate",
+      "subtitle": "DomainTrips",
+      "description": "Grade a server's TLS setup and certificate chain from A+ to F.",
+      "mode": "view",
+      "arguments": [{ "name": "host", "placeholder": "Host", "type": "text", "required": true }]
+    },
+    {
+      "name": "security-headers",
+      "title": "Check Security Headers",
+      "subtitle": "DomainTrips",
+      "description": "Grade a website's HTTP security headers and list the fix for each finding.",
+      "mode": "view",
+      "arguments": [{ "name": "url", "placeholder": "URL", "type": "text", "required": true }]
+    },
+    {
+      "name": "ip-lookup",
+      "title": "IP Lookup",
+      "subtitle": "DomainTrips",
+      "description": "Look up an IP address or domain: location, network owner, ASN and reverse DNS.",
+      "mode": "view",
+      "arguments": [{ "name": "query", "placeholder": "IP or Domain", "type": "text", "required": true }]
+    },
+    {
+      "name": "run-tool",
+      "title": "Run Tool",
+      "subtitle": "DomainTrips",
+      "description": "Search every DomainTrips domain, DNS, email, network, security and website check, and run one.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "lookup-whois",
+      "title": "Look Up WHOIS",
+      "description": "Returns the registration record of a domain: registrar, registry, created, updated and expiry dates, status codes with explanations and name servers. Personal contact data is never returned."
+    },
+    {
+      "name": "lookup-dns",
+      "title": "Look Up DNS Records",
+      "description": "Returns DNS records of a host from a public resolver and from the zone's authoritative name servers, with TTLs and whether both answers match."
+    },
+    {
+      "name": "check-ssl",
+      "title": "Check SSL Certificate",
+      "description": "Audits a server's TLS setup: protocol versions, cipher suites, certificate chain, expiry, OCSP stapling and HSTS, graded A+ to F with findings and fixes."
+    },
+    {
+      "name": "check-security-headers",
+      "title": "Check Security Headers",
+      "description": "Grades a website's HTTP security headers from A+ to F with a score breakdown, findings and the fix for each one."
+    },
+    {
+      "name": "lookup-ip",
+      "title": "Look Up IP Address",
+      "description": "Returns the location, network owner, ASN, reverse DNS and hosting flags of an IP address, domain or ASN."
+    }
+  ],
+  "ai": {
+    "instructions": "DomainTrips runs live checks on domains, DNS, TLS and websites. Every tool call spends DomainTrips credits from the user's account, so call each tool once per question and reuse its answer. Pass a bare domain or host name such as github.com to the WHOIS, DNS and SSL tools, and a full URL to the security headers tool. Explain grades, findings and fixes in plain words.",
+    "evals": [
+      {
+        "input": "@domaintrips when does github.com expire?",
+        "mocks": {
+          "lookup-whois": {
+            "host": "github.com",
+            "registered": true,
+            "registrar": { "name": "MarkMonitor Inc." },
+            "dates": { "created": "2007-10-09T18:20:50Z", "expires": "2028-10-09T18:20:50Z" }
+          }
+        },
+        "expected": [{ "callsTool": "lookup-whois" }]
+      },
+      {
+        "input": "@domaintrips what SSL grade does github.com get?",
+        "mocks": {
+          "check-ssl": { "host": "github.com", "port": 443, "grade": "A+", "score": 93, "findings": [] }
+        },
+        "expected": [{ "callsTool": "check-ssl" }]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Create one in your DomainTrips dashboard under API Keys.",
+      "type": "password",
+      "placeholder": "Paste Your DomainTrips API Key",
+      "required": true
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.29",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.5.3",
+    "typescript": "~5.9.3"
+  }
+}
