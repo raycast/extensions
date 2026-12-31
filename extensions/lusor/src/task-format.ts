@@ -185,22 +185,30 @@ function compactTarget(args: Record<string, unknown> | undefined, secret: string
 export function formatActionLabel(tool: string, args: unknown, secret = ""): string {
   const obj = isRecord(args) ? args : undefined;
   switch (tool) {
+    case "phone_screenshot":
     case "device_screenshot":
       return "Take screenshot";
+    case "phone_snapshot":
+    case "phone_text":
+    case "phone_visible":
+    case "phone_count":
     case "device_snapshot":
     case "device_textContent":
     case "device_isVisible":
     case "device_count":
       return "Read screen";
+    case "phone_tap":
     case "device_tap": {
       const target = compactTarget(obj, secret);
       return target ? `Tap "${target}"` : "Tap";
     }
+    case "phone_longTap":
     case "device_longTap":
     case "device_long_tap": {
       const target = compactTarget(obj, secret);
       return target ? `Long tap "${target}"` : "Long tap";
     }
+    case "phone_type":
     case "device_fill":
     case "device_type": {
       const selector = obj && isRecord(obj.selector) ? obj.selector : undefined;
@@ -212,31 +220,41 @@ export function formatActionLabel(tool: string, args: unknown, secret = ""): str
         nonEmptyString(obj?.desc);
       return target ? `Type into "${collapseLine(redact(target, secret), 48)}"` : "Type";
     }
+    case "phone_scroll":
     case "device_scroll": {
       const direction = nonEmptyString(obj?.direction);
       return direction ? `Scroll ${direction.toLowerCase()}` : "Scroll";
     }
+    case "phone_swipe":
     case "device_swipe": {
       const direction = nonEmptyString(obj?.direction);
       return direction ? `Swipe ${direction.toLowerCase()}` : "Swipe";
     }
+    case "phone_open":
     case "device_openApp":
     case "device_open_app": {
       const app = nonEmptyString(obj?.app) ?? nonEmptyString(obj?.name) ?? nonEmptyString(obj?.package);
+      if (!app && nonEmptyString(obj?.url)) return "Open URL";
       return app ? `Open app "${collapseLine(redact(app, secret), 48)}"` : "Open app";
     }
+    case "phone_goto":
+      return "Go to screen";
     case "device_goto":
       return "Open URL";
+    case "phone_press":
     case "device_press":
     case "device_key": {
       const key = nonEmptyString(obj?.key);
       return key ? `Press key ${collapseLine(redact(key, secret), 24)}` : "Press key";
     }
+    case "phone_back":
     case "device_back":
       return "Back";
+    case "phone_home":
     case "device_pressHome":
     case "device_home":
       return "Home";
+    case "phone_wait":
     case "device_wait":
       return "Wait";
     case "check_image":
@@ -246,7 +264,7 @@ export function formatActionLabel(tool: string, args: unknown, secret = ""): str
     case "done":
       return "Finish";
     default:
-      return humanizeKey(redact(tool, secret));
+      return humanizeKey(redact(tool, secret).replace(/^phone_/, ""));
   }
 }
 
