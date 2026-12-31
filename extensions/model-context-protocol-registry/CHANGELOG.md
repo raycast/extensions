@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Fine Goods Gift Catalog MCP Server] - {PR_MERGE_DATE}
+## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
 
 - Add Fine Goods Gift Catalog to the official registry: free, read-only gift catalog for gift search, curated picks, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated affiliate links; Fine Goods may earn commissions. Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
