@@ -16,12 +16,14 @@
     {
       "name": "manage",
       "title": "Manage Pro Commands",
+      "subtitle": "Hide Pro Commands",
       "description": "Lists the commands that need Raycast Pro and turns them on or off",
       "mode": "view"
     },
     {
       "name": "verify",
       "title": "Compare Two Raycast Exports",
+      "subtitle": "Hide Pro Commands",
       "description": "Checks that the last change worked and lists any other setting that differs",
       "mode": "view"
     }
