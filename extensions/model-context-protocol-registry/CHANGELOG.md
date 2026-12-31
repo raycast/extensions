@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Voicedot MCP Server] - {PR_MERGE_DATE}
+
+- Review website feedback pinned to specific pages in Voicedot. Raycast connects directly over HTTP with OAuth, and other clients use the local `mcp-remote` proxy.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

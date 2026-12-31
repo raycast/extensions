@@ -9290,6 +9290,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://visualping.io/mcp",
   },
   {
+    name: "voicedot",
+    title: "Voicedot",
+    description:
+      "Review comments and voice transcripts pinned to a website, inspect the page context behind each request, and prepare fixes for human review. Sign in with a Voicedot account and choose which projects and permissions to share.",
+    icon: "https://raw.githubusercontent.com/voicedot/voicedot-agent-plugin/7975ed0ddb85d96a0bcd1907386b9a19064a07d3/assets/icon.png",
+    homepage: "https://voicedot.ai/en/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.21.2", "https://mcp.voicedot.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.voicedot.ai/mcp",
+  },
+  {
     name: "voicemoat",
     title: "VoiceMoat",
     description:
