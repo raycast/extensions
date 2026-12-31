@@ -76,7 +76,8 @@ export async function showAktarFailure(error: unknown, title: string) {
       toast.primaryAction = { title: "Open Aktar Settings", onAction: () => openAktarSettings() };
       toast.secondaryAction = { title: "Download Aktar", onAction: () => open(AKTAR_DOWNLOAD_URL) };
     } else if (isUnsupportedByDestination(error)) {
-      // WebDAV and SFTP destinations can't make temporary links or delete files after a while.
+      // WebDAV and SFTP destinations can't make temporary links or delete files after a while,
+      // and custom uploaders have no folders or keys.
       toast.title = "Not Available for This Destination";
     } else if (isExpiryNotSetUp(error)) {
       // Aktar's message says where to set auto-delete up.

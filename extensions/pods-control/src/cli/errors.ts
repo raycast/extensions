@@ -40,11 +40,7 @@ export const ERROR_MESSAGES: Record<CliErrorCode, string> = {
 
 export type CliProcessFailureKind = "timeout" | "max-buffer" | "killed" | "process";
 
-/**
- * Bounded information about a child-process failure. The command and its
- * environment are intentionally omitted; stderr is the only helper output
- * retained, and it is capped before it reaches a toast or copied error.
- */
+// Keep invocation arguments and environment out of copied diagnostics.
 export interface CliDiagnostics {
   kind: CliProcessFailureKind;
   stderr: string;
@@ -74,7 +70,7 @@ export class CliError extends Error {
   }
 }
 
-/** Map the JSON `error` token to a CliErrorCode; the exit status is ignored because the CLI may renumber it. Unrecognized tokens are `unknown`. */
+// Exit status is diagnostic only; the JSON token identifies the CLI error.
 export function toErrorCode(payloadError: string | undefined): CliErrorCode {
   if (payloadError && (CLI_ERROR_CODES as readonly string[]).includes(payloadError)) {
     return payloadError as CliErrorCode;

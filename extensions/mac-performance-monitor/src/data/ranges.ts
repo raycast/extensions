@@ -1,6 +1,6 @@
 /**
  * The chart time ranges the extension can offer. Which ones a view actually
- * shows depends on how long the app keeps raw samples (see appSettings.ts).
+ * shows depends on how long the app keeps raw samples (see appSettings.ts)
  */
 
 import { TimeRange } from "./types";
@@ -11,7 +11,7 @@ export interface RangeOption {
   seconds: number;
 }
 
-/** Every range, shortest first. */
+/** Every range, shortest first */
 export const ALL_RANGES: RangeOption[] = [
   { value: "5m", title: "Last 5 Minutes", seconds: 300 },
   { value: "15m", title: "Last 15 Minutes", seconds: 900 },
@@ -24,7 +24,7 @@ export const ALL_RANGES: RangeOption[] = [
   { value: "48h", title: "Last 48 Hours", seconds: 172800 },
 ];
 
-/** The length of a range in seconds. */
+/** The length of a range in seconds */
 export function rangeSeconds(range: TimeRange): number {
   for (const option of ALL_RANGES) {
     if (option.value === range) {
@@ -34,7 +34,7 @@ export function rangeSeconds(range: TimeRange): number {
   return 0;
 }
 
-/** The ranges that fit inside the app's raw retention window. */
+/** The ranges that fit inside the app's raw retention window */
 export function rangesWithin(maxSeconds: number): RangeOption[] {
   const result: RangeOption[] = [];
   for (const option of ALL_RANGES) {
@@ -47,7 +47,7 @@ export function rangesWithin(maxSeconds: number): RangeOption[] {
 
 /**
  * The range a view starts on: the user's preferred default if the app keeps that
- * much history, otherwise the longest range it does keep.
+ * much history, otherwise the longest range it does keep
  */
 export function startingRange(preferred: TimeRange, available: RangeOption[]): TimeRange {
   if (rangeSeconds(preferred) <= available[available.length - 1].seconds) {

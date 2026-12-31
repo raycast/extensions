@@ -2,6 +2,7 @@ import { showToast, Toast, open, closeMainWindow, getSelectedFinderItems, getFro
 import { runAppleScript } from "@raycast/utils";
 import { getCurrentFinderPath } from "./utils/apple-scripts";
 import { getCurrentExplorerPath, isWindows, openInCursor } from "./utils/windows";
+import { resolveCursorAppName } from "./utils";
 
 // Function to get selected Path Finder items
 const getSelectedPathFinderItems = async () => {
@@ -34,7 +35,7 @@ const getSelectedItems = async (): Promise<{ path: string }[]> => {
   return [];
 };
 
-const openWithCursor = (target: string) => (isWindows ? openInCursor(target) : open(target, "Cursor"));
+const openWithCursor = (target: string) => (isWindows ? openInCursor(target) : open(target, resolveCursorAppName()));
 
 export default async function main() {
   try {

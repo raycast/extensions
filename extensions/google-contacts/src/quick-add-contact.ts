@@ -4,20 +4,22 @@ import { google } from "./oauth";
 import { createContact, searchContacts } from "./api";
 
 async function quickAddContact(props: LaunchProps<{ arguments: Arguments.QuickAddContact }>) {
-  const { firstName, lastName, email } = props.arguments;
+  const firstName = props.arguments.firstName.trim();
+  const lastName = props.arguments.lastName?.trim() ?? "";
+  const email = props.arguments.email?.trim();
+  const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const { token } = getAccessToken();
 
   try {
-    // Check for duplicates
-    const existing = await searchContacts(token, `${firstName} ${lastName}`);
+    const existing = await searchContacts(token, fullName);
     const isDuplicate = existing.some(
       (p) =>
-        p.names?.[0]?.givenName?.toLowerCase() === firstName.toLowerCase() &&
-        p.names?.[0]?.familyName?.toLowerCase() === lastName.toLowerCase(),
+        (p.names?.[0]?.givenName ?? "").toLowerCase() === firstName.toLowerCase() &&
+        (p.names?.[0]?.familyName ?? "").toLowerCase() === lastName.toLowerCase(),
     );
 
     const person = {
-      names: [{ givenName: firstName, familyName: lastName }],
+      names: [{ givenName: firstName, ...(lastName ? { familyName: lastName } : {}) }],
       ...(email ? { emailAddresses: [{ value: email }] } : {}),
     };
 
@@ -26,11 +28,11 @@ async function quickAddContact(props: LaunchProps<{ arguments: Arguments.QuickAd
     if (isDuplicate) {
       await showToast({
         style: Toast.Style.Success,
-        title: `Added ${firstName} ${lastName}`,
-        message: "Note: a contact with this name already exists",
+        title: `Added ${fullName}`,
+        message: "A contact with this name already exists",
       });
     } else {
-      await showHUD(`Added ${firstName} ${lastName}`);
+      await showHUD(`Added ${fullName}`);
     }
   } catch (error) {
     await showToast({

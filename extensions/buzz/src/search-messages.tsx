@@ -43,7 +43,7 @@ export default function Command() {
           <List.Item
             key={message.id}
             title={message.content}
-            subtitle={message.author.slice(0, 8)}
+            subtitle={message.authorName}
             accessories={[{ date: new Date(message.createdAt * 1000) }]}
             actions={
               <ActionPanel>

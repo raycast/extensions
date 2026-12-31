@@ -3,13 +3,14 @@
   "name": "g-cloud",
   "title": "Google Cloud CLI",
   "subtitle": "Manage your Google Cloud resources without opening a browser",
-  "description": "Manage Google Cloud projects, Compute Engine, Cloud Storage, IAM, Cloud Run, Cloud SQL, secrets and gcloud configurations.",
+  "description": "Manage Google Cloud projects, Compute Engine, Cloud Storage, IAM, Cloud Run, Cloud SQL, Cloud Composer (Airflow), secrets and gcloud configurations.",
   "icon": "icon.png",
   "version": "1.1.0",
   "author": "ojowwalker77",
   "contributors": [
     "ben_selleslagh",
-    "MattAlp"
+    "MattAlp",
+    "gavin-burns-US"
   ],
   "categories": [
     "Developer Tools"

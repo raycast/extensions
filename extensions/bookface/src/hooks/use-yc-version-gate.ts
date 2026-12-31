@@ -1,6 +1,6 @@
 import { useCachedPromise } from "@raycast/utils";
-import { runYc, type VersionGate } from "../lib/yc";
 import type { Me } from "../lib/types";
+import { runYc, type VersionGate } from "../lib/yc";
 
 export type VersionGateState = {
   /** True once the mount probe has resolved (success or failure). */
@@ -8,6 +8,8 @@ export type VersionGateState = {
   isLoading: boolean;
   /** Set when the CLI refused to run because it's too old. */
   updateRequired: boolean;
+  /** Set when the CLI reports no login. */
+  notAuthed: boolean;
   gate: VersionGate | undefined;
   revalidate: () => void;
 };
@@ -18,14 +20,13 @@ export type VersionGateState = {
 // lets a command (e.g. Search) bounce straight to the update screen instead of
 // showing a working-looking empty state that silently returns nothing.
 //
-// Only the update-required signal is surfaced here; auth/missing-cli are left
-// to the command's primary fetch so we don't duplicate every empty state.
+// The update-required and not-authed signals are surfaced here, so an empty
+// search shows the right screen before any query; a missing CLI is left to the
+// command's own check.
 export function useYcVersionGate(): VersionGateState {
-  const { data, isLoading, revalidate } = useCachedPromise(
-    () => runYc<Me>(["me", "--json"]),
-    [],
-    { keepPreviousData: true },
-  );
+  const { data, isLoading, revalidate } = useCachedPromise(() => runYc<Me>(["me", "--json"]), [], {
+    keepPreviousData: true,
+  });
 
   const updateRequired = data?.ok === false && data.kind === "update-required";
 
@@ -33,6 +34,7 @@ export function useYcVersionGate(): VersionGateState {
     checked: data !== undefined,
     isLoading,
     updateRequired,
+    notAuthed: data?.ok === false && data.kind === "not-authed",
     gate: updateRequired ? data.gate : undefined,
     revalidate,
   };

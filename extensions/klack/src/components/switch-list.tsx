@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { readCachedState } from "../lib/cache";
@@ -48,7 +48,11 @@ export function SwitchList() {
             <List.Item
               key={s.name}
               title={s.name}
-              accessories={current?.toLowerCase() === s.name.toLowerCase() ? [{ tag: "Current" }] : undefined}
+              accessories={
+                current?.toLowerCase() === s.name.toLowerCase()
+                  ? [{ tag: { value: "Current", color: Color.Green } }]
+                  : undefined
+              }
               icon={s.icon ? { source: s.icon } : { source: Icon.MinusCircle, tintColor: s.tint }}
               actions={
                 <ActionPanel>

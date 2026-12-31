@@ -18,14 +18,15 @@ export function ValidationKeepAlive(CheckboxAdvanced: boolean, values?: string):
 /**
  * Validate Thinking value.
  *
- * thinking values need to be in ThinkingEffort Enum.
+ * thinking values need to be in ThinkingEffort Enum, or "none", which the
+ * global and per-command model forms use for no thinking.
  *
  * @param value - value to evaluate.
  * @returns string whit error message if `value` is invalid.
  */
 export function ValidationThinking(value?: string): string | undefined {
   if (!value) return "This item is required";
-  const thinkingAvailableValues: string[] = Object.values(ThinkingEffort);
+  const thinkingAvailableValues: string[] = ["none", ...Object.values(ThinkingEffort)];
   if (thinkingAvailableValues.includes(value)) return;
   return "Wrong value";
 }

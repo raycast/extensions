@@ -1,7 +1,7 @@
 import { decodeHtml } from "../charset.js";
 import { LinkContext, LinkLoadError } from "../link-context.js";
-import { HttpError, SafeFetchOptions, SafeResponse, safeFetch } from "../safe-fetch.js";
-import { parsePage } from "./page.js";
+import { HttpError, OWN_USER_AGENT, SafeFetchOptions, SafeResponse, safeFetch } from "../safe-fetch.js";
+import { PageArticle, readArticle } from "./page.js";
 
 // The Internet Archive's saved copy of a page, for when the live page won't
 // let the reader in (a bot wall, a login) or is gone. The Wayback Machine
@@ -9,11 +9,6 @@ import { parsePage } from "./page.js";
 // allow to be archived.
 
 const TIMEOUT_MS = 30_000;
-/**
- * web.archive.org answers a browser User-Agent over HTTP/1.1 with HTTP 429
- * (it looks like a bot posing as a browser), so the reader says who it is.
- */
-const USER_AGENT = "Mozilla/5.0 (compatible; TheDownloader; Raycast extension)";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export type Snapshot = {
@@ -48,10 +43,13 @@ export function parseAvailability(json: unknown, url: string): Snapshot | undefi
   };
 }
 
-/** safeFetch, with the Internet Archive's rate limits and outages in plain words. */
+/**
+ * safeFetch, with the Internet Archive's rate limits and outages in plain words. web.archive.org turns away a browser's
+ * name, so the reader says at once who it is.
+ */
 async function fromArchive(url: string, options: SafeFetchOptions): Promise<SafeResponse> {
   try {
-    return await safeFetch(url, { ...options, userAgent: USER_AGENT });
+    return await safeFetch(url, { ...options, userAgent: OWN_USER_AGENT });
   } catch (error) {
     if (error instanceof HttpError && [429, 502, 503, 504].includes(error.status)) {
       throw new LinkLoadError(`The Internet Archive is busy right now (HTTP ${error.status}). Try again in a minute.`);
@@ -62,6 +60,11 @@ async function fromArchive(url: string, options: SafeFetchOptions): Promise<Safe
 
 /** Read the Internet Archive's latest copy of a page, as that page. The URL must already be validated. */
 export async function loadArchivedPage(url: string, options: { signal?: AbortSignal }): Promise<LinkContext> {
+  return (await loadArchivedArticle(url, options)).ctx;
+}
+
+/** `loadArchivedPage`, keeping the article's HTML (for saving it as Markdown). */
+export async function loadArchivedArticle(url: string, options: { signal?: AbortSignal }): Promise<PageArticle> {
   const answer = await fromArchive(availabilityUrl(url), {
     signal: options.signal,
     accept: ["application/json"],
@@ -82,10 +85,13 @@ export async function loadArchivedPage(url: string, options: { signal?: AbortSig
     maxBytes: MAX_BYTES,
     timeoutMs: TIMEOUT_MS,
   });
-  const ctx = parsePage(decodeHtml(page.body, page.contentType), url);
+  const { ctx, articleHtml } = readArticle(decodeHtml(page.body, page.contentType), url);
   return {
-    ...ctx,
-    facts: [{ label: "Read from", value: `the Internet Archive's copy saved ${snapshot.savedOn}` }, ...ctx.facts],
-    archive: { viewUrl: snapshot.viewUrl, savedOn: snapshot.savedOn },
+    articleHtml,
+    ctx: {
+      ...ctx,
+      facts: [{ label: "Read from", value: `the Internet Archive's copy saved ${snapshot.savedOn}` }, ...ctx.facts],
+      archive: { viewUrl: snapshot.viewUrl, savedOn: snapshot.savedOn },
+    },
   };
 }

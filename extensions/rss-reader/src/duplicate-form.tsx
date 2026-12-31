@@ -1,6 +1,6 @@
 import { ActionPanel, Form, showToast, Icon, Color, useNavigation, Action, LocalStorage, Toast } from "@raycast/api";
 import { useState } from "react";
-import { Feed, getFeeds } from "./feeds";
+import { getFeeds, type Feed } from "./utils/feed-data";
 
 function DuplicateFeedForm({ feed }: { feed: Feed }) {
   const [url, setUrl] = useState(feed.url);

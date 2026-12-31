@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "meta-music",
   "title": "Meta Music",
-  "description": "View and edit ID3 tags of audio files, such as title, artist, album, genre, year, composer and track number.",
+  "description": "View and edit the tags of audio files (MP3, FLAC, M4A, Ogg, Opus, WAV), such as title, artist, album, genre, year, composer and track number.",
   "icon": "meta-music.png",
   "author": "teziovsky",
+  "contributors": [
+    "borewit"
+  ],
   "categories": [
     "Media",
     "Productivity"
@@ -51,7 +54,7 @@
     "date-fns": "^4.1.0",
     "filesize": "^11.0.2",
     "mime": "^4.0.7",
-    "node-id3": "^0.2.9"
+    "music-metadata": "^13.2.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
@@ -230,5 +233,8 @@
         "usedAsExample": false
       }
     ]
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

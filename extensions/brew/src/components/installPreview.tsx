@@ -656,19 +656,19 @@ export function UpgradePreview(props: {
         // with its real kind, not a bare name. See `rowTarget`.
         const upgradeTarget = ready ? rowTarget(name) : undefined;
         // A row that names a package we cannot place offers no upgrade at all —
-        // not even Upgrade All or the terminal hand-off. They would inherit ⏎
-        // from the missing per-row action and upgrade the whole machine from a
-        // row showing one package: the same wrong-target trap, one slot over.
+        // not even the terminal hand-off. It would inherit ⏎ from the missing
+        // per-row action and upgrade another package than the row shows: the
+        // same wrong-target trap, one slot over.
         const canUpgrade = ready && (upgradeTarget !== undefined || name === undefined);
         return (
           <>
             <ActionPanel.Section>
               {upgradeTarget && <Actions.FormulaUpgradeAction formula={upgradeTarget} onAction={props.onAction} />}
-              {/* Whole-machine only. A preview of ONE package must not offer to
-                  upgrade everything — the view names a single package, and the
-                  action would act on every outdated one. */}
-              {canUpgrade && !target && <Actions.FormulaUpgradeAllAction onAction={props.onAction} />}
-              {canUpgrade && <RunInTerminalAction verb="Upgrade" command={command} item={target} />}
+              {/* No whole-machine Upgrade All or `brew upgrade` here: this preview
+                  is opened from Show Upgrades, whose run covers only the
+                  packages its filter and selection leave, and an upgrade of
+                  everything from here would bypass both. */}
+              {canUpgrade && target && <RunInTerminalAction verb="Upgrade" command={command} item={target} />}
             </ActionPanel.Section>
             <PreviewCopyActions
               verb="Upgrade"

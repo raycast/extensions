@@ -14,6 +14,9 @@ export type BatchOptions = {
   quality: QualitySettings;
   outputDir?: string;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
+  replaceOriginal?: boolean;
   trim?: TrimOptions;
   /** When true, individual video conversions show live progress in the toast. */
   showProgress?: boolean;
@@ -45,6 +48,7 @@ function safeStatSize(p: string): number {
  */
 export async function runConversionBatch(files: string[], opts: BatchOptions): Promise<BatchResult> {
   const result: BatchResult = { successes: [], failures: [], cancelled: false };
+  let dateWarnings = 0;
   if (files.length === 0) return result;
 
   const outputCategory = getOutputCategory(opts.outputFormat);
@@ -76,8 +80,14 @@ export async function runConversionBatch(files: string[], opts: BatchOptions): P
 
     try {
       const convertOpts: ConvertOptions = {
+        onDateWarning: () => {
+          dateWarnings++;
+        },
         outputDir: opts.outputDir,
         stripMetadata: opts.stripMetadata,
+        removeLocation: opts.removeLocation,
+        preserveFileDates: opts.preserveFileDates,
+        replaceOriginal: opts.replaceOriginal,
         trim: opts.trim,
         signal: opts.signal,
       };
@@ -108,8 +118,12 @@ export async function runConversionBatch(files: string[], opts: BatchOptions): P
           mediaType,
           trim: opts.trim,
           stripMetadata: opts.stripMetadata,
+          removeLocation: opts.removeLocation,
+          preserveFileDates: opts.preserveFileDates,
           outputDir: opts.outputDir,
           durationMs: Date.now() - started,
+          inputBytes,
+          outputBytes,
         });
       } catch (historyErr) {
         console.warn("Failed to write history entry:", historyErr);
@@ -149,7 +163,7 @@ export async function runConversionBatch(files: string[], opts: BatchOptions): P
     });
     return result;
   }
-  await presentSummary(result);
+  await presentSummary(result, dateWarnings);
   return result;
 }
 
@@ -159,7 +173,7 @@ function buildInitialTitle(count: number, category: "video" | "audio" | "image" 
   return `Converting ${count} ${noun}${suffix}…`;
 }
 
-async function presentSummary(result: BatchResult): Promise<void> {
+async function presentSummary(result: BatchResult, dateWarnings: number): Promise<void> {
   const okCount = result.successes.length;
   const failCount = result.failures.length;
   const totalIn = result.successes.reduce((sum, s) => sum + s.inputBytes, 0);
@@ -183,7 +197,7 @@ async function presentSummary(result: BatchResult): Promise<void> {
   await showToast({
     style: Toast.Style.Success,
     title,
-    message,
+    message: dateWarnings ? `Modification date not preserved for ${dateWarnings} file(s)` : message,
     primaryAction: singleOutput
       ? {
           title: "Open File",

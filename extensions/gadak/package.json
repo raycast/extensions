@@ -79,5 +79,8 @@
     "search",
     "offline",
     "sqlite"
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

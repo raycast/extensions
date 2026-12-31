@@ -46,7 +46,7 @@ function CommonActions() {
           target={<EnvironmentForm environmentId={currentEnvironment?.id} />}
           shortcut={{
             macOS: { modifiers: ["cmd", "shift"], key: "e" },
-            windows: { modifiers: ["ctrl", "shift"], key: "e" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "e" },
           }}
           icon={Icon.Pencil}
         />
@@ -55,7 +55,7 @@ function CommonActions() {
           target={<EnvironmentForm />}
           shortcut={{
             macOS: { modifiers: ["cmd", "shift"], key: "n" },
-            windows: { modifiers: ["ctrl", "shift"], key: "n" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "n" },
           }}
           icon={Icon.PlusTopRightSquare}
         />

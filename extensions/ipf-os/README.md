@@ -12,6 +12,15 @@ Staff-only. Sign in with your Google Workspace account through the web app.
 
 To disconnect: Action Panel → **Sign Out**, or Raycast → Settings → Extensions → iPF OS → Logout.
 
+## Widgets
+
+On Raycast 2.16 or later, open **Manage Widgets** and add either iPF OS card.
+
+- **Lunch & Meal Plan** shows today's saved lunch and the planning deadline or status in EAT. Open **My Meals**, or go straight to the planner when a plan needs attention. It refreshes every 30 minutes.
+- **Assigned Tickets** shows up to three active assignments. Open a ticket from its row or choose **Open Assigned Tickets** to see the full queue. It refreshes every 15 minutes. To show ticket titles in Root Search, turn on **Show Ticket Titles** in the widget settings.
+
+The cards reuse your iPF OS sign-in. Open a card's Action Panel for an immediate refresh.
+
 ## Commands
 
 ### Search Tickets
@@ -65,6 +74,12 @@ or withdrawn here.
 
 ### Plan My Meals
 
+The **Plan My Meals** search result shows **Waiting for menu**, **Ready to plan**,
+**Draft saved**, or **Submitted**. When the menu is ready before submissions
+open, it shows the opening time. Run the command once to open the planner and
+activate background refresh, or enable **Background Refresh** in its Raycast
+settings. It checks every 30 minutes and after planning changes in Raycast.
+
 1. Open the target week and choose a weekday.
 2. Choose an offered main and an optional compatible side, or explicitly skip
    the day. Complete dishes do not have sides.
@@ -96,11 +111,22 @@ You can prepare a draft while submission is closed.
 
 ### Meals Status
 
-Optional **macOS** menu bar command showing today's saved meal and the selection
-window. Enable it in Raycast Settings → Extensions → iPF OS. It refreshes every
-30 minutes and after confirmed changes in the Meals commands. It does not
-prompt for sign-in in the background. All employee operations are available in
-**My Meals** and **Plan My Meals** without enabling the menu bar.
+Optional **macOS** menu bar command showing today's saved meal. The **Meals Status**
+search result shows whether the planning menu is available, a draft is saved, or
+the plan is submitted. Enable the command under Raycast Settings → Extensions →
+iPF OS. It refreshes every 30 minutes and after local planning changes.
+
+### Meal Reminders
+
+Under Raycast Settings → Extensions → iPF OS → **Meal Reminders**, turn on
+**Desktop Reminders** and **Background Refresh**. Desktop reminders also use the
+**Meals Reminders** setting in Meal Preferences.
+
+Raycast checks for an open menu and an outstanding submission around Friday
+**09:00, 14:00, and 16:00 EAT**. The prompt opens the planner or lets you defer
+to the next checkpoint. A saved draft can be resumed from the prompt. Raycast
+can run a check late, for example when the Mac wakes. The existing email is
+sent by the Meals service on its own schedule.
 
 ## AI assistance
 
@@ -152,10 +178,6 @@ Ask your admin for the correct values for your environment. Both must point to t
 **Nothing in Assigned Tickets.** The menu bar doesn't start Connect — run **Search Tickets** once first.
 
 **Auth errors after signing in.** Sign Out and reconnect with your Google staff account.
-
-## Screenshots
-
-See the [screenshot gallery](docs/screenshots.md) for ticket and employee Meals views.
 
 ## Development
 

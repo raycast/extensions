@@ -8,16 +8,16 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { differenceInMilliseconds, isAfter, isBefore } from "date-fns";
-import { loadStoredPrayerTime, PrayerTime, PrayerTimeItem } from "./lib/prayer-times";
+import { loadStoredPrayerStatus, PrayerStatus, PrayerTimeItem } from "./lib/prayer-times";
 
 function applyMenuTemplate(template: string, label: string, value: string) {
   return template.split("$name").join(label).split("$time").join(value);
 }
 
-function getPrayerState(prayerTime: PrayerTime | undefined, beforeOffset: string, afterOffset: string) {
-  const items = prayerTime?.items ?? [];
-  const current = items.find((item) => item.isCurrent);
-  const nextPrayer = items.find((item) => item.isNext);
+function getPrayerState(status: PrayerStatus | undefined, beforeOffset: string, afterOffset: string) {
+  const items = status?.prayerTime?.items ?? [];
+  const current = status?.current ?? items.find((item) => item.isCurrent);
+  const nextPrayer = status?.next ?? items.find((item) => item.isNext);
 
   const now = new Date();
   const nextDiff = nextPrayer ? Math.abs(differenceInMilliseconds(nextPrayer.time, now) / 60_000) : 0;
@@ -56,10 +56,10 @@ function PrayerMenuItem({ item, icon }: { item: PrayerTimeItem; icon: Icon }) {
 }
 
 export default function Command() {
-  const { data, isLoading } = usePromise(loadStoredPrayerTime);
+  const { data, isLoading } = usePromise(loadStoredPrayerStatus);
 
   const preferences = getPreferenceValues<Preferences>();
-  const prayerState = getPrayerState(data?.prayerTime, preferences.beforeOffset, preferences.afterOffset);
+  const prayerState = getPrayerState(data, preferences.beforeOffset, preferences.afterOffset);
 
   const menuTitle = prayerState.menuPrayer
     ? applyMenuTemplate(preferences.menuTemplate, prayerState.menuPrayer.label, prayerState.menuPrayer.value)
@@ -72,20 +72,27 @@ export default function Command() {
     <MenuBarExtra
       icon={preferences.showIcon ? icon : undefined}
       title={title}
-      tooltip={`${prayerState.current?.label} since ${prayerState.current?.value}, Next: ${prayerState.nextPrayer?.label} at ${prayerState.nextPrayer?.value}`}
+      tooltip={[
+        prayerState.current && `${prayerState.current.label} since ${prayerState.current.value}`,
+        prayerState.nextPrayer && `Next: ${prayerState.nextPrayer.label} at ${prayerState.nextPrayer.value}`,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       isLoading={isLoading || (!title && !preferences.showIcon)}
     >
       {prayerState.hasPrayerTimes ? (
         <>
-          <MenuBarExtra.Section title={`Current [${data?.zoneId}]`}>
-            <MenuBarExtra.Item
-              icon={Icon.CircleProgress50}
-              key={prayerState.current?.label}
-              title={`${prayerState.current?.label}: `}
-              subtitle={`${prayerState.current?.value}`}
-              onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
-            />
-          </MenuBarExtra.Section>
+          {prayerState.current && (
+            <MenuBarExtra.Section title={`Current [${data?.zoneId}]`}>
+              <MenuBarExtra.Item
+                icon={Icon.CircleProgress50}
+                key={prayerState.current.label}
+                title={`${prayerState.current.label}: `}
+                subtitle={prayerState.current.value}
+                onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
+              />
+            </MenuBarExtra.Section>
+          )}
           {prayerState.upcomingPrayers.length > 0 && (
             <MenuBarExtra.Section title="Upcoming">
               {prayerState.upcomingPrayers.map((item) => (

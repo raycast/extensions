@@ -17,3 +17,11 @@ Mention `@google-workspace` in Raycast AI to find files, create documents or dow
 ## Setup
 
 The first time you run a command, sign in with your Google account.
+
+## Search Google Directory
+
+The `Search Google Directory` command is disabled by default. Enable it in Raycast's extension settings to use it.
+
+- Requires a Google Workspace account whose admin has enabled directory sharing
+- Asks for a separate Google sign-in with read-only access to your directory (`directory.readonly`)
+- Press `Enter` to paste a person's primary email, and pin the people you contact most

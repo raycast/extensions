@@ -1,5 +1,5 @@
 /**
- * The "history window" dropdown in the search bar of every list view.
+ * The "history window" dropdown in the search bar of every list view
  */
 
 import { List } from "@raycast/api";
@@ -7,9 +7,9 @@ import { RangeOption } from "../data/ranges";
 import { TimeRange } from "../data/types";
 
 interface RangeDropdownProps {
-  /** The range selected when the dropdown first appears. */
+  /** The range selected when the dropdown first appears */
   defaultValue: TimeRange;
-  /** The ranges the app keeps enough history for. */
+  /** The ranges the app keeps enough history for */
   options: RangeOption[];
   onChange: (range: TimeRange) => void;
 }
@@ -17,7 +17,7 @@ interface RangeDropdownProps {
 /**
  * Uses `defaultValue` rather than `value`: a controlled dropdown that mounts after
  * the loading screen reports its first item through onChange before it applies
- * `value`, which reset every view to 5 minutes.
+ * `value`, which reset every view to 5 minutes
  */
 export function RangeDropdown(props: RangeDropdownProps) {
   return (

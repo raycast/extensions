@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mobile-deeplinks",
+  "title": "Mobile Deeplinks",
+  "description": "Open mobile deeplinks on iOS and Android devices with Xcode or adb, preview QR codes, and save favorites.",
+  "icon": "icon.png",
+  "author": "leo_mathurin",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "keywords": [
+    "deeplink",
+    "deep link",
+    "ios",
+    "simulator",
+    "android",
+    "adb",
+    "iphone",
+    "devicectl",
+    "qr",
+    "mobile",
+    "uri"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-deeplink",
+      "title": "Open Deeplink",
+      "description": "Open any custom URL scheme or universal link on iOS Simulator, Android Emulator or device, and physical iPhone",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "scheme://path or https://...",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.9.1",
+    "prettier": "^3.9.6",
+    "typescript": "6.0.2"
+  }
+}

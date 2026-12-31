@@ -7,7 +7,7 @@
     },
     {
       "path": "docs/information/manifest.md",
-      "description": "package.json manifest reference: extension, command, preference, argument, and tool properties, per-platform preference defaults, AI skills, MCP servers and model providers",
+      "description": "package.json manifest reference: extension, command, widget, preference, argument, and tool properties, per-platform preference defaults, AI skills, MCP servers and model providers",
       "scope": [
         "extensions/*/package.json",
         "extensions/*/ai.yaml",
@@ -18,7 +18,7 @@
     },
     {
       "path": "docs/information/file-structure.md",
-      "description": "Extension folder layout: assets, metadata, media, help.md, skills, and ai.* configuration files",
+      "description": "Extension folder layout: assets, src/widgets entry points, metadata, media, help.md, skills, and ai.* configuration files",
       "scope": ["extensions/**"]
     },
     {
@@ -82,6 +82,26 @@
         "extensions/*/ai.json5",
         "extensions/*/src/**"
       ]
+    },
+    {
+      "path": "docs/widgets/getting-started.md",
+      "description": "Widgets overview: commands vs widgets, the seven templates, where widgets appear, card sizes and paging",
+      "scope": ["extensions/*/src/widgets/**", "extensions/*/package.json"]
+    },
+    {
+      "path": "docs/widgets/lifecycle.md",
+      "description": "Widget lifecycle: when widgets run, isLoading and the 30s timeout, caching, interval refreshes, action rules, APIs that need an action, OAuth sign-in, preferences and errors",
+      "scope": ["extensions/*/src/widgets/**", "extensions/*/package.json"]
+    },
+    {
+      "path": "docs/widgets/create-your-first-widget.md",
+      "description": "Widget walkthrough: manifest entry, src/widgets file, useFetch with an empty state and reload action, interval",
+      "scope": ["extensions/*/src/widgets/**", "extensions/*/package.json"]
+    },
+    {
+      "path": "docs/api-reference/widget.md",
+      "description": "Widget API: shared props, item actions and ids, empty states, sizes, limits (12 items, 120 chart points, fractions 0..1) and every template's props",
+      "scope": ["extensions/*/src/widgets/**", "extensions/*/package.json"]
     }
   ]
 }

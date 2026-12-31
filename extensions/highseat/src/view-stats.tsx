@@ -1,12 +1,12 @@
-import { List } from "@raycast/api"
+import { LaunchProps, List } from "@raycast/api"
 import { withAccessToken } from "@raycast/utils"
 import { SitesEmptyView } from "./components/load-state"
-import { useSelectedSite } from "./components/site-picker"
+import { SiteLaunchContext, useSelectedSite } from "./components/site-picker"
 import { SiteStats } from "./components/site-stats"
 import { highseat } from "./lib/highseat"
 
-function ViewStats() {
-  const { sites, site, setSiteId, isLoading, error, revalidate } = useSelectedSite()
+function ViewStats({ launchContext }: LaunchProps<{ launchContext: SiteLaunchContext }>) {
+  const { sites, site, setSiteId, isLoading, error, revalidate } = useSelectedSite(launchContext?.siteId)
 
   if (!site) {
     return (

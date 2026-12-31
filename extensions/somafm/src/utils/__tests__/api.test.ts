@@ -31,7 +31,7 @@ describe("fetchStations", () => {
 
     const result = await fetchStations();
 
-    expect(fetch).toHaveBeenCalledWith("https://somafm.com/channels.json");
+    expect(fetch).toHaveBeenCalledWith("https://somafm.com/channels.json", { signal: expect.any(AbortSignal) });
     expect(result).toEqual(mockStations);
   });
 

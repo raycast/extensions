@@ -24,6 +24,14 @@ Enter the inverter base URL in the extension preferences, including the scheme. 
 
 The Fronius Solar API v1 must be enabled and reachable from the Mac running Raycast.
 
+## Widgets
+
+Open **Manage Widgets** in Raycast to add **Power Flow** or **Hot Water**. Choose **Widget Settings** in either card. Power Flow lets you select solar, grid, home and battery readings. Hot Water can show tank temperature, heater draw or both.
+
+Each card offers numbers or a trend line. Trend mode keeps up to twelve consecutive five-minute intervals on this Mac, using the inverter's timestamps. The first reading appears immediately. A line starts with the second interval and starts over after a gap.
+
+![Power Flow and Hot Water trend charts at half width](media/power-flow-and-hot-water.png)
+
 ## Development
 
 ```bash

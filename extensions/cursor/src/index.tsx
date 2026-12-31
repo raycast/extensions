@@ -11,7 +11,7 @@ export default function UserSearchRoot() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search the Cursor Documentation"
+      searchBarPlaceholder="Search the Grok Build Documentation"
       onSearchTextChange={setSearch}
       filtering={{ keepSectionOrder: true }}
       throttle
@@ -25,7 +25,7 @@ export default function UserSearchRoot() {
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser
-                  title="Open the Cursor Documentation"
+                  title="Open the Grok Build Documentation"
                   icon={"cursor-icon.png"}
                   url={docsItem.url || ""}
                 />
@@ -40,7 +40,7 @@ export default function UserSearchRoot() {
             <List.Section>
               <List.Item
                 icon={"cursor-icon.png"}
-                title={`Search '${search}' in the Cursor Documentation`}
+                title={`Search '${search}' in the Grok Build Documentation`}
                 actions={
                   <ActionPanel>
                     <OpenSearchInBrowserAction search={search ?? ""} />
@@ -57,5 +57,5 @@ export default function UserSearchRoot() {
 
 function OpenSearchInBrowserAction(props: { search: string }) {
   const url = new URL(`https://docs.cursor.com/search?q=${props.search}`);
-  return <Action.OpenInBrowser title="Search on Cursor Documentation" icon="cursor-icon.png" url={url.href} />;
+  return <Action.OpenInBrowser title="Search on Grok Build Documentation" icon="cursor-icon.png" url={url.href} />;
 }

@@ -259,24 +259,26 @@
   },
   "dependencies": {
     "@raycast/api": "^1.93.0",
-    "@raycast/utils": "^1.19.1",
+    "@raycast/utils": "^2.3.3",
     "dayjs": "^1.11.13",
     "open": "^8.4.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^20.17.22",
-    "@types/react": "^18.3.3",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.1",
     "prettier": "^2.6.2",
-    "react": "^18.2.0",
-    "typescript": "^4.9.5"
+    "react": "19.0.0",
+    "typescript": "^5.5.4"
   },
   "overrides": {
     "tar-fs": ">=3.1.1",
     "tar": "7.5.22",
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   },
   "scripts": {
     "build": "ray build -e dist",

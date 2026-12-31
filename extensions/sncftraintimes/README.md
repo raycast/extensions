@@ -12,10 +12,15 @@ As you may know, SNCF is not very trustable when it comes to train times. This t
 
 ## Functionalities
 
-- Add multiple journeys (departure station, arrival station)
-- List journeys
-  - Get 5 next trains for each journey
-    - Get details for each train (departure time, arrival time, delay, etc.)
+- **Journeys**: add your usual journeys (departure and arrival stations), then add the return journey in one shortcut (⌘⇧R)
+- **Home screen**: your followed trains on top, then each journey with its next departure and status
+- **Trains screen**: the next trains of a journey, from now or from a chosen hour, with a status for each one
+  - On time, delayed (+N min), cancelled, or "Scheduled" when SNCF gives no real-time data for that train
+  - A route timeline with every stop, the scheduled and real times, and the changes
+  - Line and train number, network, direction, delay cause, duration and CO₂
+- **Followed trains**: follow the train you usually take (⌘F) and see its next run on the home screen
+- **Menu bar**: the "Followed Trains" command shows your next followed train in the menu bar, for example "17:12 +8". Turn it on or off like any Raycast command.
+- **Widget**: add the "Followed Trains" widget to Root Search to see each followed train in large type, with its route, its status and a ring in the status color (green on time, orange delayed, red cancelled). Narrow cards show one train per page. It refreshes when Root Search shows it.
 
 ## Requirements
 

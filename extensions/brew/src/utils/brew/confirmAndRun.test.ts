@@ -37,7 +37,12 @@ vi.mock("child_process", () => ({
 // The real `execBrew` runs — it is what `confirmAndRun` delegates to — so only
 // what it touches off-process is stubbed: `execBrewEnv` chmods an askpass script
 // under the @raycast/api stub's assetsPath, which does not exist here.
-vi.mock("fs/promises", () => ({ access: async () => {}, chmod: async () => {} }));
+vi.mock("fs/promises", () => ({
+  access: async () => {},
+  chmod: async () => {},
+  writeFile: async () => {},
+  rm: async () => {},
+}));
 vi.mock("./paths", () => ({ brewPath: () => "/opt/homebrew/bin", brewExecutable: () => "/opt/homebrew/bin/brew" }));
 
 const commands = (n: number) => Array.from({ length: n }, (_, i) => `brew fix-${i + 1}`);

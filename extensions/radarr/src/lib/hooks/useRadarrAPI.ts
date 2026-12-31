@@ -4,6 +4,7 @@ import type { Movie, CalendarMovie, HistoryRecord, MovieLookup } from "@/lib/typ
 import type { QueueItem } from "@/lib/types/queue";
 import type { HealthCheck, SystemStatus } from "@/lib/types/system";
 import type { RadarrInstance } from "@/lib/types/config";
+import { buildAddMoviePayload } from "@/lib/utils/add-movie-options";
 
 interface APIResponse<T> {
   data: T | undefined;
@@ -132,28 +133,12 @@ export async function addMovie(
 
   try {
     const url = `${instance.url}/api/v3/movie`;
-    const payload = {
-      title: movie.title,
-      originalTitle: movie.originalTitle,
-      sortTitle: movie.sortTitle,
-      status: movie.status,
-      overview: movie.overview,
-      inCinemas: movie.inCinemas,
-      images: movie.images,
-      website: movie.website,
-      year: movie.year,
-      runtime: movie.runtime,
-      imdbId: movie.imdbId,
-      tmdbId: movie.tmdbId,
-      genres: movie.genres,
-      ratings: movie.ratings,
+    const payload = buildAddMoviePayload(movie, {
       qualityProfileId,
       rootFolderPath,
       monitored,
-      addOptions: {
-        searchForMovie: searchOnAdd,
-      },
-    };
+      searchForMovie: searchOnAdd,
+    });
 
     const response = await fetch(url, {
       method: "POST",

@@ -16,15 +16,17 @@ import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { basename } from "node:path";
 import type { MiseLocation } from "./mise/locate";
-import { addTask, deleteTask, editTask, runTaggedTasks, runTask } from "./mise/operations";
+import { addTask, deleteTask, editTask, runTaggedTasks } from "./mise/operations";
 import {
   canEditTask,
   listTaskHistory,
   listTasks,
   previewAddTask,
+  runListedTask,
   splitCommand,
   TASK_EDITING_SINCE,
   TASK_HISTORY_SINCE,
+  TASK_LS_HISTORY_SINCE,
   taskGroup,
   validateTaskName,
   type Task,
@@ -52,7 +54,9 @@ function Tasks({ location }: { location: MiseLocation }) {
   const tasks = useCachedPromise(listTasks, [location], loadErrorInView);
   const { push } = useNavigation();
   const editing = atLeast(location.version, TASK_EDITING_SINCE);
-  const historySupported = atLeast(location.version, TASK_HISTORY_SINCE);
+  // From TASK_LS_HISTORY_SINCE the task list carries the history itself.
+  const historyInList = atLeast(location.version, TASK_LS_HISTORY_SINCE);
+  const historySupported = atLeast(location.version, TASK_HISTORY_SINCE) && !historyInList;
   // History only adds accessories to the rows, so a failure to load it just leaves them off.
   const history = useCachedPromise(listTaskHistory, [location], {
     execute: historySupported,
@@ -61,9 +65,10 @@ function Tasks({ location }: { location: MiseLocation }) {
   const [tagFilter, setTagFilter] = useState("");
 
   const runAndShow = async (task: Task) => {
-    const result = await runOperation(location, runTask(task.name));
+    const result = await runOperation(location, runListedTask(location, task.name));
     // revalidate runs even when `execute` is false, so older mise would get a call it can't answer.
     if (historySupported) history.revalidate();
+    if (historyInList) tasks.revalidate();
     if (result) push(<TaskOutput name={task.name} output={result.stdout + result.stderr} />);
   };
 
@@ -135,13 +140,13 @@ function Tasks({ location }: { location: MiseLocation }) {
               title={task.name}
               subtitle={task.description}
               keywords={[...task.aliases, ...(task.tags ?? [])]}
-              accessories={taskAccessories(task, history.data?.[task.name])}
+              accessories={taskAccessories(task, task.history ?? history.data?.[task.name])}
               actions={
                 <ActionPanel>
                   <Action
                     title="Run in Terminal"
                     icon={Icon.Terminal}
-                    onAction={() => runInTerminal(miseCommandLine(location, runTask(task.name)))}
+                    onAction={() => runInTerminal(miseCommandLine(location, runListedTask(location, task.name)))}
                   />
                   <Action title="Run and Show Output" icon={Icon.Text} onAction={() => runAndShow(task)} />
                   {task.tags && (
@@ -157,7 +162,10 @@ function Tasks({ location }: { location: MiseLocation }) {
                     </ActionPanel.Submenu>
                   )}
                   <Action.Open title="Open Task File" target={task.source} />
-                  <Action.CopyToClipboard title="Copy Command" content={`mise run ${task.name}`} />
+                  <Action.CopyToClipboard
+                    title="Copy Command"
+                    content={miseCommandLine({ path: "mise" }, runListedTask(location, task.name))}
+                  />
                   {editing && (
                     <ActionPanel.Section>
                       {createAction}
@@ -195,6 +203,7 @@ function Tasks({ location }: { location: MiseLocation }) {
 function taskAccessories(task: Task, summary: TaskRunSummary | undefined): List.Item.Accessory[] {
   return [
     ...(task.tags ? [{ icon: Icon.Tag, text: task.tags.join(" "), tooltip: "Tags" }] : []),
+    ...(task.miseEnv ? [{ icon: Icon.Layers, text: task.miseEnv, tooltip: "Config environment (mise_env)" }] : []),
     ...(summary ? [runAccessory(summary)] : []),
     { tag: basename(task.source) },
   ];
@@ -243,7 +252,7 @@ function TaskForm({
   const { pop } = useNavigation();
   const runCount = task?.run.length ?? 0;
   const initialRun = task?.run[0] ?? "";
-  const editsRun = runCount <= 1;
+  const editsRun = runCount <= 1 && !task?.structuredRun;
   const saved = () => {
     onSaved();
     pop();
@@ -324,7 +333,10 @@ function TaskForm({
           {...itemProps.run}
         />
       ) : (
-        <Form.Description title="Run" text={`${runCount} commands; edit them in ${basename(task?.source ?? "")}`} />
+        <Form.Description
+          title="Run"
+          text={`${task?.structuredRun ? "Runs other tasks or parallel steps" : `${runCount} commands`}; edit them in ${basename(task?.source ?? "")}`}
+        />
       )}
       {task && <Form.Description title="File" text={task.source} />}
     </Form>

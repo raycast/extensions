@@ -1,5 +1,19 @@
 # Handy Changelog
 
+## [Fix custom model selection] - 2026-12-11
+
+### Fixed
+
+- **Select Model** can now switch to custom models (`.bin` / `.gguf` files in Handy's `models` folder). The extension used the raw filename (`my-model.bin`) as the model name and id, but Handy shows it in the tray as `My Model` with id `my-model`. The tray click never matched, so the command always failed with a misleading Accessibility permission hint, and the Restart Handy fallback wrote an id Handy does not know.
+- **Select Model** and **Select Language** now say why a live switch failed, instead of always blaming the Accessibility permission: Handy isn't running, the permission is missing, Handy's menu bar icon is hidden (macOS menu bar settings or `--no-tray`), the item isn't in Handy's menu, or another error. Each message still offers Restart Handy.
+- The permission message names the macOS 27 setting too: Accessibility was renamed to **Device control and data access**.
+
+## [Add Select Microphone] - 2026-12-07
+
+### Added
+
+- **Select Microphone** command to switch the audio input device Handy records from (for example headset vs. webcam microphone). It lists the available input devices plus "System Default" and writes Handy's `selected_microphone` setting. Handy only reads this setting at launch, so Handy is relaunched to apply it.
+
 ## [Fix live model & language selection] - 2026-09-01
 
 ### Fixed

@@ -22,12 +22,12 @@ import OpenInThings from './OpenInThings';
 import TodoDetail from './TodoDetail';
 import { Todo, List as TList, CommandListName, UpdateTodoParams, UpdateProjectParams } from '../types';
 
-// Match URLs with protocols, with optional //
 const URL_REGEX = /([a-zA-Z][a-zA-Z0-9.+-]+):(?:\/\/\S+|%\S+)/;
 
 type TodoListItemActionsProps = {
   todo: Todo;
   commandListName: CommandListName;
+  loadTodos?: () => Promise<Todo[]>;
   tags?: string[];
   lists?: TList[];
   refreshTodos: () => Promise<void>;
@@ -38,6 +38,7 @@ export default function TodoListItemActions({
   todo,
   refreshTodos,
   commandListName,
+  loadTodos,
   tags,
   lists,
   fromDetail = false,
@@ -49,7 +50,6 @@ export default function TodoListItemActions({
     }) ?? [];
 
   const area = todo.area || todo.project?.area;
-
   const notesURL = todo.notes.match(URL_REGEX)?.[0];
 
   async function updateAction(args: UpdateTodoParams | UpdateProjectParams, successToastOptions: Toast.Options) {
@@ -159,7 +159,6 @@ New title:
   async function setDeadline(date: string | null) {
     const title = date === null ? 'Removed deadline' : 'Set deadline';
     const deadline = date === null ? '' : date;
-
     await updateAction({ deadline }, { title });
   }
 
@@ -180,14 +179,9 @@ New title:
 
   function formatDateTime(date: Date): string {
     const datePart = getDateString(date);
-
-    // If the user picked a full day, we avoid providing the time, as
-    // Things leverages the time part to understand whether a reminder
-    // should be set.
     if (Action.PickDate.isFullDay(date)) {
       return datePart;
     }
-
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
     return `${datePart}@${hours}:${minutes}`;
@@ -207,12 +201,14 @@ New title:
                 todoId={todo.id}
                 initialTodo={todo}
                 commandListName={commandListName}
+                loadTodos={loadTodos}
                 parentRefresh={refreshTodos}
                 renderActions={(currentTodo, detailRefresh) => (
                   <TodoListItemActions
                     todo={currentTodo}
                     refreshTodos={detailRefresh}
                     commandListName={commandListName}
+                    loadTodos={loadTodos}
                     lists={lists}
                     tags={tags}
                     fromDetail
@@ -231,7 +227,6 @@ New title:
             }
           />
         )}
-
         {todo.status !== 'canceled' && (
           <Action
             title="Mark as Canceled"
@@ -242,7 +237,6 @@ New title:
             }
           />
         )}
-
         {!fromDetail && <OpenInThings id={todo.id} title="Open in Things" />}
       </ActionPanel.Section>
 
@@ -256,10 +250,7 @@ New title:
             icon={Icon.Calendar}
             min={new Date()}
             onChange={(date) => {
-              if (!date) {
-                return schedule('anytime');
-              }
-
+              if (!date) return schedule('anytime');
               return schedule(formatDateTime(date));
             }}
             type={Action.PickDate.Type.DateTime}
@@ -308,9 +299,7 @@ New title:
           icon={Icon.Flag}
           shortcut={{ modifiers: ['cmd', 'shift'], key: 'd' }}
           min={new Date()}
-          onChange={(date) => {
-            return setDeadline(date ? formatDateTime(date) : null);
-          }}
+          onChange={(date) => setDeadline(date ? formatDateTime(date) : null)}
           type={Action.PickDate.Type.Date}
         />
 

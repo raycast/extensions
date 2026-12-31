@@ -1,5 +1,6 @@
-import { projectShortcut, commandEnvironment } from '../platform'
+import { projectShortcut } from '../platform'
 import { Action, ActionPanel, Color, Detail, Icon, useNavigation } from '@raycast/api'
+import { GIT_STATUS_ARGS, gitStatusEnvironment, parseGitStatus } from '../git-status'
 import { Project } from '../project'
 import { useExec } from '@raycast/utils'
 import { OpenInEditor, OpenInTerminal } from './Open'
@@ -66,29 +67,11 @@ ${fileRows}
 
 export default function GitStatusDetail({ project }: GitStatusDetailProps) {
     const { push, pop } = useNavigation()
-    const cachedHealth = project.gitHealth
-    const { isLoading, data: status } = useExec('git', ['status', '--porcelain'], { cwd: project.fullPath, env: commandEnvironment })
-    const { data: currentBranchFromGit, isLoading: isLoadingBranch } = useExec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+    const { isLoading, data: status } = useExec('git', ['status', '--porcelain'], { cwd: project.fullPath, env: gitStatusEnvironment })
+    const { isLoading: isLoadingHealth, data: health } = useExec('git', GIT_STATUS_ARGS, {
         cwd: project.fullPath,
-        env: commandEnvironment,
-        execute: !cachedHealth,
-    })
-
-    const {
-        data: upstreamBranchFromGit,
-        isLoading: isLoadingUpstream,
-        error: upstreamError,
-    } = useExec('git', ['rev-parse', '--abbrev-ref', 'HEAD@{upstream}'], {
-        cwd: project.fullPath,
-        env: commandEnvironment,
-        execute: !cachedHealth,
-    })
-
-    const upstreamBranch = cachedHealth?.upstream || upstreamBranchFromGit
-    const { data: remoteStatus, isLoading: isLoadingRemoteStatus } = useExec('git', ['rev-list', '--left-right', '--count', `HEAD...${upstreamBranch}`], {
-        cwd: project.fullPath,
-        env: commandEnvironment,
-        execute: !cachedHealth && !isLoadingUpstream && !!upstreamBranch && !upstreamError,
+        env: gitStatusEnvironment,
+        parseOutput: ({ stdout }) => parseGitStatus(stdout),
     })
 
     const changes = parseStatus(status)
@@ -97,14 +80,9 @@ export default function GitStatusDetail({ project }: GitStatusDetailProps) {
     const untrackedFiles = changes.filter((file) => file.indexStatus === '?' && file.worktreeStatus === '?')
     const conflictedFiles = changes.filter((file) => file.indexStatus === 'U' || file.worktreeStatus === 'U')
 
-    const [aheadFromGit = '0', behindFromGit = '0'] = remoteStatus?.trim().split(/\s+/) ?? []
-    const ahead = cachedHealth ? cachedHealth.ahead.toString() : aheadFromGit
-    const behind = cachedHealth ? cachedHealth.behind.toString() : behindFromGit
-    const currentBranch = cachedHealth?.branch || currentBranchFromGit?.trim() || 'Unknown'
-    const hasUpstream = cachedHealth ? cachedHealth.hasUpstream : !upstreamError && !!upstreamBranch
     const isClean = changes.length === 0
-
-    const syncSummary = !cachedHealth && (isLoadingUpstream || isLoadingRemoteStatus) ? 'Checking upstream...' : hasUpstream ? `${ahead} ahead, ${behind} behind ${upstreamBranch}` : 'No upstream branch'
+    const branch = health ? health.branch || 'Detached HEAD' : isLoadingHealth ? 'Checking...' : 'Unknown'
+    const syncSummary = !health && isLoadingHealth ? 'Checking upstream...' : health?.upstream ? `${health.ahead} ahead, ${health.behind} behind ${health.upstream}` : 'No upstream branch'
 
     const markdown = `
 # ${project.name}
@@ -113,8 +91,8 @@ export default function GitStatusDetail({ project }: GitStatusDetailProps) {
 
 | Area | Status |
 | --- | --- |
-| Branch | ${!cachedHealth && isLoadingBranch ? 'Checking...' : `\`${currentBranch}\``} |
-| Upstream | ${hasUpstream ? `\`${upstreamBranch}\`` : 'Not configured'} |
+| Branch | ${health?.branch ? `\`${branch}\`` : branch} |
+| Upstream | ${health?.upstream ? `\`${health.upstream}\`` : 'Not configured'} |
 | Sync | ${syncSummary} |
 | Working Tree | ${isClean ? 'Clean' : 'Has local changes'} |
 
@@ -142,13 +120,13 @@ ${status ? status : 'No changes'}
 
     return (
         <Detail
-            isLoading={isLoading || (!cachedHealth && (isLoadingBranch || isLoadingUpstream || isLoadingRemoteStatus))}
+            isLoading={isLoading || isLoadingHealth}
             markdown={markdown}
             metadata={
                 <Detail.Metadata>
                     <Detail.Metadata.Label
                         title="Branch"
-                        text={currentBranch}
+                        text={branch}
                     />
                     <Detail.Metadata.TagList title="Working Tree">
                         <Detail.Metadata.TagList.Item
@@ -158,13 +136,13 @@ ${status ? status : 'No changes'}
                     </Detail.Metadata.TagList>
                     <Detail.Metadata.TagList title="Sync">
                         <Detail.Metadata.TagList.Item
-                            text={hasUpstream ? `${ahead} ahead` : 'No upstream'}
-                            color={Number(ahead) > 0 ? Color.Green : Color.SecondaryText}
+                            text={health?.hasUpstream ? `${health.ahead} ahead` : 'No upstream'}
+                            color={health && health.ahead > 0 ? Color.Green : Color.SecondaryText}
                         />
-                        {hasUpstream && (
+                        {health?.hasUpstream && (
                             <Detail.Metadata.TagList.Item
-                                text={`${behind} behind`}
-                                color={Number(behind) > 0 ? Color.Red : Color.SecondaryText}
+                                text={`${health.behind} behind`}
+                                color={health.behind > 0 ? Color.Red : Color.SecondaryText}
                             />
                         )}
                     </Detail.Metadata.TagList>

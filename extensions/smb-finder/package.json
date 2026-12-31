@@ -1,0 +1,68 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "smb-finder",
+  "title": "SMB Finder",
+  "description": "Search the videos and documents on your SMB shares and open them directly. Needs a self-hosted smb-finder server.",
+  "icon": "icon.png",
+  "author": "haot",
+  "license": "MIT",
+  "categories": [
+    "Media"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-videos",
+      "title": "Search Files",
+      "subtitle": "SMB Finder",
+      "description": "Typo-tolerant search for videos and e-books/documents across your indexed SMB shares.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-exclusions",
+      "title": "Manage Exclusions",
+      "subtitle": "SMB Finder",
+      "description": "Review suggested folders to leave out of the index, and undo exclusions.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiUrl",
+      "title": "API URL",
+      "description": "Base URL of your smb-finder server.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "http://nas.local:8787"
+    },
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "SMB_FINDER_API_TOKEN from the server's deploy/.env.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Bearer token"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,5 +1,15 @@
 # Sync Folders Changelog
 
+## [Sync Presets Widget] - 2026-12-11
+
+- Sync Presets widget: your sync presets in Root Search, each with when it last synced ("2h ago", "Never") and how its last run went, with the files and duration or the error in the tooltip
+- Presets that need attention come first: a failed last run, then never synced, then the oldest sync; past 12 presets, the last row opens My Sync Folders
+- Sync Now asks first, warning when the preset deletes files at the destination, then runs the sync in My Sync Folders, so Sync History and the last sync are recorded as usual; a preset edited after you confirmed is not synced, and My Sync Folders says so
+- My Sync Folders can open on a preset: Sync Now selects it there, whatever the list's filter was left on
+- Editing a preset keeps its last sync, and the widget still finds its last run: an edit used to reset the last sync to Never
+- Sync in My Sync Folders did nothing on Raycast 2: it runs again, as the list's primary action (↵), and still asks before syncing
+- Updated to `@raycast/api` 2.16.1
+
 ## [Raycast 2 Compatibility] - 2026-08-27
 
 ### Fixed

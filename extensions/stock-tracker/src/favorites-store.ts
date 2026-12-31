@@ -22,7 +22,7 @@ export function useFavorites(): { favorites: string[]; favoritesStore: Favorites
   // Load from local storage on mount
   useEffect(() => {
     const update = async () => {
-      const favs = await load();
+      const favs = await loadFavorites();
       setFavorites(favs);
       setIsLoading(false);
     };
@@ -77,7 +77,7 @@ export function useFavorites(): { favorites: string[]; favoritesStore: Favorites
   };
 }
 
-async function load(): Promise<string[]> {
+export async function loadFavorites(): Promise<string[]> {
   const favorites = await LocalStorage.getItem<string>("favorites");
   if (!favorites) {
     return [];

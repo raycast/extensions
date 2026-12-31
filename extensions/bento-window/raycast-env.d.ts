@@ -34,9 +34,7 @@ declare namespace Arguments {
 }
 
 declare module "swift:*/swift" {
-  export function listState(): Promise<any>;
-  export function probeTileable(items: any[]): Promise<any>;
-  export function moveWindows(moves: any[]): Promise<any>;
+  export function executeTile(req: any): Promise<any>;
 
   export class SwiftError extends Error {
     stderr: string;

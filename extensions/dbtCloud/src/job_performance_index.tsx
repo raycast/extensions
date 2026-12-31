@@ -36,10 +36,12 @@ const getStatusEmoji = (status: number): string => {
 
 const formatSeconds = (seconds: number | null): string => {
   if (seconds === null) return "—";
-  if (seconds < 60) return `${Math.round(seconds)}s`;
-  const hours = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.round(seconds % 60);
+  // Round to whole seconds once, then split, so 119.6s reads "2m 0s" and not "1m 60s"
+  const total = Math.round(seconds);
+  if (total < 60) return `${total}s`;
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
   return hours > 0 ? `${hours}h ${mins}m` : `${mins}m ${secs}s`;
 };
 

@@ -8,7 +8,7 @@ import { localizeError, localizedErrorToToastOptions } from "./api/localizeError
 import { EmptyView } from "./components/EmptyView";
 
 export const Transfers = () => {
-  const intervalRef = useRef<NodeJS.Timeout>();
+  const intervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const { isLoading, data, error, revalidate } = usePromise(fetchTransfers, [], {
     onData: () => {

@@ -1,5 +1,9 @@
 # TablePlus Changelog
 
+## [Fix] - 2026-12-03
+
+- Fixed an error when loading connections before any connection group has been created (`ConnectionGroups.plist` missing) (closes #34015)
+
 ## [✨ AI Enhancements] - 2025-02-21
 
 ## [Update] - 2024-10-01

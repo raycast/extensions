@@ -32,14 +32,12 @@ function execFileUtf8(file: string, args: string[], options: ExecFileOptions): P
   });
 }
 
-/** Strip a leading `v` and accept only `major.minor.patch`. */
 export function normalizeVersion(value: string): string | null {
   const match = value.trim().match(VERSION_PATTERN);
   if (!match) return null;
   return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
 }
 
-/** Negative when `left` is older, positive when newer, null when either side is unusable. */
 export function compareVersions(left: string, right: string): number | null {
   const leftVersion = normalizeVersion(left);
   const rightVersion = normalizeVersion(right);
@@ -93,10 +91,6 @@ async function runVersionCommand(cliPath: string, args: string[]): Promise<strin
   return stdout;
 }
 
-/**
- * Read the installed helper version. Prefer `--version --json`; fall back to
- * plain `--version` for older helpers. Never throws.
- */
 export async function readInstalledVersion(cliPath: string): Promise<string | null> {
   const jsonOutput = await runVersionCommand(cliPath, ["--version", "--json"]);
   const jsonVersion = jsonOutput ? parseJsonVersion(jsonOutput) : null;

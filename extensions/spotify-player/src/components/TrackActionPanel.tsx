@@ -6,6 +6,7 @@ import { FooterAction } from "./FooterAction";
 import { AddToQueueAction } from "./AddtoQueueAction";
 import { StartRadioAction } from "./StartRadioAction";
 import { PlayAction } from "./PlayAction";
+import { PlayFromQueueAction, QueuePosition } from "./PlayFromQueueAction";
 import { AddToSavedTracksAction } from "./AddToSavedTracksAction";
 import { ShowContent } from "../shortcuts/shortcuts";
 
@@ -17,6 +18,7 @@ type TrackActionPanelProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  queuePosition?: QueuePosition;
 };
 
 export function TrackActionPanel({
@@ -27,10 +29,20 @@ export function TrackActionPanel({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  queuePosition,
 }: TrackActionPanelProps) {
   return (
     <ActionPanel>
-      <PlayAction id={track.id as string} type="track" playingContext={playingContext} tracksToQueue={tracksToQueue} />
+      {queuePosition ? (
+        <PlayFromQueueAction uri={track.uri} {...queuePosition} />
+      ) : (
+        <PlayAction
+          id={track.id as string}
+          type="track"
+          playingContext={playingContext}
+          tracksToQueue={tracksToQueue}
+        />
+      )}
       {album && showGoToAlbum && (
         <Action.Push
           icon={Icon.AppWindowList}

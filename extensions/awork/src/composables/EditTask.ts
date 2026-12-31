@@ -122,7 +122,7 @@ export const getEditTaskChanges = (task: EditableTask, values: CreateTaskValues)
 
 export const validateEditTaskParent = (
   task: EditableTask,
-  parentTask: { id: string; projectId: string; parentId?: string } | undefined,
+  parentTask: { id: string; projectId?: string; parentId?: string } | undefined,
   parentTaskId: string,
 ) => {
   if (parentTaskId === "none") return;

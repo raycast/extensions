@@ -1,0 +1,156 @@
+import * as cheerio from "cheerio";
+import { WordReferenceTextResponse, getErrorMarkdown } from "./wordreference";
+
+const notFoundMarkdown = `# Translation not found
+
+No translation entries were found for this word.`;
+
+export function formatTranslationMarkdown(word: string, response: WordReferenceTextResponse): string {
+  if (response.type === "error") {
+    return getErrorMarkdown(response.status, response.statusText);
+  }
+  const data = parseTranslations(response.body);
+  if (!data.length) {
+    return notFoundMarkdown;
+  }
+  const translationBlocks = data
+    .map((item) => {
+      const [firstTranslation, ...otherTranslations] = item.to;
+      if (!firstTranslation) {
+        return "";
+      }
+
+      const translations = [
+        `- **${firstTranslation.word}** (${firstTranslation.type})${
+          firstTranslation.definition ? `\n  *${firstTranslation.definition}*` : ""
+        }`,
+        ...otherTranslations.map(
+          (toItem) => `- **${toItem.word}** (${toItem.type})${toItem.definition ? `\n  *${toItem.definition}*` : ""}`,
+        ),
+      ].join("\n");
+
+      const example = item.example ? `\n\n> ${item.example.from}\n\n> ${item.example.to}` : "";
+
+      return `## **${item.from.word}** *${item.from.type}*\n${
+        item.from.definition ? `*${item.from.definition}*\n\n` : ""
+      }${translations}${example}`;
+    })
+    .filter(Boolean);
+
+  return `# ${word}\n\n${translationBlocks.join("\n\n")}`;
+}
+
+export function parseTranslations(rawData: string): Translation[] {
+  const $ = cheerio.load(rawData);
+
+  const data: Translation[] = [];
+  let currentTranslation: Translation | null = null;
+
+  // Loop through each 'tr' in the div with the id 'articleWRD'
+  $("#articleWRD tr:not(.langHeader)").each((_, element) => {
+    // If the tr has an id, it's the start of a new translation
+    if ($(element).attr("id")) {
+      // If there is a current translation, push it to data
+      if (currentTranslation) {
+        data.push(currentTranslation);
+      }
+
+      // Start a new translation
+      const fromWord = $(element).find(".FrWrd strong").text().trim();
+      const fromType = $(element).find(".FrWrd .POS2").text().trim();
+
+      $(element).find("td:eq(1) span.dense").remove();
+      const definition = $(element).find("td:eq(1)");
+      const toWordElement = $(element).find(".ToWrd");
+      const toType = $(toWordElement).find(".POS2").text().trim();
+      const toWord = $(toWordElement)
+        .contents()
+        .filter(function () {
+          return this.type === "text";
+        })
+        .text()
+        .trim();
+
+      const toDefinition = $(definition).find("span").text().trim();
+      definition.remove("span");
+      const fromDefinition = $(definition).text().trim();
+
+      currentTranslation = {
+        from: {
+          word: fromWord,
+          type: fromType,
+          definition: fromDefinition,
+        },
+        to: [
+          {
+            word: toWord,
+            type: toType,
+            definition: toDefinition,
+          },
+        ],
+        example: undefined,
+      };
+    } else if (currentTranslation) {
+      // If the tr does not have an id, it's a continuation of the current translation
+
+      // Get 'to' words
+      const toWord = $(element)
+        .find(".ToWrd")
+        .contents()
+        .filter(function () {
+          return this.type === "text";
+        })
+        .text()
+        .trim();
+      const toType = $(element).find(".ToWrd .POS2").text().trim();
+      const toDefinition = $(element).find(".To2 span").text().trim();
+
+      if (toWord) {
+        currentTranslation.to.push({
+          word: toWord,
+          type: toType,
+          definition: toDefinition,
+        });
+      }
+
+      // Get 'example' object
+      const fromExample = $(element).find(".FrEx").text().trim();
+      const toExample = $(element).find(".ToEx").text().trim();
+      if (fromExample) {
+        currentTranslation.example = {
+          from: fromExample,
+          to: currentTranslation.example?.to || "",
+        };
+      }
+      if (toExample) {
+        currentTranslation.example = {
+          from: currentTranslation.example?.from || "",
+          to: toExample,
+        };
+      }
+    }
+  });
+
+  // If there is a current translation after the loop, push it to data
+  if (currentTranslation) {
+    data.push(currentTranslation);
+  }
+
+  return data;
+}
+
+export interface Translation {
+  from: Word;
+  to: Word[];
+  example?: Example;
+}
+
+export interface Word {
+  word: string;
+  type: string;
+  definition: string;
+}
+export interface Example {
+  from: string;
+  to: string;
+}

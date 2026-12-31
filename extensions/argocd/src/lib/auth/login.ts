@@ -34,13 +34,17 @@ export async function runSsoLogin(
   pollMs: number = DEFAULT_LOGIN_POLL_MS,
 ): Promise<CliToken> {
   const deadline = deps.now() + timeoutMs;
+  // The token in the config before the login is never the answer, even when its local expiry
+  // is still ahead: the server may have refused it already, which is why this login runs.
+  // Accepting it ended the login on the first poll, before the operator finished in the browser.
+  const previous = (await deps.readToken(host))?.token;
   deps.spawn(cliPath, ssoLoginArgs(host));
 
   for (;;) {
     await deps.sleep(pollMs);
 
     const token = await deps.readToken(host);
-    if (token && !isExpired(token, new Date(deps.now()))) {
+    if (token && token.token !== previous && !isExpired(token, new Date(deps.now()))) {
       return token;
     }
 

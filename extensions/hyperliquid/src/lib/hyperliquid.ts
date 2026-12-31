@@ -10,6 +10,7 @@ import type {
 } from "@nktkas/hyperliquid";
 
 import { parseNumber } from "./format";
+import { favoriteKey } from "./storage";
 import type {
   AggregatedPositions,
   CandleInterval,
@@ -87,12 +88,12 @@ export function applyLiveMids(markets: MarketRow[], mids: AllMidsResponse): Mark
 }
 
 export function prioritizeFavoriteMarkets(markets: MarketRow[], favorites: string[]): MarketRow[] {
-  const favoriteSet = new Set(favorites.map((coin) => coin.trim().toUpperCase()));
+  const favoriteSet = new Set(favorites.map(favoriteKey));
   const favoriteMarkets: MarketRow[] = [];
   const otherMarkets: MarketRow[] = [];
 
   markets.forEach((market) => {
-    if (favoriteSet.has(market.coin)) {
+    if (favoriteSet.has(favoriteKey(market.coin))) {
       favoriteMarkets.push(market);
     } else {
       otherMarkets.push(market);

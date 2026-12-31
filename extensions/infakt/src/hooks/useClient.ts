@@ -1,24 +1,15 @@
-import { useFetch } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 
-import { ApiBaseUrl, ApiHeaders } from "@/api/helpers";
+import { apiRequest } from "@/api/request";
 import { ClientObject } from "@/types/client";
-import { UseFetchOptions } from "@/types/utils";
 
-type Props = {
-  clientId: ClientObject["id"];
-  options?: UseFetchOptions<ClientObject>;
-};
+const fetchClient = (clientId?: ClientObject["id"] | null) => apiRequest<ClientObject>(`/clients/${clientId}.json`);
 
-export function useClient({ clientId, options }: Props) {
-  const { data, error, isLoading, mutate } = useFetch<ClientObject>(`${ApiBaseUrl}/clients/${clientId}.json`, {
-    headers: ApiHeaders,
-    ...options,
-  });
+export function useClient(clientId?: ClientObject["id"] | null) {
+  const { data, isLoading } = useCachedPromise(fetchClient, [clientId], { execute: !!clientId });
 
   return {
     clientData: data,
-    clientError: error,
     clientIsLoading: isLoading,
-    clientMutate: mutate,
   };
 }

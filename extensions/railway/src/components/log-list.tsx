@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { ReactElement, useState } from "react";
 import { Action, ActionPanel, Color, Icon, Image, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { DeploymentGQL, HttpLogGQL, LogGQL, LogType, LogsResult, fetchLogs } from "../railway";
@@ -161,7 +161,7 @@ const levelIcons: Record<LogLevel, Image.ImageLike> = {
   info: { source: Icon.Dot, tintColor: Color.SecondaryText },
 };
 
-function LogItem({ log, isShowingDetail, actions }: { log: LogGQL; isShowingDetail: boolean; actions: JSX.Element }) {
+function LogItem({ log, isShowingDetail, actions }: { log: LogGQL; isShowingDetail: boolean; actions: ReactElement }) {
   const level = getLogLevel(log);
 
   return (
@@ -223,7 +223,7 @@ function HttpLogItem({
 }: {
   log: HttpLogGQL;
   isShowingDetail: boolean;
-  actions: JSX.Element;
+  actions: ReactElement;
 }) {
   const color = httpStatusColor(log.httpStatus);
   const upstreamErrors = formatUpstreamErrors(log.upstreamErrors);

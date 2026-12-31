@@ -33,7 +33,16 @@ interface CreateListViewProps {
 export default function CreateListView({ onListCreated, showSuccessHUD = true }: CreateListViewProps = {}) {
   const { pop } = useNavigation();
   const { t } = useTranslation();
-  const { state: reachability, reachable, offline, unauthorized, isRecovering, canStart, start } = useApiReachable();
+  const {
+    state: reachability,
+    reachable,
+    offline,
+    unauthorized,
+    configError,
+    isRecovering,
+    canStart,
+    start,
+  } = useApiReachable();
   const { lists } = useGetAllLists(reachable);
 
   const { handleSubmit, itemProps, setValue, values } = useForm<ListFormValues>({
@@ -88,7 +97,7 @@ export default function CreateListView({ onListCreated, showSuccessHUD = true }:
       actions={
         <ActionPanel>
           {/* First = bound to ↵ while offline; see OfflineFormNotice. */}
-          <OpenSettingsAction unauthorized={unauthorized} />
+          <OpenSettingsAction unauthorized={unauthorized} configError={configError} />
           <StartKarakeepAction offline={offline} canStart={canStart} isRecovering={isRecovering} onStart={start} />
           <Action.SubmitForm title={t("list.createList")} onSubmit={handleSubmit} icon={Icon.Plus} />
           {values.type === "smart" && (
@@ -97,7 +106,7 @@ export default function CreateListView({ onListCreated, showSuccessHUD = true }:
         </ActionPanel>
       }
     >
-      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} />
+      <OfflineFormNotice offline={offline} canStart={canStart} unauthorized={unauthorized} configError={configError} />
 
       <Form.TextField
         {...itemProps.name}

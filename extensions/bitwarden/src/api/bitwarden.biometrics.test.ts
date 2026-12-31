@@ -2,7 +2,7 @@ import { execa } from "execa";
 import { Bitwarden, compareVersions } from "~/api/bitwarden";
 import { CACHE_KEYS } from "~/constants/general";
 import { Cache } from "~/utils/cache";
-import { BiometricTimeoutError, BiometricUnlockError } from "~/utils/errors";
+import { BiometricTimeoutError, BiometricUnlockError, NotLoggedInError } from "~/utils/errors";
 
 jest.mock("execa", () => ({
   execa: jest.fn(),
@@ -149,6 +149,23 @@ describe("unlockWithBiometrics", () => {
     expect(error).toBeInstanceOf(BiometricTimeoutError);
     expect(error).toBeInstanceOf(BiometricUnlockError);
     expect(error?.message).toContain("timed out");
+  });
+
+  it("reports NotLoggedInError when the CLI says the user is not logged in", async () => {
+    execaMock.mockImplementation((command: string, args: string[]) => {
+      if (command === "pgrep") return { stdout: "12345" };
+      if (args[0] === "unlock") {
+        const notLoggedInError = new Error("Command failed") as Error & { stderr: string };
+        notLoggedInError.stderr = "You are not logged in.";
+        throw notLoggedInError;
+      }
+      throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
+    });
+
+    const bitwarden = buildBitwarden();
+    const { error } = await bitwarden.unlockWithBiometrics();
+
+    expect(error).toBeInstanceOf(NotLoggedInError);
   });
 });
 

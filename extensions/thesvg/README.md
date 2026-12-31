@@ -1,6 +1,6 @@
 # theSVG for Raycast
 
-Search, preview, and copy 7,400+ brand SVG icons from [thesvg.org](https://thesvg.org) directly in Raycast.
+Search, preview, and copy 8,000+ SVG icons and flags from [thesvg.org](https://thesvg.org) directly in Raycast.
 
 ## Commands
 
@@ -26,6 +26,16 @@ Browse and search the full theSVG library. Filter by category, preview icons, an
 
 1. Choose the primary action using the `Primary Action` preference.
 
+### Search Flags
+
+Search 260+ country flags by name, ISO code or emoji. Pick the default (4:3), square or circle variant from the dropdown.
+
+### Search UI Icons
+
+Search 1,100+ UI icons by title and tags. Pick one of 7 looks (outline, glass, duotone, offset, fill, glass-outline, depth) from the dropdown.
+
+Both commands copy SVG (`↵`), JSX (`⌘` `⇧` `J`), an `<img>` tag (`⌘` `⇧` `H`), a data URI (`⌘` `⇧` `D`) and the direct URL (`⌘` `⇧` `C`). On Windows use `Ctrl` instead of `⌘`.
+
 ### Quick Copy
 
 Copy a brand SVG instantly without opening Raycast's UI. Type the brand name as an argument.
@@ -42,13 +52,14 @@ Example: `Copy Brand Icon` > `github` copies the GitHub SVG to your clipboard.
 
 ## Features
 
-- Search 7,400+ brand icons with alias matching
+- Search brand icons with alias matching
 - Filter by 100+ categories (AI, Design, DevTool, Cloud, etc.)
 - Preview icon thumbnails in the list
 - View all available variants (up to 7 per icon)
 - Copy raw SVG source code
 - Copy as JSX React component, HTML img tag, or Data URI
 - Copy brand hex color
+- Search country flags and UI icons in multiple variants and looks
 - Copy CDN URLs (thesvg.org + jsDelivr)
 - Full detail view with SVG source preview
 

@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import AddyError from "./error";
+import AddyError, { parseErrorMessage } from "./error";
 
 type Init = { body?: Record<string, unknown> | null | undefined } & Omit<RequestInit, "body">;
 
@@ -21,7 +21,10 @@ async function fetch<R = void>(path: string, init: Init = {}): Promise<R> {
   });
 
   if (!response.ok) {
-    throw new AddyError(response);
+    // Keep whatever explanation the server sent (e.g. validation errors) instead of a bare status code
+    const body = await response.json().catch(() => undefined);
+
+    throw new AddyError(response.status, parseErrorMessage(body) ?? `API Error: ${response.status}`);
   }
 
   try {

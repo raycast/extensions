@@ -1,5 +1,11 @@
 # Changelog
 
+## [Article Widget] - 2026-12-11
+
+- Add a Techgedöns widget with an unread overview that lists only unread latest articles without publication dates.
+- Open articles, update read and favorite status, copy links, and launch the main article lists directly from the widget.
+- Refresh the widget hourly and continue showing cached articles if the feed is temporarily unavailable.
+
 ## [Reliable Related Article Actions] - 2026-10-14
 
 - Prevent overlapping read and favorite updates in related-article details.

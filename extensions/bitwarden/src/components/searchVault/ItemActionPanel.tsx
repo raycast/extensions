@@ -16,6 +16,7 @@ import {
   PasteTotpAction,
   CopyPublicKeyAction,
   ShowItemDetailsAction,
+  EditItemAction,
 } from "~/components/searchVault/actions";
 import { ItemType } from "~/types/vault";
 import FavoriteItemActions from "~/components/searchVault/actions/FavoriteItemActions";
@@ -93,6 +94,7 @@ const VaultItemActionPanel = () => {
         <CopyCustomFieldsActions />
       </ActionPanel.Section>
       <ActionPanel.Section title="Item Actions">
+        <EditItemAction />
         <FavoriteItemActions />
       </ActionPanel.Section>
       <VaultActionsSection />

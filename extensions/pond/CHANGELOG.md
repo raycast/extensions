@@ -1,5 +1,9 @@
 # Pond Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- See your latest saves in the Recent Saves widget, then open one in Pond or jump to Search Saves.
+
 ## [Initial Version] - {PR_MERGE_DATE}
 
 - Search saves by keywords or by meaning, and filter by source, folder, tag, saved view, untagged, unfiled, or the Trash.

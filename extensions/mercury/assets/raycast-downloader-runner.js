@@ -1210,6 +1210,8 @@ async function withFileLockAsync(lockPath, fn, options) {
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isTerminal = isTerminal;
+exports.isCommandStatus = isCommandStatus;
+exports.commandAlive = commandAlive;
 exports.statusDir = statusDir;
 exports.assertSafeId = assertSafeId;
 exports.statusPath = statusPath;
@@ -1219,6 +1221,7 @@ exports.writeStatus = writeStatus;
 exports.readStatus = readStatus;
 exports.listStatuses = listStatuses;
 exports.clearStatus = clearStatus;
+exports.commandLogPaths = commandLogPaths;
 exports.isAlive = isAlive;
 exports.canVerifyProcessIdentity = canVerifyProcessIdentity;
 exports.processStartTimeMs = processStartTimeMs;
@@ -1236,6 +1239,32 @@ const paths_1 = __req__("paths");
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 function isTerminal(state) {
     return TERMINAL.has(state);
+}
+/** True for a status written by `startCommand`. */
+function isCommandStatus(status) {
+    return status.transport === "command";
+}
+/**
+ * True when the command a runner spawned is still running, and is the same
+ * process: `(commandPid, commandStartedAtMs)`, never a bare pid. False when
+ * either is missing or the start time cannot be read, so an unprovable
+ * identity is never signalled and never blocks a retry.
+ */
+function commandAlive(status) {
+    const { commandPid, commandStartedAtMs } = status;
+    if (typeof commandPid !== "number" || !Number.isInteger(commandPid) || commandPid <= 0)
+        return false;
+    if (typeof commandStartedAtMs !== "number" || !Number.isFinite(commandStartedAtMs))
+        return false;
+    try {
+        process.kill(commandPid, 0);
+    }
+    catch {
+        return false;
+    }
+    const actual = processStartTimeMs(commandPid);
+    // Tolerance because `ps` reports whole seconds, as in `isAlive`.
+    return actual !== undefined && Math.abs(actual - commandStartedAtMs) < 2000;
 }
 /**
  * Directory holding status files.
@@ -1337,7 +1366,18 @@ function writeStatusLocked(status, dir, options = {}) {
         !isTerminal(next.state) &&
         existing.pid === next.pid &&
         existing.startedAtMs === next.startedAtMs) {
+        const discarded = next;
         next = existing;
+        // Except for which process the command is. A cancel that could not signal
+        // anything may land before the runner has recorded it, and a later cancel
+        // tells a live command from a settled queue placeholder by `commandPid`.
+        if (isCommandStatus(existing) && isCommandStatus(discarded)) {
+            next = {
+                ...existing,
+                commandPid: existing.commandPid ?? discarded.commandPid,
+                commandStartedAtMs: existing.commandStartedAtMs ?? discarded.commandStartedAtMs,
+            };
+        }
     }
     const tmp = `${target}.${process.pid}.tmp`;
     (0, paths_1.writeSecretFile)(tmp, JSON.stringify(next));
@@ -1350,8 +1390,7 @@ function readStatusFile(path) {
     try {
         const parsed = JSON.parse((0, node_fs_1.readFileSync)(path, "utf8"));
         // A file from a future version may not mean what this code thinks it means.
-        if (parsed?.schema !== 1 ||
-            typeof parsed.id !== "string" ||
+        if (typeof parsed?.id !== "string" ||
             !Number.isInteger(parsed.pid) ||
             parsed.pid <= 0 ||
             !Number.isFinite(parsed.startedAtMs) ||
@@ -1361,11 +1400,28 @@ function readStatusFile(path) {
                 parsed.state !== "downloading" &&
                 parsed.state !== "finalizing" ||
             typeof parsed.filename !== "string" ||
-            typeof parsed.outputPath !== "string" ||
-            typeof parsed.partPath !== "string" ||
             !Number.isFinite(parsed.bytesDownloaded) ||
             !Number.isFinite(parsed.heartbeatAt) ||
             !Number.isFinite(parsed.startedAt)) {
+            return null;
+        }
+        if (parsed.schema === 2) {
+            // Every path field is checked for what it must NOT be, too: a command
+            // status carrying a `partPath` would send the curl cleanup paths after a
+            // file the package never wrote.
+            if (parsed.transport !== "command" ||
+                (parsed.outputPath !== undefined && typeof parsed.outputPath !== "string") ||
+                parsed.partPath !== undefined ||
+                typeof parsed.stdoutPath !== "string" ||
+                typeof parsed.stderrPath !== "string") {
+                return null;
+            }
+            return parsed;
+        }
+        if (parsed.schema !== 1 ||
+            (parsed.transport !== undefined && parsed.transport !== "curl") ||
+            typeof parsed.outputPath !== "string" ||
+            typeof parsed.partPath !== "string") {
             return null;
         }
         // A malformed flag is COERCED to unsafe rather than rejecting the whole
@@ -1394,12 +1450,25 @@ function listStatuses(dir) {
         .filter((status) => status !== null);
 }
 function clearStatus(id, dir) {
-    try {
-        (0, node_fs_1.unlinkSync)(statusPath(id, dir));
+    // The command logs go with the status: nothing else names them, so once the
+    // status is gone they would sit in `statusDir` forever. A curl status has
+    // none, and the unlinks below are no-ops for it.
+    for (const path of [statusPath(id, dir), ...commandLogPaths(id, dir)]) {
+        try {
+            (0, node_fs_1.unlinkSync)(path);
+        }
+        catch {
+            // Already gone.
+        }
     }
-    catch {
-        // Already gone.
-    }
+}
+/**
+ * Where `startCommand` captures a command's output: beside the status, named
+ * by id. A retry under the same id truncates them, like it replaces the status.
+ */
+function commandLogPaths(id, dir) {
+    const base = statusPath(id, dir).replace(/\.json$/, "");
+    return [`${base}.stdout.log`, `${base}.stderr.log`];
 }
 /**
  * True when the recorded process is still running *and* is the same process.
@@ -1506,11 +1575,23 @@ function processStartTimeMs(pid) {
         return undefined;
     }
 }
-/** A transfer whose process lives but whose bytes have stopped moving. */
+/**
+ * A transfer whose process lives but whose bytes have stopped moving.
+ *
+ * Never while `finalizing`, whichever transport wrote it: that is verify-and-rename
+ * for curl and merge/post-process work for a command, and neither moves bytes.
+ * Never for a `queued` item either: nothing of it runs yet.
+ * Otherwise the clock is `stallClockAt` (a command runner's, which also restarts
+ * on wake and at the end of finalizing), then `lastByteAt`, then `startedAt`.
+ */
 function isStalled(status, stallAfterMs, now = Date.now()) {
     if (isTerminal(status.state))
         return false;
-    const last = status.lastByteAt ?? status.startedAt;
+    if (status.state === "finalizing")
+        return false;
+    if (isCommandStatus(status) && status.queued === true)
+        return false;
+    const last = status.stallClockAt ?? status.lastByteAt ?? status.startedAt;
     return now - last > stallAfterMs;
 }
 /**
@@ -1679,7 +1760,7 @@ function pruneStatuses(options = {}) {
             // file sitting in the user's Downloads folder. Reap it as soon as the
             // transfer is known dead. (Observed 2026-08-01: a 0-byte `.part` next to
             // every failed download, from a runner that could not load its own modules.)
-            if (!alive && status.partPath) {
+            if (!alive && !isCommandStatus(status) && status.partPath) {
                 try {
                     if ((0, node_fs_1.existsSync)(status.partPath) && (0, node_fs_1.statSync)(status.partPath).size === 0)
                         (0, node_fs_1.unlinkSync)(status.partPath);
@@ -1691,7 +1772,7 @@ function pruneStatuses(options = {}) {
             if (age > olderThanMs || (abandoned && age > olderThanMs)) {
                 // Only reap the partial once nothing can resume from it.
                 try {
-                    if (status.partPath && (0, node_fs_1.existsSync)(status.partPath))
+                    if (!isCommandStatus(status) && status.partPath && (0, node_fs_1.existsSync)(status.partPath))
                         (0, node_fs_1.unlinkSync)(status.partPath);
                 }
                 catch {
@@ -2232,6 +2313,2442 @@ function parseUnsatisfiedRangeTotal(dump) {
 }
 //# sourceMappingURL=partial.js.map
   },
+  "command-files": function (exports, module) {
+"use strict";
+/**
+ * Finding a foreign command's files by name.
+ *
+ * `startCommand` runs a program that picks its own filenames (`ipatool` streams
+ * into `<bundleId>_<adamId>_<version>.ipa.tmp` and assembles the `.ipa` at the
+ * end). The package cannot know those names up front, so the consumer declares
+ * a prefix and the suffixes, and everything here selects by that pair.
+ *
+ * Used from the detached runner and from the host (`killDownload`,
+ * `reconcile`), so it imports nothing but `node:*`.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.assertFileMatch = assertFileMatch;
+exports.matchingFiles = matchingFiles;
+exports.sampleFiles = sampleFiles;
+exports.removeMatches = removeMatches;
+exports.groupAlive = groupAlive;
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+/**
+ * Reject a match that could select more than the caller meant.
+ *
+ * An empty prefix matches every file in the directory, which turns
+ * `cleanupOnFailure` into "delete every `.tmp` here". A separator in it is not
+ * a file name prefix and would silently match nothing. Thrown from
+ * `startCommand`, before anything is spawned.
+ */
+function assertFileMatch(match, label) {
+    if (typeof match?.dir !== "string" || match.dir.length === 0) {
+        throw new Error(`${label}.dir must be a non-empty path.`);
+    }
+    if (typeof match.namePrefix !== "string" || match.namePrefix.length === 0) {
+        throw new Error(`${label}.namePrefix is required and must be non-empty.`);
+    }
+    if (/[/\\]/.test(match.namePrefix)) {
+        throw new Error(`${label}.namePrefix must be a file name prefix, not a path.`);
+    }
+    if (!Array.isArray(match.suffixes) ||
+        match.suffixes.length === 0 ||
+        match.suffixes.some((suffix) => typeof suffix !== "string" || suffix.length === 0 || /[/\\]/.test(suffix))) {
+        throw new Error(`${label}.suffixes must be a non-empty list of non-empty file name suffixes.`);
+    }
+}
+/** The matching files, each joined onto `dir`. Missing or unreadable `dir` → none. */
+function matchingFiles(match) {
+    let names;
+    try {
+        names = (0, node_fs_1.readdirSync)(match.dir);
+    }
+    catch {
+        return [];
+    }
+    return names
+        .filter((name) => name.startsWith(match.namePrefix) && match.suffixes.some((suffix) => name.endsWith(suffix)))
+        .map((name) => (0, node_path_1.join)(match.dir, name));
+}
+/** Size and mtime of each matching file, skipping any that vanished mid-scan. */
+function sampleFiles(match) {
+    const sampled = [];
+    for (const path of matchingFiles(match)) {
+        try {
+            const stat = (0, node_fs_1.statSync)(path);
+            if (stat.isFile())
+                sampled.push({ path, size: stat.size, mtimeMs: stat.mtimeMs });
+        }
+        catch {
+            // Renamed or deleted between readdir and stat: the command is mid-repack.
+        }
+    }
+    return sampled;
+}
+/** Delete every matching file. Returns the paths that were removed. */
+function removeMatches(matches) {
+    const removed = [];
+    for (const match of matches ?? []) {
+        for (const path of matchingFiles(match)) {
+            try {
+                (0, node_fs_1.unlinkSync)(path);
+                removed.push(path);
+            }
+            catch {
+                // Already gone, or not ours to delete. Cleanup is best effort.
+            }
+        }
+    }
+    return removed;
+}
+/**
+ * Whether ANY process in the group led by `pid` is still running.
+ *
+ * The runner and the command it spawned share one process group, so this is
+ * the test for "nothing can still be writing these files". Deleting a partial
+ * while the command lives lets it recreate the file a moment later.
+ */
+function groupAlive(pid) {
+    if (process.platform === "win32")
+        return false;
+    try {
+        process.kill(-pid, 0);
+        return true;
+    }
+    catch (error) {
+        // EPERM means the group exists but belongs to someone else: alive.
+        return error.code === "EPERM";
+    }
+}
+//# sourceMappingURL=command-files.js.map
+  },
+  "notify": function (exports, module) {
+"use strict";
+/**
+ * The runner's desktop notification, shared by both transports.
+ *
+ * Runs in the detached runner, outside Raycast, so it MUST NOT import
+ * `@raycast/api`. See `RunnerPayload.notifyOnFinish` in `runner.ts` for the
+ * delivery routes and why `raycastDeeplink` is opt-in.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.notify = notify;
+const node_child_process_1 = require("node:child_process");
+/**
+ * Post a desktop notification, if the caller asked for one.
+ *
+ * Entirely best-effort and deliberately fire-and-forget: this runs at the very
+ * end of a download, and a notification that fails must never turn a completed
+ * transfer into a reported failure. Every error path here is swallowed.
+ *
+ * Values are passed as ARGUMENTS to osascript rather than interpolated into the
+ * script text. Meeting titles are user data and routinely contain quotes and
+ * backslashes; splicing them into AppleScript source would mean a title like
+ * `Q3 "review"` either breaks the script or executes as code.
+ */
+function notify(notifyOption, subtitle, message) {
+    if (!notifyOption?.enabled)
+        return;
+    try {
+        if (process.platform === "darwin") {
+            if (notifyOption.raycastDeeplink) {
+                // Opt-in only — see the option's docs for why this cannot be the
+                // default or a fallback target.
+                const args = encodeURIComponent(JSON.stringify({ title: `${subtitle}: ${message}` }));
+                (0, node_child_process_1.execFileSync)("open", ["-g", `raycast://extensions/maxnyby/raycast-notification/index?launchType=background&arguments=${args}`], { stdio: "ignore", timeout: 5000 });
+                return;
+            }
+            (0, node_child_process_1.execFileSync)("osascript", [
+                "-e",
+                "on run {t, s, m}\ndisplay notification m with title t subtitle s\nend run",
+                notifyOption.title,
+                subtitle,
+                message,
+            ], { stdio: "ignore", timeout: 5000 });
+            return;
+        }
+        if (process.platform === "win32") {
+            // PowerShell's balloon API needs no extra install, unlike toast modules.
+            const script = "[reflection.assembly]::LoadWithPartialName('System.Windows.Forms')>$null;" +
+                "$n=New-Object System.Windows.Forms.NotifyIcon;" +
+                "$n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;" +
+                "$n.ShowBalloonTip(5000,$env:NOTIFY_TITLE,$env:NOTIFY_TEXT,'Info');Start-Sleep -Seconds 5";
+            (0, node_child_process_1.execFileSync)("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+                stdio: "ignore",
+                timeout: 10000,
+                // Via env, for the same injection reason as the AppleScript arguments.
+                env: { ...process.env, NOTIFY_TITLE: `${notifyOption.title} — ${subtitle}`, NOTIFY_TEXT: message },
+            });
+        }
+    }
+    catch {
+        // A missing osascript, a suppressed notification, a timeout — none of it
+        // says anything about whether the download succeeded.
+    }
+}
+//# sourceMappingURL=notify.js.map
+  },
+  "progress-events": function (exports, module) {
+"use strict";
+// Reducer for the yt-dlp progress protocol. Internal: not exported from index.ts.
+// Pure and deterministic: no clocks, no I/O, no imports. It is the only owner of
+// displayed progress state; the parser (ytdlp.ts) emits events and the command
+// runner feeds them here.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.initialProgressState = initialProgressState;
+exports.reduceProgress = reduceProgress;
+exports.progressSnapshot = progressSnapshot;
+function initialProgressState() {
+    return { seen: {}, finalizing: false, blocked: false, outputPaths: [], itemsSkipped: 0 };
+}
+const finite = (n) => typeof n === "number" && Number.isFinite(n);
+function reduceProgress(state, event) {
+    switch (event.type) {
+        case "item-start":
+            return {
+                ...state,
+                seen: {},
+                approxTotal: finite(event.approxTotal) ? event.approxTotal : undefined,
+                speed: undefined,
+                itemIndex: event.index,
+                itemCount: event.count,
+                finalizing: false,
+                blocked: false,
+            };
+        case "bytes":
+            return {
+                ...state,
+                seen: { ...state.seen, [event.stream]: { downloaded: event.downloaded, total: event.total } },
+                speed: finite(event.speed) ? event.speed : undefined,
+            };
+        case "stream-finished":
+            return { ...state, seen: { ...state.seen, [event.stream]: { downloaded: event.downloaded, total: event.total } } };
+        case "post-start":
+            return state.blocked ? state : { ...state, finalizing: true, speed: undefined };
+        case "item-output":
+            return { ...state, outputPaths: [...state.outputPaths, event.path], finalizing: false };
+        case "error-line":
+            return { ...state, finalizing: false, blocked: true };
+        case "item-end":
+            return { ...state, itemsSkipped: state.itemsSkipped + (event.skipped ? 1 : 0), finalizing: false };
+    }
+}
+function progressSnapshot(state) {
+    let bytesDownloaded = 0;
+    let seenTotal = 0;
+    for (const s of Object.values(state.seen)) {
+        bytesDownloaded += s.downloaded;
+        if (finite(s.total))
+            seenTotal += s.total;
+    }
+    const total = Math.max(state.approxTotal ?? 0, seenTotal);
+    const totalBytes = total > 0 ? total : undefined;
+    const speedBytesPerSec = state.finalizing ? undefined : state.speed;
+    const etaSeconds = totalBytes !== undefined && speedBytesPerSec !== undefined && speedBytesPerSec > 0
+        ? Math.max(0, Math.ceil((totalBytes - bytesDownloaded) / speedBytesPerSec))
+        : undefined;
+    return {
+        bytesDownloaded,
+        totalBytes,
+        speedBytesPerSec,
+        etaSeconds,
+        itemIndex: state.itemIndex,
+        itemCount: state.itemCount,
+        finalizing: state.finalizing,
+        outputPaths: [...state.outputPaths],
+        itemsSkipped: state.itemsSkipped,
+    };
+}
+//# sourceMappingURL=progress-events.js.map
+  },
+  "ytdlp": function (exports, module) {
+"use strict";
+// yt-dlp progress preset: the argv that makes yt-dlp print the line protocol, and the parser
+// that turns those lines into reducer events. Runs inside the detached runner, so it may
+// import only `node:*` and local modules. The line format is internal, not public API.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ytdlpProgressArgs = ytdlpProgressArgs;
+exports.createYtdlpParser = createYtdlpParser;
+exports.removePartialDownloads = removePartialDownloads;
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+const SENTINEL = "RDL1 ";
+const DESTINATION_PREFIX = "[download] Destination: ";
+/** The yt-dlp arguments that make it print the protocol. One array element per argv token. */
+function ytdlpProgressArgs() {
+    return [
+        "--no-quiet",
+        "--newline",
+        "--progress",
+        "--progress-template",
+        "download:RDL1 P %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,speed,eta})j %(info.{format_id,playlist_index})j",
+        "--print",
+        "before_dl:RDL1 B %(.{format_id,filesize_approx,playlist_index,n_entries,requested_formats.:.format_id})j",
+        "--print",
+        "post_process:RDL1 Q %(.{playlist_index})j",
+        "--print",
+        "after_move:RDL1 M %(filepath)j",
+        "--print",
+        "after_video:RDL1 E %(.{playlist_index})j",
+        "--concat-playlist",
+        "never",
+    ];
+}
+function parseJson(text) {
+    try {
+        return JSON.parse(text);
+    }
+    catch {
+        return undefined;
+    }
+}
+function isObject(v) {
+    return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+/** A finite number, or undefined: wrong types and NaN/Infinity (`1e999` parses to Infinity) both drop out. */
+function num(v) {
+    return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+function str(v) {
+    return typeof v === "string" && v !== "" ? v : undefined;
+}
+/**
+ * `{…} {…}`: the `P` line carries two JSON objects separated by one space. Try each `} {`
+ * boundary until both halves parse as objects, so a space or brace inside a string value
+ * (a format id is not guaranteed to be tame) cannot misplace the split.
+ */
+function parseTwoObjects(text) {
+    const boundary = "} {";
+    for (let at = text.indexOf(boundary); at !== -1; at = text.indexOf(boundary, at + 1)) {
+        const first = parseJson(text.slice(0, at + 1));
+        if (!isObject(first))
+            continue;
+        const second = parseJson(text.slice(at + 2));
+        if (isObject(second))
+            return [first, second];
+    }
+    return undefined;
+}
+const none = () => ({ events: [] });
+/**
+ * One parser per run. Stateful in two bits, both reset at `B`: whether a `P` line and whether a
+ * `Q` line has been seen. An `E` is an already-on-disk (skipped) item only when it saw a `Q` and no
+ * `P` since the item's `B`; a failed download ends with neither and is not skipped.
+ */
+function createYtdlpParser() {
+    let sawProgress = false;
+    let sawPost = false;
+    return (line) => {
+        if (line.startsWith(DESTINATION_PREFIX)) {
+            const destination = line.slice(DESTINATION_PREFIX.length).replace(/\r$/, "");
+            return destination === "" ? none() : { events: [], destination };
+        }
+        // `RDL1 <tag> <json>`: the tag is one character, followed by a space.
+        if (!line.startsWith(SENTINEL) || line[SENTINEL.length + 1] !== " ")
+            return none();
+        const tag = line[SENTINEL.length];
+        const body = line.slice(SENTINEL.length + 2).trimEnd();
+        switch (tag) {
+            case "B": {
+                const obj = parseJson(body);
+                if (!isObject(obj))
+                    return none();
+                sawProgress = false;
+                sawPost = false;
+                return {
+                    events: [
+                        {
+                            type: "item-start",
+                            index: num(obj.playlist_index),
+                            count: num(obj.n_entries),
+                            approxTotal: num(obj.filesize_approx),
+                        },
+                    ],
+                };
+            }
+            case "P": {
+                const pair = parseTwoObjects(body);
+                if (!pair)
+                    return none();
+                const [progress, info] = pair;
+                sawProgress = true;
+                const stream = str(info.format_id);
+                const downloaded = num(progress.downloaded_bytes);
+                if (stream === undefined || downloaded === undefined)
+                    return none();
+                const total = num(progress.total_bytes) ?? num(progress.total_bytes_estimate);
+                if (progress.status === "downloading") {
+                    return { events: [{ type: "bytes", stream, downloaded, total, speed: num(progress.speed) }] };
+                }
+                if (progress.status === "finished") {
+                    return { events: [{ type: "stream-finished", stream, downloaded, total }] };
+                }
+                return none();
+            }
+            case "Q":
+                if (!isObject(parseJson(body)))
+                    return none();
+                sawPost = true;
+                return { events: [{ type: "post-start" }] };
+            case "M": {
+                const path = str(parseJson(body));
+                return path === undefined ? none() : { events: [{ type: "item-output", path }] };
+            }
+            case "E":
+                return isObject(parseJson(body)) ? { events: [{ type: "item-end", skipped: sawPost && !sawProgress }] } : none();
+            default:
+                return none();
+        }
+    };
+}
+/**
+ * Delete yt-dlp's partial downloads for each absolute destination `D`: `D.part`, `D.ytdl`, and
+ * the entries of `dirname(D)` named `basename(D)` + `.part-Frag<digits>`, optionally + `.part`.
+ * Each is deleted only if `lstat` says it is a regular file (never a symlink or a directory).
+ * `D` itself is never touched: it is a complete stream the caller may keep. A candidate that
+ * does not exist is not a failure. A candidate that resolves to a path in `keep` is never
+ * touched either: in a playlist one item's partial name can be another item's finished file
+ * (item 1 `/out/Lecture` fails, item 2 finishes as `/out/Lecture.part`). Nor is a candidate
+ * that is the same file (device and inode) as an existing `keep` path: a case alias on a
+ * case-insensitive volume, or a path through a symlinked parent, names that file under a
+ * different string. A `keep` path that cannot be checked for any reason other than ENOENT
+ * (EACCES, EIO) fails closed: nothing is deleted, and each such path counts as a failure.
+ * Returns the number of keep paths or candidates that could not be checked, plus candidates that could not be deleted.
+ */
+function removePartialDownloads(destinations, keep = []) {
+    let failures = 0;
+    const keepPaths = [...keep].map((path) => (0, node_path_1.resolve)(path));
+    const kept = new Set(keepPaths);
+    const identity = (stats) => `${stats.dev}:${stats.ino}`;
+    const keptFiles = new Set();
+    let unchecked = 0;
+    for (const path of keepPaths) {
+        try {
+            keptFiles.add(identity((0, node_fs_1.statSync)(path)));
+        }
+        catch (error) {
+            // Gone: nothing on disk to protect, and the lexical check still applies.
+            // Anything else: the file may exist under another spelling, so fail closed.
+            if (error.code !== "ENOENT")
+                unchecked += 1;
+        }
+    }
+    if (unchecked > 0)
+        return unchecked;
+    const remove = (path) => {
+        if (kept.has((0, node_path_1.resolve)(path)))
+            return;
+        try {
+            const stats = (0, node_fs_1.lstatSync)(path);
+            if (!stats.isFile() || keptFiles.has(identity(stats)))
+                return;
+        }
+        catch (error) {
+            if (error.code !== "ENOENT")
+                failures += 1;
+            return;
+        }
+        try {
+            (0, node_fs_1.unlinkSync)(path);
+        }
+        catch (error) {
+            if (error.code !== "ENOENT")
+                failures += 1;
+        }
+    };
+    for (const destination of destinations) {
+        remove(`${destination}.part`);
+        remove(`${destination}.ytdl`);
+        const base = (0, node_path_1.basename)(destination);
+        const fragment = /^\.part-Frag\d+(\.part)?$/;
+        let names = [];
+        try {
+            names = (0, node_fs_1.readdirSync)((0, node_path_1.dirname)(destination));
+        }
+        catch (error) {
+            if (error.code !== "ENOENT")
+                failures += 1;
+        }
+        for (const name of names) {
+            if (name.startsWith(base) && fragment.test(name.slice(base.length)))
+                remove((0, node_path_1.join)((0, node_path_1.dirname)(destination), name));
+        }
+    }
+    return failures;
+}
+//# sourceMappingURL=ytdlp.js.map
+  },
+  "command-runner": function (exports, module) {
+"use strict";
+/**
+ * The detached runner's second transport: a foreign command (`ipatool`, say)
+ * that owns its own network, naming and output.
+ *
+ * Reached from `runner.ts` when the payload says `kind: "command"`, so a
+ * consumer still copies one runner file. Runs outside Raycast: MUST NOT import
+ * `@raycast/api`, and everything it imports is inlined by the bundler.
+ *
+ * What this runner can and cannot know is the shape of the whole module. It
+ * cannot see the bytes, so it cannot verify them: success is the exit code.
+ * It cannot see the filenames up front, so progress and cleanup select files
+ * by the prefix and suffixes the caller declared. And it cannot parse the
+ * command's output, so it captures it to files the caller reads afterward.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.runCommand = runCommand;
+const node_child_process_1 = require("node:child_process");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+const command_files_1 = __req__("command-files");
+const notify_1 = __req__("notify");
+const progress_events_1 = __req__("progress-events");
+const status_1 = __req__("status");
+const ytdlp_1 = __req__("ytdlp");
+const HEARTBEAT_MS = 500;
+/** Four missed beats. The runner does nothing slow between them, so a tick this late means the machine slept. */
+const SLEEP_GAP_MS = 2000;
+/**
+ * How long a command gets to exit after SIGTERM before it is SIGKILLed.
+ * Shorter than `killDownload`'s default 2s grace, so on a cancel this runner
+ * normally gets to clean up and record the outcome itself.
+ */
+const KILL_GRACE_MS = 1500;
+/** Per stream. */
+const LOG_CAP_BYTES = 1024 * 1024;
+const LOG_HEAD_BYTES = 64 * 1024;
+/**
+ * A log file capped at `LOG_CAP_BYTES`, keeping the head and the tail.
+ *
+ * Capped because `ipatool --verbose` dumps whole HTTP responses, and an
+ * unbounded log is a disk-filling bug in a process nobody is watching. The
+ * MIDDLE is what goes, never the tail: a consumer classifies a failure from
+ * the last lines of stderr, and those are the ones a tail-truncation drops.
+ *
+ * Rewritten whole on each flush, through a temp file and a rename, so a reader
+ * never sees a half-written log. Mode 0600: verbose output can carry tokens.
+ */
+class CappedLog {
+    constructor(path) {
+        this.path = path;
+        this.head = [];
+        this.headBytes = 0;
+        this.tail = [];
+        this.tailBytes = 0;
+        this.dropped = 0;
+        this.dirty = true;
+    }
+    push(chunk) {
+        this.dirty = true;
+        if (this.headBytes < LOG_HEAD_BYTES) {
+            const taken = chunk.subarray(0, LOG_HEAD_BYTES - this.headBytes);
+            this.head.push(taken);
+            this.headBytes += taken.length;
+            chunk = chunk.subarray(taken.length);
+            if (chunk.length === 0)
+                return;
+        }
+        this.tail.push(chunk);
+        this.tailBytes += chunk.length;
+        const tailCap = LOG_CAP_BYTES - LOG_HEAD_BYTES;
+        while (this.tailBytes > tailCap) {
+            const first = this.tail[0];
+            const excess = this.tailBytes - tailCap;
+            if (first.length <= excess) {
+                this.tail.shift();
+                this.tailBytes -= first.length;
+                this.dropped += first.length;
+            }
+            else {
+                this.tail[0] = first.subarray(excess);
+                this.tailBytes -= excess;
+                this.dropped += excess;
+            }
+        }
+    }
+    /**
+     * `force` rewrites the file even when nothing new arrived: the final flush
+     * uses it, so a log deleted under a live run (`clearStatus`, a prune) is
+     * back before a terminal status names it.
+     */
+    flush(force = false) {
+        if (!this.dirty && !force)
+            return;
+        const parts = [...this.head];
+        if (this.dropped > 0)
+            parts.push(Buffer.from(`\n[… ${this.dropped} bytes omitted …]\n`));
+        parts.push(...this.tail);
+        const tmp = `${this.path}.${process.pid}.tmp`;
+        try {
+            (0, node_fs_1.writeFileSync)(tmp, Buffer.concat(parts), { mode: 0o600 });
+            (0, node_fs_1.renameSync)(tmp, this.path);
+            // Only now: a failed write stays dirty, so the next flush tries again.
+            this.dirty = false;
+        }
+        catch {
+            // A log that cannot be written must not fail the download it describes.
+        }
+    }
+    /** The last non-empty line, for an error message. */
+    lastLine() {
+        const text = Buffer.concat(this.tail.length > 0 ? this.tail : this.head).toString("utf8");
+        return text
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .pop();
+    }
+}
+/**
+ * Frames a byte stream into lines, for the `ytdlp` branch. Bytes first, then
+ * lines: `\n` ends a line and a `\r` right before it is stripped; a bare `\r`
+ * is content. Lines are decoded only after framing, so a multi-byte character
+ * split across chunks survives, and every count is in SOURCE bytes.
+ *
+ * A line longer than `max` bytes is overflowed. In `"drop"` mode it is never
+ * emitted (`line` is `undefined`), and nothing from it, not even its tail,
+ * can start a new line: everything through its `\n` goes with it. That is the
+ * difference from the bounded buffer the `stdoutPattern` branch keeps, whose
+ * retained suffix of an overlong line could begin with a protocol prefix. In
+ * `"truncate"` mode its first `max` bytes are emitted instead.
+ */
+class LineFramer {
+    constructor(max, mode, onLine) {
+        this.max = max;
+        this.mode = mode;
+        this.onLine = onLine;
+        this.parts = [];
+        this.kept = 0;
+        this.source = 0;
+        this.overflowed = false;
+    }
+    push(chunk) {
+        let start = 0;
+        while (start < chunk.length) {
+            const newline = chunk.indexOf(0x0a, start);
+            this.take(chunk.subarray(start, newline === -1 ? chunk.length : newline));
+            if (newline === -1)
+                return;
+            this.source += 1;
+            this.emit(true);
+            start = newline + 1;
+        }
+    }
+    /** The unterminated last line, under the same overflow rule. */
+    end() {
+        if (this.source > 0)
+            this.emit(false);
+    }
+    take(piece) {
+        this.source += piece.length;
+        if (this.overflowed)
+            return;
+        // One byte of slack: a `\r` before the `\n` is not content.
+        const room = this.max + 1 - this.kept;
+        if (piece.length <= room) {
+            this.parts.push(piece);
+            this.kept += piece.length;
+            return;
+        }
+        this.overflowed = true;
+        if (this.mode === "truncate") {
+            this.parts.push(piece.subarray(0, room));
+            this.kept += room;
+        }
+        else {
+            this.parts = [];
+            this.kept = 0;
+        }
+    }
+    emit(terminated) {
+        let line = Buffer.concat(this.parts, this.kept);
+        if (!this.overflowed && terminated && line[line.length - 1] === 0x0d)
+            line = line.subarray(0, -1);
+        if (line.length > this.max)
+            line = this.mode === "truncate" ? line.subarray(0, this.max) : undefined;
+        if (this.overflowed && this.mode === "drop")
+            line = undefined;
+        const sourceBytes = this.source;
+        this.parts = [];
+        this.kept = 0;
+        this.source = 0;
+        this.overflowed = false;
+        this.onLine(line, sourceBytes);
+    }
+}
+/** The stdout guard's longest admissible line. */
+const YTDLP_STDOUT_LINE_MAX = 64 * 1024;
+/** How much of each stderr line the `ERROR:` tracker reads. */
+const YTDLP_STDERR_LINE_MAX = 4 * 1024;
+/** The only stdout lines that reach `stdoutPath` for `kind: "ytdlp"`. `RDL1 P` is parsed, never logged. */
+const YTDLP_LOGGED = ["RDL1 B ", "RDL1 Q ", "RDL1 M ", "RDL1 E "];
+/** ANSI CSI sequences: yt-dlp colors `ERROR:` when a config forces color. */
+const ANSI_CSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
+function runCommand(payload) {
+    const startedAt = Date.now();
+    // The OS process creation time, which is what every identity check compares
+    // against. See the same line in `runner.ts`.
+    const startedAtMs = (0, status_1.processStartTimeMs)(process.pid) ?? startedAt;
+    const watchFiles = payload.progress?.kind === "watchFiles" ? payload.progress : undefined;
+    const pattern = payload.progress?.kind === "stdoutPattern" ? new RegExp(payload.progress.pattern) : undefined;
+    const ytdlp = payload.progress?.kind === "ytdlp" ? payload.progress : undefined;
+    let status = {
+        schema: 2,
+        transport: "command",
+        id: payload.id,
+        pid: process.pid,
+        startedAtMs,
+        state: "starting",
+        filename: payload.filename,
+        bytesDownloaded: 0,
+        totalBytes: watchFiles?.expectedBytes,
+        startedAt,
+        heartbeatAt: startedAt,
+        stdoutPath: payload.stdoutPath,
+        stderrPath: payload.stderrPath,
+        cleanupOnFailure: payload.cleanupOnFailure,
+        meta: payload.meta,
+    };
+    const persist = (next) => {
+        status = { ...status, ...next, heartbeatAt: Date.now() };
+        try {
+            (0, status_1.writeStatus)(status, payload.statusDir);
+        }
+        catch {
+            // A failed status write must not kill an otherwise healthy command.
+        }
+    };
+    // Written before the status, so a status naming them never points at
+    // nothing — and so a retry under the same id starts from empty logs. The
+    // directory may not exist yet: a caller's own `statusDir` is created by the
+    // first status write, which comes after this.
+    try {
+        (0, node_fs_1.mkdirSync)(payload.statusDir, { recursive: true });
+    }
+    catch {
+        // The status write below fails the same way, and reports nothing either.
+    }
+    const stdoutLog = new CappedLog(payload.stdoutPath);
+    const stderrLog = new CappedLog(payload.stderrPath);
+    stdoutLog.flush();
+    stderrLog.flush();
+    persist({});
+    let child;
+    try {
+        child = (0, node_child_process_1.spawn)(payload.argv[0], payload.argv.slice(1), {
+            cwd: payload.cwd,
+            env: { ...process.env, ...payload.env },
+            // Same process group as this runner, which is what lets `killDownload`'s
+            // group signal reach the command.
+            stdio: ["ignore", "pipe", "pipe"],
+            // Windows: no console window for the command.
+            windowsHide: true,
+        });
+    }
+    catch (error) {
+        // `spawn` throws synchronously for malformed options; a missing
+        // executable arrives on the `error` event below instead.
+        persist({
+            state: "failed",
+            finishedAt: Date.now(),
+            error: { code: "validation", message: `Could not start ${payload.argv[0]}: ${messageOf(error)}` },
+        });
+        process.exit(1);
+    }
+    // The command's own identity, so the host can still find it, and stop it,
+    // if this runner is killed alone.
+    persist({
+        state: "downloading",
+        commandPid: child.pid,
+        commandStartedAtMs: child.pid === undefined ? undefined : (0, status_1.processStartTimeMs)(child.pid),
+    });
+    // Two signals, deliberately separate. `bytesDownloaded` is the high-water
+    // mark the user sees. `lastByteAt` is whether anything is still being
+    // written, which is what the stall watchdog reads.
+    //
+    // They diverge exactly when it matters. `ipatool` streams into `.ipa.tmp`,
+    // then assembles a LARGER `.ipa` beside it: the displayed figure sits still
+    // while the new file grows from zero to past it. A watchdog keyed on the
+    // displayed figure kills a download that is succeeding, so `lastByteAt`
+    // advances on ANY change to the matching files — a size, a modification
+    // time, a new file, a deleted one. The mtime matters for a tool that
+    // preallocates its file: it writes for minutes without changing the length.
+    let highWater = 0;
+    let totalBytes = watchFiles?.expectedBytes;
+    let fingerprint;
+    let lastByteAt = startedAt;
+    // Files this run has written: modified since this process started, with
+    // `ps`'s whole-second resolution allowed for. A finished file from an earlier
+    // download of the same app matches the prefix too. Counted, it would read as
+    // 100% from the first poll, and `resolveOutput` would report it as this run's
+    // output. A partial the command resumes from joins once it is appended to.
+    const isFresh = (file) => file.mtimeMs >= startedAtMs - 1000;
+    const sample = () => {
+        if (!watchFiles)
+            return;
+        // Activity is judged on EVERY match, fresh or not. A stale file that sits
+        // untouched never changes the fingerprint, while a command that keeps old
+        // mtimes on what it writes (`rsync -a`) still shows its sizes moving. Only
+        // the displayed figure is limited to fresh files.
+        const files = (0, command_files_1.sampleFiles)(watchFiles);
+        const next = files
+            .map((file) => `${file.path}\0${file.size}\0${file.mtimeMs}`)
+            .sort()
+            .join("\n");
+        if (fingerprint !== undefined && next !== fingerprint)
+            lastByteAt = Date.now();
+        fingerprint = next;
+        for (const file of files.filter(isFresh))
+            highWater = Math.max(highWater, file.size);
+    };
+    sample();
+    // The last count the command reported, separate from `highWater`: a tool
+    // that resets its counter for a second phase and then repeats one value is
+    // stuck, and comparing against the all-time high would call every repeat
+    // progress.
+    let lastReported;
+    const parseProgressLine = (line) => {
+        const groups = pattern?.exec(line)?.groups;
+        const bytes = Number(groups?.bytes);
+        if (!Number.isFinite(bytes))
+            return;
+        if (bytes !== lastReported)
+            lastByteAt = Date.now();
+        lastReported = bytes;
+        highWater = Math.max(highWater, bytes);
+        const total = Number(groups?.total);
+        if (Number.isFinite(total) && total > 0)
+            totalBytes = total;
+    };
+    // ── `kind: "ytdlp"` ──────────────────────────────────────────────────────
+    //
+    // The reducer owns the displayed figures. The runner keeps what the reducer
+    // does not: the stall clock's `lastByteAt`, the items for cleanup, the
+    // stdout guard's dropped count and the stderr tracker's last `ERROR:`.
+    let progressState = (0, progress_events_1.initialProgressState)();
+    /**
+     * When finalizing last ended, by any exit (`M`, a stderr `ERROR:`, `B`, `E`).
+     * The stall clock restarts there: the paused span is not silence, so a long
+     * post-processing pass that ends in an error is not stalled the moment it
+     * ends. `lastByteAt` keeps its meaning.
+     */
+    let finalizingEndedAt = 0;
+    const parseYtdlpLine = (0, ytdlp_1.createYtdlpParser)();
+    const decoder = new TextDecoder("utf-8", { fatal: false });
+    /** Each stream's last reported count: a repeated identical `P` is not activity. */
+    let streamCounts = new Map();
+    /** One entry per `B`: the destinations it announced, and whether it printed `M`. */
+    const items = [];
+    /**
+     * Every path any item announced, by `Destination` or `M`, resolved like the
+     * destinations. Cleanup never deletes one: a failed item's partial name can
+     * be another item's finished file.
+     */
+    const announced = new Set();
+    const cwd = payload.cwd ?? process.cwd();
+    let stdoutDropped = 0;
+    let lastErrorLine;
+    /** A stderr line beginning `RDL1 `: yt-dlp routed its prints to stderr, which `-o -` does. */
+    let protocolOnStderr = false;
+    const applyEvent = (event) => {
+        const wasFinalizing = progressState.finalizing;
+        progressState = (0, progress_events_1.reduceProgress)(progressState, event);
+        if (wasFinalizing && !progressState.finalizing)
+            finalizingEndedAt = Date.now();
+        switch (event.type) {
+            case "bytes":
+                if (streamCounts.get(event.stream) !== event.downloaded)
+                    lastByteAt = Date.now();
+                streamCounts.set(event.stream, event.downloaded);
+                return;
+            case "error-line":
+                return;
+            case "item-start":
+                streamCounts = new Map();
+                items.push({ destinations: new Set(), finished: false });
+                break;
+            case "stream-finished":
+                streamCounts.set(event.stream, event.downloaded);
+                break;
+            case "item-output":
+                announced.add((0, node_path_1.resolve)(cwd, event.path));
+                if (items.length > 0)
+                    items[items.length - 1].finished = true;
+                break;
+            default:
+                break;
+        }
+        // `B`, `Q`, `finished`, `M` and `E` are all activity.
+        lastByteAt = Date.now();
+    };
+    const stdoutFramer = new LineFramer(YTDLP_STDOUT_LINE_MAX, "drop", (bytes, sourceBytes) => {
+        if (bytes === undefined) {
+            stdoutDropped += sourceBytes;
+            return;
+        }
+        const line = decoder.decode(bytes);
+        const parsed = parseYtdlpLine(line);
+        for (const event of parsed.events)
+            applyEvent(event);
+        // A destination before the first `B` belongs to no item, and one after an
+        // item's `M` is never cleaned up: both are left alone.
+        if (parsed.destination !== undefined) {
+            const path = (0, node_path_1.resolve)(cwd, parsed.destination);
+            announced.add(path);
+            if (items.length > 0)
+                items[items.length - 1].destinations.add(path);
+        }
+        if (YTDLP_LOGGED.some((prefix) => line.startsWith(prefix)))
+            stdoutLog.push(Buffer.from(`${line}\n`));
+        else
+            stdoutDropped += sourceBytes;
+    });
+    const stderrFramer = new LineFramer(YTDLP_STDERR_LINE_MAX, "truncate", (bytes) => {
+        const line = decoder.decode(bytes ?? Buffer.alloc(0)).replace(ANSI_CSI, "");
+        if (line.startsWith("RDL1 "))
+            protocolOnStderr = true;
+        if (line.startsWith("ERROR:")) {
+            lastErrorLine = line;
+            applyEvent({ type: "error-line" });
+        }
+    });
+    /** Frame the unterminated last lines and close the stdout log's account. Idempotent. */
+    let drained = false;
+    const drainYtdlp = () => {
+        if (!ytdlp || drained)
+            return;
+        drained = true;
+        stdoutFramer.end();
+        stderrFramer.end();
+        if (stdoutDropped > 0)
+            stdoutLog.push(Buffer.from(`[${stdoutDropped} bytes of other stdout not kept]\n`));
+    };
+    let stdoutLine = "";
+    child.stdout?.on("data", (chunk) => {
+        if (ytdlp) {
+            // Never the raw chunk: media, info JSON and signed URLs must not reach disk.
+            stdoutFramer.push(chunk);
+            return;
+        }
+        stdoutLog.push(chunk);
+        if (!pattern)
+            return;
+        stdoutLine += chunk.toString("utf8");
+        const lines = stdoutLine.split(/\r?\n|\r/);
+        stdoutLine = lines.pop() ?? "";
+        // Bounded: a command that never prints a newline must not grow this forever.
+        if (stdoutLine.length > 65536)
+            stdoutLine = stdoutLine.slice(-4096);
+        for (const line of lines)
+            parseProgressLine(line);
+    });
+    child.stderr?.on("data", (chunk) => {
+        stderrLog.push(chunk);
+        if (ytdlp)
+            stderrFramer.push(chunk);
+    });
+    let canceled = false;
+    let aborted;
+    let settled = false;
+    /** Signal the command, then make sure it goes. Never the group: that is us. */
+    const stopChild = () => {
+        try {
+            child.kill("SIGTERM");
+        }
+        catch {
+            // Already gone.
+        }
+        setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) {
+                try {
+                    child.kill("SIGKILL");
+                }
+                catch {
+                    // Already gone.
+                }
+            }
+        }, KILL_GRACE_MS);
+    };
+    // Machine sleep. A tick that lands far later than scheduled means the whole
+    // machine stopped, and the command with it: the time it was asleep is not a
+    // stall, and on wake the command needs a moment before it writes again. So
+    // the stall clock restarts at wake. `lastByteAt` keeps its meaning, and
+    // `maxSeconds` stays wall-clock.
+    let lastTick = Date.now();
+    let wokeAt = 0;
+    /**
+     * The progress figures for the active branch, written by every heartbeat and
+     * by every terminal path. The stall clock is paused while finalizing (`Q` to
+     * `M`): it reads `now` there. Otherwise it is the latest of the last
+     * activity, the last wake from machine sleep and, for ytdlp, the moment
+     * finalizing last ended (R-t4a).
+     */
+    const snapshot = (now) => {
+        if (!ytdlp)
+            return { bytesDownloaded: highWater, totalBytes, lastByteAt, stallClockAt: Math.max(lastByteAt, wokeAt) };
+        const progress = (0, progress_events_1.progressSnapshot)(progressState);
+        const paths = progress.outputPaths;
+        return {
+            state: progress.finalizing ? "finalizing" : "downloading",
+            bytesDownloaded: progress.bytesDownloaded,
+            totalBytes: progress.totalBytes,
+            speedBytesPerSec: progress.speedBytesPerSec,
+            etaSeconds: progress.etaSeconds,
+            itemIndex: progress.itemIndex,
+            itemCount: progress.itemCount,
+            itemsSkipped: progress.itemsSkipped,
+            outputPaths: paths.length > 0 ? paths : undefined,
+            outputPath: paths.length > 0 ? paths[paths.length - 1] : undefined,
+            lastByteAt,
+            stallClockAt: progress.finalizing ? now : Math.max(lastByteAt, wokeAt, finalizingEndedAt),
+        };
+    };
+    const heartbeat = setInterval(() => {
+        if ((0, status_1.isTerminal)(status.state))
+            return;
+        sample();
+        stdoutLog.flush();
+        stderrLog.flush();
+        const now = Date.now();
+        if (now - lastTick > SLEEP_GAP_MS)
+            wokeAt = now;
+        lastTick = now;
+        const current = snapshot(now);
+        if (!aborted && payload.stallSeconds !== undefined && now - current.stallClockAt > payload.stallSeconds * 1000) {
+            aborted = { code: "stalled", message: `No progress for ${payload.stallSeconds} seconds.` };
+            stopChild();
+        }
+        else if (!aborted && payload.maxSeconds !== undefined && now - startedAt > payload.maxSeconds * 1000) {
+            aborted = { code: "timeout", message: `Did not finish within ${payload.maxSeconds} seconds.` };
+            stopChild();
+        }
+        persist(current);
+    }, HEARTBEAT_MS);
+    /**
+     * Record the outcome. The order is the contract: logs first, so a status
+     * that says `failed` names a stderr file that holds the reason; cleanup
+     * next, so a watcher that sees the terminal state sees the files gone too.
+     */
+    const finish = (next, cleanup) => {
+        settled = true;
+        clearInterval(heartbeat);
+        drainYtdlp();
+        stdoutLog.flush(true);
+        stderrLog.flush(true);
+        if (cleanup && ytdlp?.cleanupIntermediates) {
+            // Partials first, then the caller's own spec. Only items that never
+            // printed `M`: a finished item's files are the caller's, and no path any
+            // item announced is ever a candidate.
+            const failures = (0, ytdlp_1.removePartialDownloads)(items.filter((item) => !item.finished).flatMap((item) => [...item.destinations]), announced);
+            if (failures > 0) {
+                stderrLog.push(Buffer.from(`[${failures} partial download file(s) could not be deleted]\n`));
+                stderrLog.flush(true);
+            }
+        }
+        if (cleanup)
+            (0, command_files_1.removeMatches)(payload.cleanupOnFailure);
+        // The progress figures too: a heartbeat writes them, and a run shorter
+        // than one, or the last moments of any run, would otherwise end without.
+        // The outcome goes last, over the snapshot's own state.
+        const now = Date.now();
+        persist({
+            finishedAt: now,
+            ...snapshot(now),
+            speedBytesPerSec: undefined,
+            etaSeconds: undefined,
+            ...next,
+        });
+    };
+    // A group kill (`killDownload`) reaches the command too, at the same moment.
+    // Cleanup waits for it to exit: deleting a partial the command is still
+    // writing lets it recreate the file.
+    const onCancel = () => {
+        canceled = true;
+        if (settled)
+            return;
+        if (child.exitCode !== null || child.signalCode !== null)
+            return;
+        stopChild();
+    };
+    process.on("SIGTERM", onCancel);
+    process.on("SIGINT", onCancel);
+    child.on("error", (error) => {
+        if (settled)
+            return;
+        finish({
+            state: "failed",
+            error: { code: "validation", message: `Could not start ${payload.argv[0]}: ${error.message}` },
+        }, 
+        // No pid: the command never ran, so a file matching `cleanupOnFailure`
+        // is not this run's, and may be a finished output from an earlier one.
+        child.pid !== undefined);
+        (0, notify_1.notify)(payload.notifyOnFinish, "Download Failed", `${payload.filename} — ${error.message}`);
+        process.exit(1);
+    });
+    child.on("close", (exitCode, signal) => {
+        if (settled)
+            return;
+        sample();
+        // A last record with no line terminator is still a record.
+        if (pattern && stdoutLine)
+            parseProgressLine(stdoutLine);
+        drainYtdlp();
+        const exit = {
+            ...(exitCode !== null ? { exitCode } : {}),
+            ...(signal !== null ? { exitSignal: signal } : {}),
+        };
+        if (canceled) {
+            // Silent, like curl's: the user did this.
+            finish({ state: "cancelled", ...exit }, true); // us-english-ok: API state
+            process.exit(0);
+        }
+        // `-o -`: yt-dlp sends its prints to stderr and the media to stdout, which
+        // the guard drops. Whatever the exit code, nothing usable was recorded.
+        if (ytdlp && protocolOnStderr) {
+            const message = "yt-dlp wrote the media to stdout (`-o -`); pass a file template.";
+            finish({ state: "failed", error: { code: "validation", message }, ...exit }, true);
+            (0, notify_1.notify)(payload.notifyOnFinish, "Download Failed", `${payload.filename} — ${message}`);
+            process.exit(1);
+        }
+        const succeeded = !aborted && signal === null && (payload.successExitCodes ?? [0]).includes(exitCode ?? -1);
+        if (!succeeded) {
+            const name = (0, node_path_1.basename)(payload.argv[0]);
+            // stderr first. A tool that reports errors as structured output (ipatool
+            // with `--format json`) leaves stderr empty, and its reason is on stdout.
+            // yt-dlp: its last `ERROR:` line, which warnings and retry notices often
+            // follow; its stdout log holds nothing but protocol, so no fallback there.
+            const reason = ytdlp ? (lastErrorLine ?? stderrLog.lastLine()) : (stderrLog.lastLine() ?? stdoutLog.lastLine());
+            const message = (aborted?.message ??
+                (signal !== null ? `${name} was stopped by ${signal}.` : `${name} exited with code ${exitCode}.`)) +
+                (reason ? ` ${reason}` : "");
+            finish({ state: "failed", error: { code: aborted?.code ?? "unknown", message }, ...exit }, true);
+            (0, notify_1.notify)(payload.notifyOnFinish, "Download Failed", `${payload.filename} — ${message}`);
+            process.exit(1);
+        }
+        // The exit code is the only success signal there is. No size check, no
+        // rename: the command published its own file, and the only denominator a
+        // caller has (Apple's `fileSizeBytes`, for `ipatool`) is the INSTALLED size,
+        // which no healthy archive matches.
+        //
+        // `resolveOutput` is a heuristic: the newest fresh match. A command that
+        // preserves an older mtime on its output resolves to nothing, which is the
+        // safe miss. Unresolved is not a failure: the bytes are on disk, the caller
+        // can still find them from stdout, and failing would invite a re-download.
+        const spec = payload.resolveOutput;
+        const output = spec
+            ? (0, command_files_1.sampleFiles)({ dir: spec.dir, namePrefix: spec.namePrefix, suffixes: [spec.suffix] }).filter(isFresh).reduce((newest, file) => (!newest || file.mtimeMs > newest.mtimeMs ? file : newest), undefined)
+            : undefined;
+        finish({
+            state: "completed",
+            ...(output ? { bytesDownloaded: output.size, outputPath: output.path } : {}),
+            ...exit,
+        }, false);
+        (0, notify_1.notify)(payload.notifyOnFinish, "Download Complete", output ? (0, node_path_1.basename)(output.path) : payload.filename);
+        process.exit(0);
+    });
+}
+function messageOf(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+//# sourceMappingURL=command-runner.js.map
+  },
+  "detach": function (exports, module) {
+"use strict";
+/**
+ * Launching and cancelling detached downloads.
+ *
+ * `startDownload` spawns the runner so it outlives the calling command.
+ * Verified: a parent that calls `process.exit(0)` immediately after spawning
+ * still sees the child complete a multi-megabyte transfer.
+ *
+ * Cancellation has to reach the curl grandchild, not just the runner — killing
+ * the runner alone orphans curl, which keeps writing to a file nobody tracks.
+ * The two platforms need different mechanisms for that:
+ *
+ *   POSIX   `detached: true` makes the runner a process-group leader, so
+ *           `process.kill(-pid)` signals the whole group. The runner catches
+ *           SIGTERM and records `cancelled` itself.
+ *   Windows There are no process groups and a negative pid is invalid; also
+ *           `detached` there means "new console window", which would flash a
+ *           black box at the user. So the child is merely `unref()`d and
+ *           cancellation goes through `taskkill /T`, which walks the tree.
+ *           Nothing catchable is delivered, so `killDownload` records the
+ *           terminal status on the runner's behalf.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.runnerPath = runnerPath;
+exports.runnerSearchPaths = runnerSearchPaths;
+exports.startDownload = startDownload;
+exports.existingRunner = existingRunner;
+exports.launchRunner = launchRunner;
+exports.killDownload = killDownload;
+exports.taskkillTree = taskkillTree;
+exports.reconcile = reconcile;
+const node_child_process_1 = require("node:child_process");
+const node_crypto_1 = require("node:crypto");
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
+const curl_1 = __req__("curl");
+const errors_1 = __req__("errors");
+const partial_1 = __req__("partial");
+const status_1 = __req__("status");
+const command_files_1 = __req__("command-files");
+/**
+ * Every location the runner might live, cheapest first.
+ *
+ * This is harder than it looks because the runner is an executable ARTIFACT,
+ * not an importable module: it has to exist as a real file that `node` can be
+ * pointed at, and a bundler has no reason to preserve such a thing.
+ *
+ * Observed in Raycast (2026-08-01): esbuild inlines this package into a single
+ * `search-meetings.js`, so `__dirname` is the extension bundle directory and
+ * `runner.js` is nowhere near it. Every download failed before it started.
+ *
+ * Finding the file turned out to be only half the problem. Once the search
+ * below located a copied `dist/runner.js` in `assets/`, it still died instantly
+ * with `Cannot find module './curl'` — a `tsc` output carries its siblings by
+ * reference, so copying one file out of `dist` copies a broken program. Hence
+ * `runner.bundle.js` (see scripts/bundle-runner.mjs), which inlines the local
+ * graph and is the ONLY form safe to copy. It is preferred everywhere below;
+ * the unbundled paths remain as fallbacks for in-place `node_modules` use,
+ * where the siblings really are present.
+ */
+function runnerCandidates() {
+    // Raycast ships an extension's `assets/` directory alongside the bundle and
+    // exposes its real location — the only dependable anchor inside a bundled
+    // extension, since `__dirname` is the bundle and `cwd` is not ours to assume.
+    let assetsPath;
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { environment } = require("@raycast/api");
+        assetsPath = environment?.assetsPath;
+    }
+    catch {
+        // Outside a Raycast host (tests, the runner itself).
+    }
+    return [
+        // Explicit override, for layouts nothing here anticipates.
+        process.env.RAYCAST_DOWNLOADER_RUNNER,
+        // Bundled Raycast extension that copies the runner into assets/ at build
+        // time (see the `copy-runner` script in the consumer's package.json).
+        // This is the copied-artifact case, so it must be the self-contained
+        // bundle — a copied `runner.js` cannot resolve its siblings.
+        assetsPath ? (0, node_path_1.join)(assetsPath, "raycast-downloader-runner.js") : undefined,
+        // Normal `node_modules` install, and the package's own tests. Both forms
+        // work in place; prefer the bundle so what runs matches what ships.
+        (0, node_path_1.join)(__dirname, "runner.bundle.js"),
+        (0, node_path_1.join)(__dirname, "runner.js"),
+        // Bundled consumer whose dependencies still exist on disk.
+        (0, node_path_1.join)(process.cwd(), "node_modules", "@chrismessina", "raycast-downloader", "dist", "runner.bundle.js"),
+        (0, node_path_1.join)(process.cwd(), "node_modules", "@chrismessina", "raycast-downloader", "dist", "runner.js"),
+        (0, node_path_1.join)(process.cwd(), "assets", "raycast-downloader-runner.js"),
+        (0, node_path_1.join)(process.cwd(), "runner.bundle.js"),
+        (0, node_path_1.join)(process.cwd(), "runner.js"),
+    ].filter((candidate) => Boolean(candidate));
+}
+/** Cached after first resolution — this runs on every download. */
+let resolvedRunner;
+/**
+ * Absolute path to the runner, searching the locations above.
+ *
+ * Returns the conventional path when nothing is found, so the caller's error
+ * names a concrete location rather than an empty string.
+ */
+function runnerPath() {
+    if (resolvedRunner && (0, node_fs_1.existsSync)(resolvedRunner))
+        return resolvedRunner;
+    for (const candidate of runnerCandidates()) {
+        if ((0, node_fs_1.existsSync)(candidate)) {
+            resolvedRunner = candidate;
+            return candidate;
+        }
+    }
+    return (0, node_path_1.join)(__dirname, "runner.js");
+}
+/** The locations `runnerPath()` searched — for a diagnosable error message. */
+function runnerSearchPaths() {
+    return runnerCandidates();
+}
+/**
+ * Spawn a detached download. Resolves once the runner has written its first
+ * status, so the caller can immediately watch a file that exists.
+ */
+async function startDownload(options) {
+    const { id = (0, node_crypto_1.randomUUID)(), url, outputPath, headers, expectedBytes, resume = true, followRedirects = true, speedLimitBytes, stallSeconds, limitRateBytes, sizeCheck = "strict", meta, statusDir = (0, status_1.statusDir)(), runnerPath: runnerOverride, notifyOnFinish, } = options;
+    // Rejects an id that could escape statusDir via `join()`. Done before any
+    // path is built from it.
+    (0, status_1.assertSafeId)(id);
+    // Before anything is claimed or spawned: a header that would defeat the
+    // resume guard is a caller mistake, and a detached process reporting it
+    // minutes later is a worse way to learn about it.
+    (0, curl_1.assertCallerHeaders)(headers);
+    const filename = options.filename ?? outputPath.split("/").pop() ?? "download";
+    const partPath = `${outputPath}.part`;
+    const runner = existingRunner(runnerOverride);
+    // Claim the PATH before anything is written to it, and before the runner that
+    // will write to it is spawned.
+    //
+    // Ids do not protect a file. Two downloads with different ids can name one
+    // `outputPath`, and the second one's `curl -C -` appends to the first one's
+    // bytes — exit 0, HTTP 206, published. Leases and status locks are both
+    // id-scoped, so neither of them sees this at all.
+    //
+    // Refused rather than serialized or renamed: a queued download looks hung,
+    // and silently writing to a different filename than the caller asked for is
+    // exactly the override this package refuses to do elsewhere. A caller that
+    // wants a free name can get one from `uniquePath`.
+    const claimToken = (0, partial_1.claimPartialPath)(partPath, {
+        pid: process.pid,
+        startedAtMs: (0, status_1.processStartTimeMs)(process.pid) ?? Date.now(),
+        id,
+    });
+    if (!claimToken) {
+        const holder = (0, partial_1.partialClaimHolder)(partPath);
+        throw new errors_1.DownloadError("conflict", `Another download is already writing to ${outputPath}` +
+            `${holder ? ` (process ${holder.pid}, download ${holder.id})` : ""}. ` +
+            `Wait for it to finish, or choose a different destination.`);
+    }
+    // A partial that a PREVIOUS version marked unsafe recorded it in its status
+    // and nowhere else. Carry that forward to the file itself, so the runner —
+    // which reads the path, not the id — refuses to resume onto it. Id-addressed,
+    // not a scan: this is the status for the id the caller handed us.
+    //
+    // Only when that status describes THIS path. An id is reusable, and a retry
+    // may write somewhere else; the flag says nothing about bytes at a path the
+    // old attempt never touched, and marking them unsafe throws away a partial
+    // that would have resumed.
+    const previous = (0, status_1.readStatus)(id, statusDir);
+    if (previous && !(0, status_1.isCommandStatus)(previous) && previous.partialUnsafe && previous.partPath === partPath) {
+        (0, partial_1.markPartialUnsafe)(partPath);
+    }
+    // Fail here rather than minutes later inside the runner: a missing binary is a
+    // prerequisite the user can fix, not a transport error.
+    if (!(0, curl_1.hasCurl)()) {
+        (0, partial_1.releasePartialClaim)(partPath, claimToken);
+        throw new errors_1.DownloadError("validation", "curl is required to download files but was not found on this system.");
+    }
+    // The payload carries the URL and the caller's headers, both potentially
+    // bearer credentials, so it travels through the runner's stdin: never argv,
+    // which `ps` exposes to every process on the machine, and never a file, which
+    // a runner that dies before reading it would leave behind in plain text.
+    const payload = JSON.stringify({
+        id,
+        url,
+        outputPath,
+        partPath,
+        filename,
+        statusDir,
+        headers,
+        expectedBytes,
+        resume,
+        followRedirects,
+        speedLimitBytes,
+        stallSeconds,
+        limitRateBytes,
+        sizeCheck,
+        claimToken,
+        meta,
+        notifyOnFinish,
+    });
+    // One shape for both statuses `launchRunner` may write: the spawn failure and
+    // the start-up seed. They differ in three fields and agreed on a dozen, and a
+    // field added to `CurlStatus` must not have to be remembered twice — the half
+    // that gets forgotten is the failure path, which nothing routinely exercises.
+    const statusFor = (forPid, state, extra = {}) => {
+        const now = Date.now();
+        return {
+            schema: 1,
+            id,
+            pid: forPid,
+            startedAtMs: (0, status_1.processStartTimeMs)(forPid) ?? now,
+            state,
+            filename,
+            outputPath,
+            partPath,
+            bytesDownloaded: 0,
+            totalBytes: expectedBytes,
+            startedAt: now,
+            heartbeatAt: now,
+            meta,
+            ...extra,
+        };
+    };
+    return launchRunner({
+        id,
+        statusDir,
+        runner,
+        payload,
+        statusFor,
+        // The runner never ran, so nothing else will ever release this path. By
+        // token, because this can fire AFTER `startDownload` threw: the caller may
+        // already have retried and taken a new claim, and releasing that one would
+        // hand the path to a third attempt mid-transfer.
+        onSpawnFailed: () => (0, partial_1.releasePartialClaim)(partPath, claimToken),
+        // Hand the claim to the process that will actually hold it. Taken under
+        // this command's identity because the claim has to exist BEFORE the spawn,
+        // but this command exits in seconds and the runner runs for minutes — a
+        // claim pointing at a dead parent reads as abandoned while the download is
+        // live.
+        onSpawned: (pid) => (0, partial_1.updatePartialClaim)(partPath, { pid, startedAtMs: (0, status_1.processStartTimeMs)(pid) ?? Date.now(), id, token: claimToken }),
+    });
+}
+/**
+ * The runner to spawn, or a `validation` error naming every place searched.
+ *
+ * @internal Shared by `startDownload` and `startCommand`.
+ */
+function existingRunner(override) {
+    const runner = override ?? runnerPath();
+    if (!(0, node_fs_1.existsSync)(runner)) {
+        // Name every location searched. The previous message gave only one path,
+        // which made a bundling problem look like a missing file.
+        throw new errors_1.DownloadError("validation", `Download runner not found. Looked in:\n${runnerSearchPaths()
+            .map((p) => `  - ${p}`)
+            .join("\n")}\n` +
+            `If this extension is bundled, copy the package's dist/runner.bundle.js next to the bundle, ` +
+            `or set RAYCAST_DOWNLOADER_RUNNER to its path.`);
+    }
+    return runner;
+}
+/**
+ * Spawn the detached runner, deliver its payload, and wait for its first
+ * status. Resolves once there is a status file to watch.
+ *
+ * @internal Shared by `startDownload` and `startCommand`, which differ only in
+ * the payload and the status shape. Everything here is about the process.
+ */
+async function launchRunner(launch) {
+    const { id, statusDir, runner, payload, statusFor, onSpawnFailed, onSpawned } = launch;
+    const child = (0, node_child_process_1.spawn)(process.execPath, [runner], {
+        // POSIX: makes the child a process-group leader so `kill(-pid)` reaches
+        // curl too, and detaches it from the parent's session so it survives the
+        // command being unloaded.
+        //
+        // Windows: `detached` instead means "open a new console window", which
+        // would flash a black box at the user. `unref()` alone is what lets the
+        // child outlive the parent there, and `taskkill /T` handles the tree.
+        detached: process.platform !== "win32",
+        stdio: ["pipe", "ignore", "ignore"],
+        windowsHide: true,
+    });
+    // `end` closes the pipe, which is how the runner knows it has the whole thing.
+    // Settles once the last byte is in the kernel's pipe buffer, where it survives
+    // this command exiting. A payload bigger than that buffer is only partly there
+    // until the runner reads, so the launcher must not return before this: a
+    // command unloaded with the tail still in Node's memory hands the runner half
+    // a JSON document. A runner that dies first closes the pipe (EPIPE), which
+    // settles it too; that runner reports through its status, or the spawn `error`
+    // handler below does.
+    const delivered = new Promise((resolve) => {
+        if (!child.stdin)
+            return resolve();
+        child.stdin.once("finish", resolve);
+        child.stdin.once("error", () => resolve());
+        child.once("exit", () => resolve());
+        child.once("error", () => resolve());
+    });
+    child.stdin?.end(payload);
+    child.unref();
+    // Attached BEFORE `child.pid` is inspected, which is the whole point.
+    //
+    // `spawn` reports ENOENT, EACCES and EMFILE ASYNCHRONOUSLY, on the child's
+    // `error` event, and an `error` event with no listener is thrown by
+    // EventEmitter. Measured on Node 22: spawning a nonexistent executable
+    // returns `pid === undefined` AND emits `error: ENOENT` a tick later — so
+    // registering after the `pid === undefined` branch below means that branch
+    // throws a clean DownloadError and the process then dies anyway on the
+    // unhandled event, in the Raycast host rather than in the caller's `catch`.
+    //
+    // Reported through the status file when there is a pid to report it against:
+    // the download the caller is already watching has to reach a terminal state,
+    // and this is the only channel a watcher listens on. With no pid there is no
+    // ticket, no watcher, and no valid status to write (readers require a
+    // positive pid), so the throw below is the entire contract.
+    let spawnFailed = false;
+    child.on("error", (error) => {
+        spawnFailed = true;
+        onSpawnFailed?.();
+        const failedPid = child.pid;
+        if (failedPid === undefined)
+            return;
+        try {
+            (0, status_1.writeStatus)(statusFor(failedPid, "failed", {
+                finishedAt: Date.now(),
+                // `runner_failed`, deliberately not retryable: the helper could not be
+                // started at all, and the environment that prevented it is unchanged
+                // by trying again.
+                error: { code: "runner_failed", message: `Could not start the download process: ${error.message}` },
+            }), statusDir);
+        }
+        catch {
+            // A status write that fails leaves the watcher to time out on a missing
+            // status, which is the pre-existing behaviour and still terminal.
+        }
+    });
+    const pid = child.pid;
+    if (pid === undefined) {
+        onSpawnFailed?.();
+        throw new errors_1.DownloadError("unknown", "Could not start the download process.");
+    }
+    onSpawned?.(pid);
+    // Wait briefly for THIS attempt's first status write, so callers can watch a
+    // file that already exists rather than racing it.
+    //
+    // Gated on the spawned pid, which is the whole point. Ids are reusable — that
+    // is how a retry works — so on a retry the previous attempt's terminal status
+    // is still sitting on disk when we get here. Accepting it meant the launcher
+    // resolved immediately, and a watcher attached the moment it resolved read
+    // the OLD failure and settled on it: the user pressed Retry and was told,
+    // instantly, that it had failed again. The runner writes its own pid into its
+    // first status, so requiring the pid to match is a precise test for "this
+    // attempt, not the last one".
+    await delivered;
+    const seeded = await waitForStatus(id, statusDir, 3000, pid);
+    // `spawnFailed` is checked because the seed would otherwise overwrite the
+    // terminal failure the error handler just wrote with a `starting` status that
+    // nothing will ever advance.
+    if (!seeded && !spawnFailed) {
+        // The runner may still be starting; seed a status so the download is
+        // visible and cancellable rather than invisible until its first write.
+        (0, status_1.writeStatus)(statusFor(pid, "starting"), statusDir);
+    }
+    return { id, pid, statusPath: (0, node_path_1.join)(statusDir, `${id}.json`) };
+}
+/**
+ * Wait for a status file written by a specific process.
+ *
+ * `pid` is required rather than optional: every caller is waiting on an attempt
+ * it just spawned, and the id alone cannot tell one attempt from another.
+ */
+async function waitForStatus(id, dir, timeoutMs, pid) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const status = (0, status_1.readStatus)(id, dir);
+        if (status && status.pid === pid)
+            return status;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return null;
+}
+/**
+ * Cancel a download by signalling its process group.
+ *
+ * Refuses to signal when the recorded `(pid, startTime)` no longer matches a
+ * live process: macOS `kern.maxproc` is 16000, so a stale pid can belong to an
+ * unrelated process, and killing its whole group would be a serious bug.
+ *
+ * A command queue's waiting item is canceled without a signal: its status names
+ * the queue, not a runner of its own (see `cancelPlaceholder`).
+ *
+ * Returns true when a signal was delivered, or a waiting item was canceled.
+ */
+async function killDownload(ticket, options = {}) {
+    const { statusDir = (0, status_1.statusDir)(), graceMs = 2000 } = options;
+    let status = (0, status_1.readStatus)(ticket.id, statusDir);
+    if (!status)
+        return false;
+    // An id is reusable for Retry. A ticket names one spawned process, not every
+    // future status that happens to share its id.
+    if (ticket.pid !== undefined && ticket.pid !== status.pid)
+        return false;
+    if (isWaitingPlaceholder(status)) {
+        const outcome = await cancelPlaceholder(status, statusDir);
+        if (typeof outcome === "boolean")
+            return outcome;
+        status = outcome;
+    }
+    // A placeholder settled before its runner existed still names the queue, which
+    // is serving other items: never signal it. No `commandPid` is what tells it
+    // apart, since only a runner records one. The terminal state alone does not
+    // mean the command ended: the unproven-identity branch below settles a status
+    // without stopping anything, and a later cancel has to get through.
+    if ((0, status_1.isCommandStatus)(status) &&
+        (0, status_1.isTerminal)(status.state) &&
+        status.commandPid === undefined &&
+        (0, status_1.isAlive)(status)) {
+        return false;
+    }
+    // Identity check, not merely liveness.
+    if (!(0, status_1.isAlive)(status)) {
+        // Already gone: record the outcome so the UI stops showing it as running.
+        // And release what it was holding. A runner that died without running its
+        // signal handler — SIGKILL, or `taskkill /T`, which delivers nothing
+        // catchable — leaves its claim behind, and the next attempt would have to
+        // wait for the staleness check to find a dead owner. Released BEFORE the
+        // terminal write, like the runner does: the terminal state is what frees
+        // the id for a retry, and a retry's files share this attempt's prefix.
+        const settling = !(0, status_1.isTerminal)(status.state);
+        releaseAbandoned(status, settling);
+        if (settling) {
+            (0, status_1.writeStatus)({ ...status, state: "cancelled", finishedAt: Date.now() }, statusDir);
+        }
+        return false;
+    }
+    // `isAlive` deliberately assumes ALIVE when identity cannot be proven —
+    // reporting a running download as dead is the more damaging error there.
+    //
+    // Signalling inverts that trade: acting on an unproven identity could take an
+    // unrelated process tree down with it if the pid was recycled. So killing
+    // requires the STRONG check. Without it, stop tracking and say so rather than
+    // guessing.
+    if ((0, status_1.processStartTimeMs)(status.pid) === undefined) {
+        (0, status_1.writeStatus)({
+            ...status,
+            state: "cancelled",
+            finishedAt: Date.now(),
+            error: {
+                code: "cancelled",
+                message: "Stopped tracking this download — this system could not confirm which process owns it, so it was not force-stopped. It may still be running.",
+            },
+        }, statusDir);
+        return false;
+    }
+    if (!terminateTree(status.pid, "SIGTERM"))
+        return false;
+    // Escalate only if it ignored the polite signal — and only if the process
+    // still on record is the one we signalled.
+    //
+    // The grace period is long enough for a user to press Retry, which writes a
+    // NEW attempt's status under the same id. Re-reading the file and killing
+    // whatever pid it now names meant Cancel reached in and SIGKILLed the
+    // replacement download the user had just started. So escalation is pinned to
+    // the identity captured before the first signal, never to whatever the file
+    // says afterwards.
+    await new Promise((resolve) => setTimeout(resolve, graceMs));
+    const after = (0, status_1.readStatus)(ticket.id, statusDir);
+    const sameAttempt = after !== null && after.pid === status.pid && after.startedAtMs === status.startedAtMs;
+    if (after && sameAttempt && (0, status_1.isAlive)(after)) {
+        terminateTree(after.pid, "SIGKILL");
+        await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    // A command's cleanup below deletes its partials, and a child still dying
+    // would recreate one. SIGKILL is not instant across a group.
+    if ((0, status_1.isCommandStatus)(status))
+        await waitForGroupExit(status.pid, 1000);
+    // Make sure a terminal state actually got recorded.
+    //
+    // On POSIX the runner's SIGTERM handler writes `cancelled` itself. On Windows
+    // `taskkill` terminates the tree without delivering a catchable signal, so
+    // nothing in the runner ever runs — the status would sit at `downloading`
+    // forever and a watcher would keep polling a download that no longer exists.
+    //
+    // Pinned to the original attempt for the same reason as the escalation above:
+    // stamping `cancelled` onto a replacement attempt's status would report a
+    // live download as cancelled.
+    const settled = (0, status_1.readStatus)(ticket.id, statusDir);
+    if (settled &&
+        settled.pid === status.pid &&
+        settled.startedAtMs === status.startedAtMs &&
+        !(0, status_1.isTerminal)(settled.state) &&
+        !(0, status_1.isAlive)(settled)) {
+        // Same reasoning, and the same order, as above: the runner was terminated
+        // without ever reaching its own cleanup — always on Windows, and on POSIX
+        // when it ignored SIGTERM past the grace period.
+        releaseAbandoned(settled, true);
+        (0, status_1.writeStatus)({ ...settled, state: "cancelled", finishedAt: Date.now() }, statusDir);
+    }
+    return true;
+}
+/** How long a cancel waits for a claimed item's runner to write its own status. */
+const CLAIMED_WAIT_MS = 5000;
+/** True for a command queue's placeholder whose item has not ended. Its `pid` is the queue's: never signal it. */
+function isWaitingPlaceholder(status) {
+    return status !== null && (0, status_1.isCommandStatus)(status) && status.queued === true && !(0, status_1.isTerminal)(status.state);
+}
+/**
+ * Cancel an item whose status is still the command queue's placeholder.
+ *
+ * Unclaimed: settled here, under the lock the queue claims it under, so
+ * exactly one of the two wins. Claimed: the queue is already launching it, and
+ * the runner's first status would overwrite anything recorded now, so nothing
+ * is. Wait for that status instead, and return it for the ordinary kill.
+ *
+ * Returns the answer for `killDownload`, or the status that still needs killing.
+ */
+async function cancelPlaceholder(seen, statusDir) {
+    const { id } = seen;
+    const canceled = (0, status_1.withStatusLock)(id, statusDir, () => {
+        const current = (0, status_1.readStatus)(id, statusDir);
+        // `seen` was read before the lock. Another attempt's placeholder is not ours to cancel.
+        if (!isWaitingPlaceholder(current) || current.claimed === true || !sameOwner(current, seen))
+            return false;
+        const { queued: _queued, ...rest } = current;
+        (0, status_1.writeStatus)({ ...rest, state: "cancelled", finishedAt: Date.now() }, statusDir); // us-english-ok: API state
+        return true;
+    });
+    if (canceled)
+        return true;
+    const deadline = Date.now() + CLAIMED_WAIT_MS;
+    for (;;) {
+        const current = (0, status_1.readStatus)(id, statusDir);
+        if (!current)
+            return false;
+        if (!isWaitingPlaceholder(current))
+            return current;
+        if (!sameOwner(current, seen) || Date.now() >= deadline)
+            return false;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+}
+function sameOwner(a, b) {
+    return a.pid === b.pid && a.startedAtMs === b.startedAtMs;
+}
+/**
+ * Release what a runner that died without cleaning up was holding.
+ *
+ * Curl: the claim on its `.part`. `force`, because the holder is provably gone
+ * and this process never had its token. The partial itself stays: it is what
+ * a resume continues from.
+ *
+ * Command: the caller's `cleanupOnFailure` files, when `settling` — this call
+ * is the one recording the attempt's end, so nothing else will delete them. A
+ * status already terminal was settled by its runner, which ran the cleanup, or
+ * completed, where the files are the result. Only once the whole process group
+ * is gone: a command still running recreates whatever is deleted under it.
+ * And only with a recorded `commandPid`, the evidence that this attempt started
+ * its command. Without it (a runner that never booted, leaving the launcher's
+ * seed), a matching file is not this attempt's and may be an earlier finished
+ * download. The cost: a runner that dies between spawning its command and
+ * recording the pid leaves that command's partial files behind.
+ */
+function releaseAbandoned(status, settling) {
+    if (!(0, status_1.isCommandStatus)(status)) {
+        (0, partial_1.releasePartialClaim)(status.partPath, undefined, true);
+        return;
+    }
+    stopOrphanedCommand(status);
+    if (settling && status.commandPid !== undefined && !(0, command_files_1.groupAlive)(status.pid))
+        (0, command_files_1.removeMatches)(status.cleanupOnFailure);
+}
+/**
+ * Stop a command whose runner is gone.
+ *
+ * Nothing can record its outcome any more: `reconcile` fails it whatever it
+ * does next. Left running, it only keeps writing under the prefix a retry will
+ * use, and it keeps the group alive, which blocks the cleanup. Identity-checked
+ * through `commandAlive`, never a bare pid. Waits up to a second, synchronously,
+ * for the group to empty, so the cleanup that follows can run.
+ */
+function stopOrphanedCommand(status) {
+    if (!(0, status_1.commandAlive)(status))
+        return;
+    try {
+        process.kill(status.commandPid, "SIGKILL");
+    }
+    catch {
+        return;
+    }
+    const deadline = Date.now() + 1000;
+    const tick = new Int32Array(new SharedArrayBuffer(4));
+    while ((0, command_files_1.groupAlive)(status.pid) && Date.now() < deadline)
+        Atomics.wait(tick, 0, 0, 20);
+}
+async function waitForGroupExit(pid, timeoutMs) {
+    const deadline = Date.now() + timeoutMs;
+    while ((0, command_files_1.groupAlive)(pid) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+}
+/**
+ * Kill a runner and the curl child it spawned.
+ *
+ * POSIX: signal the process GROUP via a negative pid. `detached: true` made the
+ * runner a group leader, so this reaches curl too — killing the bare pid would
+ * orphan curl, which keeps writing to a file nobody is tracking.
+ *
+ * Windows: there are no process groups and negative pids are invalid, so this
+ * delegates to `taskkill /T`, which walks the process tree instead.
+ */
+function terminateTree(pid, signal) {
+    if (process.platform === "win32") {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { execFileSync } = require("node:child_process");
+        return taskkillTree(pid, signal, (args) => execFileSync("taskkill", args, { stdio: "ignore", windowsHide: true }));
+    }
+    try {
+        process.kill(-pid, signal);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Stop a Windows process tree with `taskkill`.
+ *
+ * Without `/F`, taskkill asks each process to close its window. The runner and
+ * the command it runs have no window, so Windows refuses ("can only be
+ * terminated forcefully") and the polite attempt fails. Giving up there left
+ * Cancel doing nothing, so a refused polite stop is forced at once. The caller
+ * has already confirmed the pid's identity, which the forced stop relies on.
+ *
+ * @internal Exported for tests; `run` throws when taskkill fails.
+ */
+function taskkillTree(pid, signal, run) {
+    const args = ["/PID", String(pid), "/T"];
+    if (signal === "SIGTERM") {
+        try {
+            run(args);
+            return true;
+        }
+        catch {
+            // Refused or failed: force it below.
+        }
+    }
+    try {
+        run([...args, "/F"]);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Reconcile a status whose runner is no longer alive.
+ *
+ * The important case is `finalizing`: the runner renamed the file into place and
+ * died before recording completion. The bytes are on disk and correct, so
+ * reporting a failure — and offering to re-download hundreds of megabytes —
+ * would be wrong.
+ */
+function reconcile(status, statusDir) {
+    return (0, status_1.withStatusLock)(status.id, statusDir, () => reconcileLocked(status, statusDir));
+}
+function reconcileLocked(status, statusDir) {
+    // The caller's snapshot predates this lock. A Retry can replace it before
+    // reconciliation starts, in which case returning the current attempt is the
+    // only truthful outcome and it must not be overwritten.
+    const current = (0, status_1.readStatus)(status.id, statusDir);
+    if (current && (current.pid !== status.pid || current.startedAtMs !== status.startedAtMs))
+        return current;
+    // A command snapshot whose status is gone has nothing to reconcile against.
+    // The usual way it goes is a consumer clearing it after recording the
+    // outcome, so the attempt may well have COMPLETED: failing it would recreate
+    // a status for a finished download and run `cleanupOnFailure` over its
+    // output. Curl keeps its old behavior; its cleanup is a claim, not a delete.
+    if (!current && (0, status_1.isCommandStatus)(status))
+        return status;
+    const attempt = current ?? status;
+    if ((0, status_1.isTerminal)(attempt.state))
+        return attempt;
+    if ((0, status_1.isAlive)(attempt))
+        return attempt;
+    if ((0, status_1.isCommandStatus)(attempt))
+        return reconcileCommand(attempt, statusDir);
+    const finalExists = (0, node_fs_1.existsSync)(attempt.outputPath);
+    const sizeMatches = finalExists &&
+        (attempt.totalBytes === undefined || safeSize(attempt.outputPath) === attempt.totalBytes);
+    const reconciled = attempt.state === "finalizing" && sizeMatches
+        ? {
+            ...attempt,
+            state: "completed",
+            finishedAt: attempt.finishedAt ?? Date.now(),
+            bytesDownloaded: safeSize(attempt.outputPath),
+        }
+        : {
+            ...attempt,
+            state: "failed",
+            finishedAt: attempt.finishedAt ?? Date.now(),
+            error: attempt.error ?? describeAbandonment(attempt),
+        };
+    try {
+        (0, status_1.writeStatus)(reconciled, statusDir);
+    }
+    catch {
+        // Reporting the reconciled state matters more than persisting it.
+    }
+    return reconciled;
+}
+/**
+ * A command whose runner died before recording an outcome is a failure.
+ *
+ * Never completed, unlike curl's `finalizing` case: there is no rename for the
+ * package to have performed, and the only evidence of success is the command's
+ * exit code, which a dead runner never recorded. A file on disk proves nothing
+ * — the command may have died halfway through writing it.
+ */
+function reconcileCommand(attempt, statusDir) {
+    // A placeholder names the queue, and only a dead queue gets here: the item
+    // never started, so it was interrupted rather than failing to start. A claimed
+    // one is not settled while the queue lives (`isAlive` above returns first),
+    // since the queue's re-check is not atomic with the runner's first write.
+    // No cleanup, as when a cancel or the queue settles one: nothing ran, so a
+    // file matching `cleanupOnFailure` is not this item's, and may be a finished
+    // output from an earlier download.
+    if (attempt.queued === true) {
+        const { queued: _queued, claimed: _claimed, ...rest } = attempt;
+        const interrupted = {
+            ...rest,
+            state: "failed",
+            finishedAt: attempt.finishedAt ?? Date.now(),
+            error: attempt.error ?? { code: "interrupted", message: "The download queue stopped before this download started." },
+        };
+        try {
+            (0, status_1.writeStatus)(interrupted, statusDir);
+        }
+        catch {
+            // Reporting the reconciled state matters more than persisting it.
+        }
+        return interrupted;
+    }
+    // Settled here, so the cleanup is this call's to run, and it runs before the
+    // terminal write that frees the id for a retry.
+    releaseAbandoned(attempt, true);
+    // ytdlp's `bytesDownloaded` is per item (0 again at every `B`, and for an
+    // item already on disk), so an output path, an item index or finalizing is
+    // activity too. Only the ytdlp kind sets those.
+    const progressed = attempt.bytesDownloaded > 0 ||
+        (attempt.outputPaths?.length ?? 0) > 0 ||
+        attempt.itemIndex !== undefined ||
+        attempt.state === "finalizing";
+    const reconciled = {
+        ...attempt,
+        state: "failed",
+        finishedAt: attempt.finishedAt ?? Date.now(),
+        error: attempt.error ??
+            (progressed
+                ? { code: "interrupted", message: "The download stopped unexpectedly, before the command reported an outcome." }
+                : {
+                    code: "runner_failed",
+                    message: "The download stopped before any progress was recorded, so the helper process most likely failed to start.",
+                }),
+    };
+    try {
+        (0, status_1.writeStatus)(reconciled, statusDir);
+    }
+    catch {
+        // Reporting the reconciled state matters more than persisting it.
+    }
+    return reconciled;
+}
+/**
+ * Describe HOW an abandoned download died, using what is actually on disk.
+ *
+ * The previous single message claimed "The partial file was kept, so it can
+ * resume" unconditionally. When the runner died before writing a byte — which
+ * is exactly what a crash-on-startup looks like — that sentence was false in
+ * both halves: nothing was kept and nothing can resume. It also read as a
+ * transient network hiccup, so the natural response was to retry, which
+ * reproduced the crash forever. A misleading error is worse than a vague one;
+ * it aims the user away from the cause.
+ *
+ * The distinguishing signal is bytes-on-disk. A runner that never moved a byte
+ * did not fail mid-transfer; it failed to start.
+ */
+function describeAbandonment(status) {
+    const partialBytes = (0, node_fs_1.existsSync)(status.partPath) ? safeSize(status.partPath) : 0;
+    if (partialBytes > 0) {
+        return {
+            code: "interrupted",
+            message: "The download stopped unexpectedly. The partial file was kept, so it can resume.",
+        };
+    }
+    // No bytes and no partial: the transfer never got underway. Naming the phase
+    // is what makes this diagnosable — the runner is a separate process, so its
+    // startup failures (a missing module, an unusable output directory, no `node`)
+    // leave no trace in the parent beyond this status.
+    return {
+        code: "runner_failed",
+        message: "The download stopped before any data transferred, so the helper process most likely failed to start. " +
+            "Nothing was written to disk.",
+    };
+}
+function safeSize(path) {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { statSync } = require("node:fs");
+        return statSync(path).size;
+    }
+    catch {
+        return 0;
+    }
+}
+//# sourceMappingURL=detach.js.map
+  },
+  "command": function (exports, module) {
+"use strict";
+/**
+ * `startCommand`: detach a transport the package does not own.
+ *
+ * `startDownload` IS curl — it needs a URL, and it verifies and renames the
+ * bytes itself. A tool like `ipatool` has none of that to offer: it negotiates
+ * its own auth, never exposes a URL, picks its own filenames and streams the
+ * bytes itself. What it still needs is everything else: surviving the window
+ * closing, a status file to watch, `(pid, startTime)` identity, group cancel,
+ * leases, reconciliation and the finish notification. All of that is
+ * transport-agnostic, so this reuses it, and the status it writes is a
+ * `CommandStatus` in the same directory as every other download.
+ *
+ * What it deliberately does NOT do:
+ *
+ *  - Verify size. Success is the exit code. The command owns the bytes, and the
+ *    sizes a caller can get (Apple's installed size, for `ipatool`) do not
+ *    match the archive.
+ *  - Resume. A foreign command's resume semantics are its own.
+ *  - Keep secrets out of argv. It cannot: the command's interface is someone
+ *    else's. See `argv`.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ytdlpProgressArgs = void 0;
+exports.startCommand = startCommand;
+exports.hasLiveAttempt = hasLiveAttempt;
+exports.launchCommand = launchCommand;
+exports.commandStatusSeed = commandStatusSeed;
+exports.validateCommand = validateCommand;
+const node_crypto_1 = require("node:crypto");
+const command_files_1 = __req__("command-files");
+const detach_1 = __req__("detach");
+const errors_1 = __req__("errors");
+const ytdlp_1 = __req__("ytdlp");
+Object.defineProperty(exports, "ytdlpProgressArgs", { enumerable: true, get: function () { return ytdlp_1.ytdlpProgressArgs; } });
+const status_1 = __req__("status");
+/**
+ * Spawn a detached command. Resolves once the runner has written its first
+ * status, or after 3 seconds without one, once a `starting` status has been
+ * seeded for it (the same contract as `startDownload`). Returns the same ticket
+ * `startDownload` returns: `watchStatus`, `killDownload`, `reconcile`, the
+ * leases and the history layer all work on it.
+ *
+ * Throws before anything is spawned: a `validation` DownloadError for a
+ * malformed option, a `conflict` DownloadError while an attempt under this id
+ * is still running, and a plain Error for an unsafe id (as `startDownload`
+ * does). A command that cannot be started (a missing executable, say) is
+ * reported through the status instead.
+ */
+async function startCommand(options) {
+    const { id = (0, node_crypto_1.randomUUID)(), statusDir = (0, status_1.statusDir)() } = options;
+    (0, status_1.assertSafeId)(id);
+    validateCommand(options);
+    // One live attempt per id. Retry reuses the id, and the attempt it replaces
+    // may still be shutting down: its cleanup deletes by the same prefix, and its
+    // final status write lands on the same file, so a retry admitted early loses
+    // its partial and its status to the attempt it replaced. `startDownload`
+    // gets this from its path claim; a command has no path to claim.
+    assertNoLiveAttempt((0, status_1.readStatus)(id, statusDir), id);
+    return launchCommand({ ...options, id, statusDir }, { runner: (0, detach_1.existingRunner)() });
+}
+/**
+ * True while an attempt under this status is alive, or its command is: the
+ * two conditions under which `startCommand` refuses the id.
+ *
+ * @internal Shared with the command queue.
+ */
+function hasLiveAttempt(live) {
+    if (live === null)
+        return false;
+    if (!(0, status_1.isTerminal)(live.state) && (0, status_1.isAlive)(live))
+        return true;
+    return (0, status_1.isCommandStatus)(live) && (0, status_1.commandAlive)(live);
+}
+/** Throws `conflict` while an attempt under `id` is alive, or its command is. */
+function assertNoLiveAttempt(live, id) {
+    if (!hasLiveAttempt(live))
+        return;
+    if (live && !(0, status_1.isTerminal)(live.state) && (0, status_1.isAlive)(live)) {
+        throw new errors_1.DownloadError("conflict", `Download ${id} is still running (process ${live.pid}). Wait for it to finish or cancel, then retry.`);
+    }
+    // The runner can be killed alone (Activity Monitor) while the command it
+    // spawned keeps writing. `reconcile` and `killDownload` stop such an orphan;
+    // until one of them has, a retry would write beside it.
+    if (live && (0, status_1.isCommandStatus)(live) && (0, status_1.commandAlive)(live)) {
+        throw new errors_1.DownloadError("conflict", `Download ${id} is still running (process ${live.commandPid}) after its helper stopped. Cancel it, then retry.`);
+    }
+}
+/**
+ * The launch half of `startCommand`: builds the payload and status seed and
+ * spawns the runner. The caller has already validated `options` and checked
+ * the id; nothing here re-runs `validateCommand` or `assertSafeId`.
+ *
+ * `replacing` is for the command queue, which launches an item whose current
+ * status is its own `queued` placeholder. The conflict checks are skipped only
+ * when the status on disk, read here, is a placeholder whose `pid` and
+ * `startedAtMs` equal `replacing`; any other live status still throws
+ * `conflict`.
+ *
+ * @internal
+ */
+async function launchCommand(options, launch) {
+    const { id, argv, cwd, env, progress, successExitCodes, resolveOutput, cleanupOnFailure, stallSeconds, maxSeconds, meta, statusDir = (0, status_1.statusDir)(), notifyOnFinish, } = options;
+    if (launch.replacing) {
+        const current = (0, status_1.readStatus)(id, statusDir);
+        const isOwnPlaceholder = current !== null &&
+            (0, status_1.isCommandStatus)(current) &&
+            current.queued === true &&
+            current.pid === launch.replacing.pid &&
+            current.startedAtMs === launch.replacing.startedAtMs;
+        if (!isOwnPlaceholder)
+            assertNoLiveAttempt(current, id);
+    }
+    const filename = commandFilename(options);
+    const { runner } = launch;
+    const [stdoutPath, stderrPath] = (0, status_1.commandLogPaths)(id, statusDir);
+    const payload = {
+        kind: "command",
+        id,
+        statusDir,
+        filename,
+        argv,
+        cwd,
+        env,
+        progress,
+        successExitCodes,
+        resolveOutput,
+        cleanupOnFailure,
+        stallSeconds,
+        maxSeconds,
+        meta,
+        notifyOnFinish,
+        stdoutPath,
+        stderrPath,
+    };
+    const statusFor = (forPid, state, extra = {}) => ({
+        ...commandStatusSeed({ ...options, statusDir }, { pid: forPid, startedAtMs: (0, status_1.processStartTimeMs)(forPid) ?? Date.now() }, state),
+        ...extra,
+    });
+    return (0, detach_1.launchRunner)({ id, statusDir, runner, payload: JSON.stringify(payload), statusFor });
+}
+/** The display name: `filename`, or the executable's base name. */
+function commandFilename(options) {
+    return options.filename ?? options.argv[0].split(/[/\\]/).pop() ?? options.argv[0];
+}
+/**
+ * The initial `CommandStatus` for a command: what `launchCommand` seeds on the
+ * runner's behalf, and what the command queue writes as an item's placeholder
+ * (adding `queued: true`, with the queue's identity in `owner`).
+ *
+ * @internal Shared with the command queue.
+ */
+function commandStatusSeed(options, owner, state) {
+    const { id, progress, cleanupOnFailure, meta, statusDir } = options;
+    const [stdoutPath, stderrPath] = (0, status_1.commandLogPaths)(id, statusDir);
+    const now = Date.now();
+    return {
+        schema: 2,
+        transport: "command",
+        id,
+        pid: owner.pid,
+        startedAtMs: owner.startedAtMs,
+        state,
+        filename: commandFilename(options),
+        bytesDownloaded: 0,
+        totalBytes: progress?.kind === "watchFiles" ? progress.expectedBytes : undefined,
+        startedAt: now,
+        heartbeatAt: now,
+        stdoutPath,
+        stderrPath,
+        cleanupOnFailure,
+        meta,
+    };
+}
+const YTDLP_REJECTED = new Set([
+    "--no-progress",
+    "--progress-template",
+    "--print",
+    "-O",
+    "--print-to-file",
+    "-j",
+    "--dump-json",
+    "-J",
+    "--dump-single-json",
+    "--print-json",
+    "-g",
+    "--get-url",
+    "-o-",
+    "--output=-",
+    "--concat-playlist",
+]);
+const YTDLP_LATE_EXEC = /^(?:after_video|playlist):/i;
+/**
+ * The convenience check for `progress: { kind: "ytdlp" }`. Exact spellings
+ * only: an early, clear error for the common mistakes, not a guarantee. An
+ * abbreviation (`--no-prog`) or a cluster (`-qjo x`) passes here and is caught
+ * by the runner's stdout guard instead.
+ */
+function checkYtdlpArgv(argv, fail) {
+    const preset = (0, ytdlp_1.ytdlpProgressArgs)();
+    let start = -1;
+    for (let i = 0; i + preset.length <= argv.length && start < 0; i++) {
+        if (preset.every((token, offset) => argv[i + offset] === token))
+            start = i;
+    }
+    if (start < 0)
+        fail("argv must include ytdlpProgressArgs() as one contiguous run.");
+    const end = start + preset.length;
+    const outside = [...argv.slice(0, start), ...argv.slice(end)];
+    outside.forEach((token, i) => {
+        const next = outside[i + 1];
+        if (YTDLP_REJECTED.has(token))
+            fail(`argv contains ${token}, which breaks the yt-dlp progress preset.`);
+        if ((token === "-o" || token === "--output") && next === "-") {
+            fail(`argv contains ${token} -, which sends the download to stdout and breaks the yt-dlp progress preset.`);
+        }
+        const value = token === "--exec" ? next : token.startsWith("--exec=") ? token.slice("--exec=".length) : undefined;
+        if (value !== undefined && YTDLP_LATE_EXEC.test(value)) {
+            fail(`argv contains ${token === "--exec" ? `--exec ${value}` : token}: after_video and playlist work runs after the item is final.`);
+        }
+    });
+    const flag = argv.slice(end).find((token) => token.startsWith("-"));
+    if (flag !== undefined)
+        fail(`argv has ${flag} after ytdlpProgressArgs(): only positionals (URLs) may follow it.`);
+}
+/** Everything a detached runner would otherwise report minutes later, or never. */
+function validateCommand(options) {
+    const fail = (message) => {
+        throw new errors_1.DownloadError("validation", message);
+    };
+    const positive = (value) => typeof value === "number" && Number.isFinite(value) && value > 0;
+    const { argv, env, progress, successExitCodes, resolveOutput, cleanupOnFailure, stallSeconds, maxSeconds } = options;
+    if (!Array.isArray(argv) || argv.length === 0 || argv.some((arg) => typeof arg !== "string")) {
+        fail("argv must be a non-empty list of strings.");
+    }
+    if (argv[0].length === 0)
+        fail("argv[0] must name an executable.");
+    if (env !== undefined && Object.values(env).some((value) => typeof value !== "string")) {
+        fail("env values must be strings.");
+    }
+    // `spawn` rejects a NUL anywhere in these, but only inside the runner, after
+    // this has returned a ticket.
+    const strings = [...argv, ...Object.keys(env ?? {}), ...Object.values(env ?? {}), options.cwd ?? ""];
+    if (strings.some((value) => value.includes("\0")))
+        fail("argv, env and cwd may not contain a NUL byte.");
+    const checkMatch = (match, label) => {
+        try {
+            (0, command_files_1.assertFileMatch)(match, label);
+        }
+        catch (error) {
+            fail(error.message);
+        }
+    };
+    if (progress !== undefined) {
+        if (progress.kind === "watchFiles") {
+            checkMatch(progress, "progress");
+            if (progress.expectedBytes !== undefined && !(Number.isFinite(progress.expectedBytes) && progress.expectedBytes >= 0)) {
+                fail("progress.expectedBytes must be a non-negative number.");
+            }
+        }
+        else if (progress.kind === "stdoutPattern") {
+            let compiled;
+            try {
+                compiled = new RegExp(progress.pattern);
+            }
+            catch (error) {
+                fail(`progress.pattern is not a valid regular expression: ${error.message}`);
+            }
+            if (!compiled?.source.includes("(?<bytes>"))
+                fail("progress.pattern must have a named group `bytes`.");
+        }
+        else if (progress.kind === "ytdlp") {
+            if (progress.cleanupIntermediates !== undefined && typeof progress.cleanupIntermediates !== "boolean") {
+                fail("progress.cleanupIntermediates must be a boolean.");
+            }
+            if (resolveOutput !== undefined) {
+                fail("resolveOutput cannot be combined with progress.kind \"ytdlp\": the preset owns the output path.");
+            }
+            checkYtdlpArgv(argv, fail);
+        }
+        else {
+            fail(`Unknown progress kind ${JSON.stringify(progress.kind)}.`);
+        }
+    }
+    if (successExitCodes !== undefined &&
+        (!Array.isArray(successExitCodes) || successExitCodes.length === 0 || !successExitCodes.every(Number.isInteger))) {
+        fail("successExitCodes must be a non-empty list of integers.");
+    }
+    if (resolveOutput !== undefined) {
+        if (resolveOutput.kind !== "newestMatch")
+            fail(`Unknown resolveOutput kind ${JSON.stringify(resolveOutput.kind)}.`);
+        checkMatch({ dir: resolveOutput.dir, namePrefix: resolveOutput.namePrefix, suffixes: [resolveOutput.suffix] }, "resolveOutput");
+    }
+    if (cleanupOnFailure !== undefined) {
+        if (!Array.isArray(cleanupOnFailure))
+            fail("cleanupOnFailure must be a list.");
+        cleanupOnFailure.forEach((match, index) => checkMatch(match, `cleanupOnFailure[${index}]`));
+    }
+    if (stallSeconds !== undefined) {
+        if (!positive(stallSeconds))
+            fail("stallSeconds must be a positive number.");
+        // Without a progress source nothing would ever advance `lastByteAt`, so the
+        // watchdog would kill every run at exactly `stallSeconds`.
+        if (progress === undefined)
+            fail("stallSeconds requires progress: without it there is nothing to measure.");
+    }
+    if (maxSeconds !== undefined && !positive(maxSeconds))
+        fail("maxSeconds must be a positive number.");
+}
+//# sourceMappingURL=command.js.map
+  },
+  "queue-runner": function (exports, module) {
+"use strict";
+/**
+ * The command queue's loop, inside the detached queue process.
+ *
+ * `startCommandQueue` spawns the runner bundle with a `kind: "queue"` payload
+ * and has already written a `queued` placeholder status for every item, naming
+ * this process. The payloads (argv, env) live only here, in memory: nothing
+ * about how to run an item is on disk.
+ *
+ * Each item is claimed under its status lock, so a cancel and a claim never
+ * both win, and is then started through `launchCommand`, the same launch path
+ * as `startCommand`. The runner it spawns replaces the placeholder with its
+ * own status. The queue exits once nothing is waiting or running.
+ *
+ * Runs outside Raycast: MUST NOT import `@raycast/api`.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.runQueue = runQueue;
+const command_1 = __req__("command");
+const errors_1 = __req__("errors");
+const notify_1 = __req__("notify");
+const status_1 = __req__("status");
+const TICK_MS = 250;
+const HEARTBEAT_MS = 5000;
+/** Six of a runner's 500 ms heartbeats. A status younger than this is proof enough that its runner lives. */
+const FRESH_HEARTBEAT_MS = 3000;
+/** True for a placeholder this queue process wrote and still owns. */
+function isOwnPlaceholder(status) {
+    return status !== null && (0, status_1.isCommandStatus)(status) && status.queued === true && status.pid === process.pid;
+}
+function runQueue(payload) {
+    const { statusDir, concurrency, notifyOnFinish } = payload;
+    const waiting = [...payload.items];
+    const started = [];
+    let busy = false;
+    /**
+     * Started items still holding a slot. A vanished status counts as finished,
+     * and so does one whose runner (and command) is gone without a terminal
+     * write, so a dead runner can never hang the queue.
+     *
+     * `isAlive` runs `ps` (PowerShell on Windows) synchronously, and this is
+     * asked several times a second for the length of the batch, so it is the
+     * last resort: only for a runner that has gone quiet.
+     */
+    const running = () => started.filter((id) => {
+        const status = (0, status_1.readStatus)(id, statusDir);
+        if (status === null || (0, status_1.isTerminal)(status.state))
+            return false;
+        if (status.pid === process.pid)
+            return true;
+        const heartbeatAge = Date.now() - status.heartbeatAt;
+        // A heartbeat from the future (the clock was set back) proves nothing.
+        if (heartbeatAge >= 0 && heartbeatAge < FRESH_HEARTBEAT_MS)
+            return true;
+        return (0, status_1.isAlive)(status) || ((0, status_1.isCommandStatus)(status) && (0, status_1.commandAlive)(status));
+    }).length;
+    /** Marks `id` claimed and returns its placeholder's start time, or `undefined` when it is not ours to start. */
+    const claim = (id) => (0, status_1.withStatusLock)(id, statusDir, () => {
+        const status = (0, status_1.readStatus)(id, statusDir);
+        if (!isOwnPlaceholder(status) || status.claimed === true || (0, status_1.isTerminal)(status.state))
+            return undefined;
+        (0, status_1.writeStatus)({ ...status, claimed: true, heartbeatAt: Date.now() }, statusDir);
+        return status.startedAtMs;
+    });
+    /**
+     * Whether the claim still stands, asked under the lock right before the
+     * launch: `launchCommand` starts over a settled placeholder, so an item
+     * canceled since the claim has to be dropped here.
+     */
+    const stillClaimed = (id, startedAtMs) => (0, status_1.withStatusLock)(id, statusDir, () => {
+        const status = (0, status_1.readStatus)(id, statusDir);
+        return (isOwnPlaceholder(status) &&
+            status.claimed === true &&
+            status.startedAtMs === startedAtMs &&
+            !(0, status_1.isTerminal)(status.state));
+    });
+    const markFailed = (id, error) => {
+        (0, status_1.withStatusLock)(id, statusDir, () => {
+            const status = (0, status_1.readStatus)(id, statusDir);
+            // Only our own placeholder: a runner that got far enough to write has
+            // its own status, and a cancel has already settled it.
+            if (!isOwnPlaceholder(status) || (0, status_1.isTerminal)(status.state))
+                return;
+            const { queued: _queued, claimed: _claimed, ...rest } = status;
+            (0, status_1.writeStatus)({
+                ...rest,
+                state: "failed",
+                finishedAt: Date.now(),
+                error: {
+                    code: (0, errors_1.isDownloadError)(error) ? error.code : "runner_failed",
+                    message: error instanceof Error ? error.message : String(error),
+                },
+            }, statusDir);
+        });
+    };
+    const heartbeat = () => {
+        for (const { id } of payload.items) {
+            try {
+                (0, status_1.withStatusLock)(id, statusDir, () => {
+                    const status = (0, status_1.readStatus)(id, statusDir);
+                    if (isOwnPlaceholder(status) && !(0, status_1.isTerminal)(status.state)) {
+                        (0, status_1.writeStatus)({ ...status, heartbeatAt: Date.now() }, statusDir);
+                    }
+                });
+            }
+            catch {
+                // A missed beat is harmless; the next one retries.
+            }
+        }
+    };
+    const finish = () => {
+        clearInterval(tickTimer);
+        clearInterval(heartbeatTimer);
+        if (notifyOnFinish) {
+            let completed = 0;
+            let failed = 0;
+            for (const id of started) {
+                const state = (0, status_1.readStatus)(id, statusDir)?.state;
+                if (state === "completed")
+                    completed++;
+                else if (state === "failed")
+                    failed++;
+            }
+            // Nothing to report when every item was canceled: the user did that.
+            if (completed + failed > 0) {
+                (0, notify_1.notify)(notifyOnFinish, "Downloads Finished", `${completed} downloaded${failed > 0 ? `, ${failed} failed` : ""}`);
+            }
+        }
+        process.exit(0);
+    };
+    const tick = async () => {
+        if (busy)
+            return;
+        busy = true;
+        try {
+            while (waiting.length > 0 && running() < concurrency) {
+                const item = waiting[0];
+                // A throw here (an unreadable status directory) leaves the item at the
+                // head of the line for the next tick.
+                const startedAtMs = claim(item.id);
+                waiting.shift();
+                // Not ours any more: canceled while waiting, or replaced. Dropped.
+                if (startedAtMs === undefined)
+                    continue;
+                started.push(item.id);
+                const { notifyOnFinish: _ignored, ...options } = item;
+                try {
+                    if (!stillClaimed(item.id, startedAtMs))
+                        continue;
+                    await (0, command_1.launchCommand)({ ...options, statusDir }, { runner: process.argv[1], replacing: { pid: process.pid, startedAtMs } });
+                }
+                catch (error) {
+                    markFailed(item.id, error);
+                }
+            }
+            if (waiting.length === 0 && running() === 0)
+                finish();
+        }
+        catch {
+            // Retried on the next tick.
+        }
+        finally {
+            busy = false;
+        }
+    };
+    const tickTimer = setInterval(() => void tick(), TICK_MS);
+    const heartbeatTimer = setInterval(heartbeat, HEARTBEAT_MS);
+    void tick();
+}
+//# sourceMappingURL=queue-runner.js.map
+  },
 };
 var __cache__ = {};
 function __req__(name) {
@@ -2267,18 +4784,32 @@ const node_path_1 = require("node:path");
 const curl_1 = __req__("curl");
 const paths_1 = __req__("paths");
 const partial_1 = __req__("partial");
+const command_runner_1 = __req__("command-runner");
+const queue_runner_1 = __req__("queue-runner");
+const notify_1 = __req__("notify");
 const status_1 = __req__("status");
 const HEARTBEAT_MS = 500;
 function main() {
     // Blocks until `startDownload` closes the pipe. Nothing to report a bad
     // payload to: without it there is no id, so no status file to write.
-    let payload;
+    let parsed;
     try {
-        payload = JSON.parse((0, node_fs_1.readFileSync)(0, "utf8"));
+        parsed = JSON.parse((0, node_fs_1.readFileSync)(0, "utf8"));
     }
     catch {
         process.exit(2);
     }
+    // One runner file for both transports, so a consumer copies one asset.
+    if (parsed.kind === "command") {
+        (0, command_runner_1.runCommand)(parsed);
+        return;
+    }
+    // `startCommandQueue`: the queue loop, which starts each item's own runner.
+    if (parsed.kind === "queue") {
+        (0, queue_runner_1.runQueue)(parsed);
+        return;
+    }
+    const payload = parsed;
     const startedAt = Date.now();
     // The OS process creation time, NOT the time JavaScript got here.
     //
@@ -2529,7 +5060,7 @@ function main() {
     discardHeaderDump(payload.partPath);
     // `-K -`: the config holds the URL and headers, so it goes through curl's
     // stdin, never argv or a file. curl reads it to EOF before it does anything.
-    const child = (0, node_child_process_1.spawn)("curl", ["-K", "-"], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = (0, node_child_process_1.spawn)("curl", ["-K", "-"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     // curl failing to start closes the pipe; the `error` handler below reports it.
     child.stdin?.on("error", () => { });
     child.stdin?.end(config);
@@ -2724,7 +5255,7 @@ function main() {
             // them it happened is noise. A genuine failure is the opposite — with the
             // window closed, this notification is the only way they learn about it.
             if (!cancelled)
-                notify(payload, "Download Failed", `${payload.filename} — ${error.message}`);
+                (0, notify_1.notify)(payload.notifyOnFinish, "Download Failed", `${payload.filename} — ${error.message}`);
             process.exit(1);
             return;
         }
@@ -2812,7 +5343,7 @@ function main() {
         persist({ state: "completed", finishedAt: Date.now(), bytesDownloaded: finalBytes, speedBytesPerSec: undefined, etaSeconds: undefined });
         // After the status write: a watching window should update immediately, and
         // a notification that hangs must not delay it.
-        notify(payload, "Download Complete", payload.filename);
+        (0, notify_1.notify)(payload.notifyOnFinish, "Download Complete", payload.filename);
         process.exit(0);
     });
 }
@@ -2847,59 +5378,6 @@ function safeSize(path) {
     }
     catch {
         return 0;
-    }
-}
-/**
- * Post a desktop notification, if the caller asked for one.
- *
- * Entirely best-effort and deliberately fire-and-forget: this runs at the very
- * end of a download, and a notification that fails must never turn a completed
- * transfer into a reported failure. Every error path here is swallowed.
- *
- * Values are passed as ARGUMENTS to osascript rather than interpolated into the
- * script text. Meeting titles are user data and routinely contain quotes and
- * backslashes; splicing them into AppleScript source would mean a title like
- * `Q3 "review"` either breaks the script or executes as code.
- */
-function notify(payload, subtitle, message) {
-    const notifyOption = payload.notifyOnFinish;
-    if (!notifyOption?.enabled)
-        return;
-    try {
-        if (process.platform === "darwin") {
-            if (notifyOption.raycastDeeplink) {
-                // Opt-in only — see the option's docs for why this cannot be the
-                // default or a fallback target.
-                const args = encodeURIComponent(JSON.stringify({ title: `${subtitle}: ${message}` }));
-                (0, node_child_process_1.execFileSync)("open", ["-g", `raycast://extensions/maxnyby/raycast-notification/index?launchType=background&arguments=${args}`], { stdio: "ignore", timeout: 5000 });
-                return;
-            }
-            (0, node_child_process_1.execFileSync)("osascript", [
-                "-e",
-                "on run {t, s, m}\ndisplay notification m with title t subtitle s\nend run",
-                notifyOption.title,
-                subtitle,
-                message,
-            ], { stdio: "ignore", timeout: 5000 });
-            return;
-        }
-        if (process.platform === "win32") {
-            // PowerShell's balloon API needs no extra install, unlike toast modules.
-            const script = "[reflection.assembly]::LoadWithPartialName('System.Windows.Forms')>$null;" +
-                "$n=New-Object System.Windows.Forms.NotifyIcon;" +
-                "$n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;" +
-                "$n.ShowBalloonTip(5000,$env:NOTIFY_TITLE,$env:NOTIFY_TEXT,'Info');Start-Sleep -Seconds 5";
-            (0, node_child_process_1.execFileSync)("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-                stdio: "ignore",
-                timeout: 10000,
-                // Via env, for the same injection reason as the AppleScript arguments.
-                env: { ...process.env, NOTIFY_TITLE: `${notifyOption.title} — ${subtitle}`, NOTIFY_TEXT: message },
-            });
-        }
-    }
-    catch {
-        // A missing osascript, a suppressed notification, a timeout — none of it
-        // says anything about whether the download succeeded.
     }
 }
 /**

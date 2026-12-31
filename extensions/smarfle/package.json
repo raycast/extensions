@@ -1,0 +1,83 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "smarfle",
+  "title": "Smarfle",
+  "description": "Look up customers, upcoming jobs and unpaid invoices in Smarfle, and add customers or job requests for your home service business.",
+  "icon": "extension-icon.png",
+  "author": "harrylaurel",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-customers",
+      "title": "Search Customers",
+      "subtitle": "Smarfle",
+      "description": "Find a customer by name, phone or email, then call, email, open in Smarfle, or see their jobs and invoices.",
+      "mode": "view"
+    },
+    {
+      "name": "upcoming-jobs",
+      "title": "Upcoming Jobs",
+      "subtitle": "Smarfle",
+      "description": "Jobs scheduled for today and the next 14 days, grouped by day.",
+      "mode": "view"
+    },
+    {
+      "name": "unpaid-invoices",
+      "title": "Unpaid Invoices",
+      "subtitle": "Smarfle",
+      "description": "Invoices sent but not yet paid, with overdue ones first.",
+      "mode": "view"
+    },
+    {
+      "name": "request-job",
+      "title": "Request a Job",
+      "subtitle": "Smarfle",
+      "description": "Add a job request for a customer. It comes in like an online booking: your team confirms a time.",
+      "mode": "view"
+    },
+    {
+      "name": "add-customer",
+      "title": "Add Customer",
+      "subtitle": "Smarfle",
+      "description": "Add a new customer to Smarfle.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "A Smarfle API key (starts with smk_). Create one in Smarfle under Company Settings, Integrations, API keys. Read only is enough for searching; adding customers or job requests needs Read and write.",
+      "type": "password",
+      "required": true,
+      "placeholder": "smk_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nThis is a Raycast extension. Use npm run publish to send it to the Raycast Store.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

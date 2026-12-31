@@ -3,3 +3,4 @@ dist/
 .build/
 .DS_Store
 *.tsbuildinfo
+raycast-widgets.d.ts

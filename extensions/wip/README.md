@@ -12,11 +12,13 @@ _Note: This extension requires a WIP account._
 - Search all your todos
 - Search all your projects
 - Create new todos (with image/video uploads)
+- Keep an eye on your streak with the Streak widget in Root Search
 
 ## Pro tips
 
 - You can copy/paste images from your clipboard when creating a todo.
 - Add a hotkey in Raycast preferences for the 'Add Completed Todo' action.
+- Add the Streak widget to the top of Root Search to see your streak and whether today is done. Press Enter on it to add a completed todo.
 - Search for the 'Show Streak' action and hit `Shift-command-F` to pin it to your favorites.
 
 ## Beta testing

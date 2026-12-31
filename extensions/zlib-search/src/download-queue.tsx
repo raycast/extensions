@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   ActionPanel,
   Action,
@@ -6,8 +6,6 @@ import {
   Icon,
   Color,
   getPreferenceValues,
-  showToast,
-  Toast,
   confirmAlert,
   Alert,
 } from "@raycast/api";
@@ -15,12 +13,15 @@ import { useLocalStorage } from "@raycast/utils";
 import {
   QueueItem,
   QUEUE_STORAGE_KEY,
+  bookLanguages,
   buildExecEnv,
-  downloadBook,
+  downloadWithToast,
   resolveZlibPath,
   runBulkDownload,
-  truncate,
+  downloadsDir,
 } from "./lib/zlib";
+import { completedBooks } from "./lib/downloads";
+import Downloads from "./downloads";
 
 export default function Command() {
   const prefs = getPreferenceValues<Preferences>();
@@ -29,10 +30,25 @@ export default function Command() {
   const execEnv = buildExecEnv(prefs.zlibDomain);
 
   const {
-    value: queue = [],
+    value: storedQueue = [],
     setValue: setQueue,
     isLoading,
   } = useLocalStorage<QueueItem[]>(QUEUE_STORAGE_KEY, []);
+
+  // A download can finish after the command that started it was closed, so
+  // count completed downloads as well as the stored flag.
+  const savedAt = completedBooks(downloadsDir());
+  const queue = storedQueue.map((item) => ({
+    ...item,
+    downloaded: item.downloaded || (savedAt.get(item.id) ?? 0) > item.queuedAt,
+  }));
+  const finishedElsewhere = queue.some(
+    (item, i) => item.downloaded !== storedQueue[i].downloaded,
+  );
+
+  useEffect(() => {
+    if (finishedElsewhere) setQueue(queue);
+  }, [finishedElsewhere]);
 
   const pending = queue.filter((item) => !item.downloaded);
   const downloaded = queue.filter((item) => item.downloaded);
@@ -50,28 +66,8 @@ export default function Command() {
   }
 
   async function handleDownloadOne(item: QueueItem) {
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: `Downloading ${truncate(item.name)}`,
-      message: "0s",
-    });
-    const startedAt = Date.now();
-    const elapsedTimer = setInterval(() => {
-      toast.message = `${Math.round((Date.now() - startedAt) / 1000)}s`;
-    }, 1000);
-
-    try {
-      await downloadBook(zlibPath, item, downloadDir, execEnv);
-      toast.style = Toast.Style.Success;
-      toast.title = "Downloaded";
-      toast.message = item.name;
+    if (await downloadWithToast(zlibPath, item, downloadDir, execEnv)) {
       markDownloaded(item.id);
-    } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Download failed";
-      toast.message = err instanceof Error ? err.message : String(err);
-    } finally {
-      clearInterval(elapsedTimer);
     }
   }
 
@@ -117,6 +113,19 @@ export default function Command() {
           icon={Icon.Tray}
           title="Queue is empty"
           description='Add books from "Search Books" with the Add to Queue action.'
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Show Downloads"
+                icon={Icon.List}
+                target={<Downloads />}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "j" },
+                  Windows: { modifiers: ["ctrl"], key: "j" },
+                }}
+              />
+            </ActionPanel>
+          }
         />
       ) : (
         <>
@@ -128,6 +137,7 @@ export default function Command() {
                 subtitle={item.authors?.join(", ") ?? ""}
                 icon={{ source: Icon.Bookmark, tintColor: Color.Blue }}
                 accessories={[
+                  ...bookLanguages(item).map((name) => ({ tag: name })),
                   item.extension ? { tag: item.extension } : {},
                   item.size ? { text: item.size } : {},
                   item.year ? { text: item.year } : {},
@@ -160,6 +170,15 @@ export default function Command() {
                       title="Copy to Clipboard"
                       content={item.id}
                     />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
+                    />
                     <Action
                       title="Remove from Queue"
                       icon={Icon.Trash}
@@ -184,6 +203,7 @@ export default function Command() {
                 icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
                 accessories={[
                   { tag: { value: "Downloaded", color: Color.Green } },
+                  ...bookLanguages(item).map((name) => ({ tag: name })),
                   item.extension ? { tag: item.extension } : {},
                 ]}
                 actions={
@@ -224,6 +244,15 @@ export default function Command() {
                         },
                       }}
                       onAction={handleClearDownloaded}
+                    />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
                     />
                   </ActionPanel>
                 }

@@ -12,12 +12,12 @@
 </p>
 <p align="center">
   <a href="https://delta.dev"><img src="media/delta.svg" height="28" alt="Delta"></a>
-  <a href="https://www.raycast.com"><img src="media/raycast.svg" height="28" alt="Raycast Extension"></a>
+  <a href="https://www.raycast.com/lbv/delta"><img src="media/raycast.svg" height="28" alt="Raycast Extension"></a>
 </p>
 
 ![Delta commands in Raycast](media/screenshot.png)
 
-<p align="center"><sub>Tested on Delta 0.27</sub></p>
+<p align="center"><sub>Tested on Delta 0.33</sub></p>
 
 ### Requirements
 

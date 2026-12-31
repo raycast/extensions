@@ -1,50 +1,100 @@
-import { Action, ActionPanel, Clipboard, closeMainWindow, List, showHUD } from "@raycast/api";
-import { useState } from "react";
+import { Action, ActionPanel, Detail, Icon, Keyboard, type LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { PromptBrowser } from "./components/PromptBrowser";
+import { ReflectionForm } from "./components/ReflectionForm";
+import { SavedList } from "./components/SavedList";
 import { prompts } from "./data/prompts.schema";
-import { type Prompt } from "./types";
+import { pickFresh } from "./lib/pick";
+import { PROMPT_KIND_LABEL, savedQuestion } from "./lib/reflection";
+import { useSaved } from "./lib/saved";
+import { SHORTCUT } from "./lib/shortcuts";
+import { getRecent } from "./lib/storage";
+import type { Prompt } from "./types";
 
-function pickRandomId(exclude?: string): string | undefined {
-  if (prompts.length === 0) return undefined;
-  const candidates = prompts.length >= 2 && exclude ? prompts.filter((p) => p.id !== exclude) : prompts;
-  return candidates[Math.floor(Math.random() * candidates.length)].id;
-}
+export default function Command(props: LaunchProps<{ launchContext: { promptId?: string } }>) {
+  const requestedId = props.launchContext?.promptId;
+  const [current, setCurrent] = useState<Prompt | undefined>(() => prompts.find((prompt) => prompt.id === requestedId));
+  const [isLoading, setIsLoading] = useState(!current);
+  const [seen, setSeen] = useState<string[]>(() => (current ? [current.id] : []));
+  const picking = useRef(false);
+  const saved = useSaved();
 
-async function copyText(text: string) {
-  await Clipboard.copy(text);
-  await showHUD(`Copied: ${text}`);
-  await closeMainWindow();
-}
+  async function nextPrompt() {
+    if (picking.current) return;
+    picking.current = true;
+    setIsLoading(true);
+    try {
+      const recent = await getRecent("prompts");
+      const next = pickFresh(prompts, [...seen, ...recent], current?.id);
+      setCurrent(next);
+      if (next) setSeen((previous) => [next.id, ...previous.filter((id) => id !== next.id)]);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't load a question" });
+    } finally {
+      picking.current = false;
+      setIsLoading(false);
+    }
+  }
 
-function renderPromptMarkdown(p: Prompt): string {
-  const lines = [`# ${p.text}`, "", p.context, "", "## Try opening with", ""];
-  for (const ex of p.examples) lines.push(`- ${ex}`);
-  return lines.join("\n");
-}
+  useEffect(() => {
+    if (!current) nextPrompt();
+  }, []);
 
-export default function Command() {
-  const [selectedId, setSelectedId] = useState<string | undefined>(() => pickRandomId());
+  const markdown = current
+    ? [
+        `# ${current.text}`,
+        current.context,
+        ...(current.examples.length ? ["## For example", ...current.examples.map((example) => `- ${example}`)] : []),
+      ].join("\n\n")
+    : isLoading
+      ? ""
+      : "## No question loaded\n\nTry another question, or browse them all.";
 
-  const pickRandom = () => {
-    const next = pickRandomId(selectedId);
-    setSelectedId(next);
-  };
+  const isSaved = current ? saved.isSaved(savedQuestion(current)) : false;
 
   return (
-    <List isShowingDetail selectedItemId={selectedId} onSelectionChange={(id) => setSelectedId(id ?? undefined)}>
-      {prompts.map((p) => (
-        <List.Item
-          key={p.id}
-          id={p.id}
-          title={p.text}
-          detail={<List.Item.Detail markdown={renderPromptMarkdown(p)} />}
-          actions={
-            <ActionPanel>
-              <Action title="Copy Prompt" onAction={() => copyText(p.text)} />
-              <Action title="Shuffle" shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={pickRandom} />
-            </ActionPanel>
-          }
-        />
-      ))}
-    </List>
+    <Detail
+      isLoading={isLoading}
+      markdown={markdown}
+      metadata={
+        current && (
+          <Detail.Metadata>
+            <Detail.Metadata.Label title="About" text={PROMPT_KIND_LABEL[current.kind]} />
+            {isSaved && <Detail.Metadata.Label title="Saved" icon={Icon.Bookmark} />}
+          </Detail.Metadata>
+        )
+      }
+      actions={
+        <ActionPanel>
+          {current && (
+            <Action.Push title="Write an Answer" icon={Icon.Pencil} target={<ReflectionForm prompt={current} />} />
+          )}
+          <Action title="Next Question" icon={Icon.Shuffle} shortcut={SHORTCUT.next} onAction={nextPrompt} />
+          {current && (
+            <Action
+              title={isSaved ? "Remove from Saved" : "Save Question"}
+              icon={isSaved ? Icon.MinusCircle : Icon.Bookmark}
+              shortcut={Keyboard.Shortcut.Common.Save}
+              onAction={() => saved.toggle(savedQuestion(current))}
+            />
+          )}
+          <ActionPanel.Section>
+            <Action.Push
+              title="Browse Questions"
+              icon={Icon.List}
+              shortcut={SHORTCUT.browse}
+              target={<PromptBrowser />}
+            />
+            <Action.Push
+              title="Open Saved"
+              icon={Icon.Bookmark}
+              shortcut={Keyboard.Shortcut.Common.Open}
+              target={<SavedList navigationTitle="Saved" />}
+            />
+          </ActionPanel.Section>
+        </ActionPanel>
+      }
+    />
   );
 }

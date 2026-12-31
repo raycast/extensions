@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, copyFileSync } from "fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  copyFileSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import {
@@ -99,8 +106,7 @@ describe("listHistory / getLatestEntry", () => {
     writeFileSync(join(dateDir, "a.wav"), "fake wav");
     writeFileSync(join(dateDir, "stray.txt"), "ignore me");
     const paths = listHistoryPaths(historyDir);
-    expect(paths.length).toBe(1);
-    expect(paths[0].jsonPath.endsWith("a.json")).toBe(true);
+    expect(paths).toEqual([join(dateDir, "a.json")]);
   });
 
   it("orders results newest-first via creationDate", () => {
@@ -115,5 +121,61 @@ describe("listHistory / getLatestEntry", () => {
     expect(list[0].id).toBe("NEWER");
     expect(list[1].id).toBe("OLDER");
     expect(getLatestEntry(historyDir)!.id).toBe("NEWER");
+  });
+
+  it("keeps the pasted text and distinguishes the mode from the actual speech model", () => {
+    const dateDir = join(historyDir, "2026-05-17");
+    mkdirSync(dateDir);
+    const sample = JSON.parse(readFileSync(FIXTURE_PATH, "utf-8"));
+    const dictation = sample.content.dictation._0.success._0;
+    dictation.aiPrompt = {
+      name: "Product Prompt",
+      transcriptionModelID: "different-model",
+    };
+    dictation.stages = [
+      { kind: "original", text: "Um, ship, ship it." },
+      { kind: "ai", text: "Ship it." },
+      { kind: "pastePrepared", text: " Ship it." },
+    ];
+    writeFileSync(join(dateDir, "processed.json"), JSON.stringify(sample));
+    expect(getLatestEntry(historyDir)).toMatchObject({
+      modeName: "Product Prompt",
+      modelId: "gpt-4o-mini-transcribe",
+      text: " Ship it.",
+      rawText: "Um, ship, ship it.",
+      hadAIEdit: true,
+    });
+  });
+
+  it("reads completed file transcriptions in the current History format", () => {
+    const dateDir = join(historyDir, "2026-05-17");
+    mkdirSync(dateDir);
+    const entry = {
+      id: "FILE",
+      creationDate: 0,
+      content: {
+        fileTranscription: {
+          _0: {
+            fileName: "Check.wav",
+            audioFile: { duration: 4.2 },
+            state: {
+              completed: {
+                _0: {
+                  modelId: "parakeetUltra",
+                  segments: [{ text: "File transcript." }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    writeFileSync(join(dateDir, "file.json"), JSON.stringify(entry));
+    expect(getLatestEntry(historyDir)).toMatchObject({
+      title: "Check.wav",
+      duration: 4.2,
+      text: "File transcript.",
+      isError: false,
+    });
   });
 });

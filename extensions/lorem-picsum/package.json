@@ -5,7 +5,8 @@
   "description": "Get a random placeholder image link of any size from Lorem Picsum, or browse and copy images from the Lorem Picsum list.",
   "icon": "extension_icon.png",
   "author": "michaelfarquhar",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [

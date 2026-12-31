@@ -1,14 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { SyncHistoryEntry } from "./types";
-import { clearSyncHistory, getSyncHistory } from "./utils";
-
-function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`;
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
+import { clearSyncHistory, formatDuration, getSyncHistory } from "./utils";
 
 export default function Command() {
   const [history, setHistory] = useState<SyncHistoryEntry[]>([]);

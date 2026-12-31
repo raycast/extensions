@@ -140,7 +140,16 @@ export default function SearchEmail() {
       selectedItemId={selectedId}
       onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       filtering={false}
-      pagination={pagination}
+      pagination={
+        pagination && {
+          ...pagination,
+          // Raycast asks for the next page while the cached list is still being refreshed, and that
+          // empty answer would replace the inbox. Only page further once the first page is in.
+          onLoadMore: () => {
+            if (!isLoading) pagination.onLoadMore();
+          },
+        }
+      }
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search mail (from:, subject:, is:unread, has:attachment)"
       searchBarAccessory={<FolderDropdown mailboxes={mailboxes ?? []} onChange={setFolder} />}

@@ -73,6 +73,8 @@ export function mapGiphyResponse(giphyResp: GiphyGif) {
       gif_url)
     : gif_url;
   const isMP4 = /\.mp4(\?|$)/.test(download_url);
+  // GIPHY leaves preview_gif off many clips and clip originals run several MB, so the grid uses the 200 px fixed_width.
+  const clipPreview = giphyResp.images.fixed_width?.url ?? gif_url;
 
   return <IGif>{
     id: giphyResp.id,
@@ -81,8 +83,8 @@ export function mapGiphyResponse(giphyResp: GiphyGif) {
     slug: slugify(title),
     download_url,
     download_name: `${slug}.${isGiphyClip && isMP4 ? "mp4" : "gif"}`,
-    small_preview_gif_url: isGiphyClip ? gif_url : giphyResp.images.preview_gif.url,
-    large_preview_gif_url: isGiphyClip ? gif_url : giphyResp.images.fixed_height_small.url,
+    small_preview_gif_url: isGiphyClip ? clipPreview : giphyResp.images.preview_gif.url,
+    large_preview_gif_url: isGiphyClip ? clipPreview : giphyResp.images.fixed_height_small.url,
     gif_url,
     metadata: {
       width: giphyResp.images.original.width,

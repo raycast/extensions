@@ -17,6 +17,9 @@ type RawPreset = {
   quality: unknown;
   trim?: TrimOptions;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
+  replaceOriginal?: boolean;
   outputDir?: string;
   description?: string;
 };
@@ -37,6 +40,9 @@ function normaliseRaw(raw: RawPreset, markBuiltIn: boolean): Preset | null {
     quality: raw.quality,
     trim,
     stripMetadata: raw.stripMetadata,
+    removeLocation: raw.removeLocation,
+    preserveFileDates: raw.preserveFileDates,
+    replaceOriginal: typeof raw.replaceOriginal === "boolean" ? raw.replaceOriginal : undefined,
     outputDir: raw.outputDir,
     description: raw.description,
   };
@@ -125,6 +131,9 @@ export async function duplicatePreset(id: string, newName?: string): Promise<Pre
     quality: source.quality,
     trim: source.trim,
     stripMetadata: source.stripMetadata,
+    removeLocation: source.removeLocation,
+    preserveFileDates: source.preserveFileDates,
+    replaceOriginal: source.replaceOriginal,
     outputDir: source.outputDir,
     description: source.description,
   });

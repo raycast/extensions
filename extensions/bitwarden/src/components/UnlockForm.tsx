@@ -5,7 +5,13 @@ import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
-import { BiometricTimeoutError, BiometricUnlockError, InvalidSessionTokenError } from "~/utils/errors";
+import {
+  BiometricTimeoutError,
+  BiometricUnlockError,
+  InvalidSessionTokenError,
+  NotLoggedInError,
+  getDisplayableErrorMessage,
+} from "~/utils/errors";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
@@ -28,25 +34,6 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
   const [password, setPassword] = useState("");
   const [lockReason, { remove: clearLockReason }] = useLocalStorageItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
 
-  /** Logs in with the stored API key when needed. Returns `false` (after surfacing the error) when login failed. */
-  async function ensureAuthenticated(toast: Toast): Promise<boolean> {
-    const { error, result: vaultState } = await bitwarden.status();
-    if (error) throw error;
-
-    if (vaultState.status === "unauthenticated") {
-      toast.title = "Logging in...";
-      const { error: loginError } = await bitwarden.login();
-      if (loginError) {
-        await handleUnlockError(loginError, {
-          title: "Failed to log in",
-          fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
-        });
-        return false;
-      }
-    }
-    return true;
-  }
-
   async function onSubmit(args?: { retryInvalidSessionToken?: boolean }) {
     if (password.length === 0) return;
 
@@ -59,15 +46,28 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       await pendingAction;
 
       const toast = await showToast({
-        title: args?.retryInvalidSessionToken ? "Clearing session and retrying..." : "Validating...",
+        title: args?.retryInvalidSessionToken ? "Clearing session and retrying..." : "Unlocking vault...",
         message: "Please wait",
         style: Toast.Style.Animated,
       });
 
-      if (!(await ensureAuthenticated(toast))) return;
+      let { error: unlockError } = await bitwarden.unlock(password);
+      if (unlockError instanceof NotLoggedInError) {
+        try {
+          toast.title = "Logging in...";
+          const { error: loginError } = await bitwarden.login();
+          if (loginError) throw loginError;
+        } catch (error) {
+          return handleUnlockError(error, {
+            title: "Failed to log in",
+            fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
+          });
+        }
 
-      toast.title = "Unlocking vault...";
-      const { error: unlockError } = await bitwarden.unlock(password);
+        toast.title = "Unlocking vault...";
+        ({ error: unlockError } = await bitwarden.unlock(password));
+      }
+
       if (unlockError) {
         if (unlockError instanceof InvalidSessionTokenError && !args?.retryInvalidSessionToken) {
           return await onSubmit({ retryInvalidSessionToken: true });
@@ -95,21 +95,19 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
 
   async function onSubmitBiometric() {
     // Animated toasts persist until explicitly hidden and survive the window hiding —
-    // always close the "Validating..." spinner when the flow ends, no matter how.
-    let validatingToast: Toast | undefined;
+    // always close the spinner when the flow ends, no matter how.
+    let unlockingToast: Toast | undefined;
     try {
       setLoading(true);
       setUnlockError(undefined);
 
       await pendingAction;
 
-      const toast = (validatingToast = await showToast({
-        title: "Validating...",
+      const toast = (unlockingToast = await showToast({
+        title: "Unlocking vault...",
         message: "Please wait",
         style: Toast.Style.Animated,
       }));
-
-      if (!(await ensureAuthenticated(toast))) return;
 
       // Detectable problems (CLI too old, desktop app closed) are reported in the form
       // while the window is still open.
@@ -118,17 +116,33 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
 
       // The password field stays mounted while the dialog is up, so the window remains
       // visible during the fingerprint prompt.
-      const { error: biometricError } = await bitwarden.unlockWithBiometrics();
+      let { error: biometricError } = await bitwarden.unlockWithBiometrics();
+      if (biometricError instanceof NotLoggedInError) {
+        try {
+          toast.title = "Logging in...";
+          const { error: loginError } = await bitwarden.login();
+          if (loginError) throw loginError;
+        } catch (error) {
+          await unlockingToast?.hide();
+          return handleUnlockError(error, {
+            title: "Failed to log in",
+            fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
+          });
+        }
+
+        toast.title = "Unlocking vault...";
+        ({ error: biometricError } = await bitwarden.unlockWithBiometrics());
+      }
       if (biometricError) throw biometricError;
 
       await clearLockReason();
-      await validatingToast?.hide();
+      await unlockingToast?.hide();
       // The window never hid, so there is nothing to bring back — the session state
       // update swaps this form for the vault list directly.
     } catch (error) {
       // Hide the spinner before showing any outcome: Raycast keeps a single toast, and
       // hiding the spinner handle afterwards would take the outcome toast down with it.
-      await validatingToast?.hide();
+      await unlockingToast?.hide();
       const guidance = error instanceof BiometricUnlockError ? error.message : "Unlock with your master password below";
       await handleUnlockError(error, {
         title: error instanceof BiometricTimeoutError ? "Touch ID timed out" : "Touch ID unlock failed",
@@ -280,6 +294,8 @@ function getUsefulError(error: unknown, password: string) {
     displayableError = "Invalid master password";
   } else if (/Invalid API Key/i.test(treatedError)) {
     displayableError = "Invalid Client ID or Secret";
+  } else {
+    displayableError = getDisplayableErrorMessage(error);
   }
   return { displayableError, treatedError };
 }

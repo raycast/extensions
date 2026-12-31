@@ -1,5 +1,5 @@
 import { Player } from "../external-code/interfaces";
-import { getGroupStatus, isGroupLeader } from "./player-grouping-delegate";
+import { getGroupStatus, getOtherGroupMemberIds, isGroupLeader } from "./player-grouping-delegate";
 import { getCurrentlyPlayingSong } from "./menu-display-delegate";
 
 export function getPlayerListTitle(player: Player, options?: { isMember?: boolean }): string {
@@ -19,7 +19,7 @@ export function getPlayerListSubtitle(player: Player, options?: { isMember?: boo
 
   const status = getGroupStatus(player);
   if (status === "Leader") {
-    return `Group leader · ${player.group_childs.length} member(s)`;
+    return `Group leader · ${getOtherGroupMemberIds(player).length} member(s)`;
   }
   return "Standalone";
 }

@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "infakt",
   "title": "InFakt",
-  "description": "Search and create invoices in inFakt, the Polish invoicing service, and search clients and products or create products with calculated prices.",
+  "description": "Search and create invoices in inFakt, the Polish invoicing service, and manage clients and products with calculated prices.",
   "icon": "infakt-icon.png",
   "author": "teziovsky",
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Finance",
     "Productivity"
@@ -16,35 +19,263 @@
       "title": "Search Invoices",
       "subtitle": "inFakt",
       "description": "Search invoices by number or client.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "faktura",
+        "faktury",
+        "szukaj",
+        "wyszukaj",
+        "proforma"
+      ]
     },
     {
       "name": "create_invoice",
       "title": "Create Invoice",
       "subtitle": "inFakt",
       "description": "Create a new invoice for specific client.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "faktura",
+        "fakturę",
+        "wystaw",
+        "nowa",
+        "dodaj",
+        "utwórz",
+        "proforma"
+      ]
     },
     {
       "name": "search_clients",
       "title": "Search Clients",
       "subtitle": "inFakt",
       "description": "Search clients by company name.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "klient",
+        "klienci",
+        "kontrahent",
+        "kontrahenci",
+        "szukaj",
+        "wyszukaj"
+      ]
+    },
+    {
+      "name": "create_client",
+      "title": "Create Client",
+      "subtitle": "inFakt",
+      "description": "Create a new client with their default payment term.",
+      "mode": "view",
+      "keywords": [
+        "klient",
+        "klienta",
+        "kontrahent",
+        "nowy",
+        "dodaj",
+        "utwórz"
+      ]
     },
     {
       "name": "search_products",
       "title": "Search Products",
       "subtitle": "inFakt",
       "description": "Search products by name.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "produkt",
+        "produkty",
+        "towar",
+        "usługa",
+        "usługi",
+        "szukaj",
+        "wyszukaj"
+      ]
     },
     {
       "name": "create_product",
       "title": "Create Product",
       "subtitle": "inFakt",
       "description": "Create a new product with automatically calculated prices.",
-      "mode": "view"
+      "mode": "view",
+      "keywords": [
+        "produkt",
+        "towar",
+        "usługa",
+        "nowy",
+        "dodaj",
+        "utwórz"
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "unpaid_invoices",
+      "title": "Unpaid Invoices",
+      "description": "Invoices waiting for a payment, the oldest due date first.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "show",
+          "title": "Show",
+          "description": "Which unpaid invoices to show.",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Unpaid",
+              "value": "all"
+            },
+            {
+              "title": "Overdue Only",
+              "value": "overdue"
+            }
+          ]
+        },
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Rows fit more invoices, tiles are easier to read.",
+          "type": "dropdown",
+          "required": false,
+          "default": "rows",
+          "data": [
+            {
+              "title": "Rows",
+              "value": "rows"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "receivables",
+      "title": "Receivables",
+      "description": "How much clients still have to pay you, how much is overdue and how much is due in 7 days.",
+      "interval": "1h"
+    },
+    {
+      "name": "sales_chart",
+      "title": "Sales Chart",
+      "description": "Monthly sales in each currency.",
+      "interval": "3h",
+      "preferences": [
+        {
+          "name": "months",
+          "title": "Period",
+          "description": "How many months to show.",
+          "type": "dropdown",
+          "required": false,
+          "default": "12",
+          "data": [
+            {
+              "title": "6 Months",
+              "value": "6"
+            },
+            {
+              "title": "12 Months",
+              "value": "12"
+            },
+            {
+              "title": "24 Months",
+              "value": "24"
+            }
+          ]
+        },
+        {
+          "name": "amounts",
+          "title": "Amounts",
+          "description": "Whether sales include VAT.",
+          "type": "dropdown",
+          "required": false,
+          "default": "net",
+          "data": [
+            {
+              "title": "Net",
+              "value": "net"
+            },
+            {
+              "title": "Gross",
+              "value": "gross"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sales_goal",
+      "title": "Sales Goal",
+      "description": "Progress to your sales goal for this month and this year.",
+      "interval": "3h",
+      "preferences": [
+        {
+          "name": "monthlyGoal",
+          "title": "Monthly Goal",
+          "description": "Leave empty to hide this goal.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "10000"
+        },
+        {
+          "name": "yearlyGoal",
+          "title": "Yearly Goal",
+          "description": "Leave empty to hide this goal.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "120000"
+        },
+        {
+          "name": "currency",
+          "title": "Currency",
+          "description": "Only invoices in this currency count towards the goal.",
+          "type": "dropdown",
+          "required": false,
+          "default": "PLN",
+          "data": [
+            {
+              "title": "PLN",
+              "value": "PLN"
+            },
+            {
+              "title": "EUR",
+              "value": "EUR"
+            },
+            {
+              "title": "USD",
+              "value": "USD"
+            },
+            {
+              "title": "GBP",
+              "value": "GBP"
+            },
+            {
+              "title": "CHF",
+              "value": "CHF"
+            }
+          ]
+        },
+        {
+          "name": "amounts",
+          "title": "Amounts",
+          "description": "Whether sales include VAT.",
+          "type": "dropdown",
+          "required": false,
+          "default": "net",
+          "data": [
+            {
+              "title": "Net",
+              "value": "net"
+            },
+            {
+              "title": "Gross",
+              "value": "gross"
+            }
+          ]
+        }
+      ]
     }
   ],
   "preferences": [
@@ -58,32 +289,24 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.63.0",
-    "@raycast/utils": "^1.10.1",
-    "date-fns": "^2.30.0",
-    "node-fetch": "^3.3.2"
+    "@raycast/api": "^2.17.0",
+    "@raycast/utils": "^2.3.3",
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
-    "@trivago/prettier-plugin-sort-imports": "^4.3.0",
-    "@types/node": "^20.10.1",
-    "@types/react": "18.2.39",
-    "@typescript-eslint/eslint-plugin": "^6.13.1",
-    "@typescript-eslint/parser": "^6.13.1",
-    "eslint": "^8.54.0",
-    "eslint-config-prettier": "^9.0.0",
-    "eslint-plugin-react-hooks": "^4.6.0",
-    "prettier": "^3.1.0",
-    "typescript": "^5.3.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@trivago/prettier-plugin-sort-imports": "^6.0.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish"
-  },
-  "overrides": {
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

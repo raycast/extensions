@@ -1,0 +1,77 @@
+{
+  "ok": true,
+  "result": {
+    "worktrees": [
+      {
+        "worktreeId": "repo-api::/Users/you/code/api",
+        "path": "/Users/you/code/api",
+        "unread": false,
+        "status": "working",
+        "agents": [
+          {
+            "paneKey": "tab-api-1:leaf-api-1",
+            "address": "term_api-live",
+            "orcaSessionId": "a1b2c3d4-0001-4000-8000-000000000001",
+            "parentPaneKey": null,
+            "state": "working",
+            "agentType": "claude",
+            "prompt": "Fix the VAT rounding in checkout",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": "Fix the VAT rounding",
+            "lastAssistantMessage": "Looking at the rounding helper.",
+            "toolName": "REPL",
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000150000,
+            "updatedAt": 1700000200000
+          },
+          {
+            "paneKey": "tab-api-2:leaf-api-2",
+            "address": "term_api-restored",
+            "orcaSessionId": "a1b2c3d4-0002-4000-8000-000000000002",
+            "parentPaneKey": null,
+            "state": "done",
+            "agentType": "claude",
+            "prompt": "Review the export module",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": "Review the export module",
+            "lastAssistantMessage": "The export module looks fine.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000050000,
+            "updatedAt": 1700000060000
+          }
+        ]
+      },
+      {
+        "worktreeId": "repo-bot::/Users/you/.orca/bots/scout",
+        "path": "/Users/you/.orca/bots/scout",
+        "unread": false,
+        "status": "done",
+        "agents": [
+          {
+            "paneKey": "chat-1:leaf-1",
+            "address": "orca_session_id:a1b2c3d4-0003-4000-8000-000000000003",
+            "orcaSessionId": "a1b2c3d4-0003-4000-8000-000000000003",
+            "parentPaneKey": null,
+            "state": "done",
+            "agentType": "grok",
+            "prompt": "What changed this week?",
+            "taskTitle": null,
+            "displayName": null,
+            "conversationName": "Weekly recap",
+            "lastAssistantMessage": "Three fixes landed.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1700000000000,
+            "updatedAt": 1700000010000
+          }
+        ]
+      }
+    ]
+  }
+}

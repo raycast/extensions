@@ -33,6 +33,15 @@ describe("parseBackendQuery", () => {
     expect(parseBackendQuery("github:cli/cli")).toEqual({ backend: "github", query: "cli/cli" });
   });
 
+  it("searches github: for a ubi: query once mise has removed ubi, and ubi: before that", () => {
+    expect(parseBackendQuery("ubi:sharkdp/fd", { ubiRemoved: true })).toEqual({
+      backend: "github",
+      query: "sharkdp/fd",
+      replaces: "ubi",
+    });
+    expect(parseBackendQuery("ubi:sharkdp/fd")).toEqual({ backend: "ubi", query: "sharkdp/fd" });
+  });
+
   it("returns undefined for an unknown prefix, no prefix, or an empty query", () => {
     expect(parseBackendQuery("brew:jq")).toBeUndefined();
     expect(parseBackendQuery("prettier")).toBeUndefined();

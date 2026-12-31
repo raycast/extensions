@@ -57,5 +57,9 @@
   },
   "allowScripts": {
     "esbuild": false
+  },
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

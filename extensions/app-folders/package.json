@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "app-folders",
   "title": "App Folders",
-  "description": "Launch your workspace in one keystroke—group apps, links, and folders in one place, then open them one by one or launch and quit everything at once.",
+  "description": "Launch your workspace in one keystroke—group apps, links, files, and folders in one place, then open them one by one or launch and quit everything at once.",
   "icon": "icon.png",
   "author": "infovore28",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity",
@@ -63,8 +64,8 @@
       "type": "checkbox",
       "required": false,
       "title": "Shortcuts",
-      "label": "Show ⌘1–⌘9 shortcuts under items",
-      "description": "Show ⌘1–⌘9 shortcut hints under the first 9 folders and items.",
+      "label": "Show ⌘1–⌘9 / Ctrl+1–9 shortcuts under items",
+      "description": "Show quick-open shortcut hints (⌘1–⌘9 on macOS, Ctrl+1–9 on Windows) under the first 9 folders and items.",
       "default": true
     }
   ],

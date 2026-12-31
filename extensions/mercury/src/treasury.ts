@@ -17,8 +17,15 @@ export interface TreasuryTransaction {
   details?: { security?: string | null; tradeAction?: string | null; feeDescription?: string | null } | null;
 }
 
-/** Every Treasury entry, newest first, following Mercury's integer `cursor` to the end. */
-export async function getTreasuryTransactions(login: MercuryLogin, treasuryId: string): Promise<TreasuryTransaction[]> {
+/**
+ * Treasury entries, newest first, following Mercury's integer `cursor`. With `since` (YYYY-MM-DD),
+ * stops after the first page that reaches that day, which still holds the balance on it.
+ */
+export async function getTreasuryTransactions(
+  login: MercuryLogin,
+  treasuryId: string,
+  since?: string,
+): Promise<TreasuryTransaction[]> {
   const all: TreasuryTransaction[] = [];
   let cursor: number | null | undefined;
   do {
@@ -27,6 +34,7 @@ export async function getTreasuryTransactions(login: MercuryLogin, treasuryId: s
       `/treasury/${treasuryId}/transactions?limit=1000&order=desc${cursor !== undefined && cursor !== null ? `&cursor=${cursor}` : ""}`,
     );
     all.push(...data.transactions);
+    if (since && data.transactions.some((entry) => entry.canonicalDay.slice(0, 10) <= since)) break;
     // Stop on a cursor that doesn't advance, rather than re-fetching the same page forever.
     cursor = data.cursor !== cursor ? data.cursor : null;
   } while (cursor !== null && cursor !== undefined);

@@ -9,7 +9,8 @@
     "Alireza",
     "yakitrak",
     "ridemountainpig",
-    "harsh_varshney"
+    "harsh_varshney",
+    "ViGeng"
   ],
   "license": "MIT",
   "categories": [
@@ -146,6 +147,34 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "tasks",
+      "title": "TickTick Tasks",
+      "description": "See today's tasks or the next 7 days in Root Search and open tasks in TickTick.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "list",
+          "type": "dropdown",
+          "title": "Task List",
+          "description": "Choose which TickTick list to show.",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "Next 7 Days",
+              "value": "next7Days"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "tools": [
     {
       "name": "get-tasks",
@@ -235,7 +264,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.4.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^1.19.0",
     "lodash": "^4.17.21",
     "moment": "^2.29.1",

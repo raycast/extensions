@@ -1,5 +1,13 @@
 # App Folders Changelog
 
+## [Windows Support] - 2026-12-02
+
+- Add full Windows support
+- Discover Windows `.exe`, Start Menu `.lnk`/`.appref-ms`, and Microsoft Store/UWP (`shell:AppsFolder`) applications
+- Extract 256×256 transparent PNG icons and render 2×2 folder previews natively on Windows via Shell API & `System.Drawing`
+- Support running-app detection, window closing (`CloseMainWindow` via `Alt+Q` / `Alt+Shift+Q`; apps running as Administrator on Windows cannot be quit), and adding individual files (such as PDFs and documents) alongside apps, links, and File Explorer / Finder folders (`⌘O` / `Ctrl+O`)
+- Provide Windows default `Utilities` seed apps (`Calculator`, `Task Manager`, `Notepad`, `Command Prompt`) and platform-specific keyboard shortcuts
+
 ## [Recursive App Discovery & Workspace Upgrades] - 2026-11-30
 
 - Find apps inside subfolders (like `/Applications/Folder/Subfolder/App.app`) by combining Raycast's app index with recursive directory scanning (fixes #34153)

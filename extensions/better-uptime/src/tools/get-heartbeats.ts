@@ -1,14 +1,13 @@
-import { baseUrl } from "../constants";
-import { HeartbeatsState } from "../interface";
-import { getPreferenceValues } from "@raycast/api";
-import fetch from "node-fetch";
+import { fetchAllPages } from "../api";
+import { endpoints } from "../constants";
+import { HeartbeatItem } from "../interface";
+import { describeHeartbeat } from "../tool-data";
 
+/**
+ * Get every heartbeat with its status and how often it's expected.
+ */
 export default async function () {
-  const preferences = getPreferenceValues<Preferences>();
-  const response = await fetch(`${baseUrl}/heartbeats`, {
-    headers: { Authorization: `Bearer ${preferences.apiKey}` },
-  });
-  const heartbeats = (await response.json()) as HeartbeatsState;
+  const heartbeats = await fetchAllPages<HeartbeatItem>(endpoints.heartbeats);
 
-  return heartbeats;
+  return { heartbeats: heartbeats.map(describeHeartbeat) };
 }

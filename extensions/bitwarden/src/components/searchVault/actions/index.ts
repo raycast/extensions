@@ -15,3 +15,4 @@ export { default as CopyPublicKeyAction } from "./CopyPublicKeyAction";
 export { default as CopyFieldItemAction } from "./CopyFieldItemAction";
 export { default as PasteFieldItemAction } from "./PasteFieldItemAction";
 export { default as ShowItemDetailsAction } from "./ShowItemDetailsAction";
+export { default as EditItemAction } from "./EditItemAction";

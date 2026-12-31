@@ -5,6 +5,7 @@ import { formatPercentChange, formatPrice, getSignedColor } from "./lib/format";
 import { aggregatePositionRows, fetchMarkets, fetchPositionStates } from "./lib/hyperliquid";
 import { getHyperliquidTradeUrl } from "./lib/navigation";
 import { getStoredFavorites, getStoredWallets } from "./lib/raycast-storage";
+import { favoriteKey } from "./lib/storage";
 import { getPositionRisk, riskBadge, thresholdsFromPercent, worstLevel } from "./lib/risk";
 import type { PositionRow, RiskLevel } from "./lib/types";
 
@@ -80,7 +81,7 @@ export default function Command() {
     keepPreviousData: true,
   });
   const favorites = data?.favorites ?? [];
-  const favoriteMarkets = (data?.markets ?? []).filter((market) => favorites.includes(market.coin));
+  const favoriteMarkets = (data?.markets ?? []).filter((market) => favorites.includes(favoriteKey(market.coin)));
   const risky = data?.risky ?? [];
   const worst = data?.worst ?? "safe";
   const firstMarket = favoriteMarkets[0];

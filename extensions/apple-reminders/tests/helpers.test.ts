@@ -1,7 +1,14 @@
 import * as assert from "node:assert";
-import { describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 
-import { formatReminderTime, isDayFirst, parseChronoDate, parseReminderDueDate, truncate } from "../src/helpers";
+import {
+  formatReminderTime,
+  isBeforeToday,
+  isDayFirst,
+  parseChronoDate,
+  parseReminderDueDate,
+  truncate,
+} from "../src/helpers";
 
 describe("parseReminderDueDate", () => {
   it("parses all-day date string (YYYY-MM-DD) as local date without UTC offset shifting", () => {
@@ -90,5 +97,35 @@ describe("isDayFirst and parseChronoDate", () => {
     assert.ok(mdy && mdy.length > 0);
     assert.strictEqual(mdy[0].start.get("month"), 1);
     assert.strictEqual(mdy[0].start.get("day"), 11);
+  });
+});
+
+describe("isBeforeToday", () => {
+  const originalTZ = process.env.TZ;
+
+  function at(timeZone: string, now: string) {
+    process.env.TZ = timeZone;
+    mock.timers.enable({ apis: ["Date"], now: new Date(now) });
+  }
+
+  afterEach(() => {
+    mock.timers.reset();
+    process.env.TZ = originalTZ;
+  });
+
+  it("counts a reminder from yesterday evening as before today west of UTC", () => {
+    // 10:00 on Dec 5 in Los Angeles; due at 18:00 on Dec 4, which is already Dec 5 in UTC.
+    at("America/Los_Angeles", "2026-12-05T18:00:00Z");
+    assert.strictEqual(isBeforeToday("2026-12-05T02:00:00.000Z"), true);
+    assert.strictEqual(isBeforeToday("2026-12-04"), true);
+    assert.strictEqual(isBeforeToday("2026-12-05"), false);
+  });
+
+  it("doesn't count a reminder from earlier today as before today east of UTC", () => {
+    // 12:00 on Dec 5 in Kolkata; due at 03:00 the same day, which is still Dec 4 in UTC.
+    at("Asia/Kolkata", "2026-12-05T06:30:00Z");
+    assert.strictEqual(isBeforeToday("2026-12-04T21:30:00.000Z"), false);
+    assert.strictEqual(isBeforeToday("2026-12-04"), true);
+    assert.strictEqual(isBeforeToday("2026-12-05"), false);
   });
 });

@@ -27,7 +27,7 @@ describe("getDaySummary", () => {
     const nowIso = new Date("2026-09-10T12:00:00").toISOString();
     const { totals } = getDaySummary(sessions, day, nowIso);
     const dayEnd = new Date(day);
-    dayEnd.setHours(23, 59, 59, 999);
+    dayEnd.setHours(24, 0, 0, 0);
     expect(totals.work).toBe(dayEnd.getTime() - sessionStart.getTime());
   });
 });
@@ -44,7 +44,7 @@ describe("getDaySummary slices", () => {
   it("clips an overnight session to the end of its first day", () => {
     const [slice] = getDaySummary([overnight], new Date("2026-09-07T12:00:00")).slices;
     expect(slice.start.getTime()).toBe(new Date("2026-09-07T22:00:00").getTime());
-    expect(slice.end.getTime()).toBe(new Date("2026-09-07T23:59:59.999").getTime());
+    expect(slice.end.getTime()).toBe(new Date("2026-09-08T00:00:00").getTime());
   });
 
   it("ends an open session's slice at now when viewing today", () => {
@@ -55,6 +55,14 @@ describe("getDaySummary slices", () => {
   });
 });
 
+function calendar(workDaysPerWeek: number, vacation?: string) {
+  return {
+    schedule: { workDaysPerWeek, targetHours: 8 },
+    previous: [],
+    leave: vacation ? { [vacation]: "Vacation" as const } : {},
+  };
+}
+
 describe("getWeekSummary", () => {
   const monday = new Date("2026-09-07T00:00:00");
   const hour = 3600 * 1000;
@@ -62,28 +70,28 @@ describe("getWeekSummary", () => {
   const nowIso = new Date("2026-09-20T12:00:00").toISOString();
 
   it("lists only work days when no non-work day has sessions", () => {
-    const { days } = getWeekSummary([], monday, 3, 8, [], nowIso);
+    const { days } = getWeekSummary([], monday, calendar(3), new Date(nowIso));
     expect(days.map((d) => d.day.getDate())).toEqual([7, 8, 9]);
   });
 
   it("lists all 7 days when workDaysPerWeek is 7", () => {
-    expect(getWeekSummary([], monday, 7, 8, [], nowIso).days).toHaveLength(7);
+    expect(getWeekSummary([], monday, calendar(7), new Date(nowIso)).days).toHaveLength(7);
   });
 
   it("clamps workDaysPerWeek above 7 down to 7", () => {
-    expect(getWeekSummary([], monday, 10, 8, [], nowIso).days).toHaveLength(7);
+    expect(getWeekSummary([], monday, calendar(10), new Date(nowIso)).days).toHaveLength(7);
   });
 
   it("clamps workDaysPerWeek below 1 up to 1", () => {
-    expect(getWeekSummary([], monday, 0, 8, [], nowIso).days).toHaveLength(1);
+    expect(getWeekSummary([], monday, calendar(0), new Date(nowIso)).days).toHaveLength(1);
   });
 
   it("floors a fractional workDaysPerWeek", () => {
-    expect(getWeekSummary([], monday, 5.9, 8, [], nowIso).days).toHaveLength(5);
+    expect(getWeekSummary([], monday, calendar(5.9), new Date(nowIso)).days).toHaveLength(5);
   });
 
   it("counts weekend work in the weekly totals and shows the weekend day", () => {
-    const week = getWeekSummary([saturdaySession], monday, 5, 8, [], nowIso);
+    const week = getWeekSummary([saturdaySession], monday, calendar(5), new Date(nowIso));
     expect(week.totals.net).toBe(2 * hour);
     expect(week.targetMs).toBe(40 * hour);
     expect(week.delta).toBe(-38 * hour);
@@ -93,13 +101,13 @@ describe("getWeekSummary", () => {
   });
 
   it("does not lower the weekly target for a vacation on a non-work day", () => {
-    const week = getWeekSummary([saturdaySession], monday, 5, 8, ["2026-09-12"], nowIso);
+    const week = getWeekSummary([saturdaySession], monday, calendar(5, "2026-09-12"), new Date(nowIso));
     expect(week.targetMs).toBe(40 * hour);
-    expect(week.days.find((d) => d.day.getDate() === 12)?.isVacation).toBe(false);
+    expect(week.days.find((d) => d.day.getDate() === 12)?.leave).toBeUndefined();
   });
 
   it("lowers the weekly target for a vacation on a work day", () => {
-    const week = getWeekSummary([], monday, 5, 8, ["2026-09-08"], nowIso);
+    const week = getWeekSummary([], monday, calendar(5, "2026-09-08"), new Date(nowIso));
     expect(week.targetMs).toBe(32 * hour);
   });
 });
@@ -110,23 +118,27 @@ describe("getDayTarget", () => {
   const monday = new Date("2026-09-07T10:00:00");
 
   it("gives a non-work day no target, so weekend work counts as plus", () => {
-    expect(getDayTarget(saturday, 5, 8, []).targetMs).toBe(0);
+    expect(getDayTarget(saturday, calendar(5)).targetMs).toBe(0);
   });
 
   it("gives a work day the daily target", () => {
-    expect(getDayTarget(monday, 5, 8, []).targetMs).toBe(8 * hour);
+    expect(getDayTarget(monday, calendar(5)).targetMs).toBe(8 * hour);
   });
 
   it("treats Saturday as a work day with a six-day week", () => {
-    expect(getDayTarget(saturday, 6, 8, []).targetMs).toBe(8 * hour);
+    expect(getDayTarget(saturday, calendar(6)).targetMs).toBe(8 * hour);
   });
 
   it("removes the target on a vacation work day", () => {
-    expect(getDayTarget(monday, 5, 8, ["2026-09-07"])).toEqual({ isWorkDay: true, isVacation: true, targetMs: 0 });
+    expect(getDayTarget(monday, calendar(5, "2026-09-07"))).toEqual({
+      isWorkDay: true,
+      leave: "Vacation",
+      targetMs: 0,
+    });
   });
 
   it("falls back to a seven-day week for a non-finite workDaysPerWeek", () => {
-    expect(getDayTarget(saturday, NaN, 8, []).isWorkDay).toBe(true);
+    expect(getDayTarget(saturday, calendar(NaN)).isWorkDay).toBe(true);
   });
 });
 

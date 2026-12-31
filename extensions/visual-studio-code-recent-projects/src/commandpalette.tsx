@@ -1,28 +1,10 @@
-import { Action, ActionPanel, Icon, List, open, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
-import * as afs from "fs/promises";
-import * as os from "os";
-import path from "path";
+import { Action, ActionPanel, Icon, List, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { Shortcut } from "./lib/shortcuts";
 import { getBuildNamePreference, getBuildScheme } from "./lib/vscode";
-import { fileExists, getErrorMessage, isWin } from "./lib/utils";
-
-interface CommandMetadata {
-  command: string;
-  title: string;
-  category?: string;
-}
-
-function transitFolder(): string {
-  const build = getBuildNamePreference();
-
-  let ts = path.join(os.homedir(), `Library/Application Support/${build}/User/globalStorage/tonka3000.raycast/transit`);
-
-  if (isWin) {
-    ts = path.join(os.homedir(), `AppData/Roaming/${build}/User/globalStorage/tonka3000.raycast/transit`);
-  }
-  return ts;
-}
+import { getErrorMessage } from "./lib/utils";
+import { CommandMetadata, getCommandFromVSCode } from "./lib/editor-commands";
+import { openUrlInEditor } from "./utils/editor";
 
 function CreateCommandQuickLinkAction(props: { command: CommandMetadata }) {
   const c = props.command;
@@ -43,35 +25,7 @@ function raycastForVSCodeURI(uri: string) {
 }
 
 async function openURIinVSCode(uri: string) {
-  await open(raycastForVSCodeURI(uri));
-}
-
-async function getCommandFromVSCode() {
-  const tsFolder = transitFolder();
-  await afs.mkdir(tsFolder, { recursive: true });
-  const requestFilename = path.join(tsFolder, "request.json");
-  const responseFilename = path.join(tsFolder, "commands.json");
-  await afs.writeFile(
-    requestFilename,
-    JSON.stringify(
-      {
-        command: "writecommands",
-        args: {
-          filename: responseFilename,
-        },
-      },
-      null,
-      2,
-    ),
-  );
-  if (await fileExists(responseFilename)) {
-    await afs.rm(responseFilename);
-  }
-  const cmds = await waitForCommandsFile(responseFilename);
-  if (!cmds) {
-    throw new Error("Could not get VSCode commands");
-  }
-  return cmds;
+  await openUrlInEditor(raycastForVSCodeURI(uri), getBuildNamePreference());
 }
 
 function CommandListItem(props: { command: CommandMetadata }) {
@@ -112,10 +66,11 @@ function CommandListItem(props: { command: CommandMetadata }) {
 
 function InstallRaycastForVSCodeAction() {
   return (
-    <Action.OpenInBrowser
+    <Action
       title="Install Raycast for VS Code"
-      url={`${getBuildScheme()}:extension/tonka3000.raycast`}
-      onOpen={() => {
+      icon={Icon.Globe}
+      onAction={async () => {
+        await openUrlInEditor(`${getBuildScheme()}:extension/tonka3000.raycast`, getBuildNamePreference());
         popToRoot();
         showHUD("Open VSCode Extension");
       }}
@@ -153,24 +108,6 @@ export default function CommandPaletteCommand() {
       )}
     </List>
   );
-}
-
-async function waitForCommandsFile(filename: string): Promise<CommandMetadata[] | undefined> {
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
-    if (await fileExists(filename)) {
-      try {
-        const data = await afs.readFile(filename, "utf-8");
-        const cmds = JSON.parse(data) as CommandMetadata[] | undefined;
-        await afs.rm(filename);
-        return cmds;
-      } catch {
-        // The file is probably still being written; retry shortly.
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return undefined;
 }
 
 function useCommands(): {

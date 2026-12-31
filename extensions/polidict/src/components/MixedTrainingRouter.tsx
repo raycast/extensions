@@ -22,6 +22,7 @@ import {
   isTrainingTypeTemporarilyDisabled,
 } from "./temporary-disable";
 import { saveTemporaryDisableState } from "./temporary-disable-storage";
+import { getTrainingProgressTotal } from "../utils/training-progress";
 
 interface MixedTrainingRouterProps {
   items: MixedTrainingItem[];
@@ -304,7 +305,9 @@ function TrainingComponent({
     <React.Fragment key={batchIndex}>
       {renderBatch(
         currentBatch,
-        items.length,
+        getTrainingProgressTotal(batches, batchIndex, (batch) =>
+          isTrainingTypeTemporarilyDisabled(batch.trainingType, temporarilyDisabledTypes),
+        ),
         userLanguage,
         handleBatchComplete,
         canTemporarilyDisableListening,

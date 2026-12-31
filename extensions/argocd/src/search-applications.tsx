@@ -7,6 +7,7 @@ import { loginToInstance } from "./ui/loginToInstance";
 import { readPreferences } from "./ui/preferences";
 import { loadInstances, loadRecentKeys, loadScope, saveInstances, saveScope } from "./ui/storage";
 import { useApplications } from "./ui/useApplications";
+import { useAutoLogin } from "./ui/useAutoLogin";
 
 const ALL_SCOPE = "all";
 
@@ -34,6 +35,7 @@ export default function SearchApplications() {
   );
 
   const { states, loading, refresh } = useApplications(scoped);
+  useAutoLogin(states, refresh);
   const { maxResults } = readPreferences();
 
   const login = useCallback(

@@ -73,15 +73,17 @@ export default function Capture() {
 
   async function createNewNote({ fileName, content, link, vault, path, highlight }: Form.Values) {
     try {
-      if (vault) await LocalStorage.setItem("vault", vault);
-      if (path) await LocalStorage.setItem("path", path);
+      await LocalStorage.setItem("vault", vault);
+      await LocalStorage.setItem("path", path);
 
+      // Without `mode=append`, Advanced URI only opens a note that already
+      // exists and drops the captured data.
       const target = `obsidian://advanced-uri?vault=${encodeURIComponent(vault)}&filepath=${encodeURIComponent(
         path
       )}/${encodeURIComponent(fileName)}&data=${encodeURIComponent(
         formatData(content, link, highlight, includePageContents, includeSummary)
-      )}`;
-      open(target);
+      )}&mode=append`;
+      await open(target);
       popToRoot();
       closeMainWindow();
       showHUD("Note Captured", { clearRootSearch: true });
@@ -91,19 +93,6 @@ export default function Capture() {
         title: "Failed to capture. Try again",
       });
     }
-
-    // Save vault and path to local storage
-    await LocalStorage.setItem("vault", vault);
-    await LocalStorage.setItem("path", path);
-
-    const target = `obsidian://advanced-uri?vault=${encodeURIComponent(vault)}&filepath=${encodeURIComponent(
-      path
-    )}/${encodeURIComponent(fileName)}&data=${encodeURIComponent(
-      formatData(content, link, highlight, includePageContents, includeSummary)
-    )}`;
-    open(target);
-    popToRoot();
-    showHUD("Note Captured", { clearRootSearch: true });
   }
 
   const [selectedText, setSelectedText] = useState<string>("");

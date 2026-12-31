@@ -1,0 +1,133 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ratecast-crypto-currency-rates",
+  "title": "Ratecast - Crypto and Currency Rates",
+  "description": "Track live crypto and fiat currency rates in Root Search widgets and manage your watchlist.",
+  "icon": "icon.png",
+  "author": "andredezzy",
+  "categories": [
+    "Finance"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "baseCurrency",
+      "title": "Base Currency",
+      "description": "Currency used to display crypto prices and default fiat pairs.",
+      "type": "dropdown",
+      "required": false,
+      "default": "USD",
+      "data": [
+        { "title": "USD — US Dollar ($)", "value": "USD" },
+        { "title": "BRL — Brazilian Real (R$)", "value": "BRL" },
+        { "title": "EUR — Euro (€)", "value": "EUR" },
+        { "title": "GBP — British Pound (£)", "value": "GBP" },
+        { "title": "JPY — Japanese Yen (¥)", "value": "JPY" },
+        { "title": "CAD — Canadian Dollar (CA$)", "value": "CAD" },
+        { "title": "AUD — Australian Dollar (A$)", "value": "AUD" },
+        { "title": "CHF — Swiss Franc (CHF)", "value": "CHF" },
+        { "title": "MXN — Mexican Peso (MX$)", "value": "MXN" },
+        { "title": "ARS — Argentine Peso (ARS)", "value": "ARS" },
+        { "title": "INR — Indian Rupee (₹)", "value": "INR" },
+        { "title": "CNY — Chinese Yuan (¥)", "value": "CNY" },
+        { "title": "KRW — South Korean Won (₩)", "value": "KRW" },
+        { "title": "TRY — Turkish Lira (₺)", "value": "TRY" },
+        { "title": "SGD — Singapore Dollar (S$)", "value": "SGD" },
+        { "title": "HKD — Hong Kong Dollar (HK$)", "value": "HKD" },
+        { "title": "PLN — Polish Zloty (zł)", "value": "PLN" },
+        { "title": "SEK — Swedish Krona (kr)", "value": "SEK" },
+        { "title": "NOK — Norwegian Krone (kr)", "value": "NOK" },
+        { "title": "ZAR — South African Rand (R)", "value": "ZAR" }
+      ]
+    },
+    {
+      "name": "chartRange",
+      "title": "Chart Range",
+      "description": "Time range shown in the Rates: Charts widget.",
+      "type": "dropdown",
+      "required": false,
+      "default": "24h",
+      "data": [
+        { "title": "24 Hours", "value": "24h" },
+        { "title": "7 Days", "value": "7d" }
+      ]
+    },
+    {
+      "name": "cryptoProvider",
+      "title": "Open Crypto In",
+      "description": "Website opened when clicking a cryptocurrency in widgets or watchlist.",
+      "type": "dropdown",
+      "required": false,
+      "default": "coingecko",
+      "data": [
+        { "title": "CoinGecko", "value": "coingecko" },
+        { "title": "TradingView", "value": "tradingview" },
+        { "title": "CoinMarketCap", "value": "coinmarketcap" },
+        { "title": "Binance", "value": "binance" },
+        { "title": "Google Finance", "value": "google-finance" },
+        { "title": "Yahoo Finance", "value": "yahoo-finance" },
+        { "title": "Coinbase", "value": "coinbase" }
+      ]
+    },
+    {
+      "name": "fiatProvider",
+      "title": "Open Fiat In",
+      "description": "Website opened when clicking a fiat currency pair in widgets or watchlist.",
+      "type": "dropdown",
+      "required": false,
+      "default": "yahoo-finance",
+      "data": [
+        { "title": "Yahoo Finance", "value": "yahoo-finance" },
+        { "title": "Google Finance", "value": "google-finance" },
+        { "title": "TradingView", "value": "tradingview" },
+        { "title": "Wise", "value": "wise" },
+        { "title": "XE", "value": "xe" }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "watchlist",
+      "title": "Manage Watchlist",
+      "description": "Search and manage crypto and fiat currencies in your widgets",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "rates-list",
+      "title": "Rates: List",
+      "description": "Live crypto and fiat rates for up to 12 currencies from your watchlist.",
+      "interval": "5m"
+    },
+    {
+      "name": "rates-charts",
+      "title": "Rates: Charts",
+      "description": "Price charts for up to 12 crypto and fiat currencies from your watchlist.",
+      "interval": "5m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  }
+}

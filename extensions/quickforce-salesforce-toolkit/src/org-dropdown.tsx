@@ -60,10 +60,17 @@ export function useOrgOptions(): OrgOption[] {
 
 export function OrgListDropdown({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const options = useOrgOptions();
+  // A controlled dropdown whose value matches no item gets switched by Raycast to its first item, which
+  // would drop an org chosen up front (for example one passed in from a widget) before the org list has
+  // loaded. Keep an item for the chosen value until the real one appears.
+  const keepSelected = value !== "" && !options.some((option) => option.value === value);
 
   return (
     <List.Dropdown tooltip="Select Org" value={value} onChange={onChange}>
       <List.Dropdown.Item key="none" value="" title="Select an org..." icon={Icon.Cloud} />
+      {keepSelected ? (
+        <List.Dropdown.Item key={`selected-${value}`} value={value} title={value} icon={Icon.Cloud} />
+      ) : null}
       {options.map((option) => (
         <List.Dropdown.Item key={option.value} value={option.value} title={option.title} icon={option.icon} />
       ))}

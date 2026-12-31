@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import fsSync from "fs";
+import path from "path";
 import { AppItem, Folder } from "../types";
 import { t } from "../utils/i18n";
 import {
@@ -18,6 +19,10 @@ import {
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
 import { getItemType, normalizeUrlInput } from "../utils/itemHelpers";
+import {
+  decodeClipboardFilePath,
+  isLocalAbsolutePath,
+} from "../utils/platform";
 import { updateItemInFolder } from "../utils/storage";
 
 interface EditItemFormProps {
@@ -40,7 +45,7 @@ export function EditItemForm({ folder, item, onUpdated }: EditItemFormProps) {
   const itemType = getItemType(item);
   const existingCustomIcon =
     item.customIcon &&
-    item.customIcon.startsWith("/") &&
+    isLocalAbsolutePath(item.customIcon) &&
     fsSync.existsSync(item.customIcon)
       ? [item.customIcon]
       : [];
@@ -107,9 +112,7 @@ export function EditItemForm({ folder, item, onUpdated }: EditItemFormProps) {
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -120,13 +123,13 @@ export function EditItemForm({ folder, item, onUpdated }: EditItemFormProps) {
         await showToast({
           style: Toast.Style.Success,
           title: "Icon Loaded from Clipboard",
-          message: decodedPath.split("/").pop(),
+          message: path.basename(decodedPath),
         });
       } else {
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -154,13 +157,19 @@ export function EditItemForm({ folder, item, onUpdated }: EditItemFormProps) {
           <Action
             title={t.pasteIconAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
           <Action
             title={t.resetItemIconAction}
             icon={Icon.RotateAntiClockwise}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "r" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+            }}
             onAction={handleResetIcon}
           />
         </ActionPanel>

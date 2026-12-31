@@ -1,5 +1,17 @@
 # Pokédex Changelog
 
+## [A Wild Widget Appeared] - 2026-12-11
+
+- Added the **Pokémon of the Day** widget: a new Pokémon every day in Root Search, with its artwork, number and types.
+- Added the **Who's That Pokémon?** widget: guess the Pokémon from its silhouette, then reveal it or skip to the next one.
+
+## [Mega Polyglot] - 2026-12-08
+
+- Fixed the search argument (quick search from the root) matching only English names: it now also matches names in the selected language, ignoring accents and hyphens (e.g. `Salamèche` or `salameche`).
+- Added descriptions for newer moves and abilities (Gen 8+) by falling back to their in-game flavor text when no effect text is available.
+- Showed the new Mega Evolutions from Pokémon Legends: Z-A and Pokémon Champions in Pokémon forms, including Mega Garchomp Z and Original Color Mega Magearna, and fixed the official artwork of Mega Magearna and Floette's forms.
+- Sorted the **Move reminder** and **Train** learnset sections by move name.
+
 ## [PokéMart & GO] - 2026-10-06
 
 - Added **Prices** to the Items command, showing buy/sell values for each item.

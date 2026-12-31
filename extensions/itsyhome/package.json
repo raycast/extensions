@@ -1,0 +1,79 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "itsyhome",
+  "title": "Itsyhome",
+  "description": "Control Apple HomeKit and Home Assistant devices, scenes, and groups with Itsyhome Pro.",
+  "icon": "command-icon.png",
+  "author": "nickustinov",
+  "categories": [
+    "Applications",
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "control-devices",
+      "title": "Control Devices",
+      "subtitle": "Itsyhome",
+      "description": "Search and control HomeKit and Home Assistant devices via Itsyhome",
+      "mode": "view"
+    },
+    {
+      "name": "run-scene",
+      "title": "Run Scene",
+      "subtitle": "Itsyhome",
+      "description": "Execute a HomeKit or Home Assistant scene via Itsyhome",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-group",
+      "title": "Toggle Group",
+      "subtitle": "Itsyhome",
+      "description": "Toggle Itsyhome device groups on or off",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "host",
+      "type": "textfield",
+      "required": false,
+      "title": "Webhook Host",
+      "description": "Host of the Itsyhome local webhook server",
+      "placeholder": "127.0.0.1",
+      "default": "127.0.0.1"
+    },
+    {
+      "name": "port",
+      "type": "textfield",
+      "required": false,
+      "title": "Webhook Port",
+      "description": "Port of the Itsyhome local webhook server",
+      "placeholder": "8423",
+      "default": "8423"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

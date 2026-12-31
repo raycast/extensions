@@ -1,416 +1,294 @@
-// src/payments-list.tsx
-import { List, Icon, Color, ActionPanel, Action, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
-import { authorize } from "./oauth";
-import { useState, useEffect, useMemo } from "react";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Form,
+  Icon,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+  Keyboard,
+} from "@raycast/api";
+import { showFailureToast, useCachedState, useForm } from "@raycast/utils";
+import { useRef, useState } from "react";
+import {
+  formatAmount,
+  formatDateTime,
+  formatWhen,
+  listTag,
+  methodIcon,
+  methodName,
+  parseAmount,
+  PAYMENT_STATUSES,
+  payer,
+  paymentTag,
+} from "./format";
+import { mollie, Payment, toAmount, useList, withMollie } from "./mollie";
 
-// --- Type Interfaces for Mollie API Responses ---
-interface Amount {
-  value: string;
-  currency: string;
-}
-
-interface Payment {
-  id: string;
-  amount: Amount;
-  description: string;
-  status: "paid" | "open" | "pending" | "failed" | "expired" | "canceled" | "refunded" | "refund-pending";
-  method: string | null;
-  createdAt: string;
-  _links: {
-    dashboard: {
-      href: string;
-    };
-  };
-}
-
-interface PaginatedPayments {
-  _embedded: {
-    payments: Payment[];
-  };
-}
-
-interface MollieErrorResponse {
-  detail?: string;
+export function PaymentsList({
+  path = "/payments",
+  title,
+  items,
+}: {
+  path?: string;
   title?: string;
-}
-
-// Helper to format currency
-const formatCurrency = (value: string, currency: string) => {
-  return new Intl.NumberFormat("nl-NL", { style: "currency", currency }).format(parseFloat(value));
-};
-
-// Helper to format date/time - show time if today, date if other day
-const formatDateTime = (dateString: string) => {
-  const date = new Date(dateString);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayTimestamp = today.getTime();
-  const paymentDate = new Date(date);
-  paymentDate.setHours(0, 0, 0, 0);
-
-  if (paymentDate.getTime() === todayTimestamp) {
-    // Show time if today
-    return date.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
-  } else {
-    // Show date if any other day
-    return date.toLocaleDateString("nl-NL", { day: "2-digit", month: "short" });
+  /** Show these instead of fetching `path`. */
+  items?: Payment[];
+}) {
+  const [status, setStatus] = useState("all");
+  const [showingDetail, setShowingDetail] = useCachedState("payments-split-view", true);
+  const fetched = useList<Payment>(path, undefined, !items);
+  // A fixed set of payments is kept here, so a refund or cancel shows right away.
+  const [fixed, setFixed] = useState(items);
+  const data = fixed ?? fetched.data ?? [];
+  const { isLoading, pagination } = fixed ? { isLoading: false, pagination: undefined } : fetched;
+  async function revalidate(changed?: Payment) {
+    if (!fixed) return fetched.revalidate();
+    if (!changed) return;
+    const fresh = await mollie<Payment>(`/payments/${changed.id}`);
+    setFixed(fixed.map((p) => (p.id === fresh.id ? fresh : p)));
   }
-};
-
-// Helper to get payment method icon
-const getPaymentMethodIcon = (method: string | null): { source: string } => {
-  if (!method) return { source: "payment-methods/Fallback.png" };
-
-  switch (method.toLowerCase()) {
-    // Card payments
-    case "creditcard":
-      return { source: "payment-methods/Credit-card.png" };
-    case "americanexpress":
-      return { source: "payment-methods/Amex.png" };
-    case "cartebancaire":
-      return { source: "payment-methods/Carte-Bancaire.png" };
-    case "maestro":
-      return { source: "payment-methods/Maestro.png" };
-    case "mastercard":
-      return { source: "payment-methods/Mastercard.png" };
-    case "visa":
-      return { source: "payment-methods/Visa.png" };
-    case "postepay":
-      return { source: "payment-methods/PostePay.png" };
-
-    // Wallet payments
-    case "applepay":
-      return { source: "payment-methods/Apple-Pay.png" };
-    case "googlepay":
-      return { source: "payment-methods/Google-Pay.png" };
-    case "paypal":
-      return { source: "payment-methods/PayPal.png" };
-
-    // iDEAL variants
-    case "ideal":
-      return { source: "payment-methods/iDEAL-Wero.png" };
-    case "idealin3":
-      return { source: "payment-methods/iDEALin3.png" };
-    case "idealqr":
-      return { source: "payment-methods/iDEAL-QR.png" };
-
-    // Klarna variants
-    case "klarna":
-    case "klarnapaylater":
-    case "klarnasliceit":
-    case "klarnapaynow":
-      return { source: "payment-methods/Klarna.png" };
-
-    // Buy now pay later
-    case "alma":
-      return { source: "payment-methods/Alma.png" };
-    case "billie":
-      return { source: "payment-methods/Billie.png" };
-    case "in3":
-      return { source: "payment-methods/in3.png" };
-    case "in3business":
-      return { source: "payment-methods/in3business.png" };
-    case "riverty":
-      return { source: "payment-methods/Riverty.png" };
-
-    // Bank transfers & direct debit
-    case "banktransfer":
-      return { source: "payment-methods/Banktransfer.png" };
-    case "directdebit":
-      return { source: "payment-methods/Direct-debit.png" };
-    case "bacs":
-      return { source: "payment-methods/BACS.png" };
-
-    // Belgian methods
-    case "bancontact":
-      return { source: "payment-methods/Bancontact.png" };
-    case "belfius":
-      return { source: "payment-methods/Belfius.png" };
-    case "kbc":
-      return { source: "payment-methods/KBC.png" };
-    case "payconiq":
-      return { source: "payment-methods/Payconiq.png" };
-
-    // German methods
-    case "eps":
-      return { source: "payment-methods/EPS.png" };
-    case "giropay":
-      return { source: "payment-methods/giropay.png" };
-
-    // Italian methods
-    case "bancomatpay":
-      return { source: "payment-methods/Bancomat.png" };
-    case "mybank":
-      return { source: "payment-methods/MyBank.png" };
-    case "satispay":
-      return { source: "payment-methods/Satispay.png" };
-
-    // Portuguese methods
-    case "mbway":
-      return { source: "payment-methods/MB-Way.png" };
-    case "multibanco":
-      return { source: "payment-methods/Multibanco.png" };
-
-    // Polish methods
-    case "blik":
-      return { source: "payment-methods/Blik.png" };
-    case "przelewy24":
-      return { source: "payment-methods/P24.png" };
-
-    // Spanish methods
-    case "bizum":
-      return { source: "payment-methods/Bizum.png" };
-
-    // Nordic methods
-    case "mobilepay":
-      return { source: "payment-methods/MobilePay.png" };
-    case "swish":
-      return { source: "payment-methods/Swish.png" };
-    case "vipps":
-      return { source: "payment-methods/Vipps.png" };
-
-    // Swiss methods
-    case "twint":
-      return { source: "payment-methods/Twint.png" };
-
-    // Other European methods
-    case "trustly":
-      return { source: "payment-methods/Trustly.png" };
-    case "paybybank":
-      return { source: "payment-methods/Pay-By-Bank.png" };
-    case "wero":
-      return { source: "payment-methods/Wero.png" };
-
-    // Vouchers & gift cards
-    case "giftcard":
-      return { source: "payment-methods/Giftcard.png" };
-    case "voucher":
-      return { source: "payment-methods/Voucher.png" };
-    case "paysafecard":
-      return { source: "payment-methods/paysafecard.png" };
-
-    // Point of sale
-    case "pointofsale":
-      return { source: "payment-methods/Point-of-Sale.png" };
-
-    default:
-      return { source: "payment-methods/Fallback.png" };
-  }
-};
-
-// Helper to get status pill display
-const getStatusTag = (status: Payment["status"]): List.Item.Accessory => {
-  switch (status) {
-    case "paid":
-      return { tag: { value: "Paid", color: Color.Green } };
-    case "open":
-      return { tag: { value: "Open", color: Color.Blue } };
-    case "pending":
-      return { tag: { value: "Pending", color: Color.Orange } };
-    case "failed":
-      return { tag: { value: "Failed", color: Color.Red } };
-    case "expired":
-      return { tag: { value: "Expired", color: Color.SecondaryText } };
-    case "canceled":
-      return { tag: { value: "Canceled", color: Color.SecondaryText } };
-    case "refunded":
-      return { tag: { value: "Refunded", color: Color.Purple } };
-    case "refund-pending":
-      return { tag: { value: "Refund Pending", color: Color.Magenta } };
-    default:
-      return { tag: { value: status, color: Color.SecondaryText } };
-  }
-};
-
-// The actual Payments List component
-function PaymentsList({ accessToken }: { accessToken: string }) {
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-
-  const { data, isLoading, revalidate } = useFetch<PaginatedPayments>(`https://api.mollie.com/v2/payments?limit=250`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    keepPreviousData: true,
-  });
-
-  const allPayments = data?._embedded?.payments || [];
-
-  // Function to handle refund
-  async function handleRefund(payment: Payment) {
-    const confirmed = await confirmAlert({
-      title: "Refund Payment",
-      message: `Are you sure you want to refund ${formatCurrency(payment.amount.value, payment.amount.currency)} for "${payment.description || "No description"}"?`,
-      primaryAction: {
-        title: "Refund",
-        style: Alert.ActionStyle.Destructive,
-      },
-    });
-
-    if (!confirmed) {
-      return;
-    }
-
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Processing refund...",
-    });
-
-    try {
-      const response = await fetch(`https://api.mollie.com/v2/payments/${payment.id}/refunds`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: {
-            currency: payment.amount.currency,
-            value: payment.amount.value,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = (await response.json()) as MollieErrorResponse;
-        throw new Error(errorData.detail || errorData.title || `HTTP error! Status: ${response.status}`);
-      }
-
-      toast.style = Toast.Style.Success;
-      toast.title = "Refund Successful";
-      toast.message = `Refunded ${formatCurrency(payment.amount.value, payment.amount.currency)}`;
-
-      // Refresh the payment list
-      revalidate();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Refund Failed";
-      toast.message = error instanceof Error ? error.message : "An unknown error occurred.";
-    }
-  }
-
-  // Filter payments based on selected status
-  const filteredPayments = useMemo(() => {
-    if (statusFilter === "all") {
-      return allPayments;
-    }
-    return allPayments.filter((payment) => payment.status === statusFilter);
-  }, [allPayments, statusFilter]);
+  const payments = status === "all" ? data : data.filter((p) => p.status === status);
 
   return (
     <List
+      navigationTitle={title}
       isLoading={isLoading}
-      searchBarPlaceholder="Search payments..."
+      pagination={pagination}
+      isShowingDetail={showingDetail && payments.length > 0}
+      searchBarPlaceholder="Search payments"
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter by Status" value={statusFilter} onChange={setStatusFilter}>
+        <List.Dropdown tooltip="Filter by status" value={status} onChange={setStatus}>
           <List.Dropdown.Item title="All Payments" value="all" />
           <List.Dropdown.Section title="Status">
-            <List.Dropdown.Item title="Paid" value="paid" icon={{ source: Icon.Dot, tintColor: Color.Green }} />
-            <List.Dropdown.Item title="Open" value="open" icon={{ source: Icon.Dot, tintColor: Color.Blue }} />
-            <List.Dropdown.Item title="Pending" value="pending" icon={{ source: Icon.Dot, tintColor: Color.Orange }} />
-            <List.Dropdown.Item title="Failed" value="failed" icon={{ source: Icon.Dot, tintColor: Color.Red }} />
-            <List.Dropdown.Item
-              title="Refunded"
-              value="refunded"
-              icon={{ source: Icon.Dot, tintColor: Color.Purple }}
-            />
-            <List.Dropdown.Item
-              title="Refund Pending"
-              value="refund-pending"
-              icon={{ source: Icon.Dot, tintColor: Color.Magenta }}
-            />
-            <List.Dropdown.Item
-              title="Expired"
-              value="expired"
-              icon={{ source: Icon.Dot, tintColor: Color.SecondaryText }}
-            />
-            <List.Dropdown.Item
-              title="Canceled"
-              value="canceled"
-              icon={{ source: Icon.Dot, tintColor: Color.SecondaryText }}
-            />
+            {PAYMENT_STATUSES.map((s) => (
+              <List.Dropdown.Item
+                key={s.value}
+                title={s.title}
+                value={s.value}
+                icon={{ source: Icon.Dot, tintColor: s.color }}
+              />
+            ))}
           </List.Dropdown.Section>
         </List.Dropdown>
       }
     >
-      {filteredPayments.map((payment) => {
-        const statusTag = getStatusTag(payment.status);
-        const paymentMethodIcon = getPaymentMethodIcon(payment.method);
-        const formattedDateTime = formatDateTime(payment.createdAt);
-        return (
-          <List.Item
-            key={payment.id}
-            icon={paymentMethodIcon}
-            title={payment.description || "No description"}
-            subtitle={formattedDateTime}
-            accessories={[statusTag, { text: formatCurrency(payment.amount.value, payment.amount.currency) }]}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser url={payment._links.dashboard.href} title="Open in Mollie Dashboard" />
-                {payment.status === "paid" && (
-                  <Action
-                    title="Refund Payment"
-                    icon={Icon.ArrowCounterClockwise}
-                    style={Action.Style.Destructive}
-                    onAction={() => handleRefund(payment)}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
-                  />
-                )}
-                <Action.CopyToClipboard title="Copy Payment ID to Clipboard" content={payment.id} />
-                <Action.CopyToClipboard
-                  title="Copy Amount to Clipboard"
-                  content={formatCurrency(payment.amount.value, payment.amount.currency)}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
-      {!isLoading && filteredPayments.length === 0 && (
-        <List.EmptyView
-          title="No Payments Found"
-          description={
-            statusFilter === "all"
-              ? "You don't have any payments yet."
-              : `No ${statusFilter} payments found. Try changing the filter.`
+      <List.EmptyView icon={Icon.BankNote} title={data.length ? "No matching payments" : "No payments yet"} />
+      {payments.map((payment) => (
+        <List.Item
+          key={payment.id}
+          icon={{ value: methodIcon(payment.method), tooltip: methodName(payment.method) }}
+          title={payment.description || "No description"}
+          subtitle={showingDetail ? undefined : payer(payment)}
+          keywords={[payment.id, payment.amount.value, payment.method ?? "", payer(payment) ?? ""]}
+          accessories={
+            showingDetail
+              ? [{ text: formatAmount(payment.amount) }]
+              : [
+                  listTag(payment),
+                  { text: formatWhen(payment.createdAt), tooltip: formatDateTime(payment.createdAt) },
+                  { text: formatAmount(payment.amount) },
+                ]
           }
-          icon={Icon.BankNote}
+          detail={<PaymentDetail payment={payment} />}
+          actions={
+            <PaymentActions
+              payment={payment}
+              onChange={() => revalidate(payment)}
+              onToggleDetail={() => setShowingDetail(!showingDetail)}
+            />
+          }
         />
-      )}
+      ))}
     </List>
   );
 }
 
-// Main component to handle the authorization flow
-export default function Command() {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
+function PaymentDetail({ payment }: { payment: Payment }) {
+  const refunded = Number(payment.amountRefunded?.value ?? 0) > 0;
+  const card = payment.details?.cardNumber
+    ? `${payment.details.cardLabel ?? "Card"} •••• ${payment.details.cardNumber}`
+    : undefined;
+  const { Label, TagList, Separator } = List.Item.Detail.Metadata;
+  const tag = paymentTag(payment) as { tag: { value: string; color: Color } };
 
-  useEffect(() => {
-    async function doAuthorize() {
-      try {
-        const token = await authorize();
-        setAccessToken(token);
-      } catch (err) {
-        console.error("Authorization failed:", err);
-        setError(err as Error);
-        showToast(Toast.Style.Failure, "Authorization Failed", (err as Error).message);
-      } finally {
-        setIsLoading(false);
+  return (
+    <List.Item.Detail
+      metadata={
+        <List.Item.Detail.Metadata>
+          <Label title="Amount" text={formatAmount(payment.amount)} />
+          {refunded && <Label title="Refunded" text={formatAmount(payment.amountRefunded!)} />}
+          {payment.settlementAmount && <Label title="Settlement" text={formatAmount(payment.settlementAmount)} />}
+          <TagList title="Status">
+            <TagList.Item text={tag.tag.value} color={tag.tag.color} />
+            {payment.mode === "test" && <TagList.Item text="Test" color={Color.Orange} />}
+          </TagList>
+          <Separator />
+          <Label title="Method" text={methodName(payment.method)} icon={methodIcon(payment.method)} />
+          {payer(payment) && <Label title="Paid by" text={payer(payment)} />}
+          {card && <Label title="Card" text={card} />}
+          {payment.details?.consumerAccount && <Label title="Account" text={payment.details.consumerAccount} />}
+          {payment.countryCode && <Label title="Country" text={payment.countryCode} />}
+          <Separator />
+          <Label title="Created" text={formatDateTime(payment.createdAt)} />
+          {payment.paidAt && <Label title="Paid" text={formatDateTime(payment.paidAt)} />}
+          <Label title="Payment ID" text={payment.id} />
+          {payment.customerId && <Label title="Customer ID" text={payment.customerId} />}
+          {payment.subscriptionId && <Label title="Subscription ID" text={payment.subscriptionId} />}
+        </List.Item.Detail.Metadata>
       }
-    }
-    doAuthorize();
-  }, []);
+    />
+  );
+}
 
-  if (error) {
-    return (
-      <List>
-        <List.EmptyView title="Authorization Failed" description={error.message} icon={Icon.Warning} />
-      </List>
-    );
+function PaymentActions({
+  payment,
+  onChange,
+  onToggleDetail,
+}: {
+  payment: Payment;
+  onChange: () => void;
+  onToggleDetail: () => void;
+}) {
+  const refundable = Number(payment.amountRemaining?.value ?? 0) > 0 && payment.status === "paid";
+
+  async function cancel() {
+    const confirmed = await confirmAlert({
+      title: "Cancel this payment?",
+      message: `${payment.description} · ${formatAmount(payment.amount)}. The customer can no longer pay it.`,
+      primaryAction: { title: "Cancel Payment", style: Alert.ActionStyle.Destructive },
+      dismissAction: { title: "Keep Payment" },
+    });
+    if (!confirmed) return;
+    const toast = await showToast(Toast.Style.Animated, "Canceling payment…");
+    try {
+      await mollie(`/payments/${payment.id}`, { method: "DELETE" });
+      Object.assign(toast, { style: Toast.Style.Success, title: "Payment canceled" });
+      onChange();
+    } catch (error) {
+      showFailureToast(error, { title: "Couldn't cancel payment" });
+    }
   }
 
-  return isLoading ? <List isLoading={true} /> : <PaymentsList accessToken={accessToken!} />;
+  return (
+    <ActionPanel>
+      <Action.OpenInBrowser title="Open in Mollie Dashboard" url={payment._links.dashboard.href} />
+      <Action
+        title="Toggle Details"
+        icon={Icon.Sidebar}
+        shortcut={{ modifiers: ["cmd"], key: "d" }}
+        onAction={onToggleDetail}
+      />
+      <ActionPanel.Section>
+        {refundable && (
+          <Action.Push
+            title="Refund…"
+            icon={Icon.ArrowCounterClockwise}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            target={<RefundForm payment={payment} onRefunded={onChange} />}
+          />
+        )}
+        {payment.isCancelable && (
+          <Action
+            title="Cancel Payment"
+            icon={Icon.XMarkCircle}
+            style={Action.Style.Destructive}
+            shortcut={{ modifiers: ["ctrl"], key: "x" }}
+            onAction={cancel}
+          />
+        )}
+      </ActionPanel.Section>
+      <ActionPanel.Section>
+        {payment._links.checkout && payment.status === "open" && (
+          <Action.CopyToClipboard
+            title="Copy Checkout Link"
+            content={payment._links.checkout.href}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+          />
+        )}
+        <Action.CopyToClipboard title="Copy Payment ID" content={payment.id} shortcut={Keyboard.Shortcut.Common.Copy} />
+        <Action.CopyToClipboard
+          title="Copy Amount"
+          content={formatAmount(payment.amount)}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+        />
+        <Action
+          title="Refresh"
+          icon={Icon.ArrowClockwise}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
+          onAction={onChange}
+        />
+      </ActionPanel.Section>
+    </ActionPanel>
+  );
 }
+
+function RefundForm({ payment, onRefunded }: { payment: Payment; onRefunded: () => void }) {
+  const { pop } = useNavigation();
+  const remaining = payment.amountRemaining ?? payment.amount;
+  const submitting = useRef(false);
+  const full = Number(remaining.value).toFixed(2).replace(".", ",");
+  const { handleSubmit, itemProps } = useForm<{ amount: string; description: string }>({
+    initialValues: { amount: full, description: "" },
+    validation: {
+      amount: (value) => {
+        const amount = parseAmount(value ?? "");
+        return amount > 0 && amount <= Number(remaining.value)
+          ? undefined
+          : `Enter an amount up to ${formatAmount(remaining)}`;
+      },
+    },
+    onSubmit: submit,
+  });
+
+  async function submit(values: { amount: string; description: string }) {
+    const value = parseAmount(values.amount);
+    const amount = toAmount(value, remaining.currency);
+    const confirmed = await confirmAlert({
+      title: `Refund ${formatAmount(amount)}?`,
+      message: `To the customer for “${payment.description}”. You can cancel it in the dashboard within 2 hours.`,
+      primaryAction: { title: "Refund", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed || submitting.current) return;
+    submitting.current = true;
+
+    const toast = await showToast(Toast.Style.Animated, "Refunding…");
+    try {
+      await mollie(`/payments/${payment.id}/refunds`, {
+        method: "POST",
+        body: { amount, description: values.description || undefined },
+      });
+      Object.assign(toast, { style: Toast.Style.Success, title: `Refunded ${formatAmount(amount)}` });
+      onRefunded();
+      pop();
+    } catch (error) {
+      submitting.current = false;
+      showFailureToast(error, { title: "Refund failed" });
+    }
+  }
+
+  return (
+    <Form
+      navigationTitle="Refund Payment"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Refund" icon={Icon.ArrowCounterClockwise} onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <Form.Description title="Payment" text={`${payment.description} · ${formatAmount(payment.amount)}`} />
+      <Form.TextField
+        {...itemProps.amount}
+        title={`Amount (${remaining.currency})`}
+        placeholder={full}
+        info={`Up to ${formatAmount(remaining)} can still be refunded.`}
+      />
+      <Form.TextField {...itemProps.description} title="Note" placeholder="Optional, may be shown to the customer" />
+    </Form>
+  );
+}
+
+export default withMollie(() => <PaymentsList />);

@@ -3,10 +3,50 @@
 ## [Unlock with Touch ID] - {PR_MERGE_DATE}
 
 - Unlock the vault with Touch ID: press Enter on an empty password field (or ⌘↵) to show the system fingerprint prompt via the Bitwarden desktop app — the master password and key material never pass through the extension
-- Update the bundled Bitwarden CLI from 2026.4.2 to 2026.11.1, which adds the desktop biometric integration (no custom CLI path needed); if you override the CLI Path, your CLI must be 2026.11.1+ and the server must deliver the `biometrics-sdk-ipc` feature flag
+- Works out of the box with the bundled Bitwarden CLI (2026.11.2); if you override the CLI Path, your CLI must be 2026.11.1+ and the server must deliver the `biometrics-sdk-ipc` feature flag
 - Master password reprompts are verified again instead of accepting any input: typed passwords go through the CLI (`bw unlock`), and an empty password re-triggers Touch ID in any session, matching the unlock form's shortcuts and prompts; a failed verification leaves the current session intact
 - The window stays visible while the fingerprint prompt is shown; a dismissed or timed-out prompt closes the window — reopen Raycast to try again — and typing a password still unlocks the classic way
 - Add an "Unlock with Touch ID" preference (on by default on macOS)
+
+## [Faster Unlock] - 2026-12-29
+
+- Unlocking the vault starts fewer Bitwarden CLI processes, so it finishes sooner
+
+## [Copy Username Shortcut Fix] - 2026-12-29
+
+- Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying
+
+## [CLI Launch Error Fixes] - 2026-12-29
+
+- Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
+- Show an error, instead of a success message, when locking, logging out, syncing Sends, deleting a Send or removing its password fails
+
+## [Update Contributors] - 2026-12-28
+
+- Add `deivi_perdomo` to the contributors
+
+## [Fix Default Folder] - 2026-12-26
+
+- Fix the `Create Login` and `Edit Item` forms selecting the first folder instead of `No Folder`
+
+## [Faster Create, Edit and Authenticator] - 2026-12-24
+
+- Creating logins and folders, editing items, and creating or editing Sends start fewer Bitwarden CLI processes, so they finish sooner
+- Authenticator loads its items in batches, so large lists of codes no longer refresh all at once every second
+
+## [Faster Vault Search and Item Details] - 2026-12-20
+
+- **Vault search** – Search large vaults as you type and scroll through results in batches. The search covers all entries in the selected folder.
+- **Item details** – See available fields immediately while protected values load. Copying a password during loading waits for the current value.
+- **Bitwarden CLI** – The bundled CLI now finishes commands faster. You may need to sign in again after the update.
+
+## [Edit Vault Items] - 2026-12-16
+
+- Add an `Edit Item` action (⌘ + E) to edit any item type: name, folder, notes, favorite, master password re-prompt and the values of existing custom fields, plus login (username, password, TOTP secret, URIs), card and identity fields
+- SSH keys can be renamed, moved and annotated; their key material stays read-only
+- Add a `Move to Trash` action (⌃ + X) to the edit form, with a confirmation, that keeps the item restorable from the Bitwarden trash
+- Show indicators in the vault list for items that have a TOTP secret or a passkey
+- Keep passkeys in the cached vault with every value hidden, so the indicator shows before the vault reloads
 
 ## [Unlock Form Improvements] - 2026-10-19
 

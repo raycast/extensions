@@ -1,5 +1,9 @@
 # Happy Squid Changelog
 
+## [Update] - 2026-12-20
+
+- Refined design, and many small fixes and improvements
+
 ## [Update] - 2026-11-24
 
 - Refined design, and many small fixes and improvements

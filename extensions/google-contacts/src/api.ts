@@ -15,7 +15,7 @@ async function fetchApi<T>(url: string, token: string, options?: RequestInit): P
   });
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error("Authentication expired — please re-authorize in extension preferences.");
+      throw new Error("Authentication expired. Sign in again from the extension preferences.");
     }
     const errorBody = await response.text();
     if (response.status === 403 && errorBody.includes("SERVICE_DISABLED")) {
@@ -31,19 +31,13 @@ async function fetchApi<T>(url: string, token: string, options?: RequestInit): P
   return response.json() as Promise<T>;
 }
 
-export type SortOrder = "FIRST_NAME_ASCENDING" | "LAST_NAME_ASCENDING";
-
-export async function fetchAllContacts(
-  token: string,
-  sortOrder: SortOrder = "FIRST_NAME_ASCENDING",
-): Promise<Person[]> {
+export async function fetchAllContacts(token: string): Promise<Person[]> {
   const all: Person[] = [];
   let pageToken: string | undefined;
   do {
     const params = new URLSearchParams({
       personFields: PERSON_FIELDS,
       pageSize: "1000",
-      sortOrder,
     });
     if (pageToken) params.set("pageToken", pageToken);
 

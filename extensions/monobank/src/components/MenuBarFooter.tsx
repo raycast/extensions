@@ -12,22 +12,39 @@ import {
 import { shortcuts } from "../data/shortcuts";
 import { formatUpdatedAt } from "../utils";
 
-/** The commands the menu bars open, with their titles for messages. */
+/** The commands the menu bars and the widgets open, with their titles for messages. */
 const COMMAND_TITLES = {
   rates: "Show Currency Rates",
   accounts: "Show Accounts",
+  statement: "Show Statement",
+  budgets: "Show Budgets",
   subscriptions: "Show Subscriptions",
+  statistics: "Show Statistics",
 } as const;
 
 export type OpenableCommand = keyof typeof COMMAND_TITLES;
 
-/** Opens a command from a menu bar. One the user disabled can't be launched, so a HUD says to enable it. */
+/**
+ * Opens a command from a menu bar or a widget's action. One the user disabled can't be launched, so a HUD says to
+ * enable it.
+ */
 export async function openCommand(command: OpenableCommand, context?: LaunchProps["launchContext"]) {
   try {
     await launchCommand({ name: command, type: LaunchType.UserInitiated, context });
   } catch (error) {
     console.error(error);
     await showHUD(`Enable the "${COMMAND_TITLES[command]}" command in Raycast Settings to open it`);
+  }
+}
+
+/** Starts "Sync Statements" in the background, from a menu bar or a widget's action that has no history to show. */
+export async function syncStatements() {
+  try {
+    await launchCommand({ name: "sync-statements", type: LaunchType.Background });
+    await showHUD("Syncing statements in the background");
+  } catch (error) {
+    console.error(error);
+    await showHUD('Enable the "Sync Statements" command to load your history');
   }
 }
 

@@ -36,7 +36,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.102.7",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/utils": "^2.3.3",
     "apify-client": "^2.16.0"
   },
   "devDependencies": {
@@ -58,6 +58,7 @@
   "overrides": {
     "axios": "^1.18.0",
     "brace-expansion@1": "1.1.21",
-    "brace-expansion@2": "2.1.7"
+    "brace-expansion@2": "2.1.7",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

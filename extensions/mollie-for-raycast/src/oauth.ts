@@ -1,5 +1,5 @@
 // src/oauth.ts
-import { OAuth } from "@raycast/api";
+import { environment, LaunchType, OAuth } from "@raycast/api";
 
 // --- CONFIGURATION ---
 // OAuth credentials
@@ -13,7 +13,7 @@ const proxiedRefreshTokenUrl =
 
 // Define the permissions your app needs
 const SCOPES =
-  "organizations.read profiles.read payments.read payments.write sales-invoices.read sales-invoices.write balances.read settlements.read payment-links.read payment-links.write subscriptions.read subscriptions.write refunds.write refunds.read";
+  "profiles.read payments.read payments.write sales-invoices.read sales-invoices.write balances.read settlements.read payment-links.read payment-links.write subscriptions.read subscriptions.write refunds.write customers.read mandates.read";
 
 // --- OAUTH CLIENT ---
 // Using Raycast's PKCE client with built-in token management
@@ -25,8 +25,17 @@ export const client = new OAuth.PKCEClient({
 });
 
 // --- CORE AUTHENTICATION LOGIC ---
-export async function authorize(): Promise<string> {
-  const tokenSet = await client.getTokens();
+/** `interactive` is false for background refreshes, which may never open the sign-in flow. A widget action passes true. */
+export async function authorize(interactive = environment.launchType !== LaunchType.Background): Promise<string> {
+  let tokenSet = await client.getTokens();
+  const background = !interactive;
+
+  // Tokens granted before a scope was added can't reach the new endpoints: ask for consent again,
+  // but only when someone opens a command. A background refresh keeps using what still works.
+  if (tokenSet && !background && missesScopes(tokenSet)) {
+    await client.removeTokens();
+    tokenSet = undefined;
+  }
 
   if (tokenSet?.accessToken) {
     if (tokenSet.refreshToken && tokenSet.isExpired()) {
@@ -35,15 +44,15 @@ export async function authorize(): Promise<string> {
         await client.setTokens(newTokens);
         return newTokens.access_token;
       } catch (error) {
-        // If refresh fails, clear tokens and re-authorize
-        console.error("Token refresh failed, clearing tokens:", error);
-        await client.removeTokens();
-        // Recursive call to start fresh authorization
-        return authorize();
+        // refreshTokens only clears the tokens when the refresh token is no longer valid
+        if (background || (await client.getTokens())) throw error;
+        return authorize(interactive);
       }
     }
     return tokenSet.accessToken;
   }
+
+  if (background) throw new Error("Open a Mollie command to log in");
 
   // Raycast generates the correct redirectURI automatically
   const authRequest = await client.authorizationRequest({
@@ -66,10 +75,30 @@ export async function authorize(): Promise<string> {
   }
 }
 
+/** The stored token, refreshed when expired, without ever opening the sign-in flow. Widgets may not sign in on their own. */
+export async function signedInToken(): Promise<string | undefined> {
+  const tokenSet = await client.getTokens();
+  if (!tokenSet?.accessToken || missesScopes(tokenSet)) return undefined;
+  if (tokenSet.refreshToken && tokenSet.isExpired()) {
+    try {
+      const newTokens = await refreshTokens(tokenSet.refreshToken);
+      await client.setTokens(newTokens);
+      return newTokens.access_token;
+    } catch (error) {
+      if (await client.getTokens()) throw error; // a temporary failure: try again next refresh
+      return undefined;
+    }
+  }
+  return tokenSet.accessToken;
+}
+
+function missesScopes(tokenSet: OAuth.TokenSet) {
+  const granted = tokenSet.scope?.split(/[\s,]+/);
+  return Boolean(granted && SCOPES.split(" ").some((scope) => !granted.includes(scope)));
+}
+
 // --- HELPER FUNCTIONS ---
 async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: string): Promise<OAuth.TokenResponse> {
-  console.log("Fetching tokens with redirect_uri:", authRequest.redirectURI);
-
   const response = await fetch(proxiedTokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -105,7 +134,8 @@ async function refreshTokens(refreshToken: string): Promise<OAuth.TokenResponse>
   });
 
   if (!response.ok) {
-    await client.removeTokens();
+    // Only a rejected refresh token means logging in again; keep it through outages and rate limits.
+    if (response.status === 400 || response.status === 401) await client.removeTokens();
     const errorBody = await response.text();
     console.error("refreshTokens error:", errorBody);
     throw new Error(`Failed to refresh tokens: ${response.status} - ${errorBody}`);

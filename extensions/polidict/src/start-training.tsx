@@ -22,8 +22,8 @@ const TRAINING_MODES: TrainingMode[] = [
   {
     id: "mixed",
     title: "Mixed Training",
-    description: "Practice with various training types",
-    icon: Icon.Layers,
+    description: "Every mode below, mixed into one session.",
+    icon: Icon.Shuffle,
     trainingTypes: [
       TrainingType.QUIZ,
       TrainingType.QUIZ_REVERSE,
@@ -38,36 +38,36 @@ const TRAINING_MODES: TrainingMode[] = [
   {
     id: "quiz",
     title: "Quiz",
-    description: "Pick the correct definition or word",
-    icon: Icon.List,
+    description: "Pick the right meaning for a word, or the right word for a meaning.",
+    icon: Icon.CheckList,
     trainingTypes: [TrainingType.QUIZ, TrainingType.QUIZ_REVERSE],
   },
   {
     id: "flashcard",
     title: "Flashcard",
-    description: "Review cards with front and back",
+    description: "Flip each card and say whether you knew the word.",
     icon: Icon.BlankDocument,
     trainingTypes: [TrainingType.FLASHCARD],
   },
   {
     id: "writing",
     title: "Writing",
-    description: "Type the word from its definition",
+    description: "See a meaning and type the word.",
     icon: Icon.Pencil,
     trainingTypes: [TrainingType.WRITING, TrainingType.WRITING_SELECTION],
   },
   {
     id: "listening",
     title: "Listening",
-    description: "Listen and pick the correct word",
+    description: "Hear a word and pick the one you heard.",
     icon: Icon.Headphones,
     trainingTypes: [TrainingType.LISTENING],
   },
   {
     id: "matching",
     title: "Matching",
-    description: "Match words to their definitions",
-    icon: Icon.Shuffle,
+    description: "Match words to their meanings or to how they sound.",
+    icon: Icon.Link,
     trainingTypes: [TrainingType.MATCHING_LEARNING_ITEM_DEFINITION, TrainingType.MATCHING_LEARNING_ITEM_LISTENING],
   },
 ];
@@ -151,7 +151,6 @@ function StartTrainingContent({
   return (
     <List
       isLoading={isLoading || isGenerating}
-      navigationTitle="Start Training"
       searchBarPlaceholder="Search training modes..."
       searchBarAccessory={
         groups && groups.length > 0 ? (

@@ -8,6 +8,7 @@ export function useBase<D>({ handler, toasts = {} }: Props<D>) {
   const canShowToasts = environment.launchType === "userInitiated";
 
   useEffect(() => {
+    let active = true;
     async function run() {
       setError(undefined);
       setData(undefined);
@@ -21,6 +22,7 @@ export function useBase<D>({ handler, toasts = {} }: Props<D>) {
       try {
         const { ok, error, result } = await handler();
 
+        if (!active) return;
         if (!ok) throw new Error(error);
         setData(result as D);
 
@@ -31,6 +33,7 @@ export function useBase<D>({ handler, toasts = {} }: Props<D>) {
           toast.message = toasts.success.message;
         }
       } catch (error) {
+        if (!active) return;
         const err = error as Error;
         setError(err);
 
@@ -41,12 +44,15 @@ export function useBase<D>({ handler, toasts = {} }: Props<D>) {
           toast.title = title;
           toast.message = message;
         }
+      } finally {
+        if (active) setIsLoading(false);
       }
-
-      setIsLoading(false);
     }
 
     void run();
+    return () => {
+      active = false;
+    };
   }, [handler]);
 
   return { data, error, isLoading };

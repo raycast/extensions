@@ -1,23 +1,25 @@
 /**
- * Draws every chart and card as an SVG image. Each function builds
- * SVG markup as a string and returns it as a base64 "data:" URI
- * that the views embed in Markdown as an image.
+ * Draws every chart and card as an SVG image. Each function builds the SVG markup
+ * as a string and returns it as a base64 "data:" URI, which the views embed in
+ * Markdown as an image.
  *
- * Every card uses the same layout language: a rounded background rectangle,
- * a title at the top left, and the latest value at the top right.
+ * Every card shares one layout: a rounded background, a title at the top left,
+ * and the latest value at the top right
  */
 
 import { environment } from "@raycast/api";
 import { formatBytes } from "./formatting";
 
-/**
- * Sanitizes raw string input for safe embedding within SVG XML text nodes.
- *
- * @param unsafe The raw string to escape.
- * @returns XML-safe string.
- */
-function escapeXml(unsafe: string): string {
-  return unsafe
+const FONT = "-apple-system, BlinkMacSystemFont, sans-serif";
+
+/** Charts draw at most this many points; longer histories are averaged down */
+const MAX_CHART_POINTS = 60;
+
+//! ------------------------------ Helpers ------------------------------
+
+/** Escapes text for use inside SVG markup */
+function escapeXml(text: string): string {
+  return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -25,43 +27,24 @@ function escapeXml(unsafe: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/**
- * Encodes an SVG markup string into a base64 data URI suitable for Raycast Markdown images.
- *
- * @param svg The raw SVG markup string.
- * @returns Base64 data URI string (`data:image/svg+xml;base64,...`).
- */
+const DATA_URI_PREFIX = "data:image/svg+xml;base64,";
+
+/** SVG markup -> base64 data URI for a Markdown image */
 function svgToDataUri(svg: string): string {
-  const base64 = Buffer.from(svg).toString("base64");
-  return `data:image/svg+xml;base64,${base64}`;
+  return DATA_URI_PREFIX + Buffer.from(svg).toString("base64");
 }
 
-/**
- * Normalizes input that may be either raw SVG markup or a base64 SVG data URI
- * back into raw SVG markup string.
- *
- * @param input Raw SVG string or data URI.
- * @returns Raw SVG XML string.
- */
-function normalizeToSvg(input?: string | null): string {
-  if (!input) return "";
-  if (input.startsWith("data:image/svg+xml;base64,")) {
-    const base64 = input.replace("data:image/svg+xml;base64,", "");
-    return Buffer.from(base64, "base64").toString("utf-8");
+/** A data URI from svgToDataUri -> the markup inside its outer <svg> tag */
+function innerSvg(dataUri: string): string {
+  const svg = Buffer.from(dataUri.substring(DATA_URI_PREFIX.length), "base64").toString("utf-8");
+  return svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+}
+
+/** Averages `data` down to at most `maxPoints` points, keeping the last value exact */
+function downsample(data: number[], maxPoints: number): number[] {
+  if (data.length <= maxPoints) {
+    return data;
   }
-  return input;
-}
-
-/**
- * Downsamples an array of numerical data points to at most `maxPoints` using local averaging.
- * Preserves the final data point to reflect the most recent state accurately.
- *
- * @param data Array of numbers to downsample.
- * @param maxPoints Maximum number of data points desired (default: 60).
- * @returns Downsampled array of numbers.
- */
-function downsample(data: number[], maxPoints = 60): number[] {
-  if (data.length <= maxPoints) return data;
   const result: number[] = [];
   const step = data.length / maxPoints;
   for (let i = 0; i < maxPoints; i++) {
@@ -73,20 +56,32 @@ function downsample(data: number[], maxPoints = 60): number[] {
       sum += data[j];
       count++;
     }
-    result.push(count > 0 ? sum / count : data[start]);
+    if (count > 0) {
+      result.push(sum / count);
+    } else {
+      result.push(data[start]);
+    }
   }
-  if (result.length > 0 && data.length > 0) {
-    result[result.length - 1] = data[data.length - 1];
-  }
+  result[result.length - 1] = data[data.length - 1];
   return result;
 }
 
-/**
- * Rounds a chart ceiling up to a "nice" number (1, 2, 5 times a power of ten) so axis
- * labels read cleanly. Values at or below zero get a ceiling of 1.
- */
+/** The largest value, or 0 when every value is below 0 */
+function largestValue(values: number[]): number {
+  let largest = 0;
+  for (const value of values) {
+    if (value > largest) {
+      largest = value;
+    }
+  }
+  return largest;
+}
+
+/** Rounds a chart's top up to 1, 2 or 5 times a power of ten, so axis labels read cleanly */
 function niceCeiling(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 1;
+  if (!Number.isFinite(value) || value <= 0) {
+    return 1;
+  }
   const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
   const normalized = value / magnitude;
   let step = 10;
@@ -100,23 +95,33 @@ function niceCeiling(value: number): number {
   return step * magnitude;
 }
 
-/**
- * Formats an axis tick: integers as-is, small values with one decimal.
- */
+/** Axis label: whole numbers as-is, others with one decimal */
 function formatAxis(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  if (Number.isInteger(value)) {
+    return String(value);
+  }
+  return value.toFixed(1);
 }
 
-/**
- * Theme color tokens and styles for rendering SVG cards and charts.
- * Supports both dark and light modes matching Raycast appearance.
- */
-export interface ChartTheme {
+/** Keeps only letters and digits, for SVG element ids */
+function idSafe(text: string): string {
+  return text.replace(/[^a-zA-Z0-9]/g, "");
+}
+
+//! ------------------------------ Theme ------------------------------
+
+interface PillStyle {
+  stroke: string;
+  fill: string;
+  textColor: string;
+}
+
+/** Colors for dark and light mode */
+interface ChartTheme {
   isDark: boolean;
   cardBg: string;
   cardBorder: string;
   cardSubBg: string;
-  cardSubBorder: string;
   trackBg: string;
   textPrimary: string;
   textSecondary: string;
@@ -125,39 +130,26 @@ export interface ChartTheme {
   gridLine: string;
   gridLineBase: string;
   dotFill: string;
+  // light-mode versions of the chart colors (see adaptColor)
   cpu: string;
   memory: string;
   diskRead: string;
   diskWrite: string;
   power: string;
   gpu: string;
-  thermalA: string;
-  thermalB: string;
-  pressureNominal: string;
-  pressureWarning: string;
-  pressureCritical: string;
-  warningPills: {
-    critical: { stroke: string; fill: string; textColor: string };
-    warning: { stroke: string; fill: string; textColor: string };
-    caution: { stroke: string; fill: string; textColor: string };
-  };
+  thermal: string;
+  criticalPill: PillStyle;
+  warningPill: PillStyle;
 }
 
-/**
- * Retrieves the active ChartTheme based on Raycast's current appearance mode (dark or light).
- * Cards use 85% transparent black in dark mode and 85% transparent white in light mode.
- *
- * @returns The active ChartTheme.
- */
-export function getTheme(): ChartTheme {
-  const isDark = environment.appearance === "dark";
-  if (isDark) {
+/** The theme for Raycast's current appearance */
+function getTheme(): ChartTheme {
+  if (environment.appearance === "dark") {
     return {
       isDark: true,
       cardBg: "rgba(0, 0, 0, 0.25)",
       cardBorder: "#28282C",
       cardSubBg: "#1C1C20",
-      cardSubBorder: "#2A2A30",
       trackBg: "#282830",
       textPrimary: "#FFFFFF",
       textSecondary: "#E6E6EA",
@@ -172,16 +164,9 @@ export function getTheme(): ChartTheme {
       diskWrite: "#FF9F0A",
       power: "#FFD60A",
       gpu: "#30D158",
-      thermalA: "#FF453A",
-      thermalB: "#FF9F0A",
-      pressureNominal: "#30D158",
-      pressureWarning: "#FF9F0A",
-      pressureCritical: "#FF453A",
-      warningPills: {
-        critical: { stroke: "#FF453A", fill: "rgba(255, 69, 58, 0.18)", textColor: "#FF6961" },
-        warning: { stroke: "#FF9F0A", fill: "rgba(255, 159, 10, 0.16)", textColor: "#FFD60A" },
-        caution: { stroke: "#FFD60A", fill: "rgba(255, 214, 10, 0.14)", textColor: "#FFE066" },
-      },
+      thermal: "#FF453A",
+      criticalPill: { stroke: "#FF453A", fill: "rgba(255, 69, 58, 0.18)", textColor: "#FF6961" },
+      warningPill: { stroke: "#FF9F0A", fill: "rgba(255, 159, 10, 0.16)", textColor: "#FFD60A" },
     };
   }
 
@@ -190,7 +175,6 @@ export function getTheme(): ChartTheme {
     cardBg: "rgba(255, 255, 255, 0.25)",
     cardBorder: "#E5E5EA",
     cardSubBg: "#F2F2F7",
-    cardSubBorder: "#E5E5EA",
     trackBg: "#E5E5EA",
     textPrimary: "#1C1C1E",
     textSecondary: "#2C2C2E",
@@ -205,442 +189,260 @@ export function getTheme(): ChartTheme {
     diskWrite: "#EA580C",
     power: "#D97706",
     gpu: "#16A34A",
-    thermalA: "#DC2626",
-    thermalB: "#EA580C",
-    pressureNominal: "#16A34A",
-    pressureWarning: "#EA580C",
-    pressureCritical: "#DC2626",
-    warningPills: {
-      critical: { stroke: "#FF3B30", fill: "rgba(255, 59, 48, 0.12)", textColor: "#D70015" },
-      warning: { stroke: "#FF9500", fill: "rgba(255, 149, 0, 0.12)", textColor: "#C96E00" },
-      caution: { stroke: "#E5A100", fill: "rgba(255, 204, 0, 0.15)", textColor: "#996800" },
-    },
+    thermal: "#DC2626",
+    criticalPill: { stroke: "#FF3B30", fill: "rgba(255, 59, 48, 0.12)", textColor: "#D70015" },
+    warningPill: { stroke: "#FF9500", fill: "rgba(255, 149, 0, 0.12)", textColor: "#C96E00" },
   };
-}
-
-export function adaptColor(color: string, theme: ChartTheme): string {
-  if (theme.isDark) return color;
-  const upper = color.toUpperCase();
-  const map: Record<string, string> = {
-    "#BF5AF2": theme.cpu,
-    "#0A84FF": theme.memory,
-    "#64D2FF": theme.diskRead,
-    "#FF9F0A": theme.diskWrite,
-    "#FFD60A": theme.power,
-    "#30D158": theme.gpu,
-    "#FF453A": theme.thermalA,
-    "#FF375F": "#E11D48",
-    "#5E5CE6": "#4F46E5",
-  };
-  return map[upper] || color;
 }
 
 /**
- * Representation of an active system telemetry warning or threshold violation.
+ * The views pick colors made for dark mode. In light mode each one is swapped for
+ * a darker version that reads on a light background
  */
-export interface WarningPill {
-  id: string;
+function adaptColor(color: string, theme: ChartTheme): string {
+  if (theme.isDark) {
+    return color;
+  }
+  switch (color.toUpperCase()) {
+    case "#BF5AF2":
+      return theme.cpu;
+    case "#0A84FF":
+      return theme.memory;
+    case "#64D2FF":
+      return theme.diskRead;
+    case "#FF9F0A":
+      return theme.diskWrite;
+    case "#FFD60A":
+      return theme.power;
+    case "#30D158":
+      return theme.gpu;
+    case "#FF453A":
+      return theme.thermal;
+    case "#FF375F":
+      return "#E11D48";
+    case "#5E5CE6":
+      return "#4F46E5";
+    default:
+      return color;
+  }
+}
+
+//! ------------------------------ Line charts ------------------------------
+
+/** Where the plot sits inside a card, in pixels, and the value at its top */
+interface PlotArea {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  max: number;
+}
+
+/** The SVG paths for one series: the line, and the closed shape under it for the fill */
+interface Curve {
+  line: string;
+  fill: string;
+  lastX: number;
+  lastY: number;
+}
+
+/** Turns values into a smooth curve across the plot area */
+function buildCurve(values: number[], area: PlotArea): Curve {
+  const plotWidth = area.right - area.left;
+  const plotHeight = area.bottom - area.top;
+  let stepX = plotWidth;
+  if (values.length > 1) {
+    stepX = plotWidth / (values.length - 1);
+  }
+
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const normalized = Math.min(1, Math.max(0, values[i] / area.max));
+    xs.push(area.left + i * stepX);
+    ys.push(area.bottom - normalized * plotHeight);
+  }
+
+  // Each segment is a cubic Bézier with both control points halfway across it
+  let line = "M " + xs[0] + " " + ys[0];
+  for (let i = 1; i < xs.length; i++) {
+    const midX = xs[i - 1] + (xs[i] - xs[i - 1]) / 2;
+    line += ` C ${midX} ${ys[i - 1]}, ${midX} ${ys[i]}, ${xs[i]} ${ys[i]}`;
+  }
+
+  const last = xs.length - 1;
+  const fill = `${line} L ${xs[last]} ${area.bottom} L ${xs[0]} ${area.bottom} Z`;
+  return { line: line, fill: fill, lastX: xs[last], lastY: ys[last] };
+}
+
+/** The three guide lines (top, middle, bottom) and their axis labels */
+function drawGrid(area: PlotArea, unit: string, theme: ChartTheme): string {
+  const middle = area.top + (area.bottom - area.top) / 2;
+  const labelX = area.left - 8;
+  return `
+  <line x1="${area.left}" y1="${area.top}" x2="${area.right}" y2="${area.top}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="${area.left}" y1="${middle}" x2="${area.right}" y2="${middle}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="${area.left}" y1="${area.bottom}" x2="${area.right}" y2="${area.bottom}" stroke="${theme.gridLineBase}" stroke-width="1"/>
+  <text x="${labelX}" y="${area.top + 4}" fill="${theme.textMuted}" font-family="${FONT}" font-size="10" text-anchor="end">${formatAxis(area.max)}${unit}</text>
+  <text x="${labelX}" y="${middle + 4}" fill="${theme.textMuted}" font-family="${FONT}" font-size="10" text-anchor="end">${formatAxis(area.max / 2)}${unit}</text>
+  <text x="${labelX}" y="${area.bottom + 4}" fill="${theme.textMuted}" font-family="${FONT}" font-size="10" text-anchor="end">0${unit}</text>`;
+}
+
+export interface AreaChartOptions {
   label: string;
-  level: "critical" | "warning" | "caution";
+  color: string;
+  unit: string;
+  maxValue?: number; // a fixed top for the scale (ex. 100 for percentages), otherwise it fits the data
+  width?: number; // 760 when left out
+  height?: number; // 180 when left out
+  idPrefix?: string; // keeps gradient ids unique when several charts share one image
 }
 
-/** Picks the pill colors for a warning level. */
-function pillStyleFor(level: WarningPill["level"], theme: ChartTheme) {
-  if (level === "critical") {
-    return theme.warningPills.critical;
+/** A card with one series as a filled curve, its latest value at the top right */
+export function generateAreaChart(data: number[], options: AreaChartOptions): string {
+  const theme = getTheme();
+  let width = 760;
+  if (options.width !== undefined) {
+    width = options.width;
   }
-  if (level === "caution") {
-    return theme.warningPills.caution;
+  let height = 180;
+  if (options.height !== undefined) {
+    height = options.height;
   }
-  return theme.warningPills.warning;
-}
+  const color = adaptColor(options.color, theme);
+  const unit = options.unit;
 
-/**
- * Generates an SVG row of rounded status warning pills displayed at the top of the dashboard.
- * Shows high-priority system alerts (e.g., severe memory pressure, high thermal throttling).
- *
- * @param warnings Array of active WarningPills.
- * @param width Total SVG canvas width (default: 760).
- * @returns SVG data URI, or null if no warnings are active.
- */
-export function generateWarningPills(warnings: WarningPill[], width = 760): string | null {
-  if (!warnings || warnings.length === 0) return null;
-
-  const theme = getTheme();
-  const gap = 10;
-  const pillHeight = 28;
-  const maxPillsPerRow = 4;
-  const activeCount = Math.min(warnings.length, maxPillsPerRow);
-  const pillWidth = Math.floor((width - (activeCount - 1) * gap) / activeCount);
-  const height = pillHeight + 6;
-
-  const renderedPills = warnings.slice(0, 4).map((w, i) => {
-    const x = i * (pillWidth + gap);
-    const y = 3;
-
-    const pillStyle = pillStyleFor(w.level, theme);
-
-    return `
-      <g transform="translate(${x}, ${y})">
-        <rect width="${pillWidth}" height="${pillHeight}" rx="14" fill="${pillStyle.fill}" stroke="${pillStyle.stroke}" stroke-width="1.2"/>
-        <circle cx="14" cy="14" r="4" fill="${pillStyle.stroke}"/>
-        <text x="25" y="18" fill="${pillStyle.textColor}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600">${escapeXml(w.label)}</text>
-      </g>
-    `;
-  });
-
-  const svg = `
-<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  ${renderedPills.join("\n")}
-</svg>
-  `.trim();
-
-  return svgToDataUri(svg);
-}
-
-/**
- * Single item row in a mini leaderboard card.
- */
-export interface LeaderboardItem {
-  name: string;
-  value: string;
-  color?: string;
-}
-
-/**
- * Generates a compact 5-row leaderboard card suitable for side-by-side dashboard placement.
- *
- * @param title Header title for the leaderboard (e.g., "Top Memory Consumers").
- * @param items Array of ranked items.
- * @param accentColor Accent color for rank numbers and values.
- * @param width Card width in pixels (default: 374).
- * @param height Card height in pixels (default: 180).
- * @returns Base64 SVG data URI.
- */
-export function generateMiniLeaderboardCard(
-  title: string,
-  items: LeaderboardItem[],
-  accentColor = "#0A84FF",
-  width = 374,
-  height = 180,
-): string {
-  const theme = getTheme();
-  const visibleItems = items.slice(0, 5);
-  const rowHeight = 26;
-  const startY = 36;
-  const resolvedAccent = adaptColor(accentColor, theme);
-
-  const rows = visibleItems.map((item, i) => {
-    const y = startY + i * rowHeight + 17;
-    const isEven = i % 2 === 0;
-    const bg = isEven
-      ? `<rect x="10" y="${y - 13}" width="${width - 20}" height="${rowHeight - 2}" rx="4" fill="${theme.cardSubBg}" opacity="${theme.isDark ? 0.6 : 1.0}"/>`
-      : "";
-    const cleanName = item.name.length > 20 ? item.name.slice(0, 19) + "..." : item.name;
-    const valColor = item.color ? adaptColor(item.color, theme) : resolvedAccent;
-
-    return `
-      ${bg}
-      <text x="16" y="${y}" fill="${theme.textDim}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600">${i + 1}</text>
-      <text x="34" y="${y}" fill="${theme.textPrimary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(cleanName)}</text>
-      <text x="${width - 16}" y="${y}" fill="${valColor}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700" text-anchor="end">${escapeXml(item.value)}</text>
-    `;
-  });
-
-  const emptyState =
-    visibleItems.length === 0
-      ? `<text x="${width / 2}" y="${height / 2 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" text-anchor="middle">No active applications</text>`
-      : "";
-
-  const svg = `
-<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="${width}" height="${height}" rx="10" fill="${theme.cardBg}" stroke="${theme.cardBorder}" stroke-width="1"/>
-  <text x="16" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">${escapeXml(title)}</text>
-  ${rows.join("\n")}
-  ${emptyState}
-</svg>
-  `.trim();
-
-  return svgToDataUri(svg);
-}
-
-/**
- * Combines two half-width card SVGs side by side into a single full-width dashboard row SVG.
- * Ensures consistent alignment across Raycast Markdown image rendering.
- *
- * @param card1Input SVG data URI or markup for the left card.
- * @param card2Input Optional SVG data URI or markup for the right card.
- * @param width Row width in pixels (default: 760).
- * @param height Row height in pixels (default: 180).
- * @returns Combined base64 SVG data URI.
- */
-export function renderCardRow(card1Input: string, card2Input?: string | null, width = 760, height = 180): string {
-  const svg1 = normalizeToSvg(card1Input);
-  const svg2 = normalizeToSvg(card2Input);
-
-  const cardWidth = Math.floor((width - 12) / 2);
-  const card2X = cardWidth + 12;
-
-  const clean1 = svg1.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-  const clean2 = svg2 ? svg2.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "") : "";
-
-  const svg = `
-<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  <g transform="translate(0, 0)">
-    ${clean1}
-  </g>
-  ${card2Svg(clean2, card2X)}
-</svg>
-  `.trim();
-
-  return svgToDataUri(svg);
-}
-
-function card2Svg(clean2: string, card2X: number): string {
-  if (!clean2) return "";
-  return `<g transform="translate(${card2X}, 0)">\n    ${clean2}\n  </g>`;
-}
-
-/**
- * Generates a single-series area chart card with smooth Bézier curvature, vertical gradient fill,
- * reference grid guidelines, axis labels, and latest value badge.
- *
- * @param data Array of historical value points.
- * @param options Chart layout configuration (dimensions, color, label, unit, scale).
- * @returns Base64 SVG data URI.
- */
-export function generateAreaChart(
-  data: number[],
-  options: {
-    width?: number;
-    height?: number;
-    color?: string;
-    label?: string;
-    unit?: string;
-    maxValue?: number;
-    idPrefix?: string;
-  } = {},
-): string {
-  const theme = getTheme();
-  const width = options.width || 760;
-  const height = options.height || 180;
-  const rawColor = options.color || "#0A84FF";
-  const color = adaptColor(rawColor, theme);
-  const label = options.label || "";
-  const unit = options.unit || "%";
-
-  // Compact cards are the half-width dashboard cards; they get tighter padding and smaller text.
-  const isCompact = width <= 400;
-  const paddingLeft = isCompact ? 46 : 50;
-  const paddingRight = 16;
-  const paddingTop = 36;
-  const paddingBottom = 24;
-
-  const chartWidth = width - paddingLeft - paddingRight;
-  const chartHeight = height - paddingTop - paddingBottom;
-
-  const rawPoints = data.length > 0 ? data : [0, 0];
-  const points = downsample(rawPoints, 60);
-
-  const maxData = Math.max(...points, 0);
-  const max = options.maxValue !== undefined ? Math.max(options.maxValue, maxData) : niceCeiling(maxData * 1.15);
-  const latest = rawPoints[rawPoints.length - 1];
-
-  // Coordinates
-  const stepX = points.length > 1 ? chartWidth / (points.length - 1) : chartWidth;
-  const coords = points.map((val, i) => {
-    const x = paddingLeft + i * stepX;
-    const normalized = Math.min(1, Math.max(0, val / max));
-    const y = paddingTop + chartHeight - normalized * chartHeight;
-    return { x, y };
-  });
-
-  // Construct SVG path
-  let pathD = `M ${coords[0].x} ${coords[0].y}`;
-  for (let i = 1; i < coords.length; i++) {
-    const prev = coords[i - 1];
-    const curr = coords[i];
-    const cpX1 = prev.x + (curr.x - prev.x) / 2;
-    const cpX2 = cpX1;
-    pathD += ` C ${cpX1} ${prev.y}, ${cpX2} ${curr.y}, ${curr.x} ${curr.y}`;
+  // Half-width dashboard cards get a narrower left margin
+  let paddingLeft = 50;
+  if (width <= 400) {
+    paddingLeft = 46;
   }
 
-  const fillD = `${pathD} L ${coords[coords.length - 1].x} ${paddingTop + chartHeight} L ${coords[0].x} ${paddingTop + chartHeight} Z`;
+  let values = data;
+  if (values.length === 0) {
+    values = [0, 0];
+  }
+  const latest = values[values.length - 1];
+  const points = downsample(values, MAX_CHART_POINTS);
 
-  // Guideline values (0%, 50%, 100%)
-  const y0 = paddingTop + chartHeight;
-  const y50 = paddingTop + chartHeight / 2;
-  const y100 = paddingTop;
+  let max = niceCeiling(largestValue(points) * 1.15);
+  if (options.maxValue !== undefined) {
+    max = Math.max(options.maxValue, largestValue(points));
+  }
 
-  const gradId = `chartGrad_${color.replace("#", "")}_${(options.idPrefix || label).replace(/[^a-zA-Z0-9]/g, "")}`;
-  const stopTop = theme.isDark ? "0.38" : "0.24";
-  const stopMid = theme.isDark ? "0.04" : "0.02";
+  const area: PlotArea = { left: paddingLeft, right: width - 16, top: 36, bottom: height - 24, max: max };
+  const curve = buildCurve(points, area);
+
+  let idText = options.label;
+  if (options.idPrefix !== undefined) {
+    idText = options.idPrefix;
+  }
+  const gradientId = "chartGrad_" + color.replace("#", "") + "_" + idSafe(idText);
+  let stopTop = "0.24";
+  let stopMid = "0.02";
+  if (theme.isDark) {
+    stopTop = "0.38";
+    stopMid = "0.04";
+  }
 
   const svg = `
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="${color}" stop-opacity="${stopTop}"/>
       <stop offset="90%" stop-color="${color}" stop-opacity="${stopMid}"/>
       <stop offset="100%" stop-color="${color}" stop-opacity="0.0"/>
     </linearGradient>
   </defs>
-
-  <!-- Background Card -->
   <rect width="${width}" height="${height}" rx="10" fill="${theme.cardBg}" stroke="${theme.cardBorder}" stroke-width="1"/>
-
-  <!-- Guidelines -->
-  <line x1="${paddingLeft}" y1="${y100}" x2="${width - paddingRight}" y2="${y100}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
-  <line x1="${paddingLeft}" y1="${y50}" x2="${width - paddingRight}" y2="${y50}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
-  <line x1="${paddingLeft}" y1="${y0}" x2="${width - paddingRight}" y2="${y0}" stroke="${theme.gridLineBase}" stroke-width="1"/>
-
-  <!-- Y-Axis Labels -->
-  <text x="${paddingLeft - 8}" y="${y100 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">${formatAxis(max)}${unit}</text>
-  <text x="${paddingLeft - 8}" y="${y50 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">${formatAxis(max / 2)}${unit}</text>
-  <text x="${paddingLeft - 8}" y="${y0 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">0${unit}</text>
-
-  <!-- Area Fill -->
-  <path d="${fillD}" fill="url(#${gradId})"/>
-
-  <!-- Stroke Line -->
-  <path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Current Value Indicator -->
-  <circle cx="${coords[coords.length - 1].x}" cy="${coords[coords.length - 1].y}" r="3.5" fill="${theme.dotFill}" stroke="${color}" stroke-width="2"/>
-
-  <!-- Header Text -->
-  <text x="16" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">${escapeXml(label)}</text>
-  <text x="${width - 16}" y="24" fill="${color}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700" text-anchor="end">${latest.toFixed(1)}${unit}</text>
-</svg>
-  `.trim();
+  ${drawGrid(area, unit, theme)}
+  <path d="${curve.fill}" fill="url(#${gradientId})"/>
+  <path d="${curve.line}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="${curve.lastX}" cy="${curve.lastY}" r="3.5" fill="${theme.dotFill}" stroke="${color}" stroke-width="2"/>
+  <text x="16" y="24" fill="${theme.textSecondary}" font-family="${FONT}" font-size="13" font-weight="600">${escapeXml(options.label)}</text>
+  <text x="${width - 16}" y="24" fill="${color}" font-family="${FONT}" font-size="13" font-weight="700" text-anchor="end">${latest.toFixed(1)}${unit}</text>
+</svg>`.trim();
 
   return svgToDataUri(svg);
 }
 
-/**
- * Generates a dual-series area chart card comparing two time-series curves simultaneously
- * (e.g., Disk Read vs. Disk Write, or Network In vs. Network Out).
- *
- * @param dataA Data points for series A.
- * @param dataB Data points for series B.
- * @param options Styling and labeling options for both series.
- * @returns Base64 SVG data URI.
- */
-export function generateDualAreaChart(
-  dataA: number[],
-  dataB: number[],
-  options: {
-    width?: number;
-    height?: number;
-    title?: string;
-    labelA: string;
-    labelB: string;
-    colorA: string;
-    colorB: string;
-    unit?: string;
-    idPrefix?: string;
-  },
-): string {
+export interface DualChartOptions {
+  title: string;
+  labelA: string;
+  labelB: string;
+  colorA: string;
+  colorB: string;
+  unit: string;
+  width?: number; // 760 when left out
+  height?: number; // 180 when left out
+  idPrefix?: string; // keeps gradient ids unique when several charts share one image
+}
+
+/** A card with two series on one scale (ex. disk read and write), both latest values at the top */
+export function generateDualAreaChart(dataA: number[], dataB: number[], options: DualChartOptions): string {
   const theme = getTheme();
-  const width = options.width || 760;
-  const height = options.height || 180;
-  const isCompact = width <= 400;
-  const paddingLeft = isCompact ? 54 : 55;
-  const paddingRight = 16;
-  const paddingTop = 36;
-  const paddingBottom = 24;
-
-  const chartWidth = width - paddingLeft - paddingRight;
-  const chartHeight = height - paddingTop - paddingBottom;
-
-  const rawA = dataA.length > 0 ? dataA : [0, 0];
-  const rawB = dataB.length > 0 ? dataB : [0, 0];
-
-  const ptsA = downsample(rawA, 60);
-  const ptsB = downsample(rawB, 60);
-  const count = Math.max(ptsA.length, ptsB.length);
-
-  const max = niceCeiling(Math.max(...ptsA, ...ptsB, 0) * 1.15);
-
-  const stepX = count > 1 ? chartWidth / (count - 1) : chartWidth;
-
+  let width = 760;
+  if (options.width !== undefined) {
+    width = options.width;
+  }
+  let height = 180;
+  if (options.height !== undefined) {
+    height = options.height;
+  }
+  const unit = options.unit;
   const colorA = adaptColor(options.colorA, theme);
   const colorB = adaptColor(options.colorB, theme);
 
-  const getPath = (pts: number[]) => {
-    const coords = pts.map((val, i) => {
-      const x = paddingLeft + i * stepX;
-      const normalized = Math.min(1, Math.max(0, val / max));
-      const y = paddingTop + chartHeight - normalized * chartHeight;
-      return { x, y };
-    });
+  // Half-width dashboard cards get a narrower left margin and a smaller header
+  const isCompact = width <= 400;
+  let paddingLeft = 55;
+  if (isCompact) {
+    paddingLeft = 54;
+  }
 
-    let pathD = `M ${coords[0].x} ${coords[0].y}`;
-    for (let i = 1; i < coords.length; i++) {
-      const prev = coords[i - 1];
-      const curr = coords[i];
-      const cpX = prev.x + (curr.x - prev.x) / 2;
-      pathD += ` C ${cpX} ${prev.y}, ${cpX} ${curr.y}, ${curr.x} ${curr.y}`;
-    }
-    const fillD = `${pathD} L ${coords[coords.length - 1].x} ${paddingTop + chartHeight} L ${coords[0].x} ${paddingTop + chartHeight} Z`;
-    return { pathD, fillD, last: coords[coords.length - 1] };
-  };
+  let valuesA = dataA;
+  if (valuesA.length === 0) {
+    valuesA = [0, 0];
+  }
+  let valuesB = dataB;
+  if (valuesB.length === 0) {
+    valuesB = [0, 0];
+  }
+  const latestA = valuesA[valuesA.length - 1].toFixed(1);
+  const latestB = valuesB[valuesB.length - 1].toFixed(1);
+  const pointsA = downsample(valuesA, MAX_CHART_POINTS);
+  const pointsB = downsample(valuesB, MAX_CHART_POINTS);
 
-  const curveA = getPath(ptsA);
-  const curveB = getPath(ptsB);
+  const max = niceCeiling(Math.max(largestValue(pointsA), largestValue(pointsB)) * 1.15);
+  const area: PlotArea = { left: paddingLeft, right: width - 16, top: 36, bottom: height - 24, max: max };
+  const curveA = buildCurve(pointsA, area);
+  const curveB = buildCurve(pointsB, area);
 
-  const y0 = paddingTop + chartHeight;
-  const y50 = paddingTop + chartHeight / 2;
-  const y100 = paddingTop;
+  let idSuffix = "dual";
+  if (options.idPrefix !== undefined) {
+    idSuffix = idSafe(options.idPrefix);
+  }
+  let stopTop = "0.20";
+  if (theme.isDark) {
+    stopTop = "0.32";
+  }
 
-  const latestA = rawA[rawA.length - 1] || 0;
-  const latestB = rawB[rawB.length - 1] || 0;
-  const unit = options.unit || "MB/s";
-  const idSuffix = (options.idPrefix || "dual").replace(/[^a-zA-Z0-9]/g, "");
-  const stopTop = theme.isDark ? "0.32" : "0.20";
-
-  const legendA = isCompact
-    ? `
-      <circle cx="16" cy="20" r="3.5" fill="${colorA}"/>
-      <text x="24" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600">${escapeXml(options.labelA)} <tspan fill="${colorA}" font-weight="700">${latestA.toFixed(1)}${unit}</tspan></text>
-    `
-    : `
-      <circle cx="20" cy="19" r="4" fill="${colorA}"/>
-      <text x="30" y="23" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(options.labelA)}:</text>
-      <text x="120" y="23" fill="${colorA}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">${latestA.toFixed(1)} ${unit}</text>
-    `;
-
-  const legendB = isCompact
-    ? `
-      <circle cx="${width - 120}" cy="20" r="3.5" fill="${colorB}"/>
-      <text x="${width - 112}" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600">${escapeXml(options.labelB)} <tspan fill="${colorB}" font-weight="700">${latestB.toFixed(1)}${unit}</tspan></text>
-    `
-    : `
-      <circle cx="240" cy="19" r="4" fill="${colorB}"/>
-      <text x="250" y="23" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(options.labelB)}:</text>
-      <text x="340" y="23" fill="${colorB}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">${latestB.toFixed(1)} ${unit}</text>
-    `;
-
-  // The header is either a title with the two latest values, or (without a title) two legends.
-  let headerContent: string;
-  if (options.title && isCompact) {
-    headerContent = `
-        <text x="16" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(options.title)}</text>
-        <circle cx="${width - 132}" cy="20" r="3.5" fill="${colorA}"/>
-        <text x="${width - 124}" y="24" fill="${colorA}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700">${latestA.toFixed(1)}</text>
-        <circle cx="${width - 70}" cy="20" r="3.5" fill="${colorB}"/>
-        <text x="${width - 62}" y="24" fill="${colorB}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700">${latestB.toFixed(1)}${unit}</text>
-      `;
-  } else if (options.title) {
-    headerContent = `
-        <text x="16" y="23" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">${escapeXml(options.title)}</text>
-        <circle cx="${width - 310}" cy="19" r="4" fill="${colorA}"/>
-        <text x="${width - 300}" y="23" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(options.labelA)}: <tspan fill="${colorA}" font-weight="700">${latestA.toFixed(1)} ${unit}</tspan></text>
-        <circle cx="${width - 150}" cy="19" r="4" fill="${colorB}"/>
-        <text x="${width - 140}" y="23" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">${escapeXml(options.labelB)}: <tspan fill="${colorB}" font-weight="700">${latestB.toFixed(1)} ${unit}</tspan></text>
-      `;
+  //* Header: the title, then each series' latest value
+  let header = "";
+  if (isCompact) {
+    header = `
+  <text x="16" y="24" fill="${theme.textSecondary}" font-family="${FONT}" font-size="12" font-weight="600">${escapeXml(options.title)}</text>
+  <circle cx="${width - 132}" cy="20" r="3.5" fill="${colorA}"/>
+  <text x="${width - 124}" y="24" fill="${colorA}" font-family="${FONT}" font-size="11" font-weight="700">${latestA}</text>
+  <circle cx="${width - 70}" cy="20" r="3.5" fill="${colorB}"/>
+  <text x="${width - 62}" y="24" fill="${colorB}" font-family="${FONT}" font-size="11" font-weight="700">${latestB}${unit}</text>`;
   } else {
-    headerContent = `${legendA}\n  ${legendB}`;
+    header = `
+  <text x="16" y="23" fill="${theme.textSecondary}" font-family="${FONT}" font-size="13" font-weight="600">${escapeXml(options.title)}</text>
+  <circle cx="${width - 310}" cy="19" r="4" fill="${colorA}"/>
+  <text x="${width - 300}" y="23" fill="${theme.textSecondary}" font-family="${FONT}" font-size="12" font-weight="600">${escapeXml(options.labelA)}: <tspan fill="${colorA}" font-weight="700">${latestA} ${unit}</tspan></text>
+  <circle cx="${width - 150}" cy="19" r="4" fill="${colorB}"/>
+  <text x="${width - 140}" y="23" fill="${theme.textSecondary}" font-family="${FONT}" font-size="12" font-weight="600">${escapeXml(options.labelB)}: <tspan fill="${colorB}" font-weight="700">${latestB} ${unit}</tspan></text>`;
   }
 
   const svg = `
@@ -655,187 +457,275 @@ export function generateDualAreaChart(
       <stop offset="100%" stop-color="${colorB}" stop-opacity="0.0"/>
     </linearGradient>
   </defs>
-
   <rect width="${width}" height="${height}" rx="10" fill="${theme.cardBg}" stroke="${theme.cardBorder}" stroke-width="1"/>
-
-  <line x1="${paddingLeft}" y1="${y100}" x2="${width - paddingRight}" y2="${y100}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
-  <line x1="${paddingLeft}" y1="${y50}" x2="${width - paddingRight}" y2="${y50}" stroke="${theme.gridLine}" stroke-width="1" stroke-dasharray="3,3"/>
-  <line x1="${paddingLeft}" y1="${y0}" x2="${width - paddingRight}" y2="${y0}" stroke="${theme.gridLineBase}" stroke-width="1"/>
-
-  <text x="${paddingLeft - 8}" y="${y100 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">${formatAxis(max)}${unit}</text>
-  <text x="${paddingLeft - 8}" y="${y50 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">${formatAxis(max / 2)}${unit}</text>
-  <text x="${paddingLeft - 8}" y="${y0 + 4}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" text-anchor="end">0${unit}</text>
-
-  <!-- Curve A -->
-  <path d="${curveA.fillD}" fill="url(#gradA_${idSuffix})"/>
-  <path d="${curveA.pathD}" fill="none" stroke="${colorA}" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="${curveA.last.x}" cy="${curveA.last.y}" r="3" fill="${theme.dotFill}" stroke="${colorA}" stroke-width="2"/>
-
-  <!-- Curve B -->
-  <path d="${curveB.fillD}" fill="url(#gradB_${idSuffix})"/>
-  <path d="${curveB.pathD}" fill="none" stroke="${colorB}" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="${curveB.last.x}" cy="${curveB.last.y}" r="3" fill="${theme.dotFill}" stroke="${colorB}" stroke-width="2"/>
-
-  <!-- Legend & Values -->
-  ${headerContent}
-</svg>
-  `.trim();
+  ${drawGrid(area, unit, theme)}
+  <path d="${curveA.fill}" fill="url(#gradA_${idSuffix})"/>
+  <path d="${curveA.line}" fill="none" stroke="${colorA}" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="${curveA.lastX}" cy="${curveA.lastY}" r="3" fill="${theme.dotFill}" stroke="${colorA}" stroke-width="2"/>
+  <path d="${curveB.fill}" fill="url(#gradB_${idSuffix})"/>
+  <path d="${curveB.line}" fill="none" stroke="${colorB}" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="${curveB.lastX}" cy="${curveB.lastY}" r="3" fill="${theme.dotFill}" stroke="${colorB}" stroke-width="2"/>
+  ${header}
+</svg>`.trim();
 
   return svgToDataUri(svg);
 }
 
-/**
- * Generates a proportional multi-colored stacked progress bar card with legend breakdowns.
- * Used for Memory Composition (App, Wired, Compressed, Cached, Free).
- *
- * @param slices Array of proportioned segment definitions with labels and colors.
- * @param total Total quantity representing 100% width.
- * @param title Header title for the card.
- * @param width Card width in pixels (default: 760).
- * @param height Card height in pixels (default: 90).
- * @param subtitle Optional right-aligned header subtitle (e.g., active swap info).
- * @returns Base64 SVG data URI.
- */
+//! ------------------------------ Bars and cards ------------------------------
+
+/** One segment of a stacked bar */
+export interface BarSlice {
+  label: string;
+  value: number;
+  color: string;
+}
+
+/** A bar split into colored segments in proportion to `total`, with a legend under it */
 export function generateStackedBar(
-  slices: { label: string; value: number; color: string; formatted?: string }[],
+  slices: BarSlice[],
   total: number,
   title: string,
-  width = 760,
-  height = 90,
-  subtitle?: string,
+  width: number,
+  height: number,
+  subtitle: string,
 ): string {
   const theme = getTheme();
   const isCompact = width <= 400 || height >= 140;
   const padding = 16;
-  const barY = isCompact ? 40 : 34;
-  const barHeight = isCompact ? 16 : 14;
-  const availWidth = width - padding * 2;
-  let displaySubtitle = subtitle;
-  if (displaySubtitle === undefined) {
-    displaySubtitle = `Total ${formatBytes(total)}`;
-  }
-
-  let currentX = padding;
-  const rects: string[] = [];
-  const legendItems: string[] = [];
-
-  const validTotal = total > 0 ? total : 1;
-
-  for (let i = 0; i < slices.length; i++) {
-    const s = slices[i];
-    const sliceColor = adaptColor(s.color, theme);
-    const sliceWidth = Math.max(s.value > 0 ? 2 : 0, (s.value / validTotal) * availWidth);
-    if (sliceWidth > 0) {
-      rects.push(
-        `<rect x="${currentX}" y="${barY}" width="${sliceWidth}" height="${barHeight}" fill="${sliceColor}"/>`,
-      );
-      currentX += sliceWidth;
-    }
-  }
-
+  const barWidth = width - padding * 2;
+  let barY = 34;
+  let barHeight = 14;
   if (isCompact) {
-    const colWidth = Math.floor(availWidth / 2);
-    for (let i = 0; i < slices.length; i++) {
-      const s = slices[i];
-      const sliceColor = adaptColor(s.color, theme);
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const lx = padding + col * (colWidth + 8);
-      const ly = 74 + row * 30;
-      const displayVal = s.formatted || formatBytes(s.value);
-      legendItems.push(`
-        <circle cx="${lx + 4}" cy="${ly + 4}" r="3.5" fill="${sliceColor}"/>
-        <text x="${lx + 14}" y="${ly + 6}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">${escapeXml(s.label)}</text>
-        <text x="${lx + 14}" y="${ly + 20}" fill="${theme.textPrimary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600">${escapeXml(displayVal)}</text>
-      `);
-    }
-  } else {
-    const legendY = 68;
-    const itemWidth = availWidth / Math.min(6, slices.length);
+    barY = 40;
+    barHeight = 16;
+  }
 
-    for (let i = 0; i < slices.length; i++) {
-      const s = slices[i];
-      const sliceColor = adaptColor(s.color, theme);
-      const lx = padding + i * itemWidth;
-      const displayVal = s.formatted || formatBytes(s.value);
-      legendItems.push(`
-        <circle cx="${lx + 4}" cy="${legendY - 3}" r="3.5" fill="${sliceColor}"/>
-        <text x="${lx + 12}" y="${legendY}" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10">${escapeXml(s.label)}</text>
-        <text x="${lx + 12}" y="${legendY + 12}" fill="${theme.textPrimary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="600">${escapeXml(displayVal)}</text>
-      `);
+  let safeTotal = total;
+  if (safeTotal <= 0) {
+    safeTotal = 1;
+  }
+
+  //* Bar segments, at least 2px wide when the value isn't 0
+  const segments: string[] = [];
+  let x = padding;
+  for (const slice of slices) {
+    let sliceWidth = (slice.value / safeTotal) * barWidth;
+    if (slice.value > 0 && sliceWidth < 2) {
+      sliceWidth = 2;
+    }
+    if (sliceWidth > 0) {
+      const color = adaptColor(slice.color, theme);
+      segments.push(`<rect x="${x}" y="${barY}" width="${sliceWidth}" height="${barHeight}" fill="${color}"/>`);
+      x += sliceWidth;
     }
   }
 
-  const clipId = `barClip_${title.replace(/[^a-zA-Z0-9]/g, "_")}`;
+  //* Legend: two columns on compact cards, one row otherwise
+  const legend: string[] = [];
+  for (let i = 0; i < slices.length; i++) {
+    const slice = slices[i];
+    const color = adaptColor(slice.color, theme);
+    const label = escapeXml(slice.label);
+    const value = escapeXml(formatBytes(slice.value));
+    if (isCompact) {
+      const columnWidth = Math.floor(barWidth / 2);
+      const lx = padding + (i % 2) * (columnWidth + 8);
+      const ly = 74 + Math.floor(i / 2) * 30;
+      legend.push(`
+  <circle cx="${lx + 4}" cy="${ly + 4}" r="3.5" fill="${color}"/>
+  <text x="${lx + 14}" y="${ly + 6}" fill="${theme.textMuted}" font-family="${FONT}" font-size="11">${label}</text>
+  <text x="${lx + 14}" y="${ly + 20}" fill="${theme.textPrimary}" font-family="${FONT}" font-size="11" font-weight="600">${value}</text>`);
+    } else {
+      const itemWidth = barWidth / Math.min(6, slices.length);
+      const lx = padding + i * itemWidth;
+      const ly = 68;
+      legend.push(`
+  <circle cx="${lx + 4}" cy="${ly - 3}" r="3.5" fill="${color}"/>
+  <text x="${lx + 12}" y="${ly}" fill="${theme.textMuted}" font-family="${FONT}" font-size="10">${label}</text>
+  <text x="${lx + 12}" y="${ly + 12}" fill="${theme.textPrimary}" font-family="${FONT}" font-size="10" font-weight="600">${value}</text>`);
+    }
+  }
+
+  const clipId = "barClip_" + title.replace(/[^a-zA-Z0-9]/g, "_");
 
   const svg = `
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <rect width="${width}" height="${height}" rx="10" fill="${theme.cardBg}" stroke="${theme.cardBorder}" stroke-width="1"/>
-
-  <text x="16" y="24" fill="${theme.textSecondary}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">${escapeXml(title)}</text>
-  <text x="${width - 16}" y="24" fill="${theme.textMuted}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" text-anchor="end">${escapeXml(displaySubtitle)}</text>
-
-  <!-- Segmented Track Background -->
+  <text x="16" y="24" fill="${theme.textSecondary}" font-family="${FONT}" font-size="13" font-weight="600">${escapeXml(title)}</text>
+  <text x="${width - 16}" y="24" fill="${theme.textMuted}" font-family="${FONT}" font-size="11" text-anchor="end">${escapeXml(subtitle)}</text>
   <clipPath id="${clipId}">
-    <rect x="${padding}" y="${barY}" width="${availWidth}" height="${barHeight}" rx="4"/>
+    <rect x="${padding}" y="${barY}" width="${barWidth}" height="${barHeight}" rx="4"/>
   </clipPath>
-
   <g clip-path="url(#${clipId})">
-    <rect x="${padding}" y="${barY}" width="${availWidth}" height="${barHeight}" fill="${theme.trackBg}"/>
-    ${rects.join("\n")}
+    <rect x="${padding}" y="${barY}" width="${barWidth}" height="${barHeight}" fill="${theme.trackBg}"/>
+    ${segments.join("\n")}
   </g>
-
-  <!-- Legend -->
-  ${legendItems.join("\n")}
-</svg>
-  `.trim();
+  ${legend.join("\n")}
+</svg>`.trim();
 
   return svgToDataUri(svg);
 }
 
-/**
- * Generates the empty-state image shown when there is no live data to display:
- *
- * @param message Text shown under the icon.
- * @param width Canvas width in pixels (default: 760).
- * @param height Canvas height in pixels (default: 400).
- * @returns Base64 SVG data URI.
- */
-export function generateInactiveSvg(message: string, width = 760, height = 400): string {
+/** One row of a leaderboard card */
+export interface LeaderboardItem {
+  name: string;
+  value: string;
+}
+
+/** A card ranking up to five apps, with their values on the right */
+export function generateMiniLeaderboardCard(
+  title: string,
+  items: LeaderboardItem[],
+  accentColor: string,
+  width: number,
+  height: number,
+): string {
   const theme = getTheme();
+  const accent = adaptColor(accentColor, theme);
+  const rowHeight = 26;
+
+  const rows: string[] = [];
+  for (let i = 0; i < items.length && i < 5; i++) {
+    const item = items[i];
+    const y = 36 + i * rowHeight + 17;
+
+    let name = item.name;
+    if (name.length > 20) {
+      name = name.substring(0, 19) + "...";
+    }
+
+    // Every other row gets a faint background
+    if (i % 2 === 0) {
+      let opacity = 1;
+      if (theme.isDark) {
+        opacity = 0.6;
+      }
+      rows.push(
+        `<rect x="10" y="${y - 13}" width="${width - 20}" height="${rowHeight - 2}" rx="4" fill="${theme.cardSubBg}" opacity="${opacity}"/>`,
+      );
+    }
+    rows.push(`
+  <text x="16" y="${y}" fill="${theme.textDim}" font-family="${FONT}" font-size="11" font-weight="600">${i + 1}</text>
+  <text x="34" y="${y}" fill="${theme.textPrimary}" font-family="${FONT}" font-size="12" font-weight="600">${escapeXml(name)}</text>
+  <text x="${width - 16}" y="${y}" fill="${accent}" font-family="${FONT}" font-size="12" font-weight="700" text-anchor="end">${escapeXml(item.value)}</text>`);
+  }
+
+  if (items.length === 0) {
+    rows.push(
+      `<text x="${width / 2}" y="${height / 2 + 4}" fill="${theme.textMuted}" font-family="${FONT}" font-size="12" text-anchor="middle">No active applications</text>`,
+    );
+  }
+
+  const svg = `
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${width}" height="${height}" rx="10" fill="${theme.cardBg}" stroke="${theme.cardBorder}" stroke-width="1"/>
+  <text x="16" y="24" fill="${theme.textSecondary}" font-family="${FONT}" font-size="13" font-weight="600">${escapeXml(title)}</text>
+  ${rows.join("\n")}
+</svg>`.trim();
+
+  return svgToDataUri(svg);
+}
+
+/** Two half-width cards side by side in one image. Either side can be empty (null) */
+export function renderCardRow(left: string | null, right: string | null, width: number, height: number): string {
+  const rightX = Math.floor((width - 12) / 2) + 12;
+
+  let leftGroup = "";
+  if (left !== null) {
+    leftGroup = `<g>${innerSvg(left)}</g>`;
+  }
+  let rightGroup = "";
+  if (right !== null) {
+    rightGroup = `<g transform="translate(${rightX}, 0)">${innerSvg(right)}</g>`;
+  }
+
+  const svg = `
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+  ${leftGroup}
+  ${rightGroup}
+</svg>`.trim();
+
+  return svgToDataUri(svg);
+}
+
+//! ------------------------------ Dashboard warnings ------------------------------
+
+/** A warning pill above the dashboard cards */
+export interface WarningPill {
+  id: string;
+  label: string;
+  level: "critical" | "warning";
+}
+
+/** Up to four warning pills in one row, or null when there are none */
+export function generateWarningPills(warnings: WarningPill[], width: number): string | null {
+  if (warnings.length === 0) {
+    return null;
+  }
+
+  const theme = getTheme();
+  const gap = 10;
+  const pillHeight = 28;
+  const count = Math.min(warnings.length, 4);
+  const pillWidth = Math.floor((width - (count - 1) * gap) / count);
+
+  const pills: string[] = [];
+  for (let i = 0; i < count; i++) {
+    let style = theme.warningPill;
+    if (warnings[i].level === "critical") {
+      style = theme.criticalPill;
+    }
+    pills.push(`
+  <g transform="translate(${i * (pillWidth + gap)}, 3)">
+    <rect width="${pillWidth}" height="${pillHeight}" rx="14" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.2"/>
+    <circle cx="14" cy="14" r="4" fill="${style.stroke}"/>
+    <text x="25" y="18" fill="${style.textColor}" font-family="${FONT}" font-size="11" font-weight="600">${escapeXml(warnings[i].label)}</text>
+  </g>`);
+  }
+
+  const height = pillHeight + 6;
+  const svg = `
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+  ${pills.join("\n")}
+</svg>`.trim();
+
+  return svgToDataUri(svg);
+}
+
+//! ------------------------------ Not running ------------------------------
+
+/** A dimmed window icon with a pulse line, and a message under it */
+export function generateInactiveSvg(message: string): string {
+  const theme = getTheme();
+  const width = 760;
+  const height = 400;
   const centerX = width / 2;
   const centerY = height / 2;
 
-  // Icon geometry: 52px wide, 40px tall window with pulse wave
+  // The icon: a 52 x 40 window outline
   const iconW = 52;
   const iconH = 40;
   const iconX = centerX - iconW / 2;
   const iconY = centerY - 44;
 
   const strokeColor = "#8E8E93";
-  const strokeOpacity = theme.isDark ? 0.5 : 0.45;
-  const textColor = theme.isDark ? "rgba(255, 255, 255, 0.45)" : "rgba(0, 0, 0, 0.45)";
+  let strokeOpacity = 0.45;
+  let textColor = "rgba(0, 0, 0, 0.45)";
+  if (theme.isDark) {
+    strokeOpacity = 0.5;
+    textColor = "rgba(255, 255, 255, 0.45)";
+  }
 
   const svg = `
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  <!-- Window Outline -->
   <rect x="${iconX}" y="${iconY}" width="${iconW}" height="${iconH}" rx="8" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-opacity="${strokeOpacity}"/>
-
-  <!-- Title bar divider -->
   <line x1="${iconX}" y1="${iconY + 12}" x2="${iconX + iconW}" y2="${iconY + 12}" stroke="${strokeColor}" stroke-width="1.2" stroke-opacity="${strokeOpacity * 0.7}"/>
-
-  <!-- Window controls -->
   <circle cx="${iconX + 7}" cy="${iconY + 6}" r="1.5" fill="${strokeColor}" fill-opacity="${strokeOpacity}"/>
   <circle cx="${iconX + 12}" cy="${iconY + 6}" r="1.5" fill="${strokeColor}" fill-opacity="${strokeOpacity}"/>
   <circle cx="${iconX + 17}" cy="${iconY + 6}" r="1.5" fill="${strokeColor}" fill-opacity="${strokeOpacity}"/>
-
-  <!-- Activity pulse line -->
   <path d="M ${iconX + 8} ${iconY + 26} L ${iconX + 18} ${iconY + 26} L ${iconX + 22} ${iconY + 18} L ${iconX + 27} ${iconY + 33} L ${iconX + 31} ${iconY + 22} L ${iconX + 34} ${iconY + 26} L ${iconX + 44} ${iconY + 26}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${strokeOpacity * 1.1}"/>
-
-  <!-- Centered message text: bigger, bolded, and dimmer -->
   <text x="${centerX}" y="${centerY + 24}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', sans-serif" font-size="16" font-weight="600" fill="${textColor}">${escapeXml(message)}</text>
-</svg>
-  `.trim();
+</svg>`.trim();
 
   return svgToDataUri(svg);
 }

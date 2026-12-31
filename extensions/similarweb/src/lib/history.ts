@@ -3,7 +3,6 @@ import { LocalStorage } from "@raycast/api";
 import type { WebsiteSnapshot } from "../types";
 
 const HISTORY_STORAGE_KEY = "website-history";
-const MAX_SNAPSHOTS = 100;
 
 export async function loadHistory(): Promise<WebsiteSnapshot[]> {
   const rawValue = await LocalStorage.getItem<string>(HISTORY_STORAGE_KEY);
@@ -23,13 +22,6 @@ export async function loadHistory(): Promise<WebsiteSnapshot[]> {
   } catch {
     return [];
   }
-}
-
-export async function saveSnapshot(snapshot: WebsiteSnapshot): Promise<void> {
-  const existing = await loadHistory();
-  const retained = [snapshot, ...existing.filter((item) => item.domain !== snapshot.domain)].slice(0, MAX_SNAPSHOTS);
-
-  await writeHistory(retained);
 }
 
 export async function deleteSnapshot(domain: string): Promise<WebsiteSnapshot[]> {

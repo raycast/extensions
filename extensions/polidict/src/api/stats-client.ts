@@ -5,8 +5,18 @@ export interface DailyTrainingRecord {
   sessionCount: number;
 }
 
+export interface ProgressLevels {
+  inbox: number;
+  new: number;
+  learning: number;
+  learned: number;
+  mastered: number;
+}
+
 export interface UserStats {
   totalItems: number;
+  progressLevels?: ProgressLevels;
+  masteryThresholdDays?: number;
   newCount: number;
   learningCount: number;
   masteredCount: number;

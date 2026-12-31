@@ -27,7 +27,10 @@ Scan and clean developer caches, build artifacts, and orphaned dependencies to r
 
 - **Scan Caches** — Full scan with dashboard showing reclaimable space by category, inspect details, and clean selectively
 - **Clean Safe Caches** — Scan and instantly clean all safe caches with one click (with confirmation dialog showing what will be cleaned)
-- **Cache Status** — Menu bar showing total reclaimable space, refreshes daily
+- **Cache Status** — Menu bar showing total reclaimable space; scans again in the background once the last scan is a day old
+- **Reclaimable Space** (widget) — The space the last scan found, the part safe to clean and your free disk space, right in Root Search. Add it with Raycast's Manage Widgets command. It never scans on its own: it reads the last scan, which Cache Status renews once a day while it is in the menu bar, and marks a scan more than a day old as stale
+
+![Reclaimable Space widget in Root Search](media/reclaimable-space-widget.png)
 
 ## What It Scans
 

@@ -1,0 +1,539 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "stirling-pdf",
+  "title": "Stirling PDF",
+  "description": "Compress, merge, split, OCR, convert, protect, redact, watermark and sign PDF files with Stirling PDF, on the cloud API or your own server.",
+  "icon": "extension-icon.png",
+  "author": "xjo_nd",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "compress",
+    "convert",
+    "merge",
+    "ocr",
+    "pdf",
+    "redact",
+    "sign",
+    "signature",
+    "split",
+    "stirling",
+    "watermark"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "compress-pdf",
+      "title": "Compress PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Compress the PDF files selected in Finder or File Explorer.",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "optimizeLevel",
+          "title": "Compression Level",
+          "description": "Higher levels give smaller files and lower image quality.",
+          "type": "dropdown",
+          "required": false,
+          "default": "5",
+          "data": [
+            {
+              "title": "1 (lightest)",
+              "value": "1"
+            },
+            {
+              "title": "2",
+              "value": "2"
+            },
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "4",
+              "value": "4"
+            },
+            {
+              "title": "5 (default)",
+              "value": "5"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            },
+            {
+              "title": "9 (strongest)",
+              "value": "9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "merge-pdfs",
+      "title": "Merge PDFs",
+      "subtitle": "Stirling PDF",
+      "description": "Order several PDF files and merge them into one.",
+      "mode": "view"
+    },
+    {
+      "name": "split-pdf",
+      "title": "Split PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Split a PDF after given pages, by size, by pages per file or by number of files.",
+      "mode": "view"
+    },
+    {
+      "name": "ocr-pdf",
+      "title": "OCR PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Make scanned PDF files searchable.",
+      "mode": "view"
+    },
+    {
+      "name": "convert-to-pdf",
+      "title": "Convert to PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Convert Office documents, images or a web page to PDF.",
+      "mode": "view"
+    },
+    {
+      "name": "convert-from-pdf",
+      "title": "Convert from PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Convert PDF files to Word, text, Markdown, images or PDF/A.",
+      "mode": "view"
+    },
+    {
+      "name": "organize-pages",
+      "title": "Organize Pages",
+      "subtitle": "Stirling PDF",
+      "description": "Rotate, remove, extract or reorder the pages of a PDF.",
+      "mode": "view"
+    },
+    {
+      "name": "protect-pdf",
+      "title": "Protect / Unlock PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Add a password to PDF files or remove it.",
+      "mode": "view"
+    },
+    {
+      "name": "redact-pdf",
+      "title": "Redact PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Redact words or patterns in PDF files.",
+      "mode": "view"
+    },
+    {
+      "name": "sanitize-pdf",
+      "title": "Sanitize PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Remove JavaScript, embedded files, metadata, links or fonts from PDF files.",
+      "mode": "view"
+    },
+    {
+      "name": "watermark-pdf",
+      "title": "Watermark PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Add a text or image watermark to PDF files.",
+      "mode": "view"
+    },
+    {
+      "name": "sign-pdf",
+      "title": "Sign PDF",
+      "subtitle": "Stirling PDF",
+      "description": "Digitally sign PDF files with your certificate or the server's.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "backend",
+      "title": "Backend",
+      "description": "Where PDF files are processed. With Stirling Cloud, files and passwords you enter are sent to Stirling. You can switch at any time.",
+      "type": "dropdown",
+      "required": true,
+      "data": [
+        {
+          "title": "Stirling Cloud",
+          "value": "cloud"
+        },
+        {
+          "title": "Self-hosted",
+          "value": "selfHosted"
+        }
+      ]
+    },
+    {
+      "name": "cloudApiKey",
+      "title": "Stirling Cloud API Key",
+      "description": "Required for Stirling Cloud. Create it in Stirling under Settings > Preferences > API Keys.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Only for Stirling Cloud"
+    },
+    {
+      "name": "selfHostedUrl",
+      "title": "Self-hosted Server URL",
+      "description": "Required for a self-hosted server, for example http://localhost:8080.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "http://localhost:8080"
+    },
+    {
+      "name": "selfHostedApiKey",
+      "title": "Self-hosted API Key",
+      "description": "Needed only when login is enabled on your server.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Leave empty if login is disabled"
+    },
+    {
+      "name": "outputLocation",
+      "title": "Save Results",
+      "description": "Where new files are saved. The original is never overwritten.",
+      "type": "dropdown",
+      "required": false,
+      "default": "nextToOriginal",
+      "data": [
+        {
+          "title": "Next to the Original",
+          "value": "nextToOriginal"
+        },
+        {
+          "title": "In a Chosen Folder",
+          "value": "folder"
+        }
+      ]
+    },
+    {
+      "name": "outputFolder",
+      "title": "Results Folder",
+      "description": "Used when Save Results is set to In a Chosen Folder.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "get-finder-selection",
+      "title": "Get Selected Files",
+      "description": "Get the paths of the files selected in Finder or File Explorer, to pass them to the other tools."
+    },
+    {
+      "name": "compress-pdf",
+      "title": "Compress PDF",
+      "description": "Compress PDF files with Stirling PDF. Results are saved next to the originals or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "merge-pdfs",
+      "title": "Merge PDFs",
+      "description": "Merge several PDF files into one, in a given order, with Stirling PDF. The result is saved next to the first file or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "split-pdf",
+      "title": "Split PDF",
+      "description": "Split a PDF after given pages, by pages per file, by number of files or by size, into a ZIP file saved next to the original or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "ocr-pdf",
+      "title": "OCR PDF",
+      "description": "Make scanned PDF files searchable by adding a recognized text layer. Results are saved next to the originals or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "convert-pdf",
+      "title": "Convert PDF",
+      "description": "Convert PDF files to Word, OpenDocument, RTF, text, Markdown, PDF/A or images. Results are saved next to the originals or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "convert-to-pdf",
+      "title": "Convert to PDF",
+      "description": "Convert Office documents or images to PDF. Results are saved next to the originals or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "organize-pages",
+      "title": "Organize Pages",
+      "description": "Rotate, remove, keep, reorder or reverse the pages of a PDF. The result is saved next to the original or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "watermark-pdf",
+      "title": "Watermark PDF",
+      "description": "Add a text watermark to PDF files. Results are saved next to the originals or in the results folder chosen in the preferences."
+    },
+    {
+      "name": "read-pdf-text",
+      "title": "Read PDF Text",
+      "description": "Read the text of a PDF as Markdown to answer questions about it or summarize it, without saving a file."
+    }
+  ],
+  "ai": {
+    "instructions": "Stirling PDF processes PDF files on the user's Stirling server or on Stirling Cloud. Every tool that processes files takes explicit paths, absolute or starting with ~. When the user refers to the selected files (in Finder or File Explorer), call get-finder-selection first and pass its paths; never guess paths. Tools never overwrite a file: results are saved next to the originals or in the folder chosen in the preferences, and the tool returns their paths in savedFiles. Report the saved file names and any problem field exactly; never claim a file was created when savedFiles is empty. To answer questions about a PDF or summarize it, call read-pdf-text and answer from its text instead of dumping it; if read-pdf-text returns a note that no text was found, the PDF is scanned: run ocr-pdf, then read-pdf-text on the OCR result. For merge-pdfs, keep the order the user asked for. For split-pdf, give exactly one of afterPages, pagesPerFile, numberOfFiles or maxSize. Redacting, adding or removing passwords, sanitizing and signing are not available as tools: tell the user to run the Redact PDF, Protect / Unlock PDF, Sanitize PDF or Sign PDF commands.",
+    "evals": [
+      {
+        "input": "@stirling-pdf compress ~/Documents/report.pdf",
+        "mocks": {
+          "compress-pdf": {
+            "savedFiles": [
+              "/Users/me/Documents/report-compressed.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "compress-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Documents/report.pdf"
+                ]
+              }
+            }
+          },
+          {
+            "includes": "report-compressed.pdf"
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf merge ~/Desktop/b.pdf then ~/Desktop/a.pdf",
+        "mocks": {
+          "merge-pdfs": {
+            "savedFiles": [
+              "/Users/me/Desktop/b_merged.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "merge-pdfs",
+              "arguments": {
+                "paths": [
+                  "~/Desktop/b.pdf",
+                  "~/Desktop/a.pdf"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf summarize the PDF selected in Finder",
+        "mocks": {
+          "get-finder-selection": {
+            "files": [
+              "/Users/me/Documents/annual-report.pdf"
+            ]
+          },
+          "read-pdf-text": {
+            "text": "# Annual Report 2026\n\nRevenue grew 12% in every region. The board approved a new office in Lyon."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-finder-selection"
+          },
+          {
+            "callsTool": {
+              "name": "read-pdf-text",
+              "arguments": {
+                "path": "/Users/me/Documents/annual-report.pdf"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Summarizes the report: revenue grew 12% and a new office in Lyon was approved"
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf make ~/Scans/invoice.pdf searchable",
+        "mocks": {
+          "ocr-pdf": {
+            "savedFiles": [
+              "/Users/me/Scans/invoice-ocr.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "ocr-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Scans/invoice.pdf"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf convert ~/Documents/contract.pdf to Word",
+        "mocks": {
+          "convert-pdf": {
+            "savedFiles": [
+              "/Users/me/Documents/contract-converted.docx"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "convert-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Documents/contract.pdf"
+                ],
+                "format": "docx"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf split ~/Documents/book.pdf after pages 10 and 20",
+        "mocks": {
+          "split-pdf": {
+            "savedFiles": [
+              "/Users/me/Documents/book_split.zip"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "split-pdf",
+              "arguments": {
+                "path": "~/Documents/book.pdf",
+                "afterPages": "10,20"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf add a DRAFT watermark to ~/Documents/plan.pdf",
+        "mocks": {
+          "watermark-pdf": {
+            "savedFiles": [
+              "/Users/me/Documents/plan-watermarked.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "watermark-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Documents/plan.pdf"
+                ],
+                "text": "DRAFT"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf turn ~/Pictures/scan-1.png and ~/Pictures/scan-2.png into a PDF",
+        "mocks": {
+          "convert-to-pdf": {
+            "savedFiles": [
+              "/Users/me/Pictures/scan-1-converted.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "convert-to-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Pictures/scan-1.png",
+                  "~/Pictures/scan-2.png"
+                ]
+              }
+            }
+          },
+          {
+            "includes": "scan-1-converted.pdf"
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf remove pages 2 and 5 from ~/Documents/deck.pdf",
+        "mocks": {
+          "organize-pages": {
+            "savedFiles": [
+              "/Users/me/Documents/deck-removed-pages.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "organize-pages",
+              "arguments": {
+                "path": "~/Documents/deck.pdf",
+                "operation": "remove",
+                "pages": {
+                  "matches": "^2\\s*,\\s*5$"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf remove the password from ~/Documents/locked.pdf",
+        "mocks": {},
+        "expected": [
+          {
+            "not": {
+              "callsTool": "compress-pdf"
+            }
+          },
+          {
+            "includes": "Protect / Unlock PDF"
+          }
+        ],
+        "usedAsExample": false
+      }
+    ]
+  }
+}

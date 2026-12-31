@@ -10,10 +10,18 @@ export const formatTokens = (tokens: number | undefined): string => {
       (t) => t.toString(),
     )
     .when(
-      (t) => t < 1000000,
-      (t) => `${(t / 1000).toFixed(2)}K`,
+      (t) => t < 1e6,
+      (t) => `${(t / 1e3).toFixed(2)}K`,
     )
-    .otherwise((t) => `${(t / 1000000).toFixed(2)}M`);
+    .when(
+      (t) => t < 1e9,
+      (t) => `${(t / 1e6).toFixed(2)}M`,
+    )
+    .when(
+      (t) => t < 1e12,
+      (t) => `${(t / 1e9).toFixed(2)}B`,
+    )
+    .otherwise((t) => `${(t / 1e12).toFixed(2)}T`);
 };
 
 export const formatTokensAsMTok = (tokens: number | undefined): string => {

@@ -25,7 +25,7 @@ export const BACKENDS = [
 ] as const;
 
 export type Backend = (typeof BACKENDS)[number];
-export type BackendQuery = { backend: Backend; query: string };
+export type BackendQuery = { backend: Backend; query: string; replaces?: Backend };
 
 export type BackendResult = {
   backend: Backend;
@@ -45,12 +45,16 @@ export type BackendSearchDeps = {
 const QUERY = new RegExp(`^(${BACKENDS.join("|")}):(.*)$`);
 const MISSING_PACKAGE = /package not found|404 Not Found|no aqua-registry found/;
 
-export function parseBackendQuery(text: string): BackendQuery | undefined {
+// On a mise without the ubi backend (see UBI_REMOVED_IN) a ubi: query searches github: instead,
+// the backend mise names as its replacement.
+export function parseBackendQuery(text: string, options: { ubiRemoved?: boolean } = {}): BackendQuery | undefined {
   const match = QUERY.exec(text.trim());
   if (!match) return undefined;
   const query = match[2].trim();
   if (!query) return undefined;
-  return { backend: match[1] as Backend, query };
+  const backend = match[1] as Backend;
+  if (backend === "ubi" && options.ubiRemoved) return { backend: "github", query, replaces: "ubi" };
+  return { backend, query };
 }
 
 export async function searchBackend(

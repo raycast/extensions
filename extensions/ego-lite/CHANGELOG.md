@@ -1,3 +1,7 @@
+## [Fixed] - 2026-12-18
+
+- Debounce bookmark search filtering in **Search Bookmarks** so rapid IME candidate-selection updates do not flash or leave the unfiltered list visible.
+
 ## [Fixed] - 2026-10-27
 
 - Prevent bookmark search from exceeding Raycast's extension memory limit as the browser favicon database grows.

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "yap-dictation",
+  "title": "Yap Dictation",
+  "description": "Search, paste and copy what you dictated with the required Yap app, an offline dictation app for Mac, and open Yap.",
+  "icon": "extension-icon.png",
+  "author": "yapapp",
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-dictations",
+      "title": "Search Dictations",
+      "subtitle": "Yap",
+      "description": "Search everything you dictated with Yap, newest first, and paste or copy it.",
+      "mode": "view",
+      "keywords": [
+        "dictation",
+        "history",
+        "voice typing",
+        "speech to text",
+        "transcript"
+      ]
+    },
+    {
+      "name": "paste-last-dictation",
+      "title": "Paste Last Dictation",
+      "subtitle": "Yap",
+      "description": "Paste your most recent Yap dictation into the app in front, for example when it went to the wrong place.",
+      "mode": "no-view",
+      "keywords": [
+        "dictation",
+        "voice typing",
+        "speech to text",
+        "recent"
+      ]
+    },
+    {
+      "name": "copy-last-dictation",
+      "title": "Copy Last Dictation",
+      "subtitle": "Yap",
+      "description": "Copy your most recent Yap dictation to the clipboard.",
+      "mode": "no-view",
+      "keywords": [
+        "dictation",
+        "voice typing",
+        "speech to text",
+        "clipboard"
+      ]
+    },
+    {
+      "name": "open-yap",
+      "title": "Open Yap",
+      "subtitle": "Yap",
+      "description": "Open the Yap dictation app.",
+      "mode": "no-view",
+      "keywords": [
+        "dictation",
+        "voice typing",
+        "speech to text",
+        "dictate"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

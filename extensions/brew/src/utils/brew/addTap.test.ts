@@ -39,7 +39,12 @@ vi.mock("child_process", () => ({
     throw new Error("unexpected git call");
   },
 }));
-vi.mock("fs/promises", () => ({ access: async () => {}, chmod: async () => {} }));
+vi.mock("fs/promises", () => ({
+  access: async () => {},
+  chmod: async () => {},
+  writeFile: async () => {},
+  rm: async () => {},
+}));
 vi.mock("./paths", () => ({ brewPath: () => "/opt/homebrew/bin", brewExecutable: () => "/opt/homebrew/bin/brew" }));
 
 /** `brew tap-info` for a tap holding these formulae. */

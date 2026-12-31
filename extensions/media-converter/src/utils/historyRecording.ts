@@ -25,8 +25,12 @@ export async function recordConversionHistory(params: {
   mediaType: MediaType | "gif";
   trim?: TrimOptions;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   outputDir?: string;
   durationMs: number;
+  inputBytes?: number;
+  outputBytes?: number;
 }): Promise<void> {
   await appendHistory({
     operation: "convert",
@@ -37,10 +41,12 @@ export async function recordConversionHistory(params: {
     mediaType: params.mediaType,
     trim: params.trim,
     stripMetadata: params.stripMetadata,
+    removeLocation: params.removeLocation,
+    preserveFileDates: params.preserveFileDates,
     outputDir: params.outputDir,
     durationMs: params.durationMs,
-    inputBytes: sizeOf(params.input),
-    outputBytes: sizeOf(params.output),
+    inputBytes: params.inputBytes ?? sizeOf(params.input),
+    outputBytes: params.outputBytes ?? sizeOf(params.output),
   });
 }
 
@@ -49,6 +55,8 @@ export async function recordMergeHistory(params: {
   output: string;
   outputFormat: AllOutputExtension;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   outputDir?: string;
   durationMs: number;
 }): Promise<void> {
@@ -61,6 +69,8 @@ export async function recordMergeHistory(params: {
     outputFormat: params.outputFormat,
     mediaType,
     stripMetadata: params.stripMetadata,
+    removeLocation: params.removeLocation,
+    preserveFileDates: params.preserveFileDates,
     outputDir: params.outputDir,
     durationMs: params.durationMs,
     inputBytes: params.inputs.reduce((sum, input) => sum + sizeOf(input), 0),
@@ -73,6 +83,8 @@ export async function recordEditHistory(params: {
   output: string;
   outputFormat: AllOutputExtension;
   durationMs: number;
+  inputBytes?: number;
+  outputBytes?: number;
 }): Promise<void> {
   const mediaType = getMediaType(path.extname(params.output)) ?? getMediaType(path.extname(params.input)) ?? "video";
   await appendHistory({
@@ -82,7 +94,7 @@ export async function recordEditHistory(params: {
     outputFormat: params.outputFormat,
     mediaType,
     durationMs: params.durationMs,
-    inputBytes: sizeOf(params.input),
-    outputBytes: sizeOf(params.output),
+    inputBytes: params.inputBytes ?? sizeOf(params.input),
+    outputBytes: params.outputBytes ?? sizeOf(params.output),
   });
 }

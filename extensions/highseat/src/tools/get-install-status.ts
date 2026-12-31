@@ -7,5 +7,5 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site }: Input) => {
-  return request("get", "/sites/{site}/install", { path: { site } })
+  return request("get", "/sites/{site}/install-status", { path: { site } })
 })

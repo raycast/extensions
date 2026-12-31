@@ -6,18 +6,20 @@ import { execWithCleanEnv, isMac, isWindows } from "./utils";
 import { zedBuild } from "./preferences";
 
 export type ZedBuild = Preferences["build"];
-export type ZedBundleId = "dev.zed.Zed" | "dev.zed.Zed-Preview" | "dev.zed.Zed-Dev";
+export type ZedBundleId = "dev.zed.Zed" | "dev.zed.Zed-Preview" | "dev.zed.Zed-Dev" | "dev.zed.Zed-Nightly";
 
 const ZedBundleIdBuildMapping: Record<ZedBuild, { macos: ZedBundleId; windows: { name: string } }> = {
   Zed: { macos: "dev.zed.Zed", windows: { name: "Zed" } },
   "Zed Preview": { macos: "dev.zed.Zed-Preview", windows: { name: "Zed Preview" } },
   "Zed Dev": { macos: "dev.zed.Zed-Dev", windows: { name: "Zed Dev" } },
+  "Zed Nightly": { macos: "dev.zed.Zed-Nightly", windows: { name: "Zed Nightly" } },
 };
 
 const ZedDbNameMapping: Record<ZedBuild, string> = {
   Zed: "0-stable",
   "Zed Preview": "0-preview",
   "Zed Dev": "0-dev",
+  "Zed Nightly": "0-nightly",
 };
 
 /**
@@ -28,6 +30,7 @@ const ZedCliPaths: Record<ZedBuild, string> = {
   Zed: "/usr/local/bin/zed",
   "Zed Preview": "/usr/local/bin/zed-preview",
   "Zed Dev": "/usr/local/bin/zed-dev",
+  "Zed Nightly": "/usr/local/bin/zed-nightly",
 };
 
 /**
@@ -37,6 +40,7 @@ const ZedAppCliPaths: Record<ZedBuild, string> = {
   Zed: "/Applications/Zed.app/Contents/MacOS/cli",
   "Zed Preview": "/Applications/Zed Preview.app/Contents/MacOS/cli",
   "Zed Dev": "/Applications/Zed Dev.app/Contents/MacOS/cli",
+  "Zed Nightly": "/Applications/Zed Nightly.app/Contents/MacOS/cli",
 };
 
 export function getZedBundleId(build: ZedBuild): ZedBundleId {
@@ -107,6 +111,7 @@ const ZedProcessNameMapping: Record<ZedBundleId, string> = {
   "dev.zed.Zed": "Zed",
   "dev.zed.Zed-Preview": "Zed Preview",
   "dev.zed.Zed-Dev": "Zed Dev",
+  "dev.zed.Zed-Nightly": "Zed Nightly",
 };
 
 export async function closeZedWindow(windowTitle: string, bundleId: ZedBundleId): Promise<boolean> {

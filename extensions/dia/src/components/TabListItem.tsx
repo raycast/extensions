@@ -86,6 +86,7 @@ export function TabListItem({
     <List.Item
       icon={tab.url ? getFavicon(tab.url, { mask: Image.Mask.Circle }) : Icon.Globe}
       title={tab.title}
+      keywords={tab.url ? [tab.url] : undefined}
       subtitle={tab.url ? { value: getSubtitle(tab.url), tooltip: tab.url } : undefined}
       accessories={getAccessories(tab, { spaceTint, spaceLabel })}
       actions={

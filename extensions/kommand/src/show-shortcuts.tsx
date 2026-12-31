@@ -1,30 +1,25 @@
-import {
-  Action,
-  ActionPanel,
-  getFrontmostApplication,
-  List,
-} from "@raycast/api";
+import { ActionPanel, getFrontmostApplication, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import {
   collectShortcutKeyCodes,
   serializeKeyCodes,
   translateSerializedKeyCodes,
 } from "./lib/key-layout-helper";
-import {
-  findKommandAppPath,
-  getShortcutsForApp,
-  hasKommandLibrary,
-} from "./lib/database";
+import { getShortcutsForApp, hasKommandLibrary } from "./lib/database";
 import {
   groupByCategory,
   KommandNotInstalledView,
   KommandSetupView,
-  openKommand,
+  AddShortcutAction,
+  OpenKommandAction,
   ShortcutItem,
 } from "./lib/components";
+import { findKommandAppPath } from "./lib/launch";
 
 export default function ShowShortcuts() {
   const hasLibrary = hasKommandLibrary();
+  const [isSearching, setIsSearching] = useState(false);
 
   const {
     data: app,
@@ -74,12 +69,14 @@ export default function ShowShortcuts() {
     return kommandAppPath ? <KommandSetupView /> : <KommandNotInstalledView />;
   }
 
-  if (appError || dbError) {
+  if (appError || (!appLoading && !app?.bundleId) || dbError) {
     return (
       <List>
         <List.EmptyView
-          title="Something Went Wrong"
-          description={String(appError ?? dbError)}
+          title={dbError ? "Could Not Load Shortcuts" : "No Current App"}
+          description={
+            dbError ? String(dbError) : "Switch to an app and try again."
+          }
         />
       </List>
     );
@@ -93,10 +90,13 @@ export default function ShowShortcuts() {
       <List>
         <List.EmptyView
           title={`No Shortcuts for ${appName}`}
-          description="Open Kommand to add shortcuts for this app."
+          description="Add your first shortcut in Kommand."
           actions={
             <ActionPanel>
-              <Action title="Open Kommand" onAction={openKommand} />
+              <AddShortcutAction
+                target={{ kind: "app", bundleId: app?.bundleId }}
+              />
+              <OpenKommandAction />
             </ActionPanel>
           }
         />
@@ -110,9 +110,14 @@ export default function ShowShortcuts() {
     <List
       isLoading={isLoading}
       searchBarPlaceholder={`Search shortcuts in ${appName}`}
+      filtering
+      onSearchTextChange={(text) => setIsSearching(text.trim().length > 0)}
     >
       {favorites.length > 0 && (
-        <List.Section title="Favorites" subtitle={`${favorites.length}`}>
+        <List.Section
+          title="Favorites"
+          subtitle={isSearching ? undefined : `${favorites.length}`}
+        >
           {favorites.map((s) => (
             <ShortcutItem key={s.id} shortcut={s} keyLabels={keyLabels} />
           ))}
@@ -123,7 +128,7 @@ export default function ShowShortcuts() {
         <List.Section
           key={section.name}
           title={section.name}
-          subtitle={`${section.shortcuts.length}`}
+          subtitle={isSearching ? undefined : `${section.shortcuts.length}`}
         >
           {section.shortcuts.map((s) => (
             <ShortcutItem key={s.id} shortcut={s} keyLabels={keyLabels} />

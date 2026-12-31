@@ -1,16 +1,16 @@
 /**
- * Checks if the provided string is a valid URL
+ * Checks whether the provided string is a valid URL
  *
- * @param {string} string - The string to validate as a URL
- * @returns {boolean} - `true` if the string is a valid URL, otherwise `false`
+ * @param string - The string to validate as a URL
+ * @returns Whether the string is a valid URL
  */
-function isValidUrl(string: string): boolean {
+const isValidUrl = (string: string): boolean => {
   try {
     new URL(string);
     return true;
   } catch {
     return false;
   }
-}
+};
 
 export { isValidUrl };

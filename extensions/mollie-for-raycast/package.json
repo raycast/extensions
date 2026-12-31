@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mollie-for-raycast",
   "title": "Mollie",
-  "description": "See your daily Mollie sales revenue in the menu bar, browse and refund payments, manage subscriptions and create payment links.",
+  "description": "Check Mollie revenue, payments, refunds, payment links, invoices, customers, subscriptions and payouts.",
   "icon": "mollie-icon.png",
   "author": "otter",
   "categories": [
@@ -12,44 +12,268 @@
   "commands": [
     {
       "name": "transactionsMenuBar",
-      "title": "Show in Menu Bar",
+      "title": "Revenue in Menu Bar",
       "subtitle": "Mollie",
-      "description": "Shows your daily sales revenue in your menubar",
-      "mode": "menu-bar"
+      "description": "Today's revenue in your menu bar, compared to yesterday, with your balance and latest payments",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showAmount",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "title": "Menu Bar",
+          "label": "Show today's revenue",
+          "description": "Turn off to show only an icon, eg. when sharing your screen"
+        },
+        {
+          "name": "notify",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "title": "",
+          "label": "Notify me of new payments",
+          "description": "Shows a notification when payments come in, checked every 5 minutes"
+        }
+      ]
+    },
+    {
+      "name": "revenue",
+      "title": "Revenue",
+      "subtitle": "Mollie",
+      "description": "Revenue per day, week or month as a chart, by payment method, with CSV export",
+      "mode": "view"
     },
     {
       "name": "payments-list",
-      "title": "View Payments",
+      "title": "Search Payments",
       "subtitle": "Mollie",
-      "description": "View your latest 250 payments from Mollie",
+      "description": "Search payments, see details, refund or cancel them",
       "mode": "view"
     },
     {
       "name": "create-payment-link",
       "title": "Create Payment Link",
       "subtitle": "Mollie",
-      "description": "Create a Payment link and copy it to the clipboard",
+      "description": "Create a payment link, copy it and show a QR code to scan",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "amount",
+          "type": "text",
+          "placeholder": "Amount",
+          "required": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "placeholder": "Description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "payment-links",
+      "title": "Search Payment Links",
+      "subtitle": "Mollie",
+      "description": "Copy, share as QR, archive or delete your payment links",
       "mode": "view"
     },
     {
       "name": "subscriptions-list",
-      "title": "View Subscriptions",
+      "title": "Search Subscriptions",
       "subtitle": "Mollie",
-      "description": "View and manage your Mollie subscriptions",
+      "description": "See recurring revenue, upcoming payments and cancel subscriptions",
       "mode": "view"
+    },
+    {
+      "name": "customers",
+      "title": "Search Customers",
+      "subtitle": "Mollie",
+      "description": "Everything about a customer: what they paid, their subscriptions and how they can be charged",
+      "mode": "view"
+    },
+    {
+      "name": "balances",
+      "title": "Balance and Payouts",
+      "subtitle": "Mollie",
+      "description": "Your balance, next payout and where each payout came from",
+      "mode": "view"
+    },
+    {
+      "name": "invoices",
+      "title": "Search Invoices",
+      "subtitle": "Mollie",
+      "description": "Create, send and follow up invoices, and mark them as paid",
+      "mode": "view"
+    },
+    {
+      "name": "look-up",
+      "title": "Find in Mollie",
+      "subtitle": "Mollie",
+      "description": "Find the payment, payout, link, invoice or customer behind a copied ID, bank reference, email or amount",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "From clipboard",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-revenue",
+      "title": "Get Revenue",
+      "description": "Get gross revenue from paid payments in a period, in total and per payment method"
+    },
+    {
+      "name": "search-payments",
+      "title": "Search Payments",
+      "description": "Search recent payments by description, payer, amount, ID or status"
+    },
+    {
+      "name": "get-balance",
+      "title": "Get Balance",
+      "description": "Get the current balance, the next payout and the latest payouts"
+    },
+    {
+      "name": "create-payment-link",
+      "title": "Create Payment Link",
+      "description": "Create a payment link for an amount and description, and return its URL"
+    }
+  ],
+  "ai": {
+    "instructions": "Amounts come formatted for the user's locale; repeat them as given. For questions about revenue in a period (today, this week, last month), call get-revenue with explicit dates computed from the current date. Revenue is gross: paid payments, before refunds and Mollie fees. Link to a payment's dashboardUrl when you mention a specific payment. Only create a payment link when the user asks for one.",
+    "evals": [
+      {
+        "input": "@mollie-for-raycast How much did I make this week?",
+        "mocks": {
+          "get-revenue": {
+            "from": "2026-12-14T00:00:00.000Z",
+            "until": "2026-12-17T16:00:00.000Z",
+            "paidPayments": 12,
+            "revenue": "€ 845,50",
+            "byMethod": [
+              {
+                "method": "iDEAL",
+                "payments": 8,
+                "revenue": "€ 610,00"
+              },
+              {
+                "method": "Card",
+                "payments": 4,
+                "revenue": "€ 235,50"
+              }
+            ],
+            "averagePayment": [
+              "€ 70,46"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-revenue"
+          }
+        ]
+      },
+      {
+        "input": "@mollie-for-raycast Find the payment from Jansen",
+        "mocks": {
+          "search-payments": [
+            {
+              "id": "tr_7UhSN1zuXS",
+              "description": "Order 1042",
+              "amount": "€ 45,00",
+              "status": "paid",
+              "method": "iDEAL",
+              "paidBy": "J. Jansen",
+              "createdAt": "2026-12-12T10:14:00+00:00",
+              "paidAt": "2026-12-12T10:15:02+00:00",
+              "dashboardUrl": "https://my.mollie.com/dashboard/payments/tr_7UhSN1zuXS"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "search-payments"
+          }
+        ]
+      },
+      {
+        "input": "@mollie-for-raycast When is my next payout?",
+        "mocks": {
+          "get-balance": {
+            "balances": [
+              {
+                "currency": "EUR",
+                "available": "€ 1.204,10",
+                "pending": "€ 310,00",
+                "payoutSchedule": "every-day"
+              }
+            ],
+            "nextPayout": "€ 1.204,10",
+            "latestPayouts": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-balance"
+          }
+        ]
+      },
+      {
+        "input": "@mollie-for-raycast Make a payment link for €45 for a haircut",
+        "mocks": {
+          "create-payment-link": {
+            "url": "https://payment-links.mollie.com/payment/abc123",
+            "amount": "€ 45,00",
+            "profile": "My shop"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-payment-link",
+              "arguments": {
+                "amount": 45,
+                "description": {
+                  "includes": "aircut"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "testMode",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Test Mode",
+      "label": "Use test data",
+      "description": "Show and create test payments, links and subscriptions instead of live ones. Balances and payouts are always live."
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.0",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.0"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -58,6 +282,26 @@
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
   },
+  "widgets": [
+    {
+      "name": "revenue-today",
+      "title": "Revenue Today",
+      "description": "Today's revenue against yesterday, payments today, the last 7 days and your balance",
+      "interval": "5m"
+    },
+    {
+      "name": "revenue-chart",
+      "title": "Revenue Chart",
+      "description": "Today's revenue as it comes in, against yesterday, and the last 30 days",
+      "interval": "15m"
+    },
+    {
+      "name": "latest-payments",
+      "title": "Latest Payments",
+      "description": "Your latest paid payments with amount, method and time",
+      "interval": "5m"
+    }
+  ],
   "platforms": [
     "macOS"
   ]

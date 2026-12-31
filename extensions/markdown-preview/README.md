@@ -1,70 +1,57 @@
 # Markdown Preview for Raycast
 
-A simple and efficient Raycast extension for real-time Markdown content preview.
+Write, paste or select Markdown and preview it in Raycast, then copy it as rich text, Markdown or HTML, or open it in your browser.
 
-## Features
+## Commands
 
-- ✅ Intuitive input interface with large text area
-- ✅ Real-time Markdown preview
-- ✅ Full Markdown syntax support (GitHub Flavored Markdown)
-- ✅ Content statistics (characters, words, lines)
-- ✅ Quick actions: copy, paste, back to editor
-- ✅ Convenient keyboard shortcuts
+| Command                   | What it does                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Preview Markdown**      | Opens an editor that keeps your draft between sessions. Type a line in the command's argument to preview it straight away. |
+| **Preview Selected Text** | Previews the Markdown selected in the frontmost app. Opens the editor when nothing is selected.                            |
+| **Preview Clipboard**     | Previews the text in the clipboard.                                                                                        |
+| **Preview Markdown File** | Previews the `.md`, `.markdown`, `.mdx` or `.txt` file selected in Finder.                                                 |
+| **Recent Previews**       | Lists the last 20 documents you previewed, to reopen, edit, copy or remove them.                                           |
+| **Convert to Markdown**   | Turns the selected text, or the clipboard, into clean Markdown with Raycast AI.                                            |
 
-## Usage
+## Preview actions
 
-1. Open Raycast (`Cmd + Space`)
-2. Type "Preview Markdown" or "pm"
-3. Enter your Markdown content in the text area
-4. Press `Enter` or use `Cmd + Enter` to see the preview
-5. Use available actions to copy content or return to editor
+- **Copy as Rich Text** (`⌘⇧R`): paste formatted text into Mail, Notes or a document editor
+- **Copy Markdown** (`⌘⇧C`) and **Copy HTML** (`⌘⌥C`)
+- **Back to Editor** or **Edit in Editor** (`⌘E`)
+- **Open in Browser** (`⌘O`) and **Show HTML File in Finder** (`⌘⇧F`): export a styled HTML page
+- **Summarize** (`⌘⇧U`) and **Translate to…** (`⌘⇧T`) with Raycast AI
 
-## Keyboard Shortcuts
+Enter runs the copy action chosen in the preferences (rich text by default). The preview's sidebar shows words, characters, lines, headings and reading time.
 
-### Editor Mode
+## Editor actions
 
-- `Cmd + Enter` : Preview Markdown
-- `Cmd + Shift + K` : Clear content
+- **Preview Markdown** (`⌘↵`). Enter inserts a new line in the text area.
+- **Paste from Clipboard** (`⌘⌥V`) and **New Document** (`⌘N`)
+- **Fix Markdown** (`⌘⇧F`) and **Rewrite** (`⌘⇧W`: shorter, clearer, more formal) with Raycast AI, then **Replace in Editor**
 
-### Preview Mode
+## Raycast AI
 
-- `Cmd + Backspace` : Back to editor
-- `Cmd + C` : Copy Markdown
-- `Cmd + Shift + C` : Copy generated HTML
+The AI actions, the **Convert to Markdown** command and the AI Chat tools need Raycast Pro. Without it they are hidden or explain why they are unavailable, and everything else keeps working.
 
-## Supported Markdown Syntax
+In AI Chat, mention `@markdown-preview` to convert Markdown to HTML or to count its words, headings and reading time.
 
-The extension supports full Markdown syntax, including:
+## Preferences
 
-- Headings (`#`, `##`, `###`, etc.)
-- **Bold** and _italic_ text
-- Bullet and numbered lists
-- Links and images
-- Inline code and code blocks
-- Quotes
-- Tables
-- And much more!
+- **Primary Action in Preview**: what Enter copies.
+- **Line Breaks**: turn single line breaks into `<br>` in copied and exported HTML, like GitHub comments. Off by default so the HTML matches the preview.
+- **Sanitize HTML**: remove scripts and unsafe attributes from copied HTML. Pages opened in the browser or saved as files are always sanitized.
 
-## Installation
+## Rendering
 
-1. Clone this repository
-2. Run `npm install`
-3. Run `npm run dev` for development or `npm run build` to build
+The preview uses Raycast's own CommonMark renderer, so it may not show everything that GitHub does. Raw HTML in particular is not rendered. The copied and exported HTML comes from [marked](https://marked.js.org) with GitHub Flavored Markdown: tables, task lists, strikethrough and autolinks. Use **Open in Browser** to see that version.
 
 ## Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Development mode
-npm run dev
-
-# Build
-npm run build
-
-# Linting
+npm run dev    # run the extension in Raycast
 npm run lint
+npm run build
 ```
 
 ## License

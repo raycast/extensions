@@ -2,6 +2,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { createApiClient } from "../api";
 import { queryKeys, readSharedCache, writeSharedCache } from "../features/shared/query-keys";
+import { currentAiQuota } from "../services/ai-quota";
 
 export function useUserProfile(authIdentity: string) {
   const [revision, setRevision] = useState(() => queryKeys.profile.revision(authIdentity));
@@ -42,11 +43,17 @@ export function useUserProfile(authIdentity: string) {
     return revalidateProfile();
   };
 
+  const aiQuota = currentAiQuota(data?.aiQuota);
+
   return {
     profile: data,
     isPlusUser: data?.isPlusUser ?? false,
+    /** Polidict AI is offered: unlimited, or a free allowance (possibly spent). */
+    hasServerAI: (data?.isAiUnlimited ?? false) || aiQuota !== null,
+    aiQuota,
     canAddLearningItems: data?.canAddLearningItems ?? true,
     canCreateGroups: data?.canCreateGroups ?? true,
+    limits: data?.limits,
     isLoading,
     error,
     revalidate,

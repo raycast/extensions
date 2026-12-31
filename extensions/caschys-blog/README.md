@@ -19,6 +19,12 @@ AI results contain cleaned feed excerpts. The assistant instructions require ret
 
 Article results are cached for ten minutes. If a refresh fails, the extension keeps the last cached result available.
 
+## Latest Headlines widget
+
+Add **Latest Headlines** in Raycast's **Manage Widgets**. Choose **Widget Settings** to switch between rows and tiles or filter recent headlines by an exact category name. Publication time and categories can each be turned off. Hover over the accessory to read the full headline and its selected details. A clock marks cached results after a failed refresh.
+
+![Latest Headlines in Root Search](media/latest-headlines.png)
+
 ## Development
 
 ```bash

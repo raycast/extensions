@@ -16,6 +16,7 @@ const SENDER = "sender-0";
 const MAX_MESSAGE = 64 * 1024; // Cast messages are capped at 64 KiB; anything larger is a broken or hostile peer
 const DEFAULT_MEDIA_RECEIVER = "CC1AD845";
 const MIRRORING_RECEIVER = "0F5096E8"; // the receiver Chrome uses for tab/screen mirroring
+const LAUNCH_TIMEOUT_MS = 30000; // how long a receiver app may take to start
 
 function varint(n) {
   const out = [];
@@ -89,20 +90,46 @@ class CastClient {
     this.closeListeners = [];
   }
 
-  connect(host, port = 8009, timeoutMs = 8000) {
+  /**
+   * Connects, retrying until `totalMs` has passed: a device in Wi-Fi power save can ignore the first attempts and only
+   * wake after a few seconds of traffic.
+   */
+  async connect(host, port = 8009, totalMs = 20000) {
+    const deadline = Date.now() + totalMs;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.connectOnce(host, port, Math.min(6000, deadline - Date.now()));
+      } catch (e) {
+        if (Date.now() + 1000 >= deadline) throw e;
+        this.log?.(`connect attempt ${attempt} failed (${e.message}), retrying`);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  }
+
+  connectOnce(host, port, timeoutMs) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Timed out connecting to ${host}:${port}`)), timeoutMs);
+      let connected = false;
       const socket = tls.connect({ host, port, rejectUnauthorized: false }, () => {
+        connected = true;
         clearTimeout(timer);
         this.log?.(`connected to ${host}:${port}`);
         this.send("receiver-0", NS.connection, { type: "CONNECT" });
         this.heartbeat = setInterval(() => this.send("receiver-0", NS.heartbeat, { type: "PING" }), 5000);
         resolve();
       });
-      socket.on("error", (e) => {
+      // A failed attempt is discarded quietly: no close listeners, no late connection.
+      const fail = (e) => {
         clearTimeout(timer);
-        this.log?.(`socket error: ${e.message}`);
+        socket.removeAllListeners();
+        socket.on("error", () => {});
+        socket.destroy();
         reject(e);
+      };
+      const timer = setTimeout(() => fail(new Error(`Timed out connecting to ${host}:${port}`)), timeoutMs);
+      socket.on("error", (e) => {
+        this.log?.(`socket error: ${e.message}`);
+        if (!connected) fail(e);
       });
       socket.on("close", () => {
         this.log?.("socket closed");
@@ -196,7 +223,7 @@ class CastClient {
   }
 
   /** Launch a receiver app (or reuse it if already running); returns { appId, sessionId, transportId }. */
-  async launch(appId, timeoutMs = 30000) {
+  async launch(appId, timeoutMs = LAUNCH_TIMEOUT_MS) {
     const find = (status) => status?.applications?.find((a) => a.appId === appId);
     let app = find(await this.getStatus());
     if (!app) {
@@ -238,4 +265,4 @@ class CastClient {
   }
 }
 
-module.exports = { CastClient, NS, DEFAULT_MEDIA_RECEIVER, MIRRORING_RECEIVER, encode, decode };
+module.exports = { CastClient, NS, DEFAULT_MEDIA_RECEIVER, MIRRORING_RECEIVER, LAUNCH_TIMEOUT_MS, encode, decode };

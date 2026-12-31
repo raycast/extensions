@@ -1,5 +1,15 @@
 # Reddit Search Changelog
 
+## [Browse Feeds, Comment Threads, Inbox, and Official Reddit OAuth] - 2026-12-09
+
+### Added
+
+- **Browse Feed** — browse Popular, All, Home (when signed in), favorite subreddits, subscribed communities, or jump to any `r/subreddit` with sorting (Best, Hot, New, Rising, Top by time range).
+- **Read Thread & Comments** — full post and nested comment thread reader available in Browse Feed, Inbox & Saved, and Search Reddit (`⌘⇧T` / `Ctrl+Shift+T`), with comment sorting, `/api/morechildren` expansion, author profiles, and subreddit info.
+- **Inbox & Saved** — inspect your Reddit inbox (All, Unread, Comment Replies, Direct Messages), Saved items, Upvoted items, and Subscribed Subreddits, with reply, mark-read, unsave, and unsubscribe actions.
+- **Reddit Account** — sign in with official Reddit OAuth2 (`OAuth.PKCEClient` + `oauth.reddit.com`), inspect local token status and live account karma/scopes/rate limits, refresh tokens, and revoke tokens on sign-out.
+- **Official OAuth2 interactions** — upvote, downvote, save/unsave, reply to posts and comments, and subscribe/unsubscribe when signed in, while keeping anonymous browsing working via Reddit's public Atom RSS feed.
+
 ## [Fixes] - 2026-07-25
 
 - Opening a favorite subreddit now loads its posts (it was hitting an empty-query search endpoint that returned nothing).

@@ -10,7 +10,9 @@
     "erics118",
     "mlnchk",
     "pernielsentikaer",
-    "0xdhrv"
+    "0xdhrv",
+    "mattiacolombomc",
+    "chrismessina"
   ],
   "pastContributors": [
     "thomaslombart"
@@ -23,6 +25,58 @@
       "subtitle": "CleanShot X",
       "description": "Show Screenshots History",
       "icon": "open-history.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "browse-captures",
+      "title": "Browse Captures",
+      "subtitle": "CleanShot X",
+      "description": "Browse recent captures in a grid and copy, paste, annotate, or save them",
+      "icon": "open-history.png",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "pasteShortcut",
+          "title": "Paste Shortcut",
+          "description": "Keyboard shortcut for \"Paste to Frontmost App\" in the grid",
+          "type": "dropdown",
+          "required": false,
+          "default": "cmd+shift+enter",
+          "data": [
+            {
+              "title": "⌘ ⇧ ↵",
+              "value": "cmd+shift+enter"
+            },
+            {
+              "title": "⌘ ⇧ V",
+              "value": "cmd+shift+v"
+            },
+            {
+              "title": "⌥ ↵",
+              "value": "opt+enter"
+            },
+            {
+              "title": "No Shortcut",
+              "value": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "copy-last-capture",
+      "title": "Copy Last Capture",
+      "subtitle": "CleanShot X",
+      "description": "Copy the most recent capture to the clipboard",
+      "icon": "clipboard.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-captures-folder",
+      "title": "Open Captures Folder",
+      "subtitle": "CleanShot X",
+      "description": "Open the folder where CleanShot X saves captures",
+      "icon": "view-uploads.png",
       "mode": "no-view"
     },
     {
@@ -45,10 +99,6 @@
               "value": "general"
             },
             {
-              "title": "Wallpaper",
-              "value": "wallpaper"
-            },
-            {
               "title": "Shortcuts",
               "value": "shortcuts"
             },
@@ -57,12 +107,16 @@
               "value": "quickaccess"
             },
             {
-              "title": "Recording",
-              "value": "recording"
+              "title": "Wallpaper",
+              "value": "wallpaper"
             },
             {
               "title": "Screenshots",
               "value": "screenshots"
+            },
+            {
+              "title": "Screen Recording",
+              "value": "recording"
             },
             {
               "title": "Annotate",
@@ -134,6 +188,28 @@
             {
               "title": "Pin",
               "value": "pin"
+            }
+          ]
+        },
+        {
+          "name": "display",
+          "type": "text",
+          "placeholder": "Display (1 = Main)",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "type": "dropdown",
+          "placeholder": "Cursor",
+          "required": false,
+          "data": [
+            {
+              "title": "Show Cursor",
+              "value": "true"
+            },
+            {
+              "title": "Hide Cursor",
+              "value": "false"
             }
           ]
         }
@@ -288,6 +364,28 @@
               "value": "pin"
             }
           ]
+        },
+        {
+          "name": "seconds",
+          "type": "text",
+          "placeholder": "Seconds",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "type": "dropdown",
+          "placeholder": "Cursor",
+          "required": false,
+          "data": [
+            {
+              "title": "Show Cursor",
+              "value": "true"
+            },
+            {
+              "title": "Hide Cursor",
+              "value": "false"
+            }
+          ]
         }
       ]
     },
@@ -435,16 +533,16 @@
     "Applications"
   ],
   "dependencies": {
-    "@raycast/api": "^1.73.3",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.12.12",
-    "@types/react": "^19.0.10",
-    "eslint": "^8.51.0",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
     "prettier": "^3.2.5",
-    "typescript": "^5.2.2"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",

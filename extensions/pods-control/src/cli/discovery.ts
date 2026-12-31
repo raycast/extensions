@@ -14,13 +14,11 @@ function isExecutableFile(path: string): boolean {
     // Directories also pass the X_OK check; only accept regular files.
     return statSync(path).isFile();
   } catch {
-    // Missing or not executable.
     return false;
   }
 }
 
-// A saved CLI Path replaces the search paths, even when it is invalid, so setup reports the bad
-// setting (`invalid-cli-path`) instead of quietly using a different CLI.
+// Falling back would hide an invalid CLI Path.
 export function findCliPath(): string | null {
   const customPath = getConfiguredCliPath();
   const candidates = customPath ? [customPath] : CLI_SEARCH_PATHS;
@@ -31,7 +29,7 @@ export function findCliPath(): string | null {
   return null;
 }
 
-/** The CLI inside a Homebrew keg. Discovery deliberately does not search this path. */
+// Searching the keg directly would hide a broken Homebrew link.
 export function brewPrefixCliPath(prefix: string): string {
   return join(prefix, "bin", CLI_BINARY_NAME);
 }

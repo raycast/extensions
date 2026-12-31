@@ -8,7 +8,10 @@ vi.mock("execa", () => ({
   execa: execaMock,
 }));
 
-import { applySettingsAndReload } from "../../src/lib/handy";
+import {
+  applySettingsAndReload,
+  selectModelInHandy,
+} from "../../src/lib/handy";
 
 const CUSTOM_APP_PATH = "/Users/me/Apps/Handy Beta+.app";
 const CUSTOM_BINARY_PATH = `${CUSTOM_APP_PATH}/Contents/MacOS/Handy`;
@@ -170,5 +173,36 @@ describe("applySettingsAndReload", () => {
     ]);
     expect(execaMock).not.toHaveBeenCalledWith("open", expect.anything());
     expectOnlyConfiguredInstallTargeted();
+  });
+});
+
+describe("selectModelInHandy", () => {
+  beforeEach(() => {
+    execaMock.mockReset();
+  });
+
+  it.each([
+    ["OK", "ok"],
+    ["NOT_RUNNING", "not-running"],
+    ["NO_TRAY", "no-tray"],
+    ["NOT_FOUND", "not-found"],
+    ["something else", "failed"],
+  ])("maps script output %s to %s", async (stdout, expected) => {
+    execaMock.mockResolvedValue({ stdout });
+    expect(await selectModelInHandy("Turbo")).toBe(expected);
+  });
+
+  it("reports a missing Accessibility permission", async () => {
+    execaMock.mockRejectedValue(
+      new Error(
+        "execution error: System Events got an error: osascript is not allowed assistive access. (-1719)",
+      ),
+    );
+    expect(await selectModelInHandy("Turbo")).toBe("no-permission");
+  });
+
+  it("reports other osascript errors as failed", async () => {
+    execaMock.mockRejectedValue(new Error("execution error: boom (-1728)"));
+    expect(await selectModelInHandy("Turbo")).toBe("failed");
   });
 });

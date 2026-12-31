@@ -1,5 +1,9 @@
 # FocusTask Changelog
 
+## [Fix selected list on create] - 2026-12-04
+
+- Honor the List picker when creating a task (the form stored `listId` but submitted `checklistId`, so every task landed in the default list)
+
 ## [Detail View + Enhancements + Modernize] - 2026-10-18
 
 - `add`: `Detail` view in "search"

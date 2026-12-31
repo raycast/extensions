@@ -9,6 +9,7 @@ export type SshErrorKind =
   | "timeout"
   | "network"
   | "remote-cmd"
+  | "slurm-missing"
   | "unknown";
 
 export type SshErrorInfo = {
@@ -48,6 +49,28 @@ function extractText(err: unknown): { stderr: string; message: string } {
   return { stderr: "", message: String(err) };
 }
 
+// Lines that stock SSH / remote login shells emit to stderr but that never
+// indicate a real failure. The macOS GUI locale (forwarded via SendEnv) is the
+// worst offender: without stripping it, a genuinely-failed remote command
+// (e.g. `scontrol show job` for a finished job) reported the locale warning as
+// its message instead of the real "Invalid job id specified". We normalize the
+// locale in ssh.ts so this shouldn't fire, but keep the filter for clusters or
+// SSH configs that inject it some other way.
+const BENIGN_STDERR = [
+  /warning:\s*setlocale/i,
+  /cannot change locale/i,
+  /^\s*Warning: Permanently added .* to the list of known hosts\.?\s*$/i,
+  /^\s*Pseudo-terminal will not be allocated/i,
+];
+
+function stripBenign(stderr: string): string {
+  return stderr
+    .split("\n")
+    .filter((line) => line.trim() && !BENIGN_STDERR.some((re) => re.test(line)))
+    .join("\n")
+    .trim();
+}
+
 function firstLine(s: string, max = 200): string {
   const line =
     s
@@ -66,12 +89,19 @@ export function classifySshError(err: unknown, host?: string): SshErrorInfo {
     // If a caller passes an already-classified error, just rehome the host.
     return { ...err.info, host: err.info.host ?? host };
   }
-  const { stderr, message } = extractText(err);
-  const raw = stderr || message || "Unknown error";
+  const { stderr: rawStderr, message } = extractText(err);
+  const stderr = stripBenign(rawStderr);
+  const raw = rawStderr || message || "Unknown error";
   const haystack = `${stderr}\n${message}`;
 
   // Auth
-  if (/Permission denied|publickey|password:|verification code|Two-factor|Could not request channel/i.test(haystack)) {
+  // OpenSSH says "Permission denied (publickey,…)" / "Permission denied, please try
+  // again." — not Slurm's "Access/permission denied", which is a site policy.
+  if (
+    /Permission denied( \(|, please)|publickey|password:|verification code|Two-factor|Could not request channel/i.test(
+      haystack,
+    )
+  ) {
     return {
       kind: "auth",
       host,
@@ -159,6 +189,7 @@ export function classifySshError(err: unknown, host?: string): SshErrorInfo {
       host,
       title: host ? `${host}: command failed` : "Remote command failed",
       message: firstLine(stderr),
+      hint: remoteHint(stderr),
       raw,
     };
   }
@@ -170,6 +201,20 @@ export function classifySshError(err: unknown, host?: string): SshErrorInfo {
     message: firstLine(message || raw),
     raw,
   };
+}
+
+// Plain-language reasons for Slurm refusals that otherwise read as cryptic RPC errors.
+export function remoteHint(stderr: string): string | undefined {
+  if (/Access\/permission denied|Access denied|Permission denied/i.test(stderr)) {
+    return "This cluster hides this information from regular users (Slurm PrivateData).";
+  }
+  if (/Unable to contact slurm controller|Socket timed out on send\/recv|Zero Bytes were transmitted/i.test(stderr)) {
+    return "The Slurm controller didn't answer — it may be down or overloaded. Retry in a moment.";
+  }
+  if (/Invalid user for SlurmUser|Invalid account|User not found/i.test(stderr)) {
+    return "Slurm doesn't know your user on this cluster (no association).";
+  }
+  return undefined;
 }
 
 export function toSshError(err: unknown, host?: string): SshError {
@@ -186,6 +231,18 @@ export function makeHostNotInConfigError(host: string): SshError {
     message: "There's no matching Host entry for this alias.",
     hint: 'Add a Host entry to ~/.ssh/config or pick another host in "Select Clusters".',
     raw: `resolveHost('${host}') returned null`,
+  });
+}
+
+export function makeSlurmNotFoundError(host: string): SshError {
+  return new SshError({
+    kind: "slurm-missing",
+    host,
+    title: withHost("Slurm commands not found", host),
+    message:
+      "squeue isn't on this host's PATH — not by default, not in /opt/slurm or /usr/local, and not after a login shell with `module load slurm`.",
+    hint: "Load Slurm in ~/.bashrc (above any early return), or point the alias at a login node.",
+    raw: "squeue: command not found",
   });
 }
 

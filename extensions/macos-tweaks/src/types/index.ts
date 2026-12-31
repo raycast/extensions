@@ -67,6 +67,9 @@ export interface TweakState extends TweakDefinition {
   isModified: boolean;
 }
 
+/** What the widget passes to My Tweaks: the id of the tweak to select. */
+export type MyTweaksContext = { select?: string };
+
 export const CATEGORY_META: Record<TweakCategory, { title: string; icon: Icon }> = {
   finder: { title: "Finder", icon: Icon.Finder },
   dock: { title: "Dock", icon: Icon.AppWindowList },

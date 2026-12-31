@@ -1,5 +1,5 @@
 import { LocalStorage, showToast, Toast } from "@raycast/api";
-import { getFeeds, Feed } from "../feeds";
+import { getFeeds, type Feed } from "../utils/feed-data";
 import Parser from "rss-parser";
 
 const parser = new Parser({});

@@ -38,8 +38,20 @@
       "description": "Show Zabbix Hosts"
     }
   ],
+  "widgets": [
+    {
+      "name": "problems-list",
+      "title": "Problems",
+      "description": "Show recent Zabbix problems from the selected Zabbix server"
+    },
+    {
+      "name": "problems-counter",
+      "title": "Problems Counter by Severity",
+      "description": "Counter of current Zabbix problems by severity from the selected Zabbix server"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.23",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.7"
   },
   "devDependencies": {
@@ -48,6 +60,6 @@
     "@types/react": "^19.2.17",
     "eslint": "^10.7.0",
     "prettier": "^3.9.5",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   }
 }

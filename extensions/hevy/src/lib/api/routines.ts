@@ -1,4 +1,4 @@
-import type { RoutinesRequest, RoutinesResponse } from "../types";
+import type { Routine, RoutinesRequest, RoutinesResponse } from "../types";
 import { fetchFromHevyAPI } from "./fetch";
 
 export async function getRoutines(request?: RoutinesRequest): Promise<RoutinesResponse> {
@@ -16,4 +16,19 @@ export async function getRoutines(request?: RoutinesRequest): Promise<RoutinesRe
   }
 
   return fetchFromHevyAPI<RoutinesResponse>("/v1/routines", params);
+}
+
+export async function getAllRoutines(): Promise<Routine[]> {
+  const first = await getRoutines({ page: 1 });
+  const routines = new Map(first.routines.map((routine) => [routine.id, routine]));
+
+  for (let page = 2; page <= first.page_count; page++) {
+    const result = await getRoutines({ page });
+    for (const routine of result.routines) {
+      routines.set(routine.id, routine);
+    }
+  }
+
+  const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+  return Array.from(routines.values()).sort((a, b) => collator.compare(a.title, b.title));
 }

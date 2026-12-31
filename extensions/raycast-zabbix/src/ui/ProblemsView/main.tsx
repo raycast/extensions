@@ -1,15 +1,14 @@
 import * as React from "react";
 import * as Types from "@ui/types";
-import * as LocalStorageKey from "@ui/localstorage";
 import * as ContextGlobal from "@ui/context";
 import * as Context from "./context";
-import { List, LocalStorage, useNavigation } from "@raycast/api";
+import { List, useNavigation } from "@raycast/api";
 import { useLocalStorage } from "@raycast/utils";
 import { ZabbixParamsTriggerGet } from "@api/zabbix/types";
 import { LocalStorageZabbixServer } from "@ui/types";
 import { LocalStorageKeyZabbixServer } from "@ui/localstorage";
 import { ServerForm } from "@ui/ServerForm/main";
-import { LoadData } from "./function";
+import { GetProblemsParams, LoadData } from "./function";
 import { ListItems } from "./components/items";
 import { SearchBarAccessory } from "@ui/components/searchbar";
 
@@ -64,36 +63,7 @@ export function ProblemsView(props: props): React.JSX.Element {
     if (!props.params && server !== SelectedZabbixServer) SetData(undefined);
 
     /* Set Params */
-    const params =
-      props.params ??
-      ({
-        output: ["triggerid"],
-        monitored: true,
-        only_true: true,
-        min_severity: 3,
-        selectItems: ["itemid", "name_resolved", "lastvalue", "units"],
-        selectLastEvent: ["name", "severity", "clock", "acknowledged"],
-        selectHosts: ["name", "description"],
-        sortfield: "lastchange",
-        sortorder: "DESC",
-      } as ZabbixParamsTriggerGet);
-    if (props.params) {
-      /* Override User Defined Params */
-      params.output = ["triggerid"];
-      params.selectItems = ["itemid", "name_resolved", "lastvalue", "units"];
-      params.selectLastEvent = ["name", "severity", "clock", "acknowledged"];
-      params.selectHosts = ["name", "description"];
-    } else {
-      /* Change min_severity */
-      try {
-        const minSeverity = await LocalStorage.getItem<number>(
-          LocalStorageKey.KeyProblemsMinSeverity(server),
-        );
-        if (minSeverity) params.min_severity = minSeverity;
-      } catch (error) {
-        console.warn(error);
-      }
-    }
+    const params = await GetProblemsParams(server, props.params);
 
     /* Load Data */
     await LoadData(ZabbixServer, server, params, SetData);

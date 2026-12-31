@@ -1,14 +1,12 @@
 /**
  * Memory command: pressure history, RAM composition, and every running app
- * sorted by memory footprint.
+ * sorted by memory footprint
  */
 
 import { Color, Icon, List } from "@raycast/api";
-import { AppGroupActions } from "./components/Actions";
-import { ErrorNotice } from "./components/ErrorNotice";
-import { InactiveNotice } from "./components/InactiveNotice";
+import { AppGroupActions } from "./components/AppGroupActions";
 import { RangeDropdown } from "./components/RangeDropdown";
-import { UpdateNotice } from "./components/UpdateNotice";
+import { statusNotice } from "./components/Notices";
 import { AppGroup } from "./data/types";
 import { useLiveStats } from "./hooks/useLiveStats";
 import { generateAreaChart, generateStackedBar } from "./utils/charts";
@@ -17,7 +15,7 @@ import { memorySlices, memorySubtitle, pressureColor } from "./utils/memory";
 
 const ONE_GB = 1024 * 1024 * 1024;
 
-/** Red above 2 GB, orange above 1 GB, blue otherwise. */
+/** Red above 2 GB, orange above 1 GB, blue otherwise */
 function memoryTagColor(bytes: number): Color {
   if (bytes > 2 * ONE_GB) {
     return Color.Red;
@@ -29,23 +27,19 @@ function memoryTagColor(bytes: number): Color {
 }
 
 export default function Command() {
-  const stats = useLiveStats({ sortMetric: "memory" });
+  const stats = useLiveStats("memory");
   const snapshot = stats.snapshot;
 
   if (stats.isLoading) {
     return <List isLoading searchBarPlaceholder="Loading memory telemetry..." />;
   }
-  if (stats.error !== undefined) {
-    return <ErrorNotice error={stats.error} onRetry={stats.refresh} />;
-  }
-  if (stats.outdatedVersion !== null) {
-    return <UpdateNotice installedVersion={stats.outdatedVersion} />;
-  }
-  if (!stats.isAppRunning || snapshot === null) {
-    return <InactiveNotice />;
+  // statusNotice also covers a missing snapshot
+  const notice = statusNotice(stats);
+  if (notice !== null || snapshot === null) {
+    return notice;
   }
 
-  // Both charts are shown in the detail pane of every row, so build them once.
+  // Both charts are shown in the detail pane of every row, so build them once
   const pressureValues = stats.history.map((point) => point.memoryPressure);
   const pressureChart = generateAreaChart(pressureValues, {
     label: "Memory Pressure",
@@ -62,7 +56,7 @@ export default function Command() {
     memorySubtitle(snapshot),
   );
 
-  // The timestamp in the image title changes every tick, which makes Raycast redraw the image.
+  // The timestamp in the image title changes every tick, which makes Raycast redraw the image
   const tick = snapshot.timestamp;
   const markdown =
     "![Memory Pressure - " +
@@ -107,7 +101,7 @@ interface AppMetadataProps {
   app: AppGroup;
 }
 
-/** The right-hand metadata column of the detail pane. */
+/** The right-hand metadata column of the detail pane */
 function AppMetadata(props: AppMetadataProps) {
   const app = props.app;
 

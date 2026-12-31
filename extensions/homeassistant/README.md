@@ -55,6 +55,23 @@ Manage your smart home with Raycast 🚀
 
 and all in real time 🚀
 
+## Widgets
+
+With Raycast 2.16 or newer the extension provides widgets for Root Search. Run **Manage Widgets** to add them, and choose their entities with the actions of the card (⌘K). The **Entities** widget uses the command **Choose Widget Entities** instead. The text fields in the widget settings accept wildcards and apply as long as nothing is chosen.
+
+| Widget            | Shows                                            | Actions                                   |
+| ----------------- | ------------------------------------------------ | ----------------------------------------- |
+| Climate           | Current and target temperature, operation mode   | Set temperature, mode, preset, fan, swing |
+| To-Do List        | Open items of a to-do list                       | Add and complete items                    |
+| Entities          | Values of the entities you choose                | Toggle lights, switches, fans and helpers |
+| Media Player      | What is playing                                  | Play, pause, next and previous            |
+| Batteries         | Lowest battery levels                            | Open the history                          |
+| Lights and Covers | State of lights and covers                       | Toggle                                    |
+| Weather           | Condition, temperature, humidity, wind, pressure | Open the forecast                         |
+| Calendar          | Events of the next seven days                    | Open the calendar                         |
+
+A click on a climate device opens **Control Climate Device** with a temperature dial. Raise or lower the target with the arrow keys and press ↵ to set it. ↑ and → raise it, ↓ and ← lower it, together with ⌘ (Ctrl on Windows) or alone if you choose so in the preferences of the command. **Add To-Do Item** adds an item to a list.
+
 ## Obtaining the Access Token for Home Assistant
 
 - Go to your Home Assistant instance (e.g. `https://myhomeassistant:8123`)
@@ -82,6 +99,12 @@ You can define one or multiple home network SSIDs.
 
 If the current Wi-Fi SSID is `MyWifi1` the internal URL will be used.
 If the current Wi-Fi SSID is `AnotherNetwork` the Home Assistant URL will be used.
+
+## Background Cache
+
+Menu bar commands refresh in the background. By default a background refresh fetches the entity states from Home Assistant and does not use the states cache on disk.
+
+If you turn on `Cache States During Background Refresh` in the extension preferences, every background refresh saves the complete list of entity states to disk, and the next refresh shows them while it connects. On installations with many entities this can add up to hundreds of megabytes of disk writes per day.
 
 ## Requirements
 

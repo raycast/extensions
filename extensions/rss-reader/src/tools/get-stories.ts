@@ -1,6 +1,5 @@
-import { getFeeds } from "../feeds";
-import { getStoryGuid, getStoryLastRead, getStoryPubDate, storyParser } from "../utils";
-import { LocalStorage } from "@raycast/api";
+import { getFeeds, getStoryReadHistory } from "../utils/feed-data";
+import { getStoryGuid, getStoryLastRead, getStoryPubDate, storyParser } from "../utils/rss";
 
 type Input = {
   /**
@@ -31,8 +30,7 @@ export default async function (input: Input = {}) {
     throw new Error(feedUrl ? `Feed not found: ${feedUrl}` : "No feeds subscribed");
   }
 
-  const storyLastViewedString = await LocalStorage.getItem<string>("storyLastRead");
-  const storyLastRead: Record<string, number> = JSON.parse(storyLastViewedString ?? "{}");
+  const storyLastRead = await getStoryReadHistory();
 
   const stories = [];
 

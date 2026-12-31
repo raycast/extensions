@@ -14,7 +14,7 @@ const raycast = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { selectOTP } = await import("../src/helpers.ts");
+const { findLatestOTP, selectOTP } = await import("../src/helpers.ts");
 raycast.deregister();
 
 const cases = [
@@ -47,8 +47,50 @@ const cases = [
   ["PIN: 1234. Ref: 123456789012.", "1234"],
   ["123-456", "123456"],
   ["Token 098765", "098765"],
+  [
+    "Citi ID Code: 338689 Only enter online to complete your account sign on. We'll NEVER call or text for this code.",
+    "338689",
+  ],
 ];
 
 for (const [message, expected] of cases) {
   test(message, () => assert.equal(selectOTP(message), expected));
 }
+
+// Builds a minimal attributedBody hex blob that decodeHexString can read.
+function attributedBodyHex(text) {
+  const bytes = [...Buffer.from(text, "utf8")];
+  return Buffer.from([0x01, 0x2b, bytes.length, ...bytes, 0x86, 0x84]).toString("hex").toUpperCase();
+}
+
+const citiSMS =
+  "Citi ID Code: 338689 Only enter online to complete your account sign on. We'll NEVER call or text for this code.";
+
+test("finds a code in a message with only text and no attributedBody", () => {
+  const result = findLatestOTP([{ body: "", text: citiSMS }]);
+  assert.equal(result?.otp, "338689");
+});
+
+test("finds a code in a message with a null attributedBody", () => {
+  assert.equal(findLatestOTP([{ body: null, text: citiSMS }])?.otp, "338689");
+});
+
+test("still reads the code from attributedBody", () => {
+  assert.equal(findLatestOTP([{ body: attributedBodyHex(citiSMS), text: null }])?.otp, "338689");
+});
+
+test("returns the newest message with a code", () => {
+  const messages = [
+    { body: null, text: "See you at 5", sender: "+15550001" },
+    { body: null, text: "Your code is 111111", sender: "+15550002" },
+    { body: attributedBodyHex("Your code is 222222"), text: null, sender: "+15550003" },
+  ];
+  const result = findLatestOTP(messages);
+  assert.equal(result?.otp, "111111");
+  assert.equal(result?.message.sender, "+15550002");
+});
+
+test("returns null when no message has a code", () => {
+  assert.equal(findLatestOTP([{ body: null, text: "See you at 5" }]), null);
+  assert.equal(findLatestOTP([]), null);
+});

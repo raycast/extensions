@@ -3,7 +3,12 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getSeasons, getTables } from "./api";
 import SearchBarSeason from "./components/searchbar_season";
-import { convertISOToLocalTime, getClubLogo } from "./utils";
+import {
+  convertISOToLocalTime,
+  getClubLogo,
+  getMatchResult,
+  resultColor,
+} from "./utils";
 import { competitions } from "./components/searchbar_competition";
 
 const qualificationColor: Record<string, string> = {
@@ -158,29 +163,13 @@ export default function EPLTables() {
                           <List.Item.Detail.Metadata.TagList title="Form">
                             {form
                               ?.map((m) => {
-                                const isHome =
-                                  m.homeTeam.shortName === team.shortName;
-
-                                let color;
-                                let text;
-                                if (m.homeTeam.score > m.awayTeam.score) {
-                                  color = isHome ? Color.Green : Color.Red;
-                                  text = isHome ? "W" : "L";
-                                } else if (
-                                  m.homeTeam.score < m.awayTeam.score
-                                ) {
-                                  color = isHome ? Color.Red : Color.Green;
-                                  text = isHome ? "L" : "W";
-                                } else {
-                                  color = Color.SecondaryText;
-                                  text = "D";
-                                }
+                                const result = getMatchResult(m, team.id);
 
                                 return (
                                   <List.Item.Detail.Metadata.TagList.Item
                                     key={m.matchId}
-                                    text={text}
-                                    color={color}
+                                    text={result}
+                                    color={resultColor[result]}
                                   />
                                 );
                               })

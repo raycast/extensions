@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-contacts",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "title": "Google Contacts",
   "description": "Search, create, edit and delete your Google Contacts, quickly add new contacts, and manage them with Raycast AI.",
   "icon": "extension-icon.png",
@@ -45,6 +45,24 @@
           "value": "grid"
         }
       ]
+    },
+    {
+      "name": "sortBy",
+      "title": "Sort Contacts By",
+      "type": "dropdown",
+      "required": false,
+      "default": "first",
+      "description": "Choose how contacts are sorted when Search Contacts opens.",
+      "data": [
+        {
+          "title": "First Name",
+          "value": "first"
+        },
+        {
+          "title": "Last Name",
+          "value": "last"
+        }
+      ]
     }
   ],
   "commands": [
@@ -65,19 +83,19 @@
         {
           "name": "firstName",
           "type": "text",
-          "placeholder": "First name",
+          "placeholder": "First Name",
           "required": true
         },
         {
           "name": "lastName",
           "type": "text",
-          "placeholder": "Last name",
-          "required": true
+          "placeholder": "Last Name (Optional)",
+          "required": false
         },
         {
           "name": "email",
           "type": "text",
-          "placeholder": "Email (optional)",
+          "placeholder": "Email (Optional)",
           "required": false
         }
       ]

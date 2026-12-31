@@ -38,7 +38,10 @@ function LambdaFunction({ func }: { func: FunctionConfiguration }) {
             icon={Icon.Document}
             title="Open CloudWatch Log Group"
             url={resourceToConsoleLink(`/aws/lambda/${func.FunctionName}`, "AWS::Logs::LogGroup")}
-            shortcut={{ modifiers: ["cmd"], key: "l" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "l" },
+              macOS: { modifiers: ["cmd"], key: "l" },
+            }}
           />
           <Action.Push
             title={"View Log Streams"}
@@ -49,7 +52,10 @@ function LambdaFunction({ func }: { func: FunctionConfiguration }) {
           <Action.Push
             title="Invoke Function"
             icon={Icon.Bolt}
-            shortcut={{ modifiers: ["cmd"], key: "i" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "i" },
+              macOS: { modifiers: ["cmd"], key: "i" },
+            }}
             target={<InvokeLambdaFunction functionName={func.FunctionName || ""} />}
           />
           <ActionPanel.Section title={"Copy"}>

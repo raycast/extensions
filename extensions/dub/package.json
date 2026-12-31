@@ -164,7 +164,7 @@
   },
   "dependencies": {
     "@raycast/api": "^1.94.0",
-    "@raycast/utils": "^1.16.0",
+    "@raycast/utils": "^2.3.3",
     "dub": "^0.61.5",
     "undici": "^6.29.0"
   },
@@ -186,6 +186,8 @@
   "overrides": {
     "brace-expansion@1": "1.1.21",
     "brace-expansion@2": "2.1.7",
-    "brace-expansion@5": "5.0.12"
+    "brace-expansion@5": "5.0.12",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

@@ -1,4 +1,14 @@
-import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Detail,
+  Icon,
+  Keyboard,
+  List,
+  useNavigation,
+  type LaunchProps,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { getAbsences, getMealsHistory } from "./lib/api/meals";
@@ -17,12 +27,12 @@ import {
   windowLabel,
 } from "./lib/meals/planning";
 import { loadMealsOverview } from "./lib/meals/service";
-import { openMealsCommand } from "./lib/meals/navigation";
 import { refreshMealsStatus } from "./lib/meals/status";
 import type { AbsenceNotice, HistorySelection, MealsMenu, MealSelection } from "./lib/meals/schemas";
 import { AuthErrorView } from "./views/auth-error";
 import { MealAbsenceForm } from "./views/meals/absence";
 import { MealsError } from "./views/meals/common";
+import { MealPlanner } from "./views/meals/planner";
 import { MealPreferences } from "./views/meals/preferences";
 
 async function loadHistory(account: string) {
@@ -32,13 +42,17 @@ async function loadHistory(account: string) {
 async function loadAbsences(_account: string, from: string, to: string) {
   return getAbsences(from, to);
 }
-const openPlanner = () => openMealsCommand("plan-my-meals");
-
-export default function MyMealsCommand() {
+export default function MyMealsCommand({
+  launchContext,
+}: LaunchProps<{ launchContext: { planner?: boolean; review?: boolean } }>) {
   const { session, error, revalidate } = useSession();
   if (error) return <AuthErrorView error={error} onRetry={revalidate} />;
   if (!session) return <List isLoading />;
-  return <MyMeals key={mealsAccountKey(session.subject)} account={mealsAccountKey(session.subject)} />;
+  const account = mealsAccountKey(session.subject);
+  if (launchContext?.planner === true) {
+    return <MealPlanner key={account} account={account} reviewOnOpen={launchContext.review === true} />;
+  }
+  return <MyMeals key={account} account={account} />;
 }
 
 function MyMeals({ account }: { account: string }) {
@@ -69,6 +83,7 @@ function MyMeals({ account }: { account: string }) {
     absences.revalidate();
     draft.revalidate();
   };
+  const openPlanner = () => push(<MealPlanner account={account} />, refresh);
   if (!data && error) return <MealsError error={error} onRetry={refresh} />;
   if (!data) return <List isLoading searchText={searchText} onSearchTextChange={setSearchText} />;
   const selected = scope === "current" ? data.dashboard.myCurrentSelection : data.nextSelection;
@@ -322,13 +337,16 @@ function MyMeals({ account }: { account: string }) {
                 markdown={[
                   "# Planning Target",
                   target ? `**${weekLabel(target.week_start)}**` : "No target menu is available yet.",
-                  windowLabel(data.dashboard.windowStatus),
-                  data.dashboard.windowStatus.reason ?? "",
                   draft.data
-                    ? "**You have an unsubmitted draft.**"
+                    ? data.dashboard.myNextSelection
+                      ? "**Submitted · local edits saved**"
+                      : "**Draft saved · awaiting submission**"
                     : data.dashboard.myNextSelection
-                      ? "Your target-week plan has been submitted."
-                      : "No meals have been submitted for the target week.",
+                      ? "**Submitted**"
+                      : target
+                        ? "**No plan submitted**"
+                        : "",
+                  target ? windowLabel(data.dashboard.windowStatus, target.week_start) : "",
                   error
                     ? `Could not refresh: ${error.message}. Showing saved data.`
                     : `Last checked ${eatTime(data.fetchedAt)}`,
@@ -371,8 +389,7 @@ function dayMarkdown(
   const offered = menu?.items.filter((item) => item.day === day) ?? [];
   return [
     `# ${WEEKDAYS[day - 1]} ${dateLabel(date)}`,
-    `## Your Meal\n${label}`,
-    label !== state ? `**${state}**${selection ? ` · Saved ${eatTime(selection.submitted_at)}` : ""}` : "",
+    `**${label}**${label !== state && selection ? ` · Saved ${eatTime(selection.submitted_at)}` : ""}`,
     notice
       ? `## Absence Notice\nRecorded ${eatTime(notice.notifiedAt)} · **${notice.onTime ? "On time" : "Late"}**${notice.reason ? `\n\n${notice.reason}` : ""}`
       : "",

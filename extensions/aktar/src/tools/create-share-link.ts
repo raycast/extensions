@@ -53,7 +53,7 @@ export default async function tool(input: Input) {
   const destination = await findDestination(input.destination);
   if (!canMakeTemporaryLinks(destination)) {
     throw new Error(
-      `"${destination.name}" is ${aKindName(destination.kind)} destination, which can't make temporary links. Use the file's public link instead.`,
+      `"${destination.name}" is ${aKindName(destination)} destination, which can't make temporary links. Use the file's public link instead.`,
     );
   }
   const hours = hoursFor(input);

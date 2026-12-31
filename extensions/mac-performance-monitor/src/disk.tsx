@@ -1,14 +1,12 @@
 /**
  * Disk command: read/write throughput history and the apps doing disk I/O right
- * now. Per-app figures are rates over the recent sampling window, not lifetime totals.
+ * now. Per-app figures are rates over the recent sampling window, not lifetime totals
  */
 
 import { Color, Icon, List } from "@raycast/api";
-import { AppGroupActions } from "./components/Actions";
-import { ErrorNotice } from "./components/ErrorNotice";
-import { InactiveNotice } from "./components/InactiveNotice";
+import { AppGroupActions } from "./components/AppGroupActions";
 import { RangeDropdown } from "./components/RangeDropdown";
-import { UpdateNotice } from "./components/UpdateNotice";
+import { statusNotice } from "./components/Notices";
 import { AppGroup } from "./data/types";
 import { useLiveStats } from "./hooks/useLiveStats";
 import { generateDualAreaChart } from "./utils/charts";
@@ -16,7 +14,7 @@ import { formatRate } from "./utils/formatting";
 
 const ONE_MB = 1024 * 1024;
 
-/** Red above 50 MB/s, orange above 5 MB/s. */
+/** Red above 50 MB/s, orange above 5 MB/s */
 function diskTagColor(bytesPerSecond: number): Color {
   if (bytesPerSecond > 50 * ONE_MB) {
     return Color.Red;
@@ -28,20 +26,16 @@ function diskTagColor(bytesPerSecond: number): Color {
 }
 
 export default function Command() {
-  const stats = useLiveStats({ sortMetric: "disk" });
+  const stats = useLiveStats("disk");
   const snapshot = stats.snapshot;
 
   if (stats.isLoading) {
     return <List isLoading searchBarPlaceholder="Loading disk telemetry..." />;
   }
-  if (stats.error !== undefined) {
-    return <ErrorNotice error={stats.error} onRetry={stats.refresh} />;
-  }
-  if (stats.outdatedVersion !== null) {
-    return <UpdateNotice installedVersion={stats.outdatedVersion} />;
-  }
-  if (!stats.isAppRunning || snapshot === null) {
-    return <InactiveNotice />;
+  // statusNotice also covers a missing snapshot
+  const notice = statusNotice(stats);
+  if (notice !== null || snapshot === null) {
+    return notice;
   }
 
   const readValues = stats.history.map((point) => point.diskReadMb);

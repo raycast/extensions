@@ -22,6 +22,12 @@ Upload files to [Litterbox](https://litterbox.catbox.moe/) and share temporary l
 
 Uploads are anonymous and happen one file at a time using the [Litterbox API](https://litterbox.catbox.moe/tools.php). If the service or network fails partway through, the batch stops and the toast reports how many files uploaded and which file failed. Successful URLs are saved in recent uploads and copied together; a clipboard failure still preserves history. Already uploaded files cannot be rolled back through this API and remain hosted until expiry. Successful files are removed from the current form selection after a partial failure, preserving any additions or removals made during upload. Submitting again uploads only the remaining selection.
 
+## Widgets
+
+### Active Uploads
+
+Keep your live Litterbox uploads in view above Raycast's root search, soonest to expire first, with the time each has left. Select an upload to copy its URL.
+
 ## Development
 
 Run `npm ci`, `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build`. Regression tests mock Finder, the clipboard, local history, and network uploads; they never read real Finder selections or upload user files.

@@ -6,6 +6,7 @@ import { runAppleScriptSync } from "run-applescript";
 import { LaunchContext } from "../integrations/types";
 import { callbackLaunchCommand } from "raycast-cross-extension";
 import { closeCursorWindows, isWindows, openInCursor } from "../utils/windows";
+import { resolveCursorAppName } from "../utils";
 
 interface ProjectContextType {
   openProject: (uri: string, closeOtherWindows: boolean) => Promise<void>;
@@ -16,13 +17,14 @@ const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 export function ProjectProvider({ children, launchContext }: { children: ReactNode; launchContext?: LaunchContext }) {
   const openProject = async (uri: string, closeOtherWindows: boolean) => {
     try {
+      const appName = isWindows ? "" : resolveCursorAppName();
       if (closeOtherWindows) {
         if (isWindows) {
           await closeCursorWindows();
         } else {
           runAppleScriptSync(`
             tell application "System Events"
-              tell process "Cursor"
+              tell process "${appName}"
                 repeat while window 1 exists
                   click button 1 of window 1
                 end repeat
@@ -34,7 +36,7 @@ export function ProjectProvider({ children, launchContext }: { children: ReactNo
       if (isWindows) {
         await openInCursor(fileURLToPath(uri));
       } else {
-        await open(uri, "Cursor");
+        await open(uri, appName);
       }
 
       const { cursorDirectory, callbackLaunchOptions } = launchContext || {};

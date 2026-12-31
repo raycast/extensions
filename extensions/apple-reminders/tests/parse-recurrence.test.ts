@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseRecurrence, resolveDueDateFromNlp } from "../src/parse-recurrence";
+import { extractTitleDateAndRecurrence, parseRecurrence, resolveDueDateFromNlp } from "../src/parse-recurrence";
 
 describe("parseRecurrence", () => {
   it("parses daily recurrence phrases", () => {
@@ -296,5 +296,46 @@ describe("resolveDueDateFromNlp", () => {
     assert.equal(r.recurrence, null);
     assert.ok(r.dueDate);
     assert.ok(r.dueDate.getTime() > fixedNow.getTime());
+  });
+});
+
+describe("extractTitleDateAndRecurrence", () => {
+  const fixedNow = new Date(2026, 8, 24, 12, 0, 0); // Thursday, Sep 24, 2026 12:00 PM
+
+  it("extracts daily recurrence and time from title", () => {
+    const r = extractTitleDateAndRecurrence("take meds every day 9am", fixedNow);
+    assert.equal(r.title, "take meds");
+    assert.deepEqual(r.recurrence, { frequency: "daily", interval: 1, matchedText: "every day" });
+    assert.ok(r.dueDate);
+    assert.equal(r.dueDate.date.getHours(), 9);
+    assert.equal(r.dueDate.date.getMinutes(), 0);
+  });
+
+  it("extracts weekday-anchored recurrence and time from title", () => {
+    const r = extractTitleDateAndRecurrence("meeting every Monday 10am", fixedNow);
+    assert.equal(r.title, "meeting");
+    assert.deepEqual(r.recurrence, { frequency: "weekly", interval: 1, matchedText: "every Monday" });
+    assert.ok(r.dueDate);
+    assert.equal(r.dueDate.date.getDay(), 1);
+    assert.equal(r.dueDate.date.getHours(), 10);
+    assert.equal(r.dueDate.date.getMinutes(), 0);
+  });
+
+  it("extracts monthly recurrence without explicit date", () => {
+    const r = extractTitleDateAndRecurrence("pay rent every month", fixedNow);
+    assert.equal(r.title, "pay rent");
+    assert.deepEqual(r.recurrence, { frequency: "monthly", interval: 1, matchedText: "every month" });
+    assert.ok(r.dueDate);
+    assert.equal(r.dueDate.isDateTime, false);
+  });
+
+  it("extracts non-recurring date/time from title", () => {
+    const r = extractTitleDateAndRecurrence("drive to Poland tomorrow 12:00 AM", fixedNow);
+    assert.equal(r.title, "drive to Poland");
+    assert.equal(r.recurrence, null);
+    assert.ok(r.dueDate);
+    assert.equal(r.dueDate.date.getDate(), 25);
+    assert.equal(r.dueDate.date.getHours(), 0);
+    assert.equal(r.dueDate.date.getMinutes(), 0);
   });
 });

@@ -16,22 +16,158 @@
     {
       "name": "preview-markdown",
       "title": "Preview Markdown",
-      "description": "Write and preview Markdown content with real-time rendering",
+      "description": "Write Markdown in an editor that keeps your draft, then preview, copy or export it",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Markdown",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "preview-selected-text",
+      "title": "Preview Selected Text",
+      "description": "Preview the Markdown selected in the frontmost app",
+      "mode": "view"
+    },
+    {
+      "name": "preview-clipboard",
+      "title": "Preview Clipboard",
+      "description": "Preview the Markdown currently in the clipboard",
+      "mode": "view"
+    },
+    {
+      "name": "preview-markdown-file",
+      "title": "Preview Markdown File",
+      "description": "Preview the Markdown file selected in Finder",
+      "mode": "view"
+    },
+    {
+      "name": "recent-previews",
+      "title": "Recent Previews",
+      "description": "Reopen, copy or delete the documents you previewed recently",
+      "mode": "view"
+    },
+    {
+      "name": "convert-to-markdown",
+      "title": "Convert to Markdown",
+      "description": "Turn the selected text or the clipboard (notes, emails, HTML) into clean Markdown with Raycast AI",
       "mode": "view"
     }
   ],
+  "preferences": [
+    {
+      "name": "primaryCopyAction",
+      "title": "Primary Action in Preview",
+      "description": "What pressing Enter in the preview copies.",
+      "type": "dropdown",
+      "required": false,
+      "default": "rich-text",
+      "data": [
+        {
+          "title": "Copy as Rich Text",
+          "value": "rich-text"
+        },
+        {
+          "title": "Copy Markdown",
+          "value": "markdown"
+        },
+        {
+          "title": "Copy HTML",
+          "value": "html"
+        }
+      ]
+    },
+    {
+      "name": "githubLineBreaks",
+      "title": "Line Breaks",
+      "label": "Turn single line breaks into <br> in copied and exported HTML",
+      "description": "GitHub comment style. Off by default so the HTML matches the CommonMark preview.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "sanitizeHtml",
+      "title": "Sanitize HTML",
+      "label": "Remove scripts and unsafe attributes from copied HTML",
+      "description": "Recommended when you paste the HTML into a web page. Pages opened in the browser are always sanitized.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "markdown-to-html",
+      "title": "Markdown to HTML",
+      "description": "Convert Markdown to HTML with GitHub Flavored Markdown, optionally as a complete styled HTML document."
+    },
+    {
+      "name": "markdown-stats",
+      "title": "Markdown Stats",
+      "description": "Count the words, characters, lines and headings of a Markdown text and estimate its reading time."
+    }
+  ],
+  "ai": {
+    "instructions": "Markdown Preview converts and measures Markdown. Use markdown-to-html when the user wants HTML from Markdown: pass the Markdown exactly as written, set standalone to true only when they want a complete web page or file, and return the HTML in a code block. Use markdown-stats when the user asks how long a Markdown text is, how many words or headings it has, or how long it takes to read; answer with the numbers they asked for, not the whole object. Never rewrite the Markdown before passing it to a tool.",
+    "evals": [
+      {
+        "input": "@markdown-preview convert to HTML: # Hello\n\nSome **bold** text",
+        "mocks": {
+          "markdown-to-html": {
+            "html": "<h1>Hello</h1>\n<p>Some <strong>bold</strong> text</p>\n"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "markdown-to-html",
+              "arguments": {
+                "markdown": "# Hello\n\nSome **bold** text"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@markdown-preview how many words and how long to read? # Notes\n\n- buy milk\n- call Sam",
+        "mocks": {
+          "markdown-stats": {
+            "words": 5,
+            "characters": 32,
+            "lines": 4,
+            "headings": 1,
+            "readingTimeMinutes": 1
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "markdown-stats"
+            }
+          }
+        ]
+      }
+    ]
+  },
   "dependencies": {
-    "@raycast/api": "^1.100.3",
-    "@raycast/utils": "^1.17.0",
-    "marked": "^14.1.4"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "marked": "^18.4.0",
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/sanitize-html": "^2.16.2",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -40,5 +176,8 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

@@ -1,49 +1,78 @@
-import { Color, Icon, Keyboard, MenuBarExtra } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Color, getPreferenceValues, Icon, Keyboard, MenuBarExtra } from "@raycast/api";
 import { openDashboard, openPreferences, openUsageCommand } from "./lib/actions";
+import { budgetPercentage, describeBudget, monthlyLimit, MONTHLY_PROGRESS_TOOLTIP } from "./lib/budget";
+import { usageRefreshInterval } from "./lib/cache";
 import { DASHBOARD_SHORTCUT, OPEN_USAGE_SHORTCUT } from "./lib/shortcuts";
+import { useUsage } from "./lib/use-usage";
 import {
-  fetchDailyActivity,
   formatTokens,
   formatUSD,
-  getMonthlyBudget,
   mergeModelBreakdown,
   startOfMonth,
-  sumResults,
+  summarizeMonth,
   toDateString,
 } from "./lib/litellm";
 
 export default function Command() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(async () => {
-    // One month-to-date call covers both today's and this month's spend.
-    const today = new Date();
-    return fetchDailyActivity(toDateString(startOfMonth()), toDateString(today));
-  });
+  const { spendPeriod, showBudgetPercentage, refreshInterval } = getPreferenceValues<Preferences>();
+  const todayStr = toDateString(new Date());
+  const { activity, budget, isLoading, refresh } = useUsage(
+    toDateString(startOfMonth()),
+    todayStr,
+    usageRefreshInterval(refreshInterval),
+  );
+  const { data, error } = activity;
 
-  if (error) {
+  if (error && !data) {
     return (
-      <MenuBarExtra icon={{ source: Icon.Warning, tintColor: Color.Red }} title="🚅" tooltip={error.message}>
+      <MenuBarExtra
+        icon={{ source: Icon.Warning, tintColor: Color.Red }}
+        title="🚅"
+        tooltip={error.message}
+        isLoading={isLoading}
+      >
         <MenuBarExtra.Item title={error.message} />
         <MenuBarExtra.Item title="Open Preferences…" icon={Icon.Gear} onAction={openPreferences} />
+        <MenuBarExtra.Item title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
       </MenuBarExtra>
     );
   }
 
   const results = data?.results ?? [];
-  const todayStr = toDateString(new Date());
-  const todayTotals = sumResults(results.filter((r) => r.date === todayStr));
-  const monthTotals = sumResults(results);
+  const { today: todayTotals, month: monthTotals } = summarizeMonth(results, todayStr);
   const models = mergeModelBreakdown(results).filter((m) => m.spend > 0 || m.apiRequests > 0);
 
-  const monthlyBudget = getMonthlyBudget();
-  const monthPct = monthlyBudget != null ? Math.round((monthTotals.spend / monthlyBudget) * 100) : undefined;
+  const monthPct = budgetPercentage(data ? monthTotals.spend : undefined, monthlyLimit(budget.data));
+  const budgetDisplay = describeBudget(
+    budget.data,
+    data ? monthTotals.spend : undefined,
+    budget.fetchedAt,
+    budget.isStale,
+    budget.error,
+  );
 
-  // Menu bar shows today's cost, plus this month's % of budget when one is set.
   const todayLabel = formatUSD(todayTotals.spend);
-  const title = isLoading && !data ? "🚅" : `🚅 ${todayLabel}${monthPct != null ? ` · ${monthPct}%` : ""}`;
+  const spendLabel = spendPeriod === "monthly" ? formatUSD(monthTotals.spend) : todayLabel;
+  const periodLabel = spendPeriod === "monthly" ? "This month's spend" : "Today's spend";
+  const title = !data ? "🚅" : `🚅 ${spendLabel}${showBudgetPercentage && monthPct != null ? ` · ${monthPct}%` : ""}`;
+  const tooltip = [
+    `LiteLLM — ${periodLabel}`,
+    showBudgetPercentage && monthPct != null ? MONTHLY_PROGRESS_TOOLTIP : undefined,
+    error ? `Usage is cached: ${error.message}` : undefined,
+    budget.error
+      ? budget.data
+        ? "Budget is cached; refresh failed."
+        : `Budget unavailable: ${budget.error.message}`
+      : budget.isStale
+        ? "Budget is cached; refreshing…"
+        : undefined,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   return (
-    <MenuBarExtra title={title} tooltip="LiteLLM spend" isLoading={isLoading}>
+    <MenuBarExtra title={title} tooltip={tooltip} isLoading={isLoading}>
+      {error && <MenuBarExtra.Item title="Showing Cached Usage" subtitle={error.message} icon={Icon.Warning} />}
       <MenuBarExtra.Section title="Today">
         <MenuBarExtra.Item
           title="Spend"
@@ -66,12 +95,13 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Spend"
           icon={{ source: Icon.BankNote, tintColor: Color.Green }}
-          subtitle={
-            monthlyBudget != null
-              ? `${formatUSD(monthTotals.spend)} / ${formatUSD(monthlyBudget)} · ${monthPct}%`
-              : formatUSD(monthTotals.spend)
-          }
+          subtitle={formatUSD(monthTotals.spend)}
         />
+      </MenuBarExtra.Section>
+
+      <MenuBarExtra.Section title={budgetDisplay.title}>
+        <MenuBarExtra.Item title="Budget" subtitle={budgetDisplay.amount} tooltip={budgetDisplay.tooltip} />
+        {budgetDisplay.detail && <MenuBarExtra.Item title={budgetDisplay.detail} tooltip={budgetDisplay.tooltip} />}
       </MenuBarExtra.Section>
 
       {models.length > 0 && (
@@ -104,8 +134,9 @@ export default function Command() {
           title="Refresh"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => revalidate()}
+          onAction={refresh}
         />
+        <MenuBarExtra.Item title="Open Preferences…" icon={Icon.Gear} onAction={openPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

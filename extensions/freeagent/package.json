@@ -9,7 +9,10 @@
     "jcwacky"
   ],
   "license": "MIT",
-  "categories": ["Finance", "Productivity"],
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
   "commands": [
     {
       "name": "list-invoices",
@@ -75,6 +78,32 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "to-do",
+      "title": "To Do",
+      "description": "Upcoming tax deadlines, overdue invoices and bank transactions to explain",
+      "interval": "1h"
+    },
+    {
+      "name": "money",
+      "title": "Money",
+      "description": "Your bank balance, what you are owed, what is overdue and unbilled time",
+      "interval": "30m"
+    },
+    {
+      "name": "unpaid-invoices",
+      "title": "Unpaid Invoices",
+      "description": "Open and overdue invoices, most overdue first",
+      "interval": "30m"
+    },
+    {
+      "name": "timer",
+      "title": "Timer",
+      "description": "Your running FreeAgent timer, with start and stop",
+      "interval": "10m"
+    }
+  ],
   "preferences": [
     {
       "name": "default_payment_terms_in_days",
@@ -86,13 +115,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.3",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

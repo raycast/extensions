@@ -1,20 +1,15 @@
 /**
- * Helpers shared by the Memory view and the dashboard's memory cards.
+ * Helpers shared by the Memory view and the dashboard's memory cards
  */
-import { SystemSnapshot } from "../data/types";
-import { formatBytes } from "./formatting";
 
-/** One segment of a stacked bar. */
-export interface BarSlice {
-  label: string;
-  value: number;
-  color: string;
-}
+import { SystemSnapshot } from "../data/types";
+import { BarSlice } from "./charts";
+import { formatBytes } from "./formatting";
 
 /**
  * Memory composition in Activity Monitor's categories: App Memory, Wired,
  * Compressed, Cached Files and Free. Cached Files is reclaimable and is the
- * number people wrongly panic about, so it sits right before Free.
+ * number people wrongly panic about, so it sits right before Free
  */
 export function memorySlices(snapshot: SystemSnapshot): BarSlice[] {
   return [
@@ -26,7 +21,7 @@ export function memorySlices(snapshot: SystemSnapshot): BarSlice[] {
   ];
 }
 
-/** Header text for the composition bar: installed RAM, plus swap when any is in use. */
+/** Header text for the composition bar: installed RAM, plus swap when any is in use */
 export function memorySubtitle(snapshot: SystemSnapshot): string {
   const total = "Total " + formatBytes(snapshot.totalRam);
   if (snapshot.swapUsed > 0) {
@@ -35,7 +30,7 @@ export function memorySubtitle(snapshot: SystemSnapshot): string {
   return total;
 }
 
-/** Chart color for memory pressure, using the app's own bands: 34 and 67 percent. */
+/** Chart color for memory pressure, using the app's own bands: 34 and 67 percent */
 export function pressureColor(percent: number): string {
   if (percent >= 67) {
     return "#FF453A";

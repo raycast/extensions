@@ -6,11 +6,13 @@ import { BrowserItem } from "./components/browser-item";
 import { filterBookmarks, loadBookmarks } from "./lib/bookmarks";
 import { faviconForUrl, loadFaviconIndex } from "./lib/favicons";
 import { activeProfilePath } from "./lib/profile";
+import { useDebouncedValue } from "./lib/use-debounced-value";
 
 export default function Command() {
   const [searchText, setSearchText] = useState("");
+  const debouncedSearch = useDebouncedValue(searchText, 200);
   const { data: bookmarks = [], isLoading, error } = usePromise(loadBookmarks, []);
-  const filteredBookmarks = useMemo(() => filterBookmarks(bookmarks, searchText), [bookmarks, searchText]);
+  const filteredBookmarks = useMemo(() => filterBookmarks(bookmarks, debouncedSearch), [bookmarks, debouncedSearch]);
   const faviconUrls = useMemo(() => bookmarks.map((bookmark) => bookmark.url), [bookmarks]);
   const { data: faviconIndex } = usePromise(
     async (urls: string[]) => loadFaviconIndex(await activeProfilePath("Favicons"), urls),

@@ -1,9 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  getFrontmostApplication,
-  List,
-} from "@raycast/api";
+import { ActionPanel, getFrontmostApplication, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
@@ -11,17 +6,15 @@ import {
   serializeKeyCodes,
   translateSerializedKeyCodes,
 } from "./lib/key-layout-helper";
-import {
-  findKommandAppPath,
-  getAllShortcuts,
-  hasKommandLibrary,
-} from "./lib/database";
+import { getAllShortcuts, hasKommandLibrary } from "./lib/database";
 import {
   KommandNotInstalledView,
   KommandSetupView,
-  openKommand,
+  AddShortcutAction,
+  OpenKommandAction,
   ShortcutItem,
 } from "./lib/components";
+import { findKommandAppPath } from "./lib/launch";
 import { tokenizeForKeywords } from "./lib/keymap";
 
 type Scope = "all" | "global";
@@ -42,6 +35,7 @@ function ScopeDropdown(props: { onChange: (value: Scope) => void }) {
 export default function SearchShortcuts() {
   const hasLibrary = hasKommandLibrary();
   const [scope, setScope] = useState<Scope>("all");
+  const [isSearching, setIsSearching] = useState(false);
 
   const { data, isLoading, error } = usePromise(getAllShortcuts, [], {
     execute: hasLibrary,
@@ -115,20 +109,34 @@ export default function SearchShortcuts() {
     <List
       isLoading={isLoading || labelsLoading}
       searchBarPlaceholder="Search shortcuts"
+      filtering
+      onSearchTextChange={(text) => setIsSearching(text.trim().length > 0)}
       searchBarAccessory={<ScopeDropdown onChange={setScope} />}
     >
       <List.EmptyView
         title={
-          scope === "global" ? "No Global Shortcuts" : "No Shortcuts Saved"
+          orderedGroups.length
+            ? "No Matching Shortcuts"
+            : scope === "global"
+              ? "No Global Shortcuts"
+              : "No Shortcuts Saved"
         }
         description={
-          scope === "global"
-            ? "Mark shortcuts as global in Kommand to see them here."
-            : "Open Kommand to start adding keyboard shortcuts."
+          orderedGroups.length
+            ? undefined
+            : scope === "global"
+              ? "Add a global shortcut or mark an existing one as global in Kommand."
+              : "Add your first shortcut in Kommand."
         }
         actions={
           <ActionPanel>
-            <Action title="Open Kommand" onAction={openKommand} />
+            {scope === "all" && (
+              <AddShortcutAction
+                target={{ kind: "app", bundleId: frontmostBundleId }}
+              />
+            )}
+            <AddShortcutAction target={{ kind: "global" }} />
+            <OpenKommandAction />
           </ActionPanel>
         }
       />
@@ -136,7 +144,7 @@ export default function SearchShortcuts() {
         <List.Section
           key={group.bundleId}
           title={isCurrent ? `${group.appName} · Current App` : group.appName}
-          subtitle={`${group.shortcuts.length}`}
+          subtitle={isSearching ? undefined : `${group.shortcuts.length}`}
         >
           {group.shortcuts.map((s) => (
             <ShortcutItem

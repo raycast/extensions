@@ -37,6 +37,10 @@ Leave this field empty to use the system default.
 
 How long the cached package catalog stays valid before it is refreshed. Search opens instantly from this cache; `Ctrl+R` forces a refresh at any time.
 
+### Run Upgrade All as Administrator
+
+When enabled, **Upgrade All Packages** requests UAC elevation once at the start of the batch and runs all upgrades inside a single elevated helper process instead of prompting separately per package. Disabled by default; upgrading per-user packages as Administrator may affect per-user install scopes. You can also trigger **Upgrade All as Administrator** for a single run from **Show Upgradable** without changing this preference.
+
 ## Notes
 
 - **Microsoft Store packages can't be searched** — winget only enumerates the `winget` source. Store packages you already have remain manageable from Show Installed and Show Upgradable.

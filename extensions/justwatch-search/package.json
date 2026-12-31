@@ -6,8 +6,10 @@
   "icon": "command-icon.png",
   "author": "rishabswift",
   "contributors": [
-    "j3lte",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "categories": [
@@ -75,5 +77,8 @@
       "type": "checkbox",
       "label": "Rent"
     }
+  ],
+  "platforms": [
+    "macOS"
   ]
 }

@@ -329,6 +329,17 @@ export function memoryText(care: AutoCareJSON | undefined): string {
   return care.memory.enabled && care.memory.threshold ? `Starts at ${care.memory.threshold}%` : "Off";
 }
 
+/**
+ * The Auto Care answer a write may be built from: only one Mint has just given. A kept answer from an earlier
+ * opening (still being read again) or one whose reading failed can say "on" for a switch the person has since turned
+ * off, and a threshold change built from it would turn Memory Auto Care, which quits apps, back on with no question
+ * (review 12-03 C-F3). While the answer is not fresh, nothing that writes Memory Auto Care is offered.
+ * If the reading fails, the actions stay hidden; reopening Mac Status reads it again.
+ */
+export function freshCare<T>(data: T | undefined, isLoading: boolean, error: Error | undefined): T | undefined {
+  return isLoading || error ? undefined : data;
+}
+
 export type MemoryRequest = { action: "autocare.memory"; enabled: boolean; threshold: number; confirmed: true };
 
 /** The Memory page's switch and slider as one autocare.memory request; the other half keeps its value. */

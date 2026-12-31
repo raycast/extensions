@@ -16,14 +16,19 @@ export const PLAN_URL = `${WEB_BASE}/settings/plan`;
 
 /**
  * Deep link to a day in the web app. Pass an event id to open that event —
- * the dial reads `?event=<id>` on load and opens the event editor.
+ * the dial reads `?event=<id>` on load and opens the event editor. The dial knows
+ * a repeating block by its series id, and `eventDate` names the day.
  */
 export function webDayUrl(dateISO: string, eventId?: string): string {
   const base = `${WEB_BASE}/${dateISO}`;
-  return eventId ? `${base}?event=${encodeURIComponent(eventId)}` : base;
+  if (!eventId) return base;
+  // `splitOccurrenceId` has the same pattern, but schedule-model.ts imports this file.
+  const occurrence = /^(.+)@(\d{4}-\d{2}-\d{2})$/.exec(eventId);
+  if (!occurrence) return `${base}?event=${encodeURIComponent(eventId)}`;
+  return `${base}?event=${encodeURIComponent(occurrence[1])}&eventDate=${occurrence[2]}`;
 }
 
-// Full refusal-code vocabulary. Only `permission` shows the subscription gate.
+// The refusal codes that the client uses. `toClientCode` reads `plan_required` as `permission`. Only `permission` shows the subscription gate.
 export type ErrorCode =
   | "unauthorized"
   | "permission"
@@ -43,6 +48,9 @@ export const MAX_NOTES_LENGTH = 2000;
 // The raw text of one AI Inbox capture (`capture_text`).
 export const MAX_CAPTURE_TEXT_LENGTH = 2000;
 export const MAX_FEEDBACK_LENGTH = 4000;
+// The search query and the AI command input (reassign#2109).
+export const MAX_SEARCH_QUERY_LENGTH = 200;
+export const MAX_COMMAND_INPUT = 10_000;
 
 // Span limits (minutes). A stored span is 5 min to 168 h. A duration (Inbox, a
 // flexible block) is at most one day. The Add form also caps an exact block at
@@ -83,11 +91,12 @@ export function isPriority(value: unknown): value is Priority {
 
 export const PATHS = {
   schedule: "/schedule",
-  schedulePlan: "/schedule/plan",
   events: "/events",
   eventsSearch: "/events/search",
   actionsUndo: "/actions/undo",
-  backlog: "/backlog",
+  inbox: "/inbox",
   calendars: "/calendars",
   feedback: "/feedback",
+  command: "/command",
+  commandApply: "/command/apply",
 } as const;

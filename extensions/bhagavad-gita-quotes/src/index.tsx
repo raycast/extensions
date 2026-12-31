@@ -81,7 +81,7 @@ export default function Command() {
   };
 
   const url = isVedic
-    ? "https://vedicscriptures.github.io/chapters"
+    ? "https://vedicscriptures.github.io/bhagavad-gita/"
     : "https://bhagavad-gita3.p.rapidapi.com/v2/chapters/?limit=18";
 
   const { isLoading, data, error } = useFetch<VedicChapter[] | RapidChapter[]>(url, {
@@ -218,7 +218,7 @@ function VersesList({ chapterNumber, versesCount }: { chapterNumber: number; ver
             const batch: Array<Promise<VedicSlokResponse>> = [];
             for (let i = start; i <= end; i++) {
               batch.push(
-                fetch(`https://vedicscriptures.github.io/slok/${chapterNumber}/${i}`).then(
+                fetch(`https://vedicscriptures.github.io/bhagavad-gita/${chapterNumber}/${i}/`).then(
                   (r: Response) => r.json() as Promise<VedicSlokResponse>,
                 ),
               );

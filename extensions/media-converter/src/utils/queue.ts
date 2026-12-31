@@ -23,6 +23,9 @@ export type QueueJob = {
   mediaType: MediaType;
   outputDir?: string;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
+  replaceOriginal?: boolean;
   trim?: TrimOptions;
   targetSizeMb?: number;
   status: QueueStatus;
@@ -60,6 +63,9 @@ export async function enqueueConversionJobs(
     quality: QualitySettings;
     outputDir?: string;
     stripMetadata?: boolean;
+    removeLocation?: boolean;
+    preserveFileDates?: boolean;
+    replaceOriginal?: boolean;
     trim?: TrimOptions;
     targetSizeMb?: number;
   },
@@ -78,6 +84,9 @@ export async function enqueueConversionJobs(
       mediaType,
       outputDir: settings.outputDir,
       stripMetadata: settings.stripMetadata,
+      removeLocation: settings.removeLocation,
+      preserveFileDates: settings.preserveFileDates,
+      replaceOriginal: settings.replaceOriginal,
       trim: settings.trim,
       targetSizeMb: settings.targetSizeMb,
       status: "pending",
@@ -169,6 +178,9 @@ function normaliseQueueJob(value: unknown): QueueJob | null {
     mediaType,
     outputDir: typeof value.outputDir === "string" ? value.outputDir : undefined,
     stripMetadata: typeof value.stripMetadata === "boolean" ? value.stripMetadata : undefined,
+    removeLocation: typeof value.removeLocation === "boolean" ? value.removeLocation : undefined,
+    preserveFileDates: typeof value.preserveFileDates === "boolean" ? value.preserveFileDates : undefined,
+    replaceOriginal: typeof value.replaceOriginal === "boolean" ? value.replaceOriginal : undefined,
     trim,
     targetSizeMb: typeof value.targetSizeMb === "number" && value.targetSizeMb > 0 ? value.targetSizeMb : undefined,
     status: value.status as QueueStatus,

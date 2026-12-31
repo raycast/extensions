@@ -1,0 +1,81 @@
+instructions: |
+  Uptimely is the user's uptime monitoring service. Monitor statuses are usually "Operational", "Degraded" or "Offline"; a monitor is down when its state is "down".
+  When the user asks whether a site or service is down, call check-monitor-status with the site's name or domain as the query. If nothing matches, say so and list the monitor names the tool returned instead of guessing.
+  Mention 30-day uptime as a percentage with two decimals when it is available.
+  Link monitors and incidents with markdown links to their dashboardUrl.
+  These tools only read data; to add or mute monitors, point the user to the Search Monitors and Add Monitor commands.
+evals:
+  - input: "@uptimely is the docs site down?"
+    mocks:
+      check-monitor-status:
+        query: docs
+        totalMonitors: 3
+        matched: 1
+        down: 1
+        monitors:
+          - name: Docs
+            type: Website
+            target: https://docs.example.com
+            status: Offline
+            state: down
+            probingSwitchedOff: false
+            uptimeLast30DaysPercent: 99.12
+            statusSince: "2026-10-12T09:41:00.000Z"
+            dashboardUrl: https://app.getuptimely.com/dashboard/acme/monitors/0b6f0a4e-2a7d-4c55-9c1e-3f0f5e8a1d22
+    expected:
+      - callsTool:
+          name: check-monitor-status
+          arguments:
+            query:
+              includes: docs
+      - meetsCriteria: "Says the Docs monitor is down (offline)"
+  - input: "@uptimely what is down right now?"
+    mocks:
+      check-monitor-status:
+        query: null
+        totalMonitors: 2
+        matched: 2
+        down: 0
+        monitors:
+          - name: Marketing site
+            type: Website
+            target: https://example.com
+            status: Operational
+            state: up
+            probingSwitchedOff: false
+            uptimeLast30DaysPercent: 100
+            statusSince: "2026-09-30T00:00:00.000Z"
+            dashboardUrl: https://app.getuptimely.com/dashboard/acme/monitors/6f1c2e4a-8b3d-4c1e-9a77-1d2f3e4a5b6c
+          - name: API
+            type: API
+            target: https://api.example.com/health
+            status: Operational
+            state: up
+            probingSwitchedOff: false
+            uptimeLast30DaysPercent: 99.98
+            statusSince: "2026-10-01T00:00:00.000Z"
+            dashboardUrl: https://app.getuptimely.com/dashboard/acme/monitors/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+    expected:
+      - callsTool: check-monitor-status
+      - meetsCriteria: "Says that nothing is down and every monitor is operational"
+  - input: "@uptimely any open incidents?"
+    mocks:
+      list-incidents:
+        activeOnly: true
+        hasMore: false
+        incidents:
+          - number: 42
+            title: API returning 502
+            state: Identified
+            resolved: false
+            severity: Critical Incident
+            declaredAt: "2026-10-12T09:41:00.000Z"
+            monitors:
+              - API
+            dashboardUrl: https://app.getuptimely.com/dashboard/acme/incidents/3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99
+    expected:
+      - callsTool:
+          name: list-incidents
+          arguments:
+            activeOnly: true
+      - includes: "502"

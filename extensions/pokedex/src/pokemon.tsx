@@ -12,7 +12,12 @@ import { useEffect, useState } from "react";
 import Pokemon from "./components/pokemon";
 import TypeDropdown from "./components/type_dropdown";
 import pokedexData from "./statics/pokedex.json";
-import { getPokemonImage, localeName, nationalDexNumber } from "./utils";
+import {
+  getPokemonImage,
+  localeName,
+  matchesSearch,
+  nationalDexNumber,
+} from "./utils";
 
 const { language } = getPreferenceValues();
 
@@ -63,7 +68,7 @@ export default function NationalPokedex(props: {
     const searched = search
       ? filtered.filter(
           (p) =>
-            p.name.toLowerCase().includes(search.toLowerCase()) ||
+            matchesSearch(search, p.name, localeName(p, language)) ||
             p.id.toString() === search,
         )
       : filtered;

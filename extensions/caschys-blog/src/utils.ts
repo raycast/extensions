@@ -24,8 +24,9 @@ interface FeedOptions {
   query?: string;
 }
 
-const FEED_URL = "https://www.stadt-bremerhaven.de/feed/";
+const FEED_URL = "https://stadt-bremerhaven.de/feed/";
 const CACHE_KEY = "cached_articles_v2";
+const HEADLINES_CACHE_KEY = "widget_headlines_v1";
 const LEGACY_CACHE_KEY = "cached_articles";
 const CACHE_EXPIRATION = 10 * 60 * 1000;
 const FEED_HOSTS = new Set(["stadt-bremerhaven.de", "www.stadt-bremerhaven.de"]);
@@ -121,7 +122,7 @@ export function safeParseDate(dateString: string): number {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
-export function fetchData(urlOrParams: string, redirectCount = 0): Promise<string> {
+export function fetchData(urlOrParams: string, redirectCount = 0, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = urlOrParams.startsWith("http") ? urlOrParams : `${FEED_URL}?${urlOrParams}`;
 
@@ -145,6 +146,7 @@ export function fetchData(urlOrParams: string, redirectCount = 0): Promise<strin
     const request = https.get(
       parsedUrl,
       {
+        signal,
         headers: {
           Accept: "application/rss+xml, application/xml, text/xml",
           "User-Agent": "Raycast-CaschysBlog-Extension/2.0",
@@ -165,7 +167,7 @@ export function fetchData(urlOrParams: string, redirectCount = 0): Promise<strin
             reject(new Error("The feed returned an invalid redirect URL"));
             return;
           }
-          void fetchData(redirectUrl, redirectCount + 1).then(resolve, reject);
+          void fetchData(redirectUrl, redirectCount + 1, signal).then(resolve, reject);
           return;
         }
 
@@ -241,7 +243,12 @@ function articleKey(article: Article): string {
   return article.guid || article.link || `${article.title}:${article.pubDate}`;
 }
 
-async function fetchArticlePage(page: number, postsPerPage: number, query?: string): Promise<Article[]> {
+async function fetchArticlePage(
+  page: number,
+  postsPerPage: number,
+  query?: string,
+  signal?: AbortSignal,
+): Promise<Article[]> {
   const params = new URLSearchParams({
     feed: "rss2",
     posts_per_page: String(postsPerPage),
@@ -249,7 +256,7 @@ async function fetchArticlePage(page: number, postsPerPage: number, query?: stri
   });
   if (query) params.set("s", query);
 
-  return parseRssFeed(await fetchData(params.toString()));
+  return parseRssFeed(await fetchData(params.toString(), 0, signal));
 }
 
 async function fetchFeedArticles({ maxPosts, postsPerPage, query }: FeedOptions): Promise<Article[]> {
@@ -324,33 +331,55 @@ async function readCache(): Promise<CachedData | undefined> {
   return legacy;
 }
 
-export async function fetchArticles(forceRefresh = false): Promise<Article[]> {
-  const preferences = getPreferenceValues<Preferences>();
-  const postsPerPage = clampPreference(preferences.postsPerPage, 30, 50);
-  const maxPosts = clampPreference(preferences.maxPosts, 90, 200);
-  const cached = await readCache();
-
-  if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_EXPIRATION) {
-    return cached.articles;
+export async function loadArticles(view: "headlines" | "command", forceRefresh = false) {
+  let cached = await readCache();
+  if (view === "headlines") {
+    const headlines = parseCachedData(await LocalStorage.getItem<string>(HEADLINES_CACHE_KEY));
+    if (headlines && (!cached || headlines.timestamp > cached.timestamp)) cached = headlines;
   }
+  if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_EXPIRATION) return { ...cached, stale: false };
 
   try {
-    const articles = await fetchFeedArticles({ maxPosts, postsPerPage });
-    if (articles.length === 0) throw new Error("The feed returned no articles");
-
-    await LocalStorage.setItem(CACHE_KEY, JSON.stringify({ articles, timestamp: Date.now() } satisfies CachedData));
-    return articles;
-  } catch (error) {
-    if (cached) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not refresh articles",
-        message: "Showing the last cached result",
+    let articles: Article[];
+    if (view === "headlines") {
+      const firstPage = await fetchArticlePage(1, 12, undefined, AbortSignal.timeout(20_000));
+      articles = firstPage.slice(0, 12).map(({ title, link, guid, pubDate, categories }) => ({
+        title,
+        link,
+        pubDate,
+        description: "",
+        ...(guid ? { guid } : {}),
+        ...(categories ? { categories } : {}),
+      }));
+    } else {
+      const preferences = getPreferenceValues<Preferences>();
+      articles = await fetchFeedArticles({
+        postsPerPage: clampPreference(preferences.postsPerPage, 30, 50),
+        maxPosts: clampPreference(preferences.maxPosts, 90, 200),
       });
-      return cached.articles;
+      if (!articles.length) throw new Error("The feed returned no articles");
     }
+    const result = { articles, timestamp: Date.now() };
+    await LocalStorage.setItem(view === "headlines" ? HEADLINES_CACHE_KEY : CACHE_KEY, JSON.stringify(result));
+    return { ...result, stale: false };
+  } catch (error) {
+    if (cached) return { ...cached, stale: true };
+    if (error instanceof Error && error.name === "AbortError")
+      throw new Error("The feed request timed out", { cause: error });
     throw error;
   }
+}
+
+export async function fetchArticles(forceRefresh = false): Promise<Article[]> {
+  const result = await loadArticles("command", forceRefresh);
+  if (result.stale) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not refresh articles",
+      message: "Showing the last cached result",
+    });
+  }
+  return result.articles;
 }
 
 export async function searchArticleFeed(query: string, limit = 20): Promise<Article[]> {

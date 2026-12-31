@@ -1,27 +1,20 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  List,
-  Toast,
-  launchCommand,
-  open,
-  showToast,
-} from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { Action, ActionPanel, Color, Icon, List, Toast, open, showToast } from "@raycast/api";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isPendingAuthPinExpired } from "./pending-auth-pin";
 import {
   checkPlexAuthPin,
   clearManagedConfiguration,
+  clearPendingAuthPin,
   createPlexAuthPin,
   discoverPlexServers,
   getMusicSections,
   getMusicSectionsForServer,
+  getPendingAuthPin,
   getPlexSetupStatus,
   resolveSelectedLibrary,
   saveManagedAuthToken,
+  savePendingAuthPin,
   saveSelectedLibrary,
   saveSelectedServer,
 } from "./plex";
@@ -65,8 +58,18 @@ function setupDescription(status?: PlexSetupStatus, problem?: string): string {
   return [problem, ...details].filter(Boolean).join("\n\n");
 }
 
+function isInvalidPinError(error: unknown): boolean {
+  return isRequestStatusError(error, 401) || isRequestStatusError(error, 403) || isRequestStatusError(error, 404);
+}
+
 export function PlexSetupView(props: PlexSetupViewProps) {
   const [authPin, setAuthPin] = useState<PlexAuthPin>();
+  const authPinRef = useRef<PlexAuthPin | undefined>(undefined);
+  const authEpochRef = useRef(0);
+  const reloadSequenceRef = useRef(0);
+  const claimedPinIdsRef = useRef(new Set<string>());
+  const isMountedRef = useRef(true);
+
   const [state, setState] = useState<SetupState>({
     isLoading: true,
     stage: "loading",
@@ -74,7 +77,49 @@ export function PlexSetupView(props: PlexSetupViewProps) {
     problem: props.problem,
   });
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const updateAuthPin = useCallback((pin?: PlexAuthPin) => {
+    authPinRef.current = pin;
+    setAuthPin(pin);
+  }, []);
+
+  const completePinSignIn = useCallback(
+    async (pin: PlexAuthPin, authToken: string, expectedEpoch: number): Promise<"saved" | "stale"> => {
+      if (authEpochRef.current !== expectedEpoch || claimedPinIdsRef.current.has(pin.id)) {
+        return "stale";
+      }
+      claimedPinIdsRef.current.add(pin.id);
+      await saveManagedAuthToken(authToken);
+      if (authEpochRef.current !== expectedEpoch) {
+        return "stale";
+      }
+      if (isMountedRef.current) {
+        updateAuthPin(undefined);
+      }
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Signed in to Plex",
+      });
+      return "saved";
+    },
+    [updateAuthPin],
+  );
+
   const reload = useCallback(async () => {
+    const reloadId = ++reloadSequenceRef.current;
+    const epochAtStart = authEpochRef.current;
+    const isStaleReload = () => !isMountedRef.current || reloadSequenceRef.current !== reloadId;
+    const isStalePinCheck = (pinId: string) =>
+      isStaleReload() ||
+      authEpochRef.current !== epochAtStart ||
+      (authPinRef.current !== undefined && authPinRef.current.id !== pinId);
+
     setState((current) => ({
       ...current,
       isLoading: true,
@@ -82,12 +127,111 @@ export function PlexSetupView(props: PlexSetupViewProps) {
     }));
 
     try {
+      // Check any pending sign-in PIN first so both initial sign-in and "Sign in Again" resume
+      // cleanly if the Raycast window closed while authenticating in the browser.
+      const pendingPin = authPinRef.current ?? (await getPendingAuthPin());
+      if (isStaleReload()) {
+        return;
+      }
+
+      if (pendingPin && authEpochRef.current === epochAtStart) {
+        if (isPendingAuthPinExpired(pendingPin)) {
+          await clearPendingAuthPin();
+          if (isStalePinCheck(pendingPin.id)) {
+            return;
+          }
+          updateAuthPin(undefined);
+          const status = await getPlexSetupStatus();
+          if (isStaleReload()) {
+            return;
+          }
+          setState({
+            isLoading: false,
+            stage: "auth",
+            status,
+            serverLibraries: [],
+            problem: "The Plex sign-in session expired before it completed. Start the sign-in again.",
+          });
+          return;
+        }
+
+        try {
+          const authToken = await checkPlexAuthPin(pendingPin);
+          if (isStalePinCheck(pendingPin.id)) {
+            return;
+          }
+
+          if (authToken) {
+            const result = await completePinSignIn(pendingPin, authToken, epochAtStart);
+            if (result === "stale" || isStaleReload()) {
+              return;
+            }
+          } else {
+            updateAuthPin(pendingPin);
+            const status = await getPlexSetupStatus();
+            if (isStaleReload()) {
+              return;
+            }
+            setState({
+              isLoading: false,
+              stage: "waiting-auth",
+              status,
+              serverLibraries: [],
+              problem: props.problem,
+            });
+            return;
+          }
+        } catch (pinError) {
+          if (isStalePinCheck(pendingPin.id)) {
+            return;
+          }
+
+          if (isInvalidPinError(pinError)) {
+            await clearPendingAuthPin();
+            if (isStalePinCheck(pendingPin.id)) {
+              return;
+            }
+            updateAuthPin(undefined);
+            const status = await getPlexSetupStatus();
+            if (isStaleReload()) {
+              return;
+            }
+            setState({
+              isLoading: false,
+              stage: "auth",
+              status,
+              serverLibraries: [],
+              problem: "The Plex sign-in session is no longer valid. Start the sign-in again.",
+            });
+            return;
+          }
+
+          // Keep authPin active so automatic polling continues across transient failures.
+          updateAuthPin(pendingPin);
+          const status = await getPlexSetupStatus();
+          if (isStaleReload()) {
+            return;
+          }
+          setState({
+            isLoading: false,
+            stage: "waiting-auth",
+            status,
+            serverLibraries: [],
+            problem: pinError instanceof Error ? pinError.message : String(pinError),
+          });
+          return;
+        }
+      }
+
       const status = await getPlexSetupStatus();
+      if (isStaleReload()) {
+        return;
+      }
 
       if (!status.hasEffectiveToken) {
         setState({
           isLoading: false,
-          stage: authPin ? "waiting-auth" : "auth",
+          stage: "auth",
           status,
           serverLibraries: [],
           problem: props.problem,
@@ -105,6 +249,9 @@ export function PlexSetupView(props: PlexSetupViewProps) {
         });
 
         const servers = await discoverPlexServers();
+        if (isStaleReload()) {
+          return;
+        }
 
         // Sort local servers first so they appear sooner
         const sortedServers = [...servers].sort((a, b) => {
@@ -121,6 +268,9 @@ export function PlexSetupView(props: PlexSetupViewProps) {
           sortedServers.map(async (server, index) => {
             try {
               const { libraries, connectionUri } = await getMusicSectionsForServer(server);
+              if (isStaleReload()) {
+                return;
+              }
               if (libraries.length > 0) {
                 results[index] = { server, libraries, connectionUri };
                 setState((current) => ({
@@ -137,6 +287,10 @@ export function PlexSetupView(props: PlexSetupViewProps) {
           }),
         );
 
+        if (isStaleReload()) {
+          return;
+        }
+
         const serverLibraries = results.filter((r): r is ServerLibraries => r !== null);
         const selectableLibraries = serverLibraries.flatMap((entry) =>
           entry.libraries.map((library) => ({ server: entry.server, library, connectionUri: entry.connectionUri })),
@@ -146,6 +300,9 @@ export function PlexSetupView(props: PlexSetupViewProps) {
           await saveSelectedServer(selectableLibraries[0].server, selectableLibraries[0].connectionUri);
           await saveSelectedLibrary(selectableLibraries[0].library);
           await props.onConfigured?.();
+          if (isStaleReload()) {
+            return;
+          }
           setState({
             isLoading: true,
             stage: "loading",
@@ -175,12 +332,21 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       });
 
       const libraries = await getMusicSections();
+      if (isStaleReload()) {
+        return;
+      }
       const selectedLibrary = await resolveSelectedLibrary(libraries);
+      if (isStaleReload()) {
+        return;
+      }
 
       if (!selectedLibrary) {
         if (libraries.length === 1) {
           await saveSelectedLibrary(libraries[0]);
           await props.onConfigured?.();
+          if (isStaleReload()) {
+            return;
+          }
           setState({
             isLoading: true,
             stage: "loading",
@@ -215,6 +381,9 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       }
 
       await props.onConfigured?.();
+      if (isStaleReload()) {
+        return;
+      }
       setState({
         isLoading: true,
         stage: "loading",
@@ -223,8 +392,14 @@ export function PlexSetupView(props: PlexSetupViewProps) {
         problem: undefined,
       });
     } catch (error) {
+      if (isStaleReload()) {
+        return;
+      }
       const message = error instanceof Error ? error.message : String(error);
       const status = await getPlexSetupStatus();
+      if (isStaleReload()) {
+        return;
+      }
       const nextStage = !status.hasEffectiveToken || isRequestStatusError(error, 401) ? "auth" : "plexamp";
 
       setState({
@@ -235,7 +410,7 @@ export function PlexSetupView(props: PlexSetupViewProps) {
         problem: message,
       });
     }
-  }, [authPin, props.forceLibrarySelection, props.onConfigured, props.problem]);
+  }, [completePinSignIn, props.forceLibrarySelection, props.onConfigured, props.problem, updateAuthPin]);
 
   useEffect(() => {
     void reload();
@@ -246,61 +421,74 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       return;
     }
 
-    let cancelled = false;
+    let unmounted = false;
+    let stopped = false;
     let isPolling = false;
-    const startedAt = Date.now();
-    const expiryMs = (authPin.expiresIn ?? 300) * 1000;
+    const epochAtStart = authEpochRef.current;
+    const expiresAt = authPin.expiresAt ?? Date.now() + (authPin.expiresIn ?? 300) * 1000;
+
+    const isStalePoll = () => unmounted || stopped || authEpochRef.current !== epochAtStart;
 
     const interval = setInterval(() => {
-      if (cancelled || isPolling) {
+      if (isStalePoll() || isPolling) {
         return;
       }
 
-      if (Date.now() - startedAt >= expiryMs) {
-        cancelled = true;
-        setAuthPin(undefined);
-        setState((current) => ({
-          ...current,
-          stage: "auth",
-          problem: "The Plex sign-in session expired before it completed. Start the sign-in again.",
-        }));
+      if (Date.now() >= expiresAt) {
+        stopped = true;
         clearInterval(interval);
+        void clearPendingAuthPin().finally(() => {
+          if (unmounted || authEpochRef.current !== epochAtStart) {
+            return;
+          }
+          updateAuthPin(undefined);
+          setState((current) => ({
+            ...current,
+            stage: "auth",
+            problem: "The Plex sign-in session expired before it completed. Start the sign-in again.",
+          }));
+        });
         return;
       }
 
       isPolling = true;
       void checkPlexAuthPin(authPin)
         .then(async (authToken) => {
-          if (!authToken || cancelled) {
+          if (!authToken || isStalePoll()) {
             return;
           }
 
-          cancelled = true;
+          stopped = true;
           clearInterval(interval);
-          await saveManagedAuthToken(authToken);
-          setAuthPin(undefined);
-          await showToast({
-            style: Toast.Style.Success,
-            title: "Signed in to Plex",
-          });
-          try {
-            await launchCommand({
-              name: "change-plex-library",
-              type: LaunchType.UserInitiated,
-            });
-          } catch {
+          const result = await completePinSignIn(authPin, authToken, epochAtStart);
+          if (result === "saved" && isMountedRef.current && authEpochRef.current === epochAtStart) {
             await reload();
           }
         })
         .catch((error) => {
-          if (!cancelled) {
+          if (isStalePoll()) {
+            return;
+          }
+          if (isInvalidPinError(error)) {
+            stopped = true;
+            clearInterval(interval);
+            void clearPendingAuthPin().finally(() => {
+              if (unmounted || authEpochRef.current !== epochAtStart) {
+                return;
+              }
+              updateAuthPin(undefined);
+              setState((current) => ({
+                ...current,
+                stage: "auth",
+                problem: error instanceof Error ? error.message : String(error),
+              }));
+            });
+          } else {
+            // Keep polling on transient errors so browser completion still succeeds automatically.
             setState((current) => ({
               ...current,
-              stage: "auth",
               problem: error instanceof Error ? error.message : String(error),
             }));
-            setAuthPin(undefined);
-            clearInterval(interval);
           }
         })
         .finally(() => {
@@ -309,10 +497,10 @@ export function PlexSetupView(props: PlexSetupViewProps) {
     }, 1500);
 
     return () => {
-      cancelled = true;
+      unmounted = true;
       clearInterval(interval);
     };
-  }, [authPin, reload]);
+  }, [authPin, completePinSignIn, reload, updateAuthPin]);
 
   const startSignIn = useCallback(async () => {
     const toast = await showToast({
@@ -320,9 +508,21 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       title: "Starting Plex sign-in...",
     });
 
+    const previousPin = authPinRef.current;
+    const epochAtStart = ++authEpochRef.current;
+    let pinActivated = false;
+
     try {
       const pin = await createPlexAuthPin();
-      setAuthPin(pin);
+      if (authEpochRef.current !== epochAtStart) {
+        return;
+      }
+      await savePendingAuthPin(pin);
+      if (authEpochRef.current !== epochAtStart) {
+        return;
+      }
+      updateAuthPin(pin);
+      pinActivated = true;
       setState((current) => ({
         ...current,
         stage: "waiting-auth",
@@ -332,17 +532,41 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       toast.style = Toast.Style.Success;
       toast.title = "Finish Plex sign-in in your browser";
     } catch (error) {
+      if (!pinActivated && isMountedRef.current && authEpochRef.current === epochAtStart && previousPin) {
+        if (isPendingAuthPinExpired(previousPin)) {
+          await clearPendingAuthPin();
+          if (isMountedRef.current && authEpochRef.current === epochAtStart) {
+            updateAuthPin(undefined);
+            setState((current) => ({
+              ...current,
+              stage: "auth",
+              problem: "The Plex sign-in session expired before it completed. Start the sign-in again.",
+            }));
+          }
+        } else {
+          // Clone to restart the polling effect under the current authEpochRef so checks resume.
+          updateAuthPin({ ...previousPin });
+        }
+      }
       toast.style = Toast.Style.Failure;
       toast.title = "Could not start Plex sign-in";
       toast.message = error instanceof Error ? error.message : String(error);
     }
-  }, []);
+  }, [updateAuthPin]);
+
+  const cancelSignIn = useCallback(async () => {
+    authEpochRef.current += 1;
+    await clearPendingAuthPin();
+    updateAuthPin(undefined);
+    await reload();
+  }, [reload, updateAuthPin]);
 
   const resetSetup = useCallback(async () => {
+    authEpochRef.current += 1;
     await clearManagedConfiguration();
-    setAuthPin(undefined);
+    updateAuthPin(undefined);
     await reload();
-  }, [reload]);
+  }, [reload, updateAuthPin]);
 
   const chooseLibrary = useCallback(
     async (library: LibrarySection, server?: PlexServerResource, connectionUri?: string) => {
@@ -437,15 +661,22 @@ export function PlexSetupView(props: PlexSetupViewProps) {
   }
 
   const title =
-    state.stage === "waiting-auth" || state.stage === "auth"
-      ? "Sign in to Plex"
+    state.stage === "waiting-auth"
+      ? "Waiting for Plex Sign-In"
       : state.stage === "plexamp"
         ? "Check Plexamp Connection"
         : "Sign in to Plex";
   const description =
-    state.stage === "waiting-auth" || state.stage === "auth"
-      ? [visibleProblem(state.problem), "Press return to sign in to Plex"].filter(Boolean).join("\n\n")
-      : setupDescription(state.status, visibleProblem(state.problem));
+    state.stage === "waiting-auth"
+      ? [
+          visibleProblem(state.problem),
+          "Finish signing in to Plex in your browser, then return here. Plexamp checks automatically, or press return to check now.",
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : state.stage === "auth"
+        ? [visibleProblem(state.problem), "Press return to sign in to Plex"].filter(Boolean).join("\n\n")
+        : setupDescription(state.status, visibleProblem(state.problem));
 
   return (
     <List isLoading={state.isLoading} navigationTitle={props.navigationTitle}>
@@ -455,16 +686,23 @@ export function PlexSetupView(props: PlexSetupViewProps) {
         description={description}
         actions={
           <ActionPanel>
-            {state.stage !== "waiting-auth" ? (
-              <Action title="Sign in to Plex" icon={Icon.Person} onAction={() => void startSignIn()} />
+            {state.stage === "waiting-auth" ? (
+              <>
+                <Action title="Check Sign-In Status" icon={Icon.ArrowClockwise} onAction={() => void reload()} />
+                <Action
+                  title="Open Plex Sign-In in Browser"
+                  icon={Icon.Globe}
+                  onAction={() => authPin && void open(authPin.authUrl)}
+                />
+                <Action title="Start New Sign-In" icon={Icon.Person} onAction={() => void startSignIn()} />
+                <Action title="Cancel Sign-In" icon={Icon.XMarkCircle} onAction={() => void cancelSignIn()} />
+              </>
             ) : (
-              <Action
-                title="Sign in to Plex"
-                icon={Icon.Globe}
-                onAction={() => authPin && void open(authPin.authUrl)}
-              />
+              <>
+                <Action title="Sign in to Plex" icon={Icon.Person} onAction={() => void startSignIn()} />
+                <Action title="Refresh Setup" icon={Icon.ArrowClockwise} onAction={() => void reload()} />
+              </>
             )}
-            <Action title="Refresh Setup" icon={Icon.ArrowClockwise} onAction={() => void reload()} />
             <Action title="Reset Saved Setup" icon={Icon.Trash} onAction={() => void resetSetup()} />
             <PreferencesAction />
           </ActionPanel>

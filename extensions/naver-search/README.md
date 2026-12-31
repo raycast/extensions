@@ -26,5 +26,6 @@ Naver search with autosuggestions is an extension for [Raycast].
 
 * [**kw-lee**](https://github.com/kw-lee)
 * [**jinkyumpark**](https://github.com/jinkyumpark)
+* [**creatorKoo**](https://github.com/creatorKoo)
 
 [Raycast]: https://raycast.com

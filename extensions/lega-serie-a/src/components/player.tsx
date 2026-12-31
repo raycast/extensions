@@ -1,51 +1,56 @@
-import { Action, ActionPanel, Detail, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Detail } from "@raycast/api";
 import { formatDate } from "date-fns";
 import json2md from "json2md";
-import { Squad } from "../types";
-import { getFlagEmoji, positionMap } from "../utils";
+import { Player as PlayerType } from "../types";
+import { siteUrl } from "../utils";
 
-const { language } = getPreferenceValues();
-
-export default function Player(player: Squad) {
+export default function Player(player: PlayerType) {
   return (
     <Detail
-      navigationTitle={`${player.name} | Profile & Stats`}
+      navigationTitle={`${player.shortName} | Profile & Stats`}
       markdown={json2md([
-        { h1: player.name },
-        {
-          img: {
-            source: player.medium_shot,
-          },
-        },
+        { h1: player.shortName },
+        ...(player.playerImage
+          ? [{ img: { source: player.playerImage } }]
+          : []),
       ])}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label
             title="Nationality"
-            icon={getFlagEmoji(player.nationality)}
+            icon={player.nationalityImage}
             text={player.nationality}
           />
           <Detail.Metadata.Label
             title="Date of Birth"
-            text={formatDate(player.birth_day, "dd MMM yyyy")}
+            text={formatDate(player.dateOfBirth, "dd MMM yyyy")}
           />
+          {player.height && (
+            <Detail.Metadata.Label
+              title="Height"
+              text={`${player.height} cm`}
+            />
+          )}
+          {player.weight && (
+            <Detail.Metadata.Label
+              title="Weight"
+              text={`${player.weight} kg`}
+            />
+          )}
           <Detail.Metadata.Separator />
-          <Detail.Metadata.Label
-            title="Position"
-            text={
-              language === "en" ? positionMap.get(player.cod_role) : player.role
-            }
-          />
-          <Detail.Metadata.Label
-            title="Shirt Number"
-            text={player.uniform_number.toString()}
-          />
+          <Detail.Metadata.Label title="Position" text={player.roleLabel} />
+          {player.bibNumber && (
+            <Detail.Metadata.Label
+              title="Shirt Number"
+              text={player.bibNumber}
+            />
+          )}
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
           <Action.OpenInBrowser
-            url={`https://www.legaseriea.it/${language}/player/${player.slug}`}
+            url={`${siteUrl}/players/${player.playerSlug}`}
           />
         </ActionPanel>
       }

@@ -21,12 +21,26 @@ $window = [pscustomobject]@{ Controls = @(); Toggle = $toggle }
 Assert (-not (SidebarVisible $window)) 'Explicit hidden state should be recognized'
 $toggle.Current.Name = 'Sidebar'
 ExpectError { SidebarVisible $window } 'Cannot determine'
+$toggle.Current.Name = 'Toggle sidebar'
+$toggle.Current | Add-Member NoteProperty IsEnabled $true
+ExpectError { SidebarVisible $window } 'Cannot determine'
+$window.Controls = @('BackButton','WindowDragRegion') | ForEach-Object { [pscustomobject]@{Current=@{AutomationId=$_}} }
+Assert (-not (SidebarVisible $window)) 'Invoke-only toggle with collapsed Dia chrome'
+$window.Controls += [pscustomobject]@{Current=@{AutomationId='SpaceSwitcherButton'}}
+ExpectError { SidebarVisible $window } 'Cannot determine'
 $window.Controls = @([pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'SpacesScrollViewer'; IsOffscreen = $false } })
 Assert (SidebarVisible $window) 'Visible container should be recognized'
 $window.Controls += $window.Controls[0]
 ExpectError { SidebarVisible $window } 'ambiguous'
 
 # Isolate lifecycle behavior from accessibility and timing.
+$menuOnly = [pscustomobject]@{ Controls = @([pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'AppMenuButton' } }) }
+Assert (NeedsSidebar @{ operation='new-window'; profile='Work' } $menuOnly) 'Named windows need the space list even when the menu is visible'
+foreach ($operation in 'new-window','new-tab','new-incognito-window') {
+  Assert (-not (NeedsSidebar @{ operation=$operation } $menuOnly)) 'Ordinary creation only needs the menu'
+  Assert (NeedsSidebar @{ operation=$operation } $window) 'Reveal the sidebar when the app menu is missing'
+}
+
 function SidebarVisible($window) { return $script:visible }
 function SetSidebarVisible($window, [bool]$visible) {
   $script:changes.Add($visible)

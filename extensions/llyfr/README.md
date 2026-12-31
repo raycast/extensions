@@ -31,11 +31,11 @@ Search the [NASA Astrophysics Data System (ADS)](https://ui.adsabs.harvard.edu) 
 
 Llyfr asks for these settings the first time you open it. You can change them later in Raycast Settings → Extensions → Llyfr.
 
-| Setting                      | Required for  | Description                                                                                                                     |
-| ---------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Library Folder**           | Both commands | The folder where your PDFs are stored.                                                                                          |
-| **BibTeX File**              | Both commands | Your BibTeX file. It can be anywhere, including inside the folder above. Start with an empty `.bib` file if you don't have one. |
-| **ADS API Token**            | Search ADS    | Your personal ADS token (see below).                                                                                            |
+| Setting            | Required for  | Description                                                                                                                     |
+| ------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Library Folder** | Both commands | The folder where your PDFs are stored.                                                                                          |
+| **BibTeX File**    | Both commands | Your BibTeX file. It can be anywhere, including inside the folder above. Start with an empty `.bib` file if you don't have one. |
+| **ADS API Token**  | Search ADS    | Your personal ADS token (see below).                                                                                            |
 
 ### Getting an ADS API token
 
@@ -73,4 +73,3 @@ Search ADS accepts the full [ADS search syntax](https://ui.adsabs.harvard.edu/he
 | `title:"stellar energy"`                     | Papers with the phrase in the title    |
 | `abs:"magnetic reconnection" year:2020-2024` | Abstract search within a year range    |
 | `bibcode:1938Natur.141..333L`                | A specific paper                       |
-

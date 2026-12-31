@@ -3,3 +3,4 @@ dist/
 .raycast/
 .DS_Store
 coverage/
+raycast-widgets.d.ts

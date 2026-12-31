@@ -1,5 +1,31 @@
 # Browser Bookmarks Changelog
 
+## [Custom Favicon Service] - 2026-12-29
+
+- Optionally use a Besticon-compatible service. Enabling it sends complete public bookmark URLs to that service. The default remains unchanged.
+
+## [Open in Another Browser] - 2026-12-22
+
+- Added a `Secondary Browser` preference and an `Open in <Browser>` action (`⌥` + `↵`) to open a bookmark in a second browser ([#23662](https://github.com/raycast/extensions/issues/23662))
+- Added an `Open with…` submenu (`⌘` + `⇧` + `↵`) to open a bookmark in any installed browser
+
+## [Fix Missing Zen Bookmarks] - 2026-12-22
+
+- Fixed missing bookmarks when searching while Zen is open
+
+## [Literal Bookmark Search] - 2026-12-20
+
+- Added a `Literal` option to `Search Strictness` for case-insensitive substring matching with exact titles first ([#10584](https://github.com/raycast/extensions/issues/10584)).
+
+## [Support for Orion] - 2026-12-11
+
+- Added bookmark and profile support for Orion and Orion RC on macOS
+
+## [Faster Search with Many Bookmarks] - 2026-12-07
+
+- Stopped rebuilding, re-sorting and re-caching every bookmark on each keystroke, which made searching slow with many bookmarks (#11833)
+- Cached only the bookmark lists instead of the whole Chrome, Safari and Arc bookmark files, reducing memory use with large bookmark collections (#6810, #23582)
+
 ## [Fix Keyboard Shortcuts on Windows] - 2026-11-24
 
 - Fix the Select Profile, Select Browsers, Create Quicklink and Refresh shortcuts doing nothing on Windows

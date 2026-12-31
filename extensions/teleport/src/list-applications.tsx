@@ -1,4 +1,4 @@
-import { List, ActionPanel, Action, showToast, Toast, Icon, Color } from "@raycast/api";
+import { List, ActionPanel, Action, showToast, Toast, Icon, Color, Keyboard } from "@raycast/api";
 import { applicationsList, connectToApplication } from "./utils";
 import { useMemo, useState } from "react";
 import { useFavorite } from "./hooks/use-favorite";
@@ -13,7 +13,7 @@ async function open(name: string) {
     connectToApplication(name);
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
-  } catch (err) {
+  } catch {
     toast.style = Toast.Style.Failure;
     toast.title = "Failure !";
   }
@@ -72,7 +72,7 @@ export default function Command() {
                     icon={Icon.Star}
                     onAction={() => toggleFavorite(name)}
                   />
-                  <Action.CopyToClipboard content={name} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                  <Action.CopyToClipboard content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
                 </ActionPanel>
               }
             />

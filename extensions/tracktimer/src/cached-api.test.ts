@@ -83,13 +83,34 @@ describe("cached TrackTimer API", () => {
     const { api, cached, fetcher } = setup();
     expect(cached.entries()).toBeUndefined();
     expect(await api.getEntries()).toEqual(history);
-    vi.advanceTimersByTime(59_000);
+    vi.advanceTimersByTime(14_000);
     expect(cached.entries()).toEqual(history);
     expect(await api.getEntries()).toEqual(history);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(1_000);
     await api.getEntries();
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("only caches recent work still available in the project picker", async () => {
+    const { api, cached, fetcher } = setup();
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        entries: [
+          { ...entry, id: "archived", projectId: "removed-project" },
+          { ...entry, id: "former", clientId: "former-client", projectId: "former-project" },
+          entry,
+        ],
+        nextCursor: history.nextCursor,
+      }),
+    );
+    expect(await api.getEntries()).toEqual(history);
+    expect(cached.entries()).toEqual(history);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    fetcher
+      .mockResolvedValueOnce(Response.json(history))
+      .mockResolvedValueOnce(Response.json({ projects: [] }));
+    expect((await api.getEntries(undefined, true)).entries).toEqual([]);
   });
 
   it("advances a cached running timer without counting elapsed time twice", async () => {
@@ -118,7 +139,7 @@ describe("cached TrackTimer API", () => {
     fetcher.mockResolvedValue(Response.json({ entries: [], nextCursor: null }));
     expect(await api.getEntries(undefined, true)).toEqual({ entries: [], nextCursor: null });
     expect(cached.entries()?.entries).toEqual([]);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it("invalidates timer and recent history after a mutation but retains project lists", async () => {

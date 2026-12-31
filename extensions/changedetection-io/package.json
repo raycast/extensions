@@ -5,7 +5,8 @@
   "description": "Manage changedetection.io website change monitoring: list and create watches, preview changes, view diffs and history.",
   "icon": "changedetection.png",
   "author": "xmok",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [

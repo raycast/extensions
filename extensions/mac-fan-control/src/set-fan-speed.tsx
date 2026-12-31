@@ -4,6 +4,7 @@ import {
   Alert,
   Color,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
@@ -19,6 +20,8 @@ import {
   setAutomatic,
   setPercent,
 } from "macos-fan-control-client";
+import { describeError, needsSetup } from "./install";
+import { SetupAction, setupPrimaryAction } from "./setup";
 
 const PRESETS = [100, 85, 70, 55, 40, 25, 0];
 const CONFIRM_BELOW = 50;
@@ -27,7 +30,9 @@ const label = (percent: number) =>
   percent === 100 ? "Maximum" : percent === 0 ? "Minimum" : `${percent}%`;
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(readStatus, [false]);
+  const { data, isLoading, error, revalidate } = useCachedPromise(readStatus, [
+    false,
+  ]);
   const fans = data?.fans ?? [];
   const current = fans.length ? mode(fans) : "";
   const currentPercent = Math.round(average(fans));
@@ -41,7 +46,10 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -58,6 +66,31 @@ export default function Command() {
     await apply(
       () => setPercent(percent),
       `Fans at ${label(percent).toLowerCase()}`,
+    );
+  }
+
+  // An empty view only renders when the list has no items, so the failure has to
+  // replace the presets instead of sitting above them.
+  if (error) {
+    return (
+      <List isLoading={isLoading}>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Fan Control Unavailable"
+          description={describeError(error)}
+          actions={
+            <ActionPanel>
+              {needsSetup(error) ? <SetupAction /> : null}
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
     );
   }
 

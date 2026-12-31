@@ -11,28 +11,9 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { cliCommands } from "./cli";
-import {
-  RecentDeployment,
-  deploymentUrl,
-  fetchProjects,
-  fetchRecentDeployments,
-  hasApiToken,
-  railwayWebUrl,
-} from "./railway";
-import { deploymentTitle, formatRelativeTime, getStatusDisplay, readStarredProjectIds, statusIcon } from "./utils";
-
-// Follow starred projects when there are any, otherwise the most recently updated ones
-const maxStarredProjects = 10;
-const maxRecentProjects = 5;
-const maxDeployments = 10;
-
-// Starred IDs are read here rather than through a hook, so a background refresh has a single loading state
-const fetchLastDeploys = async (): Promise<RecentDeployment[]> => {
-  const [projects, starredIds] = await Promise.all([fetchProjects(), readStarredProjectIds()]);
-  const starred = starredIds.filter((id) => projects.some((p) => p.id === id)).slice(0, maxStarredProjects);
-  const projectIds = starred.length ? starred : projects.slice(0, maxRecentProjects).map((p) => p.id);
-  return (await fetchRecentDeployments(projectIds)).slice(0, maxDeployments);
-};
+import { fetchLastDeploys } from "./last-deployments";
+import { RecentDeployment, deploymentUrl, hasApiToken, railwayWebUrl } from "./railway";
+import { deploymentTitle, formatRelativeTime, getStatusDisplay, statusIcon } from "./utils";
 
 export default function Command() {
   if (!hasApiToken()) {

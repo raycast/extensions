@@ -74,6 +74,59 @@ function secondsUntil(deadline: number): number {
   return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
 }
 
+/** Remaining seconds on the cross-command public RSS cooldown (`0` when clear). */
+export function getRssCooldownSecondsRemaining(): number {
+  return secondsUntil(readDeadline());
+}
+
+/** Starts a confirmed cross-command public RSS cooldown (never shortens an existing deadline). */
+export function startRssCooldown(seconds: number): number {
+  const deadline = Math.max(readDeadline(), Date.now() + seconds * 1000);
+  writeState({ deadline, provisional: false, token: "" });
+  return deadline;
+}
+
+/**
+ * Reserves the shared public RSS request slot before firing a network call.
+ * Returns an owner token, or `null` if another command holds the slot or is cooling down.
+ */
+export function reserveRssRequestSlot(): string | null {
+  if (secondsUntil(readDeadline()) > 0) {
+    return null;
+  }
+  const token = `${Date.now()}-${reservationCounter++}`;
+  writeState({ deadline: Date.now() + RESERVATION_MS, provisional: true, token });
+  return token;
+}
+
+/** Releases a provisional RSS reservation owned by `token` without disturbing confirmed cooldowns. */
+export function releaseRssReservation(token: string): boolean {
+  const state = readState();
+  if (state.provisional && state.token === token) {
+    writeState({ deadline: 0, provisional: false, token: "" });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Settles a public RSS reservation once a response arrives: promotes spent/unknown budget
+ * to a confirmed cooldown, or releases the provisional hold when budget remains.
+ */
+export function settleRssAfterRequest(token: string, rateLimit?: RateLimit): number {
+  const spent = !rateLimit || rateLimit.remaining === undefined || rateLimit.remaining < 1;
+  if (!spent) {
+    releaseRssReservation(token);
+    return readDeadline();
+  }
+  const reset = rateLimit?.reset ?? RESERVATION_MS / 1000;
+  const state = readState();
+  const existingDeadline = state.provisional && state.token === token ? 0 : state.deadline;
+  const deadline = Math.max(existingDeadline, Date.now() + reset * 1000);
+  writeState({ deadline, provisional: false, token: "" });
+  return deadline;
+}
+
 export default function useRateLimitCooldown() {
   const [secondsRemaining, setSecondsRemaining] = useState(() => secondsUntil(readDeadline()));
 
@@ -93,69 +146,29 @@ export default function useRateLimitCooldown() {
   // `reserveRequestSlot` for that.
   const isCoolingDown = secondsRemaining > 0;
 
-  const commit = useCallback((state: CooldownState) => {
-    writeState(state);
-    setSecondsRemaining(secondsUntil(state.deadline));
+  const startCooldown = useCallback((seconds: number) => {
+    const deadline = startRssCooldown(seconds);
+    setSecondsRemaining(secondsUntil(deadline));
   }, []);
 
-  const startCooldown = useCallback(
-    (seconds: number) => {
-      // A CONFIRMED cooldown (from a 429). Never shorten an existing deadline — a
-      // later response can report a smaller reset than one already in flight.
-      const deadline = Math.max(readDeadline(), Date.now() + seconds * 1000);
-      commit({ deadline, provisional: false, token: "" });
-    },
-    [commit],
-  );
-
-  // Reserve the single request slot BEFORE sending, so two commands can't both read
-  // "clear" and both send. This is a best-effort claim: on this platform the cache
-  // has no atomic compare-and-set, so two *exactly*-simultaneous callers could still
-  // both win — but it closes the wide, common races (the ~1s poll window; any
-  // non-instantaneous concurrency), leaving only a microsecond-wide residual.
-  // Returns an owner token, or null if the slot was already held; the token lets the
-  // caller release ITS OWN provisional hold (`releaseReservation`) without clobbering
-  // a confirmed cooldown or another command's reservation.
   const reserveRequestSlot = useCallback((): string | null => {
-    if (secondsUntil(readDeadline()) > 0) {
-      return null; // already reserved or cooling down
+    const token = reserveRssRequestSlot();
+    if (token !== null) {
+      setSecondsRemaining(secondsUntil(readDeadline()));
     }
-    const token = `${Date.now()}-${reservationCounter++}`;
-    commit({ deadline: Date.now() + RESERVATION_MS, provisional: true, token });
     return token;
-  }, [commit]);
+  }, []);
 
-  // Release a provisional reservation this command owns — used when its request
-  // FAILED before reaching Reddit (network error), or SUCCEEDED with budget still
-  // remaining, so the window shouldn't be held. Only clears the cache if it still
-  // holds our own provisional token; a confirmed cooldown, or another command's
-  // reservation, is left untouched.
-  const releaseReservation = useCallback(
-    (token: string) => {
-      const state = readState();
-      if (state.provisional && state.token === token) {
-        commit({ deadline: 0, provisional: false, token: "" });
-      }
-    },
-    [commit],
-  );
+  const releaseReservation = useCallback((token: string) => {
+    if (releaseRssReservation(token)) {
+      setSecondsRemaining(0);
+    }
+  }, []);
 
-  // Settle a reservation after its request completes. Budget SPENT or unknown →
-  // promote the hold to a confirmed cooldown for the real reset window. Budget
-  // REMAINED → release our reservation so an allowed follow-up isn't blocked.
-  const settleAfterRequest = useCallback(
-    (token: string, rateLimit?: RateLimit) => {
-      const spent = !rateLimit || rateLimit.remaining === undefined || rateLimit.remaining < 1;
-      if (!spent) {
-        releaseReservation(token);
-        return;
-      }
-      const reset = rateLimit?.reset ?? RESERVATION_MS / 1000;
-      const deadline = Math.max(readDeadline(), Date.now() + reset * 1000);
-      commit({ deadline, provisional: false, token: "" });
-    },
-    [commit, releaseReservation],
-  );
+  const settleAfterRequest = useCallback((token: string, rateLimit?: RateLimit) => {
+    const deadline = settleRssAfterRequest(token, rateLimit);
+    setSecondsRemaining(secondsUntil(deadline));
+  }, []);
 
   return { secondsRemaining, startCooldown, settleAfterRequest, releaseReservation, reserveRequestSlot, isCoolingDown };
 }

@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from "../../data/constants";
 import { shortcuts } from "../../data/shortcuts";
 import { isMenuBarSupported, showInMenuBar } from "../../services/menuBar";
 import { CurrencyRate } from "../../types";
-import { getRateTitle } from "../../utils";
+import { formatRate, getRateTitle } from "../../utils";
 import PinActionsSection, { PinProps } from "../PinActionsSection";
 import ConvertCurrency from "./ConvertCurrency";
 
@@ -17,11 +17,15 @@ export default function RateActions(props: { rate: CurrencyRate; pin: PinProps }
     <ActionPanel>
       <ActionPanel.Section>
         {rate.rateCross !== undefined ? (
-          <Action.CopyToClipboard title="Copy Cross Rate" content={rate.rateCross} />
+          <Action.CopyToClipboard title="Copy Cross Rate" content={formatRate(rate.rateCross)} />
         ) : (
           <>
-            {rate.rateSell !== undefined && <Action.CopyToClipboard title="Copy Sell Rate" content={rate.rateSell} />}
-            {rate.rateBuy !== undefined && <Action.CopyToClipboard title="Copy Buy Rate" content={rate.rateBuy} />}
+            {rate.rateSell !== undefined && (
+              <Action.CopyToClipboard title="Copy Sell Rate" content={formatRate(rate.rateSell)} />
+            )}
+            {rate.rateBuy !== undefined && (
+              <Action.CopyToClipboard title="Copy Buy Rate" content={formatRate(rate.rateBuy)} />
+            )}
           </>
         )}
         <Action.Push

@@ -33,9 +33,14 @@ export {
 /** Shape of each entry from `skills list --json` */
 interface SkillsListJsonEntry {
   name: string;
-  path: string;
+  path: string | null;
   scope: string;
   agents: string[];
+  status?: string;
+}
+
+function hasInstallPath(entry: SkillsListJsonEntry): entry is SkillsListJsonEntry & { path: string } {
+  return typeof entry.path === "string";
 }
 
 function parseSkillsListJson(stdout: string): InstalledSkill[] {
@@ -43,7 +48,8 @@ function parseSkillsListJson(stdout: string): InstalledSkill[] {
   if (!Array.isArray(entries)) {
     throw new Error("Expected JSON array");
   }
-  return (entries as SkillsListJsonEntry[]).map((entry) => ({
+  // Skip lockfile entries with path: null / status: "missing" so Manage Skills does not crash.
+  return (entries as SkillsListJsonEntry[]).filter(hasInstallPath).map((entry) => ({
     name: entry.name,
     path: entry.path.startsWith("~") ? entry.path.replace("~", home) : entry.path,
     agents: entry.agents,

@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
-import { MutatePromise, useForm } from "@raycast/utils";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 
 import { ApiInvoice } from "@/api/invoice";
 import { useClient } from "@/hooks/useClient";
+import { Mutate } from "@/hooks/useEntities";
 import { InvoiceObject, SendViaMailPayload } from "@/types/invoice";
-import { ApiPaginatedResponse } from "@/types/utils";
 import { locales, printTypes } from "@/utils";
+import { withToast } from "@/utils/toast";
 
 type Props = {
   invoice: InvoiceObject;
-  mutateInvoices: MutatePromise<ApiPaginatedResponse<InvoiceObject[]> | undefined>;
+  mutateInvoices: Mutate;
 };
 
 export function MailInvoice({ invoice, mutateInvoices }: Props) {
@@ -19,39 +20,32 @@ export function MailInvoice({ invoice, mutateInvoices }: Props) {
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const { clientData, clientIsLoading } = useClient({
-    clientId: invoice?.client_id ?? 0,
-    options: {
-      execute: !!invoice?.client_id,
-    },
-  });
+  const { clientData, clientIsLoading } = useClient(invoice.client_id);
 
-  const { handleSubmit, itemProps } = useForm<SendViaMailPayload>({
+  const { handleSubmit, itemProps, setValue } = useForm<SendViaMailPayload>({
     async onSubmit(values) {
+      if (isLoading) return;
+
       setIsLoading(true);
-      const toast = await showToast({ style: Toast.Style.Animated, title: "Sending invoice via mail" });
+      const isSent = await withToast(
+        {
+          loading: "Sending invoice via mail",
+          success: "Successfully sent invoice 🎉",
+          failure: "Failed to send invoice 😥",
+        },
+        () =>
+          mutateInvoices(
+            ApiInvoice.sendMail(invoice, {
+              print_type: values.print_type,
+              locale: values.locale,
+              recipient: values.recipient,
+              send_copy: values.send_copy,
+            }),
+          ),
+      );
+      setIsLoading(false);
 
-      const payload: SendViaMailPayload = {
-        print_type: values.print_type,
-        locale: values.locale,
-        recipient: values.recipient,
-        send_copy: values.send_copy,
-      };
-
-      try {
-        await mutateInvoices(ApiInvoice.sendMail(invoice.id, payload));
-
-        toast.style = Toast.Style.Success;
-        toast.title = "Successfully sent invoice 🎉";
-
-        pop();
-      } catch (error) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Failed to send invoice 😥";
-        toast.message = error instanceof Error ? error.message : undefined;
-      } finally {
-        setIsLoading(false);
-      }
+      if (isSent) pop();
     },
     initialValues: {
       print_type: "original",
@@ -78,6 +72,11 @@ export function MailInvoice({ invoice, mutateInvoices }: Props) {
     },
   });
 
+  // The client loads after the form has taken its initial values. Keep an address typed in the meantime.
+  useEffect(() => {
+    if (clientData?.email) setValue("recipient", (recipient) => recipient || (clientData.email ?? ""));
+  }, [clientData?.email]);
+
   return (
     <Form
       isLoading={isLoading || clientIsLoading}
@@ -94,10 +93,12 @@ export function MailInvoice({ invoice, mutateInvoices }: Props) {
       </Form.Dropdown>
 
       <Form.Dropdown title="Locale" {...itemProps.locale}>
-        {locales?.map((locale) => <Form.Dropdown.Item key={locale.value} value={locale.value} title={locale.name} />)}
+        {locales?.map((locale) => (
+          <Form.Dropdown.Item key={locale.value} value={locale.value} title={locale.name} />
+        ))}
       </Form.Dropdown>
 
-      <Form.TextField autoFocus title="Recipient" {...itemProps.recipient} />
+      <Form.TextField autoFocus title="Recipient" placeholder="name@example.com" {...itemProps.recipient} />
 
       <Form.Checkbox label="Send Copy" {...itemProps.send_copy} />
     </Form>

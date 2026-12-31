@@ -1,0 +1,271 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "noteboxd-raycast",
+  "title": "Noteboxd",
+  "description": "Search Noteboxd fragrances, save to your cabinet, wishlist and collections, and log what you wear with a Noteboxd account.",
+  "icon": "command-icon.png",
+  "author": "noteboxd",
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@raycast/api": "1.104.9",
+    "@raycast/utils": "1.19.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5"
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "Personal API Key (Optional)",
+      "description": "Optional nb_live_ personal API key fallback; leave blank to sign in via Noteboxd OAuth 2.1.",
+      "placeholder": "nb_live_..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-fragrances",
+      "title": "Search Fragrances",
+      "subtitle": "Noteboxd",
+      "description": "Search the Noteboxd fragrance encyclopedia and save to Cabinet or Wishlist.",
+      "mode": "view",
+      "keywords": [
+        "perfume",
+        "fragrance",
+        "cologne",
+        "scent",
+        "fragrances",
+        "notes"
+      ]
+    },
+    {
+      "name": "log-wearing",
+      "title": "Log Wearing Today",
+      "subtitle": "Noteboxd",
+      "description": "Quickly log today's fragrance from your Cabinet or catalog search.",
+      "mode": "view",
+      "keywords": [
+        "perfume",
+        "fragrance",
+        "cologne",
+        "scent"
+      ]
+    },
+    {
+      "name": "my-cabinet",
+      "title": "My Cabinet & Wishlist",
+      "subtitle": "Noteboxd",
+      "description": "Browse your Current, Tried, Finished, and Wishlist fragrances.",
+      "mode": "view",
+      "keywords": [
+        "perfume",
+        "fragrance",
+        "cologne",
+        "scent",
+        "cabinet",
+        "wishlist",
+        "notes"
+      ]
+    },
+    {
+      "name": "quick-save",
+      "title": "Quick Save Fragrance",
+      "subtitle": "Noteboxd",
+      "description": "Save a fragrance directly to Cabinet, Wishlist, or Collections.",
+      "mode": "view",
+      "keywords": [
+        "perfume",
+        "fragrance",
+        "cologne",
+        "scent"
+      ]
+    },
+    {
+      "name": "menu-bar-wearing",
+      "title": "Wearing Today",
+      "subtitle": "Noteboxd",
+      "description": "View and log your Scent of the Day from the macOS menu bar.",
+      "mode": "menu-bar",
+      "interval": "15m",
+      "keywords": [
+        "perfume",
+        "fragrance",
+        "cologne",
+        "scent"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-fragrances",
+      "title": "Search Fragrances",
+      "description": "Search the Noteboxd fragrance encyclopedia by fragrance name, brand, or note."
+    },
+    {
+      "name": "get-cabinet",
+      "title": "Get Cabinet",
+      "description": "List fragrances in the user's Noteboxd Cabinet or Wishlist."
+    },
+    {
+      "name": "get-wearing-today",
+      "title": "Get Wearing Today",
+      "description": "Get what the user is wearing today and their recent wears on Noteboxd."
+    },
+    {
+      "name": "log-wearing",
+      "title": "Log Wearing Today",
+      "description": "Log a fragrance as Wearing Today on Noteboxd, after user confirmation."
+    },
+    {
+      "name": "save-fragrance",
+      "title": "Save Fragrance",
+      "description": "Save a fragrance to the user's Noteboxd Cabinet or Wishlist, after user confirmation."
+    }
+  ],
+  "ai": {
+    "instructions": "Noteboxd is a fragrance encyclopedia and community. The user's saved bottles live in their Cabinet (CURRENT, TRIED, FINISHED) and Wishlist. Use search-fragrances to find fragrances and get ids before saving or logging a wear. Scores are community scores out of 10. If a tool returns an error about sign-in, tell the user to run any Noteboxd command in Raycast to sign in.",
+    "evals": [
+      {
+        "input": "@noteboxd-raycast What am I wearing today?",
+        "mocks": {
+          "get-wearing-today": {
+            "today": [
+              {
+                "id": "1",
+                "name": "Aventus",
+                "brand": "Creed",
+                "note": null
+              }
+            ],
+            "recent": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-wearing-today"
+          },
+          {
+            "meetsCriteria": "Tells the user they are wearing Aventus by Creed today"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Find vanilla fragrances",
+        "mocks": {
+          "search-fragrances": {
+            "count": 1,
+            "fragrances": [
+              {
+                "id": "2",
+                "name": "Vanilla Woods",
+                "brand": "The 7 Virtues",
+                "communityScore": 7.2
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-fragrances"
+          },
+          {
+            "meetsCriteria": "Lists Vanilla Woods as a search result"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast What is in my wishlist?",
+        "mocks": {
+          "get-cabinet": {
+            "status": "WISHLIST",
+            "count": 1,
+            "fragrances": [
+              {
+                "id": "3",
+                "name": "Aventus",
+                "brand": "Creed"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-cabinet"
+          },
+          {
+            "meetsCriteria": "Lists Aventus by Creed from the wishlist"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Log Aventus by Creed as what I'm wearing today",
+        "mocks": {
+          "log-wearing": {
+            "ok": true,
+            "logged": {
+              "id": "1",
+              "name": "Aventus",
+              "brand": "Creed"
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "log-wearing"
+          },
+          {
+            "meetsCriteria": "Confirms Aventus by Creed was logged as wearing today"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Save Aventus by Creed to my wishlist",
+        "mocks": {
+          "save-fragrance": {
+            "ok": true,
+            "saved": {
+              "id": "1",
+              "name": "Aventus",
+              "brand": "Creed"
+            },
+            "target": "wishlist",
+            "status": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "save-fragrance"
+          },
+          {
+            "meetsCriteria": "Confirms Aventus by Creed was saved to the wishlist"
+          }
+        ]
+      }
+    ]
+  },
+  "keywords": [
+    "perfume",
+    "fragrance",
+    "fragrances",
+    "cologne",
+    "scent",
+    "notes",
+    "cabinet",
+    "wishlist"
+  ]
+}

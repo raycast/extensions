@@ -8,7 +8,8 @@
   "author": "apoorv_khandelwal",
   "contributors": [
     "pernielsentikaer",
-    "ridemountainpig"
+    "ridemountainpig",
+    "madeyexz"
   ],
   "categories": [
     "Media",
@@ -134,6 +135,13 @@
     ]
   },
   "preferences": [
+    {
+      "name": "ytDlpPath",
+      "type": "file",
+      "required": false,
+      "title": "yt-dlp Path",
+      "description": "The yt-dlp executable. Only needed if it is not found automatically."
+    },
     {
       "name": "defaultDownloadFolder",
       "type": "directory",

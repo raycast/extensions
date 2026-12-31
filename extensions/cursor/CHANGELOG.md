@@ -1,4 +1,9 @@
-# Cursor Documentation Changelog
+# Grok Build Documentation Changelog
+
+## [Rebrand to Grok Build] - 2026-12-07
+
+- Rename the extension from Cursor to Grok Build in the title, descriptions, command and in-app labels
+- Keep "cursor" as a search keyword so the extension can still be found by its former name
 
 ## [Improvement] - 2024-09-19
 

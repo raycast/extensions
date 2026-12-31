@@ -1,5 +1,6 @@
 import { CARD_SORTS, type CardSort, type CardType, isCardType } from "teak-sdk";
 import { parseCardReference } from "./cardReference";
+import { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
 
 export type RaycastSort = Exclude<CardSort, "relevance">;
 /** The API's sorts but best match, which needs a ranked search to mean anything. */
@@ -7,40 +8,7 @@ export const SORT_OPTIONS = CARD_SORTS.filter(
   (sort): sort is RaycastSort => sort !== "relevance",
 );
 
-export const HUE_OPTIONS = [
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "teal",
-  "cyan",
-  "blue",
-  "purple",
-  "pink",
-  "brown",
-  "neutral",
-] as const;
-export const STYLE_OPTIONS = [
-  "abstract",
-  "cinematic",
-  "dark",
-  "illustrative",
-  "minimal",
-  "monochrome",
-  "moody",
-  "pastel",
-  "photographic",
-  "retro",
-  "surreal",
-  "vintage",
-  "vibrant",
-  "typographic",
-  "3d",
-  "flat",
-  "geometric",
-  "hand-drawn",
-  "futuristic",
-] as const;
+export { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
 
 export type RaycastCardType = CardType;
 

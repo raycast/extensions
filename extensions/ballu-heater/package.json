@@ -1,0 +1,502 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ballu-heater",
+  "title": "Ballu Heater",
+  "description": "Control a Ballu heater's temperature, mode, power and timer over your home network, with a free Tuya developer account.",
+  "icon": "extension-icon.png",
+  "author": "chrismessina",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "menu-bar",
+      "title": "Show Ballu Heater in Menu Bar",
+      "subtitle": "Ballu Heater",
+      "description": "Show the room temperature in the menu bar and control the heater from its menu.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "set-temperature",
+      "title": "Set Temperature",
+      "subtitle": "Ballu Heater",
+      "description": "Set the heater's target temperature in your display unit.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "temperature",
+          "type": "text",
+          "required": true,
+          "placeholder": "72"
+        }
+      ]
+    },
+    {
+      "name": "set-mode",
+      "title": "Set Mode",
+      "subtitle": "Ballu Heater",
+      "description": "Switch the heater between Comfort, Eco, and Boost.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "required": true,
+          "placeholder": "Mode",
+          "data": [
+            {
+              "title": "Comfort",
+              "value": "comfort"
+            },
+            {
+              "title": "Eco",
+              "value": "eco"
+            },
+            {
+              "title": "Boost",
+              "value": "boost"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set-power-level",
+      "title": "Set Power Level",
+      "subtitle": "Ballu Heater",
+      "description": "Choose 750 W or 1500 W heating power.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "level",
+          "type": "dropdown",
+          "required": true,
+          "placeholder": "Power Level",
+          "data": [
+            {
+              "title": "750 W",
+              "value": "level_1"
+            },
+            {
+              "title": "1500 W",
+              "value": "level_2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set-timer",
+      "title": "Set Timer",
+      "subtitle": "Ballu Heater",
+      "description": "Turn the heater off after 1 to 6 hours, or cancel the timer.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "timer",
+          "type": "dropdown",
+          "required": true,
+          "placeholder": "Timer",
+          "data": [
+            {
+              "title": "Off",
+              "value": "cancel"
+            },
+            {
+              "title": "1 Hour",
+              "value": "1h"
+            },
+            {
+              "title": "2 Hours",
+              "value": "2h"
+            },
+            {
+              "title": "3 Hours",
+              "value": "3h"
+            },
+            {
+              "title": "4 Hours",
+              "value": "4h"
+            },
+            {
+              "title": "5 Hours",
+              "value": "5h"
+            },
+            {
+              "title": "6 Hours",
+              "value": "6h"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "toggle-child-lock",
+      "title": "Toggle Child Lock",
+      "subtitle": "Ballu Heater",
+      "description": "Lock or unlock the heater's control panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-heater",
+      "title": "Toggle Heater",
+      "subtitle": "Ballu Heater",
+      "description": "Turn the heater on if it is off, or off if it is on.",
+      "mode": "no-view"
+    },
+    {
+      "name": "doctor",
+      "title": "Ballu Doctor",
+      "subtitle": "Ballu Heater",
+      "description": "Check the heater's settings and connection, and say what to fix.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "deviceId",
+      "type": "textfield",
+      "required": true,
+      "title": "Device ID",
+      "description": "From Tuya's console (Devices → All Devices). Smart Life calls it Virtual ID.",
+      "placeholder": "bf1234567890abcdef"
+    },
+    {
+      "name": "localKey",
+      "type": "password",
+      "required": true,
+      "title": "Local Key",
+      "description": "The device's Tuya local key, used to encrypt LAN traffic.",
+      "placeholder": "16 characters from Tuya's API Explorer"
+    },
+    {
+      "name": "ipAddress",
+      "type": "textfield",
+      "required": false,
+      "title": "IP Address",
+      "description": "Leave empty to find the heater automatically.",
+      "placeholder": "192.168.1.50"
+    },
+    {
+      "name": "temperatureUnit",
+      "type": "dropdown",
+      "required": false,
+      "title": "Temperature Unit",
+      "description": "Which unit to show temperatures in.",
+      "default": "follow",
+      "data": [
+        {
+          "title": "Follow the heater",
+          "value": "follow"
+        },
+        {
+          "title": "Fahrenheit",
+          "value": "f"
+        },
+        {
+          "title": "Celsius",
+          "value": "c"
+        }
+      ]
+    },
+    {
+      "name": "preventOverheating",
+      "type": "checkbox",
+      "required": false,
+      "title": "Safety",
+      "description": "Caps the target at 80°F (27°C), including after a mode change.",
+      "default": true,
+      "label": "Prevent overheating"
+    },
+    {
+      "name": "protocolVersion",
+      "type": "dropdown",
+      "required": false,
+      "title": "Protocol Version",
+      "description": "The Tuya LAN protocol your heater speaks; 3.5 is typical.",
+      "default": "3.5",
+      "data": [
+        {
+          "title": "3.3",
+          "value": "3.3"
+        },
+        {
+          "title": "3.4",
+          "value": "3.4"
+        },
+        {
+          "title": "3.5",
+          "value": "3.5"
+        }
+      ]
+    },
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "strictRedaction",
+      "type": "checkbox",
+      "required": false,
+      "title": "Strict Redaction",
+      "label": "Also hide URL query strings and fragments in logs",
+      "description": "Turn on before reproducing an issue, then share only the new log lines.",
+      "default": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-heater-status",
+      "title": "Get Heater Status",
+      "description": "Read the heater's current state: power, mode, power level, target and room temperature (in the user's display unit), whether it is heating, the timer and the child lock."
+    },
+    {
+      "name": "set-temperature",
+      "title": "Set Temperature",
+      "description": "Set the target temperature, in the unit returned by get-heater-status. Turns the heater on if it is off. When Prevent overheating is on the value may be capped (80°F / 27°C) or clamped to the heater's range; the notes in the result say so, so tell the user."
+    },
+    {
+      "name": "set-mode",
+      "title": "Set Mode",
+      "description": "Switch the heater between comfort, eco and boost. Turns the heater on if it is off."
+    },
+    {
+      "name": "set-power-level",
+      "title": "Set Power Level",
+      "description": "Choose the heating power: level_1 is 750 W, level_2 is 1500 W. Turns the heater on if it is off."
+    },
+    {
+      "name": "set-timer",
+      "title": "Set Timer",
+      "description": "Turn the heater off automatically after 1 to 6 hours, or cancel the timer."
+    },
+    {
+      "name": "set-child-lock",
+      "title": "Set Child Lock",
+      "description": "Lock or unlock the heater's control panel."
+    },
+    {
+      "name": "set-power",
+      "title": "Set Power",
+      "description": "Turn the heater on or off. Turning it on asks the user to confirm."
+    }
+  ],
+  "dependencies": {
+    "@chrismessina/raycast-kit": "^0.3.0",
+    "@chrismessina/raycast-logger": "^1.5.0",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.2.7",
+    "tuyapi": "^7.7.1"
+  },
+  "devDependencies": {
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "ai": {
+    "instructions": "Temperatures are in the unit returned by get-heater-status. If a tool returns notes, tell the user each note. Never claim a change succeeded when ok is false.",
+    "evals": [
+      {
+        "input": "@ballu-heater set the temperature to 70",
+        "mocks": {
+          "set-temperature": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-temperature"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater switch to eco",
+        "mocks": {
+          "set-mode": {
+            "ok": true,
+            "power": true,
+            "mode": "Eco",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-mode"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater set it to 95",
+        "mocks": {
+          "set-temperature": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "80°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": false,
+            "notes": [
+              "Capped at 80°F, Prevent overheating is on"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-temperature"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater turn the heater off",
+        "mocks": {
+          "set-power": {
+            "ok": true,
+            "power": false,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": false,
+            "timer": "Off",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-power"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater what is the heater doing right now",
+        "mocks": {
+          "get-heater-status": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-heater-status"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater use 1500 watts",
+        "mocks": {
+          "set-power-level": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "1500 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-power-level"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater turn the heater off in 2 hours",
+        "mocks": {
+          "set-timer": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "120 min left",
+            "childLock": false,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-timer"
+          }
+        ]
+      },
+      {
+        "input": "@ballu-heater lock the control panel",
+        "mocks": {
+          "set-child-lock": {
+            "ok": true,
+            "power": true,
+            "mode": "Comfort",
+            "powerLevel": "750 W",
+            "targetTemperature": "70°F",
+            "roomTemperature": "68°F",
+            "heating": true,
+            "timer": "Off",
+            "childLock": true,
+            "notes": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "set-child-lock"
+          }
+        ]
+      }
+    ]
+  }
+}

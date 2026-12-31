@@ -10,8 +10,8 @@ export interface AuthSession {
 
 export interface AuthProvider {
   getAccessToken(interactive?: boolean): Promise<string>;
-  invalidateAccessToken(): Promise<void>;
+  invalidateAccessToken(accessToken: string): Promise<void>;
   getSession(): Promise<AuthSession>;
-  getCachedSession(): Promise<AuthSession | undefined>;
+  getCachedSession(options?: { throwOnRefreshError?: boolean }): Promise<AuthSession | undefined>;
   signOut(): Promise<void>;
 }

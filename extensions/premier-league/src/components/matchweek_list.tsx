@@ -5,7 +5,7 @@ import {
   Icon,
   List,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { format, formatISO, getMonth, startOfMonth } from "date-fns";
 import groupBy from "lodash.groupby";
@@ -169,7 +169,11 @@ export default function MatchweekList(props: {
     {
       execute: Boolean(request),
       onData: () => setResolvedRequestKey(requestKey),
-      onError: () => setResolvedRequestKey(requestKey),
+      // Replacing onError drops the hook's own failure toast, so show it here.
+      onError: (error) => {
+        setResolvedRequestKey(requestKey);
+        showFailureToast(error);
+      },
     },
   );
 

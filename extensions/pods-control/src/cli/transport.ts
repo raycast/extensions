@@ -4,10 +4,7 @@ import { CliError, ERROR_MESSAGES, toErrorCode, type CliDiagnostics, type CliPro
 import { parseCliPayload } from "./protocol";
 import type { CliPayload } from "./types";
 
-/**
- * Non-zero writes are verified by the CLI for up to ~1.5s; leave generous headroom
- * so a slow device settle never surfaces as a spurious timeout.
- */
+// Allow time for the device to settle before the CLI confirms a change.
 const CLI_TIMEOUT_MS = 15000;
 const CLI_KILL_GRACE_MS = 2000;
 const CLI_MAX_BUFFER_BYTES = 64 * 1024;
@@ -52,9 +49,7 @@ function execFileAsync(file: string, args: string[], options: ExecFileOptions): 
         finish(error as ExecError | null, stdout, stderr);
       });
 
-      // Own the timeout so a helper killed by an external signal remains
-      // distinguishable from a timeout. Node's `execFile` timeout only reports
-      // both cases as `killed`.
+      // Track our own timeout to distinguish it from an external signal.
       if (!settled && typeof timeout === "number" && timeout > 0) {
         timeoutTimer = setTimeout(() => {
           timedOut = true;
@@ -158,14 +153,11 @@ export async function runCli(args: string[]): Promise<CliPayload> {
   if (error) {
     const diagnostics = diagnosticsFor(error, stderr, timedOut, payload);
 
-    // A timed-out, truncated, or externally terminated process has no reliable
-    // command result, even if it happened to write a partial JSON fragment.
+    // Partial output from an interrupted process cannot confirm a result.
     if (diagnostics.kind === "timeout" || diagnostics.kind === "max-buffer" || diagnostics.kind === "killed") {
       throw new CliError("unknown", payload, processFailureMessage(diagnostics), diagnostics);
     }
 
-    // A non-empty body that fails validation is invalid-response, not an
-    // unknown process failure.
     if (rawResponse && !payload) invalidResponse(null, diagnostics);
 
     if (payload?.result === "no-op") {
@@ -183,9 +175,6 @@ export async function runCli(args: string[]): Promise<CliPayload> {
       throw new CliError(code, payload, message, diagnostics, withDiagnostics(message, diagnostics));
     }
 
-    // With no response at all there is no error token to classify. The exit
-    // status stays in diagnostics, which also omit the executable path and
-    // invocation arguments.
     throw new CliError("unknown", null, processFailureMessage(diagnostics), diagnostics);
   }
 

@@ -8,7 +8,7 @@ type Props = {
   refreshAction: () => void;
   toggleWhitelistAction: (app: Application) => void;
   closeAppsAction: () => void;
-  navigationComponent: JSX.Element;
+  navigationComponent: React.JSX.Element;
 };
 
 export default function AppList({

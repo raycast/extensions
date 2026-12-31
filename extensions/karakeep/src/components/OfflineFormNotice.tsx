@@ -15,13 +15,18 @@ export function OfflineFormNotice({
   offline,
   canStart,
   unauthorized,
+  configError,
 }: {
   offline: boolean;
   canStart?: boolean;
   unauthorized?: boolean;
+  configError?: string;
 }) {
   const { t } = useTranslation();
-  // Checked first: the two states are mutually exclusive, and a rejected key is
+  if (configError) {
+    return <Form.Description title={t("connection.invalidHeaders")} text={configError} />;
+  }
+  // Checked next: the states are mutually exclusive, and a rejected key is
   // the more specific diagnosis. Telling someone Karakeep "isn't running" when
   // it is up and refusing their key sends them to Docker instead of Settings.
   if (unauthorized) {
@@ -74,8 +79,8 @@ export function StartKarakeepAction({
  * StartKarakeepAction, opposite cause. Submit cannot succeed until the key
  * changes, so ↵ must go to the only thing that can fix it.
  */
-export function OpenSettingsAction({ unauthorized }: { unauthorized: boolean }) {
+export function OpenSettingsAction({ unauthorized, configError }: { unauthorized: boolean; configError?: string }) {
   const { t } = useTranslation();
-  if (!unauthorized) return null;
+  if (!unauthorized && !configError) return null;
   return <Action title={t("connection.openSettings")} icon={Icon.Gear} onAction={openExtensionPreferences} />;
 }

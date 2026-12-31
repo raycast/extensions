@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  AI,
+  Alert,
+  confirmAlert,
+  environment,
+  Form,
+  Icon,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { useState } from "react";
 import { BadRequestError, createApiClient } from "../api";
 import { useGroups, useUserProfile } from "../hooks";
@@ -8,20 +20,36 @@ import {
   invalidateUserProfileCache,
 } from "../features/shared/query-keys";
 import { canAccessAI, getAISuggestion } from "../services/ai-suggestion-service";
+import { formatAiQuota, isAiLimitError, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
 import { FIELD_LIMITS } from "../constants";
 import { DefinitionsManager } from "./DefinitionsManager";
 import { GroupPicker } from "./GroupPicker";
 import { ImagePicker } from "./ImagePicker";
-import type { ItemDefinition, LearningItem, SupportedLanguage, UnsavedLearningItem } from "../types";
-import { formatRaycastError, normalizeText } from "../utils";
+import type {
+  ItemDefinition,
+  LearningItem,
+  SupportedLanguage,
+  SupportedNativeLanguage,
+  UnsavedLearningItem,
+} from "../types";
+import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText } from "../utils";
 
 interface LearningItemFormProps {
   currentLanguage: SupportedLanguage;
   authIdentity: string;
-  nativeLanguage?: SupportedLanguage;
+  nativeLanguage?: SupportedNativeLanguage;
   initialValues?: Partial<LearningItem>;
   existingItem?: LearningItem;
   onSuccess?: (item: LearningItem) => void;
+}
+
+/** The first meaning of the word: its definition, its translation or both. */
+function wordMeaning(definitions: ItemDefinition[]): string | undefined {
+  for (const { definition, translation } of definitions) {
+    const meaning = [definition?.trim(), translation?.trim()].filter(Boolean).join(" - ");
+    if (meaning) return meaning.slice(0, 200);
+  }
+  return undefined;
 }
 
 export function LearningItemForm({
@@ -33,7 +61,7 @@ export function LearningItemForm({
   onSuccess,
 }: LearningItemFormProps) {
   const { pop, push } = useNavigation();
-  const { isPlusUser, canAddLearningItems } = useUserProfile(authIdentity);
+  const { isPlusUser, hasServerAI, aiQuota, canAddLearningItems, limits } = useUserProfile(authIdentity);
   const { data: availableGroups = [] } = useGroups(currentLanguage, authIdentity, { pageSize: 100 });
 
   const [text, setText] = useState(initialValues?.text ?? existingItem?.text ?? "");
@@ -44,12 +72,21 @@ export function LearningItemForm({
   const [definitions, setDefinitions] = useState<ItemDefinition[]>(
     initialValues?.definitions ?? existingItem?.definitions ?? [],
   );
+  // Adjusted during render, so an image search never sends the meaning of an earlier word.
+  const meaning = wordMeaning(definitions);
+  const [described, setDescribed] = useState({ text, meaning });
+  const meaningText = described.meaning === meaning ? described.text : text;
+  if (described.meaning !== meaning) setDescribed({ text, meaning });
+  const describesText =
+    !meaningText.trim() || normalizeText(meaningText).toLowerCase() === normalizeText(text).toLowerCase();
   const [imageUrl, setImageUrl] = useState<string | undefined>(initialValues?.imageUrl ?? existingItem?.imageUrl);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
 
   const languageCode = currentLanguage.languageCode;
-  const hasAIAccess = canAccessAI(isPlusUser);
+  const hasRaycastAI = environment.canAccess(AI);
+  const hasAIAccess = canAccessAI(hasServerAI);
+  const aiQuotaSpent = isAiQuotaSpent(aiQuota);
 
   function invalidateRelatedCaches() {
     invalidateLearningItemsCache(authIdentity, languageCode);
@@ -66,6 +103,11 @@ export function LearningItemForm({
       return;
     }
 
+    if (!hasRaycastAI && aiQuotaSpent) {
+      await showAiLimitToast();
+      return;
+    }
+
     setIsLoadingAI(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
@@ -73,10 +115,27 @@ export function LearningItemForm({
     });
 
     try {
-      const result = await getAISuggestion(text, currentLanguage, nativeLanguage, { isPlusUser, availableGroups });
+      const result = await getAISuggestion(text, currentLanguage, nativeLanguage, {
+        useServerAI: hasServerAI && !aiQuotaSpent,
+        availableGroups,
+      });
 
       if (result?.suggestion) {
         const suggestion = result.suggestion;
+        const suggestedText = suggestion.text.trim();
+        const suggestedImageUrl = suggestion.imageUrl?.trim();
+
+        if (suggestedText) {
+          setText(suggestedText);
+        }
+
+        if (suggestion.comment !== undefined) {
+          setComment(suggestion.comment);
+        }
+
+        if (!imageUrl?.trim() && suggestedImageUrl) {
+          setImageUrl(suggestedImageUrl);
+        }
 
         if (suggestion.definitions?.length) {
           setDefinitions(
@@ -103,12 +162,17 @@ export function LearningItemForm({
         toast.title = "No suggestions available";
       }
     } catch (error) {
+      if (isAiLimitError(error)) {
+        await showAiLimitToast(toast);
+        return;
+      }
       const userError = formatRaycastError(error);
       toast.style = Toast.Style.Failure;
       toast.title = userError.title;
       toast.message = userError.description;
     } finally {
       setIsLoadingAI(false);
+      if (aiQuota) invalidateUserProfileCache(authIdentity);
     }
   }
 
@@ -139,6 +203,7 @@ export function LearningItemForm({
       const updated = await client.learningItems.updateLearningItem(languageCode, {
         ...unsaved,
         id: existingId,
+        lastModified: existingItem.lastModified,
         groupIds: mergedGroupIds.length ? mergedGroupIds : undefined,
         speechUrl: existingItem.speechUrl,
       });
@@ -165,8 +230,7 @@ export function LearningItemForm({
     if (!existingItem && !canAddLearningItems) {
       showToast({
         style: Toast.Style.Failure,
-        title: "Limit Reached",
-        message: "You have reached the maximum number of learning items. Upgrade to Polidict Plus for unlimited items.",
+        ...limitToast(learningItemsLimitError(isPlusUser, limits?.learningItems)),
       });
       return;
     }
@@ -288,7 +352,8 @@ export function LearningItemForm({
                   onChange={setDefinitions}
                   text={text}
                   currentLanguage={currentLanguage}
-                  hasAIAccess={hasAIAccess}
+                  nativeLanguageCode={nativeLanguage?.languageCode}
+                  authIdentity={authIdentity}
                 />,
               )
             }
@@ -298,7 +363,16 @@ export function LearningItemForm({
               title="Search Image"
               icon={Icon.Image}
               shortcut={{ modifiers: ["cmd"], key: "i" }}
-              onAction={() => push(<ImagePicker initialSearchText={text} onSelect={setImageUrl} />)}
+              onAction={() =>
+                push(
+                  <ImagePicker
+                    initialSearchText={text}
+                    languageCode={languageCode}
+                    meaning={describesText ? meaning : undefined}
+                    onSelect={setImageUrl}
+                  />,
+                )
+              }
             />
           )}
           {imageUrl && (
@@ -352,7 +426,19 @@ export function LearningItemForm({
         }
       />
 
+      {aiQuota && !hasRaycastAI && (
+        <Form.Description
+          title="AI"
+          text={
+            aiQuotaSpent
+              ? `${formatAiQuota(aiQuota)} — Get Polidict Plus for unlimited AI`
+              : `${formatAiQuota(aiQuota)} — Press ⌘⇧A to fill with AI`
+          }
+        />
+      )}
+
       <Form.Description
+        key={`image-${imageUrl ?? "none"}`}
         title="Image"
         text={
           imageUrl

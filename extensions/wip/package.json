@@ -41,8 +41,17 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "streak-widget",
+      "title": "Streak",
+      "description": "See your WIP streak and whether you completed a todo today.",
+      "interval": "30m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.66.2",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^3.6.0",
     "file-type": "^21.3.4",
     "lodash.debounce": "^4.0.8",
@@ -50,13 +59,14 @@
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.6",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/lodash.debounce": "^4.0.9",
     "@types/mime-types": "^2.1.4",
-    "@types/react": "18.2.27",
-    "eslint": "^8.51.0",
-    "prettier": "^3.0.3",
-    "typescript": "^5.2.2"
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -86,8 +96,9 @@
     }
   ],
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.2"
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@9": "11.0.8"
   },
   "platforms": [
     "macOS"

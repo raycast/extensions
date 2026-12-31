@@ -136,6 +136,8 @@ const FALLBACK_KEY_MAP: Record<number, string> = {
 const MODIFIER_CONTROL = 262144; // 1 << 18
 const MODIFIER_OPTION = 524288; // 1 << 19
 const MODIFIER_SHIFT = 131072; // 1 << 17
+const MODIFIER_CAPS_LOCK = 65536;
+const MODIFIER_FUNCTION = 8388608;
 const MODIFIER_COMMAND = 1048576; // 1 << 20
 
 /**
@@ -147,6 +149,8 @@ function modifierSymbols(flags: number): string[] {
   if (flags & MODIFIER_OPTION) symbols.push("⌥");
   if (flags & MODIFIER_SHIFT) symbols.push("⇧");
   if (flags & MODIFIER_COMMAND) symbols.push("⌘");
+  if (flags & MODIFIER_CAPS_LOCK) symbols.push("⇪");
+  if (flags & MODIFIER_FUNCTION) symbols.push("fn");
   return symbols;
 }
 
@@ -157,6 +161,12 @@ const MODIFIER_NAMES: { flag: number; symbol: string; names: string[] }[] = [
   { flag: MODIFIER_OPTION, symbol: "⌥", names: ["opt", "option", "alt"] },
   { flag: MODIFIER_SHIFT, symbol: "⇧", names: ["shift"] },
   { flag: MODIFIER_COMMAND, symbol: "⌘", names: ["cmd", "command"] },
+  {
+    flag: MODIFIER_CAPS_LOCK,
+    symbol: "⇪",
+    names: ["caps", "capslock", "caps lock"],
+  },
+  { flag: MODIFIER_FUNCTION, symbol: "fn", names: ["fn", "function"] },
 ];
 
 /**
@@ -179,11 +189,26 @@ function labelForKeyCode(keyCode: number, keyLabels?: KeyLabelLookup): string {
   );
 }
 
+function mouseLabel(mouse: NonNullable<ShortcutStep["mouse"]>): string {
+  const buttons = {
+    left: "Left",
+    middle: "Middle",
+    right: "Right",
+    button4: "Mouse 4",
+    button5: "Mouse 5",
+  };
+  const actions = { click: "click", doubleClick: "double-click", drag: "drag" };
+  return `${buttons[mouse.button]} ${actions[mouse.action]}`;
+}
+
 export function formatStep(
   step: ShortcutStep,
   keyLabels?: KeyLabelLookup,
 ): string {
   const parts = modifierSymbols(step.modifierFlags);
+  if (step.mouse) {
+    return [parts.join(""), mouseLabel(step.mouse)].filter(Boolean).join(" ");
+  }
   if (step.keyCode != null) {
     parts.push(labelForKeyCode(step.keyCode, keyLabels));
   }
@@ -197,7 +222,9 @@ export function tooltipForStep(
   const parts = modifierFullNames(step.modifierFlags).map(
     (n) => n.charAt(0).toUpperCase() + n.slice(1),
   );
-  if (step.keyCode != null) {
+  if (step.mouse) {
+    parts.push(mouseLabel(step.mouse));
+  } else if (step.keyCode != null) {
     parts.push(labelForKeyCode(step.keyCode, keyLabels));
   }
   return parts.join(" + ");
@@ -219,7 +246,18 @@ export function keywordsForSteps(
         for (const name of m.names) keywords.add(name);
       }
     }
-    if (step.keyCode != null) {
+    if (step.mouse) {
+      for (const word of tokenizeForKeywords(
+        mouseLabel(step.mouse).toLowerCase(),
+      ))
+        keywords.add(word);
+      keywords.add("mouse");
+      if (step.mouse.action === "doubleClick") {
+        keywords.add("double");
+        keywords.add("double click");
+        keywords.add("click");
+      }
+    } else if (step.keyCode != null) {
       const keyName = labelForKeyCode(step.keyCode, keyLabels);
       keywords.add(keyName.toLowerCase());
     }

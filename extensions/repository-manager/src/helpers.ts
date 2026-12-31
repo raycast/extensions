@@ -1,17 +1,15 @@
 import fs from 'fs/promises'
-import path from 'path'
-import { getPreferenceValues, open, Cache, Color, Application, closeMainWindow, PopToRootType, LocalStorage, showToast, Toast } from '@raycast/api'
+import { getPreferenceValues, open, Cache, Color, Application, LocalStorage, showToast, Toast } from '@raycast/api'
 import { runAppleScript } from '@raycast/utils'
-import { execFile, spawn } from 'child_process'
-import { promisify } from 'util'
-import { commandEnvironment, resolveUserPath, shouldResizeEditorWindow } from './platform'
 
-export { resolveUserPath } from './platform'
-
-import { GitHealth, Project, ProjectList } from './project'
+import { runCommand } from './commands'
+import { GitHealth, Project, ProjectKind, ProjectList } from './project'
+import { GIT_STATUS_ARGS, gitStatusEnvironment, parseGitStatus } from './git-status'
+import { resolveUserPath, shouldResizeEditorWindow } from './platform'
+import { discoverRepositories } from './scanner'
 import { Directory } from './components/DirectoriesDropdown'
 
-const execFileAsync = promisify(execFile)
+export { resolveUserPath } from './platform'
 
 export type PrimaryAction = 'start-development' | 'open-in-editor' | 'open-in-terminal' | 'open-url' | 'open-git-remotes'
 
@@ -20,51 +18,38 @@ export const preferences = getPreferenceValues<ExtensionPreferences>()
 const WINDOW_RESIZE_DELAY = 1200
 const DEFAULT_MAX_SCANNING_LEVELS = 3
 const RECENT_PROJECTS_LIMIT = 20
+// Measured on 117 repositories: 4 parallel `git status` processes beat 8 (disk contention).
 const GIT_HEALTH_CONCURRENCY = 4
-const PROJECT_SCAN_CONCURRENCY = 8
-const PROJECTS_CACHE_KEY = 'projects'
-const PROJECTS_CACHE_VERSION = 2
+// A stuck repository (e.g. on an unreachable network drive) must not block the others.
+const GIT_STATUS_TIMEOUT = 30 * 1000
+const GIT_STATUS_MAX_BUFFER = 16 * 1024 * 1024
+const GIT_HEALTH_CACHE_KEY = 'gitHealth'
+const GIT_HEALTH_CACHE_VERSION = 1
+const LEGACY_PROJECTS_CACHE_KEYS = ['projects', 'primaryDirectories']
 const FAVORITES_STORAGE_KEY = 'favorites'
 const PROJECT_TAGS_STORAGE_KEY = 'projectTags'
-const IGNORED_DIRECTORY_NAMES = new Set(['.cache', '.next', '.nuxt', '.output', '.turbo', '.vercel', 'bower_components', 'coverage', 'node_modules'])
-
-type ProjectsCachePayload = {
-    version: number
-    projectsPath: string
-    maxScanningLevels: number
-    projects: ProjectList
-}
+const RECENT_PROJECTS_STORAGE_KEY = 'recentProjects'
 
 export type ProjectTagsByPath = Record<string, string[]>
+export type GitHealthByPath = Record<string, GitHealth | null>
+
+type RecentProject = {
+    fullPath: string
+    lastOpenedAt: string
+}
+
+export type ProjectMetadata = {
+    favorites: string[]
+    recentProjects: RecentProject[]
+    tagsByPath: ProjectTagsByPath
+}
 
 function isAbortError(error: unknown): boolean {
     return error instanceof Error && error.name === 'AbortError'
 }
 
-function runGit(projectPath: string, args: string[], signal?: AbortSignal) {
-    return execFileAsync('git', args, { cwd: projectPath, signal, env: commandEnvironment })
-}
-
-function getNormalizedMaxScanningLevels(): number {
+export function getNormalizedMaxScanningLevels(): number {
     return Number(preferences.maxScanningLevels) || DEFAULT_MAX_SCANNING_LEVELS
-}
-
-function isProjectsCachePayload(value: unknown): value is ProjectsCachePayload {
-    if (!value || typeof value !== 'object') {
-        return false
-    }
-
-    const payload = value as Partial<ProjectsCachePayload>
-    return payload.version === PROJECTS_CACHE_VERSION && payload.projectsPath === preferences.projectsPath && payload.maxScanningLevels === getNormalizedMaxScanningLevels() && Array.isArray(payload.projects)
-}
-
-function createProjectsCachePayload(projects: ProjectList): ProjectsCachePayload {
-    return {
-        version: PROJECTS_CACHE_VERSION,
-        projectsPath: preferences.projectsPath,
-        maxScanningLevels: getNormalizedMaxScanningLevels(),
-        projects,
-    }
 }
 
 export const resizeEditorWindow = async (editorApp: Application): Promise<void> => {
@@ -86,16 +71,6 @@ export const resizeEditorWindow = async (editorApp: Application): Promise<void> 
     }
 }
 
-const isGitRepository = async (dirPath: string): Promise<boolean> => {
-    try {
-        const gitPath = path.join(dirPath, '.git')
-        const stat = await fs.stat(gitPath)
-        return stat.isDirectory()
-    } catch {
-        return false
-    }
-}
-
 async function directoryExists(dirPath: string): Promise<boolean> {
     try {
         const stat = await fs.stat(dirPath)
@@ -105,167 +80,110 @@ async function directoryExists(dirPath: string): Promise<boolean> {
     }
 }
 
-const getDirectories = async (searchPath: string): Promise<ProjectList> => {
-    const maxDepth = getNormalizedMaxScanningLevels()
-    const resolvedSearchPath = resolveUserPath(searchPath)
-    const projects: ProjectList = []
-    const queue = [{ dirPath: resolvedSearchPath, depth: 0 }]
+/**
+ * Finds the repositories in the projects folder and reads their configuration and remotes.
+ * It throws on unexpected errors, so that the last known list is kept instead of being replaced by a partial one.
+ */
+export async function scanProjects(projectsPath: string, maxDepth: number): Promise<ProjectList> {
+    const rootPath = resolveUserPath(projectsPath)
 
-    const scanNextDirectory = async () => {
-        while (queue.length > 0) {
-            const current = queue.shift()
-
-            if (!current || current.depth > maxDepth) {
-                continue
-            }
-
-            try {
-                const entries = await fs.readdir(current.dirPath, { withFileTypes: true })
-
-                for (const entry of entries) {
-                    if (!entry.isDirectory() || entry.name === '.git' || IGNORED_DIRECTORY_NAMES.has(entry.name)) {
-                        continue
-                    }
-
-                    const dirPath = path.join(current.dirPath, entry.name)
-
-                    if (await isGitRepository(dirPath)) {
-                        projects.push(new Project(undefined, dirPath))
-                    } else if (current.depth < maxDepth) {
-                        queue.push({ dirPath, depth: current.depth + 1 })
-                    }
-                }
-            } catch (error) {
-                console.error(`Failed to read directory ${current.dirPath}:`, error)
-            }
-        }
-    }
-
-    if (!(await directoryExists(resolvedSearchPath))) {
+    if (!(await directoryExists(rootPath))) {
         await showToast({
             style: Toast.Style.Failure,
-            title: 'Directory Access Error',
-            message: `Failed to read directory: ${resolvedSearchPath}`,
+            title: 'Projects Folder Not Found',
+            message: `Check the projects path in preferences: ${rootPath}`,
         })
         return []
     }
 
-    const workers = Array.from({ length: PROJECT_SCAN_CONCURRENCY }, scanNextDirectory)
-    await Promise.all(workers)
-
-    return projects
-}
-
-export async function fetchProjects(): Promise<ProjectList> {
-    try {
-        const favorites = await getFavoriteProjects()
-        const recentProjects = await getRecentProjects()
-        const projectTagsByPath = await getProjectTagsByPath()
-
-        if (!preferences.enableProjectsCaching || process.env.NODE_ENV === 'development') {
-            const projects = await getDirectories(preferences.projectsPath)
-            return await enrichProjects(projects, favorites, recentProjects, projectTagsByPath)
-        }
-
-        const cache = new Cache()
-        let projects: ProjectList
-        let shouldUpdateCache = false
-
-        if (cache.has(PROJECTS_CACHE_KEY)) {
-            try {
-                const cachedData = cache.get(PROJECTS_CACHE_KEY) as string
-                const cachedPayload = JSON.parse(cachedData)
-
-                if (isProjectsCachePayload(cachedPayload)) {
-                    projects = cachedPayload.projects.map((project: Project) => new Project(project))
-                    const existingProjects = await filterExistingProjects(projects)
-                    shouldUpdateCache = existingProjects.length !== projects.length
-                    projects = existingProjects
-                } else {
-                    projects = await getDirectories(preferences.projectsPath)
-                    shouldUpdateCache = true
-                }
-            } catch (error) {
-                console.error('Failed to parse cached projects:', error)
-                // If cache is corrupted, fetch fresh data
-                projects = await getDirectories(preferences.projectsPath)
-                shouldUpdateCache = true
-            }
-        } else {
-            projects = await getDirectories(preferences.projectsPath)
-            shouldUpdateCache = true
-        }
-
-        if (shouldUpdateCache) {
-            cache.set(PROJECTS_CACHE_KEY, JSON.stringify(createProjectsCachePayload(projects)))
-        }
-
-        return await enrichProjects(projects, favorites, recentProjects, projectTagsByPath)
-    } catch (error) {
-        console.error('Failed to fetch projects:', error)
-        await showToast({
-            style: Toast.Style.Failure,
-            title: 'Project Fetch Error',
-            message: 'Failed to load projects. Please check your projects path in preferences.',
-        })
-        return []
-    }
-}
-
-async function filterExistingProjects(projects: ProjectList): Promise<ProjectList> {
-    const existence = await Promise.all(projects.map((project) => directoryExists(project.fullPath)))
-    return projects.filter((_, index) => existence[index])
-}
-
-async function enrichProjects(projects: ProjectList, favorites: string[], recentProjects: RecentProject[], projectTagsByPath: ProjectTagsByPath): Promise<ProjectList> {
-    const favoriteSet = new Set(favorites)
-    const migratedFavoritePaths = new Set<string>()
-    const migratedLegacyNames = new Set<string>()
-    const recentByPath = new Map(recentProjects.map((project) => [project.fullPath, project.lastOpenedAt]))
-
-    const enrichedProjects = projects.map((project: Project) => {
-        const isPathFavorite = favoriteSet.has(project.fullPath)
-        const isLegacyFavorite = favoriteSet.has(project.name)
-
-        if (isLegacyFavorite) {
-            migratedFavoritePaths.add(project.fullPath)
-            migratedLegacyNames.add(project.name)
-        }
-
-        project.isFavorite = isPathFavorite || isLegacyFavorite
-        project.lastOpenedAt = recentByPath.get(project.fullPath) || null
-        project.gitHealth = null
-        project.tags = normalizeProjectTags(projectTagsByPath[project.fullPath] || [])
-        return project
+    const repositories = await discoverRepositories(rootPath, {
+        maxDepth,
+        includeWorktrees: isProjectKindEnabled('worktree'),
+        includeSubmodules: isProjectKindEnabled('submodule'),
     })
+    const projects = await Promise.all(
+        repositories.map(async (repository) => {
+            try {
+                return await Project.fromRepository(repository)
+            } catch (error) {
+                console.error(`Failed to load repository ${repository.fullPath}:`, error)
+                return null
+            }
+        }),
+    )
+    const loadedProjects = projects.filter((project): project is Project => project !== null)
 
-    if (migratedFavoritePaths.size > 0) {
-        await setFavoriteProjects([...favorites.filter((favorite) => !migratedLegacyNames.has(favorite)), ...migratedFavoritePaths])
-    }
+    await migrateLegacyFavorites(loadedProjects)
 
-    return enrichedProjects
+    return loadedProjects
 }
 
-export async function fetchGitHealthForProjects(projects: ProjectList, onProjectGitHealth?: (fullPath: string, gitHealth: GitHealth | null) => void, signal?: AbortSignal): Promise<Record<string, GitHealth | null>> {
-    const healthByPath: Record<string, GitHealth | null> = {}
-    const queue = [...projects]
+/**
+ * Favorites used to be stored by project name; rewrite them as full paths once the projects are known.
+ */
+async function migrateLegacyFavorites(projects: ProjectList): Promise<void> {
+    const favorites = await getFavoriteProjects()
+    const favoriteSet = new Set(favorites)
+    const legacyProjects = projects.filter((project) => favoriteSet.has(project.name) && !favoriteSet.has(project.fullPath))
+
+    if (legacyProjects.length === 0) {
+        return
+    }
+
+    const legacyNames = new Set(legacyProjects.map((project) => project.name))
+    await setFavoriteProjects([...favorites.filter((favorite) => !legacyNames.has(favorite)), ...legacyProjects.map((project) => project.fullPath)])
+}
+
+export function isProjectKindEnabled(kind: ProjectKind | undefined): boolean {
+    if (kind === 'worktree') return preferences.includeWorktrees !== false
+    if (kind === 'submodule') return preferences.includeSubmodules !== false
+    return true
+}
+
+export async function loadProjectMetadata(): Promise<ProjectMetadata> {
+    const [favorites, recentProjects, tagsByPath] = await Promise.all([getFavoriteProjects(), getRecentProjects(), getProjectTagsByPath()])
+    return { favorites, recentProjects, tagsByPath }
+}
+
+/**
+ * Merges the user's favorites, recents and tags into the scanned projects.
+ */
+export function applyProjectMetadata(projects: ProjectList, metadata: ProjectMetadata | undefined): ProjectList {
+    const favoriteSet = new Set(metadata?.favorites ?? [])
+    const recentByPath = new Map((metadata?.recentProjects ?? []).map((project) => [project.fullPath, project.lastOpenedAt]))
+    const tagsByPath = metadata?.tagsByPath ?? {}
+
+    return projects.map(
+        (project) =>
+            new Project({
+                ...project,
+                isFavorite: favoriteSet.has(project.fullPath) || favoriteSet.has(project.name),
+                lastOpenedAt: recentByPath.get(project.fullPath) || null,
+                tags: tagsByPath[project.fullPath] || [],
+            }),
+    )
+}
+
+export async function fetchGitHealthForProjects(projectPaths: string[], onProjectGitHealth?: (fullPath: string, gitHealth: GitHealth | null) => void, signal?: AbortSignal): Promise<GitHealthByPath> {
+    const healthByPath: GitHealthByPath = {}
+    const queue = [...projectPaths]
 
     const workers = Array.from({ length: Math.min(GIT_HEALTH_CONCURRENCY, queue.length) }, async () => {
         while (queue.length > 0 && !signal?.aborted) {
-            const project = queue.shift()
+            const projectPath = queue.shift()
 
-            if (!project) {
+            if (!projectPath) {
                 return
             }
 
-            const gitHealth = await getProjectGitHealth(project.fullPath, signal)
+            const gitHealth = await getProjectGitHealth(projectPath, signal)
 
             if (signal?.aborted) {
                 return
             }
 
-            healthByPath[project.fullPath] = gitHealth
-            onProjectGitHealth?.(project.fullPath, gitHealth)
+            healthByPath[projectPath] = gitHealth
+            onProjectGitHealth?.(projectPath, gitHealth)
         }
     })
 
@@ -276,53 +194,15 @@ export async function fetchGitHealthForProjects(projects: ProjectList, onProject
 
 async function getProjectGitHealth(projectPath: string, signal?: AbortSignal): Promise<GitHealth | null> {
     try {
-        const { stdout: status } = await runGit(projectPath, ['status', '--porcelain=v2', '--branch', '--untracked-files=no'], signal)
-        const hasUntrackedFiles = await hasUntrackedChanges(projectPath, signal)
-        const statusLines = status.split('\n').filter(Boolean)
-        const changeLines = statusLines.filter((line) => !line.startsWith('#') && !line.startsWith('!'))
-        const trackedChangeLines = changeLines.filter((line) => line.startsWith('1 ') || line.startsWith('2 ') || line.startsWith('u '))
-        const stagedFiles = trackedChangeLines.filter((line) => {
-            const statusCode = line.split(' ')[1] || '..'
-            return statusCode[0] !== '.'
-        }).length
-        const unstagedFiles = trackedChangeLines.filter((line) => {
-            const statusCode = line.split(' ')[1] || '..'
-            return statusCode[1] !== '.'
-        }).length
-        const untrackedFiles = hasUntrackedFiles ? null : 0
-        const branch =
-            statusLines
-                .find((line) => line.startsWith('# branch.head '))
-                ?.replace('# branch.head ', '')
-                .trim() || null
-        const upstream =
-            statusLines
-                .find((line) => line.startsWith('# branch.upstream '))
-                ?.replace('# branch.upstream ', '')
-                .trim() || null
-        const aheadBehindLine = statusLines.find((line) => line.startsWith('# branch.ab '))
-        let ahead = 0
-        let behind = 0
+        const { stdout } = await runCommand('git', GIT_STATUS_ARGS, {
+            cwd: projectPath,
+            env: gitStatusEnvironment,
+            maxBuffer: GIT_STATUS_MAX_BUFFER,
+            timeout: GIT_STATUS_TIMEOUT,
+            signal,
+        })
 
-        if (aheadBehindLine) {
-            const aheadMatch = aheadBehindLine.match(/\+(\d+)/)
-            const behindMatch = aheadBehindLine.match(/-(\d+)/)
-            ahead = Number(aheadMatch?.[1]) || 0
-            behind = Number(behindMatch?.[1]) || 0
-        }
-
-        return {
-            branch: branch === '(detached)' ? null : branch,
-            upstream,
-            isDirty: changeLines.length > 0 || hasUntrackedFiles,
-            ahead,
-            behind,
-            changedFiles: changeLines.length + (hasUntrackedFiles ? 1 : 0),
-            stagedFiles,
-            unstagedFiles,
-            untrackedFiles,
-            hasUpstream: Boolean(upstream),
-        }
+        return parseGitStatus(stdout)
     } catch (error) {
         if (signal?.aborted || isAbortError(error)) {
             throw error
@@ -333,45 +213,49 @@ async function getProjectGitHealth(projectPath: string, signal?: AbortSignal): P
     }
 }
 
-async function hasUntrackedChanges(projectPath: string, signal?: AbortSignal): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-        const git = spawn('git', ['ls-files', '--others', '--exclude-standard', '--directory'], {
-            cwd: projectPath,
-            env: commandEnvironment,
-            signal,
-            stdio: ['ignore', 'pipe', 'ignore'],
-        })
+type GitHealthCachePayload = {
+    version: number
+    healthByPath: GitHealthByPath
+}
 
-        let settled = false
+const cache = new Cache()
 
-        const finish = (hasUntrackedFiles: boolean) => {
-            if (settled) {
-                return
-            }
+export function loadCachedGitHealth(): GitHealthByPath {
+    if (!preferences.enableProjectsCaching) {
+        return {}
+    }
 
-            settled = true
-            git.kill()
-            resolve(hasUntrackedFiles)
+    try {
+        const payload = cache.get(GIT_HEALTH_CACHE_KEY)
+        const parsed = payload ? (JSON.parse(payload) as GitHealthCachePayload) : null
+        return parsed?.version === GIT_HEALTH_CACHE_VERSION && parsed.healthByPath ? parsed.healthByPath : {}
+    } catch (error) {
+        console.error('Failed to read cached git health:', error)
+        return {}
+    }
+}
+
+export function saveCachedGitHealth(healthByPath: GitHealthByPath): void {
+    if (!preferences.enableProjectsCaching) {
+        return
+    }
+
+    const payload: GitHealthCachePayload = { version: GIT_HEALTH_CACHE_VERSION, healthByPath }
+    cache.set(GIT_HEALTH_CACHE_KEY, JSON.stringify(payload))
+}
+
+/**
+ * Drops data left behind by the previous projects cache, which is now handled by `useCachedPromise`.
+ */
+export function removeLegacyProjectsCache(): void {
+    for (const key of LEGACY_PROJECTS_CACHE_KEYS) {
+        if (cache.has(key)) {
+            cache.remove(key)
         }
-
-        git.stdout.on('data', () => finish(true))
-        git.on('error', (error) => {
-            if (signal?.aborted || isAbortError(error)) {
-                reject(error)
-                return
-            }
-
-            resolve(false)
-        })
-        git.on('close', () => finish(false))
-    })
+    }
 }
 
-export function fetchPrimaryDirectories(projectList: ProjectList): Directory[] {
-    return getPrimaryDirectories(projectList)
-}
-
-function getPrimaryDirectories(projectList: ProjectList): Directory[] {
+export function getPrimaryDirectories(projectList: ProjectList): Directory[] {
     const directoryMap = new Map<string, Directory>()
 
     for (const project of projectList) {
@@ -381,7 +265,7 @@ function getPrimaryDirectories(projectList: ProjectList): Directory[] {
         }
     }
 
-    return Array.from(directoryMap.values())
+    return Array.from(directoryMap.values()).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 const assignedColors = new Map<string, Color>()
@@ -411,33 +295,23 @@ export function getColorForPrimaryDirectory(primaryDirectory: string): Color {
     return color
 }
 
-export function clearCache(closeWindow = true): void {
-    const cache = new Cache()
-    cache.remove(PROJECTS_CACHE_KEY)
-    cache.remove('primaryDirectories')
-    assignedColors.clear()
-    if (closeWindow) {
-        closeMainWindow({ popToRootType: PopToRootType.Immediate })
-    }
-}
-
-export function isObjectEmpty(object: object): boolean {
-    return Object.keys(object).length === 0
-}
-
 export async function openUrl(url: string): Promise<void> {
     await open(url, url.startsWith('http') ? preferences.browserApp : undefined)
 }
 
-export async function getFavoriteProjects(): Promise<string[]> {
+async function readJsonFromStorage<T>(key: string, fallback: T): Promise<unknown | T> {
     try {
-        const favorites = await LocalStorage.getItem<string>(FAVORITES_STORAGE_KEY)
-        const parsedFavorites = favorites ? JSON.parse(favorites) : []
-        return Array.isArray(parsedFavorites) ? parsedFavorites.filter((favorite): favorite is string => typeof favorite === 'string') : []
+        const value = await LocalStorage.getItem<string>(key)
+        return value ? JSON.parse(value) : fallback
     } catch (error) {
-        console.error('Failed to get favorite projects:', error)
-        return []
+        console.error(`Failed to read ${key} from storage:`, error)
+        return fallback
     }
+}
+
+export async function getFavoriteProjects(): Promise<string[]> {
+    const favorites = await readJsonFromStorage(FAVORITES_STORAGE_KEY, [])
+    return Array.isArray(favorites) ? favorites.filter((favorite): favorite is string => typeof favorite === 'string') : []
 }
 
 export async function setFavoriteProjects(favorites: string[]): Promise<void> {
@@ -450,25 +324,19 @@ export function normalizeProjectTags(tags: string[]): string[] {
 }
 
 export async function getProjectTagsByPath(): Promise<ProjectTagsByPath> {
-    try {
-        const projectTags = await LocalStorage.getItem<string>(PROJECT_TAGS_STORAGE_KEY)
-        const parsedProjectTags = projectTags ? JSON.parse(projectTags) : {}
+    const projectTags = await readJsonFromStorage(PROJECT_TAGS_STORAGE_KEY, {})
 
-        if (!parsedProjectTags || typeof parsedProjectTags !== 'object' || Array.isArray(parsedProjectTags)) {
-            return {}
-        }
-
-        return Object.entries(parsedProjectTags).reduce<ProjectTagsByPath>((normalizedProjectTags, [projectPath, tags]) => {
-            if (Array.isArray(tags)) {
-                normalizedProjectTags[projectPath] = normalizeProjectTags(tags.filter((tag): tag is string => typeof tag === 'string'))
-            }
-
-            return normalizedProjectTags
-        }, {})
-    } catch (error) {
-        console.error('Failed to get project tags:', error)
+    if (!projectTags || typeof projectTags !== 'object' || Array.isArray(projectTags)) {
         return {}
     }
+
+    return Object.entries(projectTags).reduce<ProjectTagsByPath>((normalizedProjectTags, [projectPath, tags]) => {
+        if (Array.isArray(tags)) {
+            normalizedProjectTags[projectPath] = normalizeProjectTags(tags.filter((tag): tag is string => typeof tag === 'string'))
+        }
+
+        return normalizedProjectTags
+    }, {})
 }
 
 export async function setProjectTagsByPath(projectTagsByPath: ProjectTagsByPath): Promise<void> {
@@ -502,19 +370,14 @@ export function getAllProjectTags(projects: ProjectList): string[] {
     return normalizeProjectTags(projects.flatMap((project) => project.tags || []))
 }
 
-type RecentProject = {
-    fullPath: string
-    lastOpenedAt: string
-}
-
 export async function getRecentProjects(): Promise<RecentProject[]> {
-    try {
-        const recentProjects = await LocalStorage.getItem<string>('recentProjects')
-        return recentProjects ? JSON.parse(recentProjects) : []
-    } catch (error) {
-        console.error('Failed to get recent projects:', error)
+    const recentProjects = await readJsonFromStorage(RECENT_PROJECTS_STORAGE_KEY, [])
+
+    if (!Array.isArray(recentProjects)) {
         return []
     }
+
+    return recentProjects.filter((project): project is RecentProject => typeof project?.fullPath === 'string' && typeof project?.lastOpenedAt === 'string')
 }
 
 export async function markProjectOpened(project: Project): Promise<void> {
@@ -522,20 +385,8 @@ export async function markProjectOpened(project: Project): Promise<void> {
         const recentProjects = await getRecentProjects()
         const nextRecentProjects = [{ fullPath: project.fullPath, lastOpenedAt: new Date().toISOString() }, ...recentProjects.filter((recentProject) => recentProject.fullPath !== project.fullPath)].slice(0, RECENT_PROJECTS_LIMIT)
 
-        await LocalStorage.setItem('recentProjects', JSON.stringify(nextRecentProjects))
+        await LocalStorage.setItem(RECENT_PROJECTS_STORAGE_KEY, JSON.stringify(nextRecentProjects))
     } catch (error) {
         console.error('Failed to update recent projects:', error)
     }
 }
-
-// export async function addProjectToFavorites(project: Project): Promise<void> {
-//     const favorites = await getFavoriteProjects();
-
-//     if (favorites) {
-//         const newFavorites = [...favorites, project.name]
-//             .filter((value, index, self) => self.indexOf(value) === index);
-//         await LocalStorage.setItem("favorites", JSON.stringify(newFavorites));
-//     } else {
-//         await LocalStorage.setItem("favorites", JSON.stringify([project.name]));
-//     }
-// }

@@ -1,112 +1,84 @@
-import { ActionPanel, List, Action, popToRoot, closeMainWindow, Icon } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { flag } from "country-emoji";
-import {
-  StatusResponse,
-  getStatus,
-  getDevices,
-  tailscale,
-  sortDevices,
-  ErrorDetails,
-  getErrorDetails,
-  Device,
-  MULLVAD_DEVICE_TAG,
-} from "./shared";
+import { Action, ActionPanel, Icon, Keyboard, List, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
+import { useDeviceList } from "./hooks/useDeviceList";
+import { showFailure } from "./lib/errors";
+import { countryFlag, isMullvad, placeName, setExitNode } from "./lib/tailscale";
+import type { Device } from "./lib/types";
 import { getDeviceListIcon } from "./components/deviceListIcon";
 
-function loadExitNodes(status: StatusResponse) {
-  const devices = getDevices(status);
-  return devices.filter((element) => {
-    return element.exitnodeoption;
-  });
-}
+const EXIT_NODE_DOCS_URL = "https://tailscale.com/docs/features/exit-nodes";
 
-function isExitNodeActive(devices: Device[]) {
-  return devices.some((d) => d.exitnode);
-}
-
-function setExitNode(dnsName: string, allowLAN: boolean) {
-  popToRoot();
-  closeMainWindow();
-  tailscale(`set --exit-node "${dnsName}"`);
-
-  if (allowLAN) {
-    tailscale(`set --exit-node-allow-lan-access`);
+async function switchExitNode(node: Device | undefined, allowLAN: boolean) {
+  await showToast({ style: Toast.Style.Animated, title: node ? `Switching to ${node.name}` : "Turning off exit node" });
+  try {
+    await setExitNode(node, allowLAN);
+    await showHUD(node ? `Using ${node.name} as exit node` : "Exit node turned off");
+    await popToRoot();
+  } catch (error) {
+    await showFailure(error, "Couldn’t change the exit node");
   }
 }
 
+function subtitle(node: Device): string {
+  if (isMullvad(node) && node.location) {
+    return `Mullvad Exit Node - ${placeName(node.location)} ${countryFlag(node.location.CountryCode) ?? ""}`.trim();
+  }
+  return [node.ipv4, node.os].filter(Boolean).join(" - ");
+}
+
 export default function ExitNodeList() {
-  const [isActive, setIsActive] = useState<boolean>(false);
-  const [error, setError] = useState<ErrorDetails>();
-  const [exitNodes, setExitNodes] = useState<Device[] | undefined>();
-  useEffect(() => {
-    async function fetch() {
-      try {
-        const status = getStatus();
-        const list = loadExitNodes(status);
-        sortDevices(list);
-        setExitNodes(list);
-        if (isExitNodeActive(list)) {
-          setIsActive(true);
-        }
-      } catch (error) {
-        setError(getErrorDetails(error, "Couldn’t load exit nodes."));
-      }
-    }
-    fetch();
-  }, []);
+  const { data: exitNodes, isLoading, revalidate, errorView } = useDeviceList((device) => device.exitnodeoption);
+  const isActive = exitNodes?.some((node) => node.exitnode);
 
   return (
-    <List isLoading={!exitNodes && !error}>
-      {error ? (
-        <List.EmptyView icon={Icon.Warning} title={error.title} description={error.description} />
-      ) : (
-        <>
-          {isActive && (
-            <List.Item
-              key="_disable"
-              title="Turn off exit node"
-              actions={
-                <ActionPanel>
-                  <Action title="Turn off Exit Node" onAction={() => setExitNode("", false)} />
-                </ActionPanel>
-              }
-            />
-          )}
-          {exitNodes?.map((exitNode) => {
-            const isMullvad = exitNode.tags?.includes(MULLVAD_DEVICE_TAG) && exitNode.location;
-            const countryFlag = isMullvad && exitNode.location ? flag(exitNode.location.CountryCode) : undefined;
-            const title = exitNode.name;
-            const subtitle =
-              isMullvad && exitNode.location
-                ? `Mullvad Exit Node - ${exitNode.location.City}, ${exitNode.location.Country} ${countryFlag ? ` ${countryFlag}` : ""}`
-                : `${exitNode.ipv4}${exitNode.os ? ` - ${exitNode.os}` : ""}`;
-
-            return (
+    <List isLoading={isLoading}>
+      {errorView("Couldn’t load exit nodes") ??
+        (exitNodes?.length === 0 ? (
+          <List.EmptyView
+            icon={Icon.Globe}
+            title="No exit nodes in your tailnet"
+            description="Set up a device as an exit node to route your traffic through it."
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser title="Open Exit Node Guide" url={EXIT_NODE_DOCS_URL} />
+                <Action
+                  title="Check Again"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <>
+            {isActive && (
               <List.Item
-                title={title}
-                subtitle={subtitle}
-                key={exitNode.key}
-                icon={getDeviceListIcon(exitNode.online)}
-                accessories={[
-                  {
-                    tag: exitNode.exitnode ? `Connected` : "",
-                  },
-                ]}
+                title="Turn off exit node"
+                icon={Icon.XMarkCircle}
                 actions={
                   <ActionPanel>
-                    <Action title="Use as Exit Node" onAction={() => setExitNode(exitNode.dns, false)} />
-                    <Action
-                      title="Use as Exit Node and Allow LAN Access"
-                      onAction={() => setExitNode(exitNode.dns, true)}
-                    />
+                    <Action title="Turn off Exit Node" onAction={() => switchExitNode(undefined, false)} />
                   </ActionPanel>
                 }
               />
-            );
-          })}
-        </>
-      )}
+            )}
+            {exitNodes?.map((node) => (
+              <List.Item
+                key={node.key}
+                title={node.name}
+                subtitle={subtitle(node)}
+                icon={getDeviceListIcon(node.online)}
+                accessories={node.exitnode ? [{ tag: "Connected" }] : []}
+                actions={
+                  <ActionPanel>
+                    <Action title="Use as Exit Node" onAction={() => switchExitNode(node, false)} />
+                    <Action title="Use as Exit Node and Allow LAN Access" onAction={() => switchExitNode(node, true)} />
+                  </ActionPanel>
+                }
+              />
+            ))}
+          </>
+        ))}
     </List>
   );
 }

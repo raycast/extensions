@@ -94,10 +94,23 @@ export function hcReplyText(before: string, current: string, sentText: string): 
 
   // A stable suffix can help find a scrolling anchor, but never proves where the answer ends.
   const oldEnd = old.length - suffix;
-  // ponytail: quadratic in screen rows; use KMP if HC starts supplying large scrollback captures.
-  for (let overlap = Math.min(oldEnd, end - 1); overlap > 0; overlap--) {
-    const anchor = old.slice(oldEnd - overlap, oldEnd);
-    if (anchor.every((line, i) => line === now[i]) && meaningfulAnchor(anchor)) {
+  // KMP finds the longest suffix of the old screen matching a prefix of the new
+  // one. A weaker (shorter) anchor cannot pass if this one lacks enough evidence.
+  const limit = Math.min(oldEnd, end - 1);
+  if (limit > 0) {
+    const failure = new Uint32Array(limit);
+    let overlap = 0;
+    for (let i = 1; i < limit; i++) {
+      while (overlap && now[overlap] !== now[i]) overlap = failure[overlap - 1]!;
+      if (now[overlap] === now[i]) overlap++;
+      failure[i] = overlap;
+    }
+    overlap = 0;
+    for (let i = oldEnd - limit; i < oldEnd; i++) {
+      while (overlap && now[overlap] !== old[i]) overlap = failure[overlap - 1]!;
+      if (now[overlap] === old[i]) overlap++;
+    }
+    if (overlap && meaningfulAnchor(now.slice(0, overlap))) {
       const added = now.slice(overlap);
       const echoed = echoEnd(added, message);
       return extracted(

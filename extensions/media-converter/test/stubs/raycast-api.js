@@ -23,14 +23,17 @@ export const Icon = new Proxy({}, { get: (_t, prop) => String(prop) });
 export const Color = new Proxy({}, { get: (_t, prop) => String(prop) });
 export const environment = { supportPath: "/tmp", assetsPath: "/tmp", commandName: "test" };
 
-export async function showToast() {}
+export async function showToast(options) {
+  return { ...options, hide: async () => {} };
+}
 export async function showInFinder() {}
 export async function showHUD() {}
-export async function getPreferenceValues() {
+export function getPreferenceValues() {
   return {};
 }
 export function openCommandPreferences() {}
 export async function launchCommand() {}
+export async function trash() {}
 export const Clipboard = { copy: async () => {} };
 
 export function getSelectedFinderItems() {

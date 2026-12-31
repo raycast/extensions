@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasStoredTeakSession } from "./oauth";
-import { grandfatheredApiKey } from "./preferences";
 
 export interface TeakAuthState {
   error: string | null;
@@ -10,9 +9,6 @@ export interface TeakAuthState {
 }
 
 const checkCredentials = async () => {
-  if (grandfatheredApiKey()) {
-    return { error: null, isAuthenticated: true };
-  }
   try {
     return { error: null, isAuthenticated: await hasStoredTeakSession() };
   } catch {

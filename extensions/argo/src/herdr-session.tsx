@@ -1,5 +1,6 @@
 import {
   Action,
+  environment,
   ActionPanel,
   Alert,
   Color,
@@ -14,7 +15,9 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { withDraftLock } from "./draft-lock.js";
+import { RowCache, terminalComposer } from "./session-state.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createHash, randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
 import { HcClient, HcError, hcImageAgent, hcProgramFingerprint, hcTargetKey } from "./herdr.js";
@@ -51,7 +54,13 @@ type Attempt = {
   phase?: "uploading" | "uploaded" | "sending";
   remotePath?: string;
 };
-type Drafts = { task: string; answer: string; terminal: string; imageId?: string };
+type Drafts = {
+  task: string;
+  answer: string;
+  terminal: string;
+  imageId?: string;
+  revisions?: Partial<Record<InputKind, string>>;
+};
 type Storage = Pick<typeof LocalStorage, "getItem" | "setItem" | "removeItem">;
 const hcOperationLocks = new Set<string>();
 const hcDraftWrites = new Map<string, Promise<void>>();
@@ -175,6 +184,10 @@ export class HcLocalState {
   attempt?: Attempt;
   ready = false;
   private writes: Promise<void> = Promise.resolve();
+  private queuedEdit?: Partial<Drafts>;
+  private exclusive<T>(key: string, work: () => Promise<T>) {
+    return withDraftLock(environment.supportPath, key, work);
+  }
   constructor(
     readonly key: string,
     private storage: Storage,
@@ -254,33 +267,55 @@ export class HcLocalState {
   change(kind: InputKind, text: string) {
     if (!this.ready || text.length > MAX_INPUT) return;
     this.drafts = { ...this.drafts, [kind]: text };
-    this.saveDrafts({ [kind]: text });
+    if (this.queuedEdit && hcDraftWrites.get(this.key) === this.writes) this.queuedEdit[kind] = text;
+    else {
+      const patch = { [kind]: text };
+      this.saveDrafts(patch);
+      this.queuedEdit = patch;
+    }
     this.changed();
   }
   private saveDrafts(patch: Partial<Drafts>, expected?: { kind: InputKind; text: string; imageId?: string }) {
+    this.queuedEdit = undefined;
     const imageAtSchedule = this.drafts.imageId;
+    const revision = expected ? this.drafts.revisions?.[expected.kind] : undefined;
     const write = (hcDraftWrites.get(this.key) ?? this.writes)
       .catch(() => {})
-      .then(async () => {
-        const saved = this.parseDraft(await this.storage.getItem<string>(this.draftKey));
-        if (
-          expected &&
-          (saved[expected.kind] !== expected.text || (expected.kind === "task" && saved.imageId !== expected.imageId))
-        ) {
-          if (this.drafts[expected.kind] === patch[expected.kind])
-            this.drafts = { ...this.drafts, [expected.kind]: saved[expected.kind] };
-          if (expected.kind === "task" && this.drafts.imageId === patch.imageId)
-            this.drafts = { ...this.drafts, imageId: saved.imageId };
-          this.changed();
-          return false;
-        }
-        const next = { ...saved, ...patch };
-        await this.storage.setItem(this.draftKey, JSON.stringify(next));
-        if (!Object.hasOwn(patch, "imageId") && this.drafts.imageId === imageAtSchedule)
-          this.drafts = { ...this.drafts, imageId: next.imageId };
-        this.changed();
-        return true;
-      });
+      .then(() =>
+        this.exclusive(this.draftKey, async () => {
+          if (this.queuedEdit === patch) this.queuedEdit = undefined;
+          const saved = this.parseDraft(await this.storage.getItem<string>(this.draftKey));
+          if (
+            expected &&
+            (saved.revisions?.[expected.kind] !== revision ||
+              saved[expected.kind] !== expected.text ||
+              (expected.kind === "task" && saved.imageId !== expected.imageId))
+          ) {
+            if (this.drafts[expected.kind] === patch[expected.kind])
+              this.drafts = { ...this.drafts, [expected.kind]: saved[expected.kind] };
+            if (expected.kind === "task" && this.drafts.imageId === patch.imageId)
+              this.drafts = { ...this.drafts, imageId: saved.imageId };
+            this.changed();
+            return false;
+          }
+          const revisions = { ...saved.revisions };
+          for (const kind of ["task", "answer", "terminal"] as const)
+            if (Object.hasOwn(patch, kind) || (kind === "task" && Object.hasOwn(patch, "imageId")))
+              revisions[kind] = randomUUID();
+          const next = { ...saved, ...patch, revisions };
+          await this.storage.setItem(this.draftKey, JSON.stringify(next));
+          this.drafts.revisions = revisions;
+          if (
+            !Object.hasOwn(patch, "imageId") &&
+            this.drafts.imageId === imageAtSchedule &&
+            imageAtSchedule !== next.imageId
+          ) {
+            this.drafts = { ...this.drafts, imageId: next.imageId };
+            this.changed();
+          }
+          return true;
+        }),
+      );
     this.writes = write.then(() => {});
     hcDraftWrites.set(this.key, this.writes);
     const queued = this.writes;
@@ -301,32 +336,34 @@ export class HcLocalState {
     hcOperationLocks.add(this.key);
     const previous = this.drafts.imageId;
     try {
-      await this.writes;
-      await hcDraftWrites.get(this.key);
-      const pending = await this.storage.getItem<string>(this.attemptKey);
-      if (pending || this.attempt) {
-        if (pending) this.restoreAttempt(pending);
-        throw new Error(
-          "Previous input is uncertain. Your screenshot is kept separately; inspect and acknowledge that attempt before changing the draft image.",
-        );
-      }
-      const saved = await this.storage.getItem<string>(this.draftKey);
-      const latest = this.parseDraft(saved);
-      const existing = latest.imageId;
-      if (
-        (capture && previous && previous !== imageId) ||
-        (existing && existing !== previous) ||
-        (capture && existing && existing !== imageId)
-      ) {
-        this.drafts = latest;
-        throw new Error(
-          "An image is already attached or changed in another view. Your screenshot is kept separately; reopen the composer or use Attach Captured Image to review replacement.",
-        );
-      }
-      if (imageId) await retainImage(imageId);
-      this.drafts = { ...this.drafts, imageId };
-      this.saveDrafts({ imageId });
-      await this.writes;
+      return await this.exclusive(this.attemptKey, async () => {
+        await this.writes;
+        await hcDraftWrites.get(this.key);
+        const pending = await this.storage.getItem<string>(this.attemptKey);
+        if (pending || this.attempt) {
+          if (pending) this.restoreAttempt(pending);
+          throw new Error(
+            "Previous input is uncertain. Your screenshot is kept separately; inspect and acknowledge that attempt before changing the draft image.",
+          );
+        }
+        const saved = await this.storage.getItem<string>(this.draftKey);
+        const latest = this.parseDraft(saved);
+        const existing = latest.imageId;
+        if (
+          (capture && previous && previous !== imageId) ||
+          (existing && existing !== previous) ||
+          (capture && existing && existing !== imageId)
+        ) {
+          this.drafts = latest;
+          throw new Error(
+            "An image is already attached or changed in another view. Your screenshot is kept separately; reopen the composer or use Attach Captured Image to review replacement.",
+          );
+        }
+        if (imageId) await retainImage(imageId);
+        this.drafts = { ...this.drafts, imageId };
+        this.saveDrafts({ imageId });
+        await this.writes;
+      });
     } catch (cause) {
       if (this.drafts.imageId === imageId) this.drafts = { ...this.drafts, imageId: previous };
       throw cause;
@@ -380,59 +417,73 @@ export class HcLocalState {
     let marked = false,
       cleared = false;
     try {
-      if (!this.ready) throw new Error("Local input storage is not ready. Nothing was sent.");
-      await this.writes;
-      if (this.attempt || (await this.storage.getItem<string>(this.attemptKey)))
-        throw new Error(
-          this.attempt?.imageId && this.attempt.phase !== "sending"
-            ? "Previous input is locked by an image upload that needs review. No message input was sent; inspect the terminal before acknowledging."
-            : "Previous input may have reached the terminal. Inspect output and acknowledge uncertainty before another operation.",
-        );
-      if (!active() || !(await preflight()) || !active()) return { sent: false };
-      const attempt: Attempt = {
-        id: randomUUID(),
-        kind,
-        text,
-        at: Date.now(),
-        ...(attachment
-          ? {
-              ...attachment,
-              image: imageAttachmentSchema.parse(attachment.image),
-              phase: "uploading" as const,
-              fingerprint: createHash("sha256")
-                .update(JSON.stringify([text, attachment.image]))
-                .digest("hex"),
-            }
-          : {}),
-      };
-      await this.storage.setItem(this.attemptKey, JSON.stringify(attempt));
-      this.attempt = attempt;
-      marked = true;
-      this.changed();
-      if (!active()) {
-        await this.storage.removeItem(this.attemptKey);
-        this.attempt = undefined;
-        return { sent: false };
-      }
-      let value: T;
-      try {
-        value = await request();
-      } catch (cause) {
-        // HC rejects blocked/status-mismatch before writing. Keep drafts, not a false delivery lock.
-        if (cause instanceof HcError && ["blocked", "changed"].includes(cause.kind)) {
+      return await this.exclusive(this.attemptKey, async () => {
+        if (!this.ready) throw new Error("Local input storage is not ready. Nothing was sent.");
+        await this.writes;
+        if (this.attempt || (await this.storage.getItem<string>(this.attemptKey)))
+          throw new Error(
+            this.attempt?.imageId && this.attempt.phase !== "sending"
+              ? "Previous input is locked by an image upload that needs review. No message input was sent; inspect the terminal before acknowledging."
+              : "Previous input may have reached the terminal. Inspect output and acknowledge uncertainty before another operation.",
+          );
+        const checkDraft = async () => {
+          if ((kind === "task" || kind === "answer" || kind === "terminal") && this.drafts[kind] === text) {
+            const saved = this.parseDraft(await this.storage.getItem<string>(this.draftKey));
+            if (
+              saved[kind] !== text ||
+              saved.revisions?.[kind] !== this.drafts.revisions?.[kind] ||
+              (kind === "task" && saved.imageId !== attachment?.imageId)
+            )
+              throw new Error("The draft changed in another view. Check the latest draft before sending.");
+          }
+        };
+        await checkDraft();
+        if (!active() || !(await preflight()) || !active()) return { sent: false };
+        const attempt: Attempt = {
+          id: randomUUID(),
+          kind,
+          text,
+          at: Date.now(),
+          ...(attachment
+            ? {
+                ...attachment,
+                image: imageAttachmentSchema.parse(attachment.image),
+                phase: "uploading" as const,
+                fingerprint: createHash("sha256")
+                  .update(JSON.stringify([text, attachment.image]))
+                  .digest("hex"),
+              }
+            : {}),
+        };
+        await this.storage.setItem(this.attemptKey, JSON.stringify(attempt));
+        this.attempt = attempt;
+        marked = true;
+        this.changed();
+        if (!active()) {
           await this.storage.removeItem(this.attemptKey);
           this.attempt = undefined;
-          marked = false;
+          return { sent: false };
         }
-        throw cause;
-      }
-      if (kind === "task" || kind === "answer" || kind === "terminal") {
-        cleared = this.drafts[kind] === text && (kind !== "task" || this.drafts.imageId === attachment?.imageId);
-        cleared = await this.clearIf(kind, text!, attachment?.imageId);
-      }
-      await this.storage.removeItem(this.attemptKey);
-      this.attempt = undefined;
-      return { sent: true, value, cleared };
+        let value: T;
+        try {
+          value = await request();
+        } catch (cause) {
+          // HC rejects blocked/status-mismatch before writing. Keep drafts, not a false delivery lock.
+          if (cause instanceof HcError && ["blocked", "changed"].includes(cause.kind)) {
+            await this.storage.removeItem(this.attemptKey);
+            this.attempt = undefined;
+            marked = false;
+          }
+          throw cause;
+        }
+        if (kind === "task" || kind === "answer" || kind === "terminal") {
+          cleared = this.drafts[kind] === text && (kind !== "task" || this.drafts.imageId === attachment?.imageId);
+          cleared = await this.clearIf(kind, text!, attachment?.imageId);
+        }
+        await this.storage.removeItem(this.attemptKey);
+        this.attempt = undefined;
+        return { sent: true, value, cleared };
+      });
     } catch (cause) {
       if (
         cleared &&
@@ -474,18 +525,20 @@ export class HcLocalState {
     if (hcOperationLocks.has(this.key)) throw new Error("Wait for the current operation to finish.");
     hcOperationLocks.add(this.key);
     try {
-      const reviewedId = this.attempt?.id;
-      const pending = await this.storage.getItem<string>(this.attemptKey);
-      this.restoreAttempt(pending);
-      this.changed();
-      if (!pending) return;
-      if (!reviewedId || this.attempt?.id !== reviewedId)
-        throw new Error(
-          "A different input attempt is now uncertain. Inspect the new attempt and current output before acknowledging. Nothing was unlocked or replayed.",
-        );
-      await this.storage.removeItem(this.attemptKey);
-      this.attempt = undefined;
-      this.changed();
+      return await this.exclusive(this.attemptKey, async () => {
+        const reviewedId = this.attempt?.id;
+        const pending = await this.storage.getItem<string>(this.attemptKey);
+        this.restoreAttempt(pending);
+        this.changed();
+        if (!pending) return;
+        if (!reviewedId || this.attempt?.id !== reviewedId)
+          throw new Error(
+            "A different input attempt is now uncertain. Inspect the new attempt and current output before acknowledging. Nothing was unlocked or replayed.",
+          );
+        await this.storage.removeItem(this.attemptKey);
+        this.attempt = undefined;
+        this.changed();
+      });
     } finally {
       hcOperationLocks.delete(this.key);
     }
@@ -515,6 +568,11 @@ function useHcScreen(target: HcTarget, visible: boolean) {
     let current: HcClient | undefined, stopObserve: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending: Promise<HcScreen> | undefined;
+    let dirty = false;
+    let unchanged = 0;
+    let lastFingerprint: string | undefined;
+    const automatic = () =>
+      !stopped && current && observing.current && showing.current && !hcOperationLocks.has(hcTargetKey(target));
     const invalidate = (message: string) => {
       invalidRef.current = message;
       if (!stopped) setInvalid(message);
@@ -527,6 +585,7 @@ function useHcScreen(target: HcTarget, visible: boolean) {
       }
       if (!current || stopped) throw new Error("HC is disconnected. Reconnect and review this target again.");
       const connection = current;
+      dirty = false;
       pending = (async () => {
         const startEvent = event;
         const before = await connection.get(target);
@@ -546,7 +605,12 @@ function useHcScreen(target: HcTarget, visible: boolean) {
           hcScreenFingerprint({ terminal, capture, capturedAt: 0, event });
         const next = { terminal, capture, capturedAt: Date.now(), event, stable };
         latest.current = next;
-        setScreen(next);
+        const signature = hcScreenFingerprint(next);
+        if (signature !== lastFingerprint || fresh) {
+          unchanged = 0;
+          lastFingerprint = signature;
+          setScreen(next);
+        } else unchanged++;
         setError(undefined);
         return next;
       })();
@@ -558,13 +622,20 @@ function useHcScreen(target: HcTarget, visible: boolean) {
       } finally {
         pending = undefined;
         if (!stopped) setLoading(false);
+        if (dirty && automatic()) void read().catch(() => {});
       }
     };
     refreshRef.current = read;
+    const nextDelay = () => {
+      const state = latest.current?.terminal.status?.state;
+      if (state === "working" || latest.current?.stable === false) return 750;
+      if (state === "blocked" || !state) return 1800;
+      return Math.min(8000, 1800 * 2 ** Math.min(unchanged, 3));
+    };
     const poll = async () => {
-      if (stopped) return;
-      if (showing.current && !hcOperationLocks.has(hcTargetKey(target))) await read().catch(() => {});
-      if (!stopped) timer = setTimeout(poll, 1800);
+      if (stopped || !current) return;
+      if (automatic()) await read().catch(() => {});
+      if (!stopped && current) timer = setTimeout(poll, nextDelay());
     };
     void (async () => {
       try {
@@ -579,7 +650,6 @@ function useHcScreen(target: HcTarget, visible: boolean) {
         }
         current = connected;
         client.current = connected;
-        await read();
         const stop = await connected.observe(
           (change) => {
             const address = change?.terminal;
@@ -589,10 +659,12 @@ function useHcScreen(target: HcTarget, visible: boolean) {
               address === latest.current?.terminal.address ||
               (target.coreId === target.hostCoreId && address === target.terminalId);
             if (!selected) return;
-            if (change?.type !== "snapshot") event++;
+            if (change?.type === "snapshot") return;
+            event++;
             if (change && ["lost", "restarted", "finished", "removed"].includes(change.type))
               invalidate("The terminal program changed or ended. Start a new review before sending input.");
-            if (showing.current && !hcOperationLocks.has(hcTargetKey(target))) void read().catch(() => {});
+            if (pending || !automatic()) dirty = true;
+            else void read().catch(() => {});
           },
           () => {
             observing.current = false;
@@ -609,9 +681,10 @@ function useHcScreen(target: HcTarget, visible: boolean) {
         }
         stopObserve = stop;
         observing.current = true;
-        setLoading(false);
-        timer = setTimeout(poll, 1800);
+        await read();
+        if (!stopped && current) timer = setTimeout(poll, nextDelay());
       } catch (cause) {
+        if (stopped) return;
         observing.current = false;
         current?.close();
         current = undefined;
@@ -734,10 +807,12 @@ const keyRows = [
 
 export function HerdrSession({
   target,
+  onUnavailable,
   onAllSessions,
   captureId,
 }: {
   target: HcTarget;
+  onUnavailable?: (reason: string) => void;
   onAllSessions?: (onPop?: () => void) => void;
   captureId?: string;
 }) {
@@ -747,6 +822,7 @@ export function HerdrSession({
     <HcSessionView
       key={`${hcTargetKey(target)}:${review}`}
       target={target}
+      onUnavailable={onUnavailable}
       onAllSessions={onAllSessions}
       captureId={captureId}
       captureSeen={captureSeen}
@@ -758,12 +834,14 @@ export default HerdrSession;
 
 function HcSessionView({
   target,
+  onUnavailable,
   onAllSessions,
   reopen,
   captureId,
   captureSeen,
 }: {
   target: HcTarget;
+  onUnavailable?: (reason: string) => void;
   onAllSessions?: (onPop?: () => void) => void;
   reopen: () => void;
   captureId?: string;
@@ -774,6 +852,7 @@ function HcSessionView({
   const [fullWidth, setFullWidth] = useState(false);
   const [mode, setMode] = useState<Mode>("output");
   const [selected, setSelected] = useState<string>("screen");
+  const navigation = useRef(0);
   const [reviewed, setReviewed] = useState<HcScreen>();
   const [textReview, setTextReview] = useState<TextReview>();
   const [customKey, setCustomKey] = useState<string>();
@@ -783,6 +862,12 @@ function HcSessionView({
   const inspected = useRef<{ id: string; screen: string } | undefined>(undefined);
   const [, update] = useState(0);
   const feed = useHcScreen(target, !paused && !busy);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!feed.loading && !opened.current && feed.invalid)
+      onUnavailable?.("Recent Herdr Program Unavailable — Choose a Terminal Below");
+    if (feed.screen && !feed.invalid && !feed.error) opened.current = true;
+  }, [feed.loading, feed.screen, feed.invalid, feed.error, onUnavailable]);
   const localRef = useRef<HcLocalState | undefined>(undefined);
   if (!localRef.current)
     localRef.current = new HcLocalState(hcTargetKey(target), LocalStorage, () => {
@@ -799,8 +884,9 @@ function HcSessionView({
       if (!canceled && feed.mounted.current) update((value) => value + 1);
     });
     setConversation(next);
+    const openedAt = navigation.current;
     void next.load().then(() => {
-      if (!canceled && feed.mounted.current && next.turns.length)
+      if (!canceled && feed.mounted.current && navigation.current === openedAt && next.turns.length)
         setSelected((current) => (current === "screen" ? `reply:${next.turns.at(-1)!.id}` : current));
     });
     return () => {
@@ -886,6 +972,7 @@ function HcSessionView({
   ) {
     if (busy || !feed.mounted.current) return undefined;
     setBusy(true);
+    const startedAt = navigation.current;
     let conversationId: string | undefined;
     try {
       const result = await local.run(
@@ -1028,7 +1115,8 @@ function HcSessionView({
                 : "Input submitted. Agent receipt and completion are not confirmed.",
           );
         }
-        setSelected(mode === "output" ? (conversationId ? `reply:${conversationId}` : "screen") : "review-screen");
+        if (navigation.current === startedAt)
+          setSelected(mode === "output" ? (conversationId ? `reply:${conversationId}` : "screen") : "review-screen");
         setReviewed(undefined);
         await feed.refresh(true).catch(() => {});
       }
@@ -1239,6 +1327,7 @@ function HcSessionView({
     if (
       !captureId ||
       seen.current === captureId ||
+      feed.invalid ||
       !local.ready ||
       storageError ||
       busy ||
@@ -1426,6 +1515,7 @@ function HcSessionView({
       : "Input Result Uncertain";
   const blocked = terminal?.reported === true && terminal.status?.state === "blocked";
   const unavailable = storageError || feed.invalid || feed.error;
+  const composer = terminalComposer(terminal, !unavailable && !local.attempt && feed.observing.current);
   const canSend = Boolean(
     local.ready &&
     conversation?.ready &&
@@ -1433,18 +1523,38 @@ function HcSessionView({
     !busy &&
     !unavailable &&
     !local.attempt &&
-    terminal &&
-    hcReportedReady(terminal),
+    composer.kind === "send",
   );
-  const changed = reviewed && feed.screen && hcScreenFingerprint(reviewed) !== hcScreenFingerprint(feed.screen);
+  const changed = useMemo(
+    () => reviewed && feed.screen && hcScreenFingerprint(reviewed) !== hcScreenFingerprint(feed.screen),
+    [reviewed, feed.screen],
+  );
   const preview = mode === "output" ? feed.screen : reviewed || feed.screen;
-  const markdown = hcScreenMarkdown(preview, mode === "output" ? undefined : "Current Terminal Dialog");
+  const markdown = useMemo(
+    () => hcScreenMarkdown(preview, mode === "output" ? undefined : "Current Terminal Dialog"),
+    [preview, mode],
+  );
+  const rendered = useMemo(() => new RowCache(), [conversation]);
+  const turns = conversation?.turns ?? [];
+  rendered.retain(new Set(turns.flatMap((turn) => ["user:" + turn.id, "reply:" + turn.id])));
+  const display = (turn: HcTurn, user: boolean) =>
+    rendered.get(
+      (user ? "user:" : "reply:") + turn.id,
+      user ? turn.text : turn.output,
+      user ? (turn.image?.sha256 ?? "") : turn.state + ":" + turn.isolated,
+      () => hcMessageMarkdown(turn, user),
+    );
+  const latestId = turns.at(-1)?.id;
+  const newer = mode === "output" && latestId && selected.startsWith("reply:") && selected !== "reply:" + latestId;
+  const terminalText = useMemo(() => sanitizeTerminalText(preview?.capture.text || ""), [preview]);
   const inputWarning =
     "Remote terminal input, not a native approval transaction. HC waits for 3 seconds of terminal quiet before input, which can delay delivery. The screen can change after preflight.";
   function sharedActions() {
     return (
       <>
-        {mode === "output" && blocked ? (
+        {local.attempt ? (
+          <Action title="Inspect Latest Output" icon={Icon.Eye} onAction={inspectUncertain} />
+        ) : mode === "output" && composer.kind === "review" && !busy ? (
           <Action title="Review Current Prompt" icon={Icon.Eye} onAction={openControls} />
         ) : mode === "output" && local.drafts.task.trim() && canSend ? (
           <Action
@@ -1453,6 +1563,9 @@ function HcSessionView({
             onAction={() => sendTask(local.drafts.task, feed.pin.current)}
           />
         ) : null}
+        {mode === "output" && terminal?.status?.state === "working" && !busy && !local.attempt && local.ready ? (
+          <Action title="Edit Local Draft" icon={Icon.Pencil} onAction={() => compose("task")} />
+        ) : null}
         {mode === "output" && selected !== "screen" ? (
           <Action
             title="View Raw Terminal"
@@ -1460,6 +1573,17 @@ function HcSessionView({
             onAction={() => {
               setFullWidth(false);
               setSelected("screen");
+            }}
+          />
+        ) : null}
+        {mode === "output" && latestId ? (
+          <Action
+            title="Jump to Latest Reply"
+            icon={Icon.ArrowDown}
+            shortcut={{ modifiers: ["cmd"], key: "j" }}
+            onAction={() => {
+              navigation.current++;
+              setSelected("reply:" + latestId);
             }}
           />
         ) : null}
@@ -1547,10 +1671,7 @@ function HcSessionView({
                 onAction={() => compose("terminal")}
               />
             ) : null}
-            <Action.CopyToClipboard
-              title="Copy Terminal Output"
-              content={sanitizeTerminalText(preview?.capture.text || "")}
-            />
+            <Action.CopyToClipboard title="Copy Terminal Output" content={terminalText} />
             <Action
               title="Open Herdr"
               icon={Icon.AppWindow}
@@ -1611,6 +1732,7 @@ function HcSessionView({
       </>
     );
   }
+  const actions = sharedActions();
   const outputMarkdown = `${notice ? `## Recent Operation\n\n${literal(sanitizeTerminalText(notice))}\n\n` : ""}${changed && mode !== "output" ? "**Live screen changed. Refresh or activate an action to review the updated capture before input.**\n\n" : ""}${markdown}${mode !== "output" ? `\n\n${inputWarning}` : ""}`;
   const details = (
     <List.Item.Detail
@@ -1646,10 +1768,10 @@ function HcSessionView({
         isLoading={feed.loading || busy}
         markdown={
           selectedTurn
-            ? `${notice ? `${literal(sanitizeTerminalText(notice))}\n\n` : ""}${hcMessageMarkdown(selectedTurn, selected.startsWith("user:"))}`
+            ? `${notice ? `${literal(sanitizeTerminalText(notice))}\n\n` : ""}${display(selectedTurn, selected.startsWith("user:")).markdown}`
             : outputMarkdown
         }
-        actions={<ActionPanel>{sharedActions()}</ActionPanel>}
+        actions={<ActionPanel>{actions}</ActionPanel>}
       />
     );
   }
@@ -1661,7 +1783,10 @@ function HcSessionView({
       isLoading={feed.loading || busy}
       selectedItemId={selected}
       onSelectionChange={(id) => {
-        if (id) setSelected(id);
+        if (id && id !== selected) {
+          navigation.current++;
+          setSelected(id);
+        }
       }}
       searchText={mode === "output" ? local.drafts.task : ""}
       searchBarAccessory={
@@ -1673,15 +1798,17 @@ function HcSessionView({
         if (mode === "output") local.change("task", text);
       }}
       searchBarPlaceholder={
-        mode === "output"
-          ? blocked
-            ? "Task draft kept · Enter reviews current prompt · ⌘N compose"
-            : terminal?.status?.state === "working"
-              ? "Agent working · Draft kept · ⌘N multiline"
-              : "Draft a message · Enter to send · ⌘N for multiline…"
-          : "Select one explicit action · No automatic Enter or key sequences"
+        mode !== "output"
+          ? "Select one explicit action · No automatic Enter or key sequences"
+          : busy
+            ? "Submitting · Your next edits stay local"
+            : local.attempt
+              ? "Check the last input before sending again"
+              : feed.loading
+                ? "Connecting to Herdr · Draft stays local"
+                : composer.hint
       }
-      actions={<ActionPanel>{sharedActions()}</ActionPanel>}
+      actions={<ActionPanel>{actions}</ActionPanel>}
     >
       {unavailable ? (
         <List.Item
@@ -1694,7 +1821,7 @@ function HcSessionView({
               markdown={`# Cannot Verify This Terminal\n\n${literal(sanitizeTerminalText(unavailable))}\n\nReconnect and start a new review of this exact target. Saved input never replays.`}
             />
           }
-          actions={<ActionPanel>{sharedActions()}</ActionPanel>}
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       ) : null}
       {local.attempt ? (
@@ -1714,12 +1841,7 @@ function HcSessionView({
               markdown={`# ${uploadOnly ? attemptTitle : busy ? "Submitting Terminal Input" : "Input May Have Reached the Terminal"}\n\n${literal(`${local.attempt.kind}${local.attempt.image ? ` · ${local.attempt.phase === "uploading" ? "Upload not confirmed · no message input sent" : local.attempt.phase === "uploaded" ? "Uploaded · no message input sent" : "Uploaded · message input may have been sent"}\n${local.attempt.image.name} · ${local.attempt.image.size} bytes${local.attempt.remotePath ? `\nRemote file: ${local.attempt.remotePath}` : ""}` : ""}\n${local.attempt.at ? new Date(local.attempt.at).toLocaleString() : "Unknown time"}\n${sanitizeTerminalText(local.attempt.text || "Interrupt attempt")}`)}\n\n${busy ? "Waiting for HC response. No automatic retry. Other terminal operations stay locked while this request is running." : "Never retried automatically. All mutations stay locked, including after reopening Raycast. Inspect the current screen, then acknowledge. Acknowledging sends and cancels nothing."}`}
             />
           }
-          actions={
-            <ActionPanel>
-              <Action title="Inspect Latest Output" icon={Icon.Eye} onAction={inspectUncertain} />
-              {sharedActions()}
-            </ActionPanel>
-          }
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       ) : null}
       {mode === "output" && conversation?.error ? (
@@ -1728,22 +1850,19 @@ function HcSessionView({
           title="Message History Unavailable"
           icon={Icon.Warning}
           detail={<List.Item.Detail markdown={safeMarkdown(conversation.error)} />}
-          actions={<ActionPanel>{sharedActions()}</ActionPanel>}
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       ) : null}
       {mode === "output" && conversation?.turns.length ? (
-        <List.Section title="Conversation">
+        <List.Section title="Conversation" subtitle={newer ? "New reply · ⌘J" : undefined}>
           {[...conversation.turns].reverse().flatMap((turn) =>
             [false, true].map((user) => (
               <List.Item
                 key={`${user ? "user" : "reply"}:${turn.id}`}
                 id={`${user ? "user" : "reply"}:${turn.id}`}
-                title={(user
-                  ? turn.text
-                  : turn.output || (turn.state === "done" ? "View terminal output" : "Waiting for output…")
-                )
-                  .replace(/\s+/g, " ")
-                  .slice(0, 100)}
+                title={
+                  display(turn, user).title || (turn.state === "done" ? "View terminal output" : "Waiting for output…")
+                }
                 accessories={[
                   {
                     text: user
@@ -1774,12 +1893,12 @@ function HcSessionView({
                 icon={user ? Icon.Person : Icon.Message}
                 detail={
                   <List.Item.Detail
-                    markdown={`${notice ? `${literal(sanitizeTerminalText(notice))}\n\n` : ""}${hcMessageMarkdown(turn, user)}`}
+                    markdown={`${notice ? `${literal(sanitizeTerminalText(notice))}\n\n` : ""}${display(turn, user).markdown}`}
                   />
                 }
                 actions={
                   <ActionPanel>
-                    {sharedActions()}
+                    {actions}
                     <Action.CopyToClipboard title="Copy Message" content={user ? turn.text : turn.output} />
                   </ActionPanel>
                 }
@@ -1805,7 +1924,7 @@ function HcSessionView({
           }
           icon={Icon.Terminal}
           detail={details}
-          actions={<ActionPanel>{sharedActions()}</ActionPanel>}
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       </List.Section>
       {mode === "controls" ? (
@@ -1822,7 +1941,7 @@ function HcSessionView({
                   {!busy && !unavailable && !local.attempt ? (
                     <Action title={title} icon={Icon.Keyboard} onAction={() => sendKey(key)} />
                   ) : null}
-                  {sharedActions()}
+                  {actions}
                 </ActionPanel>
               }
             />
@@ -1838,7 +1957,7 @@ function HcSessionView({
                   {!busy && !unavailable && !local.attempt ? (
                     <Action title={`Send ${customKey}`} onAction={() => sendKey(customKey)} />
                   ) : null}
-                  {sharedActions()}
+                  {actions}
                 </ActionPanel>
               }
             />
@@ -1866,7 +1985,7 @@ function HcSessionView({
                     )
                   }
                 />
-                {sharedActions()}
+                {actions}
               </ActionPanel>
             }
           />
@@ -1899,7 +2018,7 @@ function HcSessionView({
                     onAction={submitText}
                   />
                 ) : null}
-                {sharedActions()}
+                {actions}
               </ActionPanel>
             }
           />
@@ -1916,7 +2035,7 @@ function HcSessionView({
             actions={
               <ActionPanel>
                 <Action title="Compose Prompt Response" onAction={() => compose("answer")} />
-                {sharedActions()}
+                {actions}
               </ActionPanel>
             }
           />
@@ -1930,7 +2049,7 @@ function HcSessionView({
               actions={
                 <ActionPanel>
                   <Action title="Compose Terminal Input" onAction={() => compose("terminal")} />
-                  {sharedActions()}
+                  {actions}
                 </ActionPanel>
               }
             />
@@ -1950,7 +2069,7 @@ function HcSessionView({
                     setTextReview(undefined);
                   }}
                 />
-                {sharedActions()}
+                {actions}
               </ActionPanel>
             }
           />

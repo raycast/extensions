@@ -18,7 +18,7 @@ Move the macOS Dock between displays, set its screen edge, choose where it may a
 
 The display picker uses DockLock's display numbers and custom names. It sends the selected display's ID, so two monitors with the same name can be targeted individually.
 
-The size controls report the percentage macOS applied. If macOS rounds a size, the confirmation shows the resulting value.
+The size controls report the percentage macOS applied. If macOS rounds a size, the confirmation shows the resulting value. If DockLock stays busy, **Set Dock Size** still lets you choose any percentage. A value marked **Last Known** comes from the last successful read. Use **Refresh Current Size** (Command-R) to check again.
 
 For manual moves, choose **Lock to Selected Displays** in DockLock Plus. If the Dock is on a side edge, any display move first places it at the bottom, then requests the destination you chose. The destination needs an available bottom edge. If DockLock cannot identify the current display, use **Move Dock to Display by Name** to specify a destination. Raycast reports when DockLock accepts the request.
 

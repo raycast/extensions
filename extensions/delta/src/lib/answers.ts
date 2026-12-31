@@ -32,7 +32,7 @@ function describeError(error: Error, context: { model?: string; keywords: string
     case "no-matching-threads":
       return context.isThreadScoped
         ? "Delta couldn't find this thread. Refresh the thread list and try again."
-        : `No thread mentions ${listKeywords(context.keywords)}. These words are looked for in thread titles, summaries, keywords and goals, so try the words the threads themselves use.`;
+        : `No thread matches ${listKeywords(context.keywords)}. Titles, summaries, projects and messages were all searched, so try the words the threads themselves use.`;
     case "unreadable-thread":
       return context.isThreadScoped
         ? "Delta can't load this thread's history, so it can't answer from it. This happens with some imported and recorded threads."

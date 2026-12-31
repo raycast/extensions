@@ -1,7 +1,7 @@
-import { streamText, type LanguageModelUsage } from "ai";
-import { createGateway } from "@ai-sdk/gateway";
-import { getPreferenceValues } from "@raycast/api";
-import type { Message, AIPreferences, ModelResponse } from "../types";
+import type { LanguageModelUsage } from "ai";
+import { createCatalog } from "../catalog";
+import { gatewaySettings } from "../gateway-settings";
+import type { Message, ModelResponse } from "../types";
 
 export interface StreamResponse {
   fullResponse: string;
@@ -13,97 +13,42 @@ export interface StreamResponse {
 export async function streamAIResponse(
   messages: Message[],
   onUpdate: (text: string) => void,
-  selectedModel?: string,
+  model: string,
+  effort?: string,
 ): Promise<StreamResponse> {
-  const preferences = getPreferenceValues<AIPreferences>();
-  const gateway = createGateway({
-    apiKey: preferences.AI_GATEWAY_API_KEY,
-  });
-
-  const modelToUse = selectedModel || preferences.AI_MODEL;
-
-  const result = streamText({
-    model: gateway(modelToUse),
-    messages: messages.map((msg) => ({
-      role: msg.role,
-      content: msg.content,
-    })),
-  });
-
+  const settings = gatewaySettings();
+  const { modelId, ...options } = createCatalog(settings).requestOptions(model, effort);
+  const { streamText } = await import("ai");
+  const { createGateway } = await import("@ai-sdk/gateway");
+  const gateway = createGateway({ apiKey: settings.apiKey });
+  const result = streamText({ model: gateway(modelId), messages, ...options });
   let fullResponse = "";
-
   for await (const textPart of result.textStream) {
     fullResponse += textPart;
     onUpdate(fullResponse);
   }
-
-  const usage = await result.usage;
-  const finishReason = await result.finishReason;
-
-  console.log("Token usage:", usage);
-  console.log("Finish reason:", finishReason);
-
-  return {
-    fullResponse,
-    usage,
-    finishReason,
-    model: modelToUse,
-  };
+  return { fullResponse, usage: await result.usage, finishReason: await result.finishReason, model };
 }
 
 export async function askMultipleModels(
   messages: Message[],
   models: string[],
   onUpdateModel: (model: string, text: string) => void,
+  effort?: string,
 ): Promise<ModelResponse[]> {
-  const preferences = getPreferenceValues<AIPreferences>();
-  const gateway = createGateway({
-    apiKey: preferences.AI_GATEWAY_API_KEY,
-  });
-
-  const messagesFormatted = messages.map((msg) => ({
-    role: msg.role,
-    content: msg.content,
-  }));
-
-  const responses: Record<string, string> = {};
-  const statuses: Record<string, "completed" | "error"> = {};
-  const errors: Record<string, Error> = {};
-
-  models.forEach((model) => {
-    responses[model] = "";
-  });
-
-  await Promise.allSettled(
-    models.map(async (model) => {
+  return Promise.all(
+    models.map(async (model): Promise<ModelResponse> => {
       try {
-        const result = streamText({
-          model: gateway(model),
-          messages: messagesFormatted,
-        });
-
-        for await (const textPart of result.textStream) {
-          responses[model] += textPart;
-          onUpdateModel(model, responses[model]);
-        }
-
-        await result.usage;
-        await result.finishReason;
-
-        statuses[model] = "completed";
+        const { fullResponse } = await streamAIResponse(messages, (text) => onUpdateModel(model, text), model, effort);
+        return { model, response: fullResponse, status: "completed" };
       } catch (error) {
-        console.error(`Error generating response for model ${model}:`, error);
-        statuses[model] = "error";
-        errors[model] = error as Error;
-        responses[model] = "";
+        return {
+          model,
+          response: "",
+          status: "error",
+          error: error instanceof Error ? error : new Error(String(error)),
+        };
       }
     }),
   );
-
-  return models.map((model) => ({
-    model,
-    response: responses[model],
-    status: statuses[model],
-    error: errors[model],
-  }));
 }

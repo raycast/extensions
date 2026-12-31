@@ -36,7 +36,9 @@ import {
   getItemType,
   getSortedFolderItems,
 } from "./utils/itemHelpers";
+import { IS_WINDOWS } from "./utils/platform";
 import {
+  forceQuitAllAppsInFolder,
   getRunningAppPaths,
   quitAllAppsInFolder,
 } from "./utils/processControl";
@@ -153,7 +155,8 @@ export default function Command(
         folder,
         previewIcon: getFolderIconSource(folder),
         folderTitle: formatFolderTitle(folder),
-        shortcutHint: showShortcutHints && idx < 9 ? `⌘${idx + 1}` : undefined,
+        shortcutHint:
+          showShortcutHints && idx < 9 ? t.quickSlotBadge(idx + 1) : undefined,
         folderMissingCount: countMissingItems(folder),
         hasAppItems: folder.apps.some((a) => getItemType(a) === "app"),
         folderQuicklink: createDeeplink({
@@ -372,8 +375,14 @@ export default function Command(
                             title={t.openAllApps}
                             icon={Icon.Rocket}
                             shortcut={{
-                              modifiers: ["cmd", "shift"],
-                              key: "return",
+                              macOS: {
+                                modifiers: ["cmd", "shift"],
+                                key: "return",
+                              },
+                              Windows: {
+                                modifiers: ["ctrl", "shift"],
+                                key: "return",
+                              },
                             }}
                             onAction={async () => {
                               await launchAllApps(
@@ -386,15 +395,37 @@ export default function Command(
                           />
                         )}
                         {hasAppItems && (
-                          <Action
-                            title={t.quitAllApps}
-                            icon={Icon.XMarkCircleFilled}
-                            style={Action.Style.Destructive}
-                            shortcut={{ modifiers: ["opt", "shift"], key: "q" }}
-                            onAction={() =>
-                              quitAllAppsInFolder(folder.apps, folder.name)
-                            }
-                          />
+                          <>
+                            <Action
+                              title={t.quitAllApps}
+                              icon={Icon.XMarkCircleFilled}
+                              style={Action.Style.Destructive}
+                              shortcut={{
+                                macOS: {
+                                  modifiers: ["opt", "shift"],
+                                  key: "q",
+                                },
+                                Windows: {
+                                  modifiers: ["alt", "shift"],
+                                  key: "q",
+                                },
+                              }}
+                              onAction={() =>
+                                quitAllAppsInFolder(folder.apps, folder.name)
+                              }
+                            />
+                            <Action
+                              title={t.forceQuitAllApps}
+                              icon={Icon.ExclamationMark}
+                              style={Action.Style.Destructive}
+                              onAction={() =>
+                                forceQuitAllAppsInFolder(
+                                  folder.apps,
+                                  folder.name,
+                                )
+                              }
+                            />
+                          </>
                         )}
                       </ActionPanel.Section>
 
@@ -405,8 +436,14 @@ export default function Command(
                             title={formatFolderTitle(targetFolder)}
                             icon={Icon.ArrowRight}
                             shortcut={{
-                              modifiers: ["cmd"],
-                              key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                              macOS: {
+                                modifiers: ["cmd"],
+                                key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                              },
+                              Windows: {
+                                modifiers: ["ctrl"],
+                                key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                              },
                             }}
                             target={
                               <AppGrid
@@ -432,7 +469,13 @@ export default function Command(
                         <Action.Push
                           title={t.addApp}
                           icon={Icon.PlusCircle}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "a",
+                            },
+                          }}
                           target={
                             <AddAppView
                               folder={folder}
@@ -442,7 +485,7 @@ export default function Command(
                         />
                         <Action.Push
                           title={t.addCustomAppAction}
-                          icon={Icon.Finder}
+                          icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                           shortcut={Keyboard.Shortcut.Common.Open}
                           target={
                             <AddCustomAppForm
@@ -454,7 +497,10 @@ export default function Command(
                         <Action.Push
                           title={t.addUrlAction}
                           icon={Icon.Globe}
-                          shortcut={{ modifiers: ["cmd"], key: "u" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd"], key: "u" },
+                            Windows: { modifiers: ["ctrl"], key: "u" },
+                          }}
                           target={
                             <AddUrlForm
                               folder={folder}
@@ -465,7 +511,13 @@ export default function Command(
                         <Action.CreateQuicklink
                           title={t.createFolderQuicklink}
                           icon={Icon.Link}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "l",
+                            },
+                          }}
                           quicklink={{
                             name: folder.name,
                             link: folderQuicklink,
@@ -488,8 +540,14 @@ export default function Command(
                           title={t.moveLeft}
                           icon={Icon.ArrowLeft}
                           shortcut={{
-                            modifiers: ["cmd", "opt"],
-                            key: "arrowLeft",
+                            macOS: {
+                              modifiers: ["cmd", "opt"],
+                              key: "arrowLeft",
+                            },
+                            Windows: {
+                              modifiers: ["ctrl", "alt"],
+                              key: "arrowLeft",
+                            },
                           }}
                           onAction={() => handleMoveFolder(folder, "left")}
                         />
@@ -497,8 +555,14 @@ export default function Command(
                           title={t.moveRight}
                           icon={Icon.ArrowRight}
                           shortcut={{
-                            modifiers: ["cmd", "opt"],
-                            key: "arrowRight",
+                            macOS: {
+                              modifiers: ["cmd", "opt"],
+                              key: "arrowRight",
+                            },
+                            Windows: {
+                              modifiers: ["ctrl", "alt"],
+                              key: "arrowRight",
+                            },
                           }}
                           onAction={() => handleMoveFolder(folder, "right")}
                         />
@@ -558,7 +622,13 @@ export default function Command(
                               : t.showShortcutHintsAction
                           }
                           icon={showShortcutHints ? Icon.EyeDisabled : Icon.Eye}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd", "shift"], key: "h" },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "h",
+                            },
+                          }}
                           onAction={handleToggleShortcutHints}
                         />
                       </ActionPanel.Section>

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   escapeMarkdown,
+  formatFileSize,
   formatRelativeTime,
   hostnameOf,
   monospace,
@@ -85,4 +86,19 @@ test("writes the TOTP countdown first, on two digits, in fixed-width characters,
 test("swaps only digits and s for their fixed-width forms", () => {
   assert.equal(monospace("0123456789s"), "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿𝚜");
   assert.equal(monospace("Code: 12 · ok"), "Code: 𝟷𝟸 · ok");
+});
+
+test("writes a file's size in the largest unit that fits, megabytes and gigabytes with a decimal below 10", () => {
+  assert.equal(formatFileSize(0), "0 B");
+  assert.equal(formatFileSize(512), "512 B");
+  assert.equal(formatFileSize(1024), "1 KB");
+  assert.equal(formatFileSize(86_016), "84 KB");
+  assert.equal(formatFileSize(1_258_291), "1.2 MB");
+  assert.equal(formatFileSize(5 * 1024 * 1024), "5 MB");
+  assert.equal(formatFileSize(10.4 * 1024 * 1024), "10 MB");
+  assert.equal(formatFileSize(3.5 * 1024 ** 3), "3.5 GB");
+  // Never "1024 KB" or "10.0 MB": a size that rounds up to the next unit is written in it.
+  assert.equal(formatFileSize(1024 * 1024 - 1), "1 MB");
+  assert.equal(formatFileSize(9.99 * 1024 * 1024), "10 MB");
+  assert.equal(formatFileSize(2048 * 1024 ** 3), "2048 GB");
 });

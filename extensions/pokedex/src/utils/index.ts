@@ -308,3 +308,23 @@ export const buildEvolutionHeader = (specy: {
   const displayName = getLocalizedName(specy.pokemonspeciesnames, specy.name);
   return `${displayName} ${nationalDexNumber(specy.id)}`;
 };
+
+const normalizeSearch = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[-_\s]+/g, "")
+    .trim()
+    .toLowerCase();
+
+/**
+ * Whether a search typed in the command's argument matches any of the given
+ * names (English slug, localized name…), ignoring case, accents and hyphens.
+ */
+export const matchesSearch = (
+  search: string,
+  ...names: (string | undefined)[]
+) => {
+  const query = normalizeSearch(search);
+  return names.some((name) => name && normalizeSearch(name).includes(query));
+};

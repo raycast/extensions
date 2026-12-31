@@ -131,6 +131,39 @@ interface TextureSearchResultItem {
   results: TextureSearchTextureItem[];
 }
 
+interface FeaturedServer {
+  serverName: string;
+  niceName: string;
+  playerCount: number;
+  directIp: string;
+}
+
+interface FeaturedServerItem {
+  server_name: string;
+  nice_name: string;
+  last_player_count: number;
+  direct_ip: string;
+}
+
+interface PlayerCountPoint {
+  time: Date;
+  count: number;
+}
+
+interface NameDrop {
+  name: string;
+  availableFrom: Date;
+  og: boolean;
+  popularity: number;
+}
+
+interface NameDropItem {
+  name: string;
+  available_from: string;
+  og: boolean;
+  popularity: number;
+}
+
 class Service {
   private async get<T>(path: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T> {
     const query = params ? new URLSearchParams(params).toString() : "";
@@ -315,6 +348,66 @@ class Service {
       }),
     };
   }
+
+  async getFeaturedServers(signal?: AbortSignal): Promise<FeaturedServer[]> {
+    const response = await this.get<FeaturedServerItem[]>("v3/featured/servers", undefined, signal);
+    return response.map((server) => {
+      return {
+        serverName: server.server_name,
+        niceName: server.nice_name,
+        playerCount: server.last_player_count,
+        directIp: server.direct_ip,
+      };
+    });
+  }
+
+  async getServerPlayerCount(serverName: string, signal?: AbortSignal): Promise<PlayerCountPoint[]> {
+    const response = await this.get<{ time: string; count: number }[]>(
+      `v3/server/${encodeURIComponent(serverName)}/playerCount`,
+      { days: "1" },
+      signal,
+    );
+    return response.map((point) => {
+      return { time: new Date(point.time), count: point.count };
+    });
+  }
+
+  async getUpcomingNames(
+    filter: { maxLength?: number; ogOnly?: boolean } = {},
+    signal?: AbortSignal,
+  ): Promise<NameDrop[]> {
+    const params: Record<string, string> = {};
+    if (filter.maxLength) params.max_length = String(filter.maxLength);
+    if (filter.ogOnly) params.is_og = "show";
+    const response = await this.get<NameDropItem[]>("v3/names", params, signal);
+    return response.map((entry) => {
+      return {
+        name: entry.name,
+        availableFrom: new Date(entry.available_from),
+        og: entry.og,
+        popularity: entry.popularity,
+      };
+    });
+  }
+
+  async getNameFreeDate(name: string, signal?: AbortSignal): Promise<Date | null> {
+    const response = await fetch(`https://laby.net/api/v3/names/${encodeURIComponent(name)}/freeDate`, {
+      headers: { "User-Agent": "Raycast Extension" },
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Request failed with status ${response.status}: ${response.statusText}`);
+    }
+
+    const body = await response.text();
+    if (body.trim() === "") {
+      return null;
+    }
+
+    const freeDate = (JSON.parse(body) as { free_date?: string | null } | null)?.free_date;
+    return freeDate ? new Date(freeDate) : null;
+  }
 }
 
 export default Service;
@@ -330,4 +423,7 @@ export type {
   Badge,
   TextureSearchResult,
   TextureSearchTexture,
+  FeaturedServer,
+  PlayerCountPoint,
+  NameDrop,
 };

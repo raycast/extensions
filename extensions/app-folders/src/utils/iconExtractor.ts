@@ -12,6 +12,13 @@ import {
   getSortedFolderItems,
   isItemMissing,
 } from "./itemHelpers";
+import {
+  IS_WINDOWS,
+  isLocalAbsolutePath,
+  isWindowsShellAppTarget,
+  normalizePathKey,
+  runWinPowerShell,
+} from "./platform";
 
 const execFileAsync = promisify(execFile);
 
@@ -112,7 +119,7 @@ export function isCustomIconFile(iconValue?: string): boolean {
   if (!iconValue) return false;
   const trimmed = iconValue.trim();
   if (BUILTIN_ASSET_ICONS.has(trimmed)) return true;
-  return trimmed.startsWith("/") && IMAGE_EXT_REGEX.test(trimmed);
+  return isLocalAbsolutePath(trimmed) && IMAGE_EXT_REGEX.test(trimmed);
 }
 
 let legacyCachesCleaned = false;
@@ -134,7 +141,10 @@ function cleanupLegacyIconCachesOnce(): void {
  */
 function getCachedPngPath(appPath: string): string {
   const cacheDir = path.join(environment.supportPath, "cached_app_icons_v2");
-  const pathHash = crypto.createHash("md5").update(appPath).digest("hex");
+  const pathHash = crypto
+    .createHash("md5")
+    .update(normalizePathKey(appPath))
+    .digest("hex");
   return path.join(cacheDir, `${pathHash}.png`);
 }
 
@@ -184,12 +194,13 @@ async function findAppIcnsAsync(appPath: string): Promise<string | null> {
  * Never spawns child processes during render to keep UI responsive.
  */
 export function getHighResAppIconSync(appPath: string): string | null {
-  const mem = inMemoryIconCache.get(appPath);
+  const cacheKey = normalizePathKey(appPath);
+  const mem = inMemoryIconCache.get(cacheKey);
   if (mem !== undefined) {
     return mem;
   }
 
-  const negativeAt = missingCachedIconChecks.get(appPath);
+  const negativeAt = missingCachedIconChecks.get(cacheKey);
   if (
     negativeAt !== undefined &&
     Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
@@ -200,15 +211,411 @@ export function getHighResAppIconSync(appPath: string): string | null {
   const cachedPngPath = getCachedPngPath(appPath);
   try {
     if (fsSync.existsSync(cachedPngPath)) {
-      inMemoryIconCache.set(appPath, cachedPngPath);
-      missingCachedIconChecks.delete(appPath);
+      inMemoryIconCache.set(cacheKey, cachedPngPath);
+      missingCachedIconChecks.delete(cacheKey);
       return cachedPngPath;
     }
   } catch {
     // Ignore read error
   }
-  missingCachedIconChecks.set(appPath, Date.now());
+  missingCachedIconChecks.set(cacheKey, Date.now());
   return null;
+}
+
+// Windows Shell API(IShellItemImageFactory)로 256x256 알파 투명 PNG 아이콘을 추출하는 공용 C# 헬퍼
+const WIN_SHELL_ICON_CS = `
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+
+public static class RaycastWinIconHelper {
+  [StructLayout(LayoutKind.Sequential)]
+  private struct SIZE { public int cx; public int cy; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  private struct BITMAP {
+    public int bmType;
+    public int bmWidth;
+    public int bmHeight;
+    public int bmWidthBytes;
+    public short bmPlanes;
+    public short bmBitsPixel;
+    public IntPtr bmBits;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  private struct BITMAPINFOHEADER {
+    public uint biSize;
+    public int biWidth;
+    public int biHeight;
+    public ushort biPlanes;
+    public ushort biBitCount;
+    public uint biCompression;
+    public uint biSizeImage;
+    public int biXPelsPerMeter;
+    public int biYPelsPerMeter;
+    public uint biClrUsed;
+    public uint biClrImportant;
+  }
+
+  [ComImport]
+  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  [Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+  private interface IShellItemImageFactory {
+    [PreserveSig]
+    int GetImage([In, MarshalAs(UnmanagedType.Struct)] SIZE size, [In] int flags, [Out] out IntPtr phbm);
+  }
+
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+  private static extern int SHCreateItemFromParsingName(
+    [MarshalAs(UnmanagedType.LPWStr)] string pszPath,
+    IntPtr pbc,
+    [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
+    [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv
+  );
+
+  [DllImport("gdi32.dll")]
+  private static extern int GetObject(IntPtr hgdiobj, int cbBuffer, out BITMAP lpvObject);
+
+  [DllImport("gdi32.dll")]
+  private static extern int GetDIBits(
+    IntPtr hdc, IntPtr hbmp, uint uStartScan, uint cScanLines,
+    [Out] byte[] lpvBits, ref BITMAPINFOHEADER lpbi, uint uUsage
+  );
+
+  [DllImport("user32.dll")]
+  private static extern IntPtr GetDC(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+  [DllImport("gdi32.dll")]
+  private static extern bool DeleteObject(IntPtr hObject);
+
+  public static bool ExtractShellPng(string parsingPath, string outPng, int canvasSize) {
+    Guid iid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+    IShellItemImageFactory factory;
+    if (SHCreateItemFromParsingName(parsingPath, IntPtr.Zero, iid, out factory) != 0 || factory == null) {
+      return false;
+    }
+
+    IntPtr hBmp = IntPtr.Zero;
+    // SIIGBF_BIGGERSIZEOK (0x01) 로 256x256 고해상도 아이콘/썸네일 우선 요청
+    int hr = factory.GetImage(new SIZE { cx = canvasSize, cy = canvasSize }, 0x01, out hBmp);
+    if (hr != 0 || hBmp == IntPtr.Zero) {
+      return false;
+    }
+
+    try {
+      BITMAP bm;
+      if (GetObject(hBmp, Marshal.SizeOf(typeof(BITMAP)), out bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) {
+        return false;
+      }
+
+      BITMAPINFOHEADER bih = new BITMAPINFOHEADER();
+      bih.biSize = (uint)Marshal.SizeOf(typeof(BITMAPINFOHEADER));
+      bih.biWidth = bm.bmWidth;
+      bih.biHeight = -bm.bmHeight; // top-down DIB
+      bih.biPlanes = 1;
+      bih.biBitCount = 32;
+      bih.biCompression = 0; // BI_RGB
+
+      byte[] pixels = new byte[bm.bmWidth * bm.bmHeight * 4];
+      IntPtr hdc = GetDC(IntPtr.Zero);
+      try {
+        int rows = GetDIBits(hdc, hBmp, 0, (uint)bm.bmHeight, pixels, ref bih, 0);
+        if (rows == 0) return false;
+      } finally {
+        ReleaseDC(IntPtr.Zero, hdc);
+      }
+
+      using (Bitmap src = new Bitmap(bm.bmWidth, bm.bmHeight, PixelFormat.Format32bppArgb)) {
+        BitmapData bd = src.LockBits(new Rectangle(0, 0, bm.bmWidth, bm.bmHeight), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        try {
+          Marshal.Copy(pixels, 0, bd.Scan0, pixels.Length);
+        } finally {
+          src.UnlockBits(bd);
+        }
+
+        using (Bitmap canvas = new Bitmap(canvasSize, canvasSize, PixelFormat.Format32bppArgb))
+        using (Graphics g = Graphics.FromImage(canvas)) {
+          g.Clear(Color.Transparent);
+          g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+          g.SmoothingMode = SmoothingMode.HighQuality;
+          g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+          float scale = Math.Min((float)canvasSize / src.Width, (float)canvasSize / src.Height);
+          int w = Math.Max(1, (int)Math.Round(src.Width * scale));
+          int h = Math.Max(1, (int)Math.Round(src.Height * scale));
+          int x = (canvasSize - w) / 2;
+          int y = (canvasSize - h) / 2;
+          g.DrawImage(src, new Rectangle(x, y, w, h));
+          canvas.Save(outPng, ImageFormat.Png);
+          return true;
+        }
+      }
+    } finally {
+      DeleteObject(hBmp);
+    }
+  }
+}
+`;
+
+async function extractIconViaPowerShell(
+  targetPath: string,
+  outputPng: string,
+): Promise<void> {
+  await extractIconsBatchViaPowerShell([{ targetPath, outputPng }]);
+}
+
+/**
+ * Extracts multiple 256x256 PNG icons in a single PowerShell + C# compilation pass
+ * so cold prewarming on Windows avoids spawning N separate powershell.exe processes.
+ */
+async function extractIconsBatchViaPowerShell(
+  items: Array<{ targetPath: string; outputPng: string }>,
+): Promise<void> {
+  if (items.length === 0) return;
+
+  const psScript = `
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+${WIN_SHELL_ICON_CS}
+'@
+$entries = $env:ICON_BATCH_JSON | ConvertFrom-Json
+$wsh = $null
+$startApps = $null
+foreach ($entry in @($entries)) {
+  $target = [string]$entry.targetPath
+  $outPng = [string]$entry.outputPng
+  if (-not $target -or -not $outPng) { continue }
+  $tmpPng = "$outPng.$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
+  $candidate = $target
+
+  # .lnk 바로가기는 아이콘 화살표 오버레이 없이 깨끗한 원본 아이콘을 얻기 위해 IconLocation/TargetPath를 우선 확인
+  if ($target -match '\\.lnk$' -and (Test-Path -LiteralPath $target)) {
+    try {
+      if ($null -eq $wsh) { $wsh = New-Object -ComObject WScript.Shell }
+      $sc = $wsh.CreateShortcut($target)
+      $rawIcon = [Environment]::ExpandEnvironmentVariables(([string]$sc.IconLocation).Trim())
+      $parts = $rawIcon -split ',', 2
+      $iconFile = if ($parts.Count -ge 1) { $parts[0].Trim() } else { '' }
+      $iconIdx = if ($parts.Count -ge 2) { $parts[1].Trim() } else { '0' }
+      $targetExe = [Environment]::ExpandEnvironmentVariables(([string]$sc.TargetPath).Trim())
+      if ($iconFile -and (Test-Path -LiteralPath $iconFile)) {
+        if ($iconFile -match '\\.(ico|png|bmp|jpg|jpeg)$' -or ($iconFile -match '\\.exe$' -and ($iconIdx -eq '' -or $iconIdx -eq '0'))) {
+          $candidate = $iconFile
+        }
+      } elseif (-not $iconFile -and $targetExe -and (Test-Path -LiteralPath $targetExe)) {
+        $candidate = $targetExe
+      }
+    } catch {}
+  } elseif ($candidate -match '^shell:AppsFolder\\\\[^!]+$') {
+    try {
+      if ($null -eq $startApps) { $startApps = @(Get-StartApps) }
+      $pkgPrefix = $candidate.Substring(17)
+      $matchedApp = $startApps | Where-Object { $_.AppID -like "$pkgPrefix!*" } | Select-Object -First 1
+      if ($matchedApp -and $matchedApp.AppID) {
+        $candidate = "shell:AppsFolder\\$($matchedApp.AppID)"
+      } else {
+        $candidate = "$candidate!App"
+      }
+    } catch {
+      $candidate = "$candidate!App"
+    }
+  }
+
+  $ok = [RaycastWinIconHelper]::ExtractShellPng($candidate, $tmpPng, 256)
+  if (-not $ok -and $candidate -ne $target) {
+    $ok = [RaycastWinIconHelper]::ExtractShellPng($target, $tmpPng, 256)
+  }
+  if ($ok -and (Test-Path -LiteralPath $tmpPng)) {
+    Move-Item -LiteralPath $tmpPng -Destination $outPng -Force
+  } else {
+    Remove-Item -LiteralPath $tmpPng -ErrorAction SilentlyContinue
+  }
+}
+`;
+  await runWinPowerShell(
+    psScript,
+    { ICON_BATCH_JSON: JSON.stringify(items) },
+    Math.max(15000, items.length * 2500),
+  );
+}
+
+async function convertCustomIconViaPowerShell(
+  inputPath: string,
+  outputPng: string,
+): Promise<void> {
+  const psScript = `
+Add-Type -AssemblyName System.Drawing
+$inPath = $env:IN_PATH
+$outPng = $env:OUT_PNG
+$tmpPng = "$outPng.$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
+$maxSize = 256
+
+if ($inPath -match '\\.ico$') {
+  Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+${WIN_SHELL_ICON_CS}
+'@
+  if ([RaycastWinIconHelper]::ExtractShellPng($inPath, $tmpPng, $maxSize) -and (Test-Path -LiteralPath $tmpPng)) {
+    Move-Item -LiteralPath $tmpPng -Destination $outPng -Force
+    exit 0
+  }
+}
+
+$img = [System.Drawing.Image]::FromFile($inPath)
+try {
+  $scale = [Math]::Min(1.0, [Math]::Min($maxSize / [double]$img.Width, $maxSize / [double]$img.Height))
+  $w = [Math]::Max(1, [int][Math]::Round($img.Width * $scale))
+  $h = [Math]::Max(1, [int][Math]::Round($img.Height * $scale))
+  $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  try {
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+      $g.Clear([System.Drawing.Color]::Transparent)
+      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+      $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+      $g.DrawImage($img, 0, 0, $w, $h)
+    } finally {
+      $g.Dispose()
+    }
+    $bmp.Save($tmpPng, [System.Drawing.Imaging.ImageFormat]::Png)
+  } finally {
+    $bmp.Dispose()
+  }
+  Move-Item -LiteralPath $tmpPng -Destination $outPng -Force
+} finally {
+  Remove-Item -LiteralPath $tmpPng -ErrorAction SilentlyContinue
+  $img.Dispose()
+}
+`;
+  await runWinPowerShell(psScript, {
+    IN_PATH: inputPath,
+    OUT_PNG: outputPng,
+  });
+}
+
+async function composeFolderPreviewViaPowerShell(
+  glassPath: string,
+  outPath: string,
+  iconPaths: string[],
+): Promise<void> {
+  const psScript = `
+Add-Type -AssemblyName System.Drawing
+$data = $env:PREVIEW_DATA_JSON | ConvertFrom-Json
+$size = 256
+$tmpOut = "$($data.out_path).$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
+
+$canvas = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+try {
+  $g = [System.Drawing.Graphics]::FromImage($canvas)
+  try {
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+
+    if ($data.glass_path -and (Test-Path -LiteralPath $data.glass_path)) {
+      $bg = [System.Drawing.Image]::FromFile($data.glass_path)
+      try {
+        $g.DrawImage($bg, 0, 0, $size, $size)
+      } finally {
+        $bg.Dispose()
+      }
+    }
+
+    $icons = @($data.icon_paths)
+    $n = $icons.Count
+    # glass_folder.png(256 기준 외곽 23px, 모서리 곡률 시작 38px) 안쪽에 여유 있게 배치
+    if ($n -eq 1) {
+      $rects = @(@(68, 68, 120, 120))
+    } elseif ($n -eq 2) {
+      $rects = @(@(44, 89, 78, 78), @(134, 89, 78, 78))
+    } elseif ($n -eq 3) {
+      $rects = @(@(44, 44, 78, 78), @(134, 44, 78, 78), @(44, 134, 78, 78))
+    } else {
+      $rects = @(@(44, 44, 78, 78), @(134, 44, 78, 78), @(44, 134, 78, 78), @(134, 134, 78, 78))
+    }
+
+    $limit = [Math]::Min($n, $rects.Count)
+    for ($i = 0; $i -lt $limit; $i++) {
+      $p = [string]$icons[$i]
+      $r = $rects[$i]
+      $rx = [float]$r[0]; $ry = [float]$r[1]; $rw = [float]$r[2]; $rh = [float]$r[3]
+
+      $drawn = $false
+      if ($p -ne "__URL_ITEM__" -and $p -and (Test-Path -LiteralPath $p)) {
+        try {
+          $img = [System.Drawing.Image]::FromFile($p)
+          try {
+            $scale = [Math]::Min($rw / [double]$img.Width, $rh / [double]$img.Height)
+            $dw = [float]($img.Width * $scale)
+            $dh = [float]($img.Height * $scale)
+            $dx = [float]($rx + ($rw - $dw) / 2.0)
+            $dy = [float]($ry + ($rh - $dh) / 2.0)
+            $rad = [float]([Math]::Max(4.0, [Math]::Min($dw, $dh) * 0.2))
+            $dia = [float]($rad * 2.0)
+            $clipPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+            $clipState = $g.Save()
+            try {
+              $clipPath.AddArc($dx, $dy, $dia, $dia, 180, 90)
+              $clipPath.AddArc($dx + $dw - $dia, $dy, $dia, $dia, 270, 90)
+              $clipPath.AddArc($dx + $dw - $dia, $dy + $dh - $dia, $dia, $dia, 0, 90)
+              $clipPath.AddArc($dx, $dy + $dh - $dia, $dia, $dia, 90, 90)
+              $clipPath.CloseFigure()
+              $g.SetClip($clipPath)
+              $g.DrawImage($img, $dx, $dy, $dw, $dh)
+              $drawn = $true
+            } finally {
+              $g.Restore($clipState)
+              $clipPath.Dispose()
+            }
+          } finally {
+            $img.Dispose()
+          }
+        } catch {}
+      }
+
+      if ($p -eq "__URL_ITEM__" -or (-not $drawn -and $p -match 'cached_favicons')) {
+        # 파비콘이 없거나 로드 실패한 URL/딥링크용 기본 지구본 배지 렌더링
+        $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 52, 120, 246))
+        $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 3.0)
+        try {
+          $pad = 8.0
+          $gx = $rx + $pad; $gy = $ry + $pad; $gw = $rw - ($pad * 2); $gh = $rh - ($pad * 2)
+          $g.FillEllipse($brush, $gx, $gy, $gw, $gh)
+          $g.DrawEllipse($pen, $gx, $gy, $gw, $gh)
+          $g.DrawLine($pen, $gx, $gy + ($gh / 2.0), $gx + $gw, $gy + ($gh / 2.0))
+          $g.DrawEllipse($pen, $gx + ($gw * 0.25), $gy, $gw * 0.5, $gh)
+        } finally {
+          $brush.Dispose()
+          $pen.Dispose()
+        }
+      }
+    }
+  } finally {
+    $g.Dispose()
+  }
+  $canvas.Save($tmpOut, [System.Drawing.Imaging.ImageFormat]::Png)
+} finally {
+  $canvas.Dispose()
+}
+if (Test-Path -LiteralPath $tmpOut) {
+  Move-Item -LiteralPath $tmpOut -Destination $data.out_path -Force
+} else {
+  Remove-Item -LiteralPath $tmpOut -ErrorAction SilentlyContinue
+}
+`;
+  await runWinPowerShell(psScript, {
+    PREVIEW_DATA_JSON: JSON.stringify({
+      glass_path: glassPath,
+      out_path: outPath,
+      icon_paths: iconPaths,
+    }),
+  });
 }
 
 async function extractIconViaJXA(
@@ -248,12 +655,17 @@ function run(argv) {
 export async function refreshStaleFolderIcon(
   folderPath: string,
 ): Promise<string | null> {
-  if (!folderPath.startsWith("/")) return null;
+  if (!isLocalAbsolutePath(folderPath)) return null;
+  const cacheKey = normalizePathKey(folderPath);
+  const existingPromise = pendingIconPromises.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
   const cachedPngPath = getCachedPngPath(folderPath);
+  const metaFileName = IS_WINDOWS ? "desktop.ini" : "Icon\r";
   const [pngStat, folderStat, iconFileStat] = await Promise.all([
     fs.stat(cachedPngPath).catch(() => null),
     fs.stat(folderPath).catch(() => null),
-    fs.stat(path.join(folderPath, "Icon\r")).catch(() => null),
+    fs.stat(path.join(folderPath, metaFileName)).catch(() => null),
   ]);
   if (!folderStat) return null;
 
@@ -262,20 +674,31 @@ export async function refreshStaleFolderIcon(
     return null;
   }
 
-  return runWithConcurrencyLimit(async () => {
+  const refreshPromise = runWithConcurrencyLimit(async () => {
     try {
       await fs.mkdir(path.dirname(cachedPngPath), { recursive: true });
-      await extractIconViaJXA(folderPath, cachedPngPath);
+      if (IS_WINDOWS) {
+        await extractIconViaPowerShell(folderPath, cachedPngPath);
+      } else {
+        await extractIconViaJXA(folderPath, cachedPngPath);
+      }
       if (await pathExistsAsync(cachedPngPath)) {
-        inMemoryIconCache.set(folderPath, cachedPngPath);
-        missingCachedIconChecks.delete(folderPath);
+        inMemoryIconCache.set(cacheKey, cachedPngPath);
+        missingCachedIconChecks.delete(cacheKey);
         return cachedPngPath;
       }
     } catch {
       // Keep existing cached icon if refresh fails
     }
     return null;
+  }).finally(() => {
+    if (pendingIconPromises.get(cacheKey) === refreshPromise) {
+      pendingIconPromises.delete(cacheKey);
+    }
   });
+
+  pendingIconPromises.set(cacheKey, refreshPromise);
+  return refreshPromise;
 }
 
 /**
@@ -288,7 +711,8 @@ export async function getHighResAppIcon(
   const syncCached = getHighResAppIconSync(appPath);
   if (syncCached) return syncCached;
 
-  const existingPromise = pendingIconPromises.get(appPath);
+  const cacheKey = normalizePathKey(appPath);
+  const existingPromise = pendingIconPromises.get(cacheKey);
   if (existingPromise) return existingPromise;
 
   const promise = runWithConcurrencyLimit(async () => {
@@ -296,7 +720,11 @@ export async function getHighResAppIcon(
       const recheck = getHighResAppIconSync(appPath);
       if (recheck) return recheck;
 
-      if (!appPath.startsWith("/") || !(await pathExistsAsync(appPath))) {
+      const isShellTarget = IS_WINDOWS && isWindowsShellAppTarget(appPath);
+      if (
+        (!isLocalAbsolutePath(appPath) && !isShellTarget) ||
+        (!isShellTarget && !(await pathExistsAsync(appPath)))
+      ) {
         return null;
       }
 
@@ -307,6 +735,16 @@ export async function getHighResAppIcon(
       );
       await fs.mkdir(cacheDir, { recursive: true });
       const cachedPngPath = getCachedPngPath(appPath);
+
+      if (IS_WINDOWS) {
+        await extractIconViaPowerShell(appPath, cachedPngPath);
+        if (await pathExistsAsync(cachedPngPath)) {
+          inMemoryIconCache.set(cacheKey, cachedPngPath);
+          missingCachedIconChecks.delete(cacheKey);
+          return cachedPngPath;
+        }
+        return null;
+      }
 
       // 1. Fast path: convert .icns directly via sips using argument array
       const icnsPath = await findAppIcnsAsync(appPath);
@@ -324,8 +762,8 @@ export async function getHighResAppIcon(
             cachedPngPath,
           ]);
           if (await pathExistsAsync(cachedPngPath)) {
-            inMemoryIconCache.set(appPath, cachedPngPath);
-            missingCachedIconChecks.delete(appPath);
+            inMemoryIconCache.set(cacheKey, cachedPngPath);
+            missingCachedIconChecks.delete(cacheKey);
             return cachedPngPath;
           }
         } catch {
@@ -337,8 +775,8 @@ export async function getHighResAppIcon(
       await extractIconViaJXA(appPath, cachedPngPath);
 
       if (await pathExistsAsync(cachedPngPath)) {
-        inMemoryIconCache.set(appPath, cachedPngPath);
-        missingCachedIconChecks.delete(appPath);
+        inMemoryIconCache.set(cacheKey, cachedPngPath);
+        missingCachedIconChecks.delete(cacheKey);
         return cachedPngPath;
       }
     } catch {
@@ -346,10 +784,12 @@ export async function getHighResAppIcon(
     }
     return null;
   }).finally(() => {
-    pendingIconPromises.delete(appPath);
+    if (pendingIconPromises.get(cacheKey) === promise) {
+      pendingIconPromises.delete(cacheKey);
+    }
   });
 
-  pendingIconPromises.set(appPath, promise);
+  pendingIconPromises.set(cacheKey, promise);
   return promise;
 }
 
@@ -376,7 +816,7 @@ export async function prepareCustomFolderIcon(
   if (!filePath || BUILTIN_ASSET_ICONS.has(filePath)) {
     return filePath || "";
   }
-  if (!filePath.startsWith("/")) {
+  if (!isLocalAbsolutePath(filePath)) {
     return "";
   }
 
@@ -394,16 +834,20 @@ export async function prepareCustomFolderIcon(
       return destPngPath;
     }
 
-    await execFileAsync("sips", [
-      "-s",
-      "format",
-      "png",
-      "-Z",
-      "256",
-      filePath,
-      "--out",
-      destPngPath,
-    ]);
+    if (IS_WINDOWS) {
+      await convertCustomIconViaPowerShell(filePath, destPngPath);
+    } else {
+      await execFileAsync("sips", [
+        "-s",
+        "format",
+        "png",
+        "-Z",
+        "256",
+        filePath,
+        "--out",
+        destPngPath,
+      ]);
+    }
 
     if (await pathExistsAsync(destPngPath)) {
       return destPngPath;
@@ -499,9 +943,25 @@ export async function generateFolderPreviewIcon(
             }
             const itemType = getItemType(item);
             if (itemType === "url") {
+              if (/^https?:\/\//i.test(item.path)) {
+                const fav =
+                  getCachedFaviconSync(item.path) ??
+                  (await cacheFaviconAsync(item.path));
+                if (fav && (await pathExistsAsync(fav))) {
+                  return fav;
+                }
+              }
               return "__URL_ITEM__";
             }
             if (itemType === "folder") {
+              if (IS_WINDOWS) {
+                const folderIconP =
+                  getHighResAppIconSync(item.path) ??
+                  (await getHighResAppIcon(item.path));
+                return folderIconP && (await pathExistsAsync(folderIconP))
+                  ? folderIconP
+                  : null;
+              }
               return (await pathExistsAsync(item.path)) ? item.path : null;
             }
             const iconP =
@@ -529,6 +989,20 @@ export async function generateFolderPreviewIcon(
           environment.assetsPath,
           "glass_folder.png",
         );
+
+        if (IS_WINDOWS) {
+          await composeFolderPreviewViaPowerShell(
+            bgAssetPath,
+            previewPath,
+            appIconPaths,
+          );
+          if (await pathExistsAsync(previewPath)) {
+            inMemoryFolderPreviewCache.set(previewPath, previewPath);
+            missingPreviewChecks.delete(previewPath);
+            return previewPath;
+          }
+          return null;
+        }
 
         const jxaScript = `
 ObjC.import("AppKit");
@@ -571,7 +1045,12 @@ function run(argv) {
       }
     } else if (/\\.(png|jpg|jpeg|webp|gif|tiff|icns|ico)$/i.test(p) && $.NSFileManager.defaultManager.fileExistsAtPath(p)) {
       icon = $.NSImage.alloc.initWithContentsOfFile(p);
-      if (!icon) {
+      if (!icon && p.indexOf("cached_favicons") !== -1) {
+        icon = ws.iconForFile("/Applications/Safari.app");
+        if (!icon) {
+          icon = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription("globe", $());
+        }
+      } else if (!icon) {
         icon = ws.iconForFile(p);
       }
     } else if ($.NSFileManager.defaultManager.fileExistsAtPath(p)) {
@@ -645,7 +1124,7 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
   const customVectorIcons = folders.filter(
     (folder) =>
       folder.icon &&
-      folder.icon.startsWith("/") &&
+      isLocalAbsolutePath(folder.icon) &&
       /\.(ico|icns)$/i.test(folder.icon) &&
       fsSync.existsSync(folder.icon),
   );
@@ -687,7 +1166,9 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
       for (const app of folder.apps) {
         const itemType = getItemType(app);
         if (
-          (itemType === "app" || itemType === "folder") &&
+          (itemType === "app" ||
+            itemType === "folder" ||
+            itemType === "file") &&
           !isItemMissing(app) &&
           !getHighResAppIconSync(app.path)
         ) {
@@ -697,8 +1178,75 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
     }
 
     if (uniqueAppPaths.size > 0) {
-      for (const appPath of uniqueAppPaths) {
-        void getHighResAppIcon(appPath);
+      if (IS_WINDOWS) {
+        const batchItems: Array<{
+          targetPath: string;
+          cacheKey: string;
+          outputPng: string;
+        }> = [];
+        const seenKeys = new Set<string>();
+        for (const appPath of uniqueAppPaths) {
+          const cacheKey = normalizePathKey(appPath);
+          if (seenKeys.has(cacheKey)) continue;
+          seenKeys.add(cacheKey);
+          if (
+            pendingIconPromises.has(cacheKey) ||
+            getHighResAppIconSync(appPath)
+          ) {
+            continue;
+          }
+          const isShellTarget = isWindowsShellAppTarget(appPath);
+          if (
+            (isLocalAbsolutePath(appPath) || isShellTarget) &&
+            (isShellTarget || fsSync.existsSync(appPath))
+          ) {
+            batchItems.push({
+              targetPath: appPath,
+              cacheKey,
+              outputPng: getCachedPngPath(appPath),
+            });
+          }
+        }
+        if (batchItems.length > 0) {
+          const cacheDir = path.join(
+            environment.supportPath,
+            "cached_app_icons_v2",
+          );
+          // 동시 개별 추출과 충돌하지 않도록 공용 동시성 큐에서 배치 작업을 실행하고,
+          // 각 항목의 Promise를 즉시 pendingIconPromises에 등록합니다.
+          const batchPromise = runWithConcurrencyLimit(async () => {
+            await fs.mkdir(cacheDir, { recursive: true });
+            await extractIconsBatchViaPowerShell(
+              batchItems.map(({ targetPath, outputPng }) => ({
+                targetPath,
+                outputPng,
+              })),
+            );
+          }).catch(() => {});
+
+          for (const entry of batchItems) {
+            const itemPromise: Promise<string | null> = batchPromise
+              .then(async () => {
+                if (await pathExistsAsync(entry.outputPng)) {
+                  inMemoryIconCache.set(entry.cacheKey, entry.outputPng);
+                  missingCachedIconChecks.delete(entry.cacheKey);
+                  return entry.outputPng;
+                }
+                return null;
+              })
+              .catch(() => null)
+              .finally(() => {
+                if (pendingIconPromises.get(entry.cacheKey) === itemPromise) {
+                  pendingIconPromises.delete(entry.cacheKey);
+                }
+              });
+            pendingIconPromises.set(entry.cacheKey, itemPromise);
+          }
+        }
+      } else {
+        for (const appPath of uniqueAppPaths) {
+          void getHighResAppIcon(appPath);
+        }
       }
     }
 
@@ -706,7 +1254,7 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
       for (const app of folder.apps) {
         if (
           app.customIcon &&
-          app.customIcon.startsWith("/") &&
+          isLocalAbsolutePath(app.customIcon) &&
           /\.(ico|icns)$/i.test(app.customIcon) &&
           fsSync.existsSync(app.customIcon)
         ) {
@@ -767,16 +1315,19 @@ function resolveCachedLocalCustomIcon(iconPath: string): string | null {
     } catch {
       // Ignore directory creation failure
     }
-    void execFileAsync("sips", [
-      "-s",
-      "format",
-      "png",
-      "-Z",
-      "256",
-      iconPath,
-      "--out",
-      convertedPath,
-    ])
+    const convertTask = IS_WINDOWS
+      ? convertCustomIconViaPowerShell(iconPath, convertedPath)
+      : execFileAsync("sips", [
+          "-s",
+          "format",
+          "png",
+          "-Z",
+          "256",
+          iconPath,
+          "--out",
+          convertedPath,
+        ]);
+    void convertTask
       .then(() => {
         resolvedCustomIconCache.delete(iconPath);
       })
@@ -799,7 +1350,7 @@ export function resolveItemCustomIconSource(
   if (BUILTIN_ASSET_ICONS.has(customIcon)) {
     return customIcon;
   }
-  if (customIcon.startsWith("/")) {
+  if (isLocalAbsolutePath(customIcon)) {
     return resolveCachedLocalCustomIcon(customIcon);
   }
   return null;
@@ -817,7 +1368,7 @@ function resolveSingleIconSource(iconValue?: string): { source: string } {
     return { source: iconValue };
   }
 
-  if (iconValue.startsWith("/")) {
+  if (isLocalAbsolutePath(iconValue)) {
     const resolved = resolveCachedLocalCustomIcon(iconValue);
     return { source: resolved ?? "glass_folder.png" };
   }
@@ -832,7 +1383,7 @@ function hasUsableCustomIcon(iconValue?: string): boolean {
   if (!iconValue || !isCustomIconFile(iconValue)) return false;
   if (BUILTIN_ASSET_ICONS.has(iconValue)) return true;
   return (
-    iconValue.startsWith("/") &&
+    isLocalAbsolutePath(iconValue) &&
     resolveCachedLocalCustomIcon(iconValue) !== null
   );
 }

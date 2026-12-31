@@ -35,6 +35,15 @@ Use the filter dropdown to choose a browser, one of its profiles, and a finding/
 - **Browser Extensions** — searchable inventory, browser/profile/finding filters, a risk level and layered findings for each extension, requested/approved/active/runtime/effective access, change evidence, review actions, and report export.
 - **Extension Changes** — menu-bar monitoring with a best-effort hourly refresh. The count represents unreviewed actionable **events**, not extensions or static findings.
 
+## Widgets
+
+- **Unreviewed Changes** — up to 12 unreviewed actionable events, Review now first and then newest. Select one to open its extension in Browser Extensions.
+- **Extension Risk** — the number of installed extensions at each overall risk level: High, Medium, Low, and no findings.
+
+Widgets show the last saved scan and refresh hourly. They never scan, create a baseline, or mark changes reviewed; Browser Extensions and Extension Changes keep the saved scan current.
+
+## Setup
+
 Open Browser Extensions to establish a baseline for each successfully scanned profile. Existing capabilities do not create change alerts. Open Extension Changes once to activate monitoring. Background refresh must remain enabled in Raycast, and Raycast must be running. Scan timestamps and coverage are available in Audit Status.
 
 ## Understanding access

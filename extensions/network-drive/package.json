@@ -5,6 +5,9 @@
   "description": "List the SMB network drives shared at an IP address or domain, and mount or unmount them on your Mac.",
   "icon": "icon.png",
   "author": "SuoweiHu",
+  "contributors": [
+    "0xAdriaTorralba"
+  ],
   "categories": [
     "Productivity",
     "Developer Tools"
@@ -16,6 +19,14 @@
       "title": "List Network Drive",
       "description": "Show available network drives present on the specified IP/Domain",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "network-drives",
+      "title": "Network Drives",
+      "description": "Shows the shares mounted from your server and where each is mounted",
+      "interval": "10m"
     }
   ],
   "preferences": [
@@ -42,13 +53,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.75.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^1.15.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.6",
-    "@types/node": "20.8.10",
-    "@types/react": "18.2.27",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^8.51.0",
     "prettier": "^3.0.3",
     "typescript": "^5.2.2"

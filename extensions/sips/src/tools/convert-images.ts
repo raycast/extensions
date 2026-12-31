@@ -18,6 +18,7 @@ type Input = {
     | "ICO"
     | "JPEG"
     | "JP2"
+    | "JXL"
     | "KTX"
     | "PBM"
     | "PDF"

@@ -133,6 +133,53 @@ describe("language session helpers", () => {
     expect(LocalStorage.setItem).not.toHaveBeenCalledWith("vocabuilder-active-language-pair", "uk-uk");
   });
 
+  it("neither selects nor saves a pair for a cancelled lookup", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const onSelect = vi.fn();
+
+    await expect(setActiveLanguagePairValue("de-fr", { signal: controller.signal, onSelect })).resolves.toBeNull();
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(await LocalStorage.getItem("vocabuilder-active-language-pair")).toBeUndefined();
+  });
+
+  it("selects the pair before the save finishes, so a later cancellation cannot switch it", async () => {
+    const controller = new AbortController();
+    const onSelect = vi.fn();
+
+    const pending = setActiveLanguagePairValue("de-fr", { signal: controller.signal, onSelect });
+    expect(onSelect).toHaveBeenCalledWith(deFr);
+    controller.abort();
+
+    await expect(pending).resolves.toEqual(deFr);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the current pair back on screen when the save fails", async () => {
+    vi.mocked(LocalStorage.setItem).mockRejectedValueOnce(new Error("disk full"));
+    const onSelect = vi.fn();
+
+    await expect(setActiveLanguagePairValue("de-fr", { onSelect, current: enUk })).rejects.toThrow("disk full");
+
+    expect(onSelect.mock.calls).toEqual([[deFr], [enUk]]);
+  });
+
+  it("keeps a newer selection on screen when an older one's save fails", async () => {
+    let rejectFirst: (error: Error) => void = () => {};
+    vi.mocked(LocalStorage.setItem).mockImplementationOnce(
+      () => new Promise<void>((_, reject) => (rejectFirst = reject)),
+    );
+    const onSelect = vi.fn();
+
+    const first = setActiveLanguagePairValue("de-fr", { onSelect, current: enUk });
+    await expect(setActiveLanguagePairValue("en-pl", { onSelect, current: deFr })).resolves.toEqual(enPl);
+    rejectFirst(new Error("disk full"));
+
+    await expect(first).rejects.toThrow("disk full");
+    expect(onSelect.mock.calls).toEqual([[deFr], [enPl]]);
+  });
+
   it("persists a concrete language pair", async () => {
     await setActiveLanguagePair(deFr);
     expect(await LocalStorage.getItem("vocabuilder-active-language-pair")).toBe("de-fr");

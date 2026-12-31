@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, Keyboard, List, Toast, environment, showToast, useNavigation } from "@raycast/api";
+import { AskingMintRow } from "./asking-mint";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatCompact, openMint, plural, shortPath } from "./mint-cli";
 import { MissingMint } from "./missing-mint";
 import { NeedsNewerMint, RetryActions, chosenAccessory, runConfirmedInMint, useChosen } from "./confirm-in-mint";
@@ -11,8 +12,8 @@ import {
   NATIVE_APPROVAL_CAPABILITY,
   PICTURES_PER_REQUEST,
   conversationReceipt,
-  conversationRows,
   hasCapability,
+  notApprovedText,
   pictureRemovalReceipt,
   pictureRows,
   picturesChanged,
@@ -34,18 +35,44 @@ import type {
 } from "./mint-parity";
 import { useMintCLI } from "./use-mint-cli";
 import { keptSizes } from "./mint-plan";
+import { conversationLook, conversationRowId } from "./conversations-selection";
+import {
+  actsNow,
+  foldersOf,
+  claudeListed,
+  codexListed,
+  familyFiles,
+  familyKey,
+  heldSections,
+  landed,
+  openedList,
+  sameRows,
+  spent,
+  transcriptFiles,
+  transcriptKey,
+  withoutGone,
+} from "./conversations-kept";
+import type { Tool } from "./conversations-kept";
+import { stillThere } from "./older-scan";
+import { keepConversations, readConversations, writtenAt } from "./recent-store";
+import { useRead } from "./use-read";
 
 export default function Command() {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
   if (!hasCapability(resolution.version, NATIVE_APPROVAL_CAPABILITY))
-    return <NeedsNewerMint command="AI Conversations" />;
+    return <NeedsNewerMint command="AI Conversations" onRetry={recheck} />;
   return <Conversations cli={resolution.path} />;
 }
 
 type Archive = { id: string; title: string; path: string; sizeBytes: number; estimatedSaving: number };
 type ArchiveScan = { sessionID: string; agentArchives?: { complete: boolean; candidates: Archive[] } };
 type ArchiveResult = { optimizedCount?: number; savedBytes?: number; quotaBlockedCount?: number; failures?: unknown[] };
+
+const CODEX_UNREAD = "Mint could not read Codex's conversations";
+const CLAUDE_UNREAD = "Mint could not read Claude Code's conversations";
+/** The picked conversations are gone from Mint's fresh answer: said in Mint's words for it. */
+const LISTED_CHANGED = { cancelled: true, started: false, approval: "review_changed" };
 
 /** Where a picture's preview is written for Raycast to draw: copies of the person's pictures. */
 function previewFolder(): string {
@@ -76,42 +103,160 @@ function clearPreviews(): void {
 function Conversations({ cli }: { cli: string }) {
   useEffect(clearPreviews, []);
   const wall = usePlanWall(cli);
-  const codex = usePromise(
-    async (path: string) => runParity<ConversationScan>(path, { action: "agents.scan" }, 10 * 60_000),
-    [cli],
+  // The last answer is listed at once (`conversations-kept.ts`). Mint is asked behind it, a tool at a time, only when
+  // its review can no longer be sent, or one of its files or a new one beside them was written since.
+  const [held, setHeld] = useState(() => openedList(readConversations(), Date.now(), stillThere));
+  const [onOpen] = useState(() => {
+    const files = {
+      codex: held?.codex.rows.flatMap(familyFiles) ?? [],
+      claude: held?.claude.rows.flatMap(transcriptFiles) ?? [],
+    };
+    const serves = (tool: "codex" | "claude") =>
+      actsNow(held?.[tool], [...files[tool], ...foldersOf(tool, files[tool])], writtenAt);
+    return { codex: !serves("codex"), claude: !serves("claude") };
+  });
+  // Both reads end with this view (`runMintSurface`'s signal): closing the command stops them.
+  const codex = useRead<ConversationScan>(
+    (signal) => runParity(cli, { action: "agents.scan" }, 10 * 60_000, signal),
+    onOpen.codex,
   );
-  const claude = usePromise(
-    async (path: string) => runParity<TranscriptScan>(path, { action: "disk.compress.scan" }, 10 * 60_000),
-    [cli],
+  const claude = useRead<TranscriptScan>(
+    (signal) => runParity(cli, { action: "disk.compress.scan" }, 10 * 60_000, signal),
+    onOpen.claude,
   );
+  const answered = {
+    codex: codex.data && !codex.loading && !codex.error ? codexListed(codex.data, codex.at) : undefined,
+    claude: claude.data && !claude.loading && !claude.error ? claudeListed(claude.data, claude.at) : undefined,
+  };
+  // The reviews an action has sent: one that lands while it is being sent is not offered again.
+  const [used] = useState(() => new Set<string>());
+  const landedNow = landed(held, answered);
+  const listed = landedNow && spent(landedNow, used);
+  const now = useRef({ listed, answered });
+  now.current = { listed, answered };
+  useEffect(() => {
+    if (listed !== held) setHeld(listed);
+  }, [listed, held]);
+  useEffect(() => {
+    if (held) keepConversations({ codex: held.codex, claude: held.claude });
+  }, [held]);
+  // With a list on screen a failed read has no row of its own: it is said once, and the list stays.
+  useEffect(() => {
+    if (held && codex.error) void showFailureToast(codex.error, { title: CODEX_UNREAD });
+  }, [codex.error]);
+  useEffect(() => {
+    if (held && claude.error) void showFailureToast(claude.error, { title: CLAUDE_UNREAD });
+  }, [claude.error]);
   const [archivesAsked, setArchivesAsked] = useState(false);
+  // The whole-Mac look ends with this view (`runMintSurface`'s signal).
+  const archivesEnd = useRef<AbortController>(undefined);
   const archives = usePromise(
     async (path: string) =>
-      runParity<ArchiveScan>(path, { action: "disk.scan", includeAgentArchives: true }, 30 * 60_000),
+      runParity<ArchiveScan>(
+        path,
+        { action: "disk.scan", includeAgentArchives: true },
+        30 * 60_000,
+        archivesEnd.current?.signal,
+      ),
     [cli],
-    { execute: archivesAsked },
+    { execute: archivesAsked, abortable: archivesEnd },
   );
   const { chosen, toggle, clear } = useChosen();
-  const families = conversationRows(codex.data);
-  const transcripts = [...(claude.data?.items ?? [])].sort((a, b) => b.sizeBytes - a.sizeBytes);
-  const archiveRows = archives.data?.agentArchives?.candidates ?? [];
-  const chosenFamilies = families.filter((family) => chosen.has(family.id));
-  const chosenTranscripts = transcripts.filter((transcript) => chosen.has(transcript.id));
+  // With nothing listed yet, the two reads land in either order, and a row drawn above the selected one pushes it off
+  // screen: nothing is drawn until both have answered, then every row at once, so Raycast starts on the top row (VM
+  // walks 12-03 V-F4 and W2-R2, `conversations-selection.ts`). Later answers change the list in place, never above a
+  // row (`landed`). The list asks Raycast for no row.
+  const reading = codex.loading || claude.loading;
+  const look = conversationLook(
+    listed
+      ? { loading: false, failed: false, rows: listed.codex.rows }
+      : { loading: codex.loading, failed: Boolean(codex.error), rows: answered.codex?.rows ?? [] },
+    listed
+      ? { loading: false, failed: false, rows: listed.claude.rows }
+      : { loading: claude.loading, failed: Boolean(claude.error), rows: answered.claude?.rows ?? [] },
+    archivesAsked
+      ? {
+          // Drawn last, once the conversations above them are settled.
+          loading: archives.isLoading || reading,
+          failed: Boolean(archives.error),
+          rows: archives.data?.agentArchives?.candidates ?? [],
+        }
+      : undefined,
+  );
+  const families = look.codex;
+  const transcripts = look.claude;
+  const sections = listed
+    ? heldSections(listed)
+    : [
+        { tool: "codex" as const, rows: families },
+        { tool: "claude" as const, rows: transcripts },
+      ];
+  const chosenFamilies = families.filter((family) => chosen.has(familyKey(family)));
+  const chosenTranscripts = transcripts.filter((transcript) => chosen.has(transcriptKey(transcript)));
 
   const lookAgain = () => {
     clear();
-    codex.revalidate();
-    claude.revalidate();
+    codex.read();
+    claude.read();
     if (archivesAsked) archives.revalidate();
   };
 
-  async function onFamilies(verb: ConversationVerb, rows: ConversationFamily[]) {
-    if (!codex.data || rows.length === 0) return;
+  /**
+   * The picked rows with a review Mint takes: the listed one while it can be sent, else a fresh read's, for the same
+   * files. No rows when they are gone.
+   */
+  async function codexReview(picked: ConversationFamily[], waiting?: () => Promise<unknown>) {
+    let from = now.current.listed?.codex ?? now.current.answered.codex;
+    if (!from || !actsNow(from, picked.flatMap(familyFiles), writtenAt)) {
+      await waiting?.();
+      from = codexListed(await codex.next(), Date.now());
+    }
+    return { sessionID: from.sessionID, rows: sameRows(from.rows, picked, familyKey) };
+  }
+  async function claudeReview(picked: Transcript[], waiting?: () => Promise<unknown>) {
+    let from = now.current.listed?.claude ?? now.current.answered.claude;
+    if (!from || !actsNow(from, picked.flatMap(transcriptFiles), writtenAt)) {
+      await waiting?.();
+      from = claudeListed(await claude.next(), Date.now());
+    }
+    return { sessionID: from.sessionID, rows: sameRows(from.rows, picked, transcriptKey) };
+  }
+
+  /** An action's review, saying so while Mint reads; undefined, with the reason said, when there is none to send. */
+  async function reviewed<Review extends { rows: unknown[] }>(
+    find: (waiting: () => Promise<unknown>) => Promise<Review>,
+    unread: string,
+  ): Promise<Review | undefined> {
+    try {
+      const review = await find(() => showToast({ style: Toast.Style.Animated, title: "Reading AI conversations…" }));
+      if (review.rows.length) return review;
+      await showToast({ style: Toast.Style.Failure, title: notApprovedText(LISTED_CHANGED) ?? unread });
+    } catch (error) {
+      await showFailureToast(error, { title: unread });
+    }
+    return undefined;
+  }
+
+  /** `tool`'s rows after an action on them: a deleted conversation leaves at once, and Mint is asked for the rest. */
+  const changed = (tool: Tool) => {
+    clear();
+    setHeld((last) => last && withoutGone(spent(last, used), stillThere));
+    (tool === "codex" ? codex : claude).read();
+    if (archivesAsked && tool === "codex") archives.revalidate();
+  };
+
+  async function onFamilies(verb: ConversationVerb, picked: ConversationFamily[]) {
+    if (picked.length === 0) return;
+    const review = await reviewed((waiting) => codexReview(picked, waiting), CODEX_UNREAD);
+    if (!review) return;
+    const { rows } = review;
+    used.add(review.sessionID);
+    setHeld((last) => last && spent(last, used));
     await runConfirmedInMint<ConversationResult>(
       cli,
       {
         action: verb,
-        sessionID: codex.data.sessionID,
+        sessionID: review.sessionID,
         itemIDs: rows.map((row) => row.id),
         ...(verb === "agents.delete" ? { permanent: true } : {}),
       },
@@ -128,14 +273,19 @@ function Conversations({ cli }: { cli: string }) {
       },
       wall,
     );
-    lookAgain();
+    changed("codex");
   }
 
-  async function onTranscripts(rows: Transcript[]) {
-    if (!claude.data || rows.length === 0) return;
+  async function onTranscripts(picked: Transcript[]) {
+    if (picked.length === 0) return;
+    const review = await reviewed((waiting) => claudeReview(picked, waiting), CLAUDE_UNREAD);
+    if (!review) return;
+    const { rows } = review;
+    used.add(review.sessionID);
+    setHeld((last) => last && spent(last, used));
     await runConfirmedInMint<TranscriptResult>(
       cli,
-      { action: "disk.compress", sessionID: claude.data.sessionID, itemIDs: rows.map((row) => row.id) },
+      { action: "disk.compress", sessionID: review.sessionID, itemIDs: rows.map((row) => row.id) },
       {
         done: transcriptReceipt,
         failed: "Mint could not remove these pictures",
@@ -149,7 +299,7 @@ function Conversations({ cli }: { cli: string }) {
       },
       wall,
     );
-    lookAgain();
+    changed("claude");
   }
 
   async function onArchives(rows: Archive[]) {
@@ -165,10 +315,11 @@ function Conversations({ cli }: { cli: string }) {
       },
       wall,
     );
-    archives.revalidate();
+    // A whole look: the archives' rows are drawn last, and Codex's sizes change with them.
+    lookAgain();
   }
 
-  const isLoading = codex.isLoading || claude.isLoading || (archivesAsked && archives.isLoading);
+  const isLoading = reading || (archivesAsked && archives.isLoading);
   const total =
     families.reduce((sum, family) => sum + family.bytes, 0) + transcripts.reduce((sum, row) => sum + row.sizeBytes, 0);
 
@@ -187,9 +338,121 @@ function Conversations({ cli }: { cli: string }) {
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={lookAgain}
       />
-      <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
     </ActionPanel.Section>
   );
+
+  const codexRow = (family: ConversationFamily) => {
+    const isChosen = chosen.has(familyKey(family));
+    const rows = isChosen && chosenFamilies.length ? chosenFamilies : [family];
+    const many = rows.length > 1 ? ` ${plural(rows.length, "Conversation")}` : "";
+    return (
+      <List.Item
+        key={familyKey(family)}
+        id={conversationRowId.codex(familyKey(family))}
+        icon={Icon.Message}
+        title={family.title || "Untitled conversation"}
+        subtitle={[
+          family.archived ? "Archived" : undefined,
+          family.conversations > 1 ? `${family.conversations} linked copies` : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        accessories={[{ text: formatCompact(family.bytes) }, chosenAccessory(isChosen)]}
+        actions={
+          <ActionPanel>
+            <Action
+              title={isChosen ? "Deselect" : "Choose"}
+              icon={isChosen ? Icon.Circle : Icon.CheckCircle}
+              onAction={() => toggle(familyKey(family))}
+            />
+            <Action.Push
+              title="Review Pictures"
+              icon={Icon.Image}
+              target={
+                <Pictures
+                  cli={cli}
+                  source="conversations"
+                  review={() => codexReview(rows)}
+                  onRemoved={() => changed("codex")}
+                />
+              }
+            />
+            {(listed?.codex ?? answered.codex)?.optimizationAvailable ? (
+              <Action
+                title={`Optimize${many}…`}
+                icon={Icon.Stars}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                onAction={() => onFamilies("agents.optimize", rows)}
+              />
+            ) : null}
+            <Action
+              title={`Remove Pictures${many ? ` from${many}` : ""}…`}
+              icon={Icon.EyeDisabled}
+              style={Action.Style.Destructive}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+              onAction={() => onFamilies("agents.remove-media", rows)}
+            />
+            <Action
+              title={`Delete${many || " Conversation"}…`}
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              shortcut={Keyboard.Shortcut.Common.RemoveAll}
+              onAction={() => onFamilies("agents.delete", rows)}
+            />
+            {family.paths[0] ? <Action.ShowInFinder path={family.paths[0]} /> : null}
+            {common}
+          </ActionPanel>
+        }
+      />
+    );
+  };
+
+  const claudeRow = (transcript: Transcript) => {
+    const isChosen = chosen.has(transcriptKey(transcript));
+    const rows = isChosen && chosenTranscripts.length ? chosenTranscripts : [transcript];
+    const many = rows.length > 1 ? ` from ${plural(rows.length, "Conversation")}` : "";
+    return (
+      <List.Item
+        key={transcriptKey(transcript)}
+        id={conversationRowId.claude(transcriptKey(transcript))}
+        icon={Icon.Message}
+        title={transcript.label}
+        subtitle={shortPath(transcript.path)}
+        accessories={[{ text: `${formatCompact(transcript.sizeBytes)} in pictures` }, chosenAccessory(isChosen)]}
+        actions={
+          <ActionPanel>
+            <Action
+              title={isChosen ? "Deselect" : "Choose"}
+              icon={isChosen ? Icon.Circle : Icon.CheckCircle}
+              onAction={() => toggle(transcriptKey(transcript))}
+            />
+            <Action.Push
+              title="Review Pictures"
+              icon={Icon.Image}
+              target={
+                <Pictures
+                  cli={cli}
+                  source="compression"
+                  review={() => claudeReview(rows)}
+                  onRemoved={() => changed("claude")}
+                />
+              }
+            />
+            <Action
+              title={`Remove Pictures${many}…`}
+              icon={Icon.EyeDisabled}
+              style={Action.Style.Destructive}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+              onAction={() => onTranscripts(rows)}
+            />
+            <Action.ShowInFinder path={transcript.path} />
+            {common}
+          </ActionPanel>
+        }
+      />
+    );
+  };
 
   return (
     <List
@@ -198,154 +461,62 @@ function Conversations({ cli }: { cli: string }) {
         isLoading && !total ? "Reading AI conversations…" : `${formatCompact(total)} in AI conversations`
       }
     >
-      {codex.error ? (
+      {look.reading ? <AskingMintRow title="Mint is reading your AI conversations…" /> : null}
+      {look.codexFailed ? (
         <List.Section title="Codex">
           <List.Item
+            id={conversationRowId.codexError}
             icon={Icon.Warning}
-            title="Mint could not read Codex's conversations"
-            subtitle={codex.error.message}
-            actions={<RetryActions onRetry={codex.revalidate} />}
+            title={CODEX_UNREAD}
+            subtitle={codex.error?.message}
+            actions={<RetryActions onRetry={codex.read} />}
           />
         </List.Section>
       ) : null}
-      <List.Section title="Codex" subtitle={families.length ? plural(families.length, "conversation") : undefined}>
-        {families.map((family) => {
-          const isChosen = chosen.has(family.id);
-          const rows = isChosen && chosenFamilies.length ? chosenFamilies : [family];
-          const many = rows.length > 1 ? ` ${plural(rows.length, "Conversation")}` : "";
-          return (
-            <List.Item
-              key={family.id}
-              icon={Icon.Message}
-              title={family.title || "Untitled conversation"}
-              subtitle={[
-                family.archived ? "Archived" : undefined,
-                family.conversations > 1 ? `${family.conversations} linked copies` : undefined,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              accessories={[{ text: formatCompact(family.bytes) }, chosenAccessory(isChosen)]}
-              actions={
-                <ActionPanel>
-                  <Action
-                    title={isChosen ? "Unchoose" : "Choose"}
-                    icon={isChosen ? Icon.Circle : Icon.CheckCircle}
-                    onAction={() => toggle(family.id)}
-                  />
-                  <Action.Push
-                    title="Review Pictures"
-                    icon={Icon.Image}
-                    target={
-                      <Pictures
-                        cli={cli}
-                        source="conversations"
-                        sessionID={codex.data!.sessionID}
-                        itemIDs={rows.map((row) => row.id)}
-                      />
-                    }
-                  />
-                  {codex.data?.optimizationAvailable ? (
-                    <Action
-                      title={`Optimize${many}…`}
-                      icon={Icon.Stars}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
-                      onAction={() => onFamilies("agents.optimize", rows)}
-                    />
-                  ) : null}
-                  <Action
-                    title={`Remove Pictures${many ? ` from${many}` : ""}…`}
-                    icon={Icon.EyeDisabled}
-                    style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                    onAction={() => onFamilies("agents.remove-media", rows)}
-                  />
-                  <Action
-                    title={`Delete${many || " Conversation"}…`}
-                    icon={Icon.Trash}
-                    style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-                    onAction={() => onFamilies("agents.delete", rows)}
-                  />
-                  {family.paths[0] ? <Action.ShowInFinder path={family.paths[0]} /> : null}
-                  {common}
-                </ActionPanel>
-              }
-            />
-          );
-        })}
-      </List.Section>
-      {claude.error ? (
+      {sections.map((section, index) =>
+        section.tool === "codex" ? (
+          <List.Section
+            key={index}
+            title="Codex"
+            subtitle={index === 0 && families.length ? plural(families.length, "conversation") : undefined}
+          >
+            {section.rows.map(codexRow)}
+          </List.Section>
+        ) : (
+          <List.Section key={index} title="Claude Code" subtitle="Conversations with pictures">
+            {section.rows.map(claudeRow)}
+          </List.Section>
+        ),
+      )}
+      {look.claudeFailed ? (
         <List.Section title="Claude Code">
           <List.Item
+            id={conversationRowId.claudeError}
             icon={Icon.Warning}
-            title="Mint could not read Claude Code's conversations"
-            subtitle={claude.error.message}
-            actions={<RetryActions onRetry={claude.revalidate} />}
+            title={CLAUDE_UNREAD}
+            subtitle={claude.error?.message}
+            actions={<RetryActions onRetry={claude.read} />}
           />
         </List.Section>
       ) : null}
-      <List.Section title="Claude Code" subtitle={transcripts.length ? "Conversations with pictures" : undefined}>
-        {transcripts.map((transcript) => {
-          const isChosen = chosen.has(transcript.id);
-          const rows = isChosen && chosenTranscripts.length ? chosenTranscripts : [transcript];
-          const many = rows.length > 1 ? ` from ${plural(rows.length, "Conversation")}` : "";
-          return (
-            <List.Item
-              key={transcript.id}
-              icon={Icon.Message}
-              title={transcript.label}
-              subtitle={shortPath(transcript.path)}
-              accessories={[{ text: `${formatCompact(transcript.sizeBytes)} in pictures` }, chosenAccessory(isChosen)]}
-              actions={
-                <ActionPanel>
-                  <Action
-                    title={isChosen ? "Unchoose" : "Choose"}
-                    icon={isChosen ? Icon.Circle : Icon.CheckCircle}
-                    onAction={() => toggle(transcript.id)}
-                  />
-                  <Action.Push
-                    title="Review Pictures"
-                    icon={Icon.Image}
-                    target={
-                      <Pictures
-                        cli={cli}
-                        source="compression"
-                        sessionID={claude.data!.sessionID}
-                        itemIDs={rows.map((row) => row.id)}
-                      />
-                    }
-                  />
-                  <Action
-                    title={`Remove Pictures${many}…`}
-                    icon={Icon.EyeDisabled}
-                    style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                    onAction={() => onTranscripts(rows)}
-                  />
-                  <Action.ShowInFinder path={transcript.path} />
-                  {common}
-                </ActionPanel>
-              }
-            />
-          );
-        })}
-      </List.Section>
       {archivesAsked ? (
         <List.Section title="Codex archives Mint can store smaller">
-          {archives.error ? (
+          {look.archivesFailed ? (
             <List.Item
+              id={conversationRowId.archiveError}
               icon={Icon.Warning}
               title="Mint could not look"
-              subtitle={archives.error.message}
-              actions={<RetryActions onRetry={archives.revalidate} />}
+              subtitle={archives.error?.message}
+              actions={<RetryActions onRetry={lookAgain} />}
             />
           ) : null}
-          {archiveRows.map((archive) => {
+          {look.archives.map((archive) => {
             const isChosen = chosen.has(archive.id);
-            const rows = isChosen ? archiveRows.filter((row) => chosen.has(row.id)) : [archive];
+            const rows = isChosen ? look.archives.filter((row) => chosen.has(row.id)) : [archive];
             return (
               <List.Item
                 key={archive.id}
+                id={conversationRowId.archive(archive.id)}
                 icon={Icon.Box}
                 title={archive.title}
                 subtitle={`saves about ${formatCompact(archive.estimatedSaving)}`}
@@ -353,7 +524,7 @@ function Conversations({ cli }: { cli: string }) {
                 actions={
                   <ActionPanel>
                     <Action
-                      title={isChosen ? "Unchoose" : "Choose"}
+                      title={isChosen ? "Deselect" : "Choose"}
                       icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                       onAction={() => toggle(archive.id)}
                     />
@@ -361,7 +532,7 @@ function Conversations({ cli }: { cli: string }) {
                     <Action
                       title={rows.length > 1 ? `Optimize ${plural(rows.length, "Archive")}…` : "Optimize Archive…"}
                       icon={Icon.Stars}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                       onAction={() => onArchives(rows)}
                     />
                     {common}
@@ -385,13 +556,15 @@ function Conversations({ cli }: { cli: string }) {
 function Pictures({
   cli,
   source,
-  sessionID,
-  itemIDs,
+  review: find,
+  onRemoved,
 }: {
   cli: string;
   source: "conversations" | "compression";
-  sessionID: string;
-  itemIDs: string[];
+  /** The conversations with a review Mint takes now: the listed one, or a fresh read's when that one is over. */
+  review: () => Promise<{ sessionID: string; rows: Array<{ id: string }> }>;
+  /** Their sizes changed. */
+  onRemoved: () => void;
 }) {
   const { pop } = useNavigation();
   const wall = usePlanWall(cli);
@@ -401,8 +574,12 @@ function Pictures({
   }, []);
   const [review, setReview] = useState<PictureScan | undefined>();
   const scan = usePromise(
-    async (path: string) =>
-      runParity<PictureScan>(path, { action: "pictures.scan", source, sessionID, itemIDs }, 5 * 60_000),
+    async (path: string) => {
+      const { sessionID, rows: conversations } = await find();
+      if (!conversations.length) throw new Error(notApprovedText(LISTED_CHANGED));
+      const itemIDs = conversations.map((row) => row.id);
+      return runParity<PictureScan>(path, { action: "pictures.scan", source, sessionID, itemIDs }, 5 * 60_000);
+    },
     [cli],
     { onData: setReview },
   );
@@ -491,6 +668,7 @@ function Pictures({
       clear();
       // The removed pictures' previews go with them.
       clearPreviews();
+      onRemoved();
     }
     if (result?.review) setReview(result.review);
     else if (result) pop();
@@ -521,6 +699,8 @@ function Pictures({
       ) : null}
       {rows.map((picture) => {
         const isChosen = chosen.has(picture.id);
+        // Free Disk's words for the same choice (Yukun, 2026-12-03, FM7).
+        const toggleTitle = isChosen ? "Leave Out" : "Choose";
         // Only this picture's own preview: the one before stays in `data` while the next loads.
         const markdown =
           selected === picture.id && preview.data?.id === picture.id
@@ -538,7 +718,7 @@ function Pictures({
             actions={
               <ActionPanel>
                 <Action
-                  title={isChosen ? "Unchoose" : "Choose"}
+                  title={toggleTitle}
                   icon={isChosen ? Icon.Circle : Icon.CheckCircle}
                   onAction={() => choose(picture.id)}
                 />

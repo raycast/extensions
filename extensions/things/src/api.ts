@@ -10,35 +10,29 @@ import type {
   UpdateTodoParams,
   AddProjectParams,
   UpdateProjectParams,
-  TodoSummary,
-  TodoDetails,
-  ProjectDetails,
-  AreaDetails,
+  AiItemDetails,
+  AiItemList,
+  AiOverview,
   CollectionMap,
 } from './types';
+import { buildAiDetails, buildAiItemList, buildAiOverview, type AiFilter } from './ai-items';
 
 export { ThingsError } from './api-jxa';
 
 import {
-  queryTodosSQL,
-  queryTodoDetailsSQL,
-  queryTodosDetailsSQL,
-  searchTodosSQL,
-  queryProjectDetailsSQL,
-  queryAreaDetailsSQL,
   getListTodosFromDB,
   getCollectionsFromDB,
   getQuickFindDataFromDB,
+  getOverviewFromDB,
+  queryItemDetailsSQL,
+  queryItemsSQL,
 } from './api-sql';
 
 import {
-  queryTodosJxa,
-  queryTodoDetailsJxa,
-  queryTodosDetailsJxa,
-  searchTodosJxa,
-  queryProjectDetailsJxa,
-  queryAreaDetailsJxa,
   getListTodosViaJXA,
+  getOpenTodosViaJXA,
+  getTodosByIdViaJXA,
+  getOpenTodoCountsViaJXA,
   getCollectionsJxa,
   getQuickFindDataJXA,
   executeJxa,
@@ -47,58 +41,53 @@ import {
 
 const preferences = getPreferenceValues<Preferences>();
 
-export async function queryTodos(
-  opts: {
-    listName?: string | null;
-    projectId?: string | null;
-    areaId?: string | null;
-  } = {},
-): Promise<TodoSummary[]> {
+export type QueryItemsOptions = AiFilter & { list?: CommandListName; limit?: number };
+
+/** Items for the AI tools: one shape on both data sources, filtered and limited. */
+export async function queryItems(opts: QueryItemsOptions = {}): Promise<AiItemList> {
   if (preferences.useUnofficialApi) {
-    return queryTodosSQL(opts);
+    return queryItemsSQL(opts);
   }
-  return queryTodosJxa(preferences.thingsAppIdentifier, opts);
+  const { list, limit, ...filter } = opts;
+  const todos = list
+    ? await getListTodosViaJXA(preferences.thingsAppIdentifier, list)
+    : await getOpenTodosViaJXA(preferences.thingsAppIdentifier);
+  return buildAiItemList(todos, { requested: list, filter, limit });
 }
 
-export async function queryTodoDetails(todoId: string): Promise<TodoDetails | null> {
+export async function getItemDetails(ids: string[]): Promise<AiItemDetails[]> {
   if (preferences.useUnofficialApi) {
-    return queryTodoDetailsSQL(todoId);
+    return queryItemDetailsSQL(ids);
   }
-  return queryTodoDetailsJxa(preferences.thingsAppIdentifier, todoId);
+  const todos = await getTodosByIdViaJXA(preferences.thingsAppIdentifier, ids);
+  const counts = await getOpenTodoCountsViaJXA(
+    preferences.thingsAppIdentifier,
+    todos.filter((todo) => todo.isProject).map((todo) => todo.id),
+  );
+  return todos.map((todo) => buildAiDetails(todo, { openTodos: counts[todo.id] }));
 }
 
-export async function queryTodosDetails(todoIds: string[]): Promise<TodoDetails[]> {
+export async function getOverview(): Promise<AiOverview> {
   if (preferences.useUnofficialApi) {
-    return queryTodosDetailsSQL(todoIds);
+    return getOverviewFromDB();
   }
-  return queryTodosDetailsJxa(preferences.thingsAppIdentifier, todoIds);
+  const { projects, areas, tags } = await getCollectionsJxa(
+    preferences.thingsAppIdentifier,
+    'projects',
+    'areas',
+    'tags',
+  );
+  return buildAiOverview({
+    tags,
+    areas,
+    projects: projects.map((p) => ({ ...p, areaId: p.area?.id })),
+  });
 }
 
-export async function searchTodos(query: string): Promise<TodoSummary[]> {
-  if (preferences.useUnofficialApi) {
-    return searchTodosSQL(query);
-  }
-  return searchTodosJxa(preferences.thingsAppIdentifier, query);
-}
-
-export async function queryProjectDetails(projectId: string): Promise<ProjectDetails | null> {
-  if (preferences.useUnofficialApi) {
-    return queryProjectDetailsSQL(projectId);
-  }
-  return queryProjectDetailsJxa(preferences.thingsAppIdentifier, projectId);
-}
-
-export async function queryAreaDetails(areaId: string): Promise<AreaDetails | null> {
-  if (preferences.useUnofficialApi) {
-    return queryAreaDetailsSQL(areaId);
-  }
-  return queryAreaDetailsJxa(preferences.thingsAppIdentifier, areaId);
-}
-
-export const getListTodos = async (commandListName: CommandListName): Promise<Todo[]> => {
+export const getListTodos = async (commandListName: CommandListName, { background = false } = {}): Promise<Todo[]> => {
   return preferences.useUnofficialApi
     ? getListTodosFromDB(commandListName)
-    : getListTodosViaJXA(preferences.thingsAppIdentifier, commandListName);
+    : getListTodosViaJXA(preferences.thingsAppIdentifier, commandListName, background);
 };
 
 export async function getCollections<K extends keyof CollectionMap>(...keys: K[]): Promise<Pick<CollectionMap, K>> {
@@ -208,38 +197,45 @@ async function silentlyOpenThingsURL(url: string) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function generateQueryString(params: Record<string, any>): string {
+function generateQueryString(params: Record<string, any>, allowEmpty = false): string {
   return queryString.stringify(params, {
     skipNull: true,
-    skipEmptyString: true,
+    skipEmptyString: !allowEmpty,
   });
 }
 
-export async function updateTodo(id: string, todoParams: UpdateTodoParams) {
+/** `allowEmpty` keeps empty values so an AI tool can clear a field (for example `deadline: ''`). */
+export async function updateTodo(id: string, todoParams: UpdateTodoParams, allowEmpty = false) {
   const { authToken } = getPreferenceValues<Preferences>();
 
   if (!authToken) throw new Error('unauthorized');
 
   await silentlyOpenThingsURL(
-    `things:///update?${generateQueryString({
-      'auth-token': authToken,
-      id,
-      ...todoParams,
-    })}`,
+    `things:///update?${generateQueryString(
+      {
+        'auth-token': authToken,
+        id,
+        ...todoParams,
+      },
+      allowEmpty,
+    )}`,
   );
 }
 
-export async function updateProject(id: string, projectParams: UpdateProjectParams) {
+export async function updateProject(id: string, projectParams: UpdateProjectParams, allowEmpty = false) {
   const { authToken } = getPreferenceValues<Preferences>();
 
   if (!authToken) throw new Error('unauthorized');
 
   await silentlyOpenThingsURL(
-    `things:///update-project?${generateQueryString({
-      'auth-token': authToken,
-      id,
-      ...projectParams,
-    })}`,
+    `things:///update-project?${generateQueryString(
+      {
+        'auth-token': authToken,
+        id,
+        ...projectParams,
+      },
+      allowEmpty,
+    )}`,
   );
 }
 
@@ -257,6 +253,27 @@ export async function addJson(jsonData: unknown[]): Promise<void> {
   if (!authToken) throw new Error('unauthorized');
   const encoded = encodeURIComponent(JSON.stringify(jsonData));
   await silentlyOpenThingsURL(`things:///json?auth-token=${encodeURIComponent(authToken)}&data=${encoded}`);
+}
+
+export const TOKEN_ERROR_MESSAGE =
+  'The Things auth token is missing. Ask the user to add it in the extension preferences (Things → Settings → General → Enable Things URLs → Manage).';
+
+/** Turn the internal 'unauthorized' error into a message the AI can relay to the user. */
+export async function withTokenHint<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof Error && error.message === 'unauthorized') throw new Error(TOKEN_ERROR_MESSAGE);
+    throw error;
+  }
+}
+
+export const hasAuthToken = () => Boolean(preferences.authToken);
+
+/** Find out whether an ID belongs to a to-do or a project, and its title. */
+export async function getItemInfo(id: string): Promise<{ type: 'to-do' | 'project'; title: string } | undefined> {
+  const [item] = await getItemDetails([id]);
+  return item ? { type: item.type, title: item.title } : undefined;
 }
 
 export async function handleError(error: unknown, title?: string) {

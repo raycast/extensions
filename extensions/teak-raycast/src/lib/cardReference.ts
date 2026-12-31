@@ -1,4 +1,4 @@
-// A Teak card id as Convex writes it: 31 to 37 lowercase letters and digits.
+// A Teak card id: 31 to 37 lowercase letters and digits.
 const CARD_ID = /^[0-9a-z]{31,37}$/;
 
 export const parseCardReference = (input: string): string | null => {

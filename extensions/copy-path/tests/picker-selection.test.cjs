@@ -25,7 +25,7 @@ function inspect(id, selected, visible = [item("file:///tmp/not-selected.png")])
   });
   return inspectPanel(panel);
 }
-function inspectPanel(panel) {
+function inspectPanel(panel, emptyLookups = 0) {
   const root = el({ AXFocusedWindow: panel });
   const array = (values) => ({ count: values.length, objectAtIndex: (i) => values[i] });
   const $ = (v) => v;
@@ -37,7 +37,10 @@ function inspectPanel(panel) {
     ref[0] = Array.isArray(v) ? array(v) : v;
     return 0;
   };
-  $.NSRunningApplication = { runningApplicationsWithBundleIdentifier: () => array([{ processIdentifier: 1 }]) };
+  $.NSRunningApplication = {
+    runningApplicationsWithBundleIdentifier: () => array(emptyLookups-- > 0 ? [] : [{ processIdentifier: 1 }]),
+  };
+  $.NSThread = { sleepForTimeInterval: () => {} };
   $.NSURL = {
     URLWithString: (raw) => {
       const u = new URL(raw);
@@ -62,6 +65,17 @@ test("copies multiple selected paths and decodes names", () => {
     "/tmp/日.png",
   ]);
 });
+test("asks for the running app again when the first lookups come back empty", () => {
+  const selected = [item("file:///tmp/one")];
+  const panel = el({
+    AXIdentifier: "open-panel",
+    AXChildren: [
+      el({ AXIdentifier: "IconView", AXRole: "AXList", AXSelectedChildren: selected, AXChildren: selected }),
+    ],
+  });
+  assert.deepEqual(inspectPanel(panel, 2), ["/tmp/one"]);
+  assert.deepEqual(inspectPanel(panel, 1000), []);
+});
 test("no selection does not infer a folder from visible entries", () =>
   assert.deepEqual(inspect("open-panel", []), []));
 test("Go To, Save panels and normal windows do not trigger selection copying", () => {
@@ -79,6 +93,7 @@ async function route(bundleId, selected, windowPath = "", url = "") {
     "@raycast/api": { closeMainWindow: noop, getFrontmostApplication: async () => ({ bundleId }) },
     "./utils/constants": { finderBundleId: "finder", qSpaceBundleId: "qspace" },
     "./utils/common-utils": {
+      startReads: () => {},
       showLoadingHUD: noop,
       isEmpty: (v) => !v,
       copyFinderPath: async () => calls.push("finder"),

@@ -1,84 +1,79 @@
+import { randomUUID } from "node:crypto";
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
-import { nanoid } from "nanoid";
-import { autoCompleteItem, Preferences, SearchResult } from "./types";
-import fetch from "node-fetch";
-import iconv from "iconv-lite";
-import { SearchTypeDict } from "./types";
-import { resultsParser, descriptionParser } from "./parser";
+import { parseAutoCompleteResponse } from "./parser";
+import { HISTORY_KEY, NaverSearchPreferences, SearchResult, SearchType, SearchTypeDict } from "./types";
 
 export async function getSearchHistory(): Promise<SearchResult[]> {
-  const { rememberSearchHistory } = getPreferenceValues<Preferences>();
+  const { rememberSearchHistory } = getPreferenceValues<NaverSearchPreferences>();
 
   if (!rememberSearchHistory) {
     return [];
   }
 
-  const historyString = (await LocalStorage.getItem("history")) as string;
+  const historyString = await LocalStorage.getItem<string>(HISTORY_KEY);
 
-  if (historyString === undefined) {
+  if (!historyString) {
     return [];
   }
 
-  const items: SearchResult[] = JSON.parse(historyString);
-  return items;
+  try {
+    const items: unknown = JSON.parse(historyString);
+    return Array.isArray(items) ? (items as SearchResult[]) : [];
+  } catch {
+    return [];
+  }
 }
 
-export function getStaticResult(searchText: string, searchType: string): SearchResult[] {
-  if (!searchText) {
+export function getStaticResult(searchText: string, searchType: SearchType): SearchResult[] {
+  const trimmed = searchText.trim();
+  if (!trimmed) {
     return [];
   }
-  const searchTypeObj = SearchTypeDict[searchType];
-  const baseURL = searchTypeObj.baseURL;
-  const searchName = searchTypeObj.name;
 
-  const result: SearchResult[] = [
+  const searchTypeObj = SearchTypeDict[searchType];
+  return [
     {
-      id: nanoid(),
-      query: searchText,
-      description: `Search ${searchName} for '${searchText}'`,
-      url: `${baseURL}${encodeURIComponent(searchText)}`,
+      id: randomUUID(),
+      query: trimmed,
+      description: `Search ${searchTypeObj.name} for '${trimmed}'`,
+      url: `${searchTypeObj.baseURL}${encodeURIComponent(trimmed)}`,
     },
   ];
-
-  return result;
 }
 
 export async function getAutoSearchResults(
   searchText: string,
-  searchType: string,
-  signal: AbortSignal
+  searchType: SearchType,
+  signal: AbortSignal,
 ): Promise<SearchResult[]> {
+  const trimmed = searchText.trim();
+  if (!trimmed) {
+    return [];
+  }
+
   const searchTypeObj = SearchTypeDict[searchType];
-  const searchURL = searchTypeObj.searchURL;
-  const baseURL = searchTypeObj.baseURL;
-  const searchName = searchTypeObj.name;
-  const response = await fetch(`${searchURL}${encodeURIComponent(searchText)}`, {
-    method: "get",
-    signal: signal,
+  const response = await fetch(`${searchTypeObj.searchURL}${encodeURIComponent(trimmed)}`, {
+    method: "GET",
+    signal,
     headers: {
-      "Content-Type": "application/json; charset=UTF-8",
+      Accept: "application/json",
     },
   });
 
   if (!response.ok) {
-    return Promise.reject(response.statusText);
+    throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
   }
 
-  const buffer = await response.arrayBuffer();
-  const text = iconv.decode(Buffer.from(buffer), "utf-8");
-  const json = JSON.parse(text);
-  const res = resultsParser[searchType](json);
+  const json: unknown = await response.json();
+  const parsedEntries = parseAutoCompleteResponse(json, searchType);
 
-  const results: SearchResult[] = [];
-  res.map((item: autoCompleteItem, _i: number) => {
-    const { query, description } = descriptionParser[searchType](item);
-    results.push({
-      id: nanoid(),
-      query: query,
-      description: description,
-      url: `${baseURL}${encodeURIComponent(query)}`,
-    });
-  });
-
-  return results;
+  return parsedEntries.map((entry) => ({
+    id: randomUUID(),
+    query: entry.query,
+    description: entry.description,
+    meaning: entry.meaning,
+    reading: entry.reading,
+    group: entry.group,
+    url: `${searchTypeObj.baseURL}${encodeURIComponent(entry.query)}`,
+  }));
 }

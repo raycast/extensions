@@ -47,7 +47,7 @@ export function aggregateBitfield(
   if (!normalized || !Number.isFinite(numPieces) || numPieces <= 0) return null;
   if (numPieces > MAX_RENDERABLE_PIECES) return null;
 
-  const columns = Math.max(1, Math.floor(maxColumns));
+  const columns = Math.max(1, Math.min(Math.floor(maxColumns), numPieces));
   const rows = Math.max(1, Math.min(maxRows, Math.ceil(numPieces / columns)));
   const totalCells = columns * rows;
   const piecesPerCell = Math.max(1, Math.ceil(numPieces / totalCells));
@@ -57,8 +57,14 @@ export function aggregateBitfield(
     const line: number[] = [];
     for (let column = 0; column < columns; column += 1) {
       const cellIndex = row * columns + column;
-      const start = cellIndex * piecesPerCell;
-      const end = Math.min(numPieces, start + piecesPerCell);
+      const start = Math.floor((cellIndex * numPieces) / totalCells);
+      const end = Math.min(
+        numPieces,
+        Math.max(
+          start + 1,
+          Math.floor(((cellIndex + 1) * numPieces) / totalCells),
+        ),
+      );
       if (start >= numPieces || end <= start) {
         line.push(0);
         continue;
@@ -75,10 +81,13 @@ export function aggregateBitfield(
 export function hashBitfield(
   bitfield: string | undefined,
   grid: ChunkGrid,
+  appearance = "dark",
 ): string {
   const hash = createHash("sha1");
   hash.update(bitfield ?? "empty");
-  hash.update(`|${grid.columns}x${grid.rows}|${grid.piecesPerCell}`);
+  hash.update(
+    `|${appearance}|${grid.columns}x${grid.rows}|${grid.piecesPerCell}`,
+  );
   for (const row of grid.fractions) {
     hash.update(
       row.map((value) => Math.round(value * 255).toString(16)).join(","),
@@ -86,17 +95,4 @@ export function hashBitfield(
     hash.update(";");
   }
   return hash.digest("hex").slice(0, 12);
-}
-
-export function getProgressFromBitfield(
-  bitfield: string | undefined,
-  numPieces: number,
-): number | null {
-  const normalized = normalizeBitfield(bitfield);
-  if (!normalized || numPieces <= 0) return null;
-  let completed = 0;
-  for (let index = 0; index < numPieces; index += 1) {
-    if (isBitSet(normalized, index)) completed += 1;
-  }
-  return completed / numPieces;
 }

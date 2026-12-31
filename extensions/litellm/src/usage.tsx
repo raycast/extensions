@@ -1,14 +1,13 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { openPreferences } from "./lib/actions";
+import { budgetPercentage, describeBudget, monthlyLimit, MONTHLY_PROGRESS_TOOLTIP } from "./lib/budget";
 import { DASHBOARD_SHORTCUT, SHARE_SHORTCUT } from "./lib/shortcuts";
+import { useUsage } from "./lib/use-usage";
 import {
   daysAgo,
-  fetchDailyActivity,
   formatTokens,
   formatUSD,
   getBaseUrl,
-  getMonthlyBudget,
   mergeModelBreakdown,
   startOfMonth,
   startOfWeek,
@@ -29,6 +28,7 @@ function amountColor(amount: number): Color {
 
 interface UsageData {
   totalsToday: UsageTotals;
+  totalsWeek: UsageTotals;
   totals7d: UsageTotals;
   totals30d: UsageTotals;
   totalsMonth: UsageTotals;
@@ -40,11 +40,8 @@ function usageLine(label: string, totals: UsageTotals): string {
 }
 
 /** Plain-text, paste-friendly usage summary for sharing. */
-function buildShareText(data: UsageData, monthlyBudget?: number): string {
-  const monthSuffix =
-    monthlyBudget != null
-      ? ` (${Math.round((data.totalsMonth.spend / monthlyBudget) * 100)}% of ${formatUSD(monthlyBudget)})`
-      : "";
+function buildShareText(data: UsageData, budgetDisplay: ReturnType<typeof describeBudget>, monthPct?: number): string {
+  const monthSuffix = monthPct != null ? ` (${monthPct}% of monthly budget)` : "";
 
   const lines = [
     "🚅 LiteLLM Usage",
@@ -52,6 +49,9 @@ function buildShareText(data: UsageData, monthlyBudget?: number): string {
     usageLine("Today", data.totalsToday),
     usageLine("Last 7 days", data.totals7d),
     usageLine("This month", data.totalsMonth) + monthSuffix,
+    "",
+    `${budgetDisplay.title}: ${budgetDisplay.amount}`,
+    ...(budgetDisplay.detail ? [budgetDisplay.detail] : []),
   ];
 
   // Skip models with no spend or no requests — they only add noise to a shared summary.
@@ -84,33 +84,34 @@ function ShareUsageDetail({ text }: { text: string }) {
 }
 
 export default function Command() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(async () => {
-    const today = new Date();
-    const monthStart = startOfMonth();
-    // Fetch far enough back to cover both the 30-day trend and the calendar month.
-    const startDate = toDateString(monthStart < daysAgo(29) ? monthStart : daysAgo(29));
-    const endDate = toDateString(today);
-
-    const activity = await fetchDailyActivity(startDate, endDate);
-
-    const results = activity.results ?? [];
-    const todayStr = toDateString(today);
-    const weekStr = toDateString(startOfWeek());
-    const sevenDaysAgo = toDateString(daysAgo(6));
-    const thirtyDaysAgo = toDateString(daysAgo(29));
-    const monthStr = toDateString(monthStart);
-
-    const totalsToday = sumResults(results.filter((r) => r.date === todayStr));
-    const totalsWeek = sumResults(results.filter((r) => r.date >= weekStr));
-    const totals7d = sumResults(results.filter((r) => r.date >= sevenDaysAgo));
-    const totals30d = sumResults(results.filter((r) => r.date >= thirtyDaysAgo));
-    const totalsMonth = sumResults(results.filter((r) => r.date >= monthStr));
-    const models = mergeModelBreakdown(results.filter((r) => r.date >= thirtyDaysAgo));
-
-    return { totalsToday, totalsWeek, totals7d, totals30d, totalsMonth, models };
-  });
-
-  const monthlyBudget = getMonthlyBudget();
+  const todayStr = toDateString(new Date());
+  const monthStr = toDateString(startOfMonth());
+  const weekStr = toDateString(startOfWeek());
+  const sevenDaysAgo = toDateString(daysAgo(6));
+  const thirtyDaysAgo = toDateString(daysAgo(29));
+  // Fetch far enough back to cover both the 30-day trend and the calendar month.
+  const startDate = monthStr < thirtyDaysAgo ? monthStr : thirtyDaysAgo;
+  const { activity, budget, isLoading, refresh } = useUsage(startDate, todayStr, 0);
+  const { error } = activity;
+  const results = activity.data?.results ?? [];
+  const data: UsageData | undefined = activity.data
+    ? {
+        totalsToday: sumResults(results.filter((r) => r.date === todayStr)),
+        totalsWeek: sumResults(results.filter((r) => r.date >= weekStr)),
+        totals7d: sumResults(results.filter((r) => r.date >= sevenDaysAgo)),
+        totals30d: sumResults(results.filter((r) => r.date >= thirtyDaysAgo)),
+        totalsMonth: sumResults(results.filter((r) => r.date >= monthStr)),
+        models: mergeModelBreakdown(results.filter((r) => r.date >= thirtyDaysAgo)),
+      }
+    : undefined;
+  const monthPct = budgetPercentage(data?.totalsMonth.spend, monthlyLimit(budget.data));
+  const budgetDisplay = describeBudget(
+    budget.data,
+    data?.totalsMonth.spend,
+    budget.fetchedAt,
+    budget.isStale,
+    budget.error,
+  );
 
   // Shared actions; pass a value to add a Copy action for that row.
   const actions = (copyValue?: string) => (
@@ -123,7 +124,7 @@ export default function Command() {
           title="Share Usage"
           icon={Icon.Upload}
           shortcut={SHARE_SHORTCUT}
-          target={<ShareUsageDetail text={buildShareText(data, monthlyBudget)} />}
+          target={<ShareUsageDetail text={buildShareText(data, budgetDisplay, monthPct)} />}
         />
       )}
       <Action.OpenInBrowser title="Open Dashboard" url={`${getBaseUrl()}/ui`} shortcut={DASHBOARD_SHORTCUT} />
@@ -131,13 +132,13 @@ export default function Command() {
         title="Refresh"
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={() => revalidate()}
+        onAction={refresh}
       />
       <Action title="Open Preferences" icon={Icon.Gear} onAction={openPreferences} />
     </ActionPanel>
   );
 
-  if (error) {
+  if (error && !data) {
     return (
       <List isLoading={isLoading}>
         <List.EmptyView
@@ -147,7 +148,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Open Preferences" icon={Icon.Gear} onAction={openPreferences} />
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
             </ActionPanel>
           }
         />
@@ -155,9 +156,7 @@ export default function Command() {
     );
   }
 
-  // Pass `budget` to append a "% of budget" to the spend tag (used for This Month).
-  const totalRow = (title: string, totals: UsageTotals, budget?: number) => {
-    const pct = budget != null ? Math.round((totals.spend / budget) * 100) : undefined;
+  const totalRow = (title: string, totals: UsageTotals, pct?: number) => {
     const tagValue = pct != null ? `${formatUSD(totals.spend)} · ${pct}%` : formatUSD(totals.spend);
     return (
       <List.Item
@@ -165,7 +164,12 @@ export default function Command() {
         title={title}
         subtitle={`${formatTokens(totals.totalTokens)} tokens · ${totals.apiRequests} reqs`}
         icon={{ source: Icon.Coins, tintColor: amountColor(totals.spend) }}
-        accessories={[{ tag: { value: tagValue, color: amountColor(totals.spend) } }]}
+        accessories={[
+          {
+            tag: { value: tagValue, color: amountColor(totals.spend) },
+            tooltip: pct != null ? MONTHLY_PROGRESS_TOOLTIP : undefined,
+          },
+        ]}
         actions={actions(formatUSD(totals.spend))}
       />
     );
@@ -179,12 +183,25 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading}>
+      {error && (
+        <List.Item title="Showing Cached Usage" subtitle={error.message} icon={Icon.Warning} actions={actions()} />
+      )}
       <List.Section title="Totals">
         {data && totalRow("Today", data.totalsToday)}
         {data && totalRow("Last 7 Days", data.totals7d)}
         {data && totalRow("Last 30 Days", data.totals30d)}
         {data && totalRow("This Week", data.totalsWeek)}
-        {data && totalRow("This Month", data.totalsMonth, monthlyBudget)}
+        {data && totalRow("This Month", data.totalsMonth, monthPct)}
+      </List.Section>
+
+      <List.Section title="Budget">
+        <List.Item
+          title={budgetDisplay.title}
+          subtitle={budgetDisplay.detail}
+          icon={budget.error ? Icon.Warning : Icon.BankNote}
+          accessories={[{ text: budgetDisplay.amount, tooltip: budgetDisplay.tooltip }]}
+          actions={actions(`${budgetDisplay.title}: ${budgetDisplay.amount}`)}
+        />
       </List.Section>
 
       <List.Section title="By Model (30 days)">

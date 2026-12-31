@@ -20,7 +20,8 @@
     "chrismessina",
     "alexi.build",
     "just_me",
-    "0xdhrv"
+    "0xdhrv",
+    "radouane-tamouss"
   ],
   "keywords": [
     "text",
@@ -204,17 +205,9 @@
       "type": "checkbox",
       "default": false,
       "title": "Behavior",
-      "description": "Keep the original casing as input to Capital Case, Title Case, and Sentence Case.",
+      "description": "Keep the original casing as input to Capital Case and Title Case.",
       "label": "Preserve Casing",
       "required": true
-    },
-    {
-      "name": "preservePunctuation",
-      "type": "checkbox",
-      "default": false,
-      "description": "Check this option to preserve punctuation marks in their original positions when changing case. This option is only available for Lower Case and Upper Case.",
-      "label": "Preserve Punctuation",
-      "required": false
     },
     {
       "name": "popToRoot",

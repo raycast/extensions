@@ -1,5 +1,9 @@
 # Google Gemini Changelog
 
+## [Select Newest Message in AI Chat] - 2026-12-03
+
+- 🐛 After sending a follow-up in AI Chat, the selection now moves to the new message so its answer shows right away, instead of staying on the previous question.
+
 ## [Keep Streamed Answer on Error] - 2026-11-21
 
 - 🐛 If the response stream fails after the answer has started to appear, the answer now stays on screen and a failure toast shows the error, instead of the whole answer being replaced by "Could not access Gemini".

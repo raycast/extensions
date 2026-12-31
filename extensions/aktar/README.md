@@ -1,6 +1,6 @@
 # Aktar
 
-Upload files to your own storage (S3-compatible like Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces and MinIO, or a WebDAV or SFTP server) straight from Raycast, with [Aktar](https://getaktar.com), the free, open-source uploader for macOS and Windows.
+Upload files to your own storage (S3-compatible like Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces and MinIO, a WebDAV, Nextcloud, SFTP, FTP or SCP server, GitHub, Immich, pCloud, a folder, or a custom uploader like Imgur) straight from Raycast, with [Aktar](https://getaktar.com), the free, open-source uploader for macOS and Windows.
 
 ## Requirements
 
@@ -30,6 +30,18 @@ Prefer to set it up by hand? Turn on **Allow local connections** in Aktar > Sett
 ## WebDAV and SFTP Destinations
 
 Destinations can also be a WebDAV server (Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0 and later) or an SFTP server, when your Aktar has them. Browse Buckets shows each destination's kind next to its provider. These servers have no temporary links and can't delete files after a while, so Browse Buckets leaves out the temporary link actions for them, Upload File leaves out Delete After, and the AI doesn't make temporary links there. If Aktar turns a request down because the destination can't do it, the message says so.
+
+## Custom Uploaders
+
+A destination can also be a custom uploader, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Its files have no keys or folders, so Browse Buckets has nothing to browse for it and offers Upload Files instead, Upload File leaves out Folder and Delete After, and Search Uploads leaves out Copy Key, Show in Bucket, and Replace File for its uploads. Delete Upload is there only when the server gave Aktar a deletion link. Short links work as usual. The AI doesn't list files or make temporary links there.
+
+## More Destinations
+
+With Aktar for Mac 0.28.0 or Aktar for Windows and Linux 0.22.0, a destination can also be an FTP or FTPS server, an SCP server, a Nextcloud folder, a GitHub repository, Immich, pCloud, a folder on your computer, or Imgur. Aktar says what each one can do, and the extension offers only that: temporary links and Delete After where the storage has them, Browse Buckets where its files can be listed (not SCP or Immich), Rename or Move and Delete where the server allows them. Links are always the ones Aktar gives, since for some of these (pCloud, Nextcloud share links) a file's link isn't its public base URL plus its key.
+
+## Tags, Stars and Other Devices
+
+With Aktar for Mac 0.28.0 or Aktar for Windows and Linux 0.22.0, Search Uploads shows each upload's star and tags, and Star or Unstar (⌘⇧S, Ctrl+Shift+S on Windows) stars it. The AI can search with Aktar's search syntax: `tag:bug`, `in:"Q4 launch"`, `is:starred`, `has:note`, `type:image`, `dest:r2`, `after:2026-11-01`, and more. Uploads synced from your other devices show where they came from; when their destination isn't on this computer, Search Uploads leaves out Replace File and Delete Upload for them.
 
 ## QR Codes
 

@@ -4,30 +4,23 @@ Extension for Raycast to search [Google Books](https://books.google.com).
 
 ## Features
 
-- **Search** Google Books by keywords with debounced queries and result caching
-- **Detail Sidebar** — toggleable metadata panel in List view showing type, author, publisher, published date, pages, rating, language, maturity, price, eBook status, ISBN, categories, and links
-- **Multiple Views** — switch between List and Book Covers
-- **Category Filter** — filter results by category
-- **View Book Cover** — full-page cover image with actions to download, copy image, or copy URL
+- **Search**: results update as you type and load more as you scroll
+- **Detail Sidebar**: a panel in List view that you can show or hide, with type, author, publisher, published date, pages, rating, language, maturity, price, eBook status, ISBN, categories, and links
+- **Multiple Views**: switch between List and Book Covers
+- **Find More**: search for more books by the same author, publisher or category
+- **Recent Searches**: pick up where you left off, remove one search or clear them all
+- **Category Filter**: show only the books in one category
+- **View Book Cover**: full-page cover image with actions to download, copy image, or copy URL
 
-## Setup (Optional)
+## Setup
 
-This extension works out of the box, but without an API key requests share a global quota and may be rate-limited. To avoid this, you can provide your own **free** Google Books API key.
+You need a free Google Books API key: Google now rejects most searches made without one. Raycast asks for it the first time you open Search Books.
 
 ### Getting a Google Books API Key
 
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project (or select an existing one)
-3. Navigate to **APIs & Services → Library**, search for **Books API**, and click **Enable**
-4. Go to **APIs & Services → Credentials** and click **Create Credentials**
-5. Under **Credential Type**:
-   - Set **Select an API** to **Books API**
-   - Select **Public data**
-   - Click **Next**
-6. Copy the generated API key
+1. [Enable the Books API](https://console.cloud.google.com/apis/library/books.googleapis.com) for a Google Cloud project (create a project if you don't have one)
+2. Open [Credentials](https://console.cloud.google.com/apis/credentials) for the same project
+3. Choose **Create credentials → API key**, and if asked to restrict the key, choose **Books API**
+4. Copy the key into the **Google Books API Key** field in Raycast
 
-### Adding the Key to Raycast
-
-1. Open Raycast and search for **Google Books**
-2. Press `⌘ ,` to open the extension preferences (or right-click → **Configure Extension**)
-3. Paste your API key into the **Google Books API Key** field
+To change the key later, open Search Books, press `⌘K` and choose **Configure Extension**.

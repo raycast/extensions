@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardDetail } from "./components/CardDetail";
 import { getCardAccessories, getCardSubtitle } from "./components/cardListItem";
-import { MissingApiKeyDetail } from "./components/MissingApiKeyDetail";
+import { SignInDetail } from "./components/SignInDetail";
 import { SimilarCardsView } from "./components/SimilarCardsView";
 import {
   getUserFacingErrorMessage,
@@ -146,7 +146,7 @@ export default function RandomCardsCommand() {
   }
 
   if (!isAuthenticated) {
-    return <MissingApiKeyDetail error={authError} onSignedIn={refreshAuth} />;
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
   const reshuffle = () => setSeed(newShuffleSeed());

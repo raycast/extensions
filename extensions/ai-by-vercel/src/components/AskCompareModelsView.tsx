@@ -1,7 +1,10 @@
-import { List, showToast, Toast, Action, ActionPanel, Form, Icon, getPreferenceValues } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useState, useMemo, useEffect, useCallback } from "react";
-import type { CompareFormValues, Message, AIPreferences, ModelStatus } from "../types";
+import { List, showToast, Toast, Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { showFailureToast, useCachedState } from "@raycast/utils";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { modelTitle } from "../catalog";
+import { useModels } from "../hooks/useModels";
+import { ReasoningField } from "./ReasoningField";
+import type { CompareFormValues, Message, ModelStatus } from "../types";
 import { askMultipleModels } from "../services/ai";
 import { STREAMING_CURSOR } from "../constants";
 
@@ -22,21 +25,14 @@ const STATUS_CONFIG = {
 export function AskCompareModelsView() {
   const [viewState, setViewState] = useState<ViewState>("form");
   const [question, setQuestion] = useState("");
-  const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  const [lastModels, setLastModels] = useCachedState<string[]>("compare-models", []);
+  const [selection, setSelection] = useState<string[]>();
   const [responses, setResponses] = useState<Record<string, string>>({});
   const [modelStatuses, setModelStatuses] = useState<Record<string, ModelStatus>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressIconIndex, setProgressIconIndex] = useState(0);
 
-  const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = useMemo(() => {
-    if (!preferences.AI_MODEL) {
-      return ["openai/gpt-oss-120b"];
-    }
-    return preferences.AI_MODEL.split(",")
-      .map((model) => model.trim())
-      .filter(Boolean);
-  }, [preferences.AI_MODEL]);
+  const { models: availableModels = [], tokenPassOnly, isLoading, error, revalidate } = useModels();
 
   useEffect(() => {
     if (!isGenerating) return;
@@ -48,7 +44,11 @@ export function AskCompareModelsView() {
     return () => clearInterval(interval);
   }, [isGenerating]);
 
-  const handleSubmit = useCallback(async (values: CompareFormValues) => {
+  const titles = useMemo(() => new Map(availableModels.map(({ id, title }) => [id, title])), [availableModels]);
+  const selectedModels = selection ?? (tokenPassOnly ? [] : lastModels.filter((id) => titles.has(id)));
+  const titleFor = (id: string) => titles.get(id) ?? modelTitle(id);
+
+  async function handleSubmit(values: CompareFormValues) {
     const userQuestion = values.question.trim();
 
     if (!userQuestion) {
@@ -61,8 +61,8 @@ export function AskCompareModelsView() {
       return;
     }
 
+    if (!tokenPassOnly) setLastModels(values.models);
     setQuestion(userQuestion);
-    setSelectedModels(values.models);
     setViewState("result");
     setIsGenerating(true);
     setProgressIconIndex(0);
@@ -73,10 +73,10 @@ export function AskCompareModelsView() {
     setResponses(initialResponses);
     setModelStatuses(initialStatuses);
 
-    await generateComparison(userQuestion, values.models);
-  }, []);
+    await generateComparison(userQuestion, values.models, values.effort);
+  }
 
-  async function generateComparison(userQuestion: string, models: string[]) {
+  async function generateComparison(userQuestion: string, models: string[], effort?: string) {
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Generating responses...",
@@ -85,16 +85,21 @@ export function AskCompareModelsView() {
     try {
       const messages: Message[] = [{ role: "user", content: userQuestion }];
 
-      const results = await askMultipleModels(messages, models, (model, text) => {
-        setResponses((prev) => ({ ...prev, [model]: text }));
-      });
+      const results = await askMultipleModels(
+        messages,
+        models,
+        (model, text) => {
+          setResponses((prev) => ({ ...prev, [model]: text }));
+        },
+        effort,
+      );
 
       const { statuses, responses, errors } = results.reduce(
         (acc, result) => {
           acc.statuses[result.model] = result.status;
           acc.responses[result.model] = result.status === "error" ? "" : result.response;
           if (result.status === "error") {
-            acc.errors.push(result.model);
+            acc.errors.push(titleFor(result.model));
           }
           return acc;
         },
@@ -130,7 +135,7 @@ export function AskCompareModelsView() {
   const handleReset = useCallback(() => {
     setViewState("form");
     setQuestion("");
-    setSelectedModels([]);
+    setSelection(undefined);
     setResponses({});
     setModelStatuses({});
     setIsGenerating(false);
@@ -164,20 +169,30 @@ export function AskCompareModelsView() {
     return (
       <Form
         navigationTitle="Compare Models"
+        isLoading={isLoading}
         actions={
           <ActionPanel>
-            <Action.SubmitForm title="Compare" icon={Icon.Stars} onSubmit={handleSubmit} />
+            {availableModels.length > 0 && (
+              <Action.SubmitForm title="Compare" icon={Icon.Stars} onSubmit={handleSubmit} />
+            )}
+            {error && <Action title="Retry Loading Models" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           </ActionPanel>
         }
       >
         <Form.TextArea id="question" title="Question" placeholder="Enter your question here..." autoFocus />
-        <Form.TagPicker id="models" title="Select Models" placeholder="Select models to compare" storeValue>
-          {availableModels.map((model) => (
-            <Form.TagPicker.Item key={model} value={model} title={model} />
+        {error && <Form.Description text={error.message} />}
+        <Form.TagPicker
+          id="models"
+          title="Select Models"
+          placeholder="Select models to compare"
+          value={selectedModels}
+          onChange={setSelection}
+        >
+          {availableModels.map(({ id, title }) => (
+            <Form.TagPicker.Item key={id} value={id} title={title} />
           ))}
         </Form.TagPicker>
-        <Form.Description text="Select one or more models to compare their responses" />
-        <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
+        <ReasoningField models={availableModels.filter((model) => selectedModels.includes(model.id))} />
       </Form>
     );
   }
@@ -197,9 +212,9 @@ export function AskCompareModelsView() {
           <List.Item
             key={model}
             icon={getModelIcon(status)}
-            title={model}
+            title={titleFor(model)}
             subtitle={getModelSubtitle(status)}
-            detail={<List.Item.Detail markdown={getModelMarkdown(model, status, response)} />}
+            detail={<List.Item.Detail markdown={getModelMarkdown(titleFor(model), status, response)} />}
             actions={
               <ActionPanel>
                 <Action title="New Comparison" icon={Icon.Plus} onAction={handleReset} />
@@ -210,7 +225,7 @@ export function AskCompareModelsView() {
                 />
                 <Action.CopyToClipboard
                   title="Copy All Responses"
-                  content={selectedModels.map((m) => `${m}:\n${responses[m]}\n`).join("\n")}
+                  content={selectedModels.map((m) => `${titleFor(m)}:\n${responses[m]}\n`).join("\n")}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
                 />
               </ActionPanel>

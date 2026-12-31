@@ -1,7 +1,7 @@
-import fetch from "node-fetch";
-import { Octokit } from "octokit";
-import { useEffect, useState } from "react";
-import type { Release, Repository, RepositoryReleasesResponse } from "@/types";
+import { useMemo } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import type { Repository, RepositoryReleasesResponse } from "@/types";
+import { type CacheScope, type GitHubConnection, cacheScope, githubGraphQL } from "@/lib/github";
 
 const REPOSITORY_RELEASES_QUERY = `
 query RepositoryReleases($name: String!, $owner: String!) {
@@ -22,60 +22,29 @@ query RepositoryReleases($name: String!, $owner: String!) {
   }
 }`;
 
-export function useRepositoryReleases(repository: Repository, token: string, baseUrl?: string) {
-  const [releases, setReleases] = useState<Release[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+async function fetchReleases(nameWithOwner: string, connection: GitHubConnection) {
+  const [owner, name] = nameWithOwner.split("/");
+  if (!owner || !name) {
+    throw new Error(`Invalid repository name: ${nameWithOwner}`);
+  }
+  const { repository } = await githubGraphQL<RepositoryReleasesResponse>(
+    REPOSITORY_RELEASES_QUERY,
+    { name, owner },
+    connection,
+  );
+  return repository?.releases?.nodes ?? [];
+}
 
-  useEffect(() => {
-    if (!repository || !token) {
-      setLoading(false);
-      setReleases([]);
-      setError(null);
-      return;
-    }
-
-    const [owner, name] = repository.nameWithOwner.split("/");
-    if (!owner || !name) {
-      setReleases([]);
-      setLoading(false);
-      setError(new Error("Invalid repository nameWithOwner"));
-      return;
-    }
-
-    let isCanceled = false;
-    setLoading(true);
-    setError(null);
-    setReleases([]);
-
-    const octokit = new Octokit({ request: { fetch }, auth: token, baseUrl: baseUrl ?? undefined });
-
-    octokit
-      .graphql<RepositoryReleasesResponse>(REPOSITORY_RELEASES_QUERY, { name, owner })
-      .then(({ repository: repo }) => {
-        if (!isCanceled) {
-          setReleases(repo?.releases?.nodes ?? []);
-        }
-      })
-      .catch((err) => {
-        if (!isCanceled) {
-          setError(err instanceof Error ? err : new Error("Failed to fetch releases"));
-        }
-      })
-      .finally(() => {
-        if (!isCanceled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      isCanceled = true;
-    };
-  }, [repository, token, baseUrl]);
-
-  return {
-    releases,
-    loading,
-    error,
-  };
+export function useRepositoryReleases(repository: Repository, connection: GitHubConnection) {
+  const scope = useMemo(() => cacheScope(connection), [connection]);
+  // The token stays out of the args: they become the on-disk cache key. `scope` keys it per account.
+  return useCachedPromise(
+    (nameWithOwner: string, { baseUrl }: CacheScope) =>
+      fetchReleases(nameWithOwner, { token: connection.token, baseUrl }),
+    [repository.nameWithOwner, scope],
+    {
+      initialData: [],
+      onError: () => {},
+    },
+  );
 }

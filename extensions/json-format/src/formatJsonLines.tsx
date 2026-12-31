@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 
 import { copyFormattedJs, formatToJSONLines } from "./utils";
 import { useForm } from "@raycast/utils";
-import { FormattedJsonDetail } from "./formattedJsonDetail";
+import { JsonTreeView } from "./jsonTreeView";
 
 interface FormInput {
   input: string;
@@ -19,8 +19,10 @@ export default function Command() {
         const outputStr = output.join("\n");
         if (action === "format") {
           await copyFormattedJs(outputStr);
+        } else if (output.length === 0) {
+          await showToast({ style: Toast.Style.Failure, title: "The array is empty" });
         } else {
-          push(<FormattedJsonDetail json={output} />);
+          push(<JsonTreeView json={output} />);
         }
       }
     },

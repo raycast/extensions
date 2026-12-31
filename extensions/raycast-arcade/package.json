@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "raycast-arcade",
   "title": "Raycast Arcade",
-  "description": "Play Tetris, Snake, 2048, Wordle and the Chrome Dino game as ASCII games in Raycast.",
+  "description": "Play Tetris, Snake, 2048, Wordle and Chrome Dino as ASCII games, and Flappy, Snake, Tetris and Pac-Man as widgets in root search.",
   "icon": "raycast-arcade.png",
   "author": "EvanZhouDev",
+  "contributors": [
+    "andreaselia"
+  ],
   "categories": [
     "Fun"
   ],
@@ -53,18 +56,18 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.56.0",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^1.9.0",
     "sound-play": "^1.1.0",
     "svg64": "^2.0.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "1.0.5",
-    "@types/node": "18.8.3",
-    "@types/react": "18.0.9",
-    "eslint": "^7.32.0",
-    "prettier": "^3.0.2",
-    "typescript": "^4.4.3"
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -75,5 +78,31 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "flappy",
+      "title": "Flappy",
+      "description": "Flap through the pipes with Enter or the play button. Your best score is kept.",
+      "interval": "1h"
+    },
+    {
+      "name": "snake",
+      "title": "Snake",
+      "description": "Steer with ⌥ and the arrow keys, eat the food, don't hit yourself. Enter starts, pauses and restarts.",
+      "interval": "1h"
+    },
+    {
+      "name": "tetris",
+      "title": "Tetris",
+      "description": "⌥ left and right move, ⌥↑ rotates, ⌥↓ nudges down, Enter drops. The play button pauses.",
+      "interval": "1h"
+    },
+    {
+      "name": "pacman",
+      "title": "Pac-Man",
+      "description": "⌥ and the arrow keys steer through a small maze with four ghosts and power pellets. Enter starts, pauses and restarts.",
+      "interval": "1h"
+    }
   ]
 }

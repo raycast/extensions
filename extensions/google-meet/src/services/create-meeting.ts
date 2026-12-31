@@ -142,6 +142,8 @@ export async function createMeeting(options: CreateMeetingOptions): Promise<Crea
     : undefined;
 
   try {
+    await adapter.recordExistingMeetings?.();
+
     if (adapter.openCreationUrl) {
       await adapter.openCreationUrl(creationUrl);
     } else {

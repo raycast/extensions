@@ -12,12 +12,13 @@ import {
   getPreferenceValues,
   open,
   showInFinder,
+  showHUD,
   showToast,
   useNavigation,
   Keyboard,
   LocalStorage,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import {
@@ -48,6 +49,16 @@ import { safeTrash, shortError } from "./trash-safe";
 import { TransferTree } from "./transfer-tree";
 import { AppPicker } from "./app-picker";
 import { fuzzyScore } from "./fuzzy";
+import { copyFilesToClipboard } from "./clipboard-files";
+
+async function copyFiles(paths: string[]) {
+  try {
+    const count = await copyFilesToClipboard(paths);
+    await showHUD(`Copied ${count} ${count === 1 ? "file" : "files"}`);
+  } catch (e) {
+    await showFailureToast(e, { title: "Could not copy files" });
+  }
+}
 
 function getPrefs(): Preferences.BrowseFiles {
   try {
@@ -749,6 +760,22 @@ function FileRow(props: {
           </ActionPanel.Section>
 
           <ActionPanel.Section title="Copy">
+            <Action
+              title={
+                props.selectedCount > 0
+                  ? `Copy Selected Files (${props.selectedCount})`
+                  : "Copy File"
+              }
+              icon={Icon.CopyClipboard}
+              shortcut={{ modifiers: ["cmd"], key: "c" }}
+              onAction={() =>
+                copyFiles(
+                  props.selectedCount > 0
+                    ? [...selectedPaths]
+                    : [entry.fullPath],
+                )
+              }
+            />
             <Action.CopyToClipboard
               title="Copy Path"
               content={entry.fullPath}

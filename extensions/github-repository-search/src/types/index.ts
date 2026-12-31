@@ -5,6 +5,8 @@ export interface Repository {
     avatarUrl?: string;
   };
   viewerHasStarred: boolean;
+  /** Absent on history saved before this field was fetched. */
+  isFork?: boolean;
   stargazerCount: number;
   primaryLanguage?: {
     name: string;

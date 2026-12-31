@@ -7,6 +7,8 @@ const STORAGE_PREFIX = MOCK_API ? "mock:" : "";
 
 export const STORAGE_KEYS = {
   clientInfo: `${STORAGE_PREFIX}clientInfo`,
+  /** Held while `fetchClientInfo` requests the accounts (see `withStorageLock`). */
+  clientInfoLock: `${STORAGE_PREFIX}clientInfo:lock`,
   rates: `${STORAGE_PREFIX}rates`,
   pinnedAccounts: `${STORAGE_PREFIX}pinnedAccounts`,
   pinnedRates: `${STORAGE_PREFIX}pinnedRates`,
@@ -62,8 +64,20 @@ export const RATES_TTL = 1000 * 60 * 30;
  * current rate. monobank caches its rates for 5 minutes anyway.
  */
 export const FRESH_RATES_TTL = 1000 * 60 * 5;
-/** How many days of rates `rateHistory` keeps, one snapshot per day. */
-export const RATE_HISTORY_DAYS = 7;
+/** How many days of rates `rateHistory` keeps, one snapshot per day: what the "Currency Rates" widget charts. */
+export const RATE_HISTORY_DAYS = 30;
+
+/**
+ * How old the cached accounts can be before a widget requests them again. Widgets run every time Raycast opens
+ * and on their intervals, so with `CLIENT_INFO_TTL` they would keep using up the one request a minute that the
+ * commands need. Reload in a widget's actions uses `CLIENT_INFO_TTL`.
+ */
+export const WIDGET_CLIENT_INFO_MAX_AGE = MOCK_API ? MOCK_CONFIG.clientInfoTtl : 5 * 60_000;
+/**
+ * How old a widget's data can be before it's marked as out of date. Longer than `WIDGET_CLIENT_INFO_MAX_AGE`, so a
+ * widget that used the cache because another one had just made the request isn't marked.
+ */
+export const WIDGET_STALE_AFTER = 15 * 60_000;
 
 // Statement limits from the monobank API docs.
 /** The longest period one statement request can cover: 31 days and 1 hour, in seconds. */
@@ -201,6 +215,8 @@ export const accountTypeOrder: AccountType[] = [
 
 /** The id of the USD – UAH rate (ISO 4217 numeric codes), the default rate in the menu bar. */
 export const USD_UAH_RATE_ID = "840-980";
+/** The rates the "Currency Rates" widget shows until some are pinned: USD – UAH and EUR – UAH. */
+export const DEFAULT_WIDGET_RATE_IDS = [USD_UAH_RATE_ID, "978-980"];
 
 /**
  * Payment details of Universal Bank, which issues monobank accounts. The MFO is also read from the IBAN

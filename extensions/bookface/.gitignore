@@ -13,3 +13,11 @@ compiled_raycast_rust
 # misc
 .DS_Store
 .claude
+
+# repo-only: stays in the mirror, out of the Store payload
+CLAUDE.md
+LICENSE
+
+# tests stay in the repo, out of the Store payload
+test/
+vitest.config.mts

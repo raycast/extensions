@@ -1,0 +1,84 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nowish",
+  "title": "Nowish",
+  "description": "Start or switch activities and stop timing without opening Nowish's window (requires the Nowish app).",
+  "icon": "icon.png",
+  "author": "jielim36",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "start-activity",
+      "title": "Start Activity",
+      "subtitle": "Nowish",
+      "description": "Type what you're doing now and Nowish starts timing it. Suggestions come from your note and history. Can also be used as a fallback command.",
+      "mode": "view",
+      "keywords": [
+        "timer",
+        "track",
+        "switch",
+        "now",
+        "activity",
+        "time",
+        "task"
+      ],
+      "arguments": [
+        {
+          "name": "activity",
+          "placeholder": "What now? #tag",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "stop-timing",
+      "title": "Stop Timing",
+      "subtitle": "Nowish",
+      "description": "Stop the activity Nowish is timing and show how long it ran.",
+      "mode": "no-view",
+      "keywords": [
+        "timer",
+        "track",
+        "end",
+        "pause",
+        "finish"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "title": "nowish-cli Path",
+      "description": "Leave empty to use the nowish-cli installed with Nowish.",
+      "type": "file",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

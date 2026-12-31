@@ -1,0 +1,121 @@
+{
+  "name": "nori",
+  "private": true,
+  "dependencies": {
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0"
+  },
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "title": "nori",
+  "description": "Search your library and control nori across devices.",
+  "author": "sosjalapeno",
+  "icon": "nori.png",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media"
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "check": "tsc --noEmit",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  },
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Music",
+      "description": "Play songs, albums, artists and playlists or add them to the queue",
+      "mode": "view",
+      "subtitle": "nori"
+    },
+    {
+      "name": "queue",
+      "title": "Manage Queue",
+      "description": "Jump to a song, reorder or remove it",
+      "mode": "view",
+      "subtitle": "nori"
+    },
+    {
+      "name": "output",
+      "title": "Change Output",
+      "description": "Move the current queue to another device or bring it here",
+      "mode": "view",
+      "subtitle": "nori"
+    },
+    {
+      "name": "favorite",
+      "title": "Toggle Favorite",
+      "description": "Change the current song’s favorite status",
+      "mode": "no-view",
+      "subtitle": "nori"
+    },
+    {
+      "name": "history",
+      "title": "Listening History",
+      "description": "Browse songs played on this Mac, newest first",
+      "mode": "view",
+      "subtitle": "nori"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "quick-play",
+      "title": "Quick Play",
+      "description": "Play your pins and recently played albums"
+    },
+    {
+      "name": "your-week",
+      "title": "Last 7 Days on This Mac",
+      "description": "See local listening time and plays, then open listening history"
+    }
+  ],
+  "tools": [
+    {
+      "name": "find-music",
+      "title": "Find Music",
+      "description": "Search nori by song, album, artist or playlist. Use the returned IDs for playback."
+    },
+    {
+      "name": "player",
+      "title": "Read Player",
+      "description": "Read the current song, upcoming queue, outputs, playlists or listening week."
+    },
+    {
+      "name": "play-music",
+      "title": "Play Music",
+      "description": "Play a search result or add it next or last. Play replaces the queue."
+    },
+    {
+      "name": "transport",
+      "title": "Control Playback",
+      "description": "Resume, pause, skip or go back on the active player."
+    },
+    {
+      "name": "pick-output",
+      "title": "Change Output",
+      "description": "Move playback to a device returned by Read Player."
+    },
+    {
+      "name": "set-favorite",
+      "title": "Set Favorite",
+      "description": "Favorite or unfavorite a song by its nori ID."
+    },
+    {
+      "name": "add-song",
+      "title": "Add to Playlist",
+      "description": "Add a selected song to an existing playlist."
+    }
+  ],
+  "license": "MIT"
+}

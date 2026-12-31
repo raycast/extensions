@@ -1,13 +1,8 @@
 import { Icon } from "@raycast/api";
 
-export interface TimezoneId {
-  type: string;
-  region: string;
-}
-
 export interface Timezone {
   timezone: string;
-  utc_offset: string;
+  utc_offset: string; // Refreshed from `timezone` on load, so it follows daylight saving time
   date_time: string;
   unixtime: number;
   alias?: string;
@@ -30,8 +25,8 @@ export interface CurrentTime {
   minute: number;
   seconds: number;
   milliSeconds: number;
-  dateTime: string; // ISO 8601 string
-  date: string; // DD/MM/YYYY format
+  dateTime: string; // ISO 8601 wall-clock time without an offset
+  date: string; // MM/DD/YYYY format
   time: string; // HH:mm format
   timeZone: string; // Time zone string
   dayOfWeek: string; // Day name, e.g., "Sunday"

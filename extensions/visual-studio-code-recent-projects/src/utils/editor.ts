@@ -1,4 +1,4 @@
-import { Application, getApplications } from "@raycast/api";
+import { Application, getApplications, open } from "@raycast/api";
 import { cacheFunc } from "cache-func";
 import { isMac } from "../lib/utils";
 import path from "path";
@@ -18,6 +18,7 @@ const bundleIdMap: Record<string, { macos: string; windows: { name: string; exe:
     windows: { name: "Visual Studio Code - Insiders", exe: "Code - Insiders.exe" },
   },
   Cursor: { macos: "com.todesktop.230313mzl4w4u92", windows: { name: "Cursor", exe: "Cursor.exe" } },
+  "Grok Build": { macos: "com.todesktop.230313mzl4w4u92", windows: { name: "Grok Build", exe: "Grok Build.exe" } },
   "IBM Bob": { macos: "com.ibm.software.bob", windows: { name: "IBM Bob", exe: "IBM Bob.exe" } },
   Kiro: { macos: "dev.kiro.desktop", windows: { name: "Kiro", exe: "Kiro.exe" } },
   Positron: { macos: "com.rstudio.positron", windows: { name: "Positron", exe: "Positron.exe" } },
@@ -52,8 +53,8 @@ export async function getEditorApplication(buildName: string): Promise<Applicati
       const app = apps.find((app) => {
         if (app.bundleId !== bundleId.macos) return false;
 
-        // Special case for Windsurf and Devin where the bundle ID is the same for both builds
-        if (app.bundleId === "com.exafunction.windsurf") {
+        // Some builds share a bundle ID (Windsurf/Devin, Cursor/Grok Build), so match the app name too
+        if (app.bundleId === "com.exafunction.windsurf" || app.bundleId === "com.todesktop.230313mzl4w4u92") {
           return app.path.toLowerCase().includes(`${normalizedBuildName.toLowerCase()}.app`);
         }
 
@@ -77,4 +78,12 @@ export async function getEditorApplication(buildName: string): Promise<Applicati
   }
 
   return undefined;
+}
+
+/**
+ * Open a URL (e.g. `cursor://...`) in the selected build.
+ * Some builds share a URL scheme (Cursor/Grok Build), so pass the app explicitly.
+ */
+export async function openUrlInEditor(url: string, buildName: string) {
+  await open(url, await getEditorApplication(buildName));
 }
