@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fine-goods-gift-catalog",
+    title: "Fine Goods Gift Catalog",
+    description:
+      "Free, read-only Fine Goods gift catalog: search curated gifts, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated Amazon Associates and Refersion affiliate links; Fine Goods may earn commissions. Data sources: https://github.com/enigma-1111/gift-catalog#data-sources--attribution. No account or API key. Official server run by Fine Goods (Enigma). Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://finegoods.io/icon-512.png",
+    homepage: "https://finegoods.io/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finegoods.io/api/mcp/"],
+    },
+    remoteUrl: "https://finegoods.io/api/mcp/",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
