@@ -101,7 +101,8 @@ async function loadFilterOptions(apiKey: string): Promise<FilterOptions> {
 }
 
 export default function WidgetFilterForm({ widget }: { widget?: string }) {
-  const { apiKey } = getPreferenceValues<Preferences>();
+  const { apiKey: rawApiKey } = getPreferenceValues<Preferences>();
+  const apiKey = rawApiKey.trim();
   const initialWidget = WIDGET_OPTIONS.some((option) => option.name === widget)
     ? (widget as string)
     : WIDGET_OPTIONS[0].name;

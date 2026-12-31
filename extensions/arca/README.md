@@ -17,7 +17,7 @@ Add Arca widgets from **Manage Widgets** in Raycast:
 - **Task Pulse**: Counts for overdue, due today, in progress, and high-priority tasks.
 - **Today**: A one-line summary of overdue and due-today work, plus what's coming next.
 - **Upcoming Load**: Weekly charts of task volume from due or start dates over the next four weeks.
-- **Task Breakdown**: Ring gauges showing overdue, done today, in progress, and high-priority shares.
+- **Task Breakdown**: Ring gauges showing overdue, today's progress, in progress, and high-priority shares.
 - **Next Deadline**: A live countdown to your next upcoming due or starting task.
 
 ### Filtering Widgets

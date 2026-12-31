@@ -16,14 +16,16 @@ export default function TaskBreakdownWidget() {
     const dueStr = taskDueDateStr(task);
     return dueStr != null && dueStr < todayStr;
   }).length;
-  const dueToday = openTasks.filter((task) => taskDueDateStr(task) === todayStr).length;
-  const doneToday = allTasks.filter(
-    (task) => COMPLETED_CATEGORIES.has(task.status?.category ?? "") && taskCompletedDateStr(task) === todayStr,
+  const todayTasks = allTasks.filter(
+    (task) => taskDueDateStr(task) === todayStr && task.status?.category !== "cancelled",
+  );
+  const doneToday = todayTasks.filter(
+    (task) => COMPLETED_CATEGORIES.has(task.status?.category ?? "") && taskCompletedDateStr(task) != null,
   ).length;
   const inProgress = openTasks.filter((task) => task.status?.category === "in_progress").length;
   const highPriority = openTasks.filter((task) => task.priority === "urgent" || task.priority === "high").length;
 
-  const todayTotal = dueToday + doneToday;
+  const todayTotal = todayTasks.length;
   const fraction = (count: number, total: number) => (total > 0 ? Math.min(1, count / total) : undefined);
   const percent = (count: number, total: number) => (total > 0 ? `${Math.round((count / total) * 100)}%` : "0%");
   const partialSuffix = error ? ` · ${error}` : "";
@@ -50,14 +52,14 @@ export default function TaskBreakdownWidget() {
         )}
         {todayTotal > 0 && (
           <Widget.Gauges.Item
-            id="done-today"
-            title="Done Today"
+            id="today-progress"
+            title="Today Progress"
             value={`${doneToday}/${todayTotal}`}
             subtitle={`${percent(doneToday, todayTotal)} complete`}
             fraction={fraction(doneToday, todayTotal)}
             color={Color.Green}
             isStale={Boolean(error)}
-            tooltip={`${doneToday} of ${todayTotal} tasks planned for today are done${partialSuffix}`}
+            tooltip={`${doneToday} of ${todayTotal} tasks due today are done${partialSuffix}`}
             actions={itemActionLaunch("planned")}
           />
         )}

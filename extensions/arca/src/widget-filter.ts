@@ -33,7 +33,7 @@ const LEGACY_WORKSPACE_PREFIX = "widget-workspace-filter:";
 const cache = new Cache();
 
 function accountFingerprint(apiKey: string): string {
-  return createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
+  return createHash("sha256").update(apiKey.trim()).digest("hex").slice(0, 16);
 }
 
 function storageKey(apiKey: string, widgetName: string): string {
