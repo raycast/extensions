@@ -1,3 +1,4 @@
+import { runPowerShellScript } from "@raycast/utils";
 import { create } from "fontkitten";
 import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
@@ -81,15 +82,11 @@ export async function getWindowsFonts(systemDirectory: string, userDirectory: st
 export async function getInstalledFonts(): Promise<Font[]> {
   if (process.platform === "win32") {
     // Raycast doesn't always pass Windows directory variables to extensions.
-    const script = `
+    const stdout = await runPowerShellScript(`
       $paths = [Environment]::GetFolderPath('Fonts'), [Environment]::GetFolderPath('LocalApplicationData')
       $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $paths -Compress))
       [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
-    `;
-    const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-      windowsHide: true,
-      timeout: 10000,
-    });
+    `);
     const [system, local] = JSON.parse(stdout);
     if (!system || !local) throw new Error("Windows font directories are unavailable");
     return getWindowsFonts(system, join(local, "Microsoft", "Windows", "Fonts"));
