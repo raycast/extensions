@@ -10,6 +10,7 @@ import {
   environment,
   getPreferenceValues,
   open,
+  openExtensionPreferences,
   showToast,
   Keyboard,
 } from "@raycast/api";
@@ -540,6 +541,22 @@ export default function SearchQoderSessions() {
               : "No Sessions Found"
         }
         description={emptyDescription}
+        actions={
+          error ? (
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => setRefreshKey((value) => value + 1)}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={() => openExtensionPreferences()}
+              />
+            </ActionPanel>
+          ) : undefined
+        }
       />
       {items.map((item) => (
         <List.Item

@@ -126,8 +126,15 @@ export async function loadSessions(
   }
 
   const matchedLocalIds = new Set<string>();
-  for (const item of cliHit.data) matchedLocalIds.add(item.id);
-  for (const item of desktopHit.data) matchedLocalIds.add(item.id);
+  const snippetsById = new Map<string, string>();
+  for (const item of cliHit.data) {
+    matchedLocalIds.add(item.id);
+    if (item.snippet) snippetsById.set(item.id, item.snippet);
+  }
+  for (const item of desktopHit.data) {
+    matchedLocalIds.add(item.id);
+    if (item.snippet) snippetsById.set(item.id, item.snippet);
+  }
 
   const ideIds = new Set(ideHit.data.map((i) => i.id));
   const merged = new Map<string, SessionItem>();
@@ -135,7 +142,8 @@ export async function loadSessions(
   for (const [key, item] of allLocal) {
     if (ideIds.has(item.id)) continue;
     if (effectiveQuery && !matchedLocalIds.has(item.id)) continue;
-    merged.set(key, item);
+    const snippet = snippetsById.get(item.id);
+    merged.set(key, snippet ? { ...item, snippet } : item);
   }
   for (const item of ideHit.data) {
     const localTwin = allLocal.get(item.id);

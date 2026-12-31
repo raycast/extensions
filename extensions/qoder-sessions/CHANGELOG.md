@@ -1,6 +1,6 @@
 # Qoder Sessions Changelog
 
-## [Added Qoder Sessions] - {PR_MERGE_DATE}
+## [Initial Version] - {PR_MERGE_DATE}
 
 - Search Qoder App, Qoder IDE, and Qoder CLI sessions from a single list
 - Filter by source by typing `qoder`, `qoderide`, or `qodercli`
