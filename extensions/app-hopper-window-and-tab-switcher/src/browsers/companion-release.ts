@@ -4,12 +4,6 @@ export interface FirefoxCompanionRelease {
   sha256: string;
 }
 
-export interface SearchCompanionRelease {
-  version: string;
-  zipUrl: string;
-  sha256: string;
-}
-
 export function isCompanionVersion(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -34,9 +28,9 @@ export function hasFirefoxCompanionUpdate(versions: string[], release: FirefoxCo
   return versions.some((version) => isNewerCompanion(release.version, version));
 }
 
-export function searchReleaseLocation(version: string) {
-  if (!isCompanionVersion(version)) throw new Error("Invalid Search companion version");
-  const tag = `search-companion-v${version}`;
-  const name = `app-hopper-search-companion-${version}.zip`;
-  return { tag, name, zipUrl: `https://github.com/chenghsj/app-hopper/releases/download/${tag}/${name}` };
+export function isFirefoxAssetUrl(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^https:\/\/api\.github\.com\/repos\/chenghsj\/app-hopper\/releases\/assets\/[1-9]\d*$/.test(value)
+  );
 }

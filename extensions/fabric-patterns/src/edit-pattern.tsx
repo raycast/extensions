@@ -6,10 +6,11 @@ import { listNames, readText } from "../lib/loaders";
 import { stateFor } from "../lib/states";
 import { patternVariables } from "../lib/variables";
 import { savePattern, visibility } from "../lib/writers";
-import { errorText, PATTERNS_ROOT, shortTime, shownPath, shownText } from "./deliver";
+import { errorText, PATTERNS_ROOT, shownPath, shownText } from "./deliver";
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
 import { saveFailed } from "./editors";
+import { draftNote, restoreDraftAction } from "./draft-offer";
 import { useDraft } from "./use-draft";
 
 const read = (p: string) => readText(p) ?? "";
@@ -17,11 +18,14 @@ const read = (p: string) => readText(p) ?? "";
 /** Edit (or create, with no `name`) one of the user's own patterns. */
 export function EditPattern({
   name,
+  startName = "",
   copiedFrom,
   keepPins,
   onSaved,
 }: {
   name?: string;
+  /** What a new pattern's Name opens with. */
+  startName?: string;
   copiedFrom?: string;
   /** A rename leaves the old name's pin, run count and model pin: a built-in of that name still has them. */
   keepPins?: boolean;
@@ -30,8 +34,9 @@ export function EditPattern({
   const p = prefs();
   const { push, pop } = useNavigation();
   const dir = name ? join(p.myPatternsFolder, name) : undefined;
-  const [newName, setNewName] = useState(name ?? "");
-  const [opened] = useState(() => ({
+  const [newName, setNewName] = useState(name ?? startName);
+  const [opened] = useState<{ name?: string; system: string; user: string }>(() => ({
+    name: newName,
     system: dir ? read(join(dir, "system.md")) : "",
     user: dir ? read(join(dir, "user.md")) : "",
   }));
@@ -40,7 +45,7 @@ export function EditPattern({
   // ISC-124: typing is kept as a draft; an earlier visit's draft is offered, never restored by itself.
   const { draft, dismiss, clear } = useDraft(
     name ? `draft.pattern.${name}` : "draft.new-pattern",
-    { system, user },
+    { name: newName, system, user },
     opened,
   );
   const [nameError, setNameError] = useState<string>();
@@ -86,28 +91,18 @@ export function EditPattern({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save" icon={Icon.SaveDocument} onSubmit={save} />
-          {draft && (
-            <Action
-              title={`Restore Draft from ${shortTime(draft.savedAt)}`}
-              icon={Icon.Undo}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
-              onAction={() => {
-                setSystem(draft.values.system);
-                setUser(draft.values.user);
-                dismiss();
-              }}
-            />
-          )}
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              if (d.name !== undefined) setNewName(d.name); // drafts from before 2026-12-25 have no name
+              setSystem(d.system);
+              setUser(d.user);
+              dismiss();
+            })}
           {dir && <OpenInEditor target={join(dir, "system.md")} shortcut={Keyboard.Shortcut.Common.Open} />}
         </ActionPanel>
       }
     >
-      {draft && (
-        <Form.Description
-          title="Draft"
-          text={`You have an unsaved draft from ${shortTime(draft.savedAt)}. Restore it from the Actions menu (⇧⌘R).`}
-        />
-      )}
+      {draft && draftNote(draft)}
       <Form.TextField
         id="name"
         ref={nameRef}

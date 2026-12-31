@@ -8,6 +8,7 @@ import editingFixture from "./fixtures/tasks-ls-2026.11.0.json";
 import taggedFixture from "./fixtures/tasks-ls-2026.11.5.json";
 import historyFixture from "./fixtures/tasks-history-summary.json";
 import tasks2026125Fixture from "./fixtures/tasks-ls-2026.12.5.json";
+import tasks20261221Fixture from "./fixtures/tasks-ls-2026.12.21.json";
 import {
   canEditTask,
   listTaskHistory,
@@ -222,6 +223,20 @@ describe("parseTasks on mise 2026.12.5", () => {
     const [task] = parseTasks([{ ...tasks2026125Fixture[0], history: { runs: "1" } }]);
     expect(task.name).toBe("hi");
     expect(task).not.toHaveProperty("history");
+  });
+});
+
+describe("mise_env in mise 2026.12.21's task list", () => {
+  it("reads the config environment a task selects, and nothing for a task without one", () => {
+    const [deploy, hi] = parseTasks(tasks20261221Fixture);
+    expect(deploy.miseEnv).toBe("ci,test");
+    expect(hi).not.toHaveProperty("miseEnv");
+  });
+
+  it.each([[undefined], [""], [" , "], [["ci"]], [{ name: "ci" }]])("leaves off %j and keeps the task", (mise_env) => {
+    const [task] = parseTasks([{ ...tasks20261221Fixture[0], mise_env }]);
+    expect(task.name).toBe("deploy");
+    expect(task).not.toHaveProperty("miseEnv");
   });
 });
 

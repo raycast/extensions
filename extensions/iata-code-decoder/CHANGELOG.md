@@ -1,5 +1,15 @@
 # IATA Code Decoder Changelog
 
+## [Offline Airport and Airline Search] - 2026-12-30
+
+- "Decode IATA Airport Code" now uses offline data from OurAirports, since the previously used API isn't available any longer
+- Airport searches prioritize whole words and larger airports, and match plain spellings of letters such as ø, æ, and ł.
+- Closed and under-construction airports are tagged and listed after open airports with the same relevance.
+- New actions: Copy IATA Code (default), Copy Airport Details, and View on OurAirports. Open in Google Maps now searches by airport name and location.
+- "Decode IATA Airline Code" now uses offline data from Wikidata, since the previously used API isn't available any longer
+- New airline actions: Copy IATA Code (default), Copy Airline Details, Open Website, and View on Wikidata. Airline logos and the conditions-of-carriage link are no longer available.
+- Remove the "Decode IATA Aircraft Code" command, since its API isn't available any longer.
+
 ## [Maintenance] - 2025-02-12
 
 - Cleanup unused `.github` files

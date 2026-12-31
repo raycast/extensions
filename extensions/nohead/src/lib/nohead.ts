@@ -1,13 +1,4 @@
-import {
-  Nohead,
-  NotFoundError,
-  type Collection,
-  type ListMeta,
-  type Organization,
-  type Page,
-  type Project,
-  type RecordSchedule,
-} from "@nohead/sdk"
+import { Nohead, type Collection, type ListMeta, type Organization, type Page, type Project } from "@nohead/sdk"
 import { accessToken, apiFetch } from "./auth"
 import { API, CLIENT } from "./api"
 import { webOrigin } from "./urls"
@@ -53,17 +44,4 @@ export function pageOf<T, Meta extends ListMeta>(page: Page<T, Meta>) {
 
 export function web(): string {
   return webOrigin(API)
-}
-
-/**
- * A record's schedule, or null when it has none, which Nohead says with a
- * 404 `not_scheduled`: a record that isn't there is a 404 too, and fails.
- */
-export function scheduleOf(projectId: string, recordId: string): Promise<RecordSchedule | null> {
-  return nohead(projectId)
-    .records.getSchedule(recordId)
-    .catch((error: unknown) => {
-      if (error instanceof NotFoundError && error.details.some((d) => d.code === "not_scheduled")) return null
-      throw error
-    })
 }

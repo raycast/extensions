@@ -173,7 +173,7 @@
         {
           "name": "indicatorStyle",
           "title": "Indicator Style",
-          "description": "Dials show plan allowance and reset time. Choose Nested Rings or Numbers Only to see credits and session tokens.",
+          "description": "Metric slots apply to Nested Rings and Numbers Only.",
           "type": "dropdown",
           "required": false,
           "default": "rings",
@@ -189,13 +189,17 @@
             {
               "title": "Numbers Only",
               "value": "numbers"
+            },
+            {
+              "title": "Activity Chart",
+              "value": "chart"
             }
           ]
         },
         {
           "name": "accentColor",
           "title": "Accent Color",
-          "description": "Choose the color pair for rings and dials.",
+          "description": "Color for rings, dials, and the activity chart.",
           "type": "dropdown",
           "required": false,
           "default": "blue",
@@ -223,6 +227,228 @@
             {
               "title": "Yellow",
               "value": "yellow"
+            }
+          ]
+        },
+        {
+          "name": "primaryAction",
+          "title": "Open on Enter",
+          "description": "Choose what opens when you click the widget or press Enter.",
+          "type": "dropdown",
+          "required": false,
+          "default": "usage-stats",
+          "data": [
+            {
+              "title": "Usage Stats",
+              "value": "usage-stats"
+            },
+            {
+              "title": "Search Threads",
+              "value": "search-threads"
+            },
+            {
+              "title": "Open Codex",
+              "value": "open-codex"
+            }
+          ]
+        },
+        {
+          "name": "metric1",
+          "title": "Metric 1",
+          "description": "First reading, also shown on the smallest card.",
+          "type": "dropdown",
+          "required": false,
+          "default": "plan",
+          "data": [
+            {
+              "title": "Plan Left (Weekly First)",
+              "value": "plan"
+            },
+            {
+              "title": "Plan Reset",
+              "value": "reset"
+            },
+            {
+              "title": "Credit Balance or Spend",
+              "value": "credits"
+            },
+            {
+              "title": "Session Tokens",
+              "value": "session"
+            },
+            {
+              "title": "Other Plan Limit",
+              "value": "secondary"
+            },
+            {
+              "title": "Monthly Credits Used",
+              "value": "spend"
+            },
+            {
+              "title": "Tokens Today",
+              "value": "today"
+            },
+            {
+              "title": "Tokens in Last 7 Days",
+              "value": "week"
+            },
+            {
+              "title": "Usage Forecast",
+              "value": "pace"
+            },
+            {
+              "title": "Hidden",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "name": "metric2",
+          "title": "Metric 2",
+          "description": "Select Hidden to skip this position.",
+          "type": "dropdown",
+          "required": false,
+          "default": "reset",
+          "data": [
+            {
+              "title": "Plan Left (Weekly First)",
+              "value": "plan"
+            },
+            {
+              "title": "Plan Reset",
+              "value": "reset"
+            },
+            {
+              "title": "Credit Balance or Spend",
+              "value": "credits"
+            },
+            {
+              "title": "Session Tokens",
+              "value": "session"
+            },
+            {
+              "title": "Other Plan Limit",
+              "value": "secondary"
+            },
+            {
+              "title": "Monthly Credits Used",
+              "value": "spend"
+            },
+            {
+              "title": "Tokens Today",
+              "value": "today"
+            },
+            {
+              "title": "Tokens in Last 7 Days",
+              "value": "week"
+            },
+            {
+              "title": "Usage Forecast",
+              "value": "pace"
+            },
+            {
+              "title": "Hidden",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "name": "metric3",
+          "title": "Metric 3",
+          "description": "Duplicate and unavailable readings are skipped.",
+          "type": "dropdown",
+          "required": false,
+          "default": "credits",
+          "data": [
+            {
+              "title": "Plan Left (Weekly First)",
+              "value": "plan"
+            },
+            {
+              "title": "Plan Reset",
+              "value": "reset"
+            },
+            {
+              "title": "Credit Balance or Spend",
+              "value": "credits"
+            },
+            {
+              "title": "Session Tokens",
+              "value": "session"
+            },
+            {
+              "title": "Other Plan Limit",
+              "value": "secondary"
+            },
+            {
+              "title": "Monthly Credits Used",
+              "value": "spend"
+            },
+            {
+              "title": "Tokens Today",
+              "value": "today"
+            },
+            {
+              "title": "Tokens in Last 7 Days",
+              "value": "week"
+            },
+            {
+              "title": "Usage Forecast",
+              "value": "pace"
+            },
+            {
+              "title": "Hidden",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "name": "metric4",
+          "title": "Metric 4",
+          "description": "Shown on the first page at full width.",
+          "type": "dropdown",
+          "required": false,
+          "default": "session",
+          "data": [
+            {
+              "title": "Plan Left (Weekly First)",
+              "value": "plan"
+            },
+            {
+              "title": "Plan Reset",
+              "value": "reset"
+            },
+            {
+              "title": "Credit Balance or Spend",
+              "value": "credits"
+            },
+            {
+              "title": "Session Tokens",
+              "value": "session"
+            },
+            {
+              "title": "Other Plan Limit",
+              "value": "secondary"
+            },
+            {
+              "title": "Monthly Credits Used",
+              "value": "spend"
+            },
+            {
+              "title": "Tokens Today",
+              "value": "today"
+            },
+            {
+              "title": "Tokens in Last 7 Days",
+              "value": "week"
+            },
+            {
+              "title": "Usage Forecast",
+              "value": "pace"
+            },
+            {
+              "title": "Hidden",
+              "value": "off"
             }
           ]
         }

@@ -126,6 +126,8 @@ test("empty selection keeps document handling", async () =>
   assert.deepEqual(await route("host", false, "/tmp/document"), ["picker", "document"]));
 test("empty selection keeps browser links", async () =>
   assert.deepEqual(await route("host", false, "", "https://example.com"), ["picker", "document", "browser"]));
+test("an aborted browser copy skips the configured fallback", async () =>
+  assert.deepEqual(await route("host", false, "", null), ["picker", "document", "browser"]));
 test("empty selection keeps the configured unsupported action", async () =>
   assert.deepEqual(await route("host", false), ["picker", "document", "browser", "configured-fallback"]));
 test("errors in the reader preserve the fallback path", async () => {
