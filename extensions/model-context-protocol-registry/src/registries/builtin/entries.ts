@@ -6892,6 +6892,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.crevio.co/mcp",
   },
   {
+    name: "sealroom",
+    title: "Sealroom",
+    description:
+      "Share confidential documents through protected links, run data rooms, collect e-signatures and see who read which page. More than 200 tools, including creating links, building rooms, sending signature requests, reading analytics and asking documents questions with page citations. Hosted remote Streamable HTTP server; OAuth 2.1 sign-in with dynamic client registration, or an API key. Business plan; new teams get a 14-day trial with no card.",
+    icon: "https://raw.githubusercontent.com/sealroom/sealroom-mcp/main/icon.png",
+    homepage: "https://sealroom.com/docs/developer/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sealroom.com/mcp"],
+    },
+    remoteUrl: "https://mcp.sealroom.com/mcp",
+  },
+  {
     name: "csolar-energia",
     title: "CSolar Energia",
     description:
