@@ -2,7 +2,21 @@
 
 Shotbolt is a menu-bar screenshot and screen-recording utility for Mac that keeps annotations as editable layers and lets you search old captures by text.
 
+This extension uses Shotbolt's [URL scheme](https://shotbolt.app/help#automation) to bring many of its capture, recording, annotation, and workflow features directly into Raycast, without requiring you to learn the underlying commands or syntax.
+
 This is an unofficial community extension for [Shotbolt](https://shotbolt.app/).
+
+## Overview of Features
+
+- Capture an area, window, or full screen.
+- Start a timer, capture scrolling content, or capture multiple areas.
+- Extract text (OCR) and tables from your screen.
+- Record your screen or create a step-by-step guide.
+- Open Shotbolt History, restore the last dismissed Quick Access card, and copy your last capture.
+- Annotate or pin images from files in Finder or your clipboard.
+- Create up to three custom presets, including named Shotbolt workflows, for more advanced use cases.
+- Use the new Ask Shotbolt Help to get help with Shotbolt.
+- Start captures and run saved presets using Raycast AI with `@shotbolt`.
 
 ## Installation and Setup
 
@@ -24,8 +38,8 @@ A capture preset can use one action. To run several steps, set up a workflow in 
 
 ## Use of AI
 
-AI assisted development tools were used to author this project, including the code, docs, and build & lint checks. Manual testing was done by a human inside Raycast and Shotbolt. Humans also wrote this README.md.
+AI assisted development tools were used to author this project, including the code, docs, and build & lint checks. Manual testing was done by a human inside Raycast and Shotbolt. A human also wrote this README.md.
 
 ## License
 
-The extension’s code and documentation are available under the [MIT License](LICENSE). The Shotbolt and Raycast names and artwork belong to their respective owners.
+The extension’s code and documentation are available under the [MIT License](https://github.com/23maverick23/shotbolt-raycast/blob/main/LICENSE). The Shotbolt and Raycast names and artwork belong to their respective owners.
