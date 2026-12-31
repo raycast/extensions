@@ -15,6 +15,7 @@ import {
 } from "@/lib/utils/formatting";
 import { InstanceActions } from "@/lib/components/InstanceActions";
 import { SeriesDetail } from "@/lib/components/SeriesDetail";
+import EditSeriesTagsForm from "@/lib/components/EditSeriesTagsForm";
 import { Shortcuts } from "@/lib/utils/shortcuts";
 
 type FilterStatus = "all" | "available" | "missing";
@@ -180,6 +181,14 @@ function SeriesGridItem({
               target={<SeriesDetail content={content} />}
               shortcut={Shortcuts.viewDetails}
             />
+            {instanceState.instance && (
+              <Action.Push
+                title="Edit Tags"
+                icon={Icon.Tag}
+                target={<EditSeriesTagsForm series={series} instance={instanceState.instance} onSaved={onRefresh} />}
+                shortcut={Shortcuts.editTags}
+              />
+            )}
             {series.path && (
               <Action.CopyToClipboard
                 title="Copy Path"

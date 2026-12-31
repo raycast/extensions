@@ -11,6 +11,10 @@
 - Close tabs
 - Create new window in **Google Chrome**
 
+## Full Disk Access
+
+macOS can block Raycast from reading Chrome's history and bookmarks. To search them, allow Raycast in System Settings → Privacy & Security → Full Disk Access, then restart Raycast.
+
 ## Search Features
 
 The extension supports advanced search functionality with exclude terms:

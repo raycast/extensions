@@ -25,6 +25,84 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "fine-goods-gift-catalog",
+    title: "Fine Goods Gift Catalog",
+    description:
+      "Free, read-only Fine Goods gift catalog: search curated gifts, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated Amazon Associates and Refersion affiliate links; Fine Goods may earn commissions. Data sources: https://github.com/enigma-1111/gift-catalog#data-sources--attribution. No account or API key. Official server run by Fine Goods (Enigma). Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://finegoods.io/icon-512.png",
+    homepage: "https://finegoods.io/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finegoods.io/api/mcp/"],
+    },
+    remoteUrl: "https://finegoods.io/api/mcp/",
+  },
+  {
+    name: "guest-posting-sites",
+    title: "Guest Posting Sites",
+    description:
+      "Browse a directory of guest-posting sites, with free and paid entries, categories, countries, quoted placement prices and external links. The MCP server is free and read-only; paid placements may cost money outside the server, which cannot place orders or accept payments. No account or API key required.",
+    icon: getFavicon("https://guestposting-yambroz.pages.dev/"),
+    homepage: "https://guestposting-yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-jobs",
+    title: "Yambroz Jobs",
+    description:
+      "Search job listings by keyword and country and open the original application links. Yambroz documents registered employers and official sources, but does not identify the underlying APIs or feeds. Free and read-only; no account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/"),
+    homepage: "https://yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-free-tools",
+    title: "Yambroz Free Tools",
+    description:
+      "Find links to free online tools for text, images, PDFs, SEO, calculators, and converters, organized by category. Free read-only directory search; it does not run the linked tools. No account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/tools/"),
+    homepage: "https://yambroz.pages.dev/tools/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "hypepaper",
+    title: "HypePaper",
+    description:
+      "Search machine learning papers, compare reported benchmark results, find code and follow citations from arXiv and conference papers, GitHub, Semantic Scholar and OpenAlex (https://hypepaper.app/about). Benchmarks are not independently reproduced; full text is limited to openly licensed papers, with abstracts or short excerpts otherwise. Tools can also add or remove benchmark watches, acknowledge alerts, and save library syntheses. Requires a HypePaper account: 100 monthly credits on the free plan, paid plans offer more, and some AI-powered tools additionally consume AI credits (https://hypepaper.app/docs/mcp). Official server run by HypePaper. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://hypepaper.app/icon-512.png",
+    homepage: "https://hypepaper.app/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.hypepaper.app/api/v1/mcp/oauth"],
+    },
+    remoteUrl: "https://api.hypepaper.app/api/v1/mcp/oauth",
+  },
+  {
+    name: "openalternative",
+    title: "OpenAlternative",
+    description:
+      "Find ranked open source alternatives to proprietary software by license, declared Docker Compose service count, and latest release platform, with dated GitHub activity and first-party sourced task answers. Free, read-only, no account or API key. Sources include GitHub repository metadata, GitDiscover and openly licensed datasets (https://openalternative.org/methodology/). Independent service, not affiliated with openalternative.co. Official server run by openalternative.org. Hosted Streamable HTTP server at https://openalternative.org/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://openalternative.org/assets/apple-touch-icon.png",
+    homepage: "https://openalternative.org/api/#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://openalternative.org/mcp"],
+    },
+    remoteUrl: "https://openalternative.org/mcp",
+  },
+  {
     name: "set-to-send",
     title: "Set to Send",
     description:
@@ -641,6 +719,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
     },
     remoteUrl: "https://pochi.icery.tw/mcp",
+  },
+  {
+    name: "bundle",
+    title: "Bundle",
+    description:
+      "Read and work with your Bundle team workspace: channels, pages, tasks, calendar, mail and sales. Choose one workspace and grant permissions by area at sign-in. Reads are enabled by default; write access, sending mail and sales access require opt-in. Granted write permissions can send, edit or delete messages, change calendar events and manage mail and sales records. Writes appear in the workspace audit log, and connections can be revoked in account settings. Official server run by BigSmall, the maker of Bundle. Hosted Streamable HTTP server at https://app.bundle.direct/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a Bundle workspace (14-day free trial without a card, then $49.99/month per workspace; extra storage and AI usage may cost more).",
+    icon: "https://bundle.direct/favicon.svg",
+    homepage: "https://bundle.direct/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.bundle.direct/mcp"],
+    },
+    remoteUrl: "https://app.bundle.direct/mcp",
   },
   {
     name: "rebots",
@@ -3398,6 +3489,26 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://trustline.app/api/mcp"],
     },
     remoteUrl: "https://trustline.app/api/mcp",
+  },
+  {
+    name: "iptorch",
+    title: "IPtorch",
+    description:
+      "Prior-art and invalidity search for mechanical patents. Search US granted patents from 1976 and European Patent Office publications from December 1978, read claims and descriptions, and order a claim chart that quotes the passage for each claim limitation. Semantic search and patent text are free; invalidity searches are charged to your IPtorch balance, with an estimate on request. Official server run by IPtorch. An IPtorch account and API key are required.",
+    icon: "https://iptorch.com/apple-touch-icon.png",
+    homepage: "https://iptorch.com/agents",
+    apiKeyUrl: "https://iptorch.com/account#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "iptorch-mcp"],
+      env: {
+        IPTORCH_API_KEY: "ipt_YOUR_KEY",
+      },
+    },
+    remoteUrl: "https://iptorch.com/mcp",
+    headers: {
+      Authorization: "Bearer ipt_YOUR_KEY",
+    },
   },
   {
     name: "spatial-compiler",
@@ -10709,6 +10820,82 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
     },
     remoteUrl: "https://api.tickwire.io/mcp",
+  },
+  {
+    name: "strata-solana-tools",
+    title: "Strata Solana Tools",
+    description:
+      "Research Solana tokens and public wallet addresses: mint and freeze authority, Token-2022 extensions, holder concentration, indicative safety scores, and market data from public Solana RPC, Dexscreener and Jupiter. Also provides text readability, web page extraction, prompt-injection scanning and academic paper search. Research tools do not execute trades; scores are informational, not investment advice. The hosted service logs IP addresses for up to 30 days (https://strataagent.pythonanywhere.com/privacy). No account or key for 500 free calls per IP per day; additional calls and the premium token report cost 0.01 USDC via x402, requiring a payment transaction. Separate card-paid API plans are advertised from $9/month (https://strataagent.pythonanywhere.com/docs). Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://strataagent.pythonanywhere.com/icon.png",
+    homepage: "https://github.com/qhuanwrites/strata-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://strataagent.pythonanywhere.com/mcp"],
+    },
+    remoteUrl: "https://strataagent.pythonanywhere.com/mcp",
+  },
+  {
+    name: "askserp",
+    title: "AskSERP",
+    description:
+      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Data comes from the official Google Search Console, Google Analytics Admin and Data, and Bing Webmaster APIs; page speed checks use the PageSpeed Insights API. The Google Search Console permission allows reading and submitting sitemaps; Analytics is optional and read-only. It can also submit page addresses to Bing and IndexNow on request. Closed source: 15 free lookups without a card, then a one-time US$59 purchase plus applicable taxes, with account and usage limits (https://askserp.com/docs/limits). Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with AskSERP account sign-in and separate Google authorization. Google's app verification is pending, and direct Raycast OAuth is not supported yet.",
+    homepage: "https://askserp.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.askserp.com/mcp"],
+    },
+  },
+  {
+    name: "iprwise",
+    title: "IPRwise",
+    description:
+      "Trademark, patent and design research: IP rules for 191 countries with official sources, filing routes, statutory deadlines, official fees, WIPO Madrid refusals, EPO and USPTO records, and IP attorney search. 36 read-only tools. Free with an IPRwise account and OAuth sign-in; up to 300 calls per day, with separate live-register limits. Reference information, not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/iprwise-eklenti/main/assets/iprwise-512.png",
+    homepage: "https://www.iprwise.com/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.iprwise.com/mcp"],
+    },
+    remoteUrl: "https://www.iprwise.com/mcp",
+  },
+  {
+    name: "imzala",
+    title: "imzala.net",
+    description:
+      "Turkish case law and legislation: search and read 11.7M Yargıtay, Danıştay, Constitutional Court and regional court decisions, read current statutes article by article, verify citations, calculate legal deadlines, interest and fees, and search TÜRKPATENT bulletins. Requires an imzala.net account and OAuth sign-in. A 14-day free trial includes 900 calls; afterward limited search and citation verification remain free. Full access requires a metered paid plan, starting at 249 TRY per 60 days; quota exhaustion stops use without extra charges. Verify against official sources; not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-eklenti/main/assets/logo-400.png",
+    homepage: "https://imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/mcp",
+  },
+  {
+    name: "imzala-musavir",
+    title: "imzala Mali Müşavir",
+    description:
+      "Turkish tax and accounting research for SMMM and YMM offices: GİB tax rulings (özelge), tax legislation and case law, invoice checks, VAT and ledger reconciliation, trial balance anomaly checks. Requires an imzala.net account and OAuth sign-in. A 14-day free trial includes 300 calls, with a 60-day trial for eligible accounting professionals. Limited search and citation verification remain free; full access requires a metered paid plan from 249 TRY per 60 days. Quota exhaustion stops use without extra charges. Verify against official sources; not accounting or tax advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-musavir-eklenti/main/assets/musavir-icon-512.png",
+    homepage: "https://musavir.imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/musavir/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/musavir/mcp",
+  },
+  {
+    name: "maako",
+    title: "Maako",
+    description:
+      "Set up games and draws for a group from chat: live leaderboards, fair teams, tournament brackets (single and double elimination, round robin), trivia, Secret Santa name draws, White Elephant order, handing out a list, and squares grids. Each game comes with a link that opens it ready to run; everyone else follows or joins on their own device. 11 tools; none deletes a game. Free to use. Games are retained by Maako for up to 90 days, and anyone with the organizer link can manage the game. Keep organizer links private. See https://maako.app/privacy/. Official server run by Woest, the maker of Maako. Hosted Streamable HTTP server at https://maako.app/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key.",
+    icon: "https://maako.app/icons/icon-512.png",
+    homepage: "https://maako.app/agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maako.app/mcp/"],
+    },
+    remoteUrl: "https://maako.app/mcp/",
   },
   {
     name: "baywick-property-market",
