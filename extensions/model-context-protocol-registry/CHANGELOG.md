@@ -3,6 +3,9 @@
 ## [Add Famulor MCP Server] - {PR_MERGE_DATE}
 
 - Add Famulor to the official registry: AgentOS: One AI agent. Every channel. Build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast (Famulor workspace API key as a Bearer header) and an `mcp-remote` fallback for other clients (OAuth sign-in or API key). Tools can place calls, send messages and change workspace data depending on the approved permissions. Your Famulor plan must include Connect AI / MCP. Calls, SMS, email and phone numbers use credits from your Famulor workspace balance at your workspace rates; see https://docs.famulor.io/billing/minutes.
+## [Add Chroma Audio MCP Server] - 2026-12-31
+
+- Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
 

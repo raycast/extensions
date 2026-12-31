@@ -10936,6 +10936,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
   },
+  {
+    name: "chroma-audio",
+    title: "Chroma Audio",
+    description:
+      "Search Chroma Audio studio plugins for Windows and macOS, inspect plugin specs, build mixing and mastering signal chains, browse free plugins and Chroma Pocket, compare licensing tiers, and fetch published SHA-256 reference checksums. The read-only MCP server is free; paid plugin bundles cost $5 or $15 one-time, with a $10 upgrade option. Desktop plugin binaries are unsigned. Official server run by Chroma Audio. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/haidood/chroma-audio-mcp/main/assets/icon-400.png",
+    homepage: "https://haidood.github.io/chroma-release/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
+    },
+    remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
