@@ -24,8 +24,15 @@ import { formatDuration } from "./utils/time";
 
 export default function Dictate() {
   const preferences = getPreferenceValues<Preferences>();
-  const { isRecording, recordingDuration, recordingPath, startRecording, stopRecording, cancelRecording } =
-    useAudioRecorder();
+  const {
+    isRecording,
+    recordingDuration,
+    recordingPath,
+    error: recorderError,
+    startRecording,
+    stopRecording,
+    cancelRecording,
+  } = useAudioRecorder();
 
   const [transcriptionState, setTranscriptionState] = useState<TranscriptionState>("idle");
   const [transcription, setTranscription] = useState<string>("");
@@ -34,6 +41,13 @@ export default function Dictate() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [searchText, setSearchText] = useState<string>("");
   const isCancelledRef = useRef(false);
+
+  useEffect(() => {
+    if (recorderError && !isCancelledRef.current) {
+      setTranscriptionState("error");
+      setErrorMessage(recorderError);
+    }
+  }, [recorderError]);
 
   useEffect(() => {
     const autoStart = async () => {
@@ -295,7 +309,7 @@ export default function Dictate() {
     return (
       <List searchBarPlaceholder="Dictation setup or retry options...">
         <List.Item
-          title="Cannot Start OpenAI Dictation"
+          title="OpenAI Dictation Error"
           icon={Icon.XMarkCircle}
           subtitle={errorMessage}
           actions={

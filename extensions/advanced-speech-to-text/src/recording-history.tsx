@@ -483,7 +483,7 @@ export default function RecordingHistory() {
                       />
                       <Action
                         title="Reset Overlay Position to Center"
-                        icon={Icon.WindowBottomCenter}
+                        icon={Icon.AppWindow}
                         onAction={handleResetOverlayPosition}
                       />
                       <Action
