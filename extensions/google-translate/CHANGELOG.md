@@ -4,6 +4,10 @@
 
 - Fixed Text-To-Speech on Windows
 
+## [Update Icon] - 2026-12-28
+
+- Update Google Translate icon
+
 ## [Faster translations] - 2026-11-05
 
 - Each translation saves 3.02 MiB and 1,739 ms
