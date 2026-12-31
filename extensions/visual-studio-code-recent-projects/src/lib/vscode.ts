@@ -181,6 +181,11 @@ function getVSCodeCLIFilename(): string {
   const availableCliPaths = cliPaths();
   const name = availableCliPaths[getBuildNamePreference()];
   if (!name || name.length <= 0) {
+    if (!isWin && !isMac) {
+      throw new Error(
+        `${getBuildNamePreference()} is not supported on Linux. Select Code in the extension preferences.`,
+      );
+    }
     return availableCliPaths.Code;
   }
   return name;
@@ -273,9 +278,14 @@ function resolveWindowsProductJSONPath(installDir: string): string {
   }
 }
 
-export function getProductJSONPath(): string {
+export function getProductJSONPath(): string | undefined {
   const programPathsForPlatform = programPaths();
-  const programPath = programPathsForPlatform[getBuildNamePreference()] || programPathsForPlatform.Code;
+  const fallbackProgramPath = isWin || isMac ? programPathsForPlatform.Code : undefined;
+  const programPath = programPathsForPlatform[getBuildNamePreference()] || fallbackProgramPath;
+
+  if (!programPath) {
+    return undefined;
+  }
 
   if (isWin) {
     return resolveWindowsProductJSONPath(programPath);

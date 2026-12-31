@@ -261,8 +261,17 @@ function LocalItem(
 
   const getAction =
     (revert = false) =>
-    () =>
-      openLocalProject(props.uri, editorApp, closeOtherWindows !== revert, isFileEntry(props.entry));
+    async () => {
+      try {
+        await openLocalProject(props.uri, editorApp, closeOtherWindows !== revert, isFileEntry(props.entry));
+      } catch (error) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: `Failed to open in ${build}`,
+          message: getErrorMessage(error),
+        });
+      }
+    };
 
   const accessories = [];
   if (showGitBranch && gitBranch) {
