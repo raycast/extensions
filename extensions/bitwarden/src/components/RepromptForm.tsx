@@ -1,6 +1,8 @@
-import { Action, ActionPanel, Form, getPreferenceValues, Icon } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
+import { captureException } from "~/utils/development";
 import { platform } from "~/utils/platform";
+import { isBiometricUnlockAvailable } from "~/utils/preferences";
 
 export type RepromptFormProps = {
   description: string;
@@ -9,8 +11,7 @@ export type RepromptFormProps = {
 
 const RepromptForm = (props: RepromptFormProps) => {
   const { description, onConfirm } = props;
-  const { biometricUnlock: biometricUnlockPreference } = getPreferenceValues<AllPreferences>();
-  const biometricsAvailable = !!biometricUnlockPreference && platform === "macos";
+  const biometricsAvailable = isBiometricUnlockAvailable();
 
   const [isLoading, setIsLoading] = useState(false);
   const [password, setPassword] = useState("");
@@ -22,8 +23,9 @@ const RepromptForm = (props: RepromptFormProps) => {
     setIsLoading(true);
     try {
       await onConfirm(password);
-    } catch {
-      /* verification errors are surfaced by the caller */
+    } catch (error) {
+      captureException("Failed to confirm master password", error);
+      await showToast(Toast.Style.Failure, "Confirmation failed", "Please try again");
     } finally {
       setIsLoading(false);
     }
@@ -72,7 +74,10 @@ const RepromptForm = (props: RepromptFormProps) => {
                 icon={Icon.Fingerprint}
                 title="Confirm with Touch ID"
                 onAction={() => handleConfirm("")}
-                shortcut={{ key: "return", modifiers: ["cmd"] }}
+                shortcut={{
+                  macOS: { key: "return", modifiers: ["cmd"] },
+                  Windows: { key: "return", modifiers: ["ctrl"] },
+                }}
               />
             )}
             <Action

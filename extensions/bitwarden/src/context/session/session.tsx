@@ -17,6 +17,7 @@ import { captureException } from "~/utils/development";
 import useOnceEffect from "~/utils/hooks/useOnceEffect";
 import { hashMasterPasswordForReprompting } from "~/utils/passwords";
 import { platform } from "~/utils/platform";
+import { isBiometricUnlockAvailable } from "~/utils/preferences";
 
 export type Session = {
   active: boolean;
@@ -111,12 +112,6 @@ export function SessionProvider(props: SessionProviderProps) {
     await cleanupPostLogout();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "logout" });
-  }
-
-  /** Whether the biometric unlock feature is enabled and supported on this platform. */
-  function isBiometricUnlockAvailable(): boolean {
-    const { biometricUnlock } = getPreferenceValues<AllPreferences>();
-    return !!biometricUnlock && platform === "macos";
   }
 
   /**

@@ -64,6 +64,15 @@ jest.mock(
       },
     },
     showToast: jest.fn(),
+    Form: Object.assign(jest.fn(), {
+      PasswordField: jest.fn(),
+      TextField: jest.fn(),
+      Description: jest.fn(),
+    }),
+    ActionPanel: jest.fn(),
+    Action: Object.assign(jest.fn(), {
+      SubmitForm: jest.fn(),
+    }),
     Clipboard: {
       copy: jest.fn(),
       clear: jest.fn(),

@@ -15,7 +15,7 @@ import {
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
-import { getLabelForTimeoutPreference } from "~/utils/preferences";
+import { getLabelForTimeoutPreference, isBiometricUnlockAvailable } from "~/utils/preferences";
 
 type UnlockFormProps = {
   pendingAction?: Promise<void>;
@@ -25,8 +25,7 @@ type UnlockFormProps = {
 const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
   const bitwarden = useBitwarden();
   const { userMessage, serverMessage, shouldShowServer } = useVaultMessages();
-  const { biometricUnlock: biometricUnlockPreference } = getPreferenceValues<AllPreferences>();
-  const biometricsAvailable = !!biometricUnlockPreference && platform === "macos";
+  const biometricsAvailable = isBiometricUnlockAvailable();
 
   const [isLoading, setLoading] = useState(false);
   const [unlockError, setUnlockError] = useState<string>();
@@ -215,7 +214,10 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
                   icon={Icon.Fingerprint}
                   title="Unlock with Touch ID"
                   onAction={onSubmitBiometric}
-                  shortcut={{ key: "return", modifiers: ["cmd"] }}
+                  shortcut={{
+                    macOS: { key: "return", modifiers: ["cmd"] },
+                    Windows: { key: "return", modifiers: ["ctrl"] },
+                  }}
                 />
               )}
               <Action

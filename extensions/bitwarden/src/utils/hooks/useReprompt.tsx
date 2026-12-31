@@ -3,6 +3,8 @@ import { execa } from "execa";
 import RepromptForm from "~/components/RepromptForm";
 import { useSession } from "~/context/session";
 import { captureException } from "~/utils/development";
+import { platform } from "~/utils/platform";
+import { isBiometricUnlockAvailable } from "~/utils/preferences";
 
 export type UserRepromptActionProp = { closeForm: () => void };
 export type UseRepromptAction = (props: UserRepromptActionProp) => boolean | Promise<boolean>;
@@ -22,6 +24,7 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
 
   /** Best-effort: the Touch ID prompt steals focus and hides the Raycast window, bring it back. */
   async function reopenWindow() {
+    if (platform !== "macos") return;
     try {
       await execa("open", ["-b", "com.raycast.macos"]);
     } catch (error) {
@@ -30,11 +33,19 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
   }
 
   async function handleConfirm(password: string) {
-    const isPasswordCorrect = await session.confirmMasterPassword(password);
+    const attemptedBiometrics = password.length === 0 && isBiometricUnlockAvailable();
+    let isPasswordCorrect = false;
+    try {
+      isPasswordCorrect = await session.confirmMasterPassword(password);
+    } catch (error) {
+      captureException("Failed to confirm master password", error);
+      await showToast(Toast.Style.Failure, "Confirmation failed", "Please try again");
+      if (attemptedBiometrics) await reopenWindow();
+      return;
+    }
+
     if (!isPasswordCorrect) {
-      if (password.length === 0) {
-        // Biometric re-verification failed (dismissed, timed out, unavailable, or the
-        // feature is off and the empty submit was never a Touch ID attempt).
+      if (attemptedBiometrics) {
         await showToast(Toast.Style.Failure, "Confirmation failed", "Enter your master password to confirm");
         await reopenWindow();
       } else {
@@ -42,7 +53,7 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
       }
       return;
     }
-    if (password.length === 0) await reopenWindow();
+    if (attemptedBiometrics) await reopenWindow();
     pop();
 
     /* using a setTimeout here fixes a bug where the RepromptForm flashes when you pop back to the previous screen.
