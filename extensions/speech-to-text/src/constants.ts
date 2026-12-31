@@ -61,6 +61,9 @@ export function buildCompletePrompt(promptText?: string, userTerms?: string, hig
   return parts.join(" ");
 }
 
+// Groq accepts direct uploads of up to 25 MB. Stay just below it to leave room for the other request fields.
+export const MAX_UNCOMPRESSED_UPLOAD_SIZE = 24 * 1000 * 1000;
+
 // Sox Configuration
 export const SOX_CONFIG = {
   CHANNELS: 1, // Mono channel
