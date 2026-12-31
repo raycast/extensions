@@ -12064,4 +12064,17 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://myjoyu.com/mcp",
   },
+  {
+    name: "ai-k-stock-data",
+    title: "AI K-Stock Data",
+    description:
+      "Free daily end-of-day data for KOSPI, KOSDAQ and KONEX listed companies in South Korea: prior-day settled close (not real-time; ETFs not covered), market capitalization, DART regulatory filings (filing dates from the official OpenDART API; receipt times from DART's public Recent Disclosures list) with market session and post-filing price paths, and earnings including provisional figures. Read-only, 12 tools, no sign-up, no API key, no request quota. Official server run by SB Co., Ltd. (Seoul). Hosted Streamable HTTP server at https://mcp.aikstockdata.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Published data uses license aiksd-public-1.2 (non-commercial use with attribution); source code is MIT.",
+    icon: "https://aikstockdata.com/img/logo_mark.png",
+    homepage: "https://aikstockdata.com/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.aikstockdata.com/mcp"],
+    },
+    remoteUrl: "https://mcp.aikstockdata.com/mcp",
+  },
 ];
