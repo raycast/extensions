@@ -103,6 +103,17 @@
         "quest",
         "boss",
         "item"
+      ],
+      "preferences": [
+        {
+          "name": "searchSelectedText",
+          "type": "checkbox",
+          "required": false,
+          "title": "Selected Text",
+          "label": "Search selected text",
+          "description": "Start the search with any short text selected in another app. The search is sent to the OSRS Wiki.",
+          "default": false
+        }
       ]
     },
     {

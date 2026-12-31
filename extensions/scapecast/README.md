@@ -14,7 +14,7 @@ Check Old School RuneScape Grand Exchange prices, look up player stats, and sear
 - **Search Wiki**: search the full text of the OSRS Wiki, with a preview of each article.
 - **Look up Player**: a player's skills, bosses, and activities, with XP gained this week. Save players you check often; recently viewed players are listed too.
 
-Both searches start with any short text you have selected in another app, so you can select an item name and open the command to look it up.
+Search Grand Exchange starts with any short text you have selected in another app, so you can select an item name and open the command to look it up.
 
 ## Widgets
 

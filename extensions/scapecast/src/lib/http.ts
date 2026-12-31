@@ -33,10 +33,13 @@ export async function cachedJson<T>(
   const cached = readCache<T>(key, cache);
   if (cached && !options.force && Date.now() - cached.fetchedAt < options.ttl) return cached.data;
 
+  const startedAt = Date.now();
   try {
     const raw: unknown = await (await apiFetch(url)).json();
     const data = options.transform ? options.transform(raw) : (raw as T);
-    writeCache(key, data, cache);
+    // A request that started later may have finished first: don't replace its newer copy.
+    const latest = readCache<T>(key, cache);
+    if (!latest || latest.fetchedAt < startedAt) writeCache(key, data, cache, startedAt);
     return data;
   } catch (error) {
     if (cached && !options.force) return cached.data;
@@ -44,8 +47,8 @@ export async function cachedJson<T>(
   }
 }
 
-export function writeCache<T>(key: string, data: T, cache = defaultCache): void {
-  cache.set(key, JSON.stringify({ fetchedAt: Date.now(), data } satisfies CacheEntry<T>));
+export function writeCache<T>(key: string, data: T, cache = defaultCache, fetchedAt = Date.now()): void {
+  cache.set(key, JSON.stringify({ fetchedAt, data } satisfies CacheEntry<T>));
 }
 
 // The cached copy, however old, without making a request.

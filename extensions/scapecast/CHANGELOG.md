@@ -7,6 +7,7 @@
 - Refresh Prices now confirms with a toast, or shows the error if the refresh fails.
 - Player profiles say when this week's gains couldn't be loaded, instead of showing no changes.
 - Wiki errors are no longer cached as empty results.
+- Search Wiki only starts with your selected text if you turn on Selected Text in its settings, since the search is sent to the wiki.
 - After a failed request, Look up Player's error screen offers Reload as the primary action instead of Update from Hiscores.
 - Players and prices are re-checked when you return to them, so expired data is refreshed.
 

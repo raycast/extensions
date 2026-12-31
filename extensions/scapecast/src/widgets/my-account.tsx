@@ -39,13 +39,17 @@ export default function MyAccountWidget() {
 
   const [reloadError, setReloadError] = useState<Error>();
   const reload = async () => {
+    // Until the player has loaded, gains are left to their hook, which loads them once the player shows.
+    const loadGains = player.data != null;
     const [playerResult, gainsResult] = await Promise.allSettled([
       getPlayer(username, true),
-      getWeeklyGains(username, true),
+      loadGains ? getWeeklyGains(username, true) : undefined,
     ]);
     // Show what the reload fetched rather than fetching again, and keep the current data for a request that failed.
     if (playerResult.status === "fulfilled") player.mutate(...showResult(playerResult.value));
-    if (gainsResult.status === "fulfilled") gains.mutate(...showResult(gainsResult.value));
+    if (loadGains && gainsResult.status === "fulfilled" && gainsResult.value) {
+      gains.mutate(...showResult(gainsResult.value));
+    }
     const failed = [playerResult, gainsResult].find((result) => result.status === "rejected");
     setReloadError(failed ? toError(failed.reason) : undefined);
   };

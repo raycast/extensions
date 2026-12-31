@@ -8,6 +8,8 @@ type Entry = { data?: unknown; error?: Error; isLoading: boolean };
 // that has expired there is refetched.
 const entries = new Map<string, Entry>();
 const listeners = new Map<string, Set<() => void>>();
+// The latest load of each key. An older load that finishes later is ignored, so it can't replace newer data.
+const generations = new Map<string, number>();
 
 function update(key: string, change: Partial<Entry>) {
   entries.set(key, { isLoading: false, ...entries.get(key), ...change });
@@ -25,13 +27,16 @@ export class PartialDataError extends Error {
 }
 
 export async function loadSharedData(key: string, fetcher: (force: boolean) => Promise<unknown>, force: boolean) {
+  const generation = (generations.get(key) ?? 0) + 1;
+  generations.set(key, generation);
   update(key, { isLoading: true });
   try {
-    update(key, { data: await fetcher(force), error: undefined, isLoading: false });
+    const data = await fetcher(force);
+    if (generations.get(key) === generation) update(key, { data, error: undefined, isLoading: false });
   } catch (error) {
     const failure = toError(error);
     const partial = error instanceof PartialDataError ? { data: error.data } : {};
-    update(key, { ...partial, error: failure, isLoading: false });
+    if (generations.get(key) === generation) update(key, { ...partial, error: failure, isLoading: false });
     return failure;
   }
 }

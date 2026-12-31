@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Image, Keyboard, LaunchProps, List } from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, LaunchProps, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { useInitialSearch } from "./lib/use-initial-search";
@@ -8,7 +8,9 @@ import { commandShortcut } from "./lib/shortcuts";
 const MAX_IMAGE_HEIGHT = 140;
 
 export default function SearchWiki(props: LaunchProps) {
-  const [query, setQuery] = useInitialSearch(props.fallbackText);
+  // Off by default: a selection could be anything, such as a password, and the search is sent to the wiki.
+  const { searchSelectedText } = getPreferenceValues<Preferences.SearchWiki>();
+  const [query, setQuery] = useInitialSearch(props.fallbackText, searchSelectedText);
   const [showingDetail, setShowingDetail] = useState(true);
   const { data, isLoading, error, revalidate } = usePromise(searchWiki, [query]);
   const results = query.trim() ? (data ?? []) : [];
