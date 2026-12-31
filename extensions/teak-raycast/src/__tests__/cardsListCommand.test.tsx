@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
+import { seedTeakSignIn } from "./raycastApiMock";
 import {
   listPagination,
   mockRaycastUi,
@@ -269,7 +270,7 @@ test("Undo after Move to Trash puts the card back where it was", async () => {
   expect(text.indexOf("Older card")).toBeLessThan(text.indexOf("Newer card"));
 });
 
-test("Undo after the list reloads places the card by the new order", async () => {
+test("Undo in another search asks Teak where the card belongs", async () => {
   const older = {
     ...linkCard,
     createdAt: 1_700_000_000_000,
@@ -284,9 +285,14 @@ test("Undo after the list reloads places the card by the new order", async () =>
     metadataTitle: "Newer card",
     title: "Newer card",
   };
-  serve((url) =>
-    url.searchParams.get("sort") === "shuffle" ? [newer] : [older, newer],
-  );
+  let restored = false;
+  serve((url) => {
+    restored ||= url.pathname.endsWith("/restore");
+    if (url.searchParams.get("sort") !== "shuffle") {
+      return [older, newer];
+    }
+    return restored ? [newer, older] : [newer];
+  });
   await render();
   await press("Move to Trash");
   const trashToast = shownToasts.at(-1);
@@ -459,3 +465,97 @@ test.each(["succeeds", "fails"])(
     expect(container.textContent).not.toContain("A long read");
   },
 );
+
+/** Holds a favorite's answer until it is let go. */
+const serveHeldFavorite = (cardsFor: (url: URL) => unknown[]) => {
+  const held: { answer?: () => void } = {};
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/favorite")) {
+      return new Promise<Response>((resolve) => {
+        held.answer = () =>
+          resolve(Response.json({ ...linkCard, isFavorited: true }));
+      });
+    }
+    return Promise.resolve(
+      Response.json({
+        items: cardsFor(url),
+        pageInfo: { hasMore: false, nextCursor: null },
+      }),
+    );
+  }) as typeof fetch;
+  return held;
+};
+const letGo = async (held: { answer?: () => void }) => {
+  expect(held.answer).toBeDefined();
+  await act(async () => held.answer?.());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+};
+
+test("a favorite that answers in Trash adds no live card there", async () => {
+  const held = serveHeldFavorite((url) =>
+    url.searchParams.get("trashed") ? [] : [linkCard],
+  );
+  await render();
+  await press("Favorite");
+  await press("Show Trash");
+  await letGo(held);
+  expect(container.textContent).toContain("Trash is empty");
+  expect(container.textContent).not.toContain("Delete Forever");
+});
+
+test("a favorite that answers in another search isn't added to it", async () => {
+  const other = { ...linkCard, id: "card_other", title: "Another read" };
+  const held = serveHeldFavorite((url) =>
+    url.searchParams.get("sort") === "shuffle" ? [other] : [linkCard],
+  );
+  await render();
+  await press("Favorite");
+  await press("Shuffle");
+  await letGo(held);
+  expect(container.textContent).toContain("Another read");
+  expect(container.textContent).not.toContain("A long read");
+});
+
+test("a restore that answers in the library leaves the card there", async () => {
+  let answerRestore: (() => void) | undefined;
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/restore")) {
+      return new Promise<Response>((resolve) => {
+        answerRestore = () => resolve(new Response(null, { status: 204 }));
+      });
+    }
+    const trashed = url.searchParams.get("trashed");
+    return Promise.resolve(
+      Response.json({
+        items: [trashed ? { ...linkCard, isDeleted: true } : linkCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }),
+    );
+  }) as typeof fetch;
+  await render();
+  await press("Show Trash");
+  await press("Restore");
+  await press("Clear Filters");
+  expect(container.textContent).toContain("Move to Trash");
+  await letGo({ answer: answerRestore });
+  expect(container.textContent).toContain("A long read");
+});
+
+test("another account starts with an empty search", async () => {
+  serve(() => [linkCard]);
+  await render();
+  await press("Show Archive");
+  expect(requests.at(-1)?.searchParams.get("archived")).toBe("only");
+
+  // Another command signs in to another account.
+  await seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+  try {
+    await press("Shuffle");
+    expect(requests.at(-1)?.searchParams.get("archived")).toBeNull();
+    expect(container.textContent).not.toContain("Leave Archive");
+  } finally {
+    await seedTeakSignIn({ accessToken: "test-access-token" });
+  }
+});

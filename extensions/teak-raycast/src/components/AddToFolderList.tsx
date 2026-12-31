@@ -6,7 +6,6 @@ import {
   List,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect, Result } from "effect";
 import { useMemo, useState } from "react";
@@ -22,6 +21,7 @@ import { useTeakRead } from "../lib/atoms";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { folderTint } from "../lib/folderColors";
 import { foldersAtom } from "../lib/reads";
+import { usePopWhileOpen } from "../lib/usePopWhileOpen";
 
 interface AddToFolderListProps {
   card: RaycastCard;
@@ -29,7 +29,7 @@ interface AddToFolderListProps {
 }
 
 export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
-  const { pop } = useNavigation();
+  const pop = usePopWhileOpen();
   const { data, error, isLoading } = useTeakRead(foldersAtom);
   const folders: RaycastFolder[] = useMemo(() => data?.items ?? [], [data]);
   const [addedTo, setAddedTo] = useState<string[]>(card.folderIds ?? []);

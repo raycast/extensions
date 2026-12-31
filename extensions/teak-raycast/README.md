@@ -6,6 +6,8 @@ Save a selection, search your Teak library or open a card from Raycast.
 
 Run **Search Cards**. Raycast asks you to **Sign in with Teak**; finish sign-in in your browser, then return to Raycast. If Teak changes its sign-in provider, connect again when prompted.
 
+Teak's free plan holds 200 cards and includes every command here. [Pro](https://teakvault.com/pricing) removes the limit.
+
 ## Commands
 
 - **Quick Save**: Open an input form to type or paste text and URLs to save, with optional tags and a note.

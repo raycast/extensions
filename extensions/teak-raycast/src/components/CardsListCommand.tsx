@@ -28,7 +28,11 @@ import { teakAtomFamily, useTeakRead } from "../lib/atoms";
 import { failureMessage } from "../lib/cardActions";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { getCardListIcon } from "../lib/cardIcons";
-import { removeCardById, upsertCard } from "../lib/cardListState";
+import {
+  removeCardById,
+  type UpsertOptions,
+  upsertCard,
+} from "../lib/cardListState";
 import { TEAK_HOME_URL } from "../lib/constants";
 import {
   HIDDEN_CARDS_HINT,
@@ -49,6 +53,7 @@ import {
 } from "../lib/searchFilters";
 import { newShuffleSeed } from "../lib/shuffleSeed";
 import { useHiddenCardsHint } from "../lib/useHiddenCardsHint";
+import { useSearchText } from "../lib/useSearchText";
 import { useTeakAuth } from "../lib/useTeakAuth";
 import { AccountActions } from "./AccountActions";
 import { CardListActions } from "./CardListActions";
@@ -82,18 +87,23 @@ interface CardsListCommandProps {
   serverOrder?: boolean;
 }
 
+interface ListView extends Omit<UpsertOptions, "insertIndex"> {
+  readonly search: string;
+  readonly trashed: boolean;
+}
+
 interface ShownCards {
   readonly answer: CardsResponse | null | undefined;
   readonly items: RaycastCard[];
   readonly nextCursor: string | null;
-  readonly trashed: boolean;
+  readonly view: ListView;
 }
 
 const countLabel = (count: number, hasMore: boolean): string =>
   `${count}${hasMore ? "+" : ""} card${count === 1 && !hasMore ? "" : "s"}`;
 
 export function CardsListCommand(props: CardsListCommandProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchText();
   const {
     isAuthenticated,
     error: authError,
@@ -178,7 +188,29 @@ function CardsList({
     [parsedFilters, removeUnfavoritedFromList, scope, serverOrder, shuffleSeed],
   );
 
-  const firstPage = useTeakRead(firstPageAtom(JSON.stringify(requestInput)));
+  const search = JSON.stringify(requestInput);
+  const inTrash = Boolean(parsedFilters.trashed);
+  const showsHiddenCards =
+    searchNamesHiddenTag(parsedFilters) || isHiddenTag(scopeTag);
+  const archivedView = Boolean(parsedFilters.archived);
+  let doneView: "done" | "todo" | undefined;
+  if (parsedFilters.done) {
+    doneView = "done";
+  } else if (parsedFilters.todo) {
+    doneView = "todo";
+  }
+  // What the list shows, kept with its cards: a change can be answered after
+  // another search, or Trash, has taken its place.
+  const view: ListView = {
+    archivedView: inTrash ? undefined : archivedView,
+    doneView,
+    removeWhenHidden: !showsHiddenCards,
+    removeWhenUnfavorited: removeUnfavoritedFromList,
+    search,
+    trashed: inTrash,
+  };
+
+  const firstPage = useTeakRead(firstPageAtom(search));
   const error = firstPage.error;
   const isLoading = firstPage.isLoading || loadingMore;
 
@@ -187,9 +219,8 @@ function CardsList({
     answer: undefined,
     items: [],
     nextCursor: null,
-    trashed: false,
+    view,
   });
-  const inTrash = Boolean(parsedFilters.trashed);
   if (answer !== undefined && answer !== shown.answer) {
     removedAt.current.clear();
     for (const card of answer?.items ?? []) {
@@ -199,23 +230,30 @@ function CardsList({
       answer,
       items: answer?.items ?? [],
       nextCursor: answer?.nextCursor ?? null,
-      trashed: inTrash,
+      view,
     });
   }
   const { nextCursor } = shown;
   // Trash has its own actions, so while it loads, or the library after it,
   // the cards of the other one don't show.
-  const items = shown.trashed === inTrash ? shown.items : [];
+  const items = shown.view.trashed === inTrash ? shown.items : [];
   // The list on screen, so a page asked for by an earlier one can tell.
-  const onScreen = useRef({ answer: shown.answer, requestInput });
-  onScreen.current = { answer: shown.answer, requestInput };
+  const onScreen = useRef({
+    answer: shown.answer,
+    reload: firstPage.reload,
+    requestInput,
+    search: shown.view.search,
+    trashed: shown.view.trashed,
+  });
+  onScreen.current = {
+    answer: shown.answer,
+    reload: firstPage.reload,
+    requestInput,
+    search: shown.view.search,
+    trashed: shown.view.trashed,
+  };
   const similarity = shown.answer?.similarity;
   const suggestion = shown.answer?.didYouMean;
-  const setItems = useCallback(
-    (update: (previous: RaycastCard[]) => RaycastCard[]) =>
-      setShown((previous) => ({ ...previous, items: update(previous.items) })),
-    [],
-  );
 
   const loadMore = useCallback(
     () =>
@@ -278,68 +316,79 @@ function CardsList({
     [isLoading, nextCursor, requestInput, shown.answer],
   );
 
-  const showsHiddenCards =
-    searchNamesHiddenTag(parsedFilters) || isHiddenTag(scopeTag);
-  const archivedView = Boolean(parsedFilters.archived);
-  let doneView: "done" | "todo" | undefined;
-  if (parsedFilters.done) {
-    doneView = "done";
-  } else if (parsedFilters.todo) {
-    doneView = "todo";
-  }
+  // The list the cards on screen, and so these handlers, belong to.
+  const { search: ownSearch, trashed: ownTrashed } = shown.view;
 
   const handleCardUpdated = useCallback(
     (next: RaycastCard) => {
       if (goneIds.current.has(next.id)) {
         return;
       }
-      setItems((previous) => {
-        const index = previous.findIndex((card) => card.id === next.id);
-        const updated = upsertCard(previous, next, {
-          archivedView: inTrash ? undefined : archivedView,
-          doneView,
-          insertIndex: removedAt.current.get(next.id),
-          removeWhenHidden: !showsHiddenCards,
-          removeWhenUnfavorited: removeUnfavoritedFromList,
-        });
+      setShown((previous) => {
+        const { items: cards, view: current } = previous;
+        const index = cards.findIndex((card) => card.id === next.id);
+        if (
+          (current.trashed && !next.isDeleted) ||
+          (index === -1 && current.search !== ownSearch)
+        ) {
+          return previous;
+        }
+        const updated =
+          next.isDeleted && !current.trashed
+            ? removeCardById(cards, next.id).cards
+            : upsertCard(cards, next, {
+                ...current,
+                insertIndex: removedAt.current.get(next.id),
+              });
         if (index !== -1 && !updated.some((card) => card.id === next.id)) {
           removedAt.current.set(next.id, index);
         } else {
           removedAt.current.delete(next.id);
         }
-        return updated;
+        return { ...previous, items: updated };
       });
     },
-    [
-      archivedView,
-      doneView,
-      inTrash,
-      removeUnfavoritedFromList,
-      showsHiddenCards,
-      setItems,
-    ],
+    [ownSearch],
   );
+
+  const removeCard = useCallback((cardId: string) => {
+    setShown((previous) => {
+      const index = previous.items.findIndex((card) => card.id === cardId);
+      if (index !== -1) {
+        removedAt.current.set(cardId, index);
+      }
+      return {
+        ...previous,
+        items: removeCardById(previous.items, cardId).cards,
+      };
+    });
+  }, []);
 
   const handleCardRemoved = useCallback(
     (cardId: string) => {
+      // Leaving Trash puts a card in the library, and the other way round.
+      if (onScreen.current.trashed !== ownTrashed) {
+        return;
+      }
       goneIds.current.add(cardId);
-      setItems((previous) => {
-        const index = previous.findIndex((card) => card.id === cardId);
-        if (index !== -1) {
-          removedAt.current.set(cardId, index);
-        }
-        return removeCardById(previous, cardId).cards;
-      });
+      removeCard(cardId);
     },
-    [setItems],
+    [ownTrashed, removeCard],
   );
 
   const handleCardRestored = useCallback(
     (card: RaycastCard) => {
       goneIds.current.delete(card.id);
-      handleCardUpdated(card);
+      if (onScreen.current.trashed) {
+        removeCard(card.id);
+      } else if (onScreen.current.search === ownSearch) {
+        handleCardUpdated(card);
+      } else {
+        // Only Teak knows if the card belongs in the search shown now.
+        onScreen.current.reload();
+      }
     },
-    [handleCardUpdated],
+    [handleCardUpdated, ownSearch, removeCard],
   );
 
   const handleFilterByTag = useCallback(

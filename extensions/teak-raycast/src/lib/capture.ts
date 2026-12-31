@@ -9,6 +9,7 @@ import {
   getUserFacingErrorMessage,
   MAX_UPLOAD_BYTES,
   type QuickSaveResponse,
+  RaycastApiError,
   saveFileCard,
 } from "./api";
 import { isHttpUrl } from "./cardDetailModel";
@@ -109,6 +110,9 @@ export const isUploadableFile = (path: string): boolean =>
 const SKIPPED_FILES_NOTE =
   "skipped: folders, files over 100 MB and unreadable files can't be saved.";
 
+const isAccountChange = (error: unknown) =>
+  error instanceof RaycastApiError && error.code === "ACCOUNT_CHANGED";
+
 export const saveFilesWithFeedback = (
   paths: string[],
   source: string,
@@ -136,6 +140,10 @@ export const saveFilesWithFeedback = (
         saved.push(outcome.success);
       } else {
         lastError = outcome.failure;
+        // The rest were picked for the account that is gone.
+        if (isAccountChange(lastError)) {
+          break;
+        }
       }
     }
     toast.message = undefined;
@@ -151,7 +159,12 @@ export const saveFilesWithFeedback = (
         ? `Saved ${noun} to Teak`
         : `Saved ${saved.length} of ${paths.length} files`;
     const notes = [
-      lastError ? failureMessage(lastError) : undefined,
+      isAccountChange(lastError)
+        ? "Your Teak account changed, so the rest weren't uploaded."
+        : undefined,
+      lastError && !isAccountChange(lastError)
+        ? failureMessage(lastError)
+        : undefined,
       skippedNote,
     ].filter(Boolean);
     if (notes.length > 0) {

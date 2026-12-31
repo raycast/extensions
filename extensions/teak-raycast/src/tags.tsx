@@ -7,7 +7,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
@@ -19,6 +19,7 @@ import {
 import type { TagSummary } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { tagsAtom } from "./lib/reads";
+import { useSearchText } from "./lib/useSearchText";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function TagCardsView({ tag }: { tag: string }) {
@@ -44,7 +45,7 @@ export default function TagsCommand() {
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useSearchText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter tags…",

@@ -110,13 +110,17 @@ const fetchWithLoopbackFallback = ((
   );
 }) as typeof fetch;
 
-export const teakLayer = (auth: AuthMode) =>
+/** `oneAccount` is for one piece of work; views outlive a change of account. */
+export const teakLayer = (
+  auth: AuthMode,
+  options: { oneAccount: boolean } = { oneAccount: true },
+) =>
   Layer.suspend(() =>
     TeakClient.layer({
       baseUrl: getApiBaseUrl(),
       fetch: fetchWithLoopbackFallback,
       timeoutMs: requestTimeoutMs(),
-      tokenProvider: teakTokenProvider(auth),
+      tokenProvider: teakTokenProvider(auth, options),
       userAgent: "teak-raycast",
     }),
   );

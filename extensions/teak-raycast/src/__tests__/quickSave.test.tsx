@@ -2,9 +2,16 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
-import { mockRaycastUi, setClipboard } from "./raycastUiMock";
+import {
+  fields,
+  mockRaycastUi,
+  setClipboard,
+  setFormValues,
+} from "./raycastUiMock";
 
+const transportGlobals = { Headers, ReadableStream, Request, Response };
 GlobalRegistrator.register();
+Object.assign(globalThis, transportGlobals);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import("react-dom/client");
 mockRaycastUi();
@@ -50,4 +57,37 @@ test("leaves Content empty when a file is copied", async () => {
   });
   await settle();
   expect(contentField()).not.toContain("Report.docx");
+});
+
+test("a save clears what it saved and keeps what was typed meanwhile", async () => {
+  setClipboard({ text: "First note" });
+  const originalFetch = globalThis.fetch;
+  let answerSave: (() => void) | undefined;
+  globalThis.fetch = (() =>
+    new Promise<Response>((resolve) => {
+      answerSave = () =>
+        resolve(
+          Response.json({ appUrl: null, cardId: "card_1", status: "created" }),
+        );
+    })) as unknown as typeof fetch;
+  try {
+    await act(async () => root.render(createElement(QuickSaveCommand)));
+    await settle();
+    await act(async () => fields.get("tags")?.("work"));
+    setFormValues({ content: "First note", notes: "", tags: "work" });
+    await act(async () => {
+      Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Save to Teak")
+        ?.click();
+    });
+    await settle();
+    await act(async () => fields.get("content")?.("Second note"));
+    expect(answerSave).toBeDefined();
+    await act(async () => answerSave?.());
+    await settle();
+    expect(contentField()).toContain("Second note");
+    expect(container.textContent).not.toContain("work");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

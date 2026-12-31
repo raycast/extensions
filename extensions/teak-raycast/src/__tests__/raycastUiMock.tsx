@@ -3,7 +3,10 @@ import { createElement, type ReactNode } from "react";
 import { createRaycastApiMock } from "./raycastApiMock";
 import { mockSignedInTeak } from "./signedInMock";
 
-type Submit = (values: Record<string, string>) => void;
+/** A field's `onChange`, by its id, for typing into it. */
+export const fields = new Map<string, (value: string) => void>();
+
+type Submit = (values: Record<string, unknown>) => void;
 
 /** The Undo button on a toast. */
 export interface Undo {
@@ -17,6 +20,9 @@ const component = (name: string): unknown =>
         listPagination.onLoadMore = (
           props.pagination as { onLoadMore?: () => void } | undefined
         )?.onLoadMore;
+      }
+      if (name.startsWith("Form.") && typeof props.onChange === "function") {
+        fields.set(String(props.id), props.onChange as (value: string) => void);
       }
       const accessories =
         (props.accessories as { tooltip?: string }[] | undefined) ?? [];
@@ -65,8 +71,8 @@ export const setClipboard = (next: { file?: string; text: string }) => {
   clipboard = next;
 };
 
-let formValues: Record<string, string> = {};
-export const setFormValues = (next: Record<string, string>) => {
+let formValues: Record<string, unknown> = {};
+export const setFormValues = (next: Record<string, unknown>) => {
   formValues = next;
 };
 

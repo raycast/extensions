@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRaycastApiMock } from "./raycastApiMock";
+import { createRaycastApiMock, seedTeakSignIn } from "./raycastApiMock";
 import { mockSignedInTeak } from "./signedInMock";
 
 interface ToastState {
@@ -202,5 +202,59 @@ test("a file that can't be read doesn't stop the ones after it", async () => {
   } finally {
     globalThis.fetch = originalFetch;
     rmSync(folder, { force: true, recursive: true });
+  }
+});
+
+test("files stop uploading when another account signs in between two", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "teak-raycast-"));
+  const files = ["a.txt", "b.txt", "c.txt"].map((name) => join(folder, name));
+  for (const file of files) {
+    writeFileSync(file, "text");
+  }
+  const senders: (string | null)[] = [];
+  globalThis.fetch = mock(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { hostname, pathname } = new URL(String(input));
+      if (hostname === "files.example") {
+        return new Response(null, { headers: { etag: '"etag"' } });
+      }
+      senders.push(new Headers(init?.headers).get("authorization"));
+      if (pathname.endsWith("/v1/uploads")) {
+        return Response.json({
+          expiresIn: 900,
+          fileKey: "users/u/file",
+          maxFileSize: 104_857_600,
+          method: "PUT",
+          uploadUrl: "https://files.example/put",
+        });
+      }
+      // The first file is saved; no request is refused.
+      await seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+      return Response.json({
+        appUrl: card.appUrl,
+        card,
+        cardId: card.id,
+        status: "created",
+      });
+    },
+  ) as unknown as typeof fetch;
+
+  try {
+    const saved = await runTeak(
+      saveFilesWithFeedback(files, "raycast_finder"),
+      "silent",
+    );
+    expect(saved).toHaveLength(1);
+    expect(senders).toEqual([
+      "Bearer test-access-token",
+      "Bearer test-access-token",
+    ]);
+    expect(toasts.at(-1)).toMatchObject({
+      message: "Your Teak account changed, so the rest weren't uploaded.",
+      title: "Saved 1 of 3 files",
+    });
+  } finally {
+    rmSync(folder, { force: true, recursive: true });
+    mockSignedInTeak();
   }
 });

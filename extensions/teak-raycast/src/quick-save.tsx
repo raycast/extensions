@@ -127,9 +127,10 @@ export default function QuickSaveCommand() {
             toast.title = title;
             toast.message = message;
 
-            setContent("");
-            setTags("");
-            setNotes("");
+            // What was typed during the save is the next card's.
+            setContent((now) => (now === values.content ? "" : now));
+            setTags((now) => (now === values.tags ? "" : now));
+            setNotes((now) => (now === values.notes ? "" : now));
           } else {
             const error = outcome.failure;
             toast.style = Toast.Style.Failure;

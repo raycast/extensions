@@ -62,8 +62,8 @@ const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
   const addTags = clean(input.addTags).map((tag) => tag.toLowerCase());
   const removeTags = clean(input.removeTags).map((tag) => tag.toLowerCase());
   const isRemoved = (tag: string) => removeTags.includes(tag.toLowerCase());
-  const changesTagsOrNotes =
-    addTags.length > 0 || removeTags.length > 0 || input.notes !== undefined;
+  const changesTags = addTags.length > 0 || removeTags.length > 0;
+  const changesTagsOrNotes = changesTags || input.notes !== undefined;
   const colorsToAdd = parsePaletteHexList(input.addColors);
   const colorsToRemove = parsePaletteHexList(input.removeColors);
   const changesColors =
@@ -108,7 +108,7 @@ const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
     );
     const removeAiTags = card.aiTags.filter(isRemoved);
     card = yield* updateCard(cardId, {
-      ...(changesTagsOrNotes ? { tags } : {}),
+      ...(changesTags ? { tags } : {}),
       ...(removeAiTags.length > 0 ? { removeAiTags } : {}),
       ...(input.notes === undefined
         ? {}

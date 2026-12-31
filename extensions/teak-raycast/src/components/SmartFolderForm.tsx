@@ -5,7 +5,6 @@ import {
   Icon,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect, Result } from "effect";
 import { useState } from "react";
@@ -15,13 +14,14 @@ import {
   getUserFacingErrorMessage,
   runTeak,
 } from "../lib/api";
+import { usePopWhileOpen } from "../lib/usePopWhileOpen";
 
 interface SmartFolderFormProps {
   query: string;
 }
 
 export function SmartFolderForm({ query }: SmartFolderFormProps) {
-  const { pop } = useNavigation();
+  const pop = usePopWhileOpen();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = (values: { name: string }) =>

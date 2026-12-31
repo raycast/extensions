@@ -168,6 +168,33 @@ export const asTeakError = (error: unknown): Error => {
 // sign-in, which didn't keep it.
 const tokenOwners = new Map<string, string | undefined>();
 
+// Another command, or a browser sign-in, can change the account while a view
+// is open. Views hear of it here, to drop what the last account left.
+let account: { readonly ownerId: string | undefined } | undefined;
+let switches = 0;
+const switchListeners = new Set<() => void>();
+
+/** How many times the account has changed since this command opened. */
+export const accountSwitches = () => switches;
+
+export const onAccountSwitch = (listener: () => void) => {
+  switchListeners.add(listener);
+  return () => {
+    switchListeners.delete(listener);
+  };
+};
+
+const noteAccount = (ownerId: string | undefined) => {
+  const switched = account !== undefined && account.ownerId !== ownerId;
+  account = { ownerId };
+  if (switched) {
+    switches += 1;
+    for (const listener of switchListeners) {
+      listener();
+    }
+  }
+};
+
 /** The session's saved access token, or null; failures in Raycast's terms. */
 const savedToken = (rejectedToken?: string) =>
   Effect.suspend(() => teakSession().credentials(rejectedToken)).pipe(
@@ -176,19 +203,20 @@ const savedToken = (rejectedToken?: string) =>
         return null;
       }
       tokenOwners.set(saved.accessToken, saved.ownerId);
+      noteAccount(saved.ownerId);
       return saved.accessToken;
     }),
     Effect.mapError(asTeakError),
   );
 
 /**
- * The token to send a refused request again with. It was written for the
- * account of the first token, so another account's never gets it.
+ * The token to go on with after `firstToken`. The work was started for that
+ * token's account, so another account's never gets it.
  */
-const sameAccount = (rejectedToken: string, token: string | null) =>
+const sameAccount = (firstToken: string, token: string | null) =>
   token === null ||
-  (tokenOwners.has(rejectedToken) &&
-    tokenOwners.get(rejectedToken) === tokenOwners.get(token))
+  (tokenOwners.has(firstToken) &&
+    tokenOwners.get(firstToken) === tokenOwners.get(token))
     ? Effect.succeed(token)
     : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
 
@@ -263,18 +291,36 @@ const tokenOrSignIn = (mode: AuthMode, token: string | null) => {
       );
 };
 
-export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
-  getAccessToken: () =>
-    Effect.runPromise(
-      Effect.flatMap(savedToken(), (token) => tokenOrSignIn(mode, token)),
-    ),
-  onUnauthorized: (rejectedToken) =>
-    Effect.runPromise(
-      Effect.flatMap(savedToken(rejectedToken), (token) =>
-        mode === "silent" ? Effect.succeed(token) : tokenOrSignIn(mode, token),
-      ).pipe(Effect.flatMap((token) => sameAccount(rejectedToken, token))),
-    ),
-});
+/**
+ * `oneAccount` ties every request to the account of the first, so work of
+ * several requests, like uploading files, stops when the account changes.
+ */
+export const teakTokenProvider = (
+  mode: AuthMode,
+  { oneAccount }: { oneAccount: boolean },
+): TokenProvider => {
+  let firstToken: string | undefined;
+  return {
+    getAccessToken: () =>
+      Effect.runPromise(
+        savedToken().pipe(
+          Effect.flatMap((token) => tokenOrSignIn(mode, token)),
+          Effect.flatMap((token) => {
+            firstToken ??= token;
+            return sameAccount(oneAccount ? firstToken : token, token);
+          }),
+        ),
+      ),
+    onUnauthorized: (rejectedToken) =>
+      Effect.runPromise(
+        Effect.flatMap(savedToken(rejectedToken), (token) =>
+          mode === "silent"
+            ? Effect.succeed(token)
+            : tokenOrSignIn(mode, token),
+        ).pipe(Effect.flatMap((token) => sameAccount(rejectedToken, token))),
+      ),
+  };
+};
 
 export const teakAccessToken: Effect.Effect<string | null, Error> =
   savedToken();

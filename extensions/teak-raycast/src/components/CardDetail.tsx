@@ -252,7 +252,9 @@ export function CardDetail({
 
   const leaveDetail = useCallback(() => {
     onNavigateBackAfterDelete();
-    pop();
+    if (isOpenRef.current) {
+      pop();
+    }
   }, [onNavigateBackAfterDelete, pop]);
 
   const handleMoveToTrash = useCallback(
