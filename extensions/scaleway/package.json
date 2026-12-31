@@ -16,6 +16,10 @@
   },
   "license": "MIT",
   "packageManager": "npm@10.2.4",
+  "overrides": {
+    "@typescript-eslint/eslint-plugin": "8.79.0",
+    "@typescript-eslint/parser": "8.79.0"
+  },
   "dependencies": {
     "@raycast/api": "2.18.1",
     "@scaleway/configuration-loader": "1.0.3",

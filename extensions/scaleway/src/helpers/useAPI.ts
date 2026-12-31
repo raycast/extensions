@@ -59,7 +59,7 @@ export const useAPI = () => {
       k8sV1: new K8Sv1.API(client),
       loadbalancerV1: new Lbv1.ZonedAPI(client),
       vpcV2: new Vpcv2.API(client),
-      publicGatewaysV1: new Vpcgwv2.API(client),
+      publicGatewaysV2: new Vpcgwv2.API(client),
       redisV1: new Redisv1.API(client),
       registryV1: new Registryv1.API(client),
       relationalDatabaseV1: new Rdbv1.API(client),

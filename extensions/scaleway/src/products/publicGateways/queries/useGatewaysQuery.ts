@@ -11,7 +11,7 @@ export const useAllZonesGatewaysQuery = (
   params: Vpcgwv2.ListGatewaysRequest,
   dataloaderOptions: DataLoaderOptions<Vpcgwv2.ListGatewaysResponse['gateways']> = {}
 ) => {
-  const { publicGatewaysV1 } = useAPI()
+  const { publicGatewaysV2 } = useAPI()
 
   const zones = params.zone ? [params.zone] : defaultZones
 
@@ -19,7 +19,7 @@ export const useAllZonesGatewaysQuery = (
 
   return useDataLoader(
     key,
-    () => fetchAllZones(zones, (request) => publicGatewaysV1.listGateways(request).all(), params),
+    () => fetchAllZones(zones, (request) => publicGatewaysV2.listGateways(request).all(), params),
     dataloaderOptions
   )
 }

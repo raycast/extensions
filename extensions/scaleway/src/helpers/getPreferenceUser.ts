@@ -87,7 +87,7 @@ export const getPreferenceUser = (): Profile => {
       defaultOrganizationId,
       defaultRegion,
       defaultZone,
-    } as Profile
+    }
   } catch (e: unknown) {
     showAlertError(getErrorMessage(e), 'Get Preferences').catch(() => {})
 
