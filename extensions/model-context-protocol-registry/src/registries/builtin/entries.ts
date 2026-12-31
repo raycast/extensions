@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "whatscook",
     title: "WhatsCook",
     description:
-      "Search your household's saved recipes, plan meals for the days you choose, save new recipes and manage the shopping list. Hosted server with OAuth sign-in to a WhatsCook account; write permissions are off until you select them.",
+      "Search your saved recipes, plan meals for the days you choose, save new recipes and manage the shopping list. Hosted server with OAuth sign-in to a WhatsCook account; write permissions are off until you select them. WhatsCook stores up to 8 recipes for free; unlimited recipes and a kitchen shared with your household require the paid WhatsCook Pro subscription.",
     icon: "https://whatscook.app/assets/logo.png",
     homepage: "https://whatscook.app/ai-meal-planner",
     configuration: {
