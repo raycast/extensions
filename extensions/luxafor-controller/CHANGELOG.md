@@ -1,5 +1,10 @@
 # Luxafor Changelog
 
+## [Add Windows Support] - {PR_MERGE_DATE}
+
+- Control Luxafor from Raycast on Windows and view request history.
+- Prevent overlapping light requests on Windows. The menu bar command remains available on macOS.
+
 ## [1.1.0] - 2026-11-05
 
 - Add Set Busy, Set Available, Turn off and Set Custom Color commands, plus five recent accepted colors.
