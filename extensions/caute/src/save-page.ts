@@ -1,0 +1,34 @@
+import { randomUUID } from "node:crypto";
+import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
+import { currentPage } from "./lib/here";
+import { save } from "./lib/save";
+import { inWords, openAction } from "./lib/say";
+import { api } from "./lib/session";
+
+/** Save the page in front, with nothing to fill in. */
+export default async function SavePage() {
+  const page = await currentPage();
+  if (!page) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "No page to save",
+      message: "Open one in your browser first",
+      primaryAction: {
+        title: "Save Something Else",
+        onAction: () => launchCommand({ name: "save", type: LaunchType.UserInitiated }),
+      },
+    });
+    return;
+  }
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Saving to Caute", message: page.title });
+  try {
+    const saved = await save(api, { url: page.url }, {}, randomUUID());
+    toast.style = Toast.Style.Success;
+    toast.title = saved.duplicate ? "Already in Caute" : "Saved to Caute";
+    toast.primaryAction = openAction(saved.id);
+  } catch (error) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Not saved";
+    toast.message = inWords(error);
+  }
+}
