@@ -2003,7 +2003,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "memoryrouter",
     title: "MemoryRouter",
     description:
-      "One memory for every AI. Switch AIs without starting over: MemoryRouter gives Raycast AI, ChatGPT, Claude and every other AI one memory that belongs to you. Search and save decisions, preferences and project context in your own vault, then recall them from any connected AI. Official server run by MemoryRouter. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key to paste. Requires a MemoryRouter account: $20 a month after a 14-day trial, card required to start the trial.",
+      "One memory for every AI. Switch AIs without starting over: MemoryRouter gives Raycast AI, ChatGPT, Claude and every other AI one memory that belongs to you. Search and save decisions, preferences and project context in your own vault, then recall them from any connected AI. Official server run by MemoryRouter. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key to paste. Requires a MemoryRouter account. Free to start, no card: 3,000 requests a month, 1,000 stored items, 5 GB. Paid plans from $9.99 a month.",
     icon: "https://memoryrouter.ai/logo-512.png",
     homepage: "https://memoryrouter.ai/mcp",
     configuration: {
