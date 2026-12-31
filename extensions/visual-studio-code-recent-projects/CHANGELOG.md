@@ -6,6 +6,8 @@
 - Show an error when a local project does not open, and when the selected build is not `Code` on Linux.
 - Read recent projects from `$XDG_CONFIG_HOME` or `~/.config` when not running on Windows or macOS.
 - Fall back to the `code` CLI and `/usr/share/code` when not running on Windows or macOS, instead of throwing `The "path" argument must be of type string`.
+- Label the "Close Other" action as "Reuse Window" on Linux, because the editor CLI does not close other windows.
+- Write `storage.json` atomically when removing recent projects, and show an error if the write fails.
 
 ## [Show cached Git branches immediately] - 2026-12-21
 

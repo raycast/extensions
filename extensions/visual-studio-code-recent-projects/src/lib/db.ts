@@ -6,7 +6,7 @@ import path from "path";
 import { useEffect, useMemo, useState } from "react";
 import { build } from "./preferences";
 import { EntryLike, RecentEntries } from "./types";
-import { isMac, isSameEntry, isWin } from "./utils";
+import { getErrorMessage, isMac, isSameEntry, isWin } from "./utils";
 import { execFilePromise } from "../utils/exec";
 import { assertBuildSupported, getDataFolderName, getProductJSONPath } from "./vscode";
 
@@ -67,6 +67,30 @@ async function warnRemoveNotSupported(title = "No removable recent entries found
   await showToast(Toast.Style.Failure, title);
 }
 
+async function showRemoveFailedToast(title: string, error: unknown) {
+  const message = getErrorMessage(error);
+  await showToast({
+    style: Toast.Style.Failure,
+    title,
+    message,
+    primaryAction: {
+      title: "Copy Error",
+      onAction: () => {
+        Clipboard.copy(message);
+        showHUD("Copied to clipboard");
+      },
+    },
+  });
+}
+
+function getUnsupportedBuildError(): Error | undefined {
+  try {
+    assertBuildSupported();
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+}
+
 /**
  * Loads recent VS Code entries from the current state database and supplements
  * them with `storage.json` metadata used by newer backup/profile flows.
@@ -117,11 +141,22 @@ export function useRecentEntries() {
     await showToast(Toast.Style.Success, title, "Storage-backed copies are hidden for this Raycast session");
   };
 
+  const unsupportedBuildError = getUnsupportedBuildError();
+  if (unsupportedBuildError) {
+    return {
+      data: [],
+      isLoading: false,
+      error: unsupportedBuildError,
+      removeEntry: async () => warnRemoveNotSupported(unsupportedBuildError.message),
+      removeAllEntries: async () => warnRemoveNotSupported(unsupportedBuildError.message),
+    };
+  }
+
   if (!fs.existsSync(databasePath)) {
     return {
       data: visibleFallbackEntries,
       isLoading: false,
-      error: visibleFallbackEntries.length === 0,
+      error: visibleFallbackEntries.length === 0 ? new Error(`No recent projects found for ${build}`) : undefined,
 
       removeEntry: async (entry: EntryLike) => {
         const entryKey = getEntryKey(entry);
@@ -131,7 +166,12 @@ export function useRecentEntries() {
           return;
         }
 
-        removeEntriesFromStoredGlobalState([entry]);
+        try {
+          removeEntriesFromStoredGlobalState([entry]);
+        } catch (error: unknown) {
+          await showRemoveFailedToast("Failed to remove entry", error);
+          return;
+        }
         suppressStorageEntries([entryKey]);
         await showStorageEntriesHiddenToast("Entry removed");
       },
@@ -158,7 +198,12 @@ export function useRecentEntries() {
             },
           })
         ) {
-          removeEntriesFromStoredGlobalState(visibleFallbackEntries);
+          try {
+            removeEntriesFromStoredGlobalState(visibleFallbackEntries);
+          } catch (error: unknown) {
+            await showRemoveFailedToast("Failed to remove entries", error);
+            return;
+          }
           suppressStorageEntries(visibleStorageEntryKeys);
           await showStorageEntriesHiddenToast("All visible entries removed");
         }
@@ -183,6 +228,11 @@ export function useRecentEntries() {
     const isStorageEntry = entryKey ? storageEntryKeys.has(entryKey) : false;
 
     try {
+      // The entry can also exist as a storage.json copy, which would resurface
+      // on the next launch once session suppression resets. Update it first so
+      // that a failed write leaves the database unchanged.
+      removeEntriesFromStoredGlobalState([entry]);
+
       if (isDatabaseEntry && parsedEntries) {
         await saveEntries(
           parsedEntries.filter((currentEntry) => !isSameEntry(currentEntry, entry)),
@@ -190,10 +240,6 @@ export function useRecentEntries() {
           databasePath,
         );
       }
-
-      // The entry can also exist as a storage.json copy, which would resurface
-      // on the next launch once session suppression resets.
-      removeEntriesFromStoredGlobalState([entry]);
 
       if (entryKey && isStorageEntry) {
         suppressStorageEntries([entryKey]);
@@ -211,19 +257,7 @@ export function useRecentEntries() {
           : `Restart ${build} to sync the list in ${build} (optional)`,
       );
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to remove entry",
-        message,
-        primaryAction: {
-          title: "Copy Error",
-          onAction: () => {
-            Clipboard.copy(message);
-            showHUD("Copied to clipboard");
-          },
-        },
-      });
+      await showRemoveFailedToast("Failed to remove entry", error);
     }
   }
 
@@ -254,7 +288,12 @@ export function useRecentEntries() {
           },
         })
       ) {
-        removeEntriesFromStoredGlobalState(combinedEntries ?? []);
+        try {
+          removeEntriesFromStoredGlobalState(combinedEntries ?? []);
+        } catch (error: unknown) {
+          await showRemoveFailedToast("Failed to remove entries", error);
+          return;
+        }
         suppressStorageEntries(visibleStorageEntryKeys);
         await showStorageEntriesHiddenToast("All visible entries removed");
       }
@@ -277,8 +316,8 @@ export function useRecentEntries() {
           },
         })
       ) {
-        await saveEntries([], recentEntriesStorageKeys, databasePath);
         removeEntriesFromStoredGlobalState(combinedEntries ?? []);
+        await saveEntries([], recentEntriesStorageKeys, databasePath);
         suppressStorageEntries(visibleStorageEntryKeys);
         await revalidate();
         showToast(
@@ -290,19 +329,7 @@ export function useRecentEntries() {
         );
       }
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to remove entries",
-        message,
-        primaryAction: {
-          title: "Copy Error",
-          onAction: () => {
-            Clipboard.copy(message);
-            showHUD("Copied to clipboard");
-          },
-        },
-      });
+      await showRemoveFailedToast("Failed to remove entries", error);
     }
   }
 
@@ -470,8 +497,8 @@ function getEntryUris(entry: EntryLike): string[] {
  * these storage-backed copies, so deleting from the database alone lets
  * removed entries resurface on the next launch.
  *
- * Returns true when the file was changed. Never throws — callers treat this
- * as best-effort persistence on top of session suppression.
+ * Returns true when the file was changed. Throws when the updated file cannot
+ * be written, in which case the original file is left as it was.
  */
 function removeEntriesFromStoredGlobalState(entries: EntryLike[]): boolean {
   const storageJsonPath = getStorageJsonPath();
@@ -529,11 +556,22 @@ function removeEntriesFromStoredGlobalState(entries: EntryLike[]): boolean {
     return false;
   }
 
+  writeFileAtomicSync(storageJsonPath, JSON.stringify(state));
+  return true;
+}
+
+/** Writes to a temporary file first, so an interrupted write cannot truncate the original. */
+function writeFileAtomicSync(filePath: string, contents: string) {
+  // Resolve symlinks so that the rename replaces the real file and not the link.
+  const targetPath = fs.realpathSync(filePath);
+  const temporaryPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+
   try {
-    fs.writeFileSync(storageJsonPath, JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
+    fs.writeFileSync(temporaryPath, contents, { mode: fs.statSync(targetPath).mode, flush: true });
+    fs.renameSync(temporaryPath, targetPath);
+  } catch (error) {
+    fs.rmSync(temporaryPath, { force: true });
+    throw error;
   }
 }
 

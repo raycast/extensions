@@ -24,7 +24,10 @@ export const confirmation: Tool.Confirmation<Input> = async ({ uri }) => {
   const editor = getBuildNamePreference();
   let message = `Open ${project.name} in ${editor}?`;
   if (closeOtherWindows) {
-    message += isRemote ? " This may reuse an existing editor window." : " This will close other editor windows.";
+    message +=
+      isRemote || (!isWin && !isMac)
+        ? " This may reuse an existing editor window."
+        : " This will close other editor windows.";
   }
   return { message, info: [{ name: "Project URI", value: project.uri }] };
 };

@@ -64,7 +64,7 @@ export default function Command() {
   const { pinnedEntries, ...pinnedMethods } = usePinnedEntries();
 
   if (error) {
-    showToast(Toast.Style.Failure, "Failed to load recent projects");
+    showToast(Toast.Style.Failure, "Failed to load recent projects", error.message);
     return (
       <ListOrGrid
         actions={
@@ -75,7 +75,7 @@ export default function Command() {
       >
         <ListOrGridEmptyView
           title="Failed to load recent projects"
-          description="Press enter to change build"
+          description={`${error.message}\nPress enter to change build`}
         ></ListOrGridEmptyView>
       </ListOrGrid>
     );
@@ -175,6 +175,12 @@ function EntryItem(props: { entry: EntryLike; pinned?: boolean; index: number } 
   }
 }
 
+function getOpenTitle(closeOther: boolean) {
+  // On Linux the editor CLI can only reuse a window; it does not close the others.
+  const closeOtherTitle = isWin || isMac ? "and Close Other" : "and Reuse Window";
+  return `Open in ${build} ${closeOther ? closeOtherTitle : ""}`;
+}
+
 function isWindowsTerminalApp(app: Application): boolean {
   const name = app?.windowsAppId;
   if (name === "Microsoft.WindowsTerminal_8wekyb3d8bbwe") return true;
@@ -256,7 +262,7 @@ function LocalItem(
   }, [path, branchDirectory, fetchDelay]);
 
   const getTitle = (revert = false) => {
-    return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return getOpenTitle(closeOtherWindows !== revert);
   };
 
   const getAction =
@@ -352,7 +358,7 @@ function RemoteItem(
   }
 
   const getTitle = (revert = false) => {
-    return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return getOpenTitle(closeOtherWindows !== revert);
   };
 
   const getUrl = (revert = false) => getRemoteProjectUrl(props.uri, closeOtherWindows !== revert);
