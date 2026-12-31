@@ -1,5 +1,10 @@
 # Bright Data Changelog
 
+## [New API Host] - 2026-12-31
+
+- Send search and page requests to the new Bright Data API host
+- Correct the free tier requirements in the README
+
 ## [Initial Version] - 2026-12-21
 
 - Search Web command: search Google or Bing and read results as Markdown
