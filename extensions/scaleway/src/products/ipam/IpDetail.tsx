@@ -29,14 +29,14 @@ export const IpDetail = ({ ip }: IPProps) => (
 
         {ip.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {ip.tags.map((tag) => (
+            {ip.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
         )}
         {ip.reverses.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Reverses">
-            {ip.reverses.map((reverse) => (
+            {ip.reverses.map(reverse => (
               <List.Item.Detail.Metadata.TagList.Item
                 key={reverse.hostname}
                 text={`${reverse.hostname}:${reverse.address}`}
@@ -54,12 +54,9 @@ export const IpDetail = ({ ip }: IPProps) => (
           <>
             <List.Item.Detail.Metadata.Separator />
 
-            <List.Item.Detail.Metadata.Label title="Name" text={ip.resource.name || '-'} />
+            <List.Item.Detail.Metadata.Label title="Name" text={ip.resource.name ?? '-'} />
             <List.Item.Detail.Metadata.Label title="Type" text={ip.resource.type} />
-            <List.Item.Detail.Metadata.Label
-              title="Mac Address"
-              text={ip.resource.macAddress || '-'}
-            />
+            <List.Item.Detail.Metadata.Label title="Mac Address" text={ip.resource.macAddress ?? '-'} />
           </>
         ) : null}
         <List.Item.Detail.Metadata.Separator />

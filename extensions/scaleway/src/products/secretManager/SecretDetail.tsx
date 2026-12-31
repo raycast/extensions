@@ -20,18 +20,12 @@ export const SecretDetail = ({ secret }: SecretDetailProps) => (
           icon={{ source: getIconFromLocality(secret.region) }}
         />
         <List.Item.Detail.Metadata.Label title="Type" text={String(secret.versionCount)} />
-        <List.Item.Detail.Metadata.Label title="Secret Versions" text={String(secret.type)} />
+        <List.Item.Detail.Metadata.Label title="Secret Versions" text={secret.type} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={secret.updatedAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={secret.createdAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={secret.updatedAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Created At" text={secret.createdAt?.toDateString()} />
       </List.Item.Detail.Metadata>
     }
   />

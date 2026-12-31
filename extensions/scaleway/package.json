@@ -1,24 +1,23 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "scaleway",
-  "title": "Scaleway",
   "description": "Browse your Scaleway cloud resources: instances, containers, Kubernetes, databases, Redis, serverless functions, domains and more.",
-  "icon": "scaleway.png",
+  "categories": [
+    "Developer Tools"
+  ],
+  "license": "MIT",
   "author": "philibea",
   "contributors": [
     "flozdra"
   ],
-  "categories": [
-    "Developer Tools"
-  ],
-  "engines": {
-    "node": ">=20.11"
-  },
-  "license": "MIT",
-  "packageManager": "npm@10.2.4",
-  "overrides": {
-    "@typescript-eslint/eslint-plugin": "8.79.0",
-    "@typescript-eslint/parser": "8.79.0"
+  "scripts": {
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "ray:build": "ray build -e dist -o build",
+    "ray:dev": "ray develop",
+    "ray:lint": "ray lint"
   },
   "dependencies": {
     "@raycast/api": "2.18.1",
@@ -31,17 +30,21 @@
     "react": "19.3.1"
   },
   "devDependencies": {
-    "@scaleway/eslint-config-react": "5.2.14",
+    "@scaleway/oxfmt-config": "1.1.7",
+    "@scaleway/oxlint-config": "1.2.1",
     "@scaleway/tsconfig": "1.1.6",
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
-    "@typescript-eslint/eslint-plugin": "8.79.0",
-    "@typescript-eslint/parser": "8.79.0",
-    "eslint": "9.39.5",
-    "eslint-config-prettier": "10.2.0",
-    "prettier": "3.10.3",
-    "typescript": "6.0.3"
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "tsrs": "7.1.1",
+    "typescript": "7.1.2"
   },
+  "icon": "scaleway.png",
+  "engines": {
+    "node": ">=24.x"
+  },
+  "packageManager": "npm@10.2.4",
   "commands": [
     {
       "name": "appleSilicon",
@@ -184,6 +187,9 @@
       "icon": "secretManager.png"
     }
   ],
+  "platforms": [
+    "macOS"
+  ],
   "preferences": [
     {
       "name": "accessKey",
@@ -231,13 +237,5 @@
       "placeholder": "default"
     }
   ],
-  "scripts": {
-    "lint": "ray lint",
-    "build": "ray build -e dist -o build",
-    "dev": "ray develop",
-    "fix-lint": "ray lint --fix"
-  },
-  "platforms": [
-    "macOS"
-  ]
+  "title": "Scaleway"
 }

@@ -1,4 +1,6 @@
 import 'cross-fetch/polyfill'
 import { ServerlessContainer } from './products/containers/ServerlessContainer'
 
-export default () => <ServerlessContainer />
+const Commands = () => <ServerlessContainer />
+
+export default Commands

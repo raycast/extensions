@@ -14,14 +14,8 @@ export const Policy = ({ policy }: PolicyProps) => (
         <List.Item.Detail.Metadata.Label title="ID" text={policy.id} />
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={policy.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={policy.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={policy.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={policy.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
       </List.Item.Detail.Metadata>

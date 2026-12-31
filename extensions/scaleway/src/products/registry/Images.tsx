@@ -9,7 +9,7 @@ import { isImageTransient, isNamespaceTransient } from './status'
 
 export const Images = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
   const [selectedNamespaceId, setSelectedNamespaceId] = useState<string>('')
 
   const { data: namespaces, isLoading: isLoadingNamespaces } = useAllRegionNamespacesQuery(
@@ -18,8 +18,8 @@ export const Images = () => {
       organizationId: clientSetting.defaultOrganizationId,
     },
     {
-      needPolling: (n) => (n || []).some(isNamespaceTransient),
-    }
+      needPolling: n => (n ?? []).some(isNamespaceTransient),
+    },
   )
 
   const { data: images, isLoading: isLoadingImages } = useAllImagesQuery(
@@ -31,8 +31,8 @@ export const Images = () => {
     {
       enabled: selectedNamespaceId !== '',
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (image) => (image || []).some(isImageTransient),
-    }
+      needPolling: image => (image ?? []).some(isImageTransient),
+    },
   )
 
   const isLoading = isLoadingImages || isLoadingNamespaces
@@ -44,14 +44,9 @@ export const Images = () => {
       isLoading={isListLoading}
       isShowingDetail={isDetailOpen}
       searchBarPlaceholder="Search Images …"
-      searchBarAccessory={
-        <NamespaceDropdown
-          setSelectedNamespaceId={setSelectedNamespaceId}
-          namespaces={namespaces}
-        />
-      }
+      searchBarAccessory={<NamespaceDropdown setSelectedNamespaceId={setSelectedNamespaceId} namespaces={namespaces} />}
     >
-      {(images || []).map((image) => (
+      {(images ?? []).map(image => (
         <List.Item
           key={image.id}
           title={image.name}
@@ -62,13 +57,7 @@ export const Images = () => {
             },
           }}
           detail={<ImageDetail image={image} namespaces={namespaces ?? []} />}
-          actions={
-            <ImageAction
-              image={image}
-              namespaces={namespaces ?? []}
-              toggleIsDetailOpen={toggleIsDetailOpen}
-            />
-          }
+          actions={<ImageAction image={image} namespaces={namespaces ?? []} toggleIsDetailOpen={toggleIsDetailOpen} />}
         />
       ))}
 

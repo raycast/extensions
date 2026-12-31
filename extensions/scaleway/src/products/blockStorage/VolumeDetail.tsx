@@ -12,11 +12,7 @@ export const VolumeDetail = ({ volume }: VolumeProps) => (
   <List.Item.Detail
     metadata={
       <List.Item.Detail.Metadata>
-        <List.Item.Detail.Metadata.Label
-          title="Status"
-          text={volume.status}
-          icon={getVolumeStatusIcon(volume)}
-        />
+        <List.Item.Detail.Metadata.Label title="Status" text={volume.status} icon={getVolumeStatusIcon(volume)} />
         <List.Item.Detail.Metadata.Label title="ID" text={volume.id} />
         <List.Item.Detail.Metadata.Label
           title="Zone"
@@ -26,7 +22,7 @@ export const VolumeDetail = ({ volume }: VolumeProps) => (
 
         {volume.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {volume.tags.map((tag) => (
+            {volume.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -39,14 +35,8 @@ export const VolumeDetail = ({ volume }: VolumeProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={volume.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={volume.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={volume.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={volume.updatedAt?.toDateString()} />
         {/* <List.Item.Detail.Metadata.Label
           title="Deletable At"
           text={volume.deletableAt?.toDateString()}

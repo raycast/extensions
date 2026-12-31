@@ -8,22 +8,18 @@ import { getHubStatusIcon } from './status'
 
 export const Hubs = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: hubs = [], isLoading } = useAllRegionsHubsQuery({
     orderBy: 'created_at_desc',
     organizationId: clientSetting.defaultOrganizationId,
   })
 
-  const isListLoading = isLoading && !hubs
+  const isListLoading = isLoading && hubs.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Hubs …"
-    >
-      {hubs.map((hub) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Hubs …">
+      {hubs.map(hub => (
         <List.Item
           key={hub.id}
           title={hub.name}

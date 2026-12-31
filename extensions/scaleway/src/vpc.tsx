@@ -1,4 +1,6 @@
 import 'cross-fetch/polyfill'
-import { VPC } from './products/vpc/VPC'
+import { Vpc } from './products/vpc/Vpc'
 
-export default () => <VPC />
+const Commands = () => <Vpc />
+
+export default Commands

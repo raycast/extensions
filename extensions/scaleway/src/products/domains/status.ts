@@ -2,14 +2,14 @@ import { Color, Icon } from '@raycast/api'
 import { Domainv2beta1 } from '@scaleway/sdk'
 
 export const DOMAIN_STATUSES = Domainv2beta1.DOMAIN_TRANSIENT_STATUSES.reduce(
-  (acc, transientStatus) => ({
-    ...acc,
-    [transientStatus]: {
+  (acc, transientStatus) => {
+    acc[transientStatus] = {
       ...acc[transientStatus],
       source: Icon.CircleProgress100,
       tintColor: Color.Blue,
-    },
-  }),
+    }
+    return acc
+  },
   {
     active: { source: Icon.CircleFilled, tintColor: Color.Green },
     checking: { source: Icon.CircleProgress100, tintColor: Color.Blue },
@@ -25,8 +25,7 @@ export const DOMAIN_STATUSES = Domainv2beta1.DOMAIN_TRANSIENT_STATUSES.reduce(
     updating: { source: Icon.CircleProgress100, tintColor: Color.Blue },
     xfer_error: { source: Icon.Lock, tintColor: Color.Red },
     xfering: { source: Icon.CircleProgress100, tintColor: Color.Blue },
-  }
+  },
 )
 
-export const getDomainStatusIcon = (domain: Domainv2beta1.DomainSummary) =>
-  DOMAIN_STATUSES[domain.status]
+export const getDomainStatusIcon = (domain: Domainv2beta1.DomainSummary) => DOMAIN_STATUSES[domain.status]

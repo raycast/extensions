@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Clipboard, List, Toast, showToast } from '@raycast/api'
+import { Action, ActionPanel, Clipboard, List, showToast, Toast } from '@raycast/api'
 import type { Secretv1beta1 } from '@scaleway/sdk'
 import { Errors } from '@scaleway/sdk-client'
 import { toByteArray } from 'base64-js'
@@ -18,7 +18,7 @@ export const SecretVersions = ({ secret }: SecretVersionsProps) => {
     },
     {
       initialData: [],
-    }
+    },
   )
   const { secretManager } = useAPI()
   const isListLoading = isLoading && !versions
@@ -55,7 +55,7 @@ export const SecretVersions = ({ secret }: SecretVersionsProps) => {
       searchBarPlaceholder="Filter logs by content..."
       navigationTitle={secret.name}
     >
-      {(versions || []).map((version) => (
+      {(versions ?? []).map(version => (
         <List.Item
           key={version.revision}
           title={String(version.revision)}
@@ -69,28 +69,16 @@ export const SecretVersions = ({ secret }: SecretVersionsProps) => {
                     icon={getVersionStatusIcon(version)}
                   />
                   <List.Item.Detail.Metadata.Separator />
-                  <List.Item.Detail.Metadata.Label
-                    title="Version"
-                    text={String(version.revision)}
-                  />
-                  <List.Item.Detail.Metadata.Label
-                    title="Updated At"
-                    text={version.updatedAt?.toDateString()}
-                  />
-                  <List.Item.Detail.Metadata.Label
-                    title="Created At"
-                    text={version.createdAt?.toDateString()}
-                  />
+                  <List.Item.Detail.Metadata.Label title="Version" text={String(version.revision)} />
+                  <List.Item.Detail.Metadata.Label title="Updated At" text={version.updatedAt?.toDateString()} />
+                  <List.Item.Detail.Metadata.Label title="Created At" text={version.createdAt?.toDateString()} />
                 </List.Item.Detail.Metadata>
               }
             />
           }
           actions={
             <ActionPanel>
-              <Action
-                title="Copy Secret Version value"
-                onAction={() => copyVersionValue(version)}
-              />
+              <Action title="Copy Secret Version value" onAction={() => void copyVersionValue(version)} />
             </ActionPanel>
           }
         />

@@ -10,7 +10,7 @@ import { getContainerStatusIcon, isContainerTransient } from './status'
 
 export const Containers = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
   const [selectedNamespaceId, setSelectedNamespaceId] = useState<string>('')
 
   const { data: namespaces } = useAllRegionsNamespacesQuery({
@@ -25,13 +25,13 @@ export const Containers = () => {
   } = useAllContainersQuery(
     {
       namespaceId: selectedNamespaceId,
-      region: (namespaces || []).find(({ id }) => id === selectedNamespaceId)?.region,
+      region: (namespaces ?? []).find(({ id }) => id === selectedNamespaceId)?.region,
     },
     {
       enabled: selectedNamespaceId !== '',
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (data) => (data || []).some(isContainerTransient),
-    }
+      needPolling: data => (data ?? []).some(isContainerTransient),
+    },
   )
 
   const isListLoading = isLoading && !namespaces && !containers
@@ -41,14 +41,9 @@ export const Containers = () => {
       isLoading={isListLoading}
       isShowingDetail={isDetailOpen}
       searchBarPlaceholder="Search Containers …"
-      searchBarAccessory={
-        <ContainerDropdown
-          setSelectedNamespaceId={setSelectedNamespaceId}
-          namespaces={namespaces}
-        />
-      }
+      searchBarAccessory={<ContainerDropdown setSelectedNamespaceId={setSelectedNamespaceId} namespaces={namespaces} />}
     >
-      {(containers || []).map((container) => (
+      {(containers ?? []).map(container => (
         <List.Item
           key={container.id}
           title={container.name}

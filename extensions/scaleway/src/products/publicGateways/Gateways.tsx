@@ -8,7 +8,7 @@ import { getGatewayStatusIcon } from './status'
 
 export const Gateways = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: gateways, isLoading } = useAllZonesGatewaysQuery({
     orderBy: 'created_at_asc',
@@ -18,12 +18,8 @@ export const Gateways = () => {
   const isListLoading = isLoading && !gateways
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Public Gateways …"
-    >
-      {gateways?.map((gateway) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Public Gateways …">
+      {gateways?.map(gateway => (
         <List.Item
           key={gateway.id}
           title={gateway.name}

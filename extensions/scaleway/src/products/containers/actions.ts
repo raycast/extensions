@@ -1,10 +1,12 @@
-import { Alert, Toast, confirmAlert, showToast } from '@raycast/api'
+import { Alert, confirmAlert, showToast, Toast } from '@raycast/api'
 import type { Containerv1beta1 } from '@scaleway/sdk'
 import ActionStyle = Alert.ActionStyle
 import Style = Toast.Style
 
 const getErrorMessage = (e: unknown) => {
-  if (e instanceof Error) return e.message
+  if (e instanceof Error) {
+    return e.message
+  }
 
   return String(e)
 }

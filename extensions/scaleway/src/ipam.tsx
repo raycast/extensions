@@ -1,4 +1,6 @@
 import 'cross-fetch/polyfill'
-import { IPAM } from './products/ipam/IPAM'
+import { Ipam } from './products/ipam/Ipam'
 
-export default () => <IPAM />
+const Commands = () => <Ipam />
+
+export default Commands

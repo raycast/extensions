@@ -5,21 +5,17 @@ import { User } from './User'
 import { UserAction } from './UserAction'
 
 export const Users = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, false)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, false)
 
   const { data: users = [], isLoading } = useAllUsersQuery({
     orderBy: 'created_at_desc',
   })
 
-  const isListLoading = isLoading && !users
+  const isListLoading = isLoading && users.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Users …"
-    >
-      {users.map((user) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Users …">
+      {users.map(user => (
         <List.Item
           key={user.id}
           title={user.email}

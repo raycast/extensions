@@ -11,41 +11,26 @@ export const DomainDetail = ({ domain }: DomainProps) => (
     metadata={
       <List.Item.Detail.Metadata>
         <List.Item.Detail.Metadata.TagList title="Status">
-          <List.Item.Detail.Metadata.TagList.Item
-            text={domain.status}
-            color={getDomainStatusIcon(domain).tintColor}
-          />
+          <List.Item.Detail.Metadata.TagList.Item text={domain.status} color={getDomainStatusIcon(domain).tintColor} />
         </List.Item.Detail.Metadata.TagList>
         <List.Item.Detail.Metadata.Separator />
         <List.Item.Detail.Metadata.Label title="Domain" text={domain.domain} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Type"
-          text={domain.isExternal ? 'External' : 'Internal'}
-        />
+        <List.Item.Detail.Metadata.Label title="Type" text={domain.isExternal ? 'External' : 'Internal'} />
 
         <List.Item.Detail.Metadata.Label title="Registrar" text={domain.registrar} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Expired At"
-          text={domain.expiredAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Update At"
-          text={domain.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Expired At" text={domain.expiredAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Update At" text={domain.updatedAt?.toDateString()} />
         <List.Item.Detail.Metadata.Label title="Epp Code" text={domain.eppCode.toString()} />
 
         <List.Item.Detail.Metadata.Separator />
         {domain.transferRegistrationStatus ? (
-          <List.Item.Detail.Metadata.Label
-            title="Transfer Status"
-            text={domain.transferRegistrationStatus.status}
-          />
+          <List.Item.Detail.Metadata.Label title="Transfer Status" text={domain.transferRegistrationStatus.status} />
         ) : null}
 
         <List.Item.Detail.Metadata.Label title="DNS Status" text={domain.dnssecStatus} />

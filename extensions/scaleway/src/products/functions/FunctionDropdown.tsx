@@ -14,7 +14,7 @@ export const FunctionDropdown = ({ setSelectedNamespaceId, namespaces }: Functio
     storeValue
     onChange={setSelectedNamespaceId}
   >
-    {namespaces?.map((namespace) => (
+    {namespaces?.map(namespace => (
       <List.Dropdown.Item
         key={namespace.id}
         title={namespace.name}

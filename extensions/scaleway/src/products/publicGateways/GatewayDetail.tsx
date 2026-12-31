@@ -27,7 +27,7 @@ export const GatewayDetail = ({ gateway }: GatewayProps) => (
 
         {gateway.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {gateway.tags.map((tag) => (
+            {gateway.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -36,34 +36,19 @@ export const GatewayDetail = ({ gateway }: GatewayProps) => (
         {gateway.ipv4 ? (
           <>
             <List.Item.Detail.Metadata.Separator />
-            <List.Item.Detail.Metadata.Label
-              title="Public IP"
-              text={gateway.ipv4.address.toString()}
-            />
-            <List.Item.Detail.Metadata.Label
-              title="IP Reverse"
-              text={gateway.ipv4.reverse?.toString()}
-            />
+            <List.Item.Detail.Metadata.Label title="Public IP" text={gateway.ipv4.address} />
+            <List.Item.Detail.Metadata.Label title="IP Reverse" text={gateway.ipv4.reverse?.toString()} />
           </>
         ) : null}
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Smtp"
-          text={gateway.smtpEnabled ? 'Activated' : 'Deactivated'}
-        />
+        <List.Item.Detail.Metadata.Label title="Smtp" text={gateway.smtpEnabled ? 'Activated' : 'Deactivated'} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={gateway.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={gateway.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={gateway.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Created At" text={gateway.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 

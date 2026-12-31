@@ -11,11 +11,7 @@ type FunctionActionsProps = {
   reloadContainers: () => Promise<void>
 }
 
-export const FunctionActions = ({
-  serverlessFunction,
-  toggleIsDetailOpen,
-  reloadContainers,
-}: FunctionActionsProps) => {
+export const FunctionActions = ({ serverlessFunction, toggleIsDetailOpen, reloadContainers }: FunctionActionsProps) => {
   const { functionV1beta1 } = useAPI()
 
   return (
@@ -35,13 +31,13 @@ export const FunctionActions = ({
         title="Deploy Function"
         icon={Icon.Plus}
         shortcut={{ modifiers: ['cmd'], key: 'n' }}
-        onAction={async () => {
-          await deployFunction({
+        onAction={() =>
+          void deployFunction({
             serverlessFunction,
             functionV1beta1,
             onSuccess: reloadContainers,
           })
-        }}
+        }
       />
     </ActionPanel>
   )

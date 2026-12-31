@@ -23,14 +23,8 @@ export const NamespaceDetail = ({ namespace }: NamespaceDetailProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={namespace.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={namespace.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={namespace.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={namespace.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 

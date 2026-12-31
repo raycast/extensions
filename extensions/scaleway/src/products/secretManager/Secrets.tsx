@@ -1,13 +1,13 @@
 import { List } from '@raycast/api'
 import { useReducer } from 'react'
 import { getPreferenceUser } from '../../helpers/getPreferenceUser'
+import { useAllZoneSecretsQuery } from './queries'
 import { SecretsAction } from './SecretAction'
 import { SecretDetail } from './SecretDetail'
-import { useAllZoneSecretsQuery } from './queries'
 
 export const Secrets = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: secrets, isLoading } = useAllZoneSecretsQuery({
     orderBy: 'created_at_desc',
@@ -18,12 +18,8 @@ export const Secrets = () => {
   const isListLoading = isLoading && !secrets
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Servers …"
-    >
-      {secrets?.map((secret) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Servers …">
+      {secrets?.map(secret => (
         <List.Item
           key={secret.id}
           title={secret.name}

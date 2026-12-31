@@ -11,11 +11,7 @@ type ContainerActionProps = {
   reloadContainers: () => Promise<void>
 }
 
-export const ContainerActions = ({
-  container,
-  toggleIsDetailOpen,
-  reloadContainers,
-}: ContainerActionProps) => {
+export const ContainerActions = ({ container, toggleIsDetailOpen, reloadContainers }: ContainerActionProps) => {
   const { containerV1Beta1 } = useAPI()
 
   return (
@@ -35,13 +31,13 @@ export const ContainerActions = ({
         title="Deploy Container"
         icon={Icon.Plus}
         shortcut={{ modifiers: ['cmd'], key: 'n' }}
-        onAction={async () => {
-          await deployContainer({
+        onAction={() =>
+          void deployContainer({
             container,
             containerV1Beta1,
             onSuccess: reloadContainers,
           })
-        }}
+        }
       />
     </ActionPanel>
   )

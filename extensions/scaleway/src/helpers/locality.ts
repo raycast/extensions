@@ -18,5 +18,4 @@ export const isZone = (locality: Locality): locality is Zone => {
   return false
 }
 
-export const getIconFromLocality = (locality: Locality) =>
-  `flags/${locality.split('-')[0] as string}.svg`
+export const getIconFromLocality = (locality: Locality) => `flags/${locality.split('-')[0]}.svg`

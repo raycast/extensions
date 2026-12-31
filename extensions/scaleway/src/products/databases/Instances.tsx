@@ -8,7 +8,7 @@ import { getInstanceStatusIcon } from './status'
 
 export const Instances = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: instances, isLoading } = useAllRegionInstancesQuery({
     orderBy: 'created_at_desc',
@@ -18,12 +18,8 @@ export const Instances = () => {
   const isListLoading = isLoading && !instances
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Instances …"
-    >
-      {instances?.map((instance) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Instances …">
+      {instances?.map(instance => (
         <List.Item
           key={instance.id}
           title={instance.name}

@@ -11,15 +11,11 @@ export const ServerDetail = ({ server }: ServerProps) => (
   <List.Item.Detail
     metadata={
       <List.Item.Detail.Metadata>
-        <List.Item.Detail.Metadata.Label
-          title="Status"
-          text={server.state}
-          icon={getServerStatusIcon(server)}
-        />
+        <List.Item.Detail.Metadata.Label title="Status" text={server.state} icon={getServerStatusIcon(server)} />
         <List.Item.Detail.Metadata.Separator />
         <List.Item.Detail.Metadata.Label title="ID" text={server.id} />
         <List.Item.Detail.Metadata.Label title="Name" text={server.name} />
-        <List.Item.Detail.Metadata.Label title="Image" text={server.image?.name || 'Unknown'} />
+        <List.Item.Detail.Metadata.Label title="Image" text={server.image?.name ?? 'Unknown'} />
         <List.Item.Detail.Metadata.Label
           title="Zone"
           text={server.zone}
@@ -27,7 +23,7 @@ export const ServerDetail = ({ server }: ServerProps) => (
         />
         {server.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {server.tags.map((tag) => (
+            {server.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -39,14 +35,8 @@ export const ServerDetail = ({ server }: ServerProps) => (
           text={server.commercialType.toUpperCase()}
         />
         <List.Item.Detail.Metadata.Label title="Architecture" text={server.arch} />
-        <List.Item.Detail.Metadata.Label
-          title="Security group"
-          text={server.securityGroup?.name || 'Unknown'}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Public IP"
-          text={server.publicIp?.address || 'Unknown'}
-        />
+        <List.Item.Detail.Metadata.Label title="Security group" text={server.securityGroup?.name ?? 'Unknown'} />
+        <List.Item.Detail.Metadata.Label title="Public IP" text={server.publicIp?.address ?? 'Unknown'} />
         {server.publicIp?.address && (
           <List.Item.Detail.Metadata.Link
             title="SSH"
