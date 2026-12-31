@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Claap MCP Server] - {PR_MERGE_DATE}
+
+- Add Claap to the official registry: search and read your meeting recordings, transcripts, deals, companies, contacts and emails from your AI assistant, and update deals, contacts, views, folders and automations. Hosted Streamable HTTP server at https://api.claap.io/mcp with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

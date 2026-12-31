@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "claap",
+    title: "Claap",
+    description:
+      "Work with your Claap data from your AI assistant: search and read meeting recordings, transcripts, deals, companies, contacts and emails, chart them, and update deals, contacts, views, folders and automations. Write actions follow your Claap permissions and can share recordings and invite users. Official server run by Claap. Hosted Streamable HTTP server with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Claap account with the Member or Admin role is required, and access depends on your Claap plan. Filling AI fields uses your workspace's AI credits.",
+    icon: "https://raw.githubusercontent.com/claap-app/claap-plugin/main/assets/icon-400.png",
+    homepage: "https://docs.claap.io/mcp/setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.claap.io/mcp"],
+    },
+    remoteUrl: "https://api.claap.io/mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
