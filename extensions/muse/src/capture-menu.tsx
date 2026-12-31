@@ -5,7 +5,6 @@ import {
   closeMainWindow,
   Color,
   confirmAlert,
-  environment,
   getPreferenceValues,
   Icon,
   Keyboard,
@@ -88,14 +87,6 @@ export function CaptureMenu({ read, screenshotId, settings, initialActions }: Pr
   const uncertain = useRef(false);
   const mounted = useRef(false);
   const pending = useRef<Promise<Capture> | null>(null);
-  const previewLogged = useRef(false);
-
-  useEffect(() => {
-    if (!environment.isDevelopment || capture?.kind !== "screenshot" || !library || previewLogged.current) return;
-    previewLogged.current = true;
-    const elapsed = Math.max(0, Date.now() - capture.captured.getTime());
-    console.log(`The screenshot menu rendered ${elapsed} ms after the last file write.`);
-  }, [capture, library]);
 
   useEffect(() => {
     if (!showAddresses) return;
@@ -164,7 +155,6 @@ export function CaptureMenu({ read, screenshotId, settings, initialActions }: Pr
           return false;
         }
       }
-      const start = performance.now();
       const message = await compose(capture, action, delivery);
       const current = deliveryFor(getPreferenceValues<Preferences>());
       if (current.from !== from || current.to !== to || current.reply !== reply) {
@@ -174,7 +164,6 @@ export function CaptureMenu({ read, screenshotId, settings, initialActions }: Pr
         if (screenshotId) await discard(screenshotId);
         return false;
       }
-      const ready = performance.now();
       // Fast sends and immediate errors need no window transition. Keep the preview alive during slower sends.
       const timer = setTimeout(() => {
         if (!mounted.current) return;
@@ -185,14 +174,9 @@ export function CaptureMenu({ read, screenshotId, settings, initialActions }: Pr
         });
       }, 150);
       try {
-        await sendMail(message, environment.isDevelopment);
+        await sendMail(message);
       } finally {
         clearTimeout(timer);
-        if (environment.isDevelopment) {
-          console.log(
-            `The ${capture.kind} took ${Math.round(ready - start)} ms to prepare. The Mail request took ${Math.round(performance.now() - ready)} ms.`,
-          );
-        }
       }
     } catch (reason) {
       if (reason instanceof DeliveryUnknown) uncertain.current = true;

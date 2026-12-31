@@ -2,6 +2,8 @@
 
 Send selected text or a screenshot to your personal [Muse assistant from Meta](https://ai.meta.com/muse/) through Apple Mail on macOS. Both commands let you review the capture and the request together. They mask the sender and recipient by default. **Return sends the selected quick action immediately.** Press **Esc** to leave without sending.
 
+You can use Muse for free up to a limit. Once you reach it, you can wait for it to reset or choose one of [Meta’s optional paid subscriptions](https://www.meta.com/help/subscriptions/1021145227643680/) for a higher weekly allowance. Availability varies by region and account.
+
 ## Set up Muse and Apple Mail
 
 1. Ask Muse to set up an email address. In Muse settings, [add and verify an email address you own](https://www.meta.com/help/superintelligence/1149305437517250/). Verification lets Muse recognize your requests without giving it access to your inbox.

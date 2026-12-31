@@ -60,10 +60,6 @@ export async function selectRegion() {
     if (!stat) return;
     if (!stat.isFile() || stat.nlink !== 1) throw new Error("Invalid screenshot file.");
     await chmod(path, 0o600);
-    if (environment.isDevelopment) {
-      const delay = Math.max(0, Date.now() - stat.mtime.getTime());
-      console.log(`The screenshot was ready ${delay} ms after the last file write.`);
-    }
     return id;
   } catch (error) {
     await discard(id);

@@ -38,7 +38,7 @@ export function validateAddresses(from: string, to: string): string | undefined 
   }
 }
 
-function mailScript(input: MailMessage & { startedAt?: number }) {
+function mailScript(input: MailMessage) {
   // runAppleScript sends the script over stdin, keeping private data out of process arguments.
   // The Base64 alphabet cannot break out of the quoted string, even when the selection contains code.
   const payload = Buffer.from(JSON.stringify(input)).toString("base64");
@@ -59,29 +59,16 @@ function hasSender(mail, address) {
 function run() {
   const bytes = $.NSData.alloc.initWithBase64EncodedStringOptions("${payload}", 0);
   const input = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(bytes, $.NSUTF8StringEncoding)));
-  let previous = input.startedAt;
-  const timings = [];
-  function mark(phase) {
-    if (!previous) return;
-    const now = Date.now();
-    timings.push("MUSE_TIME " + phase + " " + Math.max(0, now - previous));
-    previous = now;
-  }
   let draft;
   let attempted = false;
   try {
     const mail = Application("com.apple.mail");
-    mark("startup");
-    const enabled = hasSender(mail, input.from);
-    mark("account");
-    if (!enabled) return "account";
+    if (!hasSender(mail, input.from)) return "account";
 
     const outgoing = mail.OutgoingMessage({ visible: false, sender: input.from, subject: input.subject, content: input.body });
     mail.outgoingMessages.push(outgoing);
     draft = outgoing;
-    mark("draft");
     draft.toRecipients.push(mail.ToRecipient({ address: input.to }));
-    mark("recipient");
     if (input.attachment) {
       // An existing signature image could otherwise mask a failed PNG insertion.
       if (draft.content.attachments.length !== 0) return "attachment";
@@ -92,10 +79,8 @@ function run() {
       } catch (error) {
         // Some Mail versions may reject paragraph-level insertion. Never add a second copy.
         if (![-1708, -1728, -10024].includes(error.errorNumber) || draft.content.attachments.length !== 0) throw error;
-        mark("fallback");
         draft.content.attachments.push(image);
       }
-      mark("attachment");
     }
 
     if (draft.content.attachments.length !== (input.attachment ? 1 : 0)) return "attachment";
@@ -104,21 +89,14 @@ function run() {
         draft.toRecipients.length !== 1 || draft.toRecipients[0].address() !== input.to ||
         draft.ccRecipients.length !== 0 || draft.bccRecipients.length !== 0) return "envelope";
 
-    mark("verification");
     attempted = true;
-    const result = draft.send();
-    mark("send");
-    return result === true ? "accepted" : "unknown";
+    return draft.send() === true ? "accepted" : "unknown";
   } catch (error) {
     if (attempted) return "unknown";
     return error.errorNumber === -1743 ? "permission" : "prepare";
   } finally {
     if (draft && !attempted) {
       try { draft.close({ saving: "no" }); } catch {}
-    }
-    // Starting the logger can take longer than a Mail call. Flush only after the last measurement.
-    if (timings.length) {
-      try { console.log(timings.join("\\n")); } catch {}
     }
   }
 }
@@ -133,7 +111,7 @@ const errors = new Map([
   ["prepare", "Mail could not prepare the message. Check the account and Mail drafts before trying again."],
 ]);
 
-export async function sendMail(message: MailMessage, measure = false): Promise<void> {
+export async function sendMail(message: MailMessage): Promise<void> {
   const error = validateAddresses(message.from, message.to);
   if (error) throw new MailError(error);
   if (/[\r\n\0]/.test(message.subject)) throw new MailError("Use a single line for the subject.");
@@ -141,18 +119,10 @@ export async function sendMail(message: MailMessage, measure = false): Promise<v
     throw new MailError("Select a new screenshot before sending.");
   }
 
-  const input = measure ? { ...message, startedAt: Date.now() } : message;
-  const status = await runAppleScript(mailScript(input), {
+  const status = await runAppleScript(mailScript(message), {
     language: "JavaScript",
     timeout: 45000,
-    parseOutput({ stdout, stderr, error, exitCode, signal, timedOut }) {
-      if (measure && stderr) {
-        // Mail errors can contain private text. Never print raw subprocess output.
-        const pattern =
-          /^MUSE_TIME (startup|account|draft|recipient|fallback|attachment|verification|send) (\d{1,8})$/gm;
-        for (const [, phase, ms] of stderr.matchAll(pattern))
-          console.log(`Mail finished the ${phase} step in ${ms} ms.`);
-      }
+    parseOutput({ stdout, error, exitCode, signal, timedOut }) {
       return error || timedOut || exitCode !== 0 || signal ? "unknown" : stdout.trim();
     },
   }).catch(() => "unknown");

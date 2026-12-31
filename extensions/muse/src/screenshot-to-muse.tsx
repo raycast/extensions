@@ -1,6 +1,6 @@
 import {
   closeMainWindow,
-  environment,
+  Icon,
   LaunchProps,
   LaunchType,
   List,
@@ -8,6 +8,8 @@ import {
   popToRoot,
   PopToRootType,
   showHUD,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { CaptureMenu, CaptureSettings, getCaptureSettings } from "./capture-menu";
@@ -22,9 +24,24 @@ export default function ScreenshotToMuse({ launchType }: LaunchProps) {
 }
 
 function RegionPicker({ settings }: { settings: CaptureSettings }) {
-  const [capture, setCapture] = useState<{ id: string; actions: Promise<ActionLibrary | null> }>();
+  const [capture, setCapture] = useState<{ id: string; actions: Promise<ActionLibrary | null> } | null>();
   const started = useRef(false);
   const mounted = useRef(false);
+
+  async function showRecovery(title: string, popToRootType: PopToRootType) {
+    if (!mounted.current) return;
+    try {
+      await showHUD(title, { popToRootType });
+    } catch {
+      if (!mounted.current) return;
+      try {
+        await showToast({ style: Toast.Style.Failure, title });
+        if (mounted.current && popToRootType === PopToRootType.Immediate) await popToRoot();
+      } catch {
+        // The preview or recovery instructions remain available when the user reopens Raycast.
+      }
+    }
+  }
 
   useEffect(() => {
     mounted.current = true;
@@ -40,14 +57,16 @@ function RegionPicker({ settings }: { settings: CaptureSettings }) {
           return;
         }
         if (!captured) {
-          await popToRoot();
+          await popToRoot().catch(() => {
+            if (mounted.current) setCapture(null);
+          });
           return;
         }
         setCapture({ id: captured, actions });
       } catch {
-        if (mounted.current) {
-          await showHUD("Check Screen Recording access for Raycast.", { popToRootType: PopToRootType.Immediate });
-        }
+        if (!mounted.current) return;
+        setCapture(null);
+        await showRecovery("Check Screen Recording access for Raycast.", PopToRootType.Immediate);
       }
     }
     if (!started.current) {
@@ -62,19 +81,21 @@ function RegionPicker({ settings }: { settings: CaptureSettings }) {
   // The preview owns cleanup before opening Raycast can dismiss the command.
   useEffect(() => {
     if (!capture) return;
-    const start = performance.now();
-    void open("raycast://").then(
-      () => {
-        if (environment.isDevelopment)
-          console.log(`Raycast's open request returned in ${Math.round(performance.now() - start)} ms.`);
-      },
-      () => {
-        if (mounted.current)
-          return showHUD("Open Raycast to review your screenshot.", { popToRootType: PopToRootType.Suspended });
-      },
+    void open("raycast://").catch(() =>
+      showRecovery("Open Raycast to review your screenshot.", PopToRootType.Suspended),
     );
   }, [capture]);
 
+  if (capture === null)
+    return (
+      <List searchBarPlaceholder="Press Esc to go back">
+        <List.EmptyView
+          icon={Icon.Camera}
+          title="The screenshot is unavailable."
+          description="Check Screen Recording access for Raycast, then run Screenshot to Muse again."
+        />
+      </List>
+    );
   if (!capture) return <List isLoading searchBarPlaceholder="Select a screen region…" />;
   return (
     <CaptureMenu
