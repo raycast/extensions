@@ -19,6 +19,8 @@ import { setToastFailure } from "./daytona-toast";
 import { isBeingCreated, isComingUp, isResting, isWaitingToStart, startSandbox } from "./sandbox-lifecycle";
 import { useSandboxList } from "./use-sandbox-list";
 
+const ALREADY_STARTED = "Sandbox has already started";
+
 const START_ERRORS: Record<string, string> = {
   queue_timed_out: "There was no free capacity in time",
   boot_timed_out: "The sandbox did not boot in time",
@@ -113,6 +115,8 @@ export default function ManageSandboxesCommand() {
       loadingTitle: "Canceling start",
       successTitle: "Start canceled",
       run: async (current) => {
+        // It can have started since the list was read. Then a stop would end what runs in it.
+        if (current.state === "started") return ALREADY_STARTED;
         // Daytona drops a pending start when the sandbox is stopped.
         await current.stop();
       },
@@ -146,6 +150,7 @@ export default function ManageSandboxesCommand() {
       loadingTitle: isNew ? "Canceling creation" : "Deleting sandbox",
       successTitle: isNew ? "Creation canceled" : "Sandbox deleted",
       run: async (current) => {
+        if (isNew && current.state === "started") return ALREADY_STARTED;
         await current.delete();
       },
     });
