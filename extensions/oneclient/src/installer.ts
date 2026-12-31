@@ -50,6 +50,9 @@ export function warnings(jobs: Job[], installed: Content[]) {
       .flatMap((c) => c.ids.filter((id) => !contents.ids.includes(id)));
     return [
       ...(contents.problem ? [`${name}: ${contents.problem}.`] : []),
+      ...(kind === "modpack"
+        ? [`${name} adds its mods and settings to ${instance.name}. An added modpack with the same name is replaced.`]
+        : []),
       ...(fit({ ...contents, kinds: [kind] }, instance) === "no"
         ? [`${name} is made for ${madeFor(contents) || "another version"}, not ${instance.name}.`]
         : []),
@@ -61,7 +64,10 @@ export function warnings(jobs: Job[], installed: Content[]) {
 
 export async function confirmInstall(jobs: Job[], installed: Content[]) {
   const found = warnings(jobs, installed);
-  for (const job of jobs) if (overwritten(job, installed).length) found.push((await alsoIn(job.instance!)).trim());
+  for (const job of jobs) {
+    if (overwritten(job, installed).length) found.push((await alsoIn(job.instance!)).trim());
+    if (job.kind === "modpack" && job.instance) found.push((await alsoIn(job.instance, "change")).trim());
+  }
   if (!found.length) return true;
   return confirmAlert({
     title: "Install anyway?",

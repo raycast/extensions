@@ -1,19 +1,26 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
-import { oneclient } from "./cli";
+import { CliError, oneclient } from "./cli";
 import { Account } from "./redact";
 import { shortcut } from "./shortcuts";
 
-export async function getAccounts(): Promise<Account[]> {
-  const rows = (await oneclient("account", "list")).split("\n").map((line) => line.split(/\s{2,}/));
-  return rows
-    .filter(([, , id]) => /^[0-9a-f-]{36}$/i.test(id))
-    .map(([name, , id]) => ({
-      name: name.replace(/ \(default\)$/, ""),
-      id,
-      isDefault: name.endsWith(" (default)"),
-    }));
+export function parseAccounts(text: string): Account[] {
+  const rows = text
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => line.split(/\s{2,}/));
+  const accounts = rows.filter(([, , id]) => /^[0-9a-f-]{36}$/i.test(id));
+  if (rows.length && !accounts.length && !text.startsWith("No accounts")) throw new CliError("mismatch");
+  return accounts.map(([name, , id]) => ({
+    name: name.replace(/ \(default\)$/, ""),
+    id,
+    isDefault: name.endsWith(" (default)"),
+  }));
+}
+
+export async function getAccounts() {
+  return parseAccounts(await oneclient("account", "list"));
 }
 
 export function LaunchAs({ onLaunch }: { onLaunch: (account: Account) => void }) {

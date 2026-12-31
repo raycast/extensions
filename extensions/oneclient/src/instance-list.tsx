@@ -22,7 +22,7 @@ import { errorDetails, OneClientErrorActions } from "./oneclient";
 import { gameDir, instanceDir, latestLog } from "./paths";
 import { ScreenshotGrid } from "./screenshots";
 import { Logs } from "./search-logs";
-import { shortcut } from "./shortcuts";
+import { DETAILS, shortcut } from "./shortcuts";
 import { MainActions, State, useInstances } from "./use-instances";
 
 type Command = "browse" | "launch" | "stop";
@@ -185,7 +185,7 @@ function InstanceActions({ command, instance, running, canAct, refresh, children
         <Action.Push
           title="Stats"
           icon={Icon.BarChart}
-          shortcut={shortcut("d")}
+          shortcut={DETAILS}
           target={<InstanceStats instance={instance} />}
           onPop={refresh}
         />

@@ -36,7 +36,7 @@ export function LiveLog({ title, path }: { title: string; path: string }) {
           }
         />
       )}
-      {data?.map(({ id, text }) => (
+      {data?.map(({ id, text }, index) => (
         <List.Item
           key={id}
           id={id}
@@ -49,7 +49,11 @@ export function LiveLog({ title, path }: { title: string; path: string }) {
                 onAction={() =>
                   copyRedacted(
                     "line",
-                    async () => text,
+                    async () =>
+                      data
+                        .slice(0, index + 1)
+                        .map((line) => line.text)
+                        .join("\n"),
                     shownNames(),
                     undefined,
                     () => readLog(path),

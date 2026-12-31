@@ -1,9 +1,9 @@
 import { Action, Clipboard, confirmAlert, getPreferenceValues, Icon, showHUD, Keyboard } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getAccounts } from "./accounts";
+import { tempFolder } from "./links";
 import { readLog } from "./logs";
 import { upload } from "./mclogs";
 import { redact, Show } from "./redact";
@@ -37,9 +37,10 @@ export async function copyRedacted(
   try {
     const [text, all, accounts] = await Promise.all([read(), readAll?.(), getAccounts().catch(() => undefined)]);
     if (!accounts && !show.name && !(await confirmNameLeft("Copy", what))) return;
-    const safe = redact(text, accounts ?? [], show, undefined, all);
+    const hiddenText = redact(text, accounts ?? [], show, undefined, all);
+    const safe = what === "line" ? hiddenText.trimEnd().split("\n").at(-1)! : hiddenText;
     if (asFile) {
-      const file = join(await mkdtemp(join(tmpdir(), "oneclient-")), asFile.replace(/[\\/:*?"<>|]/g, "-"));
+      const file = join(await tempFolder(), asFile.replace(/[\\/:*?"<>|]/g, "-"));
       await writeFile(file, safe);
       await Clipboard.copy({ file });
     } else {

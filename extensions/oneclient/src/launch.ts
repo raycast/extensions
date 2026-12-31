@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { getAccounts } from "./accounts";
-import { cluster, isUnusable, oneclient, runCli } from "./cli";
+import { cluster, isUnusable, oneclient, runCli, runOnce, whenFree } from "./cli";
 import { Game, getRunning, getStages, kill } from "./games";
 import { Instance } from "./instances";
 import { getContent, hashes } from "./packages";
@@ -38,7 +38,7 @@ async function updateMods(instance: Instance, say: (status: string) => void, sig
   const old = (await getContent([instance])).filter((c) => c.enabled && c.update);
   if (!old.length || signal?.aborted) return;
   say(old.length === 1 ? `Updating ${old[0].name}` : `Updating ${old.length} mods and packs`);
-  await cluster(instance, "package", "update", ...hashes(old));
+  await whenFree(() => runOnce(["cluster", String(instance.id), "package", "update", ...hashes(old)]), signal);
 }
 
 const findGame = async ({ id }: Instance) => (await getRunning()).find((game) => game.id === id);
@@ -46,10 +46,14 @@ const findGame = async ({ id }: Instance) => (await getRunning()).find((game) =>
 async function killStarted(instance: Instance) {
   for (let quiet = 0; quiet < 10; quiet++) {
     const game = await findGame(instance);
-    if (game) return kill(game);
+    if (game) {
+      await kill(game);
+      return true;
+    }
     if ((await getStages()).has(instance.id)) quiet = 0;
     await setTimeout(300);
   }
+  return false;
 }
 
 async function appIsOpen() {
@@ -186,7 +190,7 @@ export async function launch(instance: Instance, options: Options = {}) {
                 primaryAction: { title: `Launch as ${player.name}` },
               });
               if (!confirmed) throw new Canceled();
-              if (!(await getRunning()).length) {
+              if (!(await getRunning()).length && ![...(await getStages()).keys()].some((id) => id !== instance.id)) {
                 say("Closing OneClient");
                 await orCancel(closeApp(), signal);
                 inApp = false;
@@ -306,10 +310,10 @@ export async function cancelLaunch(instance: Instance) {
     message: "It stops as soon as it starts",
   });
   try {
-    await killStarted(instance);
-    toast.style = Toast.Style.Success;
-    toast.title = `Canceled launching ${instance.name}`;
-    toast.message = undefined;
+    const stopped = await killStarted(instance);
+    toast.style = stopped ? Toast.Style.Success : Toast.Style.Failure;
+    toast.title = stopped ? `Canceled launching ${instance.name}` : `${instance.name} is not starting`;
+    toast.message = stopped ? undefined : "Nothing was stopped. Cancel again if it starts";
   } catch (error) {
     await showFailureToast(error, { title: `Could not stop ${instance.name}` });
   }

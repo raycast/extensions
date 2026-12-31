@@ -63,10 +63,10 @@ export function byGameDir(instances: Instance[]) {
   return [...folders];
 }
 
-export async function alsoIn({ id }: Instance) {
+export async function alsoIn({ id }: Instance, change = "lose it") {
   const sharing = byGameDir(await getInstances()).find(([, group]) => group.some((i) => i.id === id))?.[1] ?? [];
   const others = sharing.filter((i) => i.id !== id).map((i) => i.name);
-  return others.length ? ` These use the same folder and lose it too: ${others.join(", ")}.` : "";
+  return others.length ? ` These use the same folder and ${change} too: ${others.join(", ")}.` : "";
 }
 
 export function InstanceQuicklink({ instance, command }: { instance: Instance; command: "launch" | "stop" }) {

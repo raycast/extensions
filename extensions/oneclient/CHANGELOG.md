@@ -6,14 +6,20 @@
 - Open a Modrinth modpack to install it whole, add its mods to an instance, or start a new instance with the ones you pick
 - Manage Content: update, replace, turn off or delete what is installed
 - Launch as another account, and cancel a launch
+- Raycast now stays open while an instance launches, so you can follow or cancel it
 - Launching now updates your mods first, which you can turn off in the settings
+- Launching no longer opens the OneClient window if the CLI is set up
+- Launching as a different account than last time asks to close OneClient first
 - Restart a running game after installing something
 - See playtime and streaks for each instance
 - Search older logs and crash reports, and copy or upload them without your name in them
+- Copied logs and lines now always hide sign-in tokens and server IP addresses
 - Run the other OneClient commands from More Commands
 - Browse Instances is now called Instances, and Return launches or stops the instance instead of opening its log or screenshots
-- In Launch Instance, the second action is now Launch As or Manage Content, and quicklinks are in the More menu
+- In Launch Instance, the second action is now Launch as… or Manage Content, and quicklinks are in the More menu
 - In Stop Instance, the second action is now Live Log instead of Refresh
+- Open Game Folder is now Open Folder, and Copy Game Folder Path is gone
+- The stop confirmation setting is now called Stop
 
 ## [Initial Version] - 2026-12-14
 

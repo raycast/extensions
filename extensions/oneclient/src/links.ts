@@ -65,7 +65,7 @@ async function save(response: Response, path: string) {
 
 const DAY = 24 * 60 * 60_000;
 
-async function downloadFolder() {
+export async function tempFolder() {
   const all = join(tmpdir(), "oneclient-downloads");
   await mkdir(all, { recursive: true });
   for (const name of await readdir(all)) {
@@ -77,7 +77,7 @@ async function downloadFolder() {
 
 export async function download({ url, name }: { url: string; name: string }) {
   const response = await fetch(url, { signal: AbortSignal.timeout(5 * 60_000) });
-  const folder = await downloadFolder();
+  const folder = await tempFolder();
   try {
     return await save(response, join(folder, safe(name)));
   } catch (error) {

@@ -56,7 +56,7 @@ export function PackView({ source, instance, onDone }: Props) {
   const chosen = mods.filter((m) => !removed.includes(m.id));
   const what = removed.length ? `${chosen.length} Selected` : `All ${mods.length}`;
   const fitting = instances.filter(
-    (i) => LOADERS[i.mc_loader].toLowerCase() === pack.loader && (!instance || i.id === instance.id),
+    (i) => LOADERS[i.mc_loader]?.toLowerCase() === pack.loader && (!instance || i.id === instance.id),
   );
 
   const add = async (to: Instance) => {

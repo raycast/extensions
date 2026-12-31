@@ -24,7 +24,7 @@ const ADDRESS =
   /(\/|Connecting to )(?!127\.0\.0\.1)(?:(?:\d{1,3}\.){3}\d{1,3}|\[[\da-f]{0,4}:[\da-f:.]{1,45}(?:%\w{1,16})?\])(?=:\d|, \d)/gi;
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g;
 const HEADERS = /((?:authorization|cookie|x-[\w-]{0,40}(?:key|token|secret))\\*["']?[ \t]*(?:[:=]|->)[ \t]*)[^\r\n]+/gi;
-const BEARER = /(\bbearer[ \t]+)[^\s"',;\])}\\]+/gi;
+const BEARER = /(\bbearer[ \t]+\\*["']?)[^\s"',;\])}\\]+/gi;
 const KEY = "(?:api|private|access|secret|encryption|signing|license|master|webhook|auth|session)[_-]?key";
 const NAMES = String.raw`(?:token|secret|password|passwd|pwd|authorization|cookie|credential|jwt|passphrase|proxy[_-]?pass|xuid|${KEY}|session[_-]?id|rpsticket|(?:device|user|auth)[_-]?code|x-(?:amz|goog)-[\w-]{1,40})s?`;
 const GAP = String.raw`(?:\s|\\{1,8}[nrt]|%(?:25)*(?:20|0A|0D|09))*`;
@@ -40,7 +40,7 @@ const KEYS = new RegExp(
   `(${NAMES}${IS}|["']session${QUOTED}|${PARAMETER}|${FLAG}(?:,?[ \\t]+|\\\\{0,8}["'][ \\t]*,[ \\t]*(?=\\\\{0,8}["'])))${VALUE}`,
   "gi",
 );
-const NEXT_LINES = String.raw`((?:\r?\n[ \t]*-[ \t]+\S+)+|\r?\n[ \t]*[^\s[\]{}]+(?=[ \t]*(?:\r?\n|$)))`;
+const NEXT_LINES = String.raw`((?:(?:\r?\n[ \t]*){1,4}-[ \t]+\S[^\r\n]*)+|(?:\r?\n[ \t]*){1,4}(?:(?:bearer|basic)[ \t]+)?[^\s[\]{}]+(?=[ \t]*(?:\r?\n|$)))`;
 const BELOW = new RegExp(
   String.raw`(${NAMES}["']?[ \t]{0,8}[:=][ \t]{0,8}(?:[|>][-+]?)?|${FLAG}|\b(?:bearer|basic))[ \t]{0,8}${NEXT_LINES}`,
   "gi",

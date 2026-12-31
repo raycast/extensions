@@ -56,6 +56,7 @@ export const readPack = (path: string) =>
       dependencies: Record<string, string>;
       files: { env?: { client?: string }; downloads: string[] }[];
     };
+    if (!dependencies || !Array.isArray(files)) throw new Error("It is not a Modrinth modpack");
     const loader = ["fabric-loader", "quilt-loader", "neoforge", "forge"].find((l) => dependencies[l]) ?? "vanilla";
     const wanted = files.filter((f) => f.env?.client !== "unsupported");
     const projects = wanted.flatMap(
