@@ -13,7 +13,7 @@
   "preferences": [
     {
       "name": "authToken",
-      "description": "Auth Token is required to run Quick Note command.",
+      "description": "Auth Token is required to run Quick Note command. Find it in iA Writer under Settings → General → Shortcuts → Enable URL Commands → Manage.",
       "type": "textfield",
       "required": false,
       "title": "Auth Token",
