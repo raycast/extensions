@@ -10,7 +10,7 @@ dormakaba has replaced exivo with resivo Business. Existing exivo sites were mig
 2. Click **Generate new credentials** and copy the **Client ID** and **Client Secret**.
 3. Open one of the Resivo commands in Raycast and enter both values.
 
-The extension finds your sites on its own, because the credentials belong to one customer. The name of the active site is shown above the doors. If you have more than one site, pick it from the dropdown next to the search bar. Both commands use the same selection.
+The extension finds your sites on its own, because the credentials belong to one customer. The name of the active site is shown above the doors. If you have more than one site, the extension asks you to pick one first, and you can switch later with the dropdown next to the search bar. Both commands use the same selection.
 
 ### Permissions
 

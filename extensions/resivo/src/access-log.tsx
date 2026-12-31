@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { AccessLogDetails } from "./components/AccessLogDetails";
 import { LoadErrorView } from "./components/LoadErrorView";
 import { SiteDropdown } from "./components/SiteDropdown";
+import { SitePicker } from "./components/SitePicker";
 import { useAccessLogs, useSites } from "./resivoClient";
 import { groupByDoor } from "./utils/accesslogData";
 
@@ -27,8 +28,10 @@ export default function Command() {
     >
       {error && !isLoading && !data?.length ? (
         <LoadErrorView title="Failed to load access logs" error={error} onRetry={revalidate} />
+      ) : !activeSite ? (
+        <SitePicker sites={sites} onSelect={selectSite} />
       ) : (
-        <List.Section title="Doors" subtitle={activeSite?.displayName}>
+        <List.Section title="Doors" subtitle={activeSite.displayName}>
           {doors.map((door) => (
             <List.Item
               key={door.deviceId}

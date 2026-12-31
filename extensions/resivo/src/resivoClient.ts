@@ -1,6 +1,7 @@
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { DateTime } from "luxon";
+import { useEffect } from "react";
 import { AccessLogEntry, AccessLogPage } from "./types/AccessLogEntry";
 import { ResivoDevice, ResivoOperatingMode } from "./types/ResivoDevice";
 import { ResivoSite } from "./types/ResivoSite";
@@ -88,7 +89,16 @@ export const useSites = () => {
     { failureToastOptions: { title: "Failed to load sites." } },
   );
   const sites = data ?? [];
-  const activeSite: ResivoSite | undefined = sites.find((x) => x.id === selectedSiteId) ?? sites[0];
+  // Never fall back to another site, otherwise a door action could hit the wrong building. Only a
+  // customer's single site is selected automatically. It is remembered, so that replacing it needs a new choice.
+  const onlySite = !selectedSiteId && sites.length === 1 ? sites[0] : undefined;
+  const activeSite = onlySite ?? sites.find((x) => x.id === selectedSiteId);
+
+  useEffect(() => {
+    if (onlySite) {
+      selectSite(onlySite.id);
+    }
+  }, [onlySite?.id]);
 
   return { clientId, sites, activeSite, selectSite, isLoading, error, revalidate };
 };
