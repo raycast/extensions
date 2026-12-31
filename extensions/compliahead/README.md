@@ -16,7 +16,7 @@ Local-first AI compliance and gap verification for **ISO/IEC 42001**, **EU AI Ac
 ## Requirements
 
 - macOS with Raycast.
-- Local `compliahead` CLI (`pip install compliahead==23.0.2` or a local CompliAhead checkout). An installed `compliahead` executable is invoked directly with a minimal sanitized environment (`PYTHONSAFEPATH=1`, `PYTHONNOUSERSITE=1`); bundled scripts run via isolated Python (`python3 -I`). Zero telemetry or external uploads.
+- Local `compliahead` CLI (`pip install compliahead==23.17.0` or a local CompliAhead checkout). An installed `compliahead` executable is invoked directly with a minimal sanitized environment (`PYTHONSAFEPATH=1`, `PYTHONNOUSERSITE=1`); bundled scripts run via isolated Python (`python3 -I`). Zero telemetry or external uploads.
 - A running local CompliAhead Studio server (`localhost:<studioPort>`) for **Open Compliance Studio** and **Open OS-Layer Guardian**.
 
 ## Preferences

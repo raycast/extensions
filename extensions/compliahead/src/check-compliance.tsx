@@ -54,7 +54,7 @@ function formatScanMarkdown(
     );
   } else if (error === "MISSING_TRUSTED_PYTHON_OR_CLI_BINARY") {
     sections.push(
-      `### Local CLI Not Found\nInstall locally with \`pip install compliahead==23.0.2\` or pass a workspace path to the **@compliahead** AI tools.`,
+      `### Local CLI Not Found\nInstall locally with \`pip install compliahead==23.17.0\` or pass a workspace path to the **@compliahead** AI tools.`,
     );
   } else if (hasScore || hasBlockers) {
     const errLine = error
