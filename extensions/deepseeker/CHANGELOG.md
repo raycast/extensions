@@ -1,6 +1,6 @@
 # DeepSeeker - Quick Actions Changelog
 
-## [Search Bar Text for More Commands] - {PR_MERGE_DATE}
+## [Search Bar Text for More Commands] - 2026-12-31
 
 - Summarize, Rephrase, Translate, Fix, Why, What and both custom commands now use the text from Raycast's search bar when launched as fallback commands
 - Add a `Search Bar Text` preference (on by default) to turn this off and always use the selected text
