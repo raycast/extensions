@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agents-can-buy",
+    title: "Agents Can Buy",
+    description:
+      "Check whether AI agents can shop on an online store. Give it a shop's address and get a score out of 5, what was seen for each question, and the steps to fix what is missing on Shopify, WooCommerce, BigCommerce, Magento or a custom shop. The checks only read public pages. Official server run by Agents Can Buy. No sign-in and no API key.",
+    icon: "https://agentscanbuy.com/icon-512.png",
+    homepage: "https://agentscanbuy.com/for-agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentscanbuy.com/api/assistant-mcp"],
+    },
+    remoteUrl: "https://agentscanbuy.com/api/assistant-mcp",
+  },
+  {
     name: "guest-posting-sites",
     title: "Guest Posting Sites",
     description:
