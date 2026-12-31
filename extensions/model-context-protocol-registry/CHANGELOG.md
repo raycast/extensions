@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sponsor4Me MCP Server] - 2026-12-31
+## [Add Sponsor4Me MCP Server] - {PR_MERGE_DATE}
 
 - Add Sponsor4Me to the official registry: influencer marketing guides, engagement rate and escrow fee calculators, and brand benchmarks. 7 read-only tools. Hosted Streamable HTTP server at https://sponsor4me.app/api/mcp with no sign-in needed, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
