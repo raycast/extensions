@@ -9,7 +9,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { useEffect, useRef } from "react";
 import { FolnaroError } from "./errors";
@@ -40,7 +40,7 @@ function spotlightApps(): string[] {
 /**
  * A client for one command invocation. The helper is located and started on the first call, so a
  * command that only shows cached data never spawns it. A failure there rejects that call as a
- * `FolnaroError`, and so do the next ones until the person tries again.
+ * `FolnaroError`; a failed lookup also rejects the next ones until the person tries again.
  */
 export function createFolnaro(): FolnaroApi {
   const client = new RestartingClient(() => {
@@ -133,10 +133,11 @@ export function showErrorHud(error: unknown): Promise<void> {
   return showHUD(errorHud(error));
 }
 
-/** Writes a document's PDF to the extension's support folder and returns its path. */
+/** Writes a document's PDF to the extension's support folder, in place of the one before, and returns its path. */
 export async function savePdf(api: FolnaroApi, documentId: string): Promise<string> {
   const { meta, bytes } = await api.documentPdf(documentId);
   const folder = join(environment.supportPath, "pdf");
+  rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   const path = join(folder, basename(meta.file_name || `${documentId}.pdf`));
   writeFileSync(path, bytes);

@@ -66,8 +66,6 @@ export interface ServerInfo {
   serverInfo?: { name: string; title?: string; version: string };
 }
 
-const STDERR_TAIL = 4000;
-
 /** What `FolnaroApi` needs from a client; tests provide their own. */
 export interface ToolClient {
   /** The helper is gone or never started: no later call can succeed. A timed-out request is not that. */
@@ -83,7 +81,6 @@ export class McpClient implements ToolClient {
   private readonly options: Required<Omit<McpClientOptions, "env" | "args">> & Pick<McpClientOptions, "env" | "args">;
   private child?: ChildProcessWithoutNullStreams;
   private buffer = "";
-  private stderr = "";
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
   private exitError?: FolnaroError;
@@ -104,12 +101,16 @@ export class McpClient implements ToolClient {
     return this.closed || this.exitError !== undefined;
   }
 
-  /** Spawns the helper and runs the handshake once; later calls return the same promise. */
+  /**
+   * Spawns the helper and runs the handshake once; later calls return the same promise. A handshake
+   * that fails in any way (refused, timed out, exited) ends the helper and makes this client `lost`,
+   * so the next call gets a new client with a new handshake and never this rejected promise.
+   */
   start(): Promise<ServerInfo> {
-    if (!this.starting) {
-      this.starting = this.spawnAndInitialize();
-      // A failed start stays failed for this client; the command shows the error.
-    }
+    this.starting ??= this.spawnAndInitialize().catch((error: unknown) => {
+      this.close();
+      throw error;
+    });
     return this.starting;
   }
 
@@ -122,10 +123,8 @@ export class McpClient implements ToolClient {
 
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => this.onStdout(chunk));
-    child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (chunk: string) => {
-      this.stderr = (this.stderr + chunk).slice(-STDERR_TAIL);
-    });
+    // Drained so the helper never blocks on a full pipe, and not kept: it may name the person's data.
+    child.stderr.resume();
     // Writing to a helper that already exited raises EPIPE on stdin; the exit handler reports it.
     child.stdin.on("error", () => undefined);
 
@@ -140,11 +139,7 @@ export class McpClient implements ToolClient {
     });
     child.once("exit", (code, signal) => {
       if (this.closed) return;
-      this.fail(
-        new FolnaroError("helperExited", `folnaro-mcp exited (${signal ?? `status ${code}`}).`, {
-          stderr: this.stderr.trim() || undefined,
-        }),
-      );
+      this.fail(new FolnaroError("helperExited", `folnaro-mcp exited (${signal ?? `status ${code}`}).`));
     });
 
     await spawned;
@@ -229,13 +224,7 @@ export class McpClient implements ToolClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(
-          new FolnaroError("timeout", `folnaro-mcp did not answer ${method} within ${timeoutMs} ms.`, {
-            stderr: this.stderr.trim() || undefined,
-          }),
-        );
-        // A helper that hangs on one request is not trusted with the next one.
-        if (method === "initialize") this.close();
+        reject(new FolnaroError("timeout", `folnaro-mcp did not answer ${method} within ${timeoutMs} ms.`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer, method });
       this.child?.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");

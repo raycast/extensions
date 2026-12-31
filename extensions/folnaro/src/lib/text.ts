@@ -29,6 +29,8 @@ const TEXT = {
   "error.timerNotRunning.title": "No timer is running",
   "error.duplicateReceipt.title": "You already have this receipt",
   "error.duplicateReceipt.message": "Folnaro already keeps this file. Look for it under Expenses.",
+  "error.receiptLeftBehind.message":
+    "The new entry for “{vendor}” couldn’t be removed and may still be in Folnaro’s receipt inbox. Check it there.",
   "error.tool.title": "That didn’t work",
   "action.openFolnaro": "Open Folnaro",
   "action.tryAgain": "Try Again",

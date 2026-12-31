@@ -3,7 +3,7 @@ import type { ToolClient, ToolResult } from "./mcp-client";
 
 /**
  * Keeps one client for all calls of a command and replaces it only once it is lost (its helper
- * exited or never started). A request that times out fails alone; the calls next to it go on.
+ * exited, never started or failed its handshake). A request that times out fails alone; the calls next to it go on.
  *
  * A failed lookup is kept too, so one search looks for Folnaro once and not once per call. Try
  * Again looks again (`retry`). A failed call is never repeated on its own.

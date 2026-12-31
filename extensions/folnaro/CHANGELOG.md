@@ -6,6 +6,8 @@
 - The menu bar timer names the cause too, like a permission that is off
 - Copy Amount has its own shortcut (⌘⇧A), so ⌘⇧C always copies the number
 - Stop Timer in the menu bar is now ⌘⇧T, and problems there show up as a short message on screen
+- If a receipt can't be added completely, Capture Receipt says why and that an entry may be left in the receipt inbox
+- Only the last PDF you opened or previewed stays in the extension's folder
 - If Raycast doesn't find Folnaro by itself, choose Folnaro.app in the extension settings; you no longer type a path
 
 ## [Initial Version] - 2026-11-27
