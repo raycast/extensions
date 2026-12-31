@@ -30,12 +30,14 @@ const FILTERS: { value: TabLocation; title: string }[] = [
 export default function Command() {
   const [filter, setFilter] = useState("all");
   const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
-    const [tabs, profiles, workspace] = await Promise.all([
+    const [tabs, profiles, locations] = await Promise.all([
       call<Tab[]>("tabs.list"),
       call<Profile[]>("profiles.list"),
-      call<Workspace>("workspace"),
+      // Optional: without the sidebar, each tab falls back to its own pin.
+      call<Workspace>("workspace")
+        .then(tabLocations)
+        .catch(() => new Map<string, TabLocation>()),
     ]);
-    const locations = tabLocations(workspace);
     return {
       tabs: tabs.filter((t) => !isBlank(t)).map((t) => ({ ...t, location: tabLocation(t, locations) })),
       profiles,
