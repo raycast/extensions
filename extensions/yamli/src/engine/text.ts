@@ -1,5 +1,5 @@
 /* Running text: which parts are Arabizi words, and Arabic punctuation. */
-import { DECIMAL, looseDecimal } from "./normalize.ts";
+import { DECIMAL, looseDecimal, MEASUREMENT } from "./normalize.ts";
 
 const END = `[^\\s.,;:!?'"’)\\]]`;
 // Bounded, so that a long run of dots is not searched again from each of its letters.
@@ -19,10 +19,12 @@ const KEPT = [
   `${HOST}${DOMAIN_ENDS}(?![a-z0-9])${PORT}(?:[?#]\\S*${END})?`,
   `(?:\\d{1,3}\\.){3}\\d{1,3}${PORT}/(?:\\S*${END})?`,
   `[@#](?:[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_])?`,
+  MEASUREMENT,
   DECIMAL,
 ].join("|");
 
-const WORD = `[\\p{Script=Latin}\\u0300-\\u036f0-9'’‘ʼ$]+`;
+// A quote before a measurement is not part of it: '5km/h'.
+const WORD = `(?!['’‘ʼ]+${MEASUREMENT})[\\p{Script=Latin}\\u0300-\\u036f0-9'’‘ʼ$]+`;
 
 const TOKEN = new RegExp(`(${KEPT})|(${WORD})|([,;?])`, "giu");
 const PUNCTUATION: Record<string, string> = { ",": "،", ";": "؛", "?": "؟" };

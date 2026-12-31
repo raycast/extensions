@@ -15,7 +15,7 @@ Yomli is the new name of Yamli. **Type Arabic** is the old Yamli command.
 | Command | What it does |
 |---|---|
 | **Type Arabic** | Type in the search bar, pick from the ranked spellings, then copy the sentence or paste it into the front app. |
-| **Transliterate Selection** | Replaces the selected Latin text with Arabic. With nothing selected, it pastes the Arabic for the text on the clipboard. |
+| **Transliterate Selection** | Replaces the selected Latin text with Arabic. |
 | **Transliterate Clipboard** | Turns the Latin text on the clipboard into Arabic, ready to paste. |
 | **Yomli Dictionary** | Shows the words Yomli learned from your picks: edit, add, delete, import, export. |
 

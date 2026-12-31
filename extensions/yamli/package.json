@@ -113,7 +113,7 @@
       "name": "transliterate-selection",
       "title": "Transliterate Selection",
       "subtitle": "Yomli",
-      "description": "Replace the selected Latin text with Arabic. Uses the clipboard when nothing is selected.",
+      "description": "Replace the selected Latin text with Arabic.",
       "mode": "no-view"
     },
     {

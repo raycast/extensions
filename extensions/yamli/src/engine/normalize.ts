@@ -18,51 +18,116 @@ export function collapseDoubles(latin: string): string {
   return latin.replace(/(.)\1+/g, "$1");
 }
 
-/** Units that follow even one digit; am and ms do not, as 3am is عام and 5ms خمس. */
-const UNIT =
-  "(?:[kc]ms?|mm|kgs?|lbs?|mg|[kmgt]b|[kmg]hz|px|mph|kmh|kwh?|pm|mins|secs|hrs?|hours?|days?|weeks?|months?|years?|miles?|met(?:er|re)s?|usd|cad|aud|nzd|chf|jpy|cny|inr|eur|gbp|egp|sar|aed|kwd|qar)";
-
 /** Lengths, areas, volumes and weights. */
 const SIZES =
-  "[kcm]?m[23] acres? areas? cc cl feet ft gal gms? gr grams? in inch(?:es)? kilo kilograms? " +
-  "lb lit lit(?:er|re)s? ltr ml mms nm oz pts? tbsp tonnes? tons? tsp yd";
+  "[kcmd]?m[23] [kcm]ms? acres? areas? cc cl dl feet foot ft2? gal gallons? gms? gr grams? ha hectares? " +
+  "in in2 inch(?:es)? kgs? kilo kilos kilograms? lbs? lit lit(?:er|re)s? ltr met(?:er|re)s? mg mi miles? " +
+  "mls? nm oz pts? sqft sqkm sqm tbsp tonnes? tons? tsp yards? yd";
 /** Power, data, physics and page units; ma is milliamps. */
 const SCIENCE =
-  "amps? atm bar bit cal cd db degrees? dpi em hp iu kv lm ma mah mcg mol mwh ppi psi rad rem " +
-  "ug vh volts? watts? wh";
+  "[kmgt]b [kmg]?hz [kmg]bps amps? atm bar bits? bytes? cal cals calories cd db degrees? dpi em fps hp iu " +
+  "k?pa kcal kj kmh kmph kph kv kwh? lm ma mah mcg mol mph mv mwh pp[im] psi px rpm ug vh volts? watts? wh";
 const TIME =
-  "am apr april aug dec feb jan july? june? mar march may min minutes? mos? ms nov oct sec " +
-  "seconds? sept? wks? yo yrs?";
+  "am apr april aug days? dec feb hours? hrs? jan july? june? mar march may min mins minutes? mo " +
+  "months? mos? ms nov oct pm sec seconds? secs sept? weeks? wks? years? yo yrs?";
 /** Codes and names; le is the Egyptian pound, kr a krona or krone. */
 const CURRENCIES =
-  "bd btc cents? dh dkk dollars? eth euros? huf idr ils iqd kd kr ld le myr nok omr pounds? " +
-  "qr quid ron rub sek sr syp thb try uah won yen yer yuan zar";
-/** How many, and of what. */
+  "aed aud bd bhd btc cad cents? chf cny dh dhs dkk dollars? dzd egp eth eur euros? gbp huf idr ils inr iqd " +
+  "dinars? dirhams? jod jpy kd kr kwd lbp ld le liras? lyd myr nok nzd omr pounds? qar qr quid riyals? ron " +
+  "rs rub rupees? sar sdg sek sr syp thb tl tnd try uah usd won yen yer yuan zar";
+/** How many, and of what; also ordinals and the sizes of clothes. */
 const COUNTS =
-  "billion bn caps? crore doz kids lakhs? men mil million mn pcs? pct percent pkts? pp tabs? " + "trillion women";
-/** Ordinal endings and the English that follows a count, as in 25odd and 33more. */
-const SHORT_WORDS = "all and ish less more nd odd off or rd st th to tv up";
-/** Arabizi counted after a number: a year, a day, a pound, a thousand, an hour, a minute. */
-const ARABIC = "alf ayam da2ay2 da2i2a de2i2a geneeh geneh gneh marra milli sa3a sa3at sana yom youm";
+  "billion bn caps? crore cups? doz dozen items? kids lakhs? men mil million millions mln mn nights pages? " +
+  "pcs? pct people percent persons pkts? points? pp st nd rd th tabs? thousand times trillion units? users " +
+  "women x{1,3}l xs";
+/** Arabizi counted after a number: a year, a day, a pound, an hour, a minute. */
+const ARABIC = "ayam da2ay2 da2i2a de2i2a geneeh geneh gneh marra milli sa3a sa3at sana yom youm";
+/** English that follows a count, as in 25odd and 33more, and what else is a word after one digit. */
+const AFTER_TWO = "alf all and ish less more odd off or rad rem to tv up";
 
+const oneOf = (...groups: string[]): string => `(?:${groups.flatMap((group) => group.split(" ")).join("|")})`;
+
+/** What makes even one digit before it a number, but for the words in VOWELLESS. */
+const UNIT = oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, ARABIC, "[bcdghklmpstvwx]");
 /** Units that two digits are enough for, or a decimal: these also read as words. */
-const MEASURE = `(?:${[SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, SHORT_WORDS, ARABIC]
-  .flatMap((group) => group.split(" "))
-  .join("|")})`;
+const MEASURE = oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS, ARABIC, AFTER_TWO);
 
-/** A number with separators and what follows it, as a pattern: 1,000, 10.5mins and 2.5sa3a. */
-export const DECIMAL = `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+(?:${MEASURE}|[a-z]*)(?![\\p{L}\\p{N}])`;
+/**
+ * One digit and a unit, but in small letters more often a common word without its
+ * vowels: 3am عام, 3ml عمل, 5d خد. In doubt it is a number, as a measurement turned
+ * into a word is worse than a word that stays as typed.
+ */
+const VOWELLESS: ReadonlySet<string> = new Set(
+  (
+    "2lm 2tl 3am 3bar 3bd 3dl 3em 3l 3le 3lm 3m 3ma 3mar 3mi 3ml 3mo 3nd 3omr 3rs 3sr 3tl 3yd 3yen " +
+    "5bar 5d 5ms 5yer 6b 7b 7bit 7d 7gr 7l 7lm 7ma 7mar 7omr 7sana 7yen 8lm 8yer 9lm"
+  ).split(" "),
+);
+
+/** The country before a dollar sign: US$5, A$5. */
+const DOLLARS = "(?:us|au?|ca?|hk|nz|sg?|nt|mx|r)";
+/** Codes written before a price; the first ones end no word, so one digit after them is enough. */
+const CODES = "(?:usd|eur|gbp|egp|aed|kwd|cad|aud|rs)";
+const MORE_CODES =
+  "(?:bhd|chf|cny|dh|dhs|dzd|ils|inr|iqd|jod|jpy|kd|lbp|le|lyd|mad|nzd|omr|qar|rm|sar|sdg|sr|syp|tl|tnd|try)";
+/** What follows the number of a price, as in $5bn and $5each. */
+const SCALE = `(?:[kmbt]|bn|mn|mln|mil|millions?|billion|trillion|thousand|each|ea|${CODES})`;
+
+const NUMBER = "\\d+(?:[.,]\\d+)*";
+
+const SIGN = `(?:${DOLLARS}?\\p{Sc}|l?e£)`;
+const BEFORE = `(?:${SIGN}|${CODES}|${MORE_CODES})`;
+/** Where a number starts, and where a word or a number would go on; 2-3'arib is no range. */
+const START = "(?<![\\p{L}\\p{N}])";
+const STOP = `(?![\\p{L}\\p{N}]|['’‘ʼ$]+[\\p{L}\\p{N}])`;
+
+/** A number with separators and what is around it, as a pattern: 1,000, $2.5M, 10.5mins and 2.5sa3a. */
+export const DECIMAL = `${START}${BEFORE}?\\d+(?:[.,]\\d+)+(?:${MEASURE}|[a-z]*)(?![\\p{L}\\p{N}])`;
+
+/** Units that are not letters or digits alone: 5µg and 3m². */
+const MARKED = "(?:[µμ][a-z]{1,3}|(?:[kcmd]?m|ft|in)[²³])";
+const ANY_UNIT = `(?:${MARKED}|${UNIT})`;
+/** What a rate is counted by, as in $5/month and 5kg/m²; not Arabizi, as the yom of 20/yom is read. */
+const PER = `/(?:${MARKED}|${oneOf(SIZES, SCIENCE, TIME, CURRENCIES, COUNTS)}|[a-z]|s2|nights?|person|users?|seat|unit|piece|kwh)`;
+const PART = `${SIGN}?${NUMBER}(?:${SCALE}|${ANY_UNIT})?`;
+
+/** An amount that a word pattern would take apart, as a pattern. */
+export const MEASUREMENT =
+  `${START}(?:` +
+  [
+    // Ranges and areas: 2-3m, $5-$7k, 2-3$/kg and 3×5m.
+    `${PART}(?:[-–×x]${PART})+\\p{Sc}?(?:${PER})*`,
+    // Rates: 5km/h, 5mg/kg/day, $5/month and EGP25/kg.
+    `${BEFORE}${NUMBER}(?:${SCALE}|${ANY_UNIT})?(?:${PER})+`,
+    `${NUMBER}(?:${ANY_UNIT}\\p{Sc}?|\\p{Sc})(?:${PER})+`,
+    // Prices, where the 3m of €3m is no word.
+    `${SIGN}${NUMBER}${SCALE}?`,
+    `${NUMBER}${SCALE}?\\p{Sc}`,
+    `${NUMBER} ?(?:[°º] ?[cfk]|${MARKED})`,
+  ].join("|") +
+  `)${STOP}`;
 
 const AMOUNT = new RegExp(
   [
     // 0 and 1 stand for no letter.
     "^(?=.*\\p{L}).*[01]",
-    `^\\d${UNIT}$`,
+    // Sizes and lengths of several parts: 3x5cm, x2, 5ft2in and 2h45m.
+    `^\\d+(?:x\\d+)+${UNIT}?$|^x\\d+$`,
+    "^\\d+(?:ft|feet)\\d+(?:in|inch|inches)?$|^\\d+h\\d+m$|^\\d+m\\d+s$",
     // $ is the letter ش in $3r (شعر).
-    "^\\$\\d(?:[kmb]$|\\d+[a-z]*$)",
+    `^\\$\\d(?:${SCALE}$|\\d+[a-z]*$)|^\\d+${SCALE}?\\$$`,
+    `^${DOLLARS}\\$\\d+${SCALE}?$`,
+    `^(?:${CODES}\\d+|${MORE_CODES}\\d{2,})${SCALE}?$`,
   ].join("|"),
   "iu",
 );
+/** SAR7 is a price, but sar7 the word صرح. */
+const CAPITAL_CODE = new RegExp(`^${MORE_CODES.toUpperCase()}\\d+(?:[kmbKMB]|bn|BN)?$`, "u");
+
+const SINGLE = new RegExp(`^\\d${UNIT}$`, "iu");
+/** 3AM, 3D and 3mL are written as units are. */
+const isVowelless = (word: string): boolean =>
+  /^\d\p{L}\p{Ll}*$/u.test(word) && word !== word.toUpperCase() && VOWELLESS.has(word.toLowerCase());
 
 /** Two or more digits and the word after them. */
 const COUNTED = /^(\d{2,})(\p{L}.*)$/su;
@@ -79,7 +144,8 @@ const FOREIGN = /(?![\p{Script=Latin}ʼ])\p{L}/u;
  */
 export function digitsOf(word: string): "number" | "letters" | "unsure" {
   if (!/\p{L}/u.test(word) || !/\d/.test(word)) return "letters";
-  if (AMOUNT.test(word) || FOREIGN.test(word.slice(word.search(/\d/)))) return "number";
+  if (AMOUNT.test(word) || CAPITAL_CODE.test(word) || FOREIGN.test(word.slice(word.search(/\d/)))) return "number";
+  if (SINGLE.test(word)) return isVowelless(word) ? "letters" : "number";
   const counted = COUNTED.exec(word);
   if (!counted) return "letters";
   const [, digits, rest] = counted;

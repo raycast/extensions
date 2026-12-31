@@ -29,6 +29,8 @@ function split(word: string): { lead: string; core: string; trail: string } | un
   if (!readable || core!.length > MAX_WORD || /[@#]/.test(lead!) || /[\p{L}\p{N}]/u.test(after!)) {
     return undefined;
   }
+  // The sign makes a price of the 3m in €3m and 3m€, which is a word without it.
+  if (/^\d+\p{L}/u.test(core!) && (/\p{Sc}$/u.test(lead!) || /^\p{Sc}/u.test(after!))) return undefined;
   return { lead: lead!, core: core!, trail: close + after! };
 }
 

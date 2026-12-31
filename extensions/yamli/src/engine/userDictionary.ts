@@ -15,7 +15,8 @@ export interface PickStore {
 export const AS_TYPED = "";
 
 /** latin key -> arabic or AS_TYPED -> [count, lastUsed]; the last recorded comes last. */
-type Picks = Map<string, Map<string, [count: number, lastUsed: number]>>;
+type Pick = [count: number, lastUsed: number];
+type Picks = Map<string, Map<string, Pick>>;
 
 /** Whether the digits of a word are a number. */
 type IsAmount = (word: string) => boolean;
@@ -80,6 +81,8 @@ export class UserDictionary {
   private readonly store: PickStore | undefined;
   private readonly now: () => number;
   private readonly isAmount: IsAmount;
+  /** What each pick recorded in this session was before, to go back to. */
+  private readonly earlier = new WeakMap<Pick, Pick>();
   private locked = false;
 
   /**
@@ -132,19 +135,22 @@ export class UserDictionary {
     const text = this.textOf(latin, arabic);
     let words = this.picks.get(key);
     if (!words) this.picks.set(key, (words = new Map()));
-    const count = words.get(text)?.[0] ?? 0;
+    const old = words.get(text);
+    const pick: Pick = [(old?.[0] ?? 0) + 1, this.now()];
+    if (old) this.earlier.set(pick, old);
     words.delete(text);
-    words.set(text, [count + 1, this.now()]);
+    words.set(text, pick);
     this.save();
   }
 
-  /** Takes back one pick; the last one is forgotten. */
+  /** Takes back one pick, and its time if it was made in this session; the last one is forgotten. */
   unrecord(latin: string, arabic: string): void {
     const text = this.textOf(latin, arabic);
-    const pick = this.picks.get(keyOf(latin, this.isAmount))?.get(text);
-    if (!pick) return;
+    const words = this.picks.get(keyOf(latin, this.isAmount));
+    const pick = words?.get(text);
+    if (!words || !pick) return;
     if (pick[0] <= 1) return this.remove(latin, arabic);
-    pick[0]--;
+    words.set(text, this.earlier.get(pick) ?? [pick[0] - 1, pick[1]]);
     this.save();
   }
 
