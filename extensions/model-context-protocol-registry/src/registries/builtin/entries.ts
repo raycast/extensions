@@ -1626,6 +1626,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://rewuu.com/mcp",
   },
   {
+    name: "fish-voice-agents",
+    title: "Fish Audio Voice Agents",
+    description:
+      "Build, test, and deploy AI voice agents with Fish Audio voice models. Connect phone numbers, configure call transfers, and review conversations. Requires a Fish Audio account and OAuth sign-in. Simulation batches require approval in Fish Audio and can use team API credits. Calls and phone numbers may incur charges.",
+    icon: getFavicon("https://fish.audio"),
+    homepage: "https://docs.fish.audio/overview/mcp/voice-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.fish.audio/mcp/voice-agents"],
+    },
+    remoteUrl: "https://api.fish.audio/mcp/voice-agents",
+  },
+  {
     name: "parlacall",
     title: "Parlacall",
     description:
