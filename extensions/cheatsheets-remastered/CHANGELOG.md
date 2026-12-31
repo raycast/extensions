@@ -1,5 +1,10 @@
 # Cheatsheets Remastered Changelog
 
+## [Add Windows Support] - {PR_MERGE_DATE}
+
+- Browse, search, and manage cheatsheets on Windows with native keyboard shortcuts.
+- Import local Markdown files from Windows paths.
+
 ## [Metadata and Markdown Import] - 2026-11-05
 
 - Read titles, descriptions and tags from repository Markdown frontmatter, including saved sheets offline.
