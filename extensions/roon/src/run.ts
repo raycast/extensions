@@ -1,8 +1,8 @@
 import { environment, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { connectRoon, type Roon } from "./roon";
-import { loadRecent, loadZone, saveLast, saveRecent, store, turn } from "./store";
-import { pickZone, type Zone } from "./view";
+import { loadRecent, loadZone, saveLast, saveRecent, saveZone, store, turn } from "./store";
+import { noZone, pickZone, recentZone, savedZone, type Zone } from "./view";
 
 export async function withRoon<T>(task: (roon: Roon) => Promise<T>): Promise<T> {
   let disconnect: (() => void) | undefined;
@@ -26,8 +26,11 @@ export async function withRoon<T>(task: (roon: Roon) => Promise<T>): Promise<T> 
 }
 
 // Shows a change in the menu bar at once. Raycast refuses this while the menu bar player is turned off, which is fine.
+// Roon reports a new track a moment after it has accepted the command, so the refresh waits for that.
 export const refreshMenuBar = () =>
-  launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(() => undefined);
+  launchCommand({ name: "menu-bar", type: LaunchType.Background, context: { isAfterChange: true } }).catch(
+    () => undefined,
+  );
 
 // Raycast refuses to open a command that the user has turned off.
 export const open = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated }).catch(showFailure);
@@ -36,10 +39,12 @@ export const open = (name: string) => launchCommand({ name, type: LaunchType.Use
 export async function runOnZone(task: (roon: Roon, zone: Zone) => Promise<string>) {
   try {
     const message = await withRoon(async (roon) => {
-      const name = await loadZone();
-      const zone = pickZone(roon.zones, name, await loadRecent());
-      if (!zone) throw new Error(name ? `Zone "${name}" not found` : "Nothing is playing");
-      await saveRecent(zone.display_name);
+      const [chosen, recent] = await Promise.all([loadZone(), loadRecent()]);
+      const zone = pickZone(roon.zones, chosen, recent);
+      if (!zone) throw new Error(noZone(roon.zones, chosen));
+      await saveRecent(recentZone(zone, roon.zones));
+      // Earlier versions saved the name alone, which grouping changes.
+      if (chosen && !chosen.output) await saveZone(savedZone(zone));
       return task(roon, zone);
     });
     await showHUD(message);
@@ -70,6 +75,8 @@ export const showFailure = async (error: unknown): Promise<void> => {
     message,
     primaryAction: message.startsWith("Not connected")
       ? { title: "Connect to Roon", onAction: () => open("connect") }
-      : undefined,
+      : /^(Choose a zone|Zone ".*" not found)/.test(message)
+        ? { title: "Select Zone", onAction: () => open("select-zone") }
+        : undefined,
   });
 };

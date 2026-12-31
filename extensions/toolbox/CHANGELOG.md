@@ -1,5 +1,9 @@
 # ToolBox Changelog
 
+## [Accent-aware case conversion] - 2026-12-30
+
+- Keep accents in Start Case and use Sentence Case to capitalize just the first letter of a sentence.
+
 ## [Update] - 2025-11-14
 
 - Added support for Windows

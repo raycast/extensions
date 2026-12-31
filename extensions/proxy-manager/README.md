@@ -34,7 +34,7 @@ Every command renders one actionable empty state when the app is closed or exter
 |---|---|---|
 | **Proxy Manager** | Enter on a row | The hub. The routing state with the action that state needs (Turn On / Turn Off / Retry), then **Right Now**: the site in your browser tab and the app you came from, each with the one action that matters. Then the target list with edit/remove/reveal. |
 | **Toggle Routing** | `⌃⌥P` (suggested) | One round trip, no view, a HUD that reads `Routing ON · 8/12 targets`. |
-| **Add Target** | `host` argument | Normalises a URL or host into a target; prefills the tab you're on. `⌘⇧↵` adds another without leaving the form. |
+| **Add Target** | `host` argument | Normalizes a URL or host into a target; prefills the tab you're on. `⌘⇧↵` adds another without leaving the form. |
 | **Explain Host Routing** | `host` argument | Takes the host from the argument, else the active tab, else the clipboard, else a form — then shows the decision and the matching rule, with the fix as the primary action. |
 | **App Routing** | — | Starts with the app you're in: its effective mode and one-key Tunnel / Targets / Direct. Then per-app routing on/off, the default mode, and the rule list. Adding a rule picks from installed apps instead of typing a bundle ID. |
 
@@ -49,7 +49,7 @@ Both `add-target` and `explain-host` take an optional `host` argument, so they w
 open "raycast://extensions/chaim-chv/proxy-manager/explain-host?arguments=%7B%22host%22%3A%22api.example.com%22%7D"
 ```
 
-The argument accepts a full URL; the extension extracts and normalises the host.
+The argument accepts a full URL; the extension extracts and normalizes the host.
 
 ## How it works
 

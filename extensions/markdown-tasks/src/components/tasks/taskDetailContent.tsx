@@ -1,7 +1,16 @@
 import { Cache, Color, Icon, Image, List } from "@raycast/api";
 import { useState } from "react";
 import { childNotes, today, MarkdownTask, whenOf } from "../../api/tasks.service";
-import { deadlineColor, displayTitle, priorityItems, shortDate, statusIcons, waitingIcon } from "./taskUi";
+import {
+  deadlineColor,
+  displayTitle,
+  priorityItems,
+  shortDate,
+  statusIcons,
+  waitingIcon,
+  doingIcon,
+  areaIcon,
+} from "./taskUi";
 
 const statusLabels = { open: "Open", completed: "Completed", cancelled: "Canceled" } as const;
 
@@ -26,7 +35,9 @@ function taskFields(task: MarkdownTask): { dates: Field[]; location: Field[] } {
   const start = whenOf(task);
   const waiting = task.status === "open" && task.waiting;
   const dates: Field[] = [
-    waiting
+    task.status === "open" && task.doing
+      ? { title: "Status", icon: doingIcon, text: "Doing" }
+      : waiting
       ? { title: "Status", icon: waitingIcon, text: "Waiting" }
       : { title: "Status", icon: statusIcons[task.status], text: statusLabels[task.status] },
   ];
@@ -45,7 +56,16 @@ function taskFields(task: MarkdownTask): { dates: Field[]; location: Field[] } {
   if (task.done) dates.push({ title: "Completed", icon: statusIcons.completed, text: shortDate(task.done) });
   if (task.cancelled) dates.push({ title: "Canceled", icon: statusIcons.cancelled, text: shortDate(task.cancelled) });
   const location: Field[] = [
-    { title: task.inProject ? "Project" : "Note", icon: task.inProject ? Icon.List : Icon.Document, text: task.note },
+    ...(task.area ? [{ title: "Area", icon: areaIcon, text: task.area }] : []),
+    ...(task.areaNote
+      ? []
+      : [
+          {
+            title: task.inProject ? "Project" : "Note",
+            icon: task.inProject ? Icon.List : Icon.Document,
+            text: task.note,
+          },
+        ]),
     { title: "File", text: `${task.relativePath}:${task.line + 1}` },
   ];
   return { dates, location };
