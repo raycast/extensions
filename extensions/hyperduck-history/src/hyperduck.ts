@@ -20,12 +20,12 @@ export interface HyperduckLink {
 }
 
 export interface HyperduckHistory {
-  /** Value of Hyperduck's "isHistoryEnabled" setting. Missing key counts as enabled. */
+  /** Value of Hyperduck's "isHistoryEnabled" setting. A missing key counts as off, which is Hyperduck's default. */
   enabled: boolean;
   links: HyperduckLink[];
 }
 
-export type HyperduckErrorKind = "missing" | "denied" | "unreadable";
+export type HyperduckErrorKind = "missing" | "denied" | "unreadable" | "unwritable";
 
 export class HyperduckError extends Error {
   kind: HyperduckErrorKind;
@@ -160,8 +160,35 @@ export async function readHyperduckHistory(path = HYPERDUCK_PLIST): Promise<Hype
     plutilExtract(data, "isHistoryEnabled", "raw"),
   ]);
   const history = historyJson === undefined ? [] : JSON.parse(historyJson);
-  const enabled = enabledRaw === undefined ? true : enabledRaw.trim() !== "false";
+  const enabled = enabledRaw !== undefined && enabledRaw.trim() !== "false";
   return parseHistory(history, enabled);
+}
+
+function writeHistoryEnabled(path: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    // "defaults" goes through the macOS preferences service, so a running Hyperduck gets the new value.
+    execFile("/usr/bin/defaults", ["write", path, "isHistoryEnabled", "-bool", "true"], (error, _stdout, stderr) => {
+      if (!error) return resolve();
+      reject(new HyperduckError("unwritable", `Could not change the setting: ${(stderr || error.message).trim()}`));
+    });
+  });
+}
+
+/**
+ * Turns on Hyperduck's history: the only change this extension makes to Hyperduck's data.
+ * Resolves only after the new value is read back, because macOS can save it to disk a moment later.
+ */
+export async function enableHyperduckHistory(path = HYPERDUCK_PLIST, timeoutMs = 2000): Promise<void> {
+  // Read first: "defaults write" would create the file when Hyperduck is not installed.
+  if ((await readHyperduckHistory(path)).enabled) return;
+  await writeHistoryEnabled(path);
+  const deadline = Date.now() + timeoutMs;
+  while (!(await readHyperduckHistory(path)).enabled) {
+    if (Date.now() >= deadline) {
+      throw new HyperduckError("unwritable", "Hyperduck's history setting did not change.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 /**

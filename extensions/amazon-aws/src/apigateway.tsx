@@ -79,25 +79,37 @@ function RestApiItem({ api }: { api: RestApi }) {
           <Action.Push
             title="View Stages"
             icon={Icon.Layers}
-            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "s" },
+              macOS: { modifiers: ["cmd"], key: "s" },
+            }}
             target={<ApiGatewayStages apiId={api.id || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View Deployments"
             icon={Icon.Rocket}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "d" },
+              macOS: { modifiers: ["cmd"], key: "d" },
+            }}
             target={<ApiGatewayDeployments apiId={api.id || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View API Keys"
             icon={Icon.Key}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+              macOS: { modifiers: ["cmd", "shift"], key: "k" },
+            }}
             target={<ApiGatewayApiKeys apiId={api.id || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View Usage Plans"
             icon={Icon.Calendar}
-            shortcut={{ modifiers: ["cmd"], key: "u" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "u" },
+              macOS: { modifiers: ["cmd"], key: "u" },
+            }}
             target={<ApiGatewayUsagePlans apiId={api.id || ""} apiName={api.name || ""} />}
           />
           <ActionPanel.Section>
@@ -106,7 +118,10 @@ function RestApiItem({ api }: { api: RestApi }) {
               icon={Icon.Document}
               title="Open API Documentation"
               url={resourceToConsoleLink(api.id, "AWS::ApiGateway::RestApi::Documentation")}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+              shortcut={{
+                Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+                macOS: { modifiers: ["cmd", "shift"], key: "d" },
+              }}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title={"Copy"}>
@@ -153,7 +168,10 @@ function HttpApiItem({ api }: { api: Api }) {
           <Action.Push
             title="View Stages"
             icon={Icon.Layers}
-            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "s" },
+              macOS: { modifiers: ["cmd"], key: "s" },
+            }}
             target={<HttpApiStages apiId={api.ApiId || ""} apiName={api.Name || ""} />}
           />
           <ActionPanel.Section>
@@ -163,7 +181,10 @@ function HttpApiItem({ api }: { api: Api }) {
                 icon={Icon.Globe}
                 title="Open API Endpoint"
                 url={api.ApiEndpoint}
-                shortcut={{ modifiers: ["cmd"], key: "o" }}
+                shortcut={{
+                  Windows: { modifiers: ["ctrl"], key: "o" },
+                  macOS: { modifiers: ["cmd"], key: "o" },
+                }}
               />
             )}
           </ActionPanel.Section>

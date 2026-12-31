@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { findSupportedBrowser, readDefaultBrowser } from "./grok-auto-send.js";
 import type { GeminiOptions } from "./prompt-urls.js";
-import { type AutomationRunner, runTabAutomation } from "./tab-automation.js";
+import {
+  type AutomationRunner,
+  findSupportedBrowser,
+  readDefaultBrowser,
+  runTabAutomation,
+} from "./tab-automation.js";
 
 const ORIGIN = "https://gemini.google.com";
 // Gemini loads slower than the other chats, and Deep research adds menu steps.

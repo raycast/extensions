@@ -21,7 +21,7 @@ async function fetchGoals(siteId: string | undefined) {
   const site = findSelectedSite(sites, siteId)
   if (!site) return
 
-  const { data: goals } = await api.get("/sites/{site}/goals/conversions", {
+  const { data: goals } = await api.get("/sites/{site}/stats/conversions", {
     path: { site: site.id },
     query: { period: PERIOD },
   })

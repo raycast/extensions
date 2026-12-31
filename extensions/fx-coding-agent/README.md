@@ -112,7 +112,7 @@ The original JSON report remains available through **Copy Health Report JSON** f
 
 ### View Fx Usage
 
-Review locally recorded usage for the last 24 hours, 7 days, or 30 days. The command includes:
+Review locally recorded usage for today, the last 7 days, or this month. The command includes:
 
 - Total requests, tokens, and spend
 - Input and output tokens
@@ -127,7 +127,7 @@ Use **Copy Usage JSON** when you need the original machine-readable report.
 
 Add these cards above Root Search to keep fx in view:
 
-- **Usage** shows spend, tokens, requests, and input and output tokens for the last 7 days. Select it to open **View Fx Usage**.
+- **Usage** shows spend, tokens, requests, and your most used model for the last 7 days. Select it to open **View Fx Usage**.
 - **Recent Sessions** lists your most recently updated sessions with their workspace. Select a session to resume it in Terminal, or open **Search Sessions** from the card.
 
 ## Raycast AI

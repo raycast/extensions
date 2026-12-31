@@ -52,6 +52,7 @@ import {
 } from "./utils/windows-services";
 import {
   fetchRunningProcesses,
+  getEndedChildProcessIds,
   getKillTargets,
   killProcess as killSelectedProcess,
   killProcessesByName,
@@ -425,9 +426,7 @@ export default function ProcessList() {
   /** The names of every process a row stands for; a grouped app has several. */
   const namesOf = (process: Process): string[] => [
     process.processName,
-    ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : []).flatMap(
-      (id) => listed.nameById.get(id) ?? [],
-    ),
+    ...getEndedChildProcessIds(process).flatMap((id) => listed.nameById.get(id) ?? []),
   ];
 
   /**
@@ -539,7 +538,7 @@ export default function ProcessList() {
     const processNames = namesOf(process);
 
     const processName = process.processName === "-" ? `process ${process.id}` : process.processName;
-    const others = process.type === "aggregatedApp" ? (process.childProcessCount ?? 0) : 0;
+    const others = getEndedChildProcessIds(process).length;
     const message =
       others > 0
         ? `This ends ${processName} and its ${others} other ${others === 1 ? "process" : "processes"}.`
@@ -886,18 +885,19 @@ export default function ProcessList() {
     const canRestartProcess = hasRestartLaunchPath(process);
     const isRunByService = getServiceAncestry(process) !== undefined;
     const icon = fileIcon(process);
+    const subtitle = subtitleString(process);
     return (
       <List.Item
         key={process.id}
         id={String(process.id)}
         title={process.processName}
-        subtitle={subtitleString(process)}
+        subtitle={{ value: subtitle, tooltip: subtitle }}
         icon={icon}
         accessories={[
           {
             text: formatCpu(process.cpu),
             icon: { source: "cpu.svg", tintColor: Color.PrimaryText },
-            tooltip: `% CPU: ${process.cpu.toFixed(2)}%`,
+            tooltip: `CPU: ${process.cpu.toFixed(2)}%`,
           },
           {
             text: formatMemory(process.mem),
@@ -914,7 +914,7 @@ export default function ProcessList() {
                 {
                   text: formatCpu(process.gpu),
                   icon: { source: "gpu.svg", tintColor: Color.PrimaryText },
-                  tooltip: `% GPU: ${process.gpu.toFixed(1)}%`,
+                  tooltip: `GPU: ${process.gpu.toFixed(1)}%`,
                 },
               ]),
         ]}

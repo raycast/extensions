@@ -53,12 +53,17 @@ export async function getAllTabs() {
 }
 
 export async function addToReadingList(url: string) {
-  const escapedUrl = encodeURI(url);
-  await runAppleScript(`
-    tell application "${safariAppIdentifier}"
-      add reading list item "${escapedUrl}"
-    end tell
-  `);
+  await runAppleScript(
+    `
+    on run argv
+      set pageURL to item 1 of argv
+      tell application "${safariAppIdentifier}"
+        add reading list item pageURL
+      end tell
+    end run
+    `,
+    [url],
+  );
 }
 
 export async function getCurrentTabName() {

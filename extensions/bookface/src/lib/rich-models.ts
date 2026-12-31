@@ -1,5 +1,5 @@
 import { Color, type List } from "@raycast/api";
-import { avatarIcon, companyUrl, fullName, logoIcon, relativeDate, specified, userUrl } from "./format";
+import { avatarIcon, companyUrl, fullName, logoIcon, plain, relativeDate, specified, userUrl } from "./format";
 import {
   batchMeta,
   batchTag,
@@ -30,8 +30,8 @@ function roleLine(p: Position): string {
   const company =
     p.company_id && p.company_name
       ? recordMarkdownLink(companyRef(p.company_id, p.company_name))
-      : (p.company_name ?? "Unknown");
-  return `- **${company}**${role ? ` — ${role}` : ""}`;
+      : plain(p.company_name ?? "Unknown");
+  return `- **${company}**${role ? ` — ${plain(role)}` : ""}`;
 }
 
 export function modelFromItem(item: SearchItem): RecordModel {
@@ -44,7 +44,7 @@ export function modelFromItem(item: SearchItem): RecordModel {
       const batch = positions.find((p) => p.company_yc && p.company_batches?.length)?.company_batches?.[0];
       const yc = positions.filter((p) => p.company_yc);
       const otherAll = positions.filter((p) => !p.company_yc);
-      const lines = [`# ${name}`];
+      const lines = [`# ${plain(name)}`];
       if (yc.length) lines.push("", "## YC Companies", ...yc.map(roleLine));
       if (otherAll.length) lines.push("", "## Other Roles", ...otherAll.slice(0, 6).map(roleLine));
       const related = new Map<number, RecordRef>();
@@ -85,14 +85,14 @@ export function modelFromItem(item: SearchItem): RecordModel {
         role: f.title || f.role,
         ref: f.user_id ? userRef(f.user_id, fullName(f.first_name, f.last_name), f.search_path) : undefined,
       }));
-      const lines = [`# ${a.name}`];
-      if (a.one_liner) lines.push("", `*${a.one_liner}*`);
+      const lines = [`# ${plain(a.name)}`];
+      if (a.one_liner) lines.push("", `*${plain(a.one_liner)}*`);
       if (a.long_description) lines.push("", a.long_description);
       if (founders.length) {
         lines.push("", "## Founders");
         for (const f of founders) {
-          const who = f.ref ? recordMarkdownLink(f.ref) : f.name;
-          lines.push(`- **${who}**${f.role ? ` — ${f.role}` : ""}`);
+          const who = f.ref ? recordMarkdownLink(f.ref) : plain(f.name);
+          lines.push(`- **${who}**${f.role ? ` — ${plain(f.role)}` : ""}`);
         }
       }
       return {
@@ -129,7 +129,7 @@ export function modelFromItem(item: SearchItem): RecordModel {
         url: item.path,
         icon: SEARCH_TYPE_ICONS.school,
         viewTitle: "View School",
-        markdown: `# ${a.name}`,
+        markdown: `# ${plain(a.name)}`,
         metadata: label("Alumni on Bookface", alumni.length ? alumni.length.toLocaleString() : ""),
         related: alumni
           .flatMap((p) => (p.user_id ? [userRef(p.user_id, fullName(p.first_name, p.last_name), p.search_path)] : []))
@@ -141,10 +141,17 @@ export function modelFromItem(item: SearchItem): RecordModel {
     case "post": {
       const a = item.displayed_attributes;
       const author = a.searchable_user;
-      const lines = [`# ${a.title}`];
+      const lines = [`# ${plain(a.title)}`];
       if (a.body) lines.push("", a.body);
       if (a.top_comment?.body) {
-        lines.push("", "---", "", `**Top comment** — ${a.top_comment.user?.name ?? "Unknown"}`, "", a.top_comment.body);
+        lines.push(
+          "",
+          "---",
+          "",
+          `**Top comment** — ${plain(a.top_comment.user?.name ?? "Unknown")}`,
+          "",
+          a.top_comment.body,
+        );
       }
       const authorRef = author?.id ? userRef(author.id, author.name, author.search_path) : undefined;
       const related: RecordRef[] = [];
@@ -185,7 +192,7 @@ export function modelFromItem(item: SearchItem): RecordModel {
     }
     case "deal": {
       const a = item.displayed_attributes;
-      const lines = [`# ${a.title}`];
+      const lines = [`# ${plain(a.title)}`];
       if (a.details) lines.push("", a.details);
       return {
         kind: "deal",
@@ -225,7 +232,7 @@ export function modelFromItem(item: SearchItem): RecordModel {
         url: item.path,
         icon: SEARCH_TYPE_ICONS.employer,
         viewTitle: "View Employer",
-        markdown: `# ${a.name}`,
+        markdown: `# ${plain(a.name)}`,
         metadata: [],
         related: [],
         copies: [{ title: "Copy Employer Name", content: a.name }],
@@ -236,8 +243,8 @@ export function modelFromItem(item: SearchItem): RecordModel {
     case "knowledge_base": {
       const a = item.displayed_attributes;
       const category = a.categories?.[0] ?? a.parents?.[0]?.title;
-      const lines = [`# ${a.title}`];
-      if (a.description) lines.push("", `*${a.description}*`);
+      const lines = [`# ${plain(a.title)}`];
+      if (a.description) lines.push("", `*${plain(a.description)}*`);
       if (a.body) lines.push("", a.body);
       return {
         kind: item.type,

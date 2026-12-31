@@ -1,6 +1,7 @@
+import { link } from "@chrismessina/raycast-markdown-kit";
 import { Color, type Image, type List } from "@raycast/api";
 import { createDeeplink } from "@raycast/utils";
-import { companyUrl, markdownLink, statusTag, userUrl } from "./format";
+import { companyUrl, statusTag, userUrl } from "./format";
 
 // What a record is. Rich and typed results of the same record share a kind and
 // an id, which is what the session cache and the remembered Details choice key on.
@@ -123,5 +124,10 @@ export function parseLaunchContext(value: unknown): SearchLaunchContext | undefi
 // clicking one in a pushed Detail did nothing), so names in prose link to
 // Bookface; the "View …" actions and the metadata rows stay in Raycast.
 export function recordMarkdownLink(ref: RecordRef): string {
-  return markdownLink(ref.name, ref.url);
+  return link(ref.name, ref.url);
+}
+
+// The Copy Markdown Link action's text, escaped for pasting outside Raycast.
+export function recordClipboardLink(model: Pick<RecordModel, "title" | "url">): string {
+  return link(model.title, model.url, { for: "clipboard" });
 }

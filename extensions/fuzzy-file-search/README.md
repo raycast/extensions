@@ -9,7 +9,7 @@ Raycast command that lets you fuzzy-find files by their full path, not only by f
 - Matches folder names and file names together (e.g. `algo home pdf` → `~/algorithms/homework.pdf`).
 - Keeps context when several files share the same name in different directories.
 - Indexes with [`fd`](https://github.com/sharkdp/fd) and filters with [`fzf`](https://github.com/junegunn/fzf) for lightning-fast results on large trees.
-- Offers quick actions (open, show in Finder, copy path, Quick Look) without leaving Raycast.
+- Offers quick actions (open, show in Finder, open in Terminal, copy path, Quick Look) without leaving Raycast.
 
 ## How It Works
 

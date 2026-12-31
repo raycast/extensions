@@ -14,7 +14,7 @@ Search and manage your brew casks and formulae from [Raycast](https://raycast.co
 - **Manage Taps** — add, check, trust and remove third-party taps, and browse the formulae and casks each one provides. See [Third-Party Taps](#third-party-taps)
 - **Manage Services** — start, stop & restart Homebrew services
 - **Services Menu Bar** — control Homebrew services from the menu bar
-- **Clean up** — clean files and packages from the cache that are older than 120 days
+- **Clean up** — review old versions, unused dependencies, cached downloads and logs, then clean them up. Fix Permissions handles old versions your account can't delete, and Always Skip keeps a formula's old versions
 - **Clear Cache** — clear the cached formulae, casks, and installed packages files
 
 ## Widgets

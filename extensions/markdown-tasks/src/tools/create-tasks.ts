@@ -8,12 +8,16 @@ type Input = {
     title: string;
     /** Detail that would make the title long, as short lines separated by \n: context, steps, who, why, links, where it came from. */
     notes?: string;
-    /** Project title, alias or path from get-projects. Omit for the Inbox. */
+    /** Project title, alias or path from get-projects. Omit for the Inbox or when using area. */
     project?: string;
+    /** Area name from get-projects, for a task in that area with no project. Omit when the task goes in a project. */
+    area?: string;
     /** The day the user plans to do it, yyyy-mm-dd. For waiting tasks, the follow-up day. */
     when?: string;
     /** Deadline, yyyy-mm-dd. Only when the user gives a deadline. */
     due?: string;
+    /** Only when the user states or clearly implies it ("urgent", "top priority", "low priority"). Omit otherwise. */
+    priority?: "highest" | "high" | "medium" | "low" | "lowest";
     /** True when someone else has to act first. Adds #waiting and a default follow-up day. */
     waiting?: boolean;
   }[];

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "openconnect-proxy",
+  "title": "OpenConnect Proxy",
+  "description": "Route selected apps through an AnyConnect VPN via a local SOCKS5 proxy using OpenConnect, ocproxy, and Python 3.",
+  "icon": "openconnect-link.png",
+  "author": "sunzhongqi0929",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "openconnect-proxy",
+      "title": "Manage OpenConnect Proxy",
+      "icon": "openconnect-link.png",
+      "description": "Connect, check the status of, or disconnect a local SOCKS5 proxy.",
+      "mode": "view",
+      "keywords": [
+        "vpn",
+        "socks5",
+        "ocproxy",
+        "anyconnect"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "node -e \"console.error('Use npm run publish to submit to Raycast.'); process.exit(1)\""
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.8.0"
+  },
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "gateway",
+      "title": "VPN Gateway",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://vpn.example.com",
+      "description": "HTTPS URL of your AnyConnect gateway, including a custom port or path if needed."
+    },
+    {
+      "name": "username",
+      "title": "Username",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "alex",
+      "description": "Username for VPN authentication."
+    },
+    {
+      "name": "authGroup",
+      "title": "Authentication Group",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Leave blank for the default group",
+      "description": "Group selected by OpenConnect during login."
+    },
+    {
+      "name": "port",
+      "title": "SOCKS5 Port",
+      "type": "textfield",
+      "required": false,
+      "default": "21080",
+      "placeholder": "21080",
+      "description": "Local TCP port on 127.0.0.1 (1024–65535)."
+    },
+    {
+      "name": "useResponse",
+      "title": "Authentication",
+      "type": "checkbox",
+      "label": "Ask for a one-time code",
+      "required": false,
+      "default": true,
+      "description": "Enable for gateways that ask for Response after Password."
+    }
+  ]
+}

@@ -1,5 +1,33 @@
 import { randomUUID } from "node:crypto";
-import type { ChatMessage, Conversation, Message, MessageStatus } from "../types";
+import type { ChatMessage, Conversation, ConversationRetention, Message, MessageStatus } from "../types";
+
+export const RETENTION_VALUES: readonly ConversationRetention[] = ["7d", "30d", "90d", "never"];
+
+export const RETENTION_MS: Record<ConversationRetention, number | null> = {
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+  "90d": 90 * 24 * 60 * 60 * 1000,
+  never: null,
+};
+
+export function isConversationRetention(value: unknown): value is ConversationRetention {
+  return typeof value === "string" && RETENTION_VALUES.includes(value as ConversationRetention);
+}
+
+/** Drop conversations whose last activity is older than the retention window; never prunes in-flight chats. */
+export function pruneExpiredConversations(
+  conversations: Conversation[],
+  retention: ConversationRetention | undefined,
+  now = Date.now(),
+): Conversation[] {
+  const ttlMs = RETENTION_MS[retention ?? "never"];
+  if (ttlMs === null) {
+    return conversations;
+  }
+  return conversations.filter(
+    (conversation) => now - conversation.updatedAt <= ttlMs || hasInFlightMessage(conversation),
+  );
+}
 
 export function createMessage(
   role: Message["role"],

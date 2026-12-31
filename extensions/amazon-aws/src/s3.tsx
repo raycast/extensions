@@ -1,7 +1,8 @@
 import fs from "fs";
 import { homedir } from "os";
+import { join, basename } from "path";
 import { Readable } from "stream";
-import { ActionPanel, List, Action, Icon, showToast, Toast, Detail, Image } from "@raycast/api";
+import { ActionPanel, List, Action, Icon, showToast, Toast, Detail, Image, Keyboard } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import {
   Bucket,
@@ -87,7 +88,10 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                     title={`${isReversedOrder ? "Standard" : "Reversed"} Order`}
                     onAction={() => setReversedOrder(!isReversedOrder)}
                     icon={Icon.Switch}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl"], key: "r" },
+                      macOS: { modifiers: ["cmd"], key: "r" },
+                    }}
                   />
                   <AwsAction.Console
                     url={resourceToConsoleLink(`${bucket.Name}/${commonPrefix.Prefix}`, "AWS::S3::Bucket")}
@@ -96,7 +100,10 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                   <Action.CopyToClipboard
                     title="Copy S3 URI"
                     content={"s3://" + bucket.Name + "/" + (commonPrefix.Prefix || "")}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+                      macOS: { modifiers: ["cmd", "shift"], key: "u" },
+                    }}
                   />
                 </ActionPanel>
               }
@@ -121,9 +128,9 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                           new GetObjectCommand({ Bucket: bucket.Name, Key: object.Key || "" }),
                         );
                         if (data.Body instanceof Readable) {
-                          data.Body.pipe(
-                            fs.createWriteStream(`${homedir()}/Downloads/${object.Key?.split("/").pop()}`),
-                          );
+                          const fileName = basename(object.Key || "").replace(/[<>:"/\\|?*]/g, "_");
+                          const downloadPath = join(homedir(), "Downloads", fileName);
+                          data.Body.pipe(fs.createWriteStream(downloadPath));
                         } else {
                           throw new Error("Could not download object");
                         }
@@ -134,18 +141,25 @@ function S3BucketObjects({ bucket, prefix = "" }: { bucket: Bucket; prefix?: str
                         toast.title = "Failed to download";
                       }
                     }}
+                    shortcut={Keyboard.Shortcut.Common.Save}
                   />
                   <Action.CopyToClipboard title="Copy Key" content={object.Key || ""} />
                   <Action.CopyToClipboard
                     title="Copy S3 URI"
                     content={"s3://" + bucket.Name + "/" + (object.Key || "")}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+                      macOS: { modifiers: ["cmd", "shift"], key: "u" },
+                    }}
                   />
                   <Action
                     title={`${isReversedOrder ? "Standard" : "Reversed"} Order`}
                     onAction={() => setReversedOrder(!isReversedOrder)}
                     icon={Icon.Switch}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl"], key: "r" },
+                      macOS: { modifiers: ["cmd"], key: "r" },
+                    }}
                   />
                 </ActionPanel>
               }

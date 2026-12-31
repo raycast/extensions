@@ -6,16 +6,18 @@ Apply filters and transformations to various image formats, and convert between 
 
 ## Features
 
-- Convert between many different image formats, including WebP, SVG, and AVIF
+- Convert between many different image formats, including WebP, SVG, AVIF, and JXL
   - WebP conversion supported by [cwebp and dwebp](https://developers.google.com/speed/webp/docs/precompiled)
   - SVG conversion supported by [Potrace](https://potrace.sourceforge.net)
   - AVIF conversion supported by [libavif](https://github.com/AOMediaCodec/libavif)
+  - JXL conversion supported by [libjxl](https://github.com/libjxl/libjxl)
 - Rotate, flip, scale, resize, and pad images by applying SIPS commands
 - Apply filters and distortions such as Bokeh Blur, Noir, X-Ray, and more
 - Real time filter previews
 - Remove backgrounds using native, on-device processing
 - Rotate, flip, and apply filters to the pages of PDFs
-- Optimize images using JPEG compression, [svgo](https://github.com/svg/svgo), and other strategies
+- Optimize images using **Lossy Quality** (0–100, default 50). Higher values retain more detail in JPEG, HEIC and lossy WebP and AVIF. If you used JPEG Power 80, choose Quality 20 for a similar compression level.
+  - TIFF uses lossless LZW compression. Leave Quality blank for lossless formats and SVG. In mixed selections only lossy files use the value. PDF optimization is unsupported.
   - PNG optimization supported by [PNGOUT](http://www.jonof.id.au/kenutils.html)
 - Perform realtime image manipulation on images in the clipboard
 - Strip EXIF data from images using [ExifTool](https://exiftool.org)

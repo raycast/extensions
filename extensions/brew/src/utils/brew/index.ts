@@ -83,10 +83,20 @@ export {
   brewUpgradeSingleWithProgress,
   brewUpgradeAll,
   brewCleanup,
+  brewCleanupPreview,
+  brewCleanupScan,
+  brewCleanupCommand,
+  brewFixKegs,
+  brewKegFixCommands,
   brewPin,
   brewUnpin,
   brewDoctor,
 } from "./actions";
+
+export type { CleanupResult, CleanupScan } from "./actions";
+export { fixGroup, kegTap, planCleanup, singleCleanupProblem } from "./cleanup";
+export type { BlockedKeg } from "./cleanup";
+export type { CleanupItem, CleanupSkip } from "./cleanup-output";
 
 // Link / unlink casks (`brew {link,unlink} --cask`, Homebrew 7)
 export { brewCaskLinkPreview, caskHasSymlinkArtifacts } from "./link";
@@ -187,6 +197,7 @@ export {
   shortUrl,
 } from "./tapPreflight";
 export { addTap } from "./addTap";
+export { packagePageUrl } from "./packagePage";
 export type { Preflight, TapContents, TapLead } from "./tapPreflight";
 
 // Installability (Homebrew 7's ⊘ marker, derived from the API JSON)

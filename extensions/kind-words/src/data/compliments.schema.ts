@@ -1,8 +1,12 @@
-import { TONES, type Compliment, type Tone } from "../types";
+import { SETTINGS, TONES, type Compliment, type Setting, type Tone } from "../types";
 import raw from "./compliments.json";
 
 function isTone(value: unknown): value is Tone {
   return typeof value === "string" && (TONES as readonly string[]).includes(value);
+}
+
+function isSetting(value: unknown): value is Setting {
+  return typeof value === "string" && (SETTINGS as readonly string[]).includes(value);
 }
 
 export function validate(entries: unknown): Compliment[] {
@@ -25,11 +29,14 @@ export function validate(entries: unknown): Compliment[] {
     if (!isTone(e.tone)) {
       throw new Error(`compliments.json: invalid tone for id ${e.id}: ${String(e.tone)}`);
     }
+    if (!isSetting(e.setting)) {
+      throw new Error(`compliments.json: invalid setting for id ${e.id}: ${String(e.setting)}`);
+    }
     if (seen.has(e.id)) {
       throw new Error(`compliments.json: duplicate id ${e.id}`);
     }
     seen.add(e.id);
-    out.push({ id: e.id, text: e.text, tone: e.tone });
+    out.push({ id: e.id, text: e.text.trim(), tone: e.tone, setting: e.setting });
   }
   return out;
 }

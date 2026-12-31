@@ -37,28 +37,33 @@ test("service catalog preserves the supported service order and endpoints", () =
 });
 
 test("builds each provider URL with the prompt in the q parameter", () => {
-  const urls = AI_SERVICES.map((service) =>
-    buildPromptUrl(service, "hello world"),
+  const [chatgpt, claude, grok, perplexity, gemini] = AI_SERVICES.map(
+    (service) => buildPromptUrl(service, "hello world"),
   );
-  assert.deepEqual(urls.slice(0, 4), [
-    "https://chatgpt.com/?q=hello+world",
-    "https://claude.ai/new?q=hello+world",
-    "https://grok.com/?q=hello+world",
-    "https://www.perplexity.ai/search?q=hello+world",
-  ]);
-  // Gemini ignores URL prompts, so its URL never carries the prompt; each tab
-  // gets a unique fragment instead.
+  assert.deepEqual(
+    [chatgpt, claude, perplexity],
+    [
+      "https://chatgpt.com/?q=hello+world",
+      "https://claude.ai/new?q=hello+world",
+      "https://www.perplexity.ai/search?q=hello+world",
+    ],
+  );
+  // Grok and Gemini get the prompt typed in, so their URLs never carry it;
+  // each tab gets a unique fragment instead.
+  assert.match(grok, /^https:\/\/grok\.com\/#multi-ai-chat-[\da-f-]{36}$/);
   assert.match(
-    urls[4],
+    gemini,
     /^https:\/\/gemini\.google\.com\/app#multi-ai-chat-[\da-f-]{36}$/,
   );
-  assert.notEqual(urls[4], buildPromptUrl(AI_SERVICES[4], "hello world"));
+  assert.notEqual(gemini, buildPromptUrl(AI_SERVICES[4], "hello world"));
 });
 
 test("encodes reserved characters, unicode, and line breaks without truncation", () => {
   const prompt = "  A&B #1\nOlá 👋\t";
 
-  for (const service of AI_SERVICES.filter(({ id }) => id !== "gemini")) {
+  for (const service of AI_SERVICES.filter(
+    ({ id }) => id !== "gemini" && id !== "grok",
+  )) {
     const url = new URL(buildPromptUrl(service, prompt));
     assert.equal(url.searchParams.get("q"), prompt);
   }
@@ -68,8 +73,8 @@ test("expands tab counts in canonical service order and skips disabled services"
   const requests = buildPromptUrlRequests("compare", {
     perplexity: 2,
     chatgpt: 2,
-    claude: 0,
-    grok: 1,
+    claude: 1,
+    grok: 0,
   });
 
   assert.deepEqual(
@@ -90,9 +95,9 @@ test("expands tab counts in canonical service order and skips disabled services"
         url: "https://chatgpt.com/?q=compare",
       },
       {
-        service: "grok",
+        service: "claude",
         tabNumber: 1,
-        url: "https://grok.com/?q=compare",
+        url: "https://claude.ai/new?q=compare",
       },
       {
         service: "perplexity",
@@ -123,7 +128,7 @@ test("opens requests sequentially, continues after failure, and aggregates resul
   const requests = buildPromptUrlRequests("compare", {
     chatgpt: 1,
     claude: 1,
-    grok: 1,
+    perplexity: 1,
   });
   const calls: [string, string?][] = [];
   let activeCalls = 0;
@@ -149,7 +154,7 @@ test("opens requests sequentially, continues after failure, and aggregates resul
   assert.deepEqual(calls, [
     ["https://chatgpt.com/?q=compare", "com.google.Chrome"],
     ["https://claude.ai/new?q=compare", "com.google.Chrome"],
-    ["https://grok.com/?q=compare", "com.google.Chrome"],
+    ["https://www.perplexity.ai/search?q=compare", "com.google.Chrome"],
   ]);
   assert.deepEqual(result, {
     opened: [requests[0], requests[2]],

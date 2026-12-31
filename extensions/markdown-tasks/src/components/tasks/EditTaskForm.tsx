@@ -11,7 +11,8 @@ import {
   MarkdownTask,
   whenOf,
 } from "../../api/tasks.service";
-import { taskKey } from "./taskUi";
+import { isPriority } from "../../api/priority";
+import { priorityList, taskKey } from "./taskUi";
 import { runUndoable } from "./undoUi";
 
 interface Values {
@@ -19,6 +20,7 @@ interface Values {
   notes: string;
   start: Date | null;
   due: Date | null;
+  priority: string;
 }
 
 const fromIso = (iso?: string) => (iso ? DateTime.fromISO(iso).toJSDate() : undefined);
@@ -39,11 +41,14 @@ export function EditTaskForm(props: {
       return;
     }
     const editLine = (line: string) =>
-      lineEdits.setDate(
-        lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start),
-        "due",
-        values.due,
-        lineFormat(line)
+      lineEdits.setPriority(
+        lineEdits.setDate(
+          lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start),
+          "due",
+          values.due,
+          lineFormat(line)
+        ),
+        isPriority(values.priority) ? values.priority : null
       );
     // Close only after the write succeeds, so a failed save keeps the form and its input.
     const saved = await runUndoable({
@@ -85,6 +90,19 @@ export function EditTaskForm(props: {
       />
       <Form.DatePicker id="start" title="When" type={Form.DatePicker.Type.Date} defaultValue={fromIso(whenOf(task))} />
       <Form.DatePicker id="due" title="Deadline" type={Form.DatePicker.Type.Date} defaultValue={fromIso(task.due)} />
+      <PriorityDropdown defaultValue={task.priority} />
     </Form>
+  );
+}
+
+/** Priority picker shared by the capture and edit forms; "" is no priority. */
+export function PriorityDropdown(props: { defaultValue?: string }) {
+  return (
+    <Form.Dropdown id="priority" title="Priority" defaultValue={props.defaultValue ?? ""}>
+      <Form.Dropdown.Item value="" title="None" icon={Icon.Minus} />
+      {priorityList.map((p) => (
+        <Form.Dropdown.Item key={p.value} value={p.value} title={p.title} icon={p.icon} />
+      ))}
+    </Form.Dropdown>
   );
 }

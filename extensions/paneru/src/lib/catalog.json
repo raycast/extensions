@@ -1,0 +1,999 @@
+[
+  {
+    "id": "focus-left",
+    "binding": "window_focus_west",
+    "title": "Window Focus West",
+    "description": "Focus window to the left/right.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "west"]
+  },
+  {
+    "id": "focus-right",
+    "binding": "window_focus_east",
+    "title": "Window Focus East",
+    "description": "Focus window to the left/right.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "east"]
+  },
+  {
+    "id": "focus-up",
+    "binding": "window_focus_north",
+    "title": "Window Focus North",
+    "description": "Focus window above/below. If no window exists, switches focus to the display in that direction.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "north"]
+  },
+  {
+    "id": "focus-down",
+    "binding": "window_focus_south",
+    "title": "Window Focus South",
+    "description": "Focus window above/below. If no window exists, switches focus to the display in that direction.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "south"]
+  },
+  {
+    "id": "window-focus-first",
+    "binding": "window_focus_first",
+    "title": "Window Focus First",
+    "description": "Jump to the start/end of the strip.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "first"]
+  },
+  {
+    "id": "window-focus-last",
+    "binding": "window_focus_last",
+    "title": "Window Focus Last",
+    "description": "Jump to the start/end of the strip.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "last"]
+  },
+  {
+    "id": "window-focus-managed",
+    "binding": "window_focus_managed",
+    "title": "Window Focus Managed",
+    "description": "Switch to a previously focused window on this workspace.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "managed"]
+  },
+  {
+    "id": "window-focus-unmanaged",
+    "binding": "window_focus_unmanaged",
+    "title": "Window Focus Unmanaged",
+    "description": "Switch to a previously focused floating window on this workspace.",
+    "group": "Window Commands",
+    "args": ["window", "focus", "unmanaged"]
+  },
+  {
+    "id": "swap-left",
+    "binding": "window_swap_west",
+    "title": "Window Swap West",
+    "description": "Swap current window with neighbor.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "west"]
+  },
+  {
+    "id": "swap-right",
+    "binding": "window_swap_east",
+    "title": "Window Swap East",
+    "description": "Swap current window with neighbor.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "east"]
+  },
+  {
+    "id": "swap-up",
+    "binding": "window_swap_north",
+    "title": "Window Swap North",
+    "description": "Swap current window above/below. If no window exists, moves the window to the display in that direction.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "north"]
+  },
+  {
+    "id": "swap-down",
+    "binding": "window_swap_south",
+    "title": "Window Swap South",
+    "description": "Swap current window above/below. If no window exists, moves the window to the display in that direction.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "south"]
+  },
+  {
+    "id": "window-swap-first",
+    "binding": "window_swap_first",
+    "title": "Window Swap First",
+    "description": "Move current window to start/end of strip.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "first"]
+  },
+  {
+    "id": "window-swap-last",
+    "binding": "window_swap_last",
+    "title": "Window Swap Last",
+    "description": "Move current window to start/end of strip.",
+    "group": "Window Commands",
+    "args": ["window", "swap", "last"]
+  },
+  {
+    "id": "center",
+    "binding": "window_center",
+    "title": "Window Center",
+    "description": "Center the current window in the viewport.",
+    "group": "Window Commands",
+    "args": ["window", "center"]
+  },
+  {
+    "id": "grow",
+    "binding": "window_resize",
+    "title": "Window Resize",
+    "description": "Cycle through preset widths (Grow).",
+    "group": "Window Commands",
+    "args": ["window", "resize"]
+  },
+  {
+    "id": "window-grow",
+    "binding": "window_grow",
+    "title": "Window Grow",
+    "description": "Alias for window_resize.",
+    "group": "Window Commands",
+    "args": ["window", "grow"]
+  },
+  {
+    "id": "shrink",
+    "binding": "window_shrink",
+    "title": "Window Shrink",
+    "description": "Cycle through preset widths (Shrink).",
+    "group": "Window Commands",
+    "args": ["window", "shrink"]
+  },
+  {
+    "id": "window-vertical-resize",
+    "binding": "window_vertical_resize",
+    "title": "Window Vertical Resize",
+    "description": "Cycle a stacked window through preset heights (Grow). No-op outside a stack.",
+    "group": "Window Commands",
+    "args": ["window", "vertical", "resize"]
+  },
+  {
+    "id": "window-vertical-grow",
+    "binding": "window_vertical_grow",
+    "title": "Window Vertical Grow",
+    "description": "Alias for window_vertical_resize.",
+    "group": "Window Commands",
+    "args": ["window", "vertical", "grow"]
+  },
+  {
+    "id": "window-vertical-shrink",
+    "binding": "window_vertical_shrink",
+    "title": "Window Vertical Shrink",
+    "description": "Cycle a stacked window through preset heights (Shrink).",
+    "group": "Window Commands",
+    "args": ["window", "vertical", "shrink"]
+  },
+  {
+    "id": "full-width",
+    "binding": "window_fullwidth",
+    "title": "Window Fullwidth",
+    "description": "Toggle full-width mode.",
+    "group": "Window Commands",
+    "args": ["window", "fullwidth"]
+  },
+  {
+    "id": "toggle-floating",
+    "binding": "window_manage",
+    "title": "Window Manage",
+    "description": "Toggle between tiled and floating state.",
+    "group": "Window Commands",
+    "args": ["window", "manage"]
+  },
+  {
+    "id": "window-stack",
+    "binding": "window_stack",
+    "title": "Window Stack",
+    "description": "Stack the current window into the column on the left.",
+    "group": "Window Commands",
+    "args": ["window", "stack"]
+  },
+  {
+    "id": "window-unstack",
+    "binding": "window_unstack",
+    "title": "Window Unstack",
+    "description": "Pull a window out of a stack into its own column.",
+    "group": "Window Commands",
+    "args": ["window", "unstack"]
+  },
+  {
+    "id": "window-consume",
+    "binding": "window_consume",
+    "title": "Window Consume",
+    "description": "Consume the column to the right into the current column (stack it below).",
+    "group": "Window Commands",
+    "args": ["window", "consume"]
+  },
+  {
+    "id": "window-expel",
+    "binding": "window_expel",
+    "title": "Window Expel",
+    "description": "Pull the focused window out of its stack into its own column on the right, keeping focus on the stack.",
+    "group": "Window Commands",
+    "args": ["window", "expel"]
+  },
+  {
+    "id": "window-tabbeddisplay",
+    "binding": "window_tabbeddisplay",
+    "title": "Window Tabbed Display",
+    "description": "Toggle the focused stack between a normal split display and a tabbed display (one window visible at a time, sharing the full column). Cycle tabs with window_focus_north/window_focus_south.",
+    "group": "Window Commands",
+    "args": ["window", "tabbeddisplay"]
+  },
+  {
+    "id": "window-equalize",
+    "binding": "window_equalize",
+    "title": "Window Equalize",
+    "description": "Make all windows in a stack equal height.",
+    "group": "Window Commands",
+    "args": ["window", "equalize"]
+  },
+  {
+    "id": "window-balance",
+    "binding": "window_balance",
+    "title": "Window Balance",
+    "description": "Make all columns in the strip the same width as the focused window.",
+    "group": "Window Commands",
+    "args": ["window", "balance"]
+  },
+  {
+    "id": "window-nextdisplay",
+    "binding": "window_nextdisplay",
+    "title": "Window Next Display",
+    "description": "Move focused window to the next monitor and follow it.",
+    "group": "Window Commands",
+    "args": ["window", "nextdisplay"]
+  },
+  {
+    "id": "window-nextdisplaysend",
+    "binding": "window_nextdisplaysend",
+    "title": "Window Next Display Send",
+    "description": "Move focused window to the next monitor but stay on current.",
+    "group": "Window Commands",
+    "args": ["window", "nextdisplaysend"]
+  },
+  {
+    "id": "window-displaymove-id",
+    "binding": "window_displaymove_<id>",
+    "title": "Window Display Move by ID",
+    "description": "Move focused window to the monitor with this display ID and follow it. paneru query active reports display IDs.",
+    "group": "Window Commands",
+    "args": ["window", "displaymove"],
+    "parameter": "Display ID"
+  },
+  {
+    "id": "window-displaysend-id",
+    "binding": "window_displaysend_<id>",
+    "title": "Window Display Send by ID",
+    "description": "Move focused window to the monitor with this display ID but stay on current.",
+    "group": "Window Commands",
+    "args": ["window", "displaysend"],
+    "parameter": "Display ID"
+  },
+  {
+    "id": "mouse-nextdisplay",
+    "binding": "mouse_nextdisplay",
+    "title": "Mouse Next Display",
+    "description": "Warp mouse cursor to the next monitor.",
+    "group": "Window Commands",
+    "args": ["mouse", "nextdisplay"]
+  },
+  {
+    "id": "mouse-display-id",
+    "binding": "mouse_display_<id>",
+    "title": "Mouse Display by ID",
+    "description": "Warp mouse cursor to the monitor with this display ID.",
+    "group": "Window Commands",
+    "args": ["mouse", "display"],
+    "parameter": "Display ID"
+  },
+  {
+    "id": "window-snap",
+    "binding": "window_snap",
+    "title": "Window Snap",
+    "description": "Snap an overflowing window into the viewport.",
+    "group": "Window Commands",
+    "args": ["window", "snap"]
+  },
+  {
+    "id": "window-raise-floating",
+    "binding": "window_raise_floating",
+    "title": "Window Raise Floating",
+    "description": "Make the floating windows layer visible on the current workspace.",
+    "group": "Window Commands",
+    "args": ["window", "raise", "floating"]
+  },
+  {
+    "id": "window-togglefloatlayer",
+    "binding": "window_togglefloatlayer",
+    "title": "Window Toggle Float Layer",
+    "description": "Selectively move the floating windows in front or behind of the workspace windows.",
+    "group": "Window Commands",
+    "args": ["window", "togglefloatlayer"]
+  },
+  {
+    "id": "window-copyrule",
+    "binding": "window_copyrule",
+    "title": "Window Copy Rule",
+    "description": "Copy a window rule template for the focused window to the clipboard.",
+    "group": "Window Commands",
+    "args": ["window", "copyrule"]
+  },
+  {
+    "id": "overview",
+    "binding": "overview",
+    "title": "Overview",
+    "description": "Toggle the overview of every virtual workspace, as an alternative to the overview_fingers swipe (e.g. when docked without a trackpad).",
+    "group": "Window Commands",
+    "args": ["overview"]
+  },
+  {
+    "id": "showmenu",
+    "binding": "showmenu",
+    "title": "Show Menu",
+    "description": "Show the Paneru menu bar item and remember the choice across restarts.",
+    "group": "Window Commands",
+    "args": ["showmenu"]
+  },
+  {
+    "id": "hidemenu",
+    "binding": "hidemenu",
+    "title": "Hide Menu",
+    "description": "Hide the entire Paneru menu bar item and remember the choice across restarts.",
+    "group": "Window Commands",
+    "args": ["hidemenu"]
+  },
+  {
+    "id": "quit",
+    "binding": "quit",
+    "title": "Quit",
+    "description": "Exit Paneru.",
+    "group": "Window Commands",
+    "args": ["quit"]
+  },
+  {
+    "id": "restart",
+    "binding": "restart",
+    "title": "Restart",
+    "description": "Restart the Paneru service (paneru restart).",
+    "group": "Window Commands",
+    "args": ["restart"]
+  },
+  {
+    "id": "window-virtual-north",
+    "binding": "window_virtual_north",
+    "title": "Window Virtual Workspace North",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "north"]
+  },
+  {
+    "id": "window-virtual-south",
+    "binding": "window_virtual_south",
+    "title": "Window Virtual Workspace South",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "south"]
+  },
+  {
+    "id": "window-virtual-first",
+    "binding": "window_virtual_first",
+    "title": "Window Virtual Workspace First",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "first"]
+  },
+  {
+    "id": "window-virtual-last",
+    "binding": "window_virtual_last",
+    "title": "Window Virtual Workspace Last",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "last"]
+  },
+  {
+    "id": "window-virtualfocus-north",
+    "binding": "window_virtualfocus_north",
+    "title": "Window Virtual Focus North",
+    "description": "Like window_virtual_north/_south, but if the focused window is in a stack and has a neighbor above/below, focuses that neighbor instead of switching \u2014 the same within-column traversal as window_focus_north/_south. Only switches the virtual workspace once there's nothing left to focus that way. No _east/_west/_first/_last form (there's no \"focus\" reading to pair with those).",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualfocus", "north"]
+  },
+  {
+    "id": "window-virtualfocus-south",
+    "binding": "window_virtualfocus_south",
+    "title": "Window Virtual Focus South",
+    "description": "Like window_virtual_north/_south, but if the focused window is in a stack and has a neighbor above/below, focuses that neighbor instead of switching \u2014 the same within-column traversal as window_focus_north/_south. Only switches the virtual workspace once there's nothing left to focus that way. No _east/_west/_first/_last form (there's no \"focus\" reading to pair with those).",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualfocus", "south"]
+  },
+  {
+    "id": "window-virtualnum-number",
+    "binding": "window_virtualnum_<number>",
+    "title": "Window Virtual Workspace Number",
+    "description": "Switch directly to the numbered virtual workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum"],
+    "parameter": "Virtual Workspace Number"
+  },
+  {
+    "id": "window-virtualmove-north",
+    "binding": "window_virtualmove_north",
+    "title": "Window Virtual Move North",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "north"]
+  },
+  {
+    "id": "window-virtualmove-south",
+    "binding": "window_virtualmove_south",
+    "title": "Window Virtual Move South",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "south"]
+  },
+  {
+    "id": "window-virtualmove-first",
+    "binding": "window_virtualmove_first",
+    "title": "Window Virtual Move First",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "first"]
+  },
+  {
+    "id": "window-virtualmove-last",
+    "binding": "window_virtualmove_last",
+    "title": "Window Virtual Move Last",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "last"]
+  },
+  {
+    "id": "window-virtualsend-north",
+    "binding": "window_virtualsend_north",
+    "title": "Window Virtual Send North",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "north"]
+  },
+  {
+    "id": "window-virtualsend-south",
+    "binding": "window_virtualsend_south",
+    "title": "Window Virtual Send South",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "south"]
+  },
+  {
+    "id": "window-virtualsend-first",
+    "binding": "window_virtualsend_first",
+    "title": "Window Virtual Send First",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "first"]
+  },
+  {
+    "id": "window-virtualsend-last",
+    "binding": "window_virtualsend_last",
+    "title": "Window Virtual Send Last",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "last"]
+  },
+  {
+    "id": "window-virtualmovenum-number",
+    "binding": "window_virtualmovenum_<number>",
+    "title": "Window Virtual Move Number",
+    "description": "Move currently focused window to the numbered virtual workspace and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum"],
+    "parameter": "Virtual Workspace Number"
+  },
+  {
+    "id": "window-virtualsendnum-number",
+    "binding": "window_virtualsendnum_<number>",
+    "title": "Window Virtual Send Number",
+    "description": "Move currently focused window to the numbered virtual workspace but stay on the current one.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum"],
+    "parameter": "Virtual Workspace Number"
+  },
+  {
+    "id": "desktop-focus-west",
+    "binding": "desktop_focus_west",
+    "title": "Desktop Focus West",
+    "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "focus", "west"]
+  },
+  {
+    "id": "desktop-focus-east",
+    "binding": "desktop_focus_east",
+    "title": "Desktop Focus East",
+    "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "focus", "east"]
+  },
+  {
+    "id": "desktop-focus-first",
+    "binding": "desktop_focus_first",
+    "title": "Desktop Focus First",
+    "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "focus", "first"]
+  },
+  {
+    "id": "desktop-focus-last",
+    "binding": "desktop_focus_last",
+    "title": "Desktop Focus Last",
+    "description": "Instant native Space switch on the active display (includes Fullscreen Spaces).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "focus", "last"]
+  },
+  {
+    "id": "desktop-focus-number",
+    "binding": "desktop_focus_<number>",
+    "title": "Desktop Focus by Number",
+    "description": "Instant switch to 1-based Desktop <number> on the active display.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "focus"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-move-west",
+    "binding": "desktop_move_west",
+    "title": "Desktop Move West",
+    "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "move", "west"]
+  },
+  {
+    "id": "desktop-move-east",
+    "binding": "desktop_move_east",
+    "title": "Desktop Move East",
+    "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "move", "east"]
+  },
+  {
+    "id": "desktop-move-number",
+    "binding": "desktop_move_<number>",
+    "title": "Desktop Move by Number",
+    "description": "Move focused window (and its tab group) to target Desktop and follow it. Rescues unassociated guest windows out of single-owner Fullscreen Spaces.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "move"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-send-west",
+    "binding": "desktop_send_west",
+    "title": "Desktop Send West",
+    "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "send", "west"]
+  },
+  {
+    "id": "desktop-send-east",
+    "binding": "desktop_send_east",
+    "title": "Desktop Send East",
+    "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "send", "east"]
+  },
+  {
+    "id": "desktop-send-number",
+    "binding": "desktop_send_<number>",
+    "title": "Desktop Send by Number",
+    "description": "Send focused window (and its tab group) to target Desktop while staying on the current Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "send"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-create",
+    "binding": "desktop_create",
+    "title": "Desktop Create",
+    "description": "Append a new native Desktop on the active display (optionally switching to it).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "create"]
+  },
+  {
+    "id": "desktop-create-focus",
+    "binding": "desktop_create_focus",
+    "title": "Desktop Create Focus",
+    "description": "Append a new native Desktop on the active display (optionally switching to it).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "create", "focus"]
+  },
+  {
+    "id": "desktop-destroy",
+    "binding": "desktop_destroy",
+    "title": "Desktop Destroy",
+    "description": "Close the active Desktop (switching to an adjacent Desktop first and migrating windows unless _empty is used).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "destroy"]
+  },
+  {
+    "id": "desktop-destroy-empty",
+    "binding": "desktop_destroy_empty",
+    "title": "Desktop Destroy Empty",
+    "description": "Close the active Desktop (switching to an adjacent Desktop first and migrating windows unless _empty is used).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "destroy", "empty"]
+  },
+  {
+    "id": "desktop-reorder-west",
+    "binding": "desktop_reorder_west",
+    "title": "Desktop Reorder West",
+    "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "reorder", "west"]
+  },
+  {
+    "id": "desktop-reorder-east",
+    "binding": "desktop_reorder_east",
+    "title": "Desktop Reorder East",
+    "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "reorder", "east"]
+  },
+  {
+    "id": "desktop-reorder-number",
+    "binding": "desktop_reorder_<number>",
+    "title": "Desktop Reorder by Number",
+    "description": "Move the active Desktop to the target display-local Desktop index (when no Fullscreen Spaces are on the display).",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "reorder"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-swap-west",
+    "binding": "desktop_swap_west",
+    "title": "Desktop Swap West",
+    "description": "Swap the active Desktop with another Desktop on the same display.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "swap", "west"]
+  },
+  {
+    "id": "desktop-swap-east",
+    "binding": "desktop_swap_east",
+    "title": "Desktop Swap East",
+    "description": "Swap the active Desktop with another Desktop on the same display.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "swap", "east"]
+  },
+  {
+    "id": "desktop-swap-number",
+    "binding": "desktop_swap_<number>",
+    "title": "Desktop Swap by Number",
+    "description": "Swap the active Desktop with another Desktop on the same display.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "swap"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-pin-all",
+    "binding": "desktop_pin_all",
+    "title": "Desktop Pin All",
+    "description": "Show the focused window across all Desktops (auto-joining future Desktops) or an additional Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "pin", "all"]
+  },
+  {
+    "id": "desktop-pin-number",
+    "binding": "desktop_pin_<number>",
+    "title": "Desktop Pin by Number",
+    "description": "Show the focused window across all Desktops (auto-joining future Desktops) or an additional Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "pin"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "desktop-unpin",
+    "binding": "desktop_unpin",
+    "title": "Desktop Unpin",
+    "description": "Collapse a pinned multi-Desktop window back onto the active Desktop.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "unpin"]
+  },
+  {
+    "id": "desktop-assign-all",
+    "binding": "desktop_assign_all",
+    "title": "Desktop Assign All",
+    "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "assign", "all"]
+  },
+  {
+    "id": "desktop-assign-this",
+    "binding": "desktop_assign_this",
+    "title": "Desktop Assign This",
+    "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "assign", "this"]
+  },
+  {
+    "id": "desktop-assign-none",
+    "binding": "desktop_assign_none",
+    "title": "Desktop Assign None",
+    "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "assign", "none"]
+  },
+  {
+    "id": "desktop-assign-number",
+    "binding": "desktop_assign_<number>",
+    "title": "Desktop Assign by Number",
+    "description": "Ephemeral process-wide Space assignment (*Dock -> Options -> Assign To*) for the focused window's application.",
+    "group": "Native macOS Desktops",
+    "args": ["desktop", "assign"],
+    "parameter": "Desktop Number"
+  },
+  {
+    "id": "window-virtual-east",
+    "binding": "window_virtual_east",
+    "title": "Window Virtual Workspace East",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "east"]
+  },
+  {
+    "id": "window-virtual-west",
+    "binding": "window_virtual_west",
+    "title": "Window Virtual Workspace West",
+    "description": "Switch to the previous/next or first/last virtual workspace (row of windows), unconditionally. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtual", "west"]
+  },
+  {
+    "id": "window-virtualmove-east",
+    "binding": "window_virtualmove_east",
+    "title": "Window Virtual Move East",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "east"]
+  },
+  {
+    "id": "window-virtualmove-west",
+    "binding": "window_virtualmove_west",
+    "title": "Window Virtual Move West",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace and follow it. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmove", "west"]
+  },
+  {
+    "id": "window-virtualsend-east",
+    "binding": "window_virtualsend_east",
+    "title": "Window Virtual Send East",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "east"]
+  },
+  {
+    "id": "window-virtualsend-west",
+    "binding": "window_virtualsend_west",
+    "title": "Window Virtual Send West",
+    "description": "Move currently focused window to the previous/next or first/last virtual workspace but stay on the current one. _east or _west are aliases for _north and _south.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsend", "west"]
+  },
+  {
+    "id": "workspace-1",
+    "binding": "window_virtualnum_1",
+    "title": "Window Virtual Workspace Number 1",
+    "description": "Switch directly to virtual workspace 1.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "1"]
+  },
+  {
+    "id": "workspace-2",
+    "binding": "window_virtualnum_2",
+    "title": "Window Virtual Workspace Number 2",
+    "description": "Switch directly to virtual workspace 2.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "2"]
+  },
+  {
+    "id": "workspace-3",
+    "binding": "window_virtualnum_3",
+    "title": "Window Virtual Workspace Number 3",
+    "description": "Switch directly to virtual workspace 3.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "3"]
+  },
+  {
+    "id": "workspace-4",
+    "binding": "window_virtualnum_4",
+    "title": "Window Virtual Workspace Number 4",
+    "description": "Switch directly to virtual workspace 4.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "4"]
+  },
+  {
+    "id": "workspace-5",
+    "binding": "window_virtualnum_5",
+    "title": "Window Virtual Workspace Number 5",
+    "description": "Switch directly to virtual workspace 5.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "5"]
+  },
+  {
+    "id": "workspace-6",
+    "binding": "window_virtualnum_6",
+    "title": "Window Virtual Workspace Number 6",
+    "description": "Switch directly to virtual workspace 6.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "6"]
+  },
+  {
+    "id": "workspace-7",
+    "binding": "window_virtualnum_7",
+    "title": "Window Virtual Workspace Number 7",
+    "description": "Switch directly to virtual workspace 7.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "7"]
+  },
+  {
+    "id": "workspace-8",
+    "binding": "window_virtualnum_8",
+    "title": "Window Virtual Workspace Number 8",
+    "description": "Switch directly to virtual workspace 8.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "8"]
+  },
+  {
+    "id": "workspace-9",
+    "binding": "window_virtualnum_9",
+    "title": "Window Virtual Workspace Number 9",
+    "description": "Switch directly to virtual workspace 9.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualnum", "9"]
+  },
+  {
+    "id": "window-virtualmovenum-1",
+    "binding": "window_virtualmovenum_1",
+    "title": "Window Virtual Move Number 1",
+    "description": "Move the focused window to virtual workspace 1 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "1"]
+  },
+  {
+    "id": "window-virtualmovenum-2",
+    "binding": "window_virtualmovenum_2",
+    "title": "Window Virtual Move Number 2",
+    "description": "Move the focused window to virtual workspace 2 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "2"]
+  },
+  {
+    "id": "window-virtualmovenum-3",
+    "binding": "window_virtualmovenum_3",
+    "title": "Window Virtual Move Number 3",
+    "description": "Move the focused window to virtual workspace 3 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "3"]
+  },
+  {
+    "id": "window-virtualmovenum-4",
+    "binding": "window_virtualmovenum_4",
+    "title": "Window Virtual Move Number 4",
+    "description": "Move the focused window to virtual workspace 4 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "4"]
+  },
+  {
+    "id": "window-virtualmovenum-5",
+    "binding": "window_virtualmovenum_5",
+    "title": "Window Virtual Move Number 5",
+    "description": "Move the focused window to virtual workspace 5 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "5"]
+  },
+  {
+    "id": "window-virtualmovenum-6",
+    "binding": "window_virtualmovenum_6",
+    "title": "Window Virtual Move Number 6",
+    "description": "Move the focused window to virtual workspace 6 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "6"]
+  },
+  {
+    "id": "window-virtualmovenum-7",
+    "binding": "window_virtualmovenum_7",
+    "title": "Window Virtual Move Number 7",
+    "description": "Move the focused window to virtual workspace 7 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "7"]
+  },
+  {
+    "id": "window-virtualmovenum-8",
+    "binding": "window_virtualmovenum_8",
+    "title": "Window Virtual Move Number 8",
+    "description": "Move the focused window to virtual workspace 8 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "8"]
+  },
+  {
+    "id": "window-virtualmovenum-9",
+    "binding": "window_virtualmovenum_9",
+    "title": "Window Virtual Move Number 9",
+    "description": "Move the focused window to virtual workspace 9 and follow it.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualmovenum", "9"]
+  },
+  {
+    "id": "window-virtualsendnum-1",
+    "binding": "window_virtualsendnum_1",
+    "title": "Window Virtual Send Number 1",
+    "description": "Move the focused window to virtual workspace 1 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "1"]
+  },
+  {
+    "id": "window-virtualsendnum-2",
+    "binding": "window_virtualsendnum_2",
+    "title": "Window Virtual Send Number 2",
+    "description": "Move the focused window to virtual workspace 2 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "2"]
+  },
+  {
+    "id": "window-virtualsendnum-3",
+    "binding": "window_virtualsendnum_3",
+    "title": "Window Virtual Send Number 3",
+    "description": "Move the focused window to virtual workspace 3 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "3"]
+  },
+  {
+    "id": "window-virtualsendnum-4",
+    "binding": "window_virtualsendnum_4",
+    "title": "Window Virtual Send Number 4",
+    "description": "Move the focused window to virtual workspace 4 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "4"]
+  },
+  {
+    "id": "window-virtualsendnum-5",
+    "binding": "window_virtualsendnum_5",
+    "title": "Window Virtual Send Number 5",
+    "description": "Move the focused window to virtual workspace 5 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "5"]
+  },
+  {
+    "id": "window-virtualsendnum-6",
+    "binding": "window_virtualsendnum_6",
+    "title": "Window Virtual Send Number 6",
+    "description": "Move the focused window to virtual workspace 6 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "6"]
+  },
+  {
+    "id": "window-virtualsendnum-7",
+    "binding": "window_virtualsendnum_7",
+    "title": "Window Virtual Send Number 7",
+    "description": "Move the focused window to virtual workspace 7 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "7"]
+  },
+  {
+    "id": "window-virtualsendnum-8",
+    "binding": "window_virtualsendnum_8",
+    "title": "Window Virtual Send Number 8",
+    "description": "Move the focused window to virtual workspace 8 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "8"]
+  },
+  {
+    "id": "window-virtualsendnum-9",
+    "binding": "window_virtualsendnum_9",
+    "title": "Window Virtual Send Number 9",
+    "description": "Move the focused window to virtual workspace 9 while staying on the current workspace.",
+    "group": "Virtual Workspaces",
+    "args": ["window", "virtualsendnum", "9"]
+  }
+]

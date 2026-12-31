@@ -5,7 +5,8 @@
   "description": "Read the Noble Quran by surah and ayah, copy ayahs and links, and save favorite ayahs.",
   "icon": "quran_logo.png",
   "author": "BalliAsghar",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "yusifaliyevpro"
   ],
   "license": "MIT",

@@ -1,7 +1,8 @@
 import { Color, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, categoryMap, Day, emptyState, hm, minutesOf, MyDayError } from "../myday";
+import { ask, Category, categoryMap, Day, emptyState, hm, minutesOf } from "../myday";
+import { sampleDay, sampleTitle, SAMPLE_TOOLTIP } from "../sample";
 
 async function load() {
   const [day, cats] = await ask([{ name: "get_day", arguments: {} }, { name: "get_categories" }]);
@@ -12,7 +13,7 @@ const RINGS = [Color.Blue, Color.Orange, Color.Green, Color.Magenta, Color.Purpl
 
 // One card for people short on widget slots: Work and Play first, then each project, paged with ⇧⌘↓.
 export default function TodayAndProjects() {
-  const { data, isLoading, error, revalidate } = useMyDay(load);
+  const { data, isLoading, error, revalidate, missing, isSample } = useMyDay(load, sampleDay);
   const cat = categoryMap(data?.cats);
   const totals = data?.day.totals ?? [];
   const minutes = (id: string) => totals.find((t) => t.category === id)?.minutes ?? 0;
@@ -34,11 +35,7 @@ export default function TodayAndProjects() {
     <Widget.Stats
       isLoading={isLoading}
       actions={
-        <CardActions
-          missing={error instanceof MyDayError && error.kind === "missing"}
-          copy={copy ? `Today: ${copy}` : undefined}
-          onRefresh={revalidate}
-        />
+        <CardActions missing={missing} copy={!isSample && copy ? `Today: ${copy}` : undefined} onRefresh={revalidate} />
       }
     >
       {fail || totals.length === 0
@@ -47,20 +44,21 @@ export default function TodayAndProjects() {
             ...cats.map((id) => (
               <Widget.Stats.Item
                 key={`c-${id}`}
-                title={cat(id).name}
+                title={isSample ? sampleTitle(cat(id).name) : cat(id).name}
                 value={hm(minutes(id))}
                 fraction={Math.min(1, minutes(id) / soFar)}
                 color={cat(id).color}
+                tooltip={isSample ? SAMPLE_TOOLTIP : undefined}
               />
             )),
             ...projects.map((p, i) => (
               <Widget.Stats.Item
                 key={`p-${p.name}`}
-                title={p.name}
+                title={isSample ? sampleTitle(p.name) : p.name}
                 value={hm(p.minutes)}
                 fraction={Math.min(1, p.minutes / work)}
                 color={RINGS[i % RINGS.length]}
-                tooltip="Share of today's work"
+                tooltip={isSample ? SAMPLE_TOOLTIP : "Share of today's work"}
               />
             )),
           ]}

@@ -1,11 +1,11 @@
 import { ActionPanel, Action, getPreferenceValues, List } from "@raycast/api";
 import { useHistorySearch } from "./hooks/useHistorySearch";
 import { ReactElement, isValidElement, useState } from "react";
-import { Preferences, SupportedBrowsers } from "./interfaces";
+import { SupportedBrowsers } from "./interfaces";
 import { BrowserHistoryActions, ListEntries } from "./components";
 
 export default function Command(): ReactElement {
-  const preferences = getPreferenceValues<Preferences>();
+  const preferences = getPreferenceValues<Preferences.SearchHistory>();
   const enabled = Object.entries(preferences).filter(([key, value]) => key.startsWith("enable") && value).length > 0;
   const [searchText, setSearchText] = useState<string>();
 

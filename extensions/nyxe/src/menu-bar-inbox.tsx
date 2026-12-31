@@ -4,10 +4,10 @@ import { describeError } from "./lib/errors";
 import { nyxe, openInboxInNyxe, openThreadInNyxe, showApiError } from "./lib/raycast";
 import { displayAddress } from "./lib/text";
 
-/** Polls `/inbox/summary` (one cheap call) every minute. */
+/** Polls `/inbox/summary` (one cheap call) every five minutes (the `interval` in package.json). */
 export default function MenuBarInbox() {
   const { data, isLoading, error } = useCachedPromise(() => nyxe().inboxSummary(), [], {
-    // The menu bar can't show a toast worth reading every minute; the title
+    // The menu bar can't show a toast worth reading on every poll; the title
     // simply keeps the last good count.
     onError: () => undefined,
   });

@@ -24,7 +24,8 @@
     "adrenalin",
     "jsonMartin",
     "Berenger",
-    "marckohlbrugge"
+    "marckohlbrugge",
+    "0xdhrv"
   ],
   "pastContributors": [
     "axsuul",
@@ -135,6 +136,13 @@
       "title": "Add to Reading List",
       "subtitle": "Safari",
       "description": "Add the current Safari tab to your Reading List",
+      "mode": "no-view"
+    },
+    {
+      "name": "add-clipboard-to-reading-list",
+      "title": "Add Clipboard URL to Reading List",
+      "subtitle": "Safari",
+      "description": "Add a web address from the clipboard to your Reading List",
       "mode": "no-view"
     },
     {

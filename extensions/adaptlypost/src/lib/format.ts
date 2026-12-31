@@ -25,6 +25,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   GOOGLE_BUSINESS: "Google Business",
   TUMBLR: "Tumblr",
   WORDPRESS: "WordPress",
+  DISCORD: "Discord",
 };
 
 const MEDIA_ONLY_PLATFORMS: readonly Platform[] = ["INSTAGRAM", "TIKTOK", "PINTEREST", "YOUTUBE"];

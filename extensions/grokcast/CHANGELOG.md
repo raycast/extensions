@@ -1,3 +1,9 @@
+## [Grokcast models in Raycast AI] - 2026-12-20
+
+- Use Grokcast's Grok models in AI Chat, Quick AI, and AI Commands.
+- Add Refresh API Models to reload the models shown in those pickers.
+- An xAI API key is optional and is used only for this. xAI bills that usage per token. Subscription commands still do not need a key.
+
 ## [Use @grok/sdk] - 2026-12-16
 
 - Switch from `@xai-official/sdk` to `@grok/sdk` 0.2.15. The SDK was renamed to `@grok/sdk`, and `@xai-official/sdk` is deprecated. Nothing else changes.

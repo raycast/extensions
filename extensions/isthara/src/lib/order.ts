@@ -1,5 +1,5 @@
 import { Alert, Icon, LaunchType, Toast, confirmAlert, launchCommand, open, showToast } from "@raycast/api";
-import { getCart, getFoodCourt, getMenu, getPoints, orderTypeTitle, placeOrderWithPoints } from "./api";
+import { deliveryOnly, getCart, getFoodCourt, getMenu, getPoints, orderTypeTitle, placeOrderWithPoints } from "./api";
 import { cartFingerprint, cartTotal, changeCart, cartFoodCourtConflict, findLine, lineName, orderNote } from "./cart";
 import { openCommand, showError } from "./errors";
 import { friendlyCourtName } from "./foodcourts";
@@ -40,8 +40,9 @@ export async function addToCart(
     const toast = await showToast({ style: Toast.Style.Animated, title: `Adding ${clean(item.name)}` });
     const cart = await changeCart(session, foodCourtId, { kind: "add", item, options });
     const line = findLine(cart, item.id, options);
-    const name = line ? lineName(line) : clean(item.name);
-    const qty = line?.itemQuantity ?? 1;
+    if (!line) throw new Error("Isthara did not return the dish in your cart.");
+    const name = lineName(line);
+    const qty = line.itemQuantity;
     toast.style = Toast.Style.Success;
     toast.title = `Added ${name}`;
     toast.message =
@@ -63,8 +64,10 @@ export async function addToCart(
 
 /** Restaurants in the cart whose counters stopped taking orders since the dishes were added. */
 async function closedInCart(cart: Cart): Promise<string[]> {
+  if (cart.orderType === "DELIVERY") throw new Error("Complete delivery on Isthara to choose your address.");
   if (!cart.foodCourtId) return [];
   const fc = await getFoodCourt(cart.foodCourtId);
+  if (deliveryOnly(fc)) throw new Error("Complete delivery on Isthara to choose your address.");
   const closed = new Set((fc.vendorList ?? []).filter((v) => v.acceptingOrders === false).map((v) => v.vendorId));
   return [...new Set(cart.itemsList.filter((l) => closed.has(l.vendorId)).map((l) => clean(l.vendorName)))];
 }

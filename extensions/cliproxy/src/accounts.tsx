@@ -34,6 +34,7 @@ import { providerIcon } from "./providerIcon";
 import { providerTitle } from "./providers";
 import { providerOverviewMarkdown, quotaChartMarkdown, remainingHex } from "./quotaChart";
 import { displayWindowLabel, orderWindows, shortWindowLabel } from "./windowLabels";
+import { useProviderSnapshot } from "./widgets/providerSnapshot";
 import { WidgetProviderPicker } from "./widgets/providerPicker";
 
 /**
@@ -65,7 +66,8 @@ export default function Command({
 
 function Accounts({ connection }: { connection: ConnectionId }) {
   const [view, setView] = useCachedState<View>("view", "details");
-  const files = useCachedPromise(listAuthFiles, [connection]);
+  const [snapshot] = useProviderSnapshot(connection);
+  const files = useCachedPromise(listAuthFiles, [connection], { initialData: snapshot?.accounts });
 
   // Key quota fetching on stable fields only, so status changes don't re-hit upstream.
   const quotaAccounts: QuotaAccount[] = (files.data ?? [])
@@ -103,7 +105,11 @@ function Accounts({ connection }: { connection: ConnectionId }) {
       return fetchAllQuotas(connection, accounts, force);
     },
     [connection, quotaAccounts],
-    { execute: quotaAccounts.length > 0, keepPreviousData: true },
+    {
+      execute: quotaAccounts.length > 0,
+      keepPreviousData: true,
+      initialData: snapshot ? { quotas: snapshot.quotas, historyError: null } : undefined,
+    },
   );
 
   const reloadAll = (force: QuotaRefresh = true) => {
@@ -124,7 +130,7 @@ function Accounts({ connection }: { connection: ConnectionId }) {
       return describeRefresh(results);
     });
 
-  if (files.error && !files.data) {
+  if (files.error && !files.data?.length) {
     return (
       <List>
         <List.EmptyView
@@ -201,8 +207,8 @@ function Accounts({ connection }: { connection: ConnectionId }) {
     >
       <List.EmptyView
         icon={Icon.Person}
-        title="No auth files"
-        description="Log in to a provider in CLIProxyAPI first"
+        title={files.isLoading ? "Loading accounts…" : "No auth files"}
+        description={files.isLoading ? undefined : "Log in to a provider in CLIProxyAPI first"}
       />
       {view === "overview"
         ? Object.entries(byProvider).map(([provider, accounts]) => (

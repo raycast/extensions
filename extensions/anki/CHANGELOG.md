@@ -1,5 +1,9 @@
 # Anki Changelog
 
+## [Custom AnkiConnect Host] - 2026-12-23
+
+- Connect to AnkiConnect on a custom hostname or IP address. The default remains 127.0.0.1 on port 8765.
+
 ## [Custom Notes and AI Tools] - 2026-10-13
 
 - Improved note creation with custom Anki note types, ordered fields, and optional fields.

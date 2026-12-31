@@ -84,7 +84,7 @@ export function OpenExtensionByIDInCursorAction(props: {
     <Action.OpenInBrowser
       title="Open in Grok Build"
       url={`cursor:extension/${props.extensionID}`}
-      icon={"icon.png"}
+      icon="icon.svg"
       onOpen={(url) => {
         showHUD("Open Grok Build Extension");
         if (props.onOpen) {

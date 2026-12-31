@@ -1,6 +1,6 @@
 import { startChatGPTReasoning } from "./chatgpt-reasoning.js";
 import { startGeminiPrompts } from "./gemini-automation.js";
-import { startGrokAutoSend } from "./grok-auto-send.js";
+import { startGrokTyping } from "./grok-typing.js";
 import {
   buildPromptUrlRequests,
   type ChatGPTOptions,
@@ -37,12 +37,15 @@ export async function openPrompt(
     options.gemini,
     browser,
   );
-  const sendGrok = preferences.autoSendGrok
-    ? await startGrokAutoSend(requests, browser)
-    : undefined;
+  const typeGrok = await startGrokTyping(
+    requests,
+    prompt,
+    preferences.autoSendGrok,
+    browser,
+  );
   const result = await openPromptUrlRequests(requests, browser, openUrl);
   const warnings = await Promise.all([
-    sendGrok?.(result.opened),
+    typeGrok(result.opened),
     sendChatGPT?.(result.opened),
     sendGemini(result.opened),
   ]);

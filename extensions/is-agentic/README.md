@@ -49,4 +49,4 @@ npx ray evals
 
 ### Readiness Scores
 
-Keep the agent-readiness scores of websites you checked recently in view above Raycast's root search. Select a website to open its full report.
+Keep the agent-readiness scores of websites you checked recently in view above Raycast's root search, each as a dial colored by its score. Select a website to open its full report.

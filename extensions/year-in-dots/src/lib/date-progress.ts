@@ -35,6 +35,10 @@ function utcDayTimestamp(year: number, monthIndex: number, day: number): number 
   return Date.UTC(year, monthIndex, day);
 }
 
+export function daysInMonth(year: number, month: number): number {
+  return new Date(utcDayTimestamp(year, month, 0)).getUTCDate();
+}
+
 type WeekInfo = Pick<CalendarMetrics, "weekYear" | "weekNumber" | "totalWeeks"> & { weekDayIndex: number };
 
 function getIsoWeekInfo(year: number, monthIndex: number, day: number): WeekInfo {
@@ -113,7 +117,7 @@ export function getCalendarMetrics(date: Date = new Date(), weekStandard: WeekSt
     year,
     month: monthIndex + 1,
     dayOfMonth,
-    monthTotalDays: new Date(utcDayTimestamp(year, monthIndex + 1, 0)).getUTCDate(),
+    monthTotalDays: daysInMonth(year, monthIndex + 1),
     weekday,
     monthName,
     dateLabel: `${weekday}, ${monthName} ${dayOfMonth}`,

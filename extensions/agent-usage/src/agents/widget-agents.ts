@@ -20,6 +20,7 @@ import { getOpencodegoAccessory } from "../opencode-go/renderer.tsx";
 import { getOpenRouterAccessory } from "../openrouter/renderer.tsx";
 import { getRaycastAccessory } from "../raycast/renderer.tsx";
 import { getSyntheticAccessory } from "../synthetic/renderer.tsx";
+import { getVercelTokenPassAccessory } from "../vercel-token-pass/renderer.tsx";
 import { getZaiAccessory } from "../zai/renderer.tsx";
 import {
   useAihubmixUsage,
@@ -42,6 +43,7 @@ import {
   useOpenRouterUsage,
   useRaycastUsage,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./provider-hooks.ts";
 import type { Accessory, AgentId, AgentVisibilityPreferences } from "./types.ts";
@@ -62,6 +64,7 @@ import {
   getMiniMaxWindows,
   getMinimaxCNWindows,
   getOpencodegoWindows,
+  getVercelTokenPassWindows,
   getZaiWindows,
 } from "./widget-windows.ts";
 import type { WidgetWindow, WidgetWindowsOf } from "./widget-windows.ts";
@@ -235,6 +238,11 @@ export const WIDGET_AGENTS: Record<AgentId, WidgetAgentEntry> = {
     name: WIDGET_AGENT_NAMES["synthetic"],
     visibilityKey: "showSynthetic",
     load: accounts(useSyntheticAccounts.refresh, getSyntheticAccessory, getSyntheticWindows),
+  },
+  "vercel-token-pass": {
+    name: WIDGET_AGENT_NAMES["vercel-token-pass"],
+    visibilityKey: "showVercelTokenPass",
+    load: single(useVercelTokenPassUsage.refresh, getVercelTokenPassAccessory, getVercelTokenPassWindows),
   },
   zai: {
     name: WIDGET_AGENT_NAMES["zai"],

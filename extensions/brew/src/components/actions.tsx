@@ -653,7 +653,7 @@ async function pinnedForUninstall(formula: Cask | Nameable, effectivePinned?: bo
 export async function uninstallInTerminal(
   formula: Cask | Nameable,
   effectivePinned: boolean | undefined,
-  runCommandInTerminal: (command: string) => Promise<void>,
+  runCommandInTerminal: (command: string) => Promise<boolean>,
   onAction: OnAction,
 ): Promise<void> {
   const pinned = effectivePinned === true || (await pinnedForUninstall(formula));

@@ -1,29 +1,19 @@
-# Prune
+# Prune for Raycast
 
-Scan development files and inspect disk space in Raycast. Prune runs locally on macOS.
+See what's taking up space on your Mac without leaving Raycast. Start with **Developer Cleanup** to check one project or scan your usual development folders.
 
-## Setup
+## What you can do
 
-Install Prune CLI 0.1.15 or later:
+- **Find developer leftovers.** Review `node_modules`, build output, Xcode files, package caches, and local Docker storage.
+- **Find large and duplicate files.** See what's taking up space in a folder, group duplicates, or review similar photos.
+- **Review before you remove.** See what an uninstaller found, preview eligible items before moving them to the Trash, and restore individual files from **Cleanup History**.
+- **Check disk space and local ports.** See free space or find which dev server is still listening and how much memory it uses.
 
-    brew install gh0styx/tap/prune
+## Get started
 
-If Prune CLI is already installed:
+1. Install **Prune CLI 0.1.15 or newer** with `brew install gh0styx/tap/prune`. Homebrew currently builds it from source and needs **Xcode 16 or newer**. Already installed? Update it with `brew upgrade gh0styx/tap/prune`.
+2. In Raycast, open **Developer Cleanup → Scan a Project Folder**. Prune finds the standard Homebrew installation automatically; set **Prune CLI Path** only if you installed it somewhere else.
 
-    brew upgrade gh0styx/tap/prune
+**Prune.app is optional** for these commands. Scans run locally, and nothing is uploaded. If you see **Partial Scan**, some protected locations were skipped. You can still use the results; to include more locations, review Raycast's access under **System Settings → Privacy & Security → Full Disk Access**.
 
-Raycast finds the standard Homebrew installation automatically. Set **Prune CLI Path** in the extension preferences only if your installation is somewhere else.
-
-## Commands
-
-- **Developer Cleanup** scans for project dependencies, build output, Xcode files, local Docker storage, and package caches. Choose one project folder or scan the configured development locations.
-- **Dev Servers** lists local processes, listening ports, and memory use.
-- **Analyze Folder**, **Scan Mac**, and **Disk Status** show disk usage and cleanup candidates.
-- **Find Duplicates** and **Find Similar Photos** group matching files in a folder.
-- **Uninstall Apps** previews an app and its related data. Eligible files and apps move to the Trash only after confirmation.
-- **Cleanup History** shows previous cleanups and lets you restore individual files. Prune does not overwrite an occupied original path.
-- **Prune Tools** shows system reports. A compatible Prune.app is optional and enables shortcuts into the desktop app.
-
-macOS can restrict some folders. Scan results cover only accessible items, and Prune displays **Partial Scan** if macOS denies access to protected locations. The extension does not upload scan data.
-
-[Prune source and documentation](https://github.com/gh0styx/prune)
+[Prune website](https://prune.gh0styx.com/) · [Source code](https://github.com/gh0styx/prune)

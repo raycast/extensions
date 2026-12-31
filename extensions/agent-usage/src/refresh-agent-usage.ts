@@ -21,6 +21,7 @@ import {
   useClinePassAccounts,
   useKimiAccounts,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 
@@ -45,6 +46,7 @@ const providers = {
   showClinePass: useClinePassAccounts,
   showKimi: useKimiAccounts,
   showSynthetic: useSyntheticAccounts,
+  showVercelTokenPass: useVercelTokenPassUsage,
   showZai: useZaiAccounts,
 };
 

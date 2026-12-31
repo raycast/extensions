@@ -1,6 +1,6 @@
 import { useFetch } from "@raycast/utils";
 import { showToast, Toast } from "@raycast/api";
-import type { Movie, CalendarMovie, HistoryRecord, MovieLookup } from "@/lib/types/movie";
+import type { Movie, CalendarMovie, HistoryRecord, MovieLookup, Tag } from "@/lib/types/movie";
 import type { QueueItem } from "@/lib/types/queue";
 import type { HealthCheck, SystemStatus } from "@/lib/types/system";
 import type { RadarrInstance } from "@/lib/types/config";
@@ -126,6 +126,7 @@ export async function addMovie(
   rootFolderPath: string,
   monitored: boolean = true,
   searchOnAdd: boolean = true,
+  tags: number[] = [],
 ): Promise<Movie> {
   if (!instance?.url || !instance?.apiKey) {
     throw new Error("Invalid Radarr instance configuration");
@@ -138,6 +139,7 @@ export async function addMovie(
       rootFolderPath,
       monitored,
       searchForMovie: searchOnAdd,
+      tags,
     });
 
     const response = await fetch(url, {
@@ -278,5 +280,45 @@ export async function getQualityProfiles(instance: RadarrInstance | null): Promi
   } catch (error) {
     console.error("Failed to get quality profiles:", error);
     return [];
+  }
+}
+
+export async function getTags(instance: RadarrInstance | null): Promise<Tag[]> {
+  if (!instance?.url || !instance?.apiKey) {
+    throw new Error("Invalid Radarr instance configuration");
+  }
+
+  const response = await fetch(`${instance.url}/api/v3/tag`, {
+    headers: {
+      "X-Api-Key": instance.apiKey,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  const tags = (await response.json()) as Tag[];
+  return tags.map(tag => ({ id: tag.id, label: tag.label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export async function setMovieTags(instance: RadarrInstance | null, movieId: number, tags: number[]): Promise<void> {
+  if (!instance?.url || !instance?.apiKey) {
+    throw new Error("Invalid Radarr instance configuration");
+  }
+
+  const response = await fetch(`${instance.url}/api/v3/movie/editor`, {
+    method: "PUT",
+    headers: {
+      "X-Api-Key": instance.apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ movieIds: [movieId], tags, applyTags: "replace" }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`HTTP ${response.status}: ${errorBody}`);
   }
 }

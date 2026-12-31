@@ -45,38 +45,9 @@
       ]
     },
     {
-      "name": "memories",
-      "title": "Search Memories",
-      "description": "Search, edit and delete the facts and preferences Corsair remembers for your AI tools.",
-      "mode": "view",
-      "keywords": [
-        "remember",
-        "preferences",
-        "me.md"
-      ]
-    },
-    {
-      "name": "remember",
-      "title": "Save Memory",
-      "description": "Save a fact, preference or correction that every AI tool connected to Corsair can recall.",
-      "mode": "no-view",
-      "keywords": [
-        "remember",
-        "note"
-      ],
-      "arguments": [
-        {
-          "name": "text",
-          "placeholder": "What to remember",
-          "type": "text",
-          "required": true
-        }
-      ]
-    },
-    {
       "name": "upload-files",
       "title": "Upload Files",
-      "description": "Upload files to Corsair, so your AI tools and apps can use them.",
+      "description": "Upload files to Corsair and copy their file IDs, so your AI tools and apps can use them.",
       "mode": "view",
       "keywords": [
         "files",
@@ -116,7 +87,7 @@
         "type": "dynamic"
       }
     },
-    "instructions": "Corsair connects the user's apps (email, chat, issues, docs, calendars and 1,000+ more). For any question about the user's work, call search first with the whole question in their words and their timeZone; it reads who, what and when itself. Never present near_misses or hits marked possible as answers. Format records as markdown links whenever they have a URL. Before a change in an app, find the action with list_operations, then do it in one run_script; say what will change before running anything that sends, deletes or spends. If an app isn't connected, call get_connect_link and give the user the link exactly as returned. When the user states a lasting preference and the memory tool is available, save it with memory; without that tool, don't promise to remember it. Never invent ids.",
+    "instructions": "Corsair connects the user's apps (email, chat, issues, docs, calendars and 1,000+ more). For any question about the user's work, call search first with the whole question in their words and their timeZone; it reads who, what and when itself. Never present near_misses or hits marked possible as answers. Format records as markdown links whenever they have a URL. Before a change in an app, find the action with list_operations, then do it in one run_script; say what will change before running anything that sends, deletes or spends. If an app isn't connected, call get_connect_link and give the user the link exactly as returned. A file ID (fil_…) the user gives is a file they uploaded: pass it wherever an app takes a file. Never invent ids.",
     "skills": [
       {
         "name": "corsair-daily-brief",

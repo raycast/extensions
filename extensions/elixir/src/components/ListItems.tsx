@@ -17,7 +17,7 @@ export const ListItems = ({
 }: {
   module: ModuleDoc;
   type: GenericType;
-}): Array<JSX.Element> => {
+}): Array<React.JSX.Element> => {
   return (module[TYPE_FIELD[type]] as Generic[]).map((func: Generic) => (
     <ListItem
       module={module}
@@ -44,7 +44,7 @@ const ListItem = ({
   module: ModuleDoc;
   func: Generic;
   type: GenericType;
-}): JSX.Element => {
+}): React.JSX.Element => {
   return (
     <List.Item
       // We need to use the function and type to create a unique key as the same

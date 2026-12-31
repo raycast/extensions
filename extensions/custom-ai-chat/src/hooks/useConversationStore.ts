@@ -4,18 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createConversation,
   hasStreamingMessages,
+  pruneExpiredConversations,
   repairInterruptedMessages,
   sortConversations,
 } from "../lib/conversation";
 import { loadConversations, loadConversationsSync, saveConversations } from "../storage/conversations";
-import type { Conversation, MessageStatus } from "../types";
+import type { Conversation, ConversationRetention, MessageStatus } from "../types";
 
 interface UseConversationStoreParams {
   savedConversationId: string | null | undefined;
   isLoadingSavedConversationId: boolean;
   setSavedConversationId: (value: string | null) => Promise<void>;
   launchMode: "last" | "new";
+  promptLaunchMode: "last" | "new";
   isPromptLaunch: boolean;
+  retention?: ConversationRetention;
   isSending: boolean;
   cancelRef: React.RefObject<() => void>;
   onSearchTextClear: () => void;
@@ -32,14 +35,16 @@ export function useConversationStore({
   isLoadingSavedConversationId,
   setSavedConversationId,
   launchMode,
+  promptLaunchMode,
   isPromptLaunch,
+  retention,
   isSending,
   cancelRef,
   onSearchTextClear,
 }: UseConversationStoreParams) {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
     try {
-      const repaired = repairInterruptedMessages(loadConversationsSync());
+      const repaired = repairInterruptedMessages(pruneExpiredConversations(loadConversationsSync(), retention));
       return repaired.length > 0 ? sortConversations(repaired) : [createConversation()];
     } catch {
       return [createConversation()];
@@ -53,12 +58,9 @@ export function useConversationStore({
   // Capture the loaded saved id once so later switches don't re-run the load effect.
   const savedConversationIdRef = useRef(savedConversationId);
   savedConversationIdRef.current = savedConversationId;
+  const retentionRef = useRef(retention);
+  retentionRef.current = retention;
   const loadedOnceRef = useRef(false);
-  // Raycast's List emits a corrective onSelectionChange with the previously
-  // selected id after items are inserted during launch auto-send. Ignore those
-  // stale events briefly so the detail pane stays on the conversation we just
-  // created and sent into.
-  const launchSelectionGuardRef = useRef<{ id: string; at: number } | null>(null);
 
   const schedulePersist = useCallback(() => {
     if (loadFailedRef.current) {
@@ -108,7 +110,6 @@ export function useConversationStore({
     if (isLoadingSavedConversationId || loadedOnceRef.current) {
       return;
     }
-    loadedOnceRef.current = true;
     let cancelled = false;
 
     void (async () => {
@@ -117,14 +118,23 @@ export function useConversationStore({
         const storedSelectedId = savedConversationIdRef.current;
         const hasRepairs = hasStreamingMessages(storedConversations);
         const repaired = hasRepairs ? repairInterruptedMessages(storedConversations) : storedConversations;
-        const loadedConversations = repaired.length > 0 ? sortConversations(repaired) : [createConversation()];
+        const pruned = pruneExpiredConversations(repaired, retentionRef.current);
+        const shouldPersist = hasRepairs || pruned.length !== repaired.length;
+        const loadedConversations = pruned.length > 0 ? sortConversations(pruned) : [createConversation()];
 
-        // A prompt launch with "new" mode is handled by the auto-send effect after
-        // the List has rendered — creating it here races with Raycast's selection
-        // sync and leaves the detail pane pointing at a stale conversation.
-        // Here we only handle a plain (no prompt) "new" launch.
-        const wantsNew = !isPromptLaunch && launchMode === "new";
-        if (wantsNew) {
+        // Create the fresh conversation at load time — before the List mounts.
+        // Raycast captures its internal highlight on first render; creating the
+        // new row later (during auto-send) leaves that highlight on the old row.
+        // Prompt launches use promptLaunchMode, plain launches use launchMode.
+        const wantsNew = isPromptLaunch ? promptLaunchMode === "new" : launchMode === "new";
+        // With "Last used" question launch, retention may have pruned the saved
+        // conversation. Start a fresh chat instead of sending into an unrelated one.
+        const promptTargetPruned =
+          isPromptLaunch &&
+          promptLaunchMode === "last" &&
+          Boolean(storedSelectedId) &&
+          !loadedConversations.some((conversation) => conversation.id === storedSelectedId);
+        if (wantsNew || promptTargetPruned) {
           // When there's no history, loadedConversations already contains a fresh
           // placeholder — reuse it instead of creating a second empty row.
           const fresh =
@@ -135,7 +145,7 @@ export function useConversationStore({
             setConversations(nextConversations);
             setSelectedId(fresh.id);
             void setSavedConversationId(fresh.id);
-            if (hasRepairs) {
+            if (shouldPersist) {
               void saveConversations(nextConversations).catch(() => undefined);
             }
           }
@@ -147,7 +157,7 @@ export function useConversationStore({
             conversationsRef.current = loadedConversations;
             setConversations(loadedConversations);
             setSelectedId(nextSelectedId);
-            if (hasRepairs) {
+            if (shouldPersist) {
               void saveConversations(loadedConversations).catch(() => undefined);
             }
           }
@@ -164,6 +174,10 @@ export function useConversationStore({
         }
       } finally {
         if (!cancelled) {
+          // Only a completed load marks this done and releases the sending lock.
+          // A cancelled load leaves loadedOnceRef false so the effect can retry
+          // once isLoadingSavedConversationId settles, and keeps the lock held.
+          loadedOnceRef.current = true;
           setIsLoadingConversations(false);
         }
       }
@@ -172,7 +186,7 @@ export function useConversationStore({
     return () => {
       cancelled = true;
     };
-  }, [isLoadingSavedConversationId]);
+  }, [isLoadingSavedConversationId, isPromptLaunch, promptLaunchMode, launchMode]);
 
   const patchConversation = useCallback(
     (id: string, updater: (conversation: Conversation) => Conversation) => {
@@ -236,36 +250,6 @@ export function useConversationStore({
       void setSavedConversationId(id);
     },
     [setSavedConversationId],
-  );
-
-  /** Prepend a ready-made conversation and select it (used by launch-time auto-send). */
-  const prependConversation = useCallback(
-    (conversation: Conversation) => {
-      // Drop any existing copy first so reusing the load-time placeholder moves
-      // it to the top instead of leaving a duplicate empty row behind.
-      const next = [conversation, ...conversationsRef.current.filter((item) => item.id !== conversation.id)];
-      conversationsRef.current = next;
-      setConversations(next);
-      // Arm the guard with the new id; Raycast will briefly emit a stale
-      // onSelectionChange for the old row after the list updates.
-      launchSelectionGuardRef.current = { id: conversation.id, at: Date.now() };
-      setSelectedId(conversation.id);
-      void setSavedConversationId(conversation.id);
-    },
-    [setSavedConversationId],
-  );
-
-  /** Selection handler for the List; drops the stale event Raycast emits after a launch insert. */
-  const selectFromList = useCallback(
-    (id: string) => {
-      const guard = launchSelectionGuardRef.current;
-      if (guard && guard.id !== id && Date.now() - guard.at < 1000) {
-        return;
-      }
-      launchSelectionGuardRef.current = null;
-      selectConversation(id);
-    },
-    [selectConversation],
   );
 
   const newConversation = useCallback(async () => {
@@ -370,8 +354,6 @@ export function useConversationStore({
     appendToMessage,
     setMessageResult,
     selectConversation,
-    selectFromList,
-    prependConversation,
     newConversation,
     deleteConversation,
   };

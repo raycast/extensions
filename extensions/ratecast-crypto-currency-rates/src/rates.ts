@@ -15,13 +15,14 @@ const PER_REQUEST_TIMEOUT_MS = 5_000;
 const TOTAL_LOAD_BUDGET_MS = 22_000;
 const QUOTES_CACHE_TTL_MS = 45_000;
 const FX_FACTOR_CACHE_TTL_MS = 5 * 60_000;
+const MARKET_DATA_GRACE_MS = 10 * 60_000;
 
 /** Verified CoinGecko ID -> Binance/Yahoo symbol mappings to prevent ticker collisions. */
 const VERIFIED_SYMBOL_BY_COIN_ID: Record<string, string> = Object.fromEntries(
   POPULAR_CRYPTOS.map((coin) => [coin.coinId, coin.symbol.toUpperCase()]),
 );
 
-const apiCache = new Cache({ namespace: "ratecast-api-v2" });
+const apiCache = new Cache({ namespace: "ratecast-api-v3" });
 
 interface CacheEnvelope<T> {
   value: T;
@@ -43,6 +44,7 @@ interface CoinGeckoMarketRow {
   symbol: string;
   name: string;
   current_price: number | null;
+  last_updated?: string | null;
   price_change_percentage_24h: number | null;
   sparkline_in_7d?: {
     price?: number[];
@@ -62,6 +64,7 @@ interface YahooChartResponse {
     result?: Array<{
       meta?: {
         regularMarketPrice?: number;
+        regularMarketTime?: number;
         chartPreviousClose?: number;
       };
       timestamp?: number[];
@@ -198,7 +201,7 @@ function buildQuote(params: {
 function extractYahooTimedPoints(
   payload: YahooChartResponse,
   windowMs: number,
-): { spot: number | null; points: TimedPoint[] } {
+): { spot: number | null; spotTime?: number; points: TimedPoint[] } {
   const result = payload.chart?.result?.[0];
   const timestamps = result?.timestamp ?? [];
   const closes = result?.indicators?.quote?.[0]?.close ?? [];
@@ -217,12 +220,18 @@ function extractYahooTimedPoints(
   const trimmed = allPoints.filter((point) => point.time >= cutoff);
   const points = trimmed.length >= 2 ? trimmed : allPoints;
   const metaSpot = result?.meta?.regularMarketPrice;
-  const spot =
-    typeof metaSpot === "number" && Number.isFinite(metaSpot) && metaSpot > 0
-      ? metaSpot
-      : (points[points.length - 1]?.value ?? null);
+  if (typeof metaSpot === "number" && Number.isFinite(metaSpot) && metaSpot > 0) {
+    const time = result?.meta?.regularMarketTime;
+    return { spot: metaSpot, spotTime: typeof time === "number" ? time * 1000 : undefined, points };
+  }
+  const latest = points[points.length - 1];
+  return { spot: latest?.value ?? null, spotTime: latest?.time, points };
+}
 
-  return { spot, points };
+function isRecentMarketTime(time: number | undefined, maxAgeMs: number): boolean {
+  if (time === undefined || !Number.isFinite(time)) return false;
+  const age = Date.now() - time;
+  return age >= -MARKET_DATA_GRACE_MS && age <= maxAgeMs + MARKET_DATA_GRACE_MS;
 }
 
 async function fetchBinanceTimedUsd(
@@ -251,7 +260,11 @@ async function fetchBinanceTimedUsd(
         points.push({ time, value: close });
       }
     }
-    return points.length > 0 ? points : null;
+    // A delisted pair can still return HTTP 200 with historical candles.
+    // Binance timestamps are candle open times, so allow one full candle plus a grace period.
+    const intervalMs = (chartRange === "7d" ? 240 : 30) * 60_000;
+    const latest = points[points.length - 1];
+    return isRecentMarketTime(latest?.time, intervalMs) ? points : null;
   } catch {
     return null;
   }
@@ -291,8 +304,13 @@ async function fetchYahooSeries(
     if (!response.ok) return null;
 
     const payload = (await response.json()) as YahooChartResponse;
-    const { spot, points } = extractYahooTimedPoints(payload, windowMs);
+    const { spot, spotTime, points } = extractYahooTimedPoints(payload, windowMs);
     if (spot === null) return null;
+    // Crypto markets trade around the clock. Do not apply this check to fiat FX (e.g. weekends).
+    if (ticker.endsWith("-USD")) {
+      const intervalMs = (chartRange === "7d" ? 60 : 30) * 60_000;
+      if (!isRecentMarketTime(spotTime, intervalMs)) return null;
+    }
     return { spot, points };
   } catch {
     return null;
@@ -572,6 +590,10 @@ async function fetchCryptosFromCoinGecko(
       const row = byCoinId.get(asset.coinId);
       if (!row || typeof row.current_price !== "number" || !Number.isFinite(row.current_price)) continue;
 
+      const updatedAt = typeof row.last_updated === "string" ? Date.parse(row.last_updated) : NaN;
+      // Apply the same freshness limit as a 30-minute crypto quote, regardless of chart range.
+      if (!isRecentMarketTime(updatedAt, 30 * 60_000)) continue;
+
       const price = directSupported ? row.current_price : row.current_price * conversion.spot;
       if (!canConvertHistory) {
         quotes.set(
@@ -595,9 +617,8 @@ async function fetchCryptosFromCoinGecko(
       const rawSparkline = (row.sparkline_in_7d?.price ?? []).filter(
         (value): value is number => typeof value === "number" && Number.isFinite(value),
       );
-      const now = Date.now();
       const timedSparkline: TimedPoint[] = rawSparkline.map((value, idx) => ({
-        time: now - (rawSparkline.length - 1 - idx) * 60 * 60_000,
+        time: updatedAt - (rawSparkline.length - 1 - idx) * 60 * 60_000,
         value,
       }));
       const selectedTimed = chartRange === "24h" ? timedSparkline.slice(-24) : timedSparkline;
@@ -811,7 +832,11 @@ async function fetchCryptoQuotes(
 
   const spotSettled = await Promise.all(
     finalUnresolved.map(({ asset, symbol }) =>
-      fetchCryptoFromCoinbaseOrCdn(asset, symbol, targetCurrency, conversion, signal),
+      // Coinbase still uses TON and the CDN's GRAM identity is not verified. Avoid ticker-only
+      // fallbacks for this rebranded asset rather than risk a quote for another token.
+      asset.coinId === "the-open-network"
+        ? null
+        : fetchCryptoFromCoinbaseOrCdn(asset, symbol, targetCurrency, conversion, signal),
     ),
   );
   for (const quote of spotSettled) {

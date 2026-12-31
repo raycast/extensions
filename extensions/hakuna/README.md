@@ -10,6 +10,7 @@ Hakuna Extention to start and stop a timer at hakuna.ch
 - Render times in tenant's format (`hh:mm` vs `hh.hh`)
 - Sensible keyboard shortcuts and default actions
 - Menu Bar for quick access
+- Widgets for Root Search: today's worktime and a live stopwatch
 - Usage of [Raycast Cache][raycast-cache] for API responses to comply with Hakuna API request limits
 
 ## Impressions

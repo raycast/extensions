@@ -1,5 +1,9 @@
 # Obsidian Changelog
 
+## [Fix Custom Action Quicklinks] - 2026-12-22
+
+- Show how to create a new Quicklink when the linked action cannot be found.
+
 ## [Load Bookmarked Notes from bookmarks.json] - 2026-12-15
 
 - Read the vault's bookmarks.json in Bookmarked Notes and the menu bar instead of scanning every note in the vault

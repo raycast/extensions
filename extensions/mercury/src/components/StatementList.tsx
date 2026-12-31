@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Action, ActionPanel, Icon, List, open, showInFinder, showToast, Toast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { downloadStatement, localStatementCopies, statementTitle } from "../downloads";
+import { savedPathActions } from "../export";
 import { accountLabel, countOf, formatCurrency } from "../format";
 import { MercuryLogin } from "../logins";
 import {
@@ -314,7 +315,11 @@ function StatementItem({
     toast.style = Toast.Style.Success;
     toast.title = `Downloaded ${countOf(statements.length, "statement")}`;
     toast.message = "In Downloads";
-    toast.primaryAction = { title: "Show in Finder", onAction: () => open(join(homedir(), "Downloads")) };
+    const downloads = join(homedir(), "Downloads");
+    Object.assign(
+      toast,
+      savedPathActions(downloads, () => open(downloads)),
+    );
   }
 
   return (

@@ -15,6 +15,7 @@ import { getFavicon, usePromise } from "@raycast/utils";
 import {
   createSerialQueue,
   displayTitle,
+  enableHyperduckHistory,
   HYPERDUCK_PLIST,
   HyperduckError,
   HyperduckLink,
@@ -70,6 +71,10 @@ function clearLinks(liveIds: Iterable<string>): Promise<void> {
   });
 }
 
+function openHyperduck(): Promise<void> {
+  return open("/Applications/Hyperduck.app");
+}
+
 function sectionTitle(date: number, now: Date): "Today" | "Last 7 Days" | "Older" {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   if (date >= startOfToday) return "Today";
@@ -110,6 +115,29 @@ export default function Command() {
     revalidate();
   }
 
+  async function turnOnHistory() {
+    const confirmed = await confirmAlert({
+      title: "Turn on Hyperduck history?",
+      message:
+        "This changes one Hyperduck setting. Hyperduck then keeps the last 30 links that arrive on this Mac. You can turn it off in Hyperduck settings.",
+      icon: Icon.Clock,
+      primaryAction: { title: "Turn On" },
+    });
+    if (!confirmed) return;
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Turning on Hyperduck history" });
+    try {
+      await enableHyperduckHistory();
+      toast.style = Toast.Style.Success;
+      toast.title = "Hyperduck history is on";
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Could not turn on Hyperduck history";
+      toast.message = error instanceof Error ? error.message : String(error);
+      toast.primaryAction = { title: "Open Hyperduck", onAction: () => openHyperduck() };
+    }
+    revalidate();
+  }
+
   if (error) {
     const kind = error instanceof HyperduckError ? error.kind : "unreadable";
     return (
@@ -138,9 +166,10 @@ export default function Command() {
   }
 
   const historyOff = data !== undefined && !data.enabled;
-  const openHyperduckPanel = (
+  const historyOffPanel = (
     <ActionPanel>
-      <Action title="Open Hyperduck" icon={Icon.AppWindow} onAction={() => open("/Applications/Hyperduck.app")} />
+      <Action title="Turn on History" icon={Icon.Clock} onAction={turnOnHistory} />
+      <Action title="Open Hyperduck" icon={Icon.AppWindow} onAction={openHyperduck} />
     </ActionPanel>
   );
 
@@ -150,8 +179,8 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.EyeDisabled}
           title="Hyperduck history is off"
-          description="Turn on history in Hyperduck settings to keep the links you send to this Mac."
-          actions={openHyperduckPanel}
+          description="Press ↵ to turn it on and keep the links that arrive on this Mac from now on."
+          actions={historyOffPanel}
         />
       ) : (
         <List.EmptyView
@@ -165,9 +194,9 @@ export default function Command() {
           <List.Item
             icon={Icon.EyeDisabled}
             title="New links are not saved"
-            subtitle="Turn on history in Hyperduck settings"
+            subtitle="Press ↵ to turn on history"
             keywords={["history", "off", "settings"]}
-            actions={openHyperduckPanel}
+            actions={historyOffPanel}
           />
         </List.Section>
       ) : null}

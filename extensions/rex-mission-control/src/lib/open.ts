@@ -43,10 +43,13 @@ export async function reveal(name: string, host: string, target: Target, done?: 
     done?.();
     created = true;
     await openRexApp();
-    // An app that was just launched takes a moment to connect, to this Mac's server first
+    // An app that was just launched takes a moment to connect, to this Mac's server first. An app
+    // that was connected but had no window open couldn't show the target, and has just reopened one.
+    const retry = () => (opened.app ? !opened.switched && !opened.remote_control_off : !running);
     const deadline = Date.now() + LAUNCH_MS;
-    while (!opened.app && !running && Date.now() < deadline) {
+    while (retry() && Date.now() < deadline) {
       await sleep(250);
+      // Going to the tab the first attempt made (or just the session) never makes another tab
       if (await app())
         opened = await attempt({ session_id: opened.session_id, window_id: opened.window_id, tab: false });
     }

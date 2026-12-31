@@ -25,6 +25,7 @@ export interface AddMovieSettings {
   rootFolderPath: string;
   monitored: boolean;
   searchForMovie: boolean;
+  tags?: number[];
 }
 
 /** Builds the POST /api/v3/movie body shared by the Search Movies form and the add-movie AI tool. */
@@ -47,6 +48,7 @@ export function buildAddMoviePayload(movie: MovieLookup, settings: AddMovieSetti
     qualityProfileId: settings.qualityProfileId,
     rootFolderPath: settings.rootFolderPath,
     monitored: settings.monitored,
+    tags: settings.tags ?? [],
     addOptions: {
       searchForMovie: settings.searchForMovie,
     },

@@ -6,22 +6,17 @@ Smart disk and memory for you and your agents, from Raycast. [Mint](https://mint
 
 Every command is a list with a picture beside it: groups on the left, what is in the selected one on the right, and ↵ doing the obvious thing for that group.
 
-- **View Mac Status**: the Mint menu bar dropdown on one screen. On top, what Mint can get back (Optimizable and Safe to clean together), how much piled up in the last 30 days, and the level Mint tells you at. Then Disk and Memory with their Auto Care, and your organized folders with how many files each would sort. ↵ opens Free Disk.
-- **Free Disk**: Mint's groups, Optimizable, Safe to clean and Yours, each with what is in it. ↵ optimizes every copy, or deletes everything Safe to clean after one question; your own files are always chosen one by one. While Mint scans, an estimated bar shows how far it is, with where Mint is looking and how many files it has checked.
-- **Optimize Storage**: where space can come back without deleting anything, by source: Codex, Claude, Cursor, your files, app data and temporary files. Beside each, its duplicate files with how many copies each has, and its idle files Mint stores compressed in place, the same files Mint's own Optimizable lists. ↵ optimizes them all, ⌘⇧O one source.
-- **Free Memory**: Idle, In use and Ask first, each with its apps. ↵ on Idle quits the apps in that group; the others are chosen individually. Releasing memory quits apps: review any ongoing work before confirming.
+- **Mac Status**: what can come back on your Mac, in three groups. Disk: Optimizable and Safe to clean. Memory: idle apps. Files: each organized folder with how many loose files it would sort. Each row shows its Auto Care, on or off. ↵ opens that row in Free Disk, Free Memory or Organize a Folder; ⌘⇧A turns its Auto Care on or off, and asks first for anything that deletes files, quits apps or moves files. Nothing is cleaned from this page.
+- **Free Disk**: Mint's groups with what is in each: Optimizable, Safe to clean, Yours and Keep. Optimizable gets space back by storing duplicate files and idle files smaller, nothing deleted. Safe to clean is deleted after one question. Yours starts with nothing chosen and goes to the Trash, so it can come back. Keep is listed and left as it is. While Mint scans, an estimated bar shows how far it is, and the last answer shows at once the next time you open it.
+- **Get Back Space**: Get space back from caches and duplicate copies in one step. Your files and apps stay.
+- **Free Memory**: Idle, In use and Ask first, each with its apps. ↵ on an app chooses it, and one Quit then frees what the chosen apps hold; apps Mint leaves running show a lock. Releasing memory quits apps: review any ongoing work before confirming.
 - **Organize a Folder**: each folder with how many loose files it would sort and where they go. ↵ organizes it.
-- **Auto Care**: what Mint does on its own, as the app sets it. Disk: Optimizable, Safe to clean and Yours, each on or off, with what it takes (Yours asks for its types and age first). Memory: on or off, and the level it starts at. Each organized folder: daily at a time you pick, as files arrive, or off. Turning on anything that removes or moves files asks first. ⌘⇧A opens it from View Mac Status, Free Disk, Free Memory and Organize a Folder.
+- **Show Disk Growth**: what grew most this week, in Free Disk's groups (Optimizable, Safe to clean, Yours, Keep), each with its line over the last 30 days. Until Mint has a Scan and a few days of records, it shows what grew by app and folder.
 - **Uninstall App**: the selected app and everything it left behind, with the total. ↵ moves them to the Trash after one question.
-- **Undo Mint Action**: review recent recoverable operations and restore eligible files that are still available. See the recovery limits below.
-- **Show Disk Growth**: what grew most this week, by app and folder, category or AI tool, each with its size over every map Mint has drawn.
-- **Empty Trash**: what's in the Trash, largest first. Delete what you pick, or all of it.
-- **AI Conversations**: remove pictures from Codex and Claude Code conversations and keep the text, or delete Codex conversations.
-- **Mint History**: everything Mint cleaned, freed, organized or uninstalled, by you or by Auto Care.
-- **File Handling**: the places Mint never touches, and the ones it asks about first.
-- **Cleanup Rules**: see, preview, edit and add the rules behind Mint's cleanup.
+- **AI Conversations**: optimize Codex conversations and archived ones so they take less space, remove pictures from Codex and Claude Code conversations and keep the text, or delete Codex conversations.
+- **Mint History**: everything Mint cleaned, freed, organized or uninstalled, by you or by Auto Care. On top, what Mint can still put back, each with Put It Back. See the recovery limits below.
 
-Empty Trash, AI Conversations, File Handling and Cleanup Rules need Mint 1.2; with an older Mint, each says to update.
+AI Conversations needs Mint 1.2; with an older Mint, ↵ updates it.
 
 ## Ask Mint in Raycast AI
 
@@ -32,11 +27,11 @@ Type `@mint` in Raycast AI and ask in your own words:
 - "@mint which apps are using the most memory right now?"
 - "@mint what grew on my disk this week?"
 
-The answers come from Mint and only read. When you want the space or memory back, Mint opens Free Disk, Optimize Storage or Free Memory, and you review and confirm it there.
+The answers come from Mint and only read. When you want the space or memory back, Mint opens Free Disk or Free Memory, and you review and confirm it there.
 
 ## Requirements
 
-**Mint Direct is required.** Download it from [mintstorage.app](https://mintstorage.app/r/raycast-download), or run `brew install --cask dzg-studio/mint/mint`, then open Mint once from Applications. Everything here works with Mint 1.2; with an older Mint, some commands do less, and the ones that need a newer Mint say to update.
+**Mint Direct is required.** No Mint yet? Press ↵ on any command: with Homebrew, Mint installs right there through `brew install --cask dzg-studio/mint/mint`; otherwise your browser downloads it from [mintstorage.app](https://mintstorage.app/r/raycast-download), ↵ opens the installer, and you drag Mint into Applications. Your command opens as soon as Mint is ready. Finish setting up Mint when it suits you: it's the first row in Mac Status, one ↵ away. Everything here works with Mint 1.2; with an older Mint, some commands do less, and the ones that need a newer Mint say how to update it.
 
 macOS 14 Sonoma or later.
 
@@ -54,9 +49,9 @@ The editions have different features and access. Checked November 9, 2026:
 
 See [current plans](https://mintstorage.app/pricing/) and [edition terms](https://mintstorage.app/terms/) for the version you use. Redact has been retired and is no longer part of Mint.
 
-## What Undo can recover
+## What Put It Back can recover
 
-Undo can restore eligible file moves, items moved to Trash and supported archive optimizations while the required files and recovery records remain available. The operation journal keeps up to **90 days or 5,000 batches**, whichever limit is reached first; this is a history limit, not a promise that every action is reversible.
+Put It Back (in Mint History) can restore eligible file moves, items moved to Trash and supported archive optimizations while the required files and recovery records remain available. The operation journal keeps up to **90 days or 5,000 batches**, whichever limit is reached first; this is a history limit, not a promise that every action is reversible.
 
 **Permanent deletion, emptied Trash and removed conversation media cannot be undone.** Quitting an app to free memory also cannot restore its running tasks. Review the action before confirming and keep backups of important files.
 

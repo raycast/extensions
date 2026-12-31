@@ -4,8 +4,6 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { addCapture, errorMessage } from "./capture-cli";
 
-// The sandboxed CLI can only read files inside its app group container, so
-// clipboard files are staged there before handing the path over.
 const stagingDirectory = path.join(
   homedir(),
   "Library/Group Containers/group.capture.defaults/RaycastAttachments",

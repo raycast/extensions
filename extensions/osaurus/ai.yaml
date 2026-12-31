@@ -1,0 +1,139 @@
+instructions: |
+  Osaurus runs MLX models on this Mac and serves them over a local API.
+  Use list-models to answer which models are installed. Model ids are exact strings like "qwen3-8b-4bit"; resolve them with list-models, never guess.
+  Osaurus loads a model on its first request and unloads models itself. There is no way to load, eject, or pin a model, so don't offer to.
+  Use search-models before download-model to find the Hugging Face repo id. Call search-models with no query when the user asks what's popular or recommended.
+  When reporting search results, include each model's download size, or say it's unknown when a result has none.
+  After download-model starts a download, say it runs in the background in Osaurus. Osaurus doesn't report progress; the model appears in list-models when it's done. Don't claim a percentage or time remaining.
+  Use get-server-status when the user asks whether Osaurus is running, or before suggesting start-server, stop-server, or restart-server.
+  Stopping or restarting the server quits the Osaurus app. Say so.
+  For anything these tools don't cover, such as model settings, agents, or chat history, tell the user to open the Osaurus app. Don't suggest editing config files.
+
+evals:
+  - input: "@osaurus which models do I have?"
+    mocks:
+      list-models:
+        - id: "foundation"
+          family: "foundation"
+          canChat: true
+          capabilities: ["completion"]
+        - id: "qwen3-8b-4bit"
+          family: "qwen3"
+          parameters: "8B"
+          quantization: "4bit"
+          canChat: true
+          capabilities: ["completion", "tools"]
+          contextWindow: 40960
+    expected:
+      - callsTool: "list-models"
+      - includes: "qwen3-8b-4bit"
+      - includes: "foundation"
+
+  - input: "@osaurus is the server running?"
+    mocks:
+      get-server-status:
+        running: true
+        status: "healthy"
+        app: "Osaurus"
+        remote: false
+        currentModel: null
+        loadedModels: []
+        residentModels: []
+        activeChats: 0
+        activeRequests: 0
+        chip: "Apple M3 Max"
+        memory: "68.7 GB"
+    expected:
+      - callsTool: "get-server-status"
+      - includes: "running"
+
+  - input: "@osaurus find a small Qwen model I can run"
+    mocks:
+      search-models:
+        - repoId: "mlx-community/Qwen3-4B-4bit"
+          task: "text-generation"
+          size: "2.3 GB"
+          downloads: 51000
+          likes: 40
+        - repoId: "mlx-community/Qwen3-8B-4bit"
+          task: "text-generation"
+          size: "4.6 GB"
+          downloads: 98000
+          likes: 75
+    expected:
+      - callsTool:
+          name: "search-models"
+          arguments:
+            query:
+              includes: "Qwen"
+      - includes: "GB"
+
+  - input: "@osaurus what are the most popular MLX models right now?"
+    mocks:
+      search-models:
+        - repoId: "lmstudio-community/Qwen3.8-27B-MLX-4bit"
+          task: "image-text-to-text"
+          size: "16.1 GB"
+          downloads: 4400000
+          likes: 78
+    expected:
+      - callsTool: "search-models"
+      - includes: "Qwen3.8-27B"
+
+  - input: "@osaurus download mlx-community/Qwen3-8B-4bit"
+    mocks:
+      download-model:
+        repoId: "mlx-community/Qwen3-8B-4bit"
+        status: "download started"
+        note: "Osaurus downloads in the background and doesn't report progress. The model appears in list-models when it's done."
+    expected:
+      - callsTool:
+          name: "download-model"
+          arguments:
+            repoId: "mlx-community/Qwen3-8B-4bit"
+      - not:
+          matches: "[0-9]+ ?%"
+
+  - input: "@osaurus restart the server"
+    mocks:
+      get-server-status:
+        running: true
+        status: "healthy"
+      restart-server:
+        running: true
+    expected:
+      - callsTool: "restart-server"
+
+  - input: "@osaurus start the server"
+    mocks:
+      get-server-status:
+        running: false
+      start-server:
+        running: true
+    expected:
+      - callsTool: "start-server"
+
+  - input: "@osaurus stop the server"
+    mocks:
+      get-server-status:
+        running: true
+        status: "healthy"
+      stop-server:
+        running: false
+    expected:
+      - callsTool: "stop-server"
+      - matches: "[Qq]uit"
+
+  - input: "@osaurus unload the 8B model to free memory"
+    mocks:
+      list-models:
+        - id: "qwen3-8b-4bit"
+          parameters: "8B"
+          canChat: true
+          capabilities: ["completion"]
+    expected:
+      - not:
+          callsTool: "stop-server"
+      - not:
+          callsTool: "restart-server"
+      - matches: "([Oo]saurus (unloads|manages)|[Nn]o way to|can't|cannot|isn't possible|not possible)"

@@ -12,7 +12,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { LoginBalances, useBalances } from "./balances";
 import { AddAccountForm } from "./components/AddAccountForm";
 import { CardList } from "./components/CardList";
@@ -22,8 +22,9 @@ import { TreasuryTransactionList } from "./components/TreasuryTransactions";
 import { TreasuryView } from "./components/TreasuryView";
 import { WireDetails, wireDetailsText } from "./components/WireDetails";
 import { accountLabel, capitalize, formatCurrency } from "./format";
+import { readExcluded, readHidden, setHidden, setIncluded } from "./included";
 import { loadLogins, MercuryLogin, removeLogin } from "./logins";
-import { Account, CreditAccount, MercuryAuthError, openCommand, TreasuryAccount } from "./mercury";
+import { Account, copyErrorAction, CreditAccount, MercuryAuthError, openCommand, TreasuryAccount } from "./mercury";
 
 // Kept under the original command name (`view-transactions`) so existing hotkeys and aliases still work.
 export default function ManageAccounts() {
@@ -36,8 +37,44 @@ export default function ManageAccounts() {
   });
   const { balances, refresh } = useBalances(logins);
   const [statusFilter, setStatusFilter] = useState("active");
+  const {
+    data: excluded,
+    mutate: mutateExcluded,
+    revalidate: reloadExcluded,
+  } = usePromise(readExcluded, [], { onError: () => {} });
 
-  // Only current logins count: a removed login's cancelled refresh never clears its loading flag.
+  const {
+    data: hidden,
+    mutate: mutateHidden,
+    revalidate: reloadHidden,
+  } = usePromise(readHidden, [], { onError: () => {} });
+
+  async function saveChoice(change: Promise<unknown>, title: string) {
+    try {
+      await change;
+      await showToast({ style: Toast.Style.Success, title });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't save your choice", primaryAction: copyErrorAction(error) });
+    }
+  }
+
+  function toggleHidden(id: string, title: string) {
+    const hide = !(hidden?.includes(id) ?? false);
+    return saveChoice(
+      mutateHidden(setHidden([id], hide)),
+      hide ? `${title}'s balance is hidden in widgets` : `${title}'s balance shows in widgets`,
+    );
+  }
+
+  function toggleIncluded(id: string, title: string) {
+    const include = excluded?.includes(id) ?? false;
+    return saveChoice(
+      mutateExcluded(setIncluded(id, include)),
+      include ? `${title} is in the total and widgets` : `${title} is out of the total and widgets`,
+    );
+  }
+
+  // Only current logins count: a removed login's canceled refresh never clears its loading flag.
   const isRefreshing = (logins ?? []).some(
     (login) => balances[login.id]?.isLoadingAccounts || balances[login.id]?.isLoadingTreasury,
   );
@@ -61,8 +98,16 @@ export default function ManageAccounts() {
           login={login}
           balances={balances[login.id]}
           statusFilter={statusFilter}
+          excluded={excluded}
+          hidden={hidden}
+          onToggleIncluded={toggleIncluded}
+          onToggleHidden={toggleHidden}
           onLoginsChanged={onLoginsChanged}
-          onRefresh={refresh}
+          onRefresh={() => {
+            refresh();
+            reloadExcluded();
+            reloadHidden();
+          }}
         />
       ))}
     </List>
@@ -73,12 +118,20 @@ function LoginSection({
   login,
   balances,
   statusFilter,
+  excluded = [],
+  hidden = [],
+  onToggleIncluded,
+  onToggleHidden,
   onLoginsChanged,
   onRefresh,
 }: {
   login: MercuryLogin;
   balances?: LoginBalances;
   statusFilter: string;
+  excluded?: string[];
+  hidden?: string[];
+  onToggleIncluded: (id: string, title: string) => void;
+  onToggleHidden: (id: string, title: string) => void;
   onLoginsChanged: () => void;
   onRefresh: () => void;
 }) {
@@ -105,6 +158,16 @@ function LoginSection({
       onAction={onRefresh}
     />
   );
+
+  const inclusion = (account: { id: string; status: string }, title: string) =>
+    account.status === "active"
+      ? {
+          isExcluded: excluded.includes(account.id),
+          toggle: () => onToggleIncluded(account.id, title),
+          isHidden: hidden.includes(account.id),
+          toggleHidden: () => onToggleHidden(account.id, title),
+        }
+      : undefined;
 
   return (
     <List.Section title={login.name} subtitle={subtitle}>
@@ -142,6 +205,7 @@ function LoginSection({
           key={account.id}
           account={account}
           login={login}
+          inclusion={inclusion(account, accountLabel(account))}
           loginActions={loginActions}
           refreshAction={refreshAction}
           onLoginsChanged={onLoginsChanged}
@@ -164,6 +228,7 @@ function LoginSection({
           key={account.id}
           account={account}
           login={login}
+          inclusion={inclusion(account, "Treasury")}
           loginActions={loginActions}
           refreshAction={refreshAction}
         />
@@ -226,15 +291,54 @@ function statusAccessory(status: string): List.Item.Accessory[] {
   return status === "active" ? [] : [{ tag: { value: capitalize(status), color: Color.SecondaryText } }];
 }
 
+/** Whether an account counts in the menu bar total and widgets. Closed accounts never do, so they have none. */
+interface Inclusion {
+  isExcluded: boolean;
+  toggle: () => void;
+  /** Whether the widgets mask this account's balance. */
+  isHidden: boolean;
+  toggleHidden: () => void;
+}
+
+function inclusionAccessory(inclusion?: Inclusion): List.Item.Accessory[] {
+  return inclusion?.isExcluded
+    ? [{ icon: { source: Icon.MinusCircle, tintColor: Color.SecondaryText }, tooltip: "Not in the total or widgets" }]
+    : inclusion?.isHidden
+      ? [{ icon: { source: Icon.EyeDisabled, tintColor: Color.SecondaryText }, tooltip: "Balance hidden in widgets" }]
+      : [];
+}
+
+function InclusionAction({ inclusion }: { inclusion?: Inclusion }) {
+  if (!inclusion) return null;
+  return (
+    <>
+      {!inclusion.isExcluded && (
+        <Action
+          title={inclusion.isHidden ? "Show Balance in Widgets" : "Hide Balance in Widgets"}
+          icon={inclusion.isHidden ? Icon.Eye : Icon.EyeDisabled}
+          onAction={inclusion.toggleHidden}
+        />
+      )}
+      <Action
+        title={inclusion.isExcluded ? "Include in Total and Widgets" : "Exclude from Total and Widgets"}
+        icon={inclusion.isExcluded ? Icon.PlusCircle : Icon.MinusCircle}
+        onAction={inclusion.toggle}
+      />
+    </>
+  );
+}
+
 function AccountItem({
   account,
   login,
+  inclusion,
   loginActions,
   refreshAction,
   onLoginsChanged,
 }: {
   account: Account;
   login: MercuryLogin;
+  inclusion?: Inclusion;
   loginActions: ReactNode;
   refreshAction: ReactNode;
   onLoginsChanged: () => void;
@@ -248,6 +352,7 @@ function AccountItem({
       keywords={[account.accountNumber.slice(-4), login.name, account.kind]}
       accessories={[
         ...statusAccessory(account.status),
+        ...inclusionAccessory(inclusion),
         { tag: { value: kind, color: account.kind.toLowerCase() === "checking" ? Color.Blue : Color.Green } },
       ]}
       actions={
@@ -271,6 +376,7 @@ function AccountItem({
               shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
               target={<CardList logins={[login]} accountId={account.id} />}
             />
+            <InclusionAction inclusion={inclusion} />
             {refreshAction}
             <Action.OpenInBrowser
               title="Open in Browser"
@@ -305,11 +411,13 @@ function AccountItem({
 function TreasuryItem({
   account,
   login,
+  inclusion,
   loginActions,
   refreshAction,
 }: {
   account: TreasuryAccount;
   login: MercuryLogin;
+  inclusion?: Inclusion;
   loginActions: ReactNode;
   refreshAction: ReactNode;
 }) {
@@ -329,7 +437,11 @@ function TreasuryItem({
       ]
         .filter(Boolean)
         .join(" · ")}
-      accessories={[...statusAccessory(account.status), { tag: { value: "Treasury", color: Color.Purple } }]}
+      accessories={[
+        ...statusAccessory(account.status),
+        ...inclusionAccessory(inclusion),
+        { tag: { value: "Treasury", color: Color.Purple } },
+      ]}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
@@ -344,6 +456,7 @@ function TreasuryItem({
               target={<TreasuryTransactionList login={login} account={account} />}
             />
             <ViewStatementsAction accountId={`treasury:${login.id}`} />
+            <InclusionAction inclusion={inclusion} />
             {refreshAction}
             <Action.CopyToClipboard
               title="Copy Balance"

@@ -1,5 +1,9 @@
 # shiori.sh Changelog
 
+## [Delete Link Shortcut] - 2026-12-23
+
+- Press `⌃D` instead of `⌃X` to delete a link after confirmation.
+
 ## [Add Widget] - {PR_MERGE_DATE}
 
 - Add an Unread Links widget that shows your newest unread links and opens them in the browser.

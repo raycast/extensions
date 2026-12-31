@@ -58,7 +58,7 @@ type Alias = {
    * anonymously to a forwarded email. If left blank, then the email alias
    * itself will be used as the 'From Name' e.g. "oyj9hyd8@brick.email".
    */
-  from_name: null;
+  from_name: string | null;
   /**
    * ID of the alias.
    */
@@ -67,6 +67,10 @@ type Alias = {
    * The part of the email address before the '@' symbol.
    */
   local_part: string;
+  /**
+   * If true, the alias is pinned and appears first when listing.
+   */
+  pinned: boolean;
   /**
    * Recipients of the alias when emails are forwarded. This array is empty
    * if no other recipient than the default is set.

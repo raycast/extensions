@@ -1,9 +1,9 @@
 import { runAppleScript } from "@raycast/utils";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
 import { Image, environment } from "@raycast/api";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 type NotificationOptions = {
   title: string;
@@ -22,12 +22,6 @@ const PATH = [
   "/opt/homebrew/sbin",
 ].join(":");
 
-function shellEscape(str: string) {
-  return `'${str.replace(/'/g, `'\\''`)}'`;
-}
-function appleScriptEscape(str: string) {
-  return str.replace(/"/g, '\\"');
-}
 function isImage(obj: unknown): obj is Image {
   return typeof obj === "object" && obj !== null && "source" in obj;
 }
@@ -49,14 +43,18 @@ function extractUrlFromImageLike(favicon?: Image.ImageLike) {
 export async function showNotification({ title, message, icon, url }: NotificationOptions) {
   try {
     const image = extractUrlFromImageLike(icon);
-    const args = ["-title", shellEscape(title), "-message", shellEscape(message)];
-    if (image) args.push("-contentImage", shellEscape(image));
-    if (url) args.push("-open", shellEscape(url));
+    const args = ["-title", title, "-message", message];
+    if (image) args.push("-contentImage", image);
+    if (url) args.push("-open", url);
 
-    await execAsync(`terminal-notifier ${args.join(" ")}`, { env: { ...process.env, PATH } });
+    await execFileAsync("terminal-notifier", args, { env: { ...process.env, PATH } });
   } catch {
-    await runAppleScript(`
-      display notification "${appleScriptEscape(message)}" with title "${appleScriptEscape(title)}"
-    `);
+    // Written into the script, a story title could close the string and run as code.
+    await runAppleScript(
+      `on run argv
+        display notification (item 1 of argv) with title (item 2 of argv)
+      end run`,
+      [message, title],
+    );
   }
 }

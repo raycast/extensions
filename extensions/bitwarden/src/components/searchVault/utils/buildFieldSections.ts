@@ -268,3 +268,26 @@ export function buildFieldSections(item: Item): FieldSection[] {
 
   return sections;
 }
+
+// Cache values can be transformed by the field builder (e.g. a boolean
+// placeholder becomes "No"). Only display fields explicitly retained in full.
+export function availableInPreview(field: ItemField): boolean {
+  return (
+    field.id === "login.username" ||
+    field.id.startsWith("login.uri.") ||
+    field.id === "card.brand" ||
+    field.id === "ssh.publicKey" ||
+    field.id === "ssh.fingerprint"
+  );
+}
+
+export function resolvePendingField(cached: Item, live: Item, field: ItemField) {
+  if (cached.id !== live.id || cached.revisionDate !== live.revisionDate) {
+    throw new Error("Item changed. Select the field again.");
+  }
+  const current = buildFieldSections(live)
+    .flatMap((section) => section.fields)
+    .find((candidate) => candidate.id === field.id && candidate.type === field.type);
+  if (!current) throw new Error("Field unavailable");
+  return current.copyValue ?? current.value;
+}

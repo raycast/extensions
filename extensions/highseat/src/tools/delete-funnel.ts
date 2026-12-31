@@ -10,7 +10,7 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, id }: Input) => {
-  await api.delete("/sites/{site}/funnels/{id}", { path: { site, id } })
+  await api.delete("/sites/{site}/funnels/{funnelId}", { path: { site, funnelId: id } })
   return { deleted: id }
 })
 

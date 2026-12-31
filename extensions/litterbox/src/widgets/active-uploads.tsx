@@ -1,11 +1,13 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import { getExpiresAt, getRecentUploads, type StoredUpload } from "../lib/storage";
 
-const SOON_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const SOON_MS = 60 * MINUTE_MS;
 
 function timeLeft(ms: number): string {
-  const minutes = Math.max(1, Math.floor(ms / 60_000));
+  const minutes = Math.max(1, Math.floor(ms / MINUTE_MS));
   const hours = Math.floor(minutes / 60);
   return hours >= 1 ? `${hours}h left` : `${minutes}m left`;
 }
@@ -30,7 +32,15 @@ export default function ActiveUploads() {
   } = useCachedPromise(loadUploads, [], {
     onError: () => undefined,
   });
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
+
+  // Keeps the time left current while the card stays on screen.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), MINUTE_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const active = uploads.filter(({ expiresAt }) => expiresAt > now);
 
   return (
     <Widget.List
@@ -52,7 +62,7 @@ export default function ActiveUploads() {
         </ActionPanel>
       }
     >
-      {uploads.map(({ upload, expiresAt }) => {
+      {active.map(({ upload, expiresAt }) => {
         const left = expiresAt - now;
         const soon = left <= SOON_MS;
         return (
@@ -60,12 +70,12 @@ export default function ActiveUploads() {
             key={`${upload.uploadedAt}-${upload.url}`}
             id={`${upload.uploadedAt}-${upload.url}`}
             title={upload.filename}
-            icon={{ source: Icon.Document, tintColor: soon ? Color.Orange : Color.SecondaryText }}
+            icon={{ source: Icon.Document, tintColor: Color.SecondaryText }}
             accessories={[
-              { text: timeLeft(left), tooltip: `Expires ${new Date(expiresAt).toLocaleString()}` },
-              ...(soon
-                ? [{ icon: { source: Icon.Clock, tintColor: Color.Orange }, tooltip: "Expires within an hour" }]
-                : []),
+              {
+                text: { value: timeLeft(left), color: soon ? Color.Orange : Color.SecondaryText },
+                tooltip: `Expires ${new Date(expiresAt).toLocaleString()}`,
+              },
             ]}
             actions={
               <ActionPanel>

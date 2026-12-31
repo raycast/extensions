@@ -756,6 +756,35 @@ export async function createNewWindow(profile?: string) {
   }
 }
 
+export async function createNewTab() {
+  if (isWindows) return runWindowsAutomation("new-tab");
+  await runAppleScript(
+    `
+      tell application "Dia"
+        if (count of windows) is 0 then
+          reopen
+          repeat 30 times
+            if (count of windows) > 0 then exit repeat
+            delay 0.1
+          end repeat
+          if (count of windows) is 0 then error "Dia did not open a window."
+          activate
+          set _title to ""
+          try
+            set _title to title of active tab of front window
+          end try
+          if _title is not "New Tab" then
+            make new tab at end of tabs of front window
+          end if
+        else
+          activate
+          make new tab at end of tabs of front window
+        end if
+      end tell
+    `,
+  );
+}
+
 export async function createNewIncognitoWindow() {
   if (isWindows) return runWindowsAutomation("new-incognito-window");
   await runAppleScript(

@@ -12,6 +12,7 @@ import {
   brewUpgradeCommand,
   caskHasSymlinkArtifacts,
   HOMEBREW_7,
+  packagePageUrl,
   preferences,
   type Cask,
   type Formula,
@@ -387,14 +388,10 @@ export function CaskActionPanel(props: {
           <Actions.CheckForUpdatesAction item={cask} onAction={props.onAction} />
         </ActionPanel.Section>
         <ActionPanel.Section>
-          <Action.OpenInBrowser
-            title="Open Cask"
-            url={`https://formulae.brew.sh/cask/${cask.token}`}
-            shortcut={Keyboard.Shortcut.Common.Open}
-          />
+          <Action.OpenInBrowser title="Open Cask" url={packagePageUrl(cask)} shortcut={Keyboard.Shortcut.Common.Open} />
           <Action.CopyToClipboard
             title="Copy Cask URL"
-            content={`https://formulae.brew.sh/cask/${cask.token}`}
+            content={packagePageUrl(cask)}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
         </ActionPanel.Section>
@@ -509,14 +506,10 @@ export function CaskActionPanel(props: {
           )}
         </ActionPanel.Section>
         <ActionPanel.Section>
-          <Action.OpenInBrowser
-            title="Open Cask"
-            url={`https://formulae.brew.sh/cask/${cask.token}`}
-            shortcut={Keyboard.Shortcut.Common.Open}
-          />
+          <Action.OpenInBrowser title="Open Cask" url={packagePageUrl(cask)} shortcut={Keyboard.Shortcut.Common.Open} />
           <Action.CopyToClipboard
             title="Copy Cask URL"
-            content={`https://formulae.brew.sh/cask/${cask.token}`}
+            content={packagePageUrl(cask)}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
         </ActionPanel.Section>
@@ -613,12 +606,12 @@ export function FormulaActionPanel(props: {
         <ActionPanel.Section>
           <Action.OpenInBrowser
             title="Open Formula"
-            url={`https://formulae.brew.sh/formula/${formula.name}`}
+            url={packagePageUrl(formula)}
             shortcut={Keyboard.Shortcut.Common.Open}
           />
           <Action.CopyToClipboard
             title="Copy Formula URL"
-            content={`https://formulae.brew.sh/formula/${formula.name}`}
+            content={packagePageUrl(formula)}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
         </ActionPanel.Section>
@@ -728,12 +721,12 @@ export function FormulaActionPanel(props: {
         <ActionPanel.Section>
           <Action.OpenInBrowser
             title="Open Formula"
-            url={`https://formulae.brew.sh/formula/${formula.name}`}
+            url={packagePageUrl(formula)}
             shortcut={Keyboard.Shortcut.Common.Open}
           />
           <Action.CopyToClipboard
             title="Copy Formula URL"
-            content={`https://formulae.brew.sh/formula/${formula.name}`}
+            content={packagePageUrl(formula)}
             shortcut={Keyboard.Shortcut.Common.CopyName}
           />
         </ActionPanel.Section>

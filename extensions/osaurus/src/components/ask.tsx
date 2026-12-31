@@ -11,13 +11,14 @@ import {
   openExtensionPreferences,
   useNavigation,
 } from "@raycast/api";
-import { useCachedState, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { type Turn, useChat } from "../hooks/use-chat";
-import { listChatModels, ServerDownError } from "../lib/osaurus";
+import { errorView, listChatModels, ServerDownError } from "../lib/osaurus";
 import { handleLoadError, syncRaycastModels } from "../lib/server-toast";
 import { ServerDownEmptyView } from "./server-down";
 import { escapeMarkdown } from "../lib/markdown";
+import { copyError } from "../lib/copy-error";
 import { QuestionForm } from "./question-form";
 
 // Search-first chat, modeled on the Claude extension's Ask: the search bar is the question,
@@ -27,6 +28,7 @@ export function Ask({ initialModel }: { initialModel?: string }) {
   const chat = useChat();
   const [question, setQuestion] = useState("");
   const [showThinking, setShowThinking] = useState(false);
+  const [showDetail, setShowDetail] = useCachedState<boolean>("show-detail-ask", true);
   // Controlled dropdown backed by our own cache, never storeValue: storeValue restores what the
   // dropdown shows without firing onChange, so the model shown and the model sent can disagree.
   const [savedModel, setSavedModel] = useCachedState<string>("last-model", "");
@@ -98,7 +100,7 @@ export function Ask({ initialModel }: { initialModel?: string }) {
       onSearchTextChange={setQuestion}
       filtering={false}
       isLoading={isLoadingModels || chat.isStreaming}
-      isShowingDetail={hasTurns}
+      isShowingDetail={hasTurns && showDetail}
       selectedItemId={chat.selectedId ?? undefined}
       onSelectionChange={(id) => id && id !== chat.selectedId && chat.setSelectedId(id)}
       searchBarPlaceholder={hasTurns ? "Ask a follow-up…" : "Ask Osaurus…"}
@@ -126,8 +128,7 @@ export function Ask({ initialModel }: { initialModel?: string }) {
         <ServerDownEmptyView onReady={revalidate} />
       ) : error ? (
         <List.EmptyView
-          icon={Icon.Warning}
-          title="Couldn't load models"
+          {...errorView(error, "Couldn't load models")}
           description={error.message}
           actions={
             <ActionPanel>
@@ -139,14 +140,10 @@ export function Ask({ initialModel }: { initialModel?: string }) {
         <List.EmptyView
           icon={Icon.Download}
           title="No chat models yet"
-          description="Add one with Search Models. Embedding models can't answer questions."
+          description="Add one with Search Models, since embedding models can't answer questions."
           actions={
             <ActionPanel>
-              <Action
-                title="Search Models"
-                icon={Icon.MagnifyingGlass}
-                onAction={() => launchCommand({ name: "search-models", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Search Models" icon={Icon.MagnifyingGlass} onAction={openSearchModels} />
             </ActionPanel>
           }
         />
@@ -155,7 +152,9 @@ export function Ask({ initialModel }: { initialModel?: string }) {
           icon={{ source: "osaurus-logo.svg" }}
           title={question ? "Press ↵ to ask" : "Ask a local model"}
           description={
-            question ? "Press ⌘T for a longer prompt." : `Type a question. ${model ?? ""} answers on your Mac.`
+            question
+              ? "Press ⌘T for a longer prompt."
+              : `Type a question for ${model ?? "a model"} to answer on your Mac.`
           }
         />
       )}
@@ -179,6 +178,8 @@ export function Ask({ initialModel }: { initialModel?: string }) {
                   onFullText={() => openForm("Full Text Input", question)}
                   onFollowUp={() => openForm("Ask a Follow-up", "")}
                   onToggleThinking={() => setShowThinking((v) => !v)}
+                  showDetail={showDetail}
+                  onToggleDetail={() => setShowDetail((v) => !v)}
                   onNewChat={async () => {
                     const confirmed = await confirmAlert({
                       title: "Start a new chat?",
@@ -211,6 +212,8 @@ function Actions(props: {
   onFullText: () => void;
   onFollowUp?: () => void;
   onToggleThinking?: () => void;
+  showDetail?: boolean;
+  onToggleDetail?: () => void;
   onNewChat?: () => void;
 }) {
   const { question, turn, isStreaming } = props;
@@ -281,8 +284,27 @@ function Actions(props: {
           />
         </ActionPanel.Section>
       )}
+      {props.onToggleDetail && (
+        <Action
+          title={props.showDetail ? "Hide Sidebar" : "Show Sidebar"}
+          icon={Icon.AppWindowSidebarRight}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "d" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+          }}
+          onAction={props.onToggleDetail}
+        />
+      )}
     </ActionPanel>
   );
+}
+
+async function openSearchModels() {
+  try {
+    await launchCommand({ name: "search-models", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open Search Models", primaryAction: copyError(error) });
+  }
 }
 
 const seconds = (ms?: number) => (ms === undefined ? "" : `${Math.max(1, Math.round(ms / 1000))}s`);

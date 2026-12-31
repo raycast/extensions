@@ -55,23 +55,43 @@ export function getKillCommand(pid: number, force = false): string {
   return force ? `zsh -c 'sudo kill -9 ${pid}'` : `kill -9 ${pid}`;
 }
 
-export function getKillTreeCommand(pid: number, force = false): string {
+/**
+ * `descend` ends every descendant of each process first. A grouped macOS row turns it off: it names
+ * the processes that belong to the app, and a descendant outside them, such as a command started
+ * in a terminal, has to stay running.
+ */
+export function getKillTreeCommand(pids: number | number[], force = false, descend = true): string {
+  const targetPids = [...new Set((Array.isArray(pids) ? pids : [pids]).filter((id) => Number.isInteger(id) && id > 0))];
+
   if (isWindows) {
-    return force ? `taskkill /F /T /PID ${pid}` : `taskkill /T /PID ${pid}`;
+    const primaryPid = targetPids[0] ?? (Array.isArray(pids) ? 0 : pids);
+    return force ? `taskkill /F /T /PID ${primaryPid}` : `taskkill /T /PID ${primaryPid}`;
   }
 
+  if (targetPids.length === 0) {
+    return "true";
+  }
+
+  const descendLines = descend
+    ? ['for child_pid in $(pgrep -P "$target_pid"); do', '    kill_tree "$child_pid"', "  done"].join("\n")
+    : "";
   const signal = force ? "-9" : "-TERM";
   const killCommand = force ? "sudo kill" : "kill";
   const script = `
+typeset -A visited
 kill_tree() {
   local target_pid="$1"
+  if [[ -n "\${visited[$target_pid]:-}" ]]; then
+    return
+  fi
+  visited[$target_pid]=1
   local child_pid
-  for child_pid in $(pgrep -P "$target_pid"); do
-    kill_tree "$child_pid"
-  done
+  ${descendLines}
   ${killCommand} ${signal} "$target_pid" 2>/dev/null || true
 }
-kill_tree ${pid}
+for root_pid in ${targetPids.join(" ")}; do
+  kill_tree "$root_pid"
+done
 `;
 
   return `zsh -c ${quotePosixShellArgument(script)}`;
@@ -102,7 +122,7 @@ export function getRestartLaunchPath(process: Process): string | null {
 
   if (isMac) {
     if (process.type === "app" || process.type === "aggregatedApp") {
-      return getMacBundlePath(path, ".app") ?? path;
+      return getMacBundlePath(path, ".app") ?? (path.startsWith("/") ? path : null);
     }
 
     if (process.type === "prefPane") {
@@ -130,7 +150,11 @@ export function getRestartCommand(process: Process): string | null {
   }
 
   if (isMac) {
-    if (process.type === "app" || process.type === "aggregatedApp" || process.type === "prefPane") {
+    if (
+      process.type === "app" ||
+      process.type === "prefPane" ||
+      (process.type === "aggregatedApp" && (launchPath.endsWith(".app") || launchPath.endsWith(".prefPane")))
+    ) {
       return `open ${quotePosixShellArgument(launchPath)}`;
     }
 
@@ -230,7 +254,10 @@ export function getFileIcon(process: Process): Image.ImageLike {
       return { fileIcon: process.path?.replace(/(.+\.prefPane)(.+)/, "$1") ?? "" };
     }
     if (process.type === "app" || process.type === "aggregatedApp") {
-      return { fileIcon: process.path?.replace(/(.+\.app)(.+)/, "$1") ?? "" };
+      const bundlePath = getMacBundlePath(process.path, ".app");
+      if (bundlePath) {
+        return { fileIcon: bundlePath };
+      }
     }
     return "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ExecutableBinaryIcon.icns";
   }

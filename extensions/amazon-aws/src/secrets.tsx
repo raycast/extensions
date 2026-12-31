@@ -163,7 +163,10 @@ export default function Secrets() {
                   target={<SecretPolicyDetails {...{ secret }} />}
                   title={"Show Secret Policy"}
                   icon={Icon.Key}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+                    macOS: { modifiers: ["cmd", "shift"], key: "p" },
+                  }}
                   onPush={() => visit(secret)}
                 />
                 <SecretCopyActions {...{ secret, visit }} />

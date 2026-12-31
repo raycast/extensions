@@ -105,7 +105,7 @@
       "name": "autoSendGrok",
       "title": "Grok",
       "label": "Auto-send Grok prompts",
-      "description": "Clicks Send in Grok's \"Send this message?\" dialog when it shows the prompt you opened. Requires Chrome, Vivaldi, Brave, or Edge with \"Allow JavaScript from Apple Events\" enabled.",
+      "description": "Clicks Send after the prompt is typed into Grok; otherwise the prompt is left for you to send. Typing requires Chrome, Vivaldi, Brave, or Edge with \"Allow JavaScript from Apple Events\" enabled.",
       "type": "checkbox",
       "required": false,
       "default": false

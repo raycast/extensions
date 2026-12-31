@@ -1,12 +1,26 @@
 import { randomUUID } from "node:crypto";
-import { findSupportedBrowser, readDefaultBrowser } from "./grok-auto-send.js";
 import {
   CHATGPT_REASONING_EFFORTS,
   type ChatGPTReasoningEffort,
 } from "./presets.js";
-import { type AutomationRunner, runTabAutomation } from "./tab-automation.js";
+import {
+  type AutomationRunner,
+  findSupportedBrowser,
+  readDefaultBrowser,
+  runTabAutomation,
+} from "./tab-automation.js";
 
 const ORIGIN = "https://chatgpt.com";
+// The reasoning trigger's data-selected-reasoning-effort for each level, which
+// confirms the slider offers the expected levels; Pro reports the effort the
+// Pro model runs at.
+const SELECTED_EFFORTS: Record<ChatGPTReasoningEffort, string> = {
+  instant: "none",
+  medium: "medium",
+  high: "high",
+  "extra-high": "max",
+  pro: "medium",
+};
 const TIMEOUT_MS = 20_000;
 const POLL_INTERVAL_MS = 750;
 
@@ -142,9 +156,9 @@ export function buildReasoningPageScript(
   runId: string,
   deadline: number,
 ): string {
-  const label =
-    CHATGPT_REASONING_EFFORTS.find(({ value }) => value === effort)?.title ??
-    "";
+  // 1-based slider position; 0 leaves the level as it is.
+  const position =
+    CHATGPT_REASONING_EFFORTS.findIndex(({ value }) => value === effort) + 1;
   return `(() => {
   // Keyed by run so a tab handled by an earlier run isn't counted again.
   const runs = (window.__multiAiChatReasoning ??= {});
@@ -167,7 +181,8 @@ export function buildReasoningPageScript(
   };
   const openedUrls = ${JSON.stringify(urls)}.map(urlKey);
   const loadedFrom = urlKey(performance.getEntriesByType("navigation")[0]?.name ?? "");
-  const target = ${JSON.stringify(label)};
+  const target = ${position};
+  const targetEffort = ${JSON.stringify(effort ? SELECTED_EFFORTS[effort] : "")};
   const composer = () => document.querySelector('form [contenteditable="true"]');
   const readySendButton = () => {
     const input = composer();
@@ -179,12 +194,13 @@ export function buildReasoningPageScript(
   if (!openedUrls.includes(loadedFrom) || !beforeDeadline() || !readySendButton()) return "";
   runs[runId] = "pending";
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const trigger = () => document.querySelector('button[aria-label="Select ChatGPT model"]');
-  // The slider announces its position as "<Label>, <n> of <total>.".
+  // Attributes rather than labels, which follow ChatGPT's language.
+  const trigger = () => document.querySelector('form button[data-composer-navigation-target="reasoning"]');
   const readLevel = () => {
-    const text = document.querySelector('[role="menu"] [role="status"]')?.textContent ?? "";
-    const match = /^(.+), (\\d+) of (\\d+)\\.$/.exec(text.trim());
-    return match ? { label: match[1], position: Number(match[2]), total: Number(match[3]) } : undefined;
+    const value = document.querySelector('[role="menu"] [data-reasoning-slider] [aria-valuenow]');
+    if (!value) return undefined;
+    const [now, min, max] = ["aria-valuenow", "aria-valuemin", "aria-valuemax"].map((name) => Number(value.getAttribute(name)));
+    return [now, min, max].every(Number.isInteger) ? { position: now - min + 1, total: max - min + 1 } : undefined;
   };
   const press = async (key) => {
     const slider = document.querySelector('[role="menu"] [data-reasoning-slider]');
@@ -194,18 +210,13 @@ export function buildReasoningPageScript(
     await sleep(250);
     return true;
   };
-  // Sweeps right to the end, then left to the start, stopping at the label.
   const moveTo = async (wanted) => {
-    for (const key of ["ArrowRight", "ArrowLeft"]) {
-      for (let steps = 0; steps < 10; steps++) {
-        const level = readLevel();
-        if (!level) return false;
-        if (level.label === wanted) return true;
-        const atEdge = key === "ArrowRight" ? level.position >= level.total : level.position <= 1;
-        if (atEdge || !(await press(key))) break;
-      }
+    for (let steps = 0; steps < 10; steps++) {
+      const level = readLevel();
+      if (!level || level.position === wanted) break;
+      if (!(await press(level.position < wanted ? "ArrowRight" : "ArrowLeft"))) break;
     }
-    return readLevel()?.label === wanted;
+    return readLevel()?.position === wanted;
   };
   const selectLevel = async () => {
     // Right after load the picker can ignore the first open, so retry, but
@@ -218,14 +229,17 @@ export function buildReasoningPageScript(
       button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       for (let i = 0; i < 8 && !readLevel(); i++) await sleep(100);
     }
-    const start = readLevel()?.label;
+    const start = readLevel();
     if (!start) return false;
-    const selected = await moveTo(target);
+    const selected =
+      target <= start.total &&
+      (await moveTo(target)) &&
+      trigger()?.getAttribute("data-selected-reasoning-effort") === targetEffort;
     // Leave the level the user had if the target isn't offered.
-    if (!selected) await moveTo(start);
+    if (!selected) await moveTo(start.position);
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await sleep(300);
-    return selected && normalize(trigger()?.textContent ?? "") === target;
+    return selected;
   };
   (target ? selectLevel() : Promise.resolve(true))
     .catch(() => false)

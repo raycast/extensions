@@ -26,6 +26,7 @@ interface Response {
 }
 
 export default function AppList() {
+  const [isLoading, setIsLoading] = useState(true);
   const [state, setState] = useState<{
     all: App[] | any;
     popular: string[] | any;
@@ -38,6 +39,9 @@ export default function AppList() {
   useEffect(() => {
     async function fetch() {
       const appsResponse = await fetchApps();
+      setIsLoading(false);
+      if (!appsResponse) return;
+
       setState((oldState) => ({
         ...oldState,
         all: appsResponse?.apps.all.filter(
@@ -80,7 +84,7 @@ export default function AppList() {
   }, []);
 
   return (
-    <List isLoading={state.all.length === 0} searchBarPlaceholder="Filter apps by name...">
+    <List isLoading={isLoading} searchBarPlaceholder="Filter apps by name...">
       <List.Section id="popular" title="Popular">
         {state.featured.map((app: App) => (
           <AppListItem key={app.id} type="featured" app={app} />
@@ -138,8 +142,13 @@ function AppListItem(props: { app: App; type: string }) {
 async function fetchApps(): Promise<Response | null> {
   try {
     const response = await fetch("https://app.airport.community/api/apps");
-    const json: any = await response.json();
-    return json as Response;
+    if (!response.ok) throw new Error(response.statusText);
+    const json = (await response.json()) as Response;
+    const apps = json?.apps;
+    if (![apps?.all, apps?.popular, apps?.featured, apps?.new, apps?.upcoming, apps?.waitlist].every(Array.isArray)) {
+      throw new Error("Invalid Airport response");
+    }
+    return json;
   } catch (error) {
     console.error(error);
     showToast(Toast.Style.Failure, "Could not load apps");

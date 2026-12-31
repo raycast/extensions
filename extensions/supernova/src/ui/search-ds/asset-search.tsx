@@ -9,7 +9,7 @@
 // MARK: - Imports
 
 import { Grid, Icon } from "@raycast/api"
-import { useState, useEffect } from "react"
+import { useState, useEffect, JSX } from "react"
 import { SupernovaSDK } from "../../managers/supernova-sdk"
 import { fullAssetGroupPath } from "../../utilities/url"
 import { assetIcon } from "../../utilities/icons"

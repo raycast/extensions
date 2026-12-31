@@ -1,0 +1,2145 @@
+{
+  "version": 2,
+  "generatedAt": "2026-12-18",
+  "years": [
+    2026,
+    2027,
+    2028
+  ],
+  "calendars": {
+    "US": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-01-19",
+          "name": "Martin Luther King Jr. Day"
+        },
+        {
+          "date": "2026-02-16",
+          "name": "Washington's Birthday"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-05-25",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2026-06-19",
+          "name": "Juneteenth"
+        },
+        {
+          "date": "2026-07-03",
+          "name": "Independence Day"
+        },
+        {
+          "date": "2026-09-07",
+          "name": "Labor Day"
+        },
+        {
+          "date": "2026-11-26",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-01-18",
+          "name": "Martin Luther King Jr. Day"
+        },
+        {
+          "date": "2027-02-15",
+          "name": "Washington's Birthday"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-05-31",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2027-06-18",
+          "name": "Juneteenth"
+        },
+        {
+          "date": "2027-07-05",
+          "name": "Independence Day"
+        },
+        {
+          "date": "2027-09-06",
+          "name": "Labor Day"
+        },
+        {
+          "date": "2027-11-25",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2027-12-24",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-01-17",
+          "name": "Martin Luther King Jr. Day"
+        },
+        {
+          "date": "2028-02-21",
+          "name": "Washington's Birthday"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-05-29",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2028-06-19",
+          "name": "Juneteenth"
+        },
+        {
+          "date": "2028-07-04",
+          "name": "Independence Day"
+        },
+        {
+          "date": "2028-09-04",
+          "name": "Labor Day"
+        },
+        {
+          "date": "2028-11-23",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-11-27",
+          "close": "13:00",
+          "name": "Day after Thanksgiving"
+        },
+        {
+          "date": "2026-12-24",
+          "close": "13:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-11-26",
+          "close": "13:00",
+          "name": "Day after Thanksgiving"
+        },
+        {
+          "date": "2028-07-03",
+          "close": "13:00",
+          "name": "Independence Day Eve"
+        },
+        {
+          "date": "2028-11-24",
+          "close": "13:00",
+          "name": "Day after Thanksgiving"
+        }
+      ]
+    },
+    "UK": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2026-05-04",
+          "name": "Early May Bank Holiday"
+        },
+        {
+          "date": "2026-05-25",
+          "name": "Spring Bank Holiday"
+        },
+        {
+          "date": "2026-08-31",
+          "name": "Summer Bank Holiday"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-05-03",
+          "name": "Early May Bank Holiday"
+        },
+        {
+          "date": "2027-05-31",
+          "name": "Spring Bank Holiday"
+        },
+        {
+          "date": "2027-08-30",
+          "name": "Summer Bank Holiday"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2028-01-03",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Early May Bank Holiday"
+        },
+        {
+          "date": "2028-05-29",
+          "name": "Spring Bank Holiday"
+        },
+        {
+          "date": "2028-08-28",
+          "name": "Summer Bank Holiday"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Boxing Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-12-24",
+          "close": "12:30",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-31",
+          "close": "12:30",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "12:30",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-31",
+          "close": "12:30",
+          "name": "New Year's Eve"
+        }
+      ]
+    },
+    "XETRA": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-26",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2026-12-31",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-26",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2027-12-31",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2028-12-31",
+          "name": "New Year's Eve"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "EURONEXT": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-26",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-26",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Boxing Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-12-24",
+          "close": "14:05",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-31",
+          "close": "14:05",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "14:05",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-31",
+          "close": "14:05",
+          "name": "New Year's Eve"
+        }
+      ]
+    },
+    "SIX": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-01-02",
+          "name": "Berchtoldstag"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-14",
+          "name": "Ascension Day"
+        },
+        {
+          "date": "2026-05-25",
+          "name": "Whit Monday"
+        },
+        {
+          "date": "2026-08-01",
+          "name": "Swiss National Day"
+        },
+        {
+          "date": "2026-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-26",
+          "name": "St. Stephen's Day"
+        },
+        {
+          "date": "2026-12-31",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-01-02",
+          "name": "Berchtoldstag"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-06",
+          "name": "Ascension Day"
+        },
+        {
+          "date": "2027-05-17",
+          "name": "Whit Monday"
+        },
+        {
+          "date": "2027-08-01",
+          "name": "Swiss National Day"
+        },
+        {
+          "date": "2027-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-26",
+          "name": "St. Stephen's Day"
+        },
+        {
+          "date": "2027-12-31",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-01-02",
+          "name": "Berchtoldstag"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-05-25",
+          "name": "Ascension Day"
+        },
+        {
+          "date": "2028-06-05",
+          "name": "Whit Monday"
+        },
+        {
+          "date": "2028-08-01",
+          "name": "Swiss National Day"
+        },
+        {
+          "date": "2028-12-24",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "St. Stephen's Day"
+        },
+        {
+          "date": "2028-12-31",
+          "name": "New Year's Eve"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "TSX": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-02-16",
+          "name": "Family Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-05-18",
+          "name": "Victoria Day"
+        },
+        {
+          "date": "2026-07-01",
+          "name": "Canada Day"
+        },
+        {
+          "date": "2026-08-03",
+          "name": "Civic Holiday"
+        },
+        {
+          "date": "2026-09-07",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-10-12",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-02-15",
+          "name": "Family Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-05-24",
+          "name": "Victoria Day"
+        },
+        {
+          "date": "2027-07-01",
+          "name": "Canada Day"
+        },
+        {
+          "date": "2027-08-02",
+          "name": "Civic Holiday"
+        },
+        {
+          "date": "2027-09-06",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-10-11",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2028-01-03",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-02-21",
+          "name": "Family Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-05-22",
+          "name": "Victoria Day"
+        },
+        {
+          "date": "2028-07-03",
+          "name": "Canada Day"
+        },
+        {
+          "date": "2028-08-07",
+          "name": "Civic Holiday"
+        },
+        {
+          "date": "2028-09-04",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-10-09",
+          "name": "Thanksgiving Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Boxing Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-12-24",
+          "close": "13:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "13:00",
+          "name": "Christmas Eve"
+        }
+      ]
+    },
+    "ASX": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-01-26",
+          "name": "Australia Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2026-04-25",
+          "name": "Anzac Day"
+        },
+        {
+          "date": "2026-06-08",
+          "name": "King's Birthday"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-01-26",
+          "name": "Australia Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-04-25",
+          "name": "Anzac Day"
+        },
+        {
+          "date": "2027-06-14",
+          "name": "King's Birthday"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-28",
+          "name": "Boxing Day"
+        },
+        {
+          "date": "2028-01-03",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-01-26",
+          "name": "Australia Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-04-25",
+          "name": "Anzac Day"
+        },
+        {
+          "date": "2028-06-12",
+          "name": "King's Birthday"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Boxing Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-12-24",
+          "close": "14:10",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-31",
+          "close": "14:10",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "14:10",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-31",
+          "close": "14:10",
+          "name": "New Year's Eve"
+        }
+      ]
+    },
+    "JSE": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-03-21",
+          "name": "Human Rights Day"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Family Day"
+        },
+        {
+          "date": "2026-04-27",
+          "name": "Freedom Day"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Workers' Day"
+        },
+        {
+          "date": "2026-06-16",
+          "name": "Youth Day"
+        },
+        {
+          "date": "2026-08-10",
+          "name": "National Women's Day"
+        },
+        {
+          "date": "2026-09-24",
+          "name": "Heritage Day"
+        },
+        {
+          "date": "2026-12-16",
+          "name": "Day of Reconciliation"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-26",
+          "name": "Day of Goodwill"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-03-22",
+          "name": "Human Rights Day"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Family Day"
+        },
+        {
+          "date": "2027-04-27",
+          "name": "Freedom Day"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Workers' Day"
+        },
+        {
+          "date": "2027-06-16",
+          "name": "Youth Day"
+        },
+        {
+          "date": "2027-08-09",
+          "name": "National Women's Day"
+        },
+        {
+          "date": "2027-09-24",
+          "name": "Heritage Day"
+        },
+        {
+          "date": "2027-12-16",
+          "name": "Day of Reconciliation"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Day of Goodwill"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-03-21",
+          "name": "Human Rights Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Family Day"
+        },
+        {
+          "date": "2028-04-27",
+          "name": "Freedom Day"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Workers' Day"
+        },
+        {
+          "date": "2028-06-16",
+          "name": "Youth Day"
+        },
+        {
+          "date": "2028-08-09",
+          "name": "National Women's Day"
+        },
+        {
+          "date": "2028-09-25",
+          "name": "Heritage Day"
+        },
+        {
+          "date": "2028-12-16",
+          "name": "Day of Reconciliation"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-26",
+          "name": "Day of Goodwill"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "JAPAN": {
+      "completeYears": [
+        2026,
+        2027,
+        2028
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-01-02",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2026-01-03",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2026-01-12",
+          "name": "Coming of Age Day"
+        },
+        {
+          "date": "2026-02-11",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2026-02-23",
+          "name": "Emperor's Birthday"
+        },
+        {
+          "date": "2026-03-20",
+          "name": "Vernal Equinox Day"
+        },
+        {
+          "date": "2026-04-29",
+          "name": "Showa Day"
+        },
+        {
+          "date": "2026-05-03",
+          "name": "Constitution Memorial Day"
+        },
+        {
+          "date": "2026-05-04",
+          "name": "Greenery Day"
+        },
+        {
+          "date": "2026-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2026-05-06",
+          "name": "Substitute Holiday"
+        },
+        {
+          "date": "2026-07-20",
+          "name": "Marine Day"
+        },
+        {
+          "date": "2026-08-11",
+          "name": "Mountain Day"
+        },
+        {
+          "date": "2026-09-21",
+          "name": "Respect for the Aged Day"
+        },
+        {
+          "date": "2026-09-22",
+          "name": "Citizens' Holiday"
+        },
+        {
+          "date": "2026-09-23",
+          "name": "Autumnal Equinox Day"
+        },
+        {
+          "date": "2026-10-12",
+          "name": "Sports Day"
+        },
+        {
+          "date": "2026-11-03",
+          "name": "Culture Day"
+        },
+        {
+          "date": "2026-11-23",
+          "name": "Labour Thanksgiving Day"
+        },
+        {
+          "date": "2026-12-31",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-01-02",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2027-01-03",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2027-01-11",
+          "name": "Coming of Age Day"
+        },
+        {
+          "date": "2027-02-11",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2027-02-23",
+          "name": "Emperor's Birthday"
+        },
+        {
+          "date": "2027-03-21",
+          "name": "Vernal Equinox Day"
+        },
+        {
+          "date": "2027-03-22",
+          "name": "Substitute Holiday"
+        },
+        {
+          "date": "2027-04-29",
+          "name": "Showa Day"
+        },
+        {
+          "date": "2027-05-03",
+          "name": "Constitution Memorial Day"
+        },
+        {
+          "date": "2027-05-04",
+          "name": "Greenery Day"
+        },
+        {
+          "date": "2027-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2027-07-19",
+          "name": "Marine Day"
+        },
+        {
+          "date": "2027-08-11",
+          "name": "Mountain Day"
+        },
+        {
+          "date": "2027-09-20",
+          "name": "Respect for the Aged Day"
+        },
+        {
+          "date": "2027-09-23",
+          "name": "Autumnal Equinox Day"
+        },
+        {
+          "date": "2027-10-11",
+          "name": "Sports Day"
+        },
+        {
+          "date": "2027-11-03",
+          "name": "Culture Day"
+        },
+        {
+          "date": "2027-11-23",
+          "name": "Labour Thanksgiving Day"
+        },
+        {
+          "date": "2027-12-31",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-01-02",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2028-01-03",
+          "name": "Market Holiday"
+        },
+        {
+          "date": "2028-01-10",
+          "name": "Coming of Age Day"
+        },
+        {
+          "date": "2028-02-11",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2028-02-23",
+          "name": "Emperor's Birthday"
+        },
+        {
+          "date": "2028-03-20",
+          "name": "Vernal Equinox Day"
+        },
+        {
+          "date": "2028-04-29",
+          "name": "Showa Day"
+        },
+        {
+          "date": "2028-05-03",
+          "name": "Constitution Memorial Day"
+        },
+        {
+          "date": "2028-05-04",
+          "name": "Greenery Day"
+        },
+        {
+          "date": "2028-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2028-07-17",
+          "name": "Marine Day"
+        },
+        {
+          "date": "2028-08-11",
+          "name": "Mountain Day"
+        },
+        {
+          "date": "2028-09-18",
+          "name": "Respect for the Aged Day"
+        },
+        {
+          "date": "2028-09-22",
+          "name": "Autumnal Equinox Day"
+        },
+        {
+          "date": "2028-10-09",
+          "name": "Sports Day"
+        },
+        {
+          "date": "2028-11-03",
+          "name": "Culture Day"
+        },
+        {
+          "date": "2028-11-23",
+          "name": "Labour Thanksgiving Day"
+        },
+        {
+          "date": "2028-12-31",
+          "name": "Market Holiday"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "INDIA": {
+      "completeYears": [
+        2026
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-26",
+          "name": "Republic Day"
+        },
+        {
+          "date": "2026-03-03",
+          "name": "Holi"
+        },
+        {
+          "date": "2026-03-26",
+          "name": "Shri Ram Navami"
+        },
+        {
+          "date": "2026-03-31",
+          "name": "Shri Mahavir Jayanti"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-14",
+          "name": "Dr. Baba Saheb Ambedkar Jayanti"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Maharashtra Day"
+        },
+        {
+          "date": "2026-05-28",
+          "name": "Bakri Id"
+        },
+        {
+          "date": "2026-06-26",
+          "name": "Muharram"
+        },
+        {
+          "date": "2026-09-14",
+          "name": "Ganesh Chaturthi"
+        },
+        {
+          "date": "2026-10-02",
+          "name": "Mahatma Gandhi Jayanti"
+        },
+        {
+          "date": "2026-10-20",
+          "name": "Dussehra"
+        },
+        {
+          "date": "2026-11-10",
+          "name": "Diwali Balipratipada"
+        },
+        {
+          "date": "2026-11-24",
+          "name": "Prakash Gurpurb Sri Guru Nanak Dev"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas"
+        },
+        {
+          "date": "2027-01-26",
+          "name": "Republic Day"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Maharashtra Day"
+        },
+        {
+          "date": "2027-08-15",
+          "name": "Independence Day"
+        },
+        {
+          "date": "2027-10-02",
+          "name": "Mahatma Gandhi Jayanti"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas"
+        },
+        {
+          "date": "2028-01-26",
+          "name": "Republic Day"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Maharashtra Day"
+        },
+        {
+          "date": "2028-08-15",
+          "name": "Independence Day"
+        },
+        {
+          "date": "2028-10-02",
+          "name": "Mahatma Gandhi Jayanti"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "HONG_KONG": {
+      "completeYears": [
+        2026,
+        2027
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-02-17",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2026-02-18",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2026-02-19",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Ching Ming Festival"
+        },
+        {
+          "date": "2026-04-07",
+          "name": "Easter Monday (observed)"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-25",
+          "name": "Buddha's Birthday"
+        },
+        {
+          "date": "2026-06-19",
+          "name": "Tuen Ng Festival"
+        },
+        {
+          "date": "2026-07-01",
+          "name": "HKSAR Establishment Day"
+        },
+        {
+          "date": "2026-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-19",
+          "name": "Chung Yeung Festival"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-02-08",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2027-02-09",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2027-04-05",
+          "name": "Ching Ming Festival"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-13",
+          "name": "Buddha's Birthday"
+        },
+        {
+          "date": "2027-06-09",
+          "name": "Tuen Ng Festival"
+        },
+        {
+          "date": "2027-07-01",
+          "name": "HKSAR Establishment Day"
+        },
+        {
+          "date": "2027-09-16",
+          "name": "Mid-Autumn Festival (observed)"
+        },
+        {
+          "date": "2027-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-08",
+          "name": "Chung Yeung Festival"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "First weekday after Christmas"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-04-17",
+          "name": "Easter Monday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-07-01",
+          "name": "HKSAR Establishment Day"
+        },
+        {
+          "date": "2028-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-02-16",
+          "close": "12:00",
+          "name": "Lunar New Year's Eve"
+        },
+        {
+          "date": "2026-12-24",
+          "close": "12:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-31",
+          "close": "12:00",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-02-05",
+          "close": "12:00",
+          "name": "Lunar New Year's Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "12:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-31",
+          "close": "12:00",
+          "name": "New Year's Eve"
+        }
+      ]
+    },
+    "CHINA": {
+      "completeYears": [
+        2026
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-01-02",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-02-16",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-02-17",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-02-18",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-02-19",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-02-20",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-02-23",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2026-04-06",
+          "name": "Qingming Festival"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-03",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-04",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-05",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-06-19",
+          "name": "Dragon Boat Festival"
+        },
+        {
+          "date": "2026-09-25",
+          "name": "Mid-Autumn Festival"
+        },
+        {
+          "date": "2026-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-02",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-03",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-04",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-05",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-06",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-10-07",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-02-05",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-02-08",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-02-09",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-02-10",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-02-11",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-02-12",
+          "name": "Spring Festival"
+        },
+        {
+          "date": "2027-04-05",
+          "name": "Qingming Festival"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-03",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-04",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-05",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-06-09",
+          "name": "Dragon Boat Festival"
+        },
+        {
+          "date": "2027-09-15",
+          "name": "Mid-Autumn Festival"
+        },
+        {
+          "date": "2027-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-02",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-03",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-04",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-05",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-06",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-07",
+          "name": "National Day"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-10-01",
+          "name": "National Day"
+        },
+        {
+          "date": "2028-10-02",
+          "name": "National Day"
+        },
+        {
+          "date": "2028-10-03",
+          "name": "National Day"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "KOREA": {
+      "completeYears": [
+        2026
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-02-16",
+          "name": "Seollal"
+        },
+        {
+          "date": "2026-02-17",
+          "name": "Seollal"
+        },
+        {
+          "date": "2026-02-18",
+          "name": "Seollal"
+        },
+        {
+          "date": "2026-03-02",
+          "name": "Independence Movement Day"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2026-05-25",
+          "name": "Buddha's Birthday"
+        },
+        {
+          "date": "2026-06-03",
+          "name": "Local Election Day"
+        },
+        {
+          "date": "2026-06-06",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2026-07-17",
+          "name": "Constitution Day"
+        },
+        {
+          "date": "2026-08-17",
+          "name": "Liberation Day"
+        },
+        {
+          "date": "2026-09-24",
+          "name": "Chuseok"
+        },
+        {
+          "date": "2026-09-25",
+          "name": "Chuseok"
+        },
+        {
+          "date": "2026-10-05",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2026-10-09",
+          "name": "Hangul Day"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-31",
+          "name": "Year-end Closing"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-02-08",
+          "name": "Seollal"
+        },
+        {
+          "date": "2027-02-09",
+          "name": "Seollal"
+        },
+        {
+          "date": "2027-03-01",
+          "name": "Independence Movement Day"
+        },
+        {
+          "date": "2027-05-03",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2027-06-06",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2027-07-19",
+          "name": "Constitution Day"
+        },
+        {
+          "date": "2027-08-16",
+          "name": "Liberation Day"
+        },
+        {
+          "date": "2027-09-14",
+          "name": "Chuseok"
+        },
+        {
+          "date": "2027-09-15",
+          "name": "Chuseok"
+        },
+        {
+          "date": "2027-09-16",
+          "name": "Chuseok"
+        },
+        {
+          "date": "2027-10-04",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2027-10-11",
+          "name": "Hangul Day"
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-12-31",
+          "name": "Year-end Closing"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-03-01",
+          "name": "Independence Movement Day"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-05-05",
+          "name": "Children's Day"
+        },
+        {
+          "date": "2028-06-06",
+          "name": "Memorial Day"
+        },
+        {
+          "date": "2028-07-17",
+          "name": "Constitution Day"
+        },
+        {
+          "date": "2028-08-15",
+          "name": "Liberation Day"
+        },
+        {
+          "date": "2028-10-03",
+          "name": "National Foundation Day"
+        },
+        {
+          "date": "2028-10-09",
+          "name": "Hangul Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-12-31",
+          "name": "Year-end Closing"
+        }
+      ],
+      "earlyCloses": []
+    },
+    "SINGAPORE": {
+      "completeYears": [
+        2026,
+        2027
+      ],
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2026-02-17",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2026-02-18",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2026-04-03",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2026-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2026-05-27",
+          "name": "Hari Raya Haji"
+        },
+        {
+          "date": "2026-06-01",
+          "name": "Vesak Day"
+        },
+        {
+          "date": "2026-08-10",
+          "name": "National Day"
+        },
+        {
+          "date": "2026-11-09",
+          "name": "Deepavali"
+        },
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2027-02-08",
+          "name": "Lunar New Year"
+        },
+        {
+          "date": "2027-03-10",
+          "name": "Hari Raya Puasa"
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2027-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2027-05-17",
+          "name": "Hari Raya Haji"
+        },
+        {
+          "date": "2027-05-20",
+          "name": "Vesak Day"
+        },
+        {
+          "date": "2027-08-09",
+          "name": "National Day"
+        },
+        {
+          "date": "2027-10-28",
+          "name": "Deepavali"
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day"
+        },
+        {
+          "date": "2028-04-14",
+          "name": "Good Friday"
+        },
+        {
+          "date": "2028-05-01",
+          "name": "Labour Day"
+        },
+        {
+          "date": "2028-08-09",
+          "name": "National Day"
+        },
+        {
+          "date": "2028-12-25",
+          "name": "Christmas Day"
+        }
+      ],
+      "earlyCloses": [
+        {
+          "date": "2026-02-16",
+          "close": "12:00",
+          "name": "Lunar New Year's Eve"
+        },
+        {
+          "date": "2026-12-24",
+          "close": "12:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2026-12-31",
+          "close": "12:00",
+          "name": "New Year's Eve"
+        },
+        {
+          "date": "2027-02-05",
+          "close": "12:00",
+          "name": "Lunar New Year's Eve"
+        },
+        {
+          "date": "2027-12-24",
+          "close": "12:00",
+          "name": "Christmas Eve"
+        },
+        {
+          "date": "2027-12-31",
+          "close": "12:00",
+          "name": "New Year's Eve"
+        }
+      ]
+    }
+  }
+}

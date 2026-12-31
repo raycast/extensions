@@ -1,30 +1,19 @@
-import { Action, ActionPanel, Color, Detail, Icon, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, showToast } from "@raycast/api";
 import { useState } from "react";
 import { openMint } from "./mint-cli";
 import { notApprovedText, runParity } from "./mint-parity";
 import type { NotRun, ParityRequest } from "./mint-parity";
 import { newProgressToken } from "./use-progress";
+import { UpdateMint } from "./update-view";
 import type { PlanWallPush } from "./plan-wall";
 import type { PlanGate } from "./mint-plan";
 
 /**
- * A Mint too old for a command that Mint confirms in its own window: one line
- * asking for the update (the extension ships through Raycast's store, apart
- * from Mint's own updates).
+ * A Mint too old for a command that Mint confirms in its own window (Mint 1.2): one proposal, one yes, Update Mint
+ * (`update-view.tsx`), then the command carries on (`onRetry`, its CLI check).
  */
-export function NeedsNewerMint({ command }: { command: string }) {
-  return (
-    <Detail
-      markdown={`## Update Mint to use ${command}
-
-${command} needs Mint 1.2 or later, where Mint asks in its own window before it changes anything. Open Mint and choose **Check for Updates**, then come back.`}
-      actions={
-        <ActionPanel>
-          <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
-        </ActionPanel>
-      }
-    />
-  );
+export function NeedsNewerMint({ command, onRetry }: { command: string; onRetry: () => void }) {
+  return <UpdateMint command={command} onDone={onRetry} />;
 }
 
 /**
@@ -92,7 +81,7 @@ export function RetryActions({ onRetry }: { onRetry: () => void }) {
   return (
     <ActionPanel>
       <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
-      <Action title="Open Mint" icon={Icon.AppWindow} onAction={openMint} />
+      <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />
     </ActionPanel>
   );
 }

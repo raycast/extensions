@@ -54,10 +54,19 @@ function substitute(text: string, values: PlaceholderValues, literal?: "string" 
   });
 }
 
+const literals = /(#[^\r\n]*|"""(?:\\"""|(?!""")[\s\S])*"""|"(?:[^"\\]|\\.)*")/g;
+
+export function maskUnquotedPlaceholders(text: string) {
+  return text
+    .split(literals)
+    .map((part, index) => (index % 2 ? part : part.replace(placeholder, "null")))
+    .join("");
+}
+
 // Escape values inside string literals, but keep unquoted inputs such as {{limit}} numeric.
 export function fillDocument(text: string, values: PlaceholderValues): string {
   return text
-    .split(/(#[^\r\n]*|"""(?:\\"""|(?!""")[\s\S])*"""|"(?:[^"\\]|\\.)*")/g)
+    .split(literals)
     .map((part, index) => {
       if (index % 2 === 0 || part.startsWith("#")) {
         return substitute(part, values);

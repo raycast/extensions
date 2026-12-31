@@ -1,5 +1,14 @@
 # App Hopper Changelog
 
+## [Browser companion updates] - 2026-12-30
+
+- Firefox and Zen setup now verify the signed download against the version and checksum shipped with App Hopper.
+- Search setup installs the bundled companion offline. Update App Hopper to get new companion versions.
+
+## [Faster list refresh] - 2026-12-21
+
+- The app and window list refreshes faster while App Hopper stays open.
+
 ## [Faster and more reliable switching] - 2026-12-19
 
 - Switching to a window or tab on another macOS desktop no longer fails intermittently when a different app is in front on that desktop.
