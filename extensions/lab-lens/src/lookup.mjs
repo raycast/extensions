@@ -159,7 +159,8 @@ function batch(parts, policy) {
     const week = gestationalContext ? weeks[0] : undefined;
     return { text: week ? part.replace(weekPattern, " ") : part, week, weeks };
   });
-  if (entries.some((entry) => entry.week)) {
+  const gestationalWeek = entries.find((entry) => entry.week)?.week;
+  if (gestationalWeek) {
     const weeks = entries.flatMap((entry) => entry.weeks);
     if (
       entries.some(({ week, weeks }) => weeks.length > (week ? 1 : 0)) ||
@@ -194,7 +195,12 @@ function batch(parts, policy) {
         "Use a whole number of years, months, weeks or days.",
       ),
     ];
-  return entries.flatMap(({ text: part, week }) => {
+  const sharedWeek = context.some((token) =>
+    ["pregnant", "pregnancy"].includes(token),
+  )
+    ? gestationalWeek
+    : undefined;
+  return entries.flatMap(({ text: part, week = sharedWeek }) => {
     const query = part.replace(modifier, " ").trim().replace(/\s+/g, " ");
     const qual = resolveQual(query);
     if (qual?.state) return qualCards(qual);
@@ -213,7 +219,8 @@ function batch(parts, policy) {
         return [
           failure(
             query,
-            "No matching specialist table. Adult ranges withheld.",
+            special.message ||
+              "No matching specialist table. Adult ranges withheld.",
           ),
         ];
       return special.rows.map(([label, v]) => ({

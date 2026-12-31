@@ -202,8 +202,10 @@ export function specialist(input) {
     rows.length > 1 && a
       ? "Several bands may apply · Check the original report"
       : "Reference only · Check local guidance";
-  if (gestWeek !== null && rows.some(([s]) => s.startsWith("Trimester ")))
-    message = "Trimester ranges only · Select t1, t2 or t3";
+  if (gestWeek !== null && rows.some(([s]) => s.startsWith("Trimester "))) {
+    message = "Trimester ranges only · Use t1, t2 or t3 instead of weeks";
+    if (rest) return { message };
+  }
   if (stage.length && rows.some(([s]) => s.startsWith("Week")))
     message = "Week-specific values only · No trimester interpolation";
   if (
