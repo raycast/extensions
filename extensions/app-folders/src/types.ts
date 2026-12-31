@@ -6,6 +6,8 @@ export type FolderItemType = "app" | "url" | "folder" | "file";
 
 export type FolderSortOrder = "manual" | "mostUsed" | "recent" | "alphabetical";
 
+export type FolderViewMode = "grid" | "list";
+
 // Individual application, URL, file, or Finder/File Explorer folder item
 export interface AppItem {
   id: string; // Unique ID (absolute file path, Windows shell target, or URL)
@@ -17,6 +19,8 @@ export interface AppItem {
   keywords?: string[]; // Search keywords
   launchCount?: number; // Total launch count
   lastLaunchedAt?: number; // Timestamp of last launch
+  excludeFromLaunchAll?: boolean;
+  openWithApp?: string;
 }
 
 // App folder container
@@ -27,6 +31,7 @@ export interface Folder {
   emoji?: string; // Optional emoji prefix shown before the folder title
   previewStyle?: "auto" | "plain"; // 'auto': translucent 2x2 squircle box, 'plain': classic macOS folder
   sortBy?: FolderSortOrder; // Display order inside the folder (defaults to 'manual')
+  viewMode?: FolderViewMode;
   slot?: number; // Optional shortcut slot number (1 to 5)
   apps: AppItem[]; // List of items inside the folder
   createdAt: number; // Creation timestamp

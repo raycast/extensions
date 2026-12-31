@@ -8,7 +8,7 @@ import { fileURLToPath } from "url";
 // 현재 실행 환경이 Windows인지 판별 (macOS와 Windows 분기 기준)
 export const IS_WINDOWS = process.platform === "win32";
 
-export interface LnkTargetInfo {
+interface LnkTargetInfo {
   targetPath: string;
   arguments: string;
   iconLocation: string;
@@ -18,19 +18,50 @@ export interface LnkTargetInfo {
 
 const LNK_CACHE_NAMESPACE = "win_lnk_targets_v1";
 const LNK_CACHE_KEY = "targets_map_v2";
-let lnkCacheInstance: Cache | null | undefined;
+let supportPathEnsured = false;
 let memoryLnkTargets: Record<string, LnkTargetInfo> | null = null;
 
-function getLnkCache(): Cache | null {
-  if (lnkCacheInstance !== undefined) return lnkCacheInstance;
-  try {
-    fsSync.mkdirSync(environment.supportPath, { recursive: true });
-    lnkCacheInstance = new Cache({ namespace: LNK_CACHE_NAMESPACE });
-  } catch {
-    lnkCacheInstance = null;
-  }
-  return lnkCacheInstance;
+function ensureSupportPathOnce(): void {
+  if (supportPathEnsured) return;
+  fsSync.mkdirSync(environment.supportPath, { recursive: true });
+  supportPathEnsured = true;
 }
+
+/**
+ * Creates a lazy, error-safe Raycast `Cache` getter bound to a namespace.
+ */
+export function createSafeCacheGetter(namespace: string): () => Cache | null {
+  let instance: Cache | null | undefined;
+  return () => {
+    if (instance !== undefined) return instance;
+    try {
+      ensureSupportPathOnce();
+      instance = new Cache({ namespace });
+    } catch {
+      instance = null;
+    }
+    return instance;
+  };
+}
+
+/**
+ * Atomically writes text or binary data to disk via a temp file + rename.
+ */
+export async function writeFileAtomic(
+  targetPath: string,
+  data: string | Uint8Array,
+): Promise<void> {
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, data);
+    await fs.rename(tmpPath, targetPath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
+}
+
+const getLnkCache = createSafeCacheGetter(LNK_CACHE_NAMESPACE);
 
 function loadLnkTargetMap(): Record<string, LnkTargetInfo> {
   if (memoryLnkTargets !== null) return memoryLnkTargets;
@@ -89,7 +120,7 @@ export function isBlockedScriptPath(p: string): boolean {
  * 로컬 경로 끝의 불필요한 슬래시(`/` 또는 `\`)를 제거합니다.
  * 루트 경로(`/` 또는 `C:\`)는 보존합니다.
  */
-function stripTrailingPathSlashes(p: string): string {
+export function stripTrailingPathSlashes(p: string): string {
   if (IS_WINDOWS) {
     if (/^[a-zA-Z]:[\\/]+$/.test(p)) {
       return `${p[0]}:\\`;
@@ -393,4 +424,111 @@ $items | ConvertTo-Json -Compress
   }
 
   return result;
+}
+
+const uwpExecutableCache = new Map<string, string | null>();
+
+/**
+ * Windows UWP / Microsoft Store 앱(`shell:AppsFolder\<PackageFamilyName>!<AppId>`)의
+ * 실제 실행 가능한 `.exe` 경로(AppExecutionAlias 우선, 없으면 패키지 내 Executable)를 해석합니다.
+ */
+export async function resolveWindowsUwpExecutable(
+  shellTarget: string,
+): Promise<string | null> {
+  if (!IS_WINDOWS || !isWindowsShellAppTarget(shellTarget)) {
+    return null;
+  }
+
+  const key = normalizePathKey(shellTarget);
+  if (uwpExecutableCache.has(key)) {
+    const cached = uwpExecutableCache.get(key) ?? null;
+    if (!cached) {
+      return null;
+    }
+    // AppExecutionAlias(%LOCALAPPDATA%\Microsoft\WindowsApps\*.exe)는 NTFS reparse point라
+    // Node의 fsSync.existsSync()가 false를 반환할 수 있으므로 캐시된 절대 경로를 그대로 신뢰합니다.
+    if (
+      /\\microsoft\\windowsapps\\/i.test(cached) ||
+      fsSync.existsSync(cached)
+    ) {
+      return cached;
+    }
+    uwpExecutableCache.delete(key);
+  }
+
+  const afterPrefix = shellTarget.trim().replace(/^shell:AppsFolder\\/i, "");
+  const [familyName, appIdSuffix = ""] = afterPrefix.split("!", 2);
+  if (!familyName) {
+    uwpExecutableCache.set(key, null);
+    return null;
+  }
+
+  const psScript = `
+$family = $env:UWP_FAMILY
+$aumidSuffix = $env:UWP_APPID
+$pkg = Get-AppxPackage | Where-Object { $_.PackageFamilyName -ieq $family } | Select-Object -First 1
+if (-not $pkg -or -not $pkg.InstallLocation) { exit 0 }
+$manifestPath = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
+if (-not (Test-Path -LiteralPath $manifestPath)) { exit 0 }
+[xml]$xml = Get-Content -LiteralPath $manifestPath -Raw
+$apps = @($xml.Package.Applications.Application)
+if ($apps.Count -eq 0) { exit 0 }
+$match = $null
+if ($aumidSuffix) {
+  $match = $apps | Where-Object { $_.Id -ieq $aumidSuffix } | Select-Object -First 1
+}
+if (-not $match) {
+  $match = $apps | Select-Object -First 1
+}
+
+# 1. AppExecutionAlias 우선 (%LOCALAPPDATA%\\Microsoft\\WindowsApps\\<Alias>)
+$aliasNodes = @()
+if ($match) {
+  $aliasNodes = @($match.SelectNodes(".//*[local-name()='ExecutionAlias']"))
+}
+if ($aliasNodes.Count -eq 0 -and $apps.Count -eq 1) {
+  $aliasNodes = @($xml.SelectNodes("//*[local-name()='ExecutionAlias']"))
+}
+$winAppsDir = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps'
+foreach ($node in $aliasNodes) {
+  $alias = [string]$node.Alias
+  if ($alias) {
+    $aliasPath = Join-Path $winAppsDir $alias
+    if (Test-Path -LiteralPath $aliasPath) {
+      Write-Output $aliasPath
+      exit 0
+    }
+  }
+}
+
+# 2. 패키지 설치 경로 내 Executable 폴백
+if ($match -and $match.Executable) {
+  $exeFull = Join-Path $pkg.InstallLocation ([string]$match.Executable)
+  if (Test-Path -LiteralPath $exeFull) {
+    Write-Output $exeFull
+    exit 0
+  }
+}
+`;
+
+  try {
+    const raw = await runWinPowerShell(
+      psScript,
+      {
+        UWP_FAMILY: familyName,
+        UWP_APPID: appIdSuffix,
+      },
+      15000,
+    );
+    const resolved = raw.trim();
+    if (resolved && isLocalAbsolutePath(resolved)) {
+      uwpExecutableCache.set(key, resolved);
+      return resolved;
+    }
+  } catch {
+    // 해석 실패 시 null 반환하여 호출부가 기본 브라우저 등으로 안전하게 폴백
+  }
+
+  uwpExecutableCache.set(key, null);
+  return null;
 }

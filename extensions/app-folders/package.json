@@ -67,6 +67,20 @@
       "label": "Show ⌘1–⌘9 / Ctrl+1–9 shortcuts under items",
       "description": "Show quick-open shortcut hints (⌘1–⌘9 on macOS, Ctrl+1–9 on Windows) under the first 9 folders and items.",
       "default": true
+    },
+    {
+      "name": "gridColumns",
+      "type": "dropdown",
+      "required": false,
+      "title": "Grid Columns",
+      "description": "Number of columns displayed in grid views.",
+      "default": "6",
+      "data": [
+        { "title": "4 Columns (Large)", "value": "4" },
+        { "title": "5 Columns", "value": "5" },
+        { "title": "6 Columns (Default)", "value": "6" },
+        { "title": "8 Columns (Compact)", "value": "8" }
+      ]
     }
   ],
   "dependencies": {

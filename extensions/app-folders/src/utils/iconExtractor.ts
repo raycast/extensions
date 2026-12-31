@@ -1,4 +1,4 @@
-import { environment } from "@raycast/api";
+import { environment, Icon, Image } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { execFile } from "child_process";
 import crypto from "crypto";
@@ -18,6 +18,7 @@ import {
   isWindowsShellAppTarget,
   normalizePathKey,
   runWinPowerShell,
+  writeFileAtomic,
 } from "./platform";
 
 const execFileAsync = promisify(execFile);
@@ -50,56 +51,61 @@ async function pathExistsAsync(targetPath: string): Promise<boolean> {
 const pendingIconPromises = new Map<string, Promise<string | null>>();
 const pendingPreviewPromises = new Map<string, Promise<string | null>>();
 
-// Bounded concurrency queue for app icon extraction
-const MAX_CONCURRENT_TASKS = 4;
-let activeTaskCount = 0;
-const taskQueue: Array<() => void> = [];
-
-function runWithConcurrencyLimit<T>(fn: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const execute = () => {
-      activeTaskCount += 1;
-      fn()
-        .then(resolve, reject)
-        .finally(() => {
-          activeTaskCount -= 1;
-          const next = taskQueue.shift();
-          if (next) next();
-        });
-    };
-
-    if (activeTaskCount < MAX_CONCURRENT_TASKS) {
-      execute();
-    } else {
-      taskQueue.push(execute);
-    }
-  });
+function createConcurrencyLimiter(maxConcurrent: number) {
+  let activeCount = 0;
+  const queue: Array<() => void> = [];
+  return function run<T>(fn: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const execute = () => {
+        activeCount += 1;
+        fn()
+          .then(resolve, reject)
+          .finally(() => {
+            activeCount -= 1;
+            const next = queue.shift();
+            if (next) next();
+          });
+      };
+      if (activeCount < maxConcurrent) {
+        execute();
+      } else {
+        queue.push(execute);
+      }
+    });
+  };
 }
 
-// Separate bounded concurrency queue for folder preview compositions
-const MAX_CONCURRENT_PREVIEWS = 3;
-let activePreviewCount = 0;
-const previewTaskQueue: Array<() => void> = [];
+const runWithConcurrencyLimit = createConcurrencyLimiter(4);
+const runWithPreviewConcurrencyLimit = createConcurrencyLimiter(3);
 
-function runWithPreviewConcurrencyLimit<T>(fn: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const execute = () => {
-      activePreviewCount += 1;
-      fn()
-        .then(resolve, reject)
-        .finally(() => {
-          activePreviewCount -= 1;
-          const next = previewTaskQueue.shift();
-          if (next) next();
-        });
-    };
-
-    if (activePreviewCount < MAX_CONCURRENT_PREVIEWS) {
-      execute();
-    } else {
-      previewTaskQueue.push(execute);
+function readCachedPathSync(
+  key: string,
+  memCache: Map<string, string>,
+  negativeChecks: Map<string, number>,
+  diskPath: string,
+): string | null {
+  const mem = memCache.get(key);
+  if (mem !== undefined) {
+    return mem;
+  }
+  const negativeAt = negativeChecks.get(key);
+  if (
+    negativeAt !== undefined &&
+    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
+  ) {
+    return null;
+  }
+  try {
+    if (fsSync.existsSync(diskPath)) {
+      memCache.set(key, diskPath);
+      negativeChecks.delete(key);
+      return diskPath;
     }
-  });
+  } catch {
+    return null;
+  }
+  negativeChecks.set(key, Date.now());
+  return null;
 }
 
 // Built-in asset icons
@@ -126,7 +132,12 @@ let legacyCachesCleaned = false;
 function cleanupLegacyIconCachesOnce(): void {
   if (legacyCachesCleaned) return;
   legacyCachesCleaned = true;
-  for (const dirName of ["cached_app_icons", "folder_previews"]) {
+  for (const dirName of [
+    "cached_app_icons",
+    "cached_app_icons_v2",
+    "folder_previews",
+    "folder_previews_v2",
+  ]) {
     void fs
       .rm(path.join(environment.supportPath, dirName), {
         recursive: true,
@@ -140,7 +151,7 @@ function cleanupLegacyIconCachesOnce(): void {
  * Computes the cached app icon PNG path in the support directory.
  */
 function getCachedPngPath(appPath: string): string {
-  const cacheDir = path.join(environment.supportPath, "cached_app_icons_v2");
+  const cacheDir = path.join(environment.supportPath, "cached_app_icons_v3");
   const pathHash = crypto
     .createHash("md5")
     .update(normalizePathKey(appPath))
@@ -194,32 +205,12 @@ async function findAppIcnsAsync(appPath: string): Promise<string | null> {
  * Never spawns child processes during render to keep UI responsive.
  */
 export function getHighResAppIconSync(appPath: string): string | null {
-  const cacheKey = normalizePathKey(appPath);
-  const mem = inMemoryIconCache.get(cacheKey);
-  if (mem !== undefined) {
-    return mem;
-  }
-
-  const negativeAt = missingCachedIconChecks.get(cacheKey);
-  if (
-    negativeAt !== undefined &&
-    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
-  ) {
-    return null;
-  }
-
-  const cachedPngPath = getCachedPngPath(appPath);
-  try {
-    if (fsSync.existsSync(cachedPngPath)) {
-      inMemoryIconCache.set(cacheKey, cachedPngPath);
-      missingCachedIconChecks.delete(cacheKey);
-      return cachedPngPath;
-    }
-  } catch {
-    // Ignore read error
-  }
-  missingCachedIconChecks.set(cacheKey, Date.now());
-  return null;
+  return readCachedPathSync(
+    normalizePathKey(appPath),
+    inMemoryIconCache,
+    missingCachedIconChecks,
+    getCachedPngPath(appPath),
+  );
 }
 
 // Windows Shell API(IShellItemImageFactory)로 256x256 알파 투명 PNG 아이콘을 추출하는 공용 C# 헬퍼
@@ -629,7 +620,10 @@ function run(argv) {
   const outputPng = argv[1];
   const size = 256;
   const ws = $.NSWorkspace.sharedWorkspace;
-  const icon = ws.iconForFile(targetApp);
+  // /Applications/Safari.app 등 심볼릭 링크 앱은 실제 경로를 풀어야 바로가기 화살표(↗) 배지가 붙지 않습니다.
+  const resolvedTarget =
+    ObjC.unwrap($(targetApp).stringByResolvingSymlinksInPath) || targetApp;
+  const icon = ws.iconForFile(resolvedTarget);
   const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
     null, size, size, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0
   );
@@ -731,7 +725,7 @@ export async function getHighResAppIcon(
       cleanupLegacyIconCachesOnce();
       const cacheDir = path.join(
         environment.supportPath,
-        "cached_app_icons_v2",
+        "cached_app_icons_v3",
       );
       await fs.mkdir(cacheDir, { recursive: true });
       const cachedPngPath = getCachedPngPath(appPath);
@@ -822,9 +816,17 @@ export async function prepareCustomFolderIcon(
 
   resolvedCustomIconCache.delete(filePath);
 
+  const cacheDir = path.join(environment.supportPath, "custom_folder_icons");
+  if (
+    normalizePathKey(path.dirname(filePath)) === normalizePathKey(cacheDir) &&
+    filePath.toLowerCase().endsWith(".png") &&
+    (await pathExistsAsync(filePath))
+  ) {
+    return filePath;
+  }
+
   try {
     await fs.access(filePath);
-    const cacheDir = path.join(environment.supportPath, "custom_folder_icons");
     await fs.mkdir(cacheDir, { recursive: true });
 
     const stat = await fs.stat(filePath);
@@ -865,10 +867,15 @@ export async function prepareCustomFolderIcon(
  * Computes the cache path for a folder's 2x2 live preview thumbnail.
  */
 function getFolderPreviewPath(folder: Folder): string {
-  const previewDir = path.join(environment.supportPath, "folder_previews_v2");
+  const previewDir = path.join(environment.supportPath, "folder_previews_v3");
   const topFour = getSortedFolderItems(folder)
     .slice(0, 4)
-    .map((a) => `${getItemType(a)}:${a.path}:${a.customIcon ?? ""}`)
+    .map((a) => {
+      const itemType = getItemType(a);
+      const favFlag =
+        itemType === "url" ? (getCachedFaviconSync(a.path) ? "1" : "0") : "";
+      return `${itemType}:${a.path}:${a.customIcon ?? ""}:${favFlag}`;
+    })
     .join(",");
   const hash = crypto
     .createHash("md5")
@@ -881,39 +888,20 @@ function getFolderPreviewPath(folder: Folder): string {
  * Synchronously checks if the current 2x2 folder thumbnail is already cached on disk.
  * Keyed by the full previewPath so changes to the folder's apps immediately invalidate old previews.
  */
-export function getFolderPreviewIconSync(folder: Folder): string | null {
+function getFolderPreviewIconSync(folder: Folder): string | null {
   const previewPath = getFolderPreviewPath(folder);
-
-  const cached = inMemoryFolderPreviewCache.get(previewPath);
-  if (cached !== undefined) {
-    return cached;
-  }
-
-  const negativeAt = missingPreviewChecks.get(previewPath);
-  if (
-    negativeAt !== undefined &&
-    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
-  ) {
-    return null;
-  }
-
-  try {
-    if (fsSync.existsSync(previewPath)) {
-      inMemoryFolderPreviewCache.set(previewPath, previewPath);
-      missingPreviewChecks.delete(previewPath);
-      return previewPath;
-    }
-  } catch {
-    // Ignore
-  }
-  missingPreviewChecks.set(previewPath, Date.now());
-  return null;
+  return readCachedPathSync(
+    previewPath,
+    inMemoryFolderPreviewCache,
+    missingPreviewChecks,
+    previewPath,
+  );
 }
 
 /**
  * Generates an iOS/Launchpad-style 512x512 translucent squircle thumbnail containing up to 4 mini app icons.
  */
-export async function generateFolderPreviewIcon(
+async function generateFolderPreviewIcon(
   folder: Folder,
 ): Promise<string | null> {
   if (!folder.apps || folder.apps.length === 0) return null;
@@ -981,7 +969,7 @@ export async function generateFolderPreviewIcon(
 
         const previewDir = path.join(
           environment.supportPath,
-          "folder_previews_v2",
+          "folder_previews_v3",
         );
         await fs.mkdir(previewDir, { recursive: true });
 
@@ -1035,26 +1023,31 @@ function run(argv) {
   }
 
   const ws = $.NSWorkspace.sharedWorkspace;
+  const iconForResolvedPath = (filePath) => {
+    const resolved =
+      ObjC.unwrap($(filePath).stringByResolvingSymlinksInPath) || filePath;
+    return ws.iconForFile(resolved);
+  };
   for (let i = 0; i < Math.min(n, rects.length); i++) {
     const p = data.icon_paths[i];
     let icon = null;
     if (p === "__URL_ITEM__") {
-      icon = ws.iconForFile("/Applications/Safari.app");
+      icon = iconForResolvedPath("/Applications/Safari.app");
       if (!icon) {
         icon = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription("globe", $());
       }
     } else if (/\\.(png|jpg|jpeg|webp|gif|tiff|icns|ico)$/i.test(p) && $.NSFileManager.defaultManager.fileExistsAtPath(p)) {
       icon = $.NSImage.alloc.initWithContentsOfFile(p);
       if (!icon && p.indexOf("cached_favicons") !== -1) {
-        icon = ws.iconForFile("/Applications/Safari.app");
+        icon = iconForResolvedPath("/Applications/Safari.app");
         if (!icon) {
           icon = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription("globe", $());
         }
       } else if (!icon) {
-        icon = ws.iconForFile(p);
+        icon = iconForResolvedPath(p);
       }
     } else if ($.NSFileManager.defaultManager.fileExistsAtPath(p)) {
-      icon = ws.iconForFile(p);
+      icon = iconForResolvedPath(p);
     }
     if (icon) {
       const r = rects[i];
@@ -1112,6 +1105,23 @@ function run(argv) {
   return promise;
 }
 
+export function getLocalAppFallbackIcon(appPath: string): Image.ImageLike {
+  const cachedIcon = getHighResAppIconSync(appPath);
+  if (cachedIcon) return { source: cachedIcon };
+  return isLocalAbsolutePath(appPath)
+    ? { fileIcon: appPath }
+    : { source: Icon.AppWindow };
+}
+
+function isLocalVectorIcon(iconPath?: string): iconPath is string {
+  return Boolean(
+    iconPath &&
+    isLocalAbsolutePath(iconPath) &&
+    /\.(ico|icns)$/i.test(iconPath) &&
+    fsSync.existsSync(iconPath),
+  );
+}
+
 /**
  * Shared bounded warm-up helper for folders and their contained apps.
  * Deduplicates app paths and runs through the bounded concurrency queue.
@@ -1121,12 +1131,8 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
   let anyUpdated = false;
 
   // 1. Prioritize custom folder vector icons & visible 2x2 folder previews first
-  const customVectorIcons = folders.filter(
-    (folder) =>
-      folder.icon &&
-      isLocalAbsolutePath(folder.icon) &&
-      /\.(ico|icns)$/i.test(folder.icon) &&
-      fsSync.existsSync(folder.icon),
+  const customVectorIcons = folders.filter((folder) =>
+    isLocalVectorIcon(folder.icon),
   );
 
   if (customVectorIcons.length > 0) {
@@ -1210,7 +1216,7 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
         if (batchItems.length > 0) {
           const cacheDir = path.join(
             environment.supportPath,
-            "cached_app_icons_v2",
+            "cached_app_icons_v3",
           );
           // 동시 개별 추출과 충돌하지 않도록 공용 동시성 큐에서 배치 작업을 실행하고,
           // 각 항목의 Promise를 즉시 pendingIconPromises에 등록합니다.
@@ -1252,12 +1258,7 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
 
     for (const folder of folders) {
       for (const app of folder.apps) {
-        if (
-          app.customIcon &&
-          isLocalAbsolutePath(app.customIcon) &&
-          /\.(ico|icns)$/i.test(app.customIcon) &&
-          fsSync.existsSync(app.customIcon)
-        ) {
+        if (isLocalVectorIcon(app.customIcon)) {
           void prepareCustomFolderIcon(app.customIcon);
         }
       }
@@ -1310,24 +1311,7 @@ function resolveCachedLocalCustomIcon(iconPath: string): string | null {
       return resolved;
     }
 
-    try {
-      fsSync.mkdirSync(path.dirname(convertedPath), { recursive: true });
-    } catch {
-      // Ignore directory creation failure
-    }
-    const convertTask = IS_WINDOWS
-      ? convertCustomIconViaPowerShell(iconPath, convertedPath)
-      : execFileAsync("sips", [
-          "-s",
-          "format",
-          "png",
-          "-Z",
-          "256",
-          iconPath,
-          "--out",
-          convertedPath,
-        ]);
-    void convertTask
+    void prepareCustomFolderIcon(iconPath)
       .then(() => {
         resolvedCustomIconCache.delete(iconPath);
       })
@@ -1400,36 +1384,18 @@ export function getCachedFaviconSync(url: string): string | null {
   }
   if (!hostname) return null;
 
-  const mem = inMemoryFaviconCache.get(hostname);
-  if (mem !== undefined) {
-    return mem;
-  }
-
-  const negativeAt = missingFaviconChecks.get(hostname);
-  if (
-    negativeAt !== undefined &&
-    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
-  ) {
-    return null;
-  }
-
   const hash = crypto.createHash("md5").update(hostname).digest("hex");
   const cachePath = path.join(
     environment.supportPath,
     "cached_favicons",
     `${hash}.png`,
   );
-  try {
-    if (fsSync.existsSync(cachePath)) {
-      inMemoryFaviconCache.set(hostname, cachePath);
-      missingFaviconChecks.delete(hostname);
-      return cachePath;
-    }
-  } catch {
-    // Ignore read error
-  }
-  missingFaviconChecks.set(hostname, Date.now());
-  return null;
+  return readCachedPathSync(
+    hostname,
+    inMemoryFaviconCache,
+    missingFaviconChecks,
+    cachePath,
+  );
 }
 
 /**
@@ -1472,7 +1438,7 @@ export async function cacheFaviconAsync(url: string): Promise<string | null> {
           if (!contentType.startsWith("image/")) continue;
           const buf = Buffer.from(await response.arrayBuffer());
           if (buf.length < 32) continue;
-          await fs.writeFile(cachePath, buf);
+          await writeFileAtomic(cachePath, buf);
           inMemoryFaviconCache.set(hostname, cachePath);
           missingFaviconChecks.delete(hostname);
           return cachePath;

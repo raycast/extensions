@@ -7,48 +7,68 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
+import fs from "fs/promises";
+import { useSubmitLock } from "../utils/formHelpers";
 import { t } from "../utils/i18n";
 import { importFoldersJSON } from "../utils/storage";
+
+const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
 
 interface ImportBackupFormProps {
   onImported: () => unknown | Promise<unknown>;
 }
 
 interface ImportBackupValues {
+  backupFile: string[];
   jsonText: string;
   mode: string;
 }
 
-/**
- * Form for restoring folders from JSON backup data using useForm and FormValidation.
- */
 export function ImportBackupForm({ onImported }: ImportBackupFormProps) {
   const { pop } = useNavigation();
+  const { isSubmitting, runLocked } = useSubmitLock();
 
   const { handleSubmit, itemProps } = useForm<ImportBackupValues>({
     async onSubmit(values) {
-      try {
-        const resolvedMode = values.mode === "replace" ? "replace" : "merge";
-        const importedCount = await importFoldersJSON(
-          values.jsonText,
-          resolvedMode,
-        );
-        await showToast({
-          style: Toast.Style.Success,
-          title: t.importSuccessTitle,
-          message: t.importSuccessMessage(importedCount),
-        });
-        await onImported();
-        pop();
-      } catch (err) {
-        await showFailureToast(err, { title: t.errorTitle });
-      }
-    },
-    validation: {
-      jsonText: FormValidation.Required,
+      await runLocked(async () => {
+        try {
+          const filePath = values.backupFile[0]?.trim();
+          let rawJson = values.jsonText.trim();
+
+          if (filePath) {
+            const stat = await fs.stat(filePath).catch(() => null);
+            if (!stat || !stat.isFile()) {
+              throw new Error(t.importErrorFileUnreadable);
+            }
+            if (stat.size > MAX_BACKUP_FILE_BYTES) {
+              throw new Error(t.importErrorFileTooLarge);
+            }
+            rawJson = await fs.readFile(filePath, "utf8");
+          } else if (!rawJson) {
+            await showToast({
+              style: Toast.Style.Failure,
+              title: t.importFileOrTextRequired,
+            });
+            return;
+          }
+
+          const resolvedMode = values.mode === "replace" ? "replace" : "merge";
+          const importedCount = await importFoldersJSON(rawJson, resolvedMode);
+          await showToast({
+            style: Toast.Style.Success,
+            title: t.importSuccessTitle,
+            message: t.importSuccessMessage(importedCount),
+          });
+          await onImported();
+          pop();
+        } catch (err) {
+          await showFailureToast(err, { title: t.errorTitle });
+        }
+      });
     },
     initialValues: {
+      backupFile: [],
       jsonText: "",
       mode: "merge",
     },
@@ -56,6 +76,7 @@ export function ImportBackupForm({ onImported }: ImportBackupFormProps) {
 
   return (
     <Form
+      isLoading={isSubmitting}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -66,7 +87,15 @@ export function ImportBackupForm({ onImported }: ImportBackupFormProps) {
         </ActionPanel>
       }
     >
-      <Form.Description text={t.importBackupDesc} />
+      <Form.Description text={t.importBackupFileDesc} />
+
+      <Form.FilePicker
+        {...itemProps.backupFile}
+        title={t.importFileField}
+        canChooseFiles={true}
+        canChooseDirectories={false}
+        allowMultipleSelection={false}
+      />
 
       <Form.TextArea
         {...itemProps.jsonText}
