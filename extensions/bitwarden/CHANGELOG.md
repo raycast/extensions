@@ -2,6 +2,7 @@
 
 ## [Open Bitwarden from Raycast AI] - {PR_MERGE_DATE}
 
+- Open the authenticator from the Verification Codes widget. Codes refresh immediately and after sleep, and stay off the saved card.
 - Ask Raycast AI to open vault search, the authenticator, a new login form or the local generator. Confirm the view before it opens. Vault data stays out of tool responses.
 - Include verification codes and SSH private keys in the default temporary copy setting. Keep generated login passwords and Send links out of Raycast Clipboard History.
 - Stream CLI archive verification and load the ZIP reader only when installing the CLI.

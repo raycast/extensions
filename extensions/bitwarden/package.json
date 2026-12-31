@@ -23,7 +23,8 @@
     "just_me",
     "zf_x",
     "deivi_perdomo",
-    "chupi"
+    "chupi",
+    "narallee"
   ],
   "pastContributors": [
     "pomdtr",
@@ -281,6 +282,14 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "verification-codes",
+      "title": "Verification Codes",
+      "description": "Open the Bitwarden authenticator to see current codes and their countdowns.",
+      "icon": "authenticator.png"
+    }
+  ],
   "tools": [
     {
       "name": "open-bitwarden",
@@ -501,8 +510,9 @@
     "typecheck": "tsc --noEmit"
   },
   "overrides": {
-    "glob@10": "15.0.20",
-    "glob@13": "15.0.20",
-    "minimatch@10": "11.0.31"
+    "glob": "15.0.20",
+    "test-exclude": {
+      "minimatch": "11.0.31"
+    }
   }
 }

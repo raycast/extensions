@@ -13,6 +13,12 @@ Access your Bitwarden vault directly from Raycast
 
 <br/>
 
+## Verification Codes widget
+
+In Raycast, open **Manage Widgets** and add **Verification Codes** from Bitwarden Vault. Click the card or press Return to open the authenticator. Unlock your vault if prompted. Each code shows its remaining seconds. Items that require password confirmation stay hidden until you confirm.
+
+Raycast saves widget cards to disk. This card contains only the shortcut. It never loads vault items, account names or codes in the background.
+
 ## Ask AI
 
 Mention `@bitwarden` in Raycast AI Chat or Quick AI and confirm the local view you want to open.
