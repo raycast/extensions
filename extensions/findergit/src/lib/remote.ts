@@ -76,13 +76,16 @@ const AZURE = new Set(["ssh.dev.azure.com", "vs-ssh.visualstudio.com"]);
 
 /** A name of the internet's, or an address in figures. `github-work` is neither, nor is `github.com-work`. */
 const SITE = /^(?:[a-z0-9-]+\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$|^\d{1,3}(?:\.\d{1,3}){3}$/;
+/** An alias that says GitHub itself: `github-work`, `github.com-work`, `gh`. Any other dot is another host's. */
+const GITHUB_ALIAS = /^(?:[\w-]*github(?:\.com)?[\w-]*|gh)$/;
 
 /**
  * The page of an address git takes: `https://…`, `ssh://…`, `git@host:owner/repo.git`. Over ssh the
- * host can be an alias of `~/.ssh/config`, which FinderGit asks ssh about and this does not: it is
- * GitHub when the caller knows so, and otherwise not ours to guess.
+ * host can be an alias of `~/.ssh/config`, which FinderGit asks ssh about and this does not. It is
+ * GitHub when its name says so and FinderGit has read checks there, and otherwise not ours to guess:
+ * those checks can be older than the remote, so they never move a host that has a name of its own.
  */
-export function webPage(remote: string, isOnGitHub = false): string {
+export function webPage(remote: string, hasGitHubChecks = false): string {
   // git's own rule for the short form: no `://`, and a `:` with no `/` before it
   const short = remote.includes("://") ? null : /^(?:[^/:]*@)?([^/:@]+):(.+)$/.exec(remote);
   let host: string;
@@ -106,8 +109,10 @@ export function webPage(remote: string, isOnGitHub = false): string {
     host = web ? url.host : url.hostname;
     path = url.pathname;
   }
-  host = host.toLowerCase();
-  if (!web) host = isOnGitHub ? "github.com" : (SSH_OVER_HTTPS[host] ?? host);
+  // a whole name can end with DNS's own dot
+  host = host.toLowerCase().replace(/\.(?=:\d+$|$)/, "");
+  if (!web) host = SSH_OVER_HTTPS[host] ?? host;
+  if (!web && hasGitHubChecks && !SITE.test(host) && GITHUB_ALIAS.test(host)) host = "github.com";
   // Azure's address over ssh is not its page with another scheme
   const azure = /^\/?v3\/([^/]+\/[^/]+)\/([^/]+)$/.exec(path);
   if (AZURE.has(host) && azure) {
@@ -139,6 +144,10 @@ export async function webPageOf(repository: Pick<Repository, "path" | "upstream"
   return webPage(remote, repository.checksReadAt !== null);
 }
 
-/** Where GitHub lists a branch's commits with their checks. */
-export const checksPage = (page: string, branch: string) =>
-  `${page}/commits/${branch.split("/").map(encodeURIComponent).join("/")}`;
+/** Where GitHub lists a branch's commits with their checks. The remote can have moved since they were read. */
+export function checksPage(page: string, branch: string): string {
+  if (!["github.com", "www.github.com"].includes(new URL(page).hostname)) {
+    throw new NoWebPage("Its remote is not on GitHub any more.");
+  }
+  return `${page}/commits/${branch.split("/").map(encodeURIComponent).join("/")}`;
+}

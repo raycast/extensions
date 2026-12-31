@@ -50,6 +50,12 @@ type Fields = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 const figure = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+/** The last second a `Date` can hold: past it, drawing the time throws. */
+const LAST_SECOND = 8_640_000_000_000;
+const time = (value: unknown) => {
+  const seconds = figure(value);
+  return seconds !== null && seconds <= LAST_SECOND ? seconds : null;
+};
 const flag = (value: unknown) => (typeof value === "boolean" ? value : null);
 const checks = (value: unknown): Checks | null =>
   value === "failing" || value === "pending" || value === "passing" ? value : null;
@@ -76,7 +82,7 @@ function repository(value: unknown): Repository {
     conflicts: figure(fields.conflicts),
     checks: checks(fields.checks),
     checksBranch: text(fields.checksBranch),
-    checksReadAt: figure(fields.checksReadAt),
+    checksReadAt: time(fields.checksReadAt),
   };
 }
 
@@ -91,7 +97,7 @@ export function parseRepositories(printed: string): Repositories {
   if (document.schema !== SUPPORTED_SCHEMA) {
     throw new FinderGitFailure("newerFormat", `FinderGit answers in format ${document.schema}, which is new to it.`);
   }
-  const asOf = figure(document.asOf);
+  const asOf = time(document.asOf);
   if (asOf === null || !Array.isArray(document.repositories)) throw new FinderGitFailure("unreadable");
   return {
     app: text(document.app) ?? "?",
