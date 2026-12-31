@@ -14,10 +14,10 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { exec } from "./lib/util";
 import {
   getTranscript,
@@ -138,11 +138,10 @@ async function openInApp(item: SessionItem): Promise<void> {
 async function openFolder(item: SessionItem): Promise<void> {
   const target = localPathOf(item.projectPath);
   if (!target.startsWith("/") || isWorkspaceFilePath(target)) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "No Folder to Open",
-      message: "Use Open Workspace in Qoder IDE to restore this workspace.",
-    });
+    await showFailureToast(
+      new Error("Use Open Workspace in Qoder IDE to restore this workspace."),
+      { title: "No Folder to Open" },
+    );
     return;
   }
   await open(target);
@@ -152,21 +151,16 @@ async function copyTranscript(item: SessionItem): Promise<void> {
   try {
     const text = await getTranscript(item);
     if (!text) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Transcript Unavailable",
-        message: "This session has no readable local transcript.",
-      });
+      await showFailureToast(
+        new Error("This session has no readable local transcript."),
+        { title: "Transcript Unavailable" },
+      );
       return;
     }
     await Clipboard.copy(text);
     await showToast({ style: Toast.Style.Success, title: "Copied Transcript" });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to Read Transcript",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Failed to Read Transcript" });
   }
 }
 
@@ -195,10 +189,8 @@ async function resume(
 ): Promise<void> {
   const problem = await assertResumableEnvironment(item, preferences);
   if (problem) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(new Error(problem), {
       title: "Cannot Resume Session",
-      message: problem,
     });
     return;
   }
@@ -214,11 +206,8 @@ async function resume(
         title: `${terminal} Resume Command Copied`,
         message: `Paste the command into ${terminal} to resume.`,
       });
-    } catch {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to Copy Command",
-      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to Copy Command" });
     }
     return;
   }
@@ -234,10 +223,9 @@ async function resume(
       title: "Resume Command Sent to Terminal",
       message: `Sent to ${terminal}. Check its window to confirm the session started.`,
     });
-  } catch {
+  } catch (error) {
     await Clipboard.copy(command);
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Terminal Automation Failed",
       message:
         "Resume command copied. Allow Automation access for Raycast or paste it manually.",
@@ -311,30 +299,21 @@ function itemMetadata(item: SessionItem) {
 }
 
 function TranscriptDetail({ item }: { item: SessionItem }) {
-  const [markdown, setMarkdown] = useState<string>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let cancelled = false;
-    getTranscript(item)
-      .then((text) => {
-        if (!cancelled) setMarkdown(text ?? undefined);
-      })
-      .catch((reason) => {
-        if (!cancelled)
-          setError(reason instanceof Error ? reason.message : String(reason));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [item.id]);
+  const {
+    data: markdown,
+    isLoading,
+    error,
+  } = usePromise(getTranscript, [item], {
+    failureToastOptions: { title: "Failed to Load Transcript" },
+  });
 
   return (
     <Detail
-      isLoading={!markdown && !error}
+      isLoading={isLoading}
       navigationTitle="Transcript"
       markdown={
-        markdown ?? `# ${item.title}\n\n${error ?? "Loading transcript…"}`
+        markdown ??
+        `# ${item.title}\n\n${error ? error.message : "Loading transcript…"}`
       }
     />
   );
@@ -387,7 +366,7 @@ function SessionActions({
         )}
         {item.resumable && kind !== "qodercli" ? (
           <Action
-            title="Resume with Qodercli in Terminal"
+            title="Resume in Terminal with Qoder CLI"
             icon={Icon.Terminal}
             onAction={() => resume(item, preferences)}
           />
@@ -468,53 +447,35 @@ function SessionActions({
 export default function SearchQoderSessions() {
   const preferences = getPreferenceValues<Preferences.SearchSessions>();
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<SessionItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [refreshKey, setRefreshKey] = useState(0);
-  const lastWarnedError = useRef<string>("");
+  const abortable = useRef<AbortController | null>(null);
+  const options = useMemo(
+    () => ({ includeSubagents: preferences.includeSubagents }),
+    [preferences.includeSubagents],
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(
-      async () => {
-        setIsLoading(true);
-        try {
-          const result = await loadSessions(query, {
-            includeSubagents: preferences.includeSubagents,
-          });
-          if (!cancelled) {
-            setItems(result.items);
-            const errorsText = result.errors.join("\n");
-            setError(
-              result.items.length === 0 && errorsText ? errorsText : undefined,
-            );
-            if (errorsText && errorsText !== lastWarnedError.current) {
-              lastWarnedError.current = errorsText;
-              await showToast({
-                style: Toast.Style.Failure,
-                title: "Some Session Sources Failed to Load",
-                message: result.errors[0],
-              });
-            } else if (!errorsText) {
-              lastWarnedError.current = "";
-            }
-          }
-        } catch (reason) {
-          if (!cancelled)
-            setError(reason instanceof Error ? reason.message : String(reason));
-        } finally {
-          if (!cancelled) setIsLoading(false);
-        }
-      },
-      query ? 320 : 0,
-    );
+  const {
+    data: result,
+    isLoading,
+    error: hookError,
+    revalidate,
+  } = usePromise(loadSessions, [query, options], {
+    abortable,
+    failureToastOptions: { title: "Failed to Load Sessions" },
+    onData: async (res) => {
+      if (res.errors.length > 0) {
+        await showFailureToast(new Error(res.errors[0]), {
+          title: "Some Session Sources Failed to Load",
+        });
+      }
+    },
+  });
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, refreshKey]);
+  const items = result?.items ?? [];
+  const partialError =
+    result && result.items.length === 0 && result.errors.length > 0
+      ? result.errors.join("\n")
+      : undefined;
+  const error = hookError ? hookError.message : partialError;
 
   const emptyDescription = useMemo(() => {
     if (error) return error;
@@ -547,7 +508,7 @@ export default function SearchQoderSessions() {
               <Action
                 title="Retry"
                 icon={Icon.ArrowClockwise}
-                onAction={() => setRefreshKey((value) => value + 1)}
+                onAction={() => revalidate()}
               />
               <Action
                 title="Open Extension Preferences"
@@ -582,7 +543,7 @@ export default function SearchQoderSessions() {
             <SessionActions
               item={item}
               preferences={preferences}
-              onRefresh={() => setRefreshKey((value) => value + 1)}
+              onRefresh={() => revalidate()}
             />
           }
         />
