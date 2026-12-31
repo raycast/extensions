@@ -1,5 +1,9 @@
 # Tempo Changelog
 
+## [Support Required Account] - {PR_MERGE_DATE}
+
+- Add an Account dropdown to the Add Worklog form when the Tempo workspace requires an account
+
 ## [Prefill Remaining Estimate] - 2026-08-05
 
 - Prefill the editable remaining estimate from the selected Jira issue
