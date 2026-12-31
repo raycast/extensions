@@ -47,7 +47,8 @@ function toBody(tool: ToolInfo, values: Values): Record<string, unknown> {
     const text = typeof raw === "string" ? raw.trim() : "";
     if (!text) continue;
     if (field.type === "integer" || field.type === "number") body[field.name] = Number(text);
-    else if (field.type === "array") body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
+    else if (field.type === "array")
+      body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
     else body[field.name] = text;
   }
   return body;
@@ -105,7 +106,12 @@ export default function ToolForm({ tool }: { tool: ToolInfo }) {
         }
         if (field.options?.length) {
           return (
-            <Form.Dropdown key={field.name} title={title} info={info(field)} {...(itemProps[field.name] as Form.ItemProps<string>)}>
+            <Form.Dropdown
+              key={field.name}
+              title={title}
+              info={info(field)}
+              {...(itemProps[field.name] as Form.ItemProps<string>)}
+            >
               {!field.required && <Form.Dropdown.Item value="" title="Default" />}
               {field.options.map((option) => (
                 <Form.Dropdown.Item key={option} value={option} title={option} />

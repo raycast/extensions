@@ -65,7 +65,11 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
   const result = data?.data;
   if (!result) {
     return (
-      <Detail isLoading={isLoading} navigationTitle={navigationTitle} markdown={`# ${title}\n\nChecking \`${target}\`…`} />
+      <Detail
+        isLoading={isLoading}
+        navigationTitle={navigationTitle}
+        markdown={`# ${title}\n\nChecking \`${target}\`…`}
+      />
     );
   }
 
