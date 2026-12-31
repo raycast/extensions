@@ -8,6 +8,9 @@ This is an unofficial extension and isn't affiliated with Sunsama. It runs on
 Sunsama's official MCP server, so everything it does is something Sunsama
 supports on purpose.
 
+Sunsama is a paid service. You'll need a Sunsama subscription to keep using this
+extension once their 14-day free trial ends.
+
 ## Setup
 
 There isn't any. The first time you run a command, Raycast opens Sunsama in your
@@ -16,8 +19,8 @@ access refreshes itself after that, so you shouldn't ever have to think about it
 again.
 
 If you do need to disconnect, run **View Today's Tasks** and pick **Sign Out of
-Sunsama** from the actions. The next command you run will ask you to sign in
-again.
+Sunsama** from the actions. That also clears your saved tasks and default channel.
+The next command you run will ask you to sign in again.
 
 ## Commands
 

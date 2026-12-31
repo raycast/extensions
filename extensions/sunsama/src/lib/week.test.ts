@@ -6,6 +6,7 @@ import {
   moveToDay,
   nextWeekStart,
   parseWeekStart,
+  swapTasks,
   WIDGET_LIMIT,
   weekDays,
   weekStart,
@@ -101,6 +102,16 @@ describe("moveToDay", () => {
   it("drops it when the day isn't loaded", () => {
     const result = moveToDay(week, "a", "2027-01-09");
     expect(result.map((d) => d.allIds)).toEqual([["b"], ["c"]]);
+  });
+});
+
+describe("swapTasks", () => {
+  it("keeps hidden tasks where they are, in both directions", () => {
+    const ids = ["a", "hidden", "b", "c"];
+    const moved = ["b", "hidden", "a", "c"];
+    expect(swapTasks(ids, "a", "b")).toEqual(moved);
+    expect(swapTasks(ids, "b", "a")).toEqual(moved);
+    expect(swapTasks(["a", "b", "c"], "b", "c")).toEqual(["a", "c", "b"]);
   });
 });
 

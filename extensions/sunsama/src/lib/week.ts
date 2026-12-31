@@ -76,6 +76,14 @@ export function moveToDay(
   });
 }
 
+/**
+ * Trade two tasks' places in a day's full order. Every other task, hidden ones
+ * included, keeps its own.
+ */
+export function swapTasks(ids: string[], a: string, b: string): string[] {
+  return ids.map((id) => (id === a ? b : id === b ? a : id));
+}
+
 /** The most items a widget shows; Raycast leaves out the rest. */
 export const WIDGET_LIMIT = 12;
 

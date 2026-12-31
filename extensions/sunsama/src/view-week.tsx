@@ -11,6 +11,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { AddObjectiveForm } from "./components/add-objective-form";
 import { LoadErrorItem, LoadErrorView } from "./components/load-error-view";
+import { SignOutAction } from "./components/sign-out-action";
 import { TaskListItem } from "./components/task-list-item";
 import {
   getObjectives,
@@ -61,6 +62,7 @@ export default function ViewWeek() {
   });
 
   const [searchText, setSearchText] = useState("");
+  const isSearching = searchText.trim().length > 0;
 
   function refresh() {
     revalidate();
@@ -117,15 +119,17 @@ export default function ViewWeek() {
           title="Couldn't load tasks"
           error={error}
           onRetry={refresh}
+          onSignOut={actions.onSignOut}
         />
       ) : (
         <List.EmptyView
           icon={Icon.Sun}
-          title={searchText.trim() ? "Nothing found" : "Nothing left this week"}
+          title={isSearching ? "Nothing found" : "Nothing left this week"}
           actions={
             <ActionPanel>
               {addObjective}
               {refreshAction}
+              <SignOutAction onSignOut={actions.onSignOut} />
             </ActionPanel>
           }
         />
@@ -139,6 +143,7 @@ export default function ViewWeek() {
             title="Couldn't load objectives"
             error={objectivesError}
             onRetry={refresh}
+            onSignOut={actions.onSignOut}
             showDetails={showDetails}
           />
         )}
@@ -171,6 +176,7 @@ export default function ViewWeek() {
                 />
                 {addObjective}
                 {refreshAction}
+                <SignOutAction onSignOut={actions.onSignOut} />
               </ActionPanel>
             }
           />
@@ -182,6 +188,7 @@ export default function ViewWeek() {
             title="Couldn't load tasks"
             error={error}
             onRetry={refresh}
+            onSignOut={actions.onSignOut}
             showDetails={showDetails}
           />
         </List.Section>
@@ -200,6 +207,7 @@ export default function ViewWeek() {
                 task={task}
                 day={day}
                 visible={visible}
+                isSearching={isSearching}
                 objectives={objectives}
                 actions={actions}
                 revalidate={refresh}

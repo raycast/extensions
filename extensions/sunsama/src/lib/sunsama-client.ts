@@ -3,7 +3,13 @@
  * Auth/transport live in `mcp.ts`; this module maps MCP JSON to UI types.
  */
 import { LocalStorage } from "@raycast/api";
-import { callTool, callToolJson, readResourceJson } from "./mcp";
+import {
+  CHANNELS_KEY,
+  DEFAULT_CHANNEL_KEY,
+  LAST_CHANNEL_KEY,
+} from "./account-data";
+import { AuthRequiredError } from "./errors";
+import { callTool, callToolJson, readResourceJson, readSignedIn } from "./mcp";
 import { parseDuration } from "./time";
 import { htmlToMarkdown } from "./notes";
 import {
@@ -105,8 +111,14 @@ async function inBatches<T>(
 ): Promise<T[][]> {
   const out: T[][] = [];
   for (let i = 0; i < tasks.length; i += size) {
-    // A single failed lookup shouldn't empty the picker.
-    const batch = tasks.slice(i, i + size).map((run) => run().catch(() => []));
+    // A single failed lookup shouldn't empty the picker, but being signed out
+    // ends the sweep: carrying on would open the sign-in page.
+    const batch = tasks.slice(i, i + size).map((run) =>
+      run().catch((error): T[] => {
+        if (error instanceof AuthRequiredError) throw error;
+        return [];
+      }),
+    );
     out.push(...(await Promise.all(batch)));
   }
   return out;
@@ -146,8 +158,6 @@ async function sweepAllChannels(): Promise<Channel[]> {
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const CHANNELS_KEY = "sunsama-channels";
-
 /**
  * The channel list.
  *
@@ -170,14 +180,10 @@ export async function loadChannels(): Promise<Channel[]> {
 
 /** Re-sweep the server and replace the stored list. */
 export async function refreshChannels(): Promise<Channel[]> {
-  const channels = await sweepAllChannels();
+  // Checked as a whole, so a sign-out partway can't mix two accounts' channels.
+  const channels = await readSignedIn(sweepAllChannels);
   await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
   return channels;
-}
-
-/** Drop the stored list, so the next read sweeps again. */
-export async function forgetChannels(): Promise<void> {
-  await LocalStorage.removeItem(CHANNELS_KEY);
 }
 
 /**
@@ -219,8 +225,6 @@ export async function rememberChannels(found: Channel[]): Promise<void> {
   await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(merged));
 }
 
-const DEFAULT_CHANNEL_KEY = "sunsama-default-channel";
-
 export interface DefaultChannel {
   id: string;
   name: string;
@@ -250,8 +254,6 @@ export async function setDefaultChannel(
     await LocalStorage.setItem(DEFAULT_CHANNEL_KEY, JSON.stringify(channel));
   else await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
 }
-
-const LAST_CHANNEL_KEY = "sunsama-last-channel";
 
 /** Record the channel a task was just created in, with when it happened. */
 export async function rememberLastChannel(name: string): Promise<void> {

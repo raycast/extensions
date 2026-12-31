@@ -1,28 +1,34 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { SignOutAction } from "./sign-out-action";
 import { escapeMarkdown } from "../lib/notes";
 
 interface Props {
   title: string;
   error: Error;
   onRetry: () => void;
+  onSignOut: () => void;
 }
 
-function RetryPanel({ onRetry }: Pick<Props, "onRetry">) {
+function RetryPanel({
+  onRetry,
+  onSignOut,
+}: Pick<Props, "onRetry" | "onSignOut">) {
   return (
     <ActionPanel>
       <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
+      <SignOutAction onSignOut={onSignOut} />
     </ActionPanel>
   );
 }
 
 /** Shown in place of a list that couldn't load, so it doesn't look empty. */
-export function LoadErrorView({ title, error, onRetry }: Props) {
+export function LoadErrorView({ title, error, onRetry, onSignOut }: Props) {
   return (
     <List.EmptyView
       icon={Icon.Warning}
       title={title}
       description={error.message}
-      actions={<RetryPanel onRetry={onRetry} />}
+      actions={<RetryPanel onRetry={onRetry} onSignOut={onSignOut} />}
     />
   );
 }
@@ -32,6 +38,7 @@ export function LoadErrorItem({
   title,
   error,
   onRetry,
+  onSignOut,
   showDetails,
 }: Props & { showDetails: boolean }) {
   return (
@@ -44,7 +51,7 @@ export function LoadErrorItem({
           <List.Item.Detail markdown={escapeMarkdown(error.message)} />
         )
       }
-      actions={<RetryPanel onRetry={onRetry} />}
+      actions={<RetryPanel onRetry={onRetry} onSignOut={onSignOut} />}
     />
   );
 }

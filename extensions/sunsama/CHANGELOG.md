@@ -22,10 +22,16 @@
   that never finishes loading.
 - Update the icon to Sunsama's new logo.
 - Clearing a task's time estimate in Edit Task now removes it.
-- Signing out no longer opens the sign-in page again.
+- Signing out no longer opens the sign-in page again, and now also clears saved
+  tasks and your default channel.
 - Fix being signed out when several requests renewed the sign-in at once, and
   sign-ins failing when they took more than a minute.
 - Fix a running timer counting its current session twice.
+- Fix Move up and Move Down moving hidden tasks out of place.
+- Fix durations like `-30m`, `.5h`, or `1.5` being read as a different time.
+  They now show an error; type `1.5h` for an hour and a half.
+- Sign out from an empty list too, and hide Move up and Move Down while
+  searching, where they could move a task past one you can't see.
 - Fix submitting Add Task or Add Subtasks twice in a row creating duplicates.
 
 ## [Fix Sign-In Crash] - 2026-10-29

@@ -5,7 +5,6 @@ import {
   completeTask,
   DayTasks,
   deleteTask,
-  forgetChannels,
   reorderDay,
   rescheduleTask,
   setDailyPriority,
@@ -18,7 +17,7 @@ import { runWithToast } from "./errors";
 import { signOut } from "./mcp";
 import { PRIORITIES } from "./priority";
 import { DailyPriority, Objective, Task } from "./types";
-import { moveToDay } from "./week";
+import { moveToDay, swapTasks } from "./week";
 
 export type TaskActions = ReturnType<typeof taskActions>;
 
@@ -186,19 +185,20 @@ export function taskActions(
     day: DayTasks,
     visible: Task[],
   ) {
-    // Take the adjacent visible task's slot, positioned within the full day
-    // order so hidden tasks keep their places.
+    // Trade places with the adjacent visible task within the full day order,
+    // so hidden tasks between the two stay put.
     const visibleIndex = visible.findIndex((t) => t.id === task.id);
     const neighbor = visible[visibleIndex + direction];
     if (!neighbor) return;
 
-    const ids = [...day.allIds];
-    const from = ids.indexOf(task.id);
-    const to = ids.indexOf(neighbor.id);
-    if (from < 0 || to < 0) return;
-    ids.splice(from, 1);
-    ids.splice(to, 0, task.id);
-    await applyOrder(day.day, ids, "Task moved");
+    if (!day.allIds.includes(task.id) || !day.allIds.includes(neighbor.id)) {
+      return;
+    }
+    await applyOrder(
+      day.day,
+      swapTasks(day.allIds, task.id, neighbor.id),
+      "Task moved",
+    );
   }
 
   async function onMoveTo(task: Task, edge: "top" | "bottom", day: DayTasks) {
@@ -225,12 +225,12 @@ export function taskActions(
     );
   }
 
-  /** Clear stored credentials so the next run re-runs the sign-in flow. */
+  /** Clear everything stored for the account, so the next run signs in anew. */
   async function onSignOut() {
     const confirmed = await confirmAlert({
       title: "Sign out of Sunsama?",
       message:
-        "Stored credentials are removed. The next command run will ask you to sign in again.",
+        "Stored credentials, saved tasks, and your default channel are removed. The next command run will ask you to sign in again.",
       icon: { source: Icon.Logout, tintColor: Color.Red },
       primaryAction: {
         title: "Sign Out",
@@ -246,12 +246,7 @@ export function taskActions(
         success: "Signed out",
         failure: "Failed to sign out",
       },
-      // Drop the stored channels too, so signing in as someone else doesn't
-      // inherit this account's list.
-      async () => {
-        await signOut();
-        await forgetChannels();
-      },
+      signOut,
     );
     if (ok) await popToRoot();
   }

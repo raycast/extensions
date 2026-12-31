@@ -1,7 +1,15 @@
-import { getPreferenceValues, Icon, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  List,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { LoadErrorView } from "./components/load-error-view";
+import { SignOutAction } from "./components/sign-out-action";
 import { TaskListItem } from "./components/task-list-item";
 import { DayTasks, getObjectives, getTasksForDay } from "./lib/sunsama-client";
 import { todayString } from "./lib/date";
@@ -53,6 +61,7 @@ export default function ViewToday() {
       task={task}
       day={day}
       visible={tasks}
+      isSearching={isSearching}
       objectives={objectives ?? []}
       actions={actions}
       revalidate={revalidate}
@@ -62,6 +71,19 @@ export default function ViewToday() {
       useDeepLinks={useDeepLinks}
     />
   ));
+
+  // With no row to act on, the list's own actions still need a home.
+  const listActions = (
+    <ActionPanel>
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={revalidate}
+      />
+      <SignOutAction onSignOut={actions.onSignOut} />
+    </ActionPanel>
+  );
 
   return (
     <List
@@ -76,17 +98,20 @@ export default function ViewToday() {
           title="Couldn't load tasks"
           error={error}
           onRetry={revalidate}
+          onSignOut={actions.onSignOut}
         />
       ) : isSearching ? (
         <List.EmptyView
           icon={Icon.Sun}
           title="No tasks found"
           description="Maybe it's hiding in another day, or the backlog."
+          actions={listActions}
         />
       ) : (
         <List.EmptyView
           icon={{ source: Icon.Sun, tintColor: DONE_TINT }}
           title="Done for the day"
+          actions={listActions}
         />
       )}
       {allComplete ? (

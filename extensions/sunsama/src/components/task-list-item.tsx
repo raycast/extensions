@@ -18,6 +18,7 @@ import { formatDuration, formatElapsed, liveTrackedSeconds } from "../lib/time";
 import { taskUrl } from "../lib/urls";
 import { nextWeekStart, parseWeekStart } from "../lib/week";
 import { Objective, Task } from "../lib/types";
+import { SignOutAction } from "./sign-out-action";
 import { AddSubtasksForm } from "./add-subtasks-form";
 import { EditTaskForm } from "./edit-task-form";
 import { SetTimeForm } from "./set-time-form";
@@ -98,6 +99,8 @@ interface Props {
   day: DayTasks;
   /** The day's tasks as displayed, which moving up and down steps through. */
   visible: Task[];
+  /** Hides moving up and down: a search can hide the tasks they step past. */
+  isSearching: boolean;
   /** The week's objectives, offered for linking. */
   objectives: Objective[];
   actions: TaskActions;
@@ -115,6 +118,7 @@ export function TaskListItem({
   task,
   day,
   visible,
+  isSearching,
   objectives,
   actions,
   revalidate,
@@ -269,18 +273,22 @@ export function TaskListItem({
                 }}
               />
             </ActionPanel.Submenu>
-            <Action
-              title="Move up"
-              icon={Icon.ArrowUp}
-              shortcut={Keyboard.Shortcut.Common.MoveUp}
-              onAction={() => actions.onMove(task, -1, day, visible)}
-            />
-            <Action
-              title="Move Down"
-              icon={Icon.ArrowDown}
-              shortcut={Keyboard.Shortcut.Common.MoveDown}
-              onAction={() => actions.onMove(task, 1, day, visible)}
-            />
+            {!isSearching && (
+              <>
+                <Action
+                  title="Move up"
+                  icon={Icon.ArrowUp}
+                  shortcut={Keyboard.Shortcut.Common.MoveUp}
+                  onAction={() => actions.onMove(task, -1, day, visible)}
+                />
+                <Action
+                  title="Move Down"
+                  icon={Icon.ArrowDown}
+                  shortcut={Keyboard.Shortcut.Common.MoveDown}
+                  onAction={() => actions.onMove(task, 1, day, visible)}
+                />
+              </>
+            )}
             <Action
               title="Move to Top"
               icon={Icon.ArrowUpCircle}
@@ -386,11 +394,7 @@ export function TaskListItem({
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={revalidate}
             />
-            <Action
-              title="Sign out of Sunsama"
-              icon={Icon.Logout}
-              onAction={actions.onSignOut}
-            />
+            <SignOutAction onSignOut={actions.onSignOut} />
           </ActionPanel.Section>
         </ActionPanel>
       }

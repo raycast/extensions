@@ -19,6 +19,7 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { clearAccountData } from "./account-data";
 import { AuthRequiredError, RateLimitError } from "./errors";
 import { shareRefresh } from "./share-refresh";
 
@@ -26,6 +27,9 @@ const MCP_URL = "https://api.sunsama.com/mcp";
 const REDIRECT_URL = "https://raycast.com/redirect?packageName=Extension";
 const CLIENT_INFO_KEY = "sunsama-mcp-client-info";
 const TOKEN_ISSUER_KEY = "sunsama-mcp-token-issuer";
+const SIGN_OUT_KEY = "sunsama-mcp-sign-out";
+/** Set when a sign-in stopped working, as opposed to the user ending it. */
+const EXPIRED_KEY = "sunsama-mcp-expired";
 
 const oauthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
@@ -74,6 +78,23 @@ async function withLimit<T>(limit: number, work: Promise<T>): Promise<T> {
 
 const refreshes = shareRefresh(fetch);
 
+/**
+ * Identifies the latest sign-out. It is stored because commands and widgets run
+ * as separate processes: work that began before a sign-out in any of them sees
+ * a different value afterward, and must not keep what it fetched.
+ */
+function lastSignOut(): Promise<string | undefined> {
+  return LocalStorage.getItem<string>(SIGN_OUT_KEY);
+}
+
+/** Read account data, discarding it if the user signed out meanwhile. */
+export async function readSignedIn<T>(read: () => Promise<T>): Promise<T> {
+  const signOutBefore = await lastSignOut();
+  const result = await read();
+  if ((await lastSignOut()) !== signOutBefore) throw new AuthRequiredError();
+  return result;
+}
+
 class RaycastOAuthProvider implements OAuthClientProvider {
   /** Resolves with the authorization code once the user finishes the browser hop. */
   private authCode: Promise<string> | null = null;
@@ -90,6 +111,14 @@ class RaycastOAuthProvider implements OAuthClientProvider {
    */
   private client: OAuthClientInformationMixed | undefined;
   private verifier: string | undefined;
+
+  /** `signOutBefore` is the latest sign-out when this connection began. */
+  constructor(private readonly signOutBefore: string | undefined) {}
+
+  /** Whether the user has signed out since, which ends this connection. */
+  private async isSignedOut(): Promise<boolean> {
+    return (await lastSignOut()) !== this.signOutBefore;
+  }
 
   get redirectUrl(): string {
     return REDIRECT_URL;
@@ -128,6 +157,8 @@ class RaycastOAuthProvider implements OAuthClientProvider {
   }
 
   async tokens(): Promise<OAuthTokens | undefined> {
+    // Any stored tokens belong to a later sign-in, so leave them alone.
+    if (await this.isSignedOut()) return undefined;
     const set = await oauthClient.getTokens();
     if (!set?.accessToken) return undefined;
     return {
@@ -141,6 +172,13 @@ class RaycastOAuthProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
+    // A refresh that was under way during a sign-out must not undo it.
+    if (await this.isSignedOut()) throw new AuthRequiredError();
+    // Logging out from Raycast's settings only removes the tokens. Without a
+    // sign-in here (which sets the verifier), there must be some to replace.
+    if (!this.verifier && !(await oauthClient.getTokens())?.accessToken) {
+      throw new AuthRequiredError();
+    }
     // Tokens only refresh under the registration they were issued to, so store
     // the two together in case another process has registered since.
     if (this.client) await this.saveClientInformation(this.client);
@@ -154,9 +192,17 @@ class RaycastOAuthProvider implements OAuthClientProvider {
       expiresIn: tokens.expires_in,
       scope: tokens.scope,
     });
+    this.verifier = undefined;
+    await LocalStorage.removeItem(EXPIRED_KEY);
+    // The sign-out may have landed between the check and the write.
+    if (await this.isSignedOut()) {
+      await oauthClient.removeTokens();
+      throw new AuthRequiredError();
+    }
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    if (await this.isSignedOut()) throw new AuthRequiredError();
     if (!mayPrompt) {
       // The SDK also ends up here when a refresh fails for a passing reason,
       // such as no connection. A refused sign-in has had its tokens removed.
@@ -234,11 +280,16 @@ class RaycastOAuthProvider implements OAuthClientProvider {
   async invalidateCredentials(
     scope: "all" | "client" | "tokens" | "verifier",
   ): Promise<void> {
+    // Already removed; what is stored now belongs to a later sign-in.
+    if (await this.isSignedOut()) return;
     // Widgets and commands run as separate processes on the same tokens. When
     // two refresh at once the slower one is refused, but the faster one has
     // stored a good set: keep it, and the SDK's retry picks it up.
     if (scope === "tokens" && (await this.wasRefreshedElsewhere())) return;
-    if (scope === "all" || scope === "tokens") await oauthClient.removeTokens();
+    if (scope === "all" || scope === "tokens") {
+      await LocalStorage.setItem(EXPIRED_KEY, "true");
+      await oauthClient.removeTokens();
+    }
     if (scope === "all" || scope === "client") {
       this.client = undefined;
       await LocalStorage.removeItem(CLIENT_INFO_KEY);
@@ -252,12 +303,16 @@ let clientPromise: Promise<Client> | null = null;
 let currentClient: Client | undefined;
 
 async function connect(): Promise<Client> {
-  // Signed out with no way to ask: stop before the SDK registers a client or
-  // starts a sign-in that can't finish.
-  if (!mayPrompt && !(await oauthClient.getTokens())?.accessToken) {
-    throw new AuthRequiredError();
+  if (!(await oauthClient.getTokens())?.accessToken) {
+    // Whoever signs in next may be someone else. This also catches a logout
+    // from Raycast's settings, which leaves everything but the tokens behind.
+    const expired = await LocalStorage.getItem<string>(EXPIRED_KEY);
+    await clearAccountData(Boolean(expired));
+    // Signed out with no way to ask: stop before the SDK registers a client or
+    // starts a sign-in that can't finish.
+    if (!mayPrompt) throw new AuthRequiredError();
   }
-  const provider = new RaycastOAuthProvider();
+  const provider = new RaycastOAuthProvider(await lastSignOut());
   // First attempt uses stored tokens (refreshing if needed); on Unauthorized
   // the SDK has already sent the user through the browser via the provider, so
   // finish the code exchange and connect once more.
@@ -319,7 +374,11 @@ export function warmUp(): void {
 
 function mapError(error: unknown): never {
   const text = error instanceof Error ? error.message : String(error);
-  if (error instanceof UnauthorizedError || /401|unauthorized/i.test(text)) {
+  if (
+    error instanceof AuthRequiredError ||
+    error instanceof UnauthorizedError ||
+    /401|unauthorized/i.test(text)
+  ) {
     // Reconnect next time, since this connection has used up its one prompt.
     clientPromise = null;
     throw new AuthRequiredError();
@@ -374,12 +433,12 @@ export async function callTool(
   return text;
 }
 
-/** Call an MCP tool and parse its JSON result. */
+/** Read through an MCP tool and parse its JSON result. */
 export async function callToolJson<T>(
   name: string,
   args: Record<string, unknown> = {},
 ): Promise<T> {
-  return parseJson<T>(await callTool(name, args), name);
+  return parseJson<T>(await readSignedIn(() => callTool(name, args)), name);
 }
 
 /**
@@ -413,6 +472,10 @@ async function readWithRetry(client: Client, uri: string) {
 
 /** Read an MCP resource and parse its JSON content. */
 export async function readResourceJson<T>(uri: string): Promise<T> {
+  return parseJson<T>(await readSignedIn(() => readResourceText(uri)), uri);
+}
+
+async function readResourceText(uri: string): Promise<string> {
   const client = await getClient();
   let result;
   try {
@@ -421,10 +484,9 @@ export async function readResourceJson<T>(uri: string): Promise<T> {
   } catch (error) {
     mapError(error);
   }
-  const text = (result.contents ?? [])
+  return (result.contents ?? [])
     .map((c) => ("text" in c ? String(c.text) : ""))
     .join("\n");
-  return parseJson<T>(text, uri);
 }
 
 /** Sign in from an explicit widget action; widgets can't prompt by themselves. */
@@ -438,8 +500,14 @@ export async function signIn(): Promise<void> {
   }
 }
 
-/** Drop all stored credentials (used when auth is irrecoverably broken). */
+/** Drop everything stored for the account and end every open connection. */
 export async function signOut(): Promise<void> {
   clientPromise = null;
-  await new RaycastOAuthProvider().invalidateCredentials("all");
+  // First, so a refresh finishing during the removal below sees it.
+  await LocalStorage.setItem(SIGN_OUT_KEY, randomUUID());
+  await oauthClient.removeTokens();
+  await LocalStorage.removeItem(CLIENT_INFO_KEY);
+  await LocalStorage.removeItem(TOKEN_ISSUER_KEY);
+  await LocalStorage.removeItem(EXPIRED_KEY);
+  await clearAccountData();
 }

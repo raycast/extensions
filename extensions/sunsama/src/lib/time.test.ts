@@ -41,6 +41,28 @@ describe("parseDuration", () => {
     expect(parseDuration("")).toBeNull();
     expect(parseDuration("soon")).toBeNull();
   });
+  it("accepts either order and a comma", () => {
+    expect(parseDuration("30m 1h")).toBe(90);
+    expect(parseDuration("1 hour, 30 mins")).toBe(90);
+  });
+  it("refuses negative and partly understood input", () => {
+    for (const input of [
+      "-30m",
+      "-30",
+      ".5h",
+      "1h -30m",
+      "about 30m",
+      "30m later",
+      "1h 30",
+      "1h 2h",
+      "1.2.3h",
+      "1.5",
+      "0.4",
+      "0.3m",
+    ]) {
+      expect(parseDuration(input), input).toBeNull();
+    }
+  });
 });
 
 describe("formatDuration", () => {

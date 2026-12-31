@@ -4,6 +4,12 @@
  */
 import { SubtaskInput } from "./types";
 
+const AMOUNT = String.raw`(\d+(?:\.\d+)?)\s*(h(?:(?:ou)?rs?)?|m(?:in(?:ute)?s?)?)`;
+/** One amount with its unit, or two joined by "and", a comma, or nothing. */
+const UNIT_FORM = new RegExp(
+  String.raw`^${AMOUNT}(?:(?:\s+and\s+|\s*,?\s*)${AMOUNT})?$`,
+);
+
 /**
  * Parse a human duration into minutes. Accepts:
  *   - a plain number → minutes ("90" → 90)
@@ -20,20 +26,24 @@ export function parseDuration(input: string): number | null {
   const clock = s.match(/^(\d+):([0-5]?\d)$/);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
 
-  // bare number → minutes
-  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s));
+  // bare number → minutes. "1.5" is refused, since it more likely means hours.
+  if (/^\d+$/.test(s)) return Number(s);
 
-  // unit form: optional hours and/or minutes, in any order. The (?![a-z])
-  // lookahead (instead of \b) lets concatenated units like "1hr30min" parse.
-  const hours = s.match(/(\d+(?:\.\d+)?)\s*(?:hours|hour|hrs|hr|h)(?![a-z])/);
-  const minutes = s.match(
-    /(\d+(?:\.\d+)?)\s*(?:minutes|minute|mins|min|m)(?![a-z])/,
-  );
-  if (!hours && !minutes) return null;
+  // unit form: hours and/or minutes, in any order, once each. The whole input
+  // has to match, so "-30m" or ".5h" is refused instead of read as 30m or 5h.
+  const units = s.match(UNIT_FORM);
+  if (!units) return null;
+  const [, first, firstUnit, second, secondUnit] = units;
+  if (secondUnit && firstUnit[0] === secondUnit[0]) return null;
 
+  const toMinutes = (amount: string, unit: string) =>
+    Number(amount) * (unit[0] === "h" ? 60 : 1);
   const total =
-    (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
-  return Math.round(total);
+    toMinutes(first, firstUnit) +
+    (secondUnit ? toMinutes(second, secondUnit) : 0);
+  const rounded = Math.round(total);
+  // Zero clears an estimate, so it has to be what was typed.
+  return rounded === 0 && total > 0 ? null : rounded;
 }
 
 /** Format a minutes value as "45m", "1h", or "1h 30m". */
