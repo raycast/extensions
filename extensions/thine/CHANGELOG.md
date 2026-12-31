@@ -1,6 +1,6 @@
 # Thine Changelog
 
-## [Free Search] - {PR_MERGE_DATE}
+## [Free Search] - 2026-12-31
 
 - Clarify that any Thine account can connect and show when searches cover only the last 7 days.
 
