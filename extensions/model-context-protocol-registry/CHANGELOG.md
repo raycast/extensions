@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GetHuman MCP Server] - {PR_MERGE_DATE}
+
+- Add GetHuman to the official registry: find how to reach a company's customer service, with phone numbers, hours, the best time to call, wait times, and tips for the phone menu. Hosted Streamable HTTP server at https://gethuman.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
