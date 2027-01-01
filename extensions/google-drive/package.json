@@ -15,6 +15,9 @@
     "ViGeng"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "index",
