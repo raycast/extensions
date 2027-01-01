@@ -1,6 +1,6 @@
 # Glyphs Changelog
 
-## [Fix Clipped Glyphs] - {PR_MERGE_DATE}
+## [Fix Clipped Glyphs] - 2027-01-01
 
 - Fixed the tops and bottoms of glyphs in the "Circled and Squared" section being cut off
 
