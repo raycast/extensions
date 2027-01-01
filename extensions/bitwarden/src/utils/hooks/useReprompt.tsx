@@ -33,28 +33,36 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
     }
   }
 
-  async function handleConfirm(password: string) {
+  async function handleConfirm(password: string, isActive: () => boolean = () => true) {
     const attemptedBiometrics = password.length === 0 && isBiometricUnlockAvailable();
     let isPasswordCorrect = false;
     try {
       isPasswordCorrect = await session.confirmMasterPassword(password);
     } catch (error) {
       captureException("Failed to confirm master password", error);
+      if (!isActive()) return;
       await showFailureToast(error, { title: "Confirmation failed" });
-      if (attemptedBiometrics) await reopenWindow();
+      if (attemptedBiometrics && isActive()) await reopenWindow();
       return;
     }
+
+    if (!isActive()) return;
 
     if (!isPasswordCorrect) {
       if (attemptedBiometrics) {
         await showToast(Toast.Style.Failure, "Confirmation failed", "Enter your master password to confirm");
-        await reopenWindow();
+        if (isActive()) await reopenWindow();
       } else {
         await showToast(Toast.Style.Failure, "Failed to unlock vault", "Check your credentials");
       }
       return;
     }
-    if (attemptedBiometrics) await reopenWindow();
+
+    if (attemptedBiometrics) {
+      await reopenWindow();
+      if (!isActive()) return;
+    }
+
     pop();
 
     /* using a setTimeout here fixes a bug where the RepromptForm flashes when you pop back to the previous screen.

@@ -1,34 +1,43 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { captureException } from "~/utils/development";
 import { platform } from "~/utils/platform";
 import { isBiometricUnlockAvailable } from "~/utils/preferences";
 
 export type RepromptFormProps = {
   description: string;
-  onConfirm: (password: string) => void | Promise<void>;
+  onConfirm: (password: string, isActive?: () => boolean) => void | Promise<void>;
 };
 
 const RepromptForm = (props: RepromptFormProps) => {
   const { description, onConfirm } = props;
   const biometricsAvailable = isBiometricUnlockAvailable();
+  const isMountedRef = useRef(true);
 
   const [isLoading, setIsLoading] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Same pattern as the unlock form: no actions while verifying, so a stray ↵ can't
   // trigger a second verification while the CLI is still running.
   async function handleConfirm(password: string) {
+    const isActive = () => isMountedRef.current;
     setIsLoading(true);
     try {
-      await onConfirm(password);
+      await onConfirm(password, isActive);
     } catch (error) {
       captureException("Failed to confirm master password", error);
-      await showFailureToast(error, { title: "Confirmation failed" });
+      if (isActive()) await showFailureToast(error, { title: "Confirmation failed" });
     } finally {
-      setIsLoading(false);
+      if (isActive()) setIsLoading(false);
     }
   }
 

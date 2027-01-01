@@ -550,6 +550,8 @@ jest.mock(
 jest.mock(
   "react",
   () => ({
+    createContext: jest.fn(() => ({ Provider: jest.fn(), Consumer: jest.fn() })),
+    useContext: jest.fn(),
     useEffect: jest.fn((fn) => fn()),
     useRef: jest.fn((current) => ({ current })),
     useState: jest.fn((initial) => {

@@ -14,6 +14,7 @@ import {
 import { SessionState } from "~/types/session";
 import { Cache } from "~/utils/cache";
 import { captureException } from "~/utils/development";
+import { InvalidSessionTokenError, NotLoggedInError, VaultIsLockedError } from "~/utils/errors";
 import useOnceEffect from "~/utils/hooks/useOnceEffect";
 import { hashMasterPasswordForReprompting } from "~/utils/passwords";
 import { platform } from "~/utils/platform";
@@ -41,6 +42,7 @@ export function SessionProvider(props: SessionProviderProps) {
   const bitwarden = useBitwarden();
   const [state, dispatch] = useSessionReducer();
   const pendingActionRef = useRef<Promise<any>>(Promise.resolve());
+  const sessionGenerationRef = useRef(0);
 
   useOnceEffect(bootstrapSession, bitwarden);
 
@@ -96,6 +98,7 @@ export function SessionProvider(props: SessionProviderProps) {
   }
 
   async function handleUnlock(password: string | null, token: string) {
+    sessionGenerationRef.current += 1;
     const passwordHash = password ? await hashMasterPasswordForReprompting(password) : BIOMETRIC_REPROMPT_HASH;
     await SessionStorage.saveSession(token, passwordHash);
     await LocalStorage.removeItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
@@ -103,12 +106,14 @@ export function SessionProvider(props: SessionProviderProps) {
   }
 
   async function handleLock(reason?: string) {
+    sessionGenerationRef.current += 1;
     await cleanupPostLock();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "lock" });
   }
 
   async function handleLogout(reason?: string) {
+    sessionGenerationRef.current += 1;
     await cleanupPostLogout();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "logout" });
@@ -116,21 +121,18 @@ export function SessionProvider(props: SessionProviderProps) {
 
   /**
    * Runs a verification unlock. Both unlock methods clear the CLI wrapper's session
-   * token before invoking the CLI, so a failed verification (wrong password, dismissed
-   * Touch ID) must restore the previous token — otherwise later vault reads run without
-   * a session while the UI still shows the vault unlocked. On success the unlock
-   * listener has already adopted the rotated key, so there is nothing to restore.
+   * token before invoking the CLI, so a recoverable failed verification (wrong password,
+   * dismissed Touch ID) must restore the previous token while the session is still active —
+   * otherwise later vault reads run without a session while the UI still shows unlocked.
+   * On success, logout, lock, or session replacement, the previous token is not restored.
    */
-  async function verifyThroughUnlock(verify: () => Promise<{ error?: unknown }>): Promise<boolean> {
-    const previousToken = state.token;
-    try {
-      const { error } = await verify();
-      if (!error) return true;
-    } catch {
-      // Verification errors (wrong password, canceled prompt) surface as `false`.
-    }
-    if (previousToken) bitwarden.setSessionToken(previousToken);
-    return false;
+  function verifyThroughUnlock(verify: () => Promise<{ error?: unknown }>): Promise<boolean> {
+    return verifySessionThroughUnlock({
+      bitwarden,
+      previousToken: state.token,
+      getGeneration: () => sessionGenerationRef.current,
+      verify,
+    });
   }
 
   async function confirmMasterPassword(password: string): Promise<boolean> {
@@ -177,6 +179,33 @@ export function SessionProvider(props: SessionProviderProps) {
       {showUnlockForm && unlock ? <UnlockForm pendingAction={pendingActionRef.current} /> : _children}
     </SessionContext.Provider>
   );
+}
+
+export async function verifySessionThroughUnlock(params: {
+  bitwarden: { setSessionToken: (token: string) => void };
+  previousToken?: string;
+  getGeneration: () => number;
+  verify: () => Promise<{ error?: unknown }>;
+}): Promise<boolean> {
+  const { bitwarden, previousToken, getGeneration, verify } = params;
+  const startGeneration = getGeneration();
+  let verificationError: unknown;
+  try {
+    const { error } = await verify();
+    if (!error) return true;
+    verificationError = error;
+  } catch (error) {
+    // Verification errors (wrong password, canceled prompt) surface as `false`.
+    verificationError = error;
+  }
+  const sessionInvalidated =
+    verificationError instanceof NotLoggedInError ||
+    verificationError instanceof InvalidSessionTokenError ||
+    verificationError instanceof VaultIsLockedError;
+  if (previousToken && !sessionInvalidated && getGeneration() === startGeneration) {
+    bitwarden.setSessionToken(previousToken);
+  }
+  return false;
 }
 
 export async function cleanupPostLock() {
