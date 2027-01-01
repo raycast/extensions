@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GetAppNiche MCP Server] - 2027-01-01
+
+- Add GetAppNiche to the official registry: App Store and Google Play app search with revenue and download estimates, app history, keyword difficulty and reviews. Hosted Streamable HTTP server at https://api.getappniche.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an npm package with an API key for other clients. Requires a paid plan.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
