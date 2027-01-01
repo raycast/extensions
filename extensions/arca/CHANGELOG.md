@@ -1,5 +1,12 @@
 # Arca Changelog
 
+## [Widgets & Widget Filters] - 2027-01-01
+
+- Add seven Root Search widgets: Planned Tasks, My Tasks, Task Pulse, Today, Upcoming Load, Task Breakdown, and Next Deadline
+- Filter each widget by workspaces, lists, statuses, priorities, and labels from the widget action panel
+- Add per-widget settings for upcoming window, focus mode, dates, status names, and task IDs
+- Include task labels in widget data
+
 ## [Embed Links, Mermaid & Raycast API Update] - 2026-12-20
 
 - Render Arca document, mindmap and project embeds as links and Mermaid diagrams as fenced code blocks

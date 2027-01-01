@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocalStorage } from "@raycast/utils";
 import { List, getPreferenceValues, showToast, Toast } from "@raycast/api";
-import { BASE_URL, DONE_CATEGORIES, Task, Workspace, TaskItem } from "./shared";
-
-type Me = { id: number; name: string };
+import { DONE_CATEGORIES, fetchAssignedTasks, Task, TaskItem, Workspace } from "./shared";
+import WidgetFilterForm from "./widget-filter-form";
 
 const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"] as const;
 const PRIORITY_LABELS: Record<string, string> = {
@@ -14,7 +13,19 @@ const PRIORITY_LABELS: Record<string, string> = {
   none: "None",
 };
 
-export default function Command() {
+type MyTasksLaunchContext = {
+  configureWidget?: boolean;
+  widget?: string;
+};
+
+export default function Command({ launchContext }: { launchContext?: MyTasksLaunchContext }) {
+  if (launchContext?.configureWidget) {
+    return <WidgetFilterForm widget={launchContext.widget} />;
+  }
+  return <MyTasksView />;
+}
+
+function MyTasksView() {
   const { apiKey, showCompletedTasks } = getPreferenceValues<Preferences>();
 
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -27,41 +38,21 @@ export default function Command() {
   useEffect(() => {
     async function load() {
       try {
-        // 1. Get current user
-        const meRes = await fetch(`${BASE_URL}/me`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        if (!meRes.ok) throw new Error("Failed to fetch current user");
-        const me: Me = await meRes.json();
-
-        // 2. Get all workspaces
-        const wsRes = await fetch(`${BASE_URL}/workspaces`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        if (!wsRes.ok) throw new Error("Failed to fetch workspaces");
-        const loadedWorkspaces: Workspace[] = await wsRes.json();
+        const {
+          workspaces: loadedWorkspaces,
+          slugMap,
+          tasks: allTasks,
+          failedWorkspaces,
+        } = await fetchAssignedTasks(apiKey);
         setWorkspaces(loadedWorkspaces);
-        setSlugMap(new Map(loadedWorkspaces.map((ws) => [ws.id, ws.slug])));
-
-        // 3. For each workspace, fetch tasks assigned to me (all pages)
-        const allTasks: Task[] = [];
-        await Promise.all(
-          loadedWorkspaces.map(async (ws) => {
-            let page = 1;
-            while (true) {
-              const res = await fetch(
-                `${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`,
-                { headers: { Authorization: `Bearer ${apiKey}` } },
-              );
-              if (!res.ok) break;
-              const data = await res.json();
-              const items: Task[] = data.data || [];
-              allTasks.push(...items);
-              if (page >= (data.total_pages ?? 1)) break;
-              page++;
-            }
-          }),
-        );
+        setSlugMap(slugMap);
+        if (failedWorkspaces?.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load some workspaces",
+            message: failedWorkspaces.join(", "),
+          });
+        }
 
         // Sort: incomplete first, then by due date within each priority group
         allTasks.sort((a, b) => {
