@@ -30,6 +30,8 @@
 - Fix Move up and Move Down moving hidden tasks out of place.
 - Fix durations like `-30m`, `.5h`, or `1.5` being read as a different time.
   They now show an error; type `1.5h` for an hour and a half.
+- Keep the saved channel list when refreshing it fails partway, and say so.
+- Only open a task's linked item when its link is a web address.
 - Sign out from an empty list too, and hide Move up and Move Down while
   searching, where they could move a task past one you can't see.
 - Fix submitting Add Task or Add Subtasks twice in a row creating duplicates.

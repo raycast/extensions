@@ -45,9 +45,13 @@ export function useChannels(): Channels {
     return () => clearTimeout(id);
   }, [query]);
 
-  const { data, isLoading, revalidate } = useCachedPromise(loadChannels, [], {
-    onError: (error) => reportError(error, "Failed to load channels"),
-  });
+  const { data, isLoading, revalidate } = useCachedPromise(
+    loadChannels,
+    [true],
+    {
+      onError: (error) => reportError(error, "Failed to load channels"),
+    },
+  );
 
   const stored = useMemo(() => data ?? [], [data]);
 
@@ -107,7 +111,7 @@ export function useChannels(): Channels {
           success: "Channels refreshed",
           failure: "Failed to refresh channels",
         },
-        refreshChannels,
+        () => refreshChannels(),
       );
       if (ok) revalidate();
     },

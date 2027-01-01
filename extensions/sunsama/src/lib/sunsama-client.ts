@@ -8,8 +8,15 @@ import {
   DEFAULT_CHANNEL_KEY,
   LAST_CHANNEL_KEY,
 } from "./account-data";
-import { AuthRequiredError } from "./errors";
-import { callTool, callToolJson, readResourceJson, readSignedIn } from "./mcp";
+import { AuthRequiredError, RateLimitError } from "./errors";
+import {
+  callTool,
+  callToolJson,
+  clearIfSignedOut,
+  isSignedIn,
+  readResourceJson,
+  readSignedIn,
+} from "./mcp";
 import { parseDuration } from "./time";
 import { htmlToMarkdown } from "./notes";
 import {
@@ -23,6 +30,7 @@ import {
 } from "./types";
 import { isAfterDay, todayString } from "./date";
 import { isPriority } from "./priority";
+import { webUrl } from "./urls";
 import { dedupeWeek, weekDays } from "./week";
 
 // ---------------------------------------------------------------------------
@@ -104,24 +112,39 @@ async function searchChannelsRaw(
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 
-/** Run tasks a few at a time so a full sweep doesn't fire dozens at once. */
+/**
+ * Run tasks a few at a time so a full sweep doesn't fire dozens at once.
+ * `failure` is the last error when some failed, meaning `results` has gaps.
+ */
 async function inBatches<T>(
   tasks: Array<() => Promise<T[]>>,
   size = 6,
-): Promise<T[][]> {
-  const out: T[][] = [];
+): Promise<{ results: T[][]; failure?: unknown }> {
+  const results: T[][] = [];
+  let failure: unknown;
   for (let i = 0; i < tasks.length; i += size) {
     // A single failed lookup shouldn't empty the picker, but being signed out
     // ends the sweep: carrying on would open the sign-in page.
     const batch = tasks.slice(i, i + size).map((run) =>
       run().catch((error): T[] => {
         if (error instanceof AuthRequiredError) throw error;
+        failure = error;
         return [];
       }),
     );
-    out.push(...(await Promise.all(batch)));
+    results.push(...(await Promise.all(batch)));
+    // The rest would only be turned away too.
+    if (failure instanceof RateLimitError) break;
   }
-  return out;
+  return { results, failure };
+}
+
+/** Store something about the account, unless it has been signed out of. */
+async function saveForAccount(key: string, value: unknown): Promise<boolean> {
+  const text = JSON.stringify(value);
+  if (!(await isSignedIn())) return false;
+  await LocalStorage.setItem(key, text);
+  return true;
 }
 
 /**
@@ -133,13 +156,17 @@ async function inBatches<T>(
  * different 25-item window, and merging them covers the whole set. Categories
  * are swept separately, and included in the result — Sunsama lets a task be
  * assigned straight to one ("Work", "My Stuff"), which is verified behaviour.
+ * `failure` is set when some lookups failed, so channels may be missing.
  */
-async function sweepAllChannels(): Promise<Channel[]> {
+async function sweepAllChannels(): Promise<{
+  channels: Channel[];
+  failure?: unknown;
+}> {
   const categories = await searchChannelsRaw("category", { isCategory: true });
 
   // Never send `isCategory: false` — pairing it with categoryStreamId makes
   // the server return an empty set for a query that otherwise matches fine.
-  const results = await inBatches([
+  const { results, failure } = await inBatches([
     // Unscoped, so each window can span every category.
     ...LETTERS.map((letter) => () => searchChannelsRaw(letter)),
     // Scoped as well, so a large category still gets windows of its own
@@ -155,7 +182,10 @@ async function sweepAllChannels(): Promise<Channel[]> {
   for (const channel of [...categories, ...results.flat()]) {
     byId.set(channel.id, channel);
   }
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const channels = [...byId.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  return { channels, failure };
 }
 
 /**
@@ -163,9 +193,14 @@ async function sweepAllChannels(): Promise<Channel[]> {
  *
  * Building it costs dozens of requests, and channels rarely change, so the
  * sweep runs once and the result is stored. Every later read comes from
- * storage until `refreshChannels` is called.
+ * storage until `refreshChannels` is called. `allowPartial` settles for what
+ * was found when some lookups fail. The pickers use it, since they also search
+ * for what is typed, and repeating the sweep on every form would be worse.
  */
-export async function loadChannels(): Promise<Channel[]> {
+export async function loadChannels(allowPartial = false): Promise<Channel[]> {
+  // Storage answers without connecting, which is where a logout from Raycast's
+  // settings is otherwise noticed.
+  await clearIfSignedOut();
   const raw = await LocalStorage.getItem<string>(CHANNELS_KEY);
   if (raw) {
     try {
@@ -175,14 +210,22 @@ export async function loadChannels(): Promise<Channel[]> {
       // Unreadable — sweep again below.
     }
   }
-  return refreshChannels();
+  return refreshChannels(allowPartial);
 }
 
-/** Re-sweep the server and replace the stored list. */
-export async function refreshChannels(): Promise<Channel[]> {
+/**
+ * Re-sweep the server and replace the stored list. Without `allowPartial`, a
+ * sweep with failed lookups leaves it alone rather than drop channels.
+ */
+export async function refreshChannels(
+  allowPartial = false,
+): Promise<Channel[]> {
   // Checked as a whole, so a sign-out partway can't mix two accounts' channels.
-  const channels = await readSignedIn(sweepAllChannels);
-  await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
+  const { channels, failure } = await readSignedIn(sweepAllChannels);
+  if (failure && !(allowPartial && channels.length > 0)) throw failure;
+  if (!(await saveForAccount(CHANNELS_KEY, channels))) {
+    throw new AuthRequiredError();
+  }
   return channels;
 }
 
@@ -222,7 +265,7 @@ export async function rememberChannels(found: Channel[]): Promise<void> {
   const merged = [...byId.values()].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
-  await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(merged));
+  await saveForAccount(CHANNELS_KEY, merged);
 }
 
 export interface DefaultChannel {
@@ -250,18 +293,17 @@ export async function getDefaultChannel(): Promise<DefaultChannel | null> {
 export async function setDefaultChannel(
   channel: DefaultChannel | null,
 ): Promise<void> {
-  if (channel)
-    await LocalStorage.setItem(DEFAULT_CHANNEL_KEY, JSON.stringify(channel));
-  else await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
+  if (!channel) {
+    await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
+  } else if (!(await saveForAccount(DEFAULT_CHANNEL_KEY, channel))) {
+    throw new AuthRequiredError();
+  }
 }
 
 /** Record the channel a task was just created in, with when it happened. */
 export async function rememberLastChannel(name: string): Promise<void> {
   if (!name) return;
-  await LocalStorage.setItem(
-    LAST_CHANNEL_KEY,
-    JSON.stringify({ name, at: Date.now() }),
-  );
+  await saveForAccount(LAST_CHANNEL_KEY, { name, at: Date.now() });
 }
 
 /**
@@ -405,7 +447,7 @@ function projectTask(t: McpTask): Task {
     timeEstimate: minutes(t.timeEstimate),
     channelName: t.channel || undefined,
     category: t.category || undefined,
-    integrationUrl: integration?.url,
+    integrationUrl: webUrl(integration?.url)?.href,
     integrationService: integration?.service,
     integrationId: integration?.externalId || undefined,
     integrationAccount: integration?.displayIdentifier || undefined,

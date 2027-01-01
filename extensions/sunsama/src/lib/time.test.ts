@@ -59,6 +59,9 @@ describe("parseDuration", () => {
       "1.5",
       "0.4",
       "0.3m",
+      "1.5m",
+      "1h 0.5m",
+      "1:5",
     ]) {
       expect(parseDuration(input), input).toBeNull();
     }

@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { taskUrl, taskWebUrl, workspaceSlug } from "./urls";
+import { isOnSite, taskUrl, taskWebUrl, webUrl, workspaceSlug } from "./urls";
+
+describe("webUrl", () => {
+  it("accepts web addresses", () => {
+    expect(webUrl("https://trello.com/c/a?b=1#c")?.href).toBe(
+      "https://trello.com/c/a?b=1#c",
+    );
+    expect(webUrl("HTTP://example.com")?.href).toBe("http://example.com/");
+  });
+
+  it("refuses anything else", () => {
+    for (const address of [
+      undefined,
+      "",
+      "trello.com/c/a",
+      "file:///C:/Windows/System32/calc.exe",
+      "javascript:alert(1)",
+      "ms-settings:",
+      "raycast://extensions/a/b/c",
+    ]) {
+      expect(webUrl(address), address).toBeUndefined();
+    }
+  });
+});
+
+describe("isOnSite", () => {
+  it("matches the site and its subdomains only", () => {
+    const on = (url: string) => isOnSite(new URL(url), "todoist.com");
+    expect(on("https://todoist.com/app")).toBe(true);
+    expect(on("https://app.todoist.com/app")).toBe(true);
+    expect(on("https://nottodoist.com/app")).toBe(false);
+    expect(on("https://example.com/todoist.com/task/1")).toBe(false);
+  });
+});
 
 describe("workspaceSlug", () => {
   it("reads the slug out of a full task URL", () => {

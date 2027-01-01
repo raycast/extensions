@@ -5,6 +5,7 @@ import { escapeMarkdown } from "../lib/notes";
 import { PRIORITIES } from "../lib/priority";
 import { formatDuration, formatElapsed, liveTrackedSeconds } from "../lib/time";
 import { Task } from "../lib/types";
+import { webUrl } from "../lib/urls";
 
 interface Props {
   task: Task;
@@ -159,14 +160,14 @@ export const TaskDetail = memo(function TaskDetail({
               target={sunsamaUrl}
             />
           )}
-          {integration && task.integrationUrl && (
+          {integration && webUrl(task.integrationUrl) && (
             <Metadata.Link
               title="Linked To"
               text={integration}
-              target={task.integrationUrl}
+              target={task.integrationUrl!}
             />
           )}
-          {integration && !task.integrationUrl && (
+          {integration && !webUrl(task.integrationUrl) && (
             <Metadata.Label title="Linked To" text={integration} />
           )}
           {task.integrationId && (

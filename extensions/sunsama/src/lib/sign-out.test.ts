@@ -4,6 +4,13 @@ const store = new Map<string, string>();
 let tokens: Record<string, unknown> | undefined;
 const authorize = vi.fn();
 let onTool = async () => undefined as void;
+/** The access token the server takes. */
+let accepted = "new";
+/** Replaces the server's answer to a refresh, but not to a sign-in. */
+let refusal: (() => Response) | undefined;
+/** One reply to a tool call in place of the usual one. */
+let failure: Response | undefined;
+let onStore: (key: string) => void = () => undefined;
 const caches = new Map<string, Map<string, string>>();
 
 vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
@@ -15,7 +22,10 @@ vi.mock("@raycast/api", () => ({
   showToast: vi.fn(),
   LocalStorage: {
     getItem: async (key: string) => store.get(key),
-    setItem: async (key: string, value: string) => void store.set(key, value),
+    setItem: async (key: string, value: string) => {
+      store.set(key, value);
+      onStore(key);
+    },
     removeItem: async (key: string) => void store.delete(key),
   },
   OAuth: {
@@ -61,8 +71,10 @@ function serve(onRefresh: () => Promise<void>, onRead = onRefresh) {
     if (path === "/token") {
       refreshed();
       await onRefresh();
+      const grant = new URLSearchParams(String(init?.body)).get("grant_type");
+      if (refusal && grant === "refresh_token") return refusal();
       return json({
-        access_token: "new",
+        access_token: accepted,
         token_type: "Bearer",
         refresh_token: "r2",
       });
@@ -78,7 +90,9 @@ function serve(onRefresh: () => Promise<void>, onRead = onRefresh) {
     }
     if (path !== "/mcp") return new Response("", { status: 404 });
     if (init?.method === "GET") return new Response("", { status: 405 });
-    if (new Headers(init?.headers).get("authorization") !== "Bearer new") {
+    if (
+      new Headers(init?.headers).get("authorization") !== `Bearer ${accepted}`
+    ) {
       return new Response("", { status: 401 });
     }
     const message = JSON.parse(String(init?.body));
@@ -95,6 +109,7 @@ function serve(onRefresh: () => Promise<void>, onRead = onRefresh) {
     }
     if (message.method === "tools/call") {
       await onTool();
+      if (failure) return failure;
       const text = '{"channels":[{"id":"1","name":"Work"}]}';
       return json({
         jsonrpc: "2.0",
@@ -122,6 +137,10 @@ beforeEach(() => {
   tokens = { accessToken: "old", refreshToken: "r1" };
   authorize.mockReset();
   onTool = async () => undefined;
+  onStore = () => undefined;
+  accepted = "new";
+  refusal = undefined;
+  failure = undefined;
   // Nothing may reach the real server; `serve` replaces this.
   vi.stubGlobal("fetch", () => Promise.reject(new Error("no network")));
 });
@@ -246,5 +265,223 @@ describe("stored account data", () => {
     await expect(client.refreshChannels()).rejects.toThrow("sign-in required");
     expect(store.has("sunsama-channels")).toBe(false);
     expect(authorize).not.toHaveBeenCalled();
+  });
+
+  it("isn't listed from storage after that logout", async () => {
+    serve(async () => undefined);
+    authorize.mockRejectedValue(new Error("dismissed"));
+    tokens = undefined;
+    const { default: getChannels } = await import("../tools/get-channels");
+    await expect(getChannels()).rejects.toThrow("sign-in required");
+    expect(store.has("sunsama-channels")).toBe(false);
+  });
+
+  it("isn't saved once signed out", async () => {
+    store.clear();
+    tokens = undefined;
+    const client = await import("./sunsama-client");
+    await client.rememberLastChannel("Work");
+    await expect(
+      client.setDefaultChannel({ id: "1", name: "Work" }),
+    ).rejects.toThrow("sign-in required");
+    expect(store.size).toBe(0);
+  });
+});
+
+describe("a logout from Raycast's settings", () => {
+  it("isn't undone when it lands while a refresh is being stored", async () => {
+    // Armed once the server has answered; the issuer is the last write before.
+    serve(async () => {
+      onStore = (key) => {
+        if (key === "sunsama-mcp-token-issuer") tokens = undefined;
+      };
+    });
+    const mcp = await import("./mcp");
+    await expect(mcp.readResourceJson("sunsama://x")).rejects.toThrow();
+    expect(tokens).toBeUndefined();
+  });
+
+  it("discards data that arrives after it", async () => {
+    serve(
+      async () => undefined,
+      async () => void (tokens = undefined),
+    );
+    const mcp = await import("./mcp");
+    await expect(mcp.readResourceJson("sunsama://x")).rejects.toThrow(
+      "sign-in required",
+    );
+  });
+
+  it("discards it even once someone else has signed in", async () => {
+    let clear = async () => undefined as unknown;
+    serve(
+      async () => undefined,
+      async () => {
+        tokens = undefined;
+        await clear();
+        tokens = { accessToken: "other", refreshToken: "other-r" };
+      },
+    );
+    const mcp = await import("./mcp");
+    clear = mcp.clearIfSignedOut;
+    await expect(mcp.readResourceJson("sunsama://x")).rejects.toThrow(
+      "sign-in required",
+    );
+    expect(tokens?.accessToken).toBe("other");
+  });
+
+  it("isn't taken for an expired sign-in", async () => {
+    serve(async () => {
+      tokens = undefined;
+      throw new Error("refused");
+    });
+    authorize.mockRejectedValue(new Error("dismissed"));
+    const mcp = await import("./mcp");
+    await expect(mcp.readResourceJson("sunsama://x")).rejects.toThrow();
+    expect(store.has("sunsama-mcp-expired")).toBe(false);
+  });
+
+  it("is noticed for a sign-in from before that was recorded", async () => {
+    const mcp = await import("./mcp");
+    await mcp.clearIfSignedOut();
+    tokens = undefined;
+    await mcp.clearIfSignedOut();
+    const first = store.get("sunsama-mcp-sign-out");
+    expect(first).toBeTruthy();
+    // Once per logout, or it would end the sign-in that follows.
+    await mcp.clearIfSignedOut();
+    expect(store.get("sunsama-mcp-sign-out")).toBe(first);
+  });
+
+  it("still lets the user sign in again", async () => {
+    serve(async () => undefined);
+    authorize.mockResolvedValue({ authorizationCode: "code" });
+    tokens = undefined;
+    store.set("sunsama-mcp-signed-in", "true");
+    const mcp = await import("./mcp");
+    expect(await mcp.readResourceJson("sunsama://x")).toEqual({ ok: true });
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(tokens).toMatchObject({ accessToken: "new" });
+  });
+});
+
+describe("an expired sign-in", () => {
+  const refusals = {
+    standard: () => json({ error: "invalid_grant" }, 400),
+    unusual: () => new Response("token revoked", { status: 401 }),
+    "another standard one": () => json({ error: "invalid_token" }, 401),
+  };
+
+  it("asks once, on the next try, when it ends with a form open", async () => {
+    tokens = { accessToken: "new", refreshToken: "r1" };
+    serve(async () => undefined);
+    authorize.mockResolvedValue({ authorizationCode: "code" });
+    const mcp = await import("./mcp");
+    await mcp.callTool("create_task");
+
+    accepted = "newer";
+    refusal = refusals.standard;
+    const called = vi.fn();
+    onTool = async () => called();
+    await expect(mcp.callTool("create_task")).rejects.toThrow(
+      "sign-in required",
+    );
+    expect(authorize).not.toHaveBeenCalled();
+
+    await mcp.callTool("create_task");
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(called).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(Object.entries(refusals))(
+    "asks to sign in again after a refusal (%s)",
+    async (_name, reply) => {
+      serve(async () => undefined);
+      refusal = reply;
+      authorize.mockResolvedValue({ authorizationCode: "code" });
+      const mcp = await import("./mcp");
+      expect(await mcp.readResourceJson("sunsama://x")).toEqual({ ok: true });
+      expect(authorize).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["an outage", () => new Response("", { status: 503 })],
+    ["a wrong address", () => new Response("", { status: 404 })],
+    [
+      "a lost connection",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])("keeps the sign-in through %s", async (_name, reply) => {
+    serve(async () => undefined);
+    refusal = reply;
+    const mcp = await import("./mcp");
+    await expect(mcp.readResourceJson("sunsama://x")).rejects.toThrow(
+      "Couldn't reach Sunsama",
+    );
+    expect(authorize).not.toHaveBeenCalled();
+    expect(tokens?.refreshToken).toBe("r1");
+
+    // And it works again once Sunsama does.
+    refusal = undefined;
+    expect(await mcp.readResourceJson("sunsama://x")).toEqual({ ok: true });
+  });
+
+  it("isn't read into an error page that mentions 401", async () => {
+    tokens = { accessToken: "new", refreshToken: "r1" };
+    serve(async () => undefined);
+    const mcp = await import("./mcp");
+    await mcp.callTool("create_task");
+    failure = new Response("request 84011429 failed", { status: 502 });
+    await expect(mcp.callTool("create_task")).rejects.toThrow("84011429");
+  });
+
+  it("sends a change again, once, after missing a renewal", async () => {
+    serve(async () => undefined);
+    const mcp = await import("./mcp");
+    await mcp.callTool("create_task");
+    // Turned away, renewed, and turned away again on the same connection.
+    accepted = "newer";
+    refusal = () => {
+      refusal = undefined;
+      accepted = "newest";
+      return json({
+        access_token: "newer",
+        token_type: "Bearer",
+        refresh_token: "r3",
+      });
+    };
+    const called = vi.fn();
+    onTool = async () => called();
+    await mcp.callTool("create_task");
+    expect(called).toHaveBeenCalledTimes(1);
+    expect(authorize).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshing channels", () => {
+  beforeEach(() => {
+    tokens = { accessToken: "new", refreshToken: "r2" };
+    store.set("sunsama-channels", '[{"id":"9","name":"Saved"}]');
+    let calls = 0;
+    onTool = async () => {
+      if (++calls === 10) throw new Error("lost connection");
+    };
+    serve(async () => undefined);
+  });
+
+  it("keeps the saved list when a lookup fails", async () => {
+    const client = await import("./sunsama-client");
+    await expect(client.refreshChannels()).rejects.toThrow("lost connection");
+    expect(store.get("sunsama-channels")).toContain("Saved");
+  });
+
+  it("settles for what was found when a picker has no list yet", async () => {
+    store.delete("sunsama-channels");
+    const client = await import("./sunsama-client");
+    expect(await client.loadChannels(true)).toHaveLength(1);
+    expect(store.get("sunsama-channels")).toContain("Work");
   });
 });

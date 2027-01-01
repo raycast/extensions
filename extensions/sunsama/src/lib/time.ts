@@ -13,7 +13,7 @@ const UNIT_FORM = new RegExp(
 /**
  * Parse a human duration into minutes. Accepts:
  *   - a plain number → minutes ("90" → 90)
- *   - h:mm clock form ("1:15" → 75)
+ *   - h:mm clock form ("1:15" → 75), always with two minute digits
  *   - unit forms, combinable ("1h", "1hr", "30m", "30 min", "1h 30m", "1.5h")
  *   - Sunsama's MCP strings ("1 hours and 55 minutes", "0 minutes")
  * Returns null when the input can't be understood (empty or unrecognized).
@@ -23,7 +23,7 @@ export function parseDuration(input: string): number | null {
   if (!s) return null;
 
   // h:mm (e.g. 1:15 → 75)
-  const clock = s.match(/^(\d+):([0-5]?\d)$/);
+  const clock = s.match(/^(\d+):([0-5]\d)$/);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
 
   // bare number → minutes. "1.5" is refused, since it more likely means hours.
@@ -35,6 +35,12 @@ export function parseDuration(input: string): number | null {
   if (!units) return null;
   const [, first, firstUnit, second, secondUnit] = units;
   if (secondUnit && firstUnit[0] === secondUnit[0]) return null;
+  // "1.5m" would have to be saved as some other number of minutes.
+  const isPartMinute = (amount: string, unit = "") =>
+    unit[0] === "m" && !Number.isInteger(Number(amount));
+  if (isPartMinute(first, firstUnit) || isPartMinute(second, secondUnit)) {
+    return null;
+  }
 
   const toMinutes = (amount: string, unit: string) =>
     Number(amount) * (unit[0] === "h" ? 60 : 1);

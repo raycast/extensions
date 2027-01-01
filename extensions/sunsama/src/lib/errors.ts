@@ -31,7 +31,7 @@ export async function reportError(
     await showToast({
       style: Toast.Style.Failure,
       title: "Sign in to Sunsama",
-      message: "Authorization expired or missing — run the command again.",
+      message: "Your sign-in is missing or has expired. Try again to sign in.",
     });
     return;
   }
