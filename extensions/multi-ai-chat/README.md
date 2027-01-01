@@ -26,7 +26,7 @@ Tabs open sequentially in this order:
 
 If one tab fails to open, the extension records the failure and continues with the remaining tabs.
 
-Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok gets the prompt typed too, but sends it only when **Auto-send Grok prompts** is enabled. This requires Google Chrome, Vivaldi, Brave, Ardia, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself, and the Grok prompt is copied to the clipboard for you to paste.
+Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok gets the prompt typed too, but sends it only when **Auto-send Grok prompts** is enabled. This requires Ardia with its **Command Line** plugin on, or Google Chrome, Vivaldi, Brave, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself, and the Grok prompt is copied to the clipboard for you to paste.
 
 ### Saved Prompts
 
@@ -66,7 +66,7 @@ Estimate the probability of the outcome of this market: {browser-url}
 
 Saved prompts that open ChatGPT can also pick a ChatGPT model (Instant, Thinking, or Pro) and open a temporary chat that stays out of your ChatGPT history. These options use ChatGPT's undocumented `model` and `temporary-chat` URL parameters, so ChatGPT may change or ignore them.
 
-A saved prompt can also choose ChatGPT's reasoning level (Instant, Medium, High, Extra High, or Pro). After the tab opens, the extension sets the level on chatgpt.com and sends the prompt. ChatGPT's level slider also switches between Instant, Thinking, and Pro, so a level takes precedence over the model's variant: for example, the GPT-6 Pro model with the High level is sent at High, not with Pro. This works in Chrome, Vivaldi, Brave, Ardia, or Edge with **Allow JavaScript from Apple Events** enabled (see Grok below). If the level can't be set, the prompt is still sent with ChatGPT's current level and Raycast shows a warning.
+A saved prompt can also choose ChatGPT's reasoning level (Instant, Medium, High, Extra High, or Pro). After the tab opens, the extension sets the level on chatgpt.com and sends the prompt. ChatGPT's level slider also switches between Instant, Thinking, and Pro, so a level takes precedence over the model's variant: for example, the GPT-6 Pro model with the High level is sent at High, not with Pro. This works in Ardia with its **Command Line** plugin on, or in Chrome, Vivaldi, Brave, or Edge with **Allow JavaScript from Apple Events** enabled (see Grok below). If the level can't be set, the prompt is still sent with ChatGPT's current level and Raycast shows a warning.
 
 Saved prompts that open Gemini can turn on Deep research. The extension turns it on before sending, so Gemini replies with a research plan for you to start. If Deep research can't be turned on, the prompt is typed but left unsent.
 

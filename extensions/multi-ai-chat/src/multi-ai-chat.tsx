@@ -143,7 +143,7 @@ export default function MultiAIChatCommand() {
           title={name}
           info={
             id === "gemini"
-              ? "Gemini can't take a prompt from its URL, so the prompt is typed and sent after the tab opens. Requires Chrome, Vivaldi, Brave, Ardia, or Edge with Allow JavaScript from Apple Events enabled."
+              ? "Gemini can't take a prompt from its URL, so the prompt is typed and sent after the tab opens. Requires Ardia with its Command Line plugin on, or Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled."
               : undefined
           }
           defaultValue={id === "gemini" ? "0" : "1"}
