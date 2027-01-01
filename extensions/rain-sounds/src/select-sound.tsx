@@ -260,7 +260,7 @@ export default function Command() {
                 {!isBuiltIn(sound.id) && (
                   <List.Item.Detail.Metadata.Label title={isFav ? "Unpin Favorite" : "Pin Favorite"} text="⌘F" />
                 )}
-                <List.Item.Detail.Metadata.Label title="Volume ±5%" text="⌘+ / ⌘-" />
+                <List.Item.Detail.Metadata.Label title="Volume ±5%" text="⌘= / ⌘-" />
               </List.Item.Detail.Metadata>
             }
           />

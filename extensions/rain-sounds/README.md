@@ -23,7 +23,7 @@
 | **Select Sound** | View | Browse, search, filter by category, pin favorites, and play any of the 35 offline sounds |
 | **Rain Sounds** | No View | Toggle the built-in dynamic rain soundscape |
 | **Fire Sounds** | No View | Toggle the built-in dynamic fireplace soundscape |
-| **Set Volume** | View | Adjust volume using quick presets (`10%–100%`), `⌘+` / `⌘-`, or a custom value (`5–100%`) |
+| **Set Volume** | View | Adjust volume using quick presets (`10%–100%`), `⌘=` / `⌘-`, or a custom value (`5–100%`) |
 | **Stop Sounds** | No View | Immediately stop the currently playing sound |
 | **Rain Sounds Status** | Menu Bar | Menu bar icon and quick controls shown while a sound is playing |
 
@@ -35,7 +35,7 @@
 | --- | --- |
 | Play / Stop | `↵` |
 | Pin / Unpin Favorite | `⌘F` |
-| Increase Volume (`+5%`) | `⌘+` |
+| Increase Volume (`+5%`) | `⌘=` |
 | Decrease Volume (`-5%`) | `⌘-` |
 | Quick Volume Levels | `⌘⇧V` |
 | Switch Layout (Detail / Grid) | `⌘L` |
@@ -46,7 +46,7 @@
 | Action | Shortcut |
 | --- | --- |
 | Apply Selected Preset | `↵` |
-| Increase Volume (`+5%`) | `⌘+` |
+| Increase Volume (`+5%`) | `⌘=` |
 | Decrease Volume (`-5%`) | `⌘-` |
 | Set Custom Volume | `⌘⇧C` |
 
