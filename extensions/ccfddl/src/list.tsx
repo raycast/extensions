@@ -1,7 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { Deadline } from "./deadlines";
 import { areas } from "./filters";
-import { AcceptanceHistory } from "./acceptance";
 import { Item } from "./types";
 import { conferenceDetails } from "./utils";
 
@@ -10,6 +9,7 @@ const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "num
 export function ConferenceListItem({
   item,
   next,
+  acceptanceHistory,
   isShowingDetail,
   setIsShowingDetail,
   onRefresh,
@@ -18,6 +18,7 @@ export function ConferenceListItem({
 }: {
   item: Item;
   next?: Deadline;
+  acceptanceHistory: string;
   isShowingDetail: boolean;
   setIsShowingDetail: (showing: boolean) => void;
   onRefresh: () => void;
@@ -69,16 +70,11 @@ export function ConferenceListItem({
             content={`${item.title}: ${item.description}`}
             shortcut={{ modifiers: ["cmd"], key: "c" }}
           />
-          <Action.Push
-            title="View Acceptance History"
-            icon={Icon.BarChart}
-            target={<AcceptanceHistory item={item} />}
-          />
         </ActionPanel>
       }
       detail={
         <List.Item.Detail
-          markdown={markdown}
+          markdown={`${markdown}\n\n### Acceptance History\n\n${acceptanceHistory}`}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label title="Conference" text={item.title} />

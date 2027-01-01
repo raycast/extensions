@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { useState } from "react";
+import { useAcceptanceHistory } from "./acceptance";
 import { CATALOG_URL, fetchCatalog, readCatalog, saveCatalog } from "./api";
 import { nextDeadline } from "./deadlines";
 import { defaults, filterMenu } from "./filters";
@@ -36,8 +37,11 @@ export default function Command() {
     },
   });
 
+  const { historyFor, refreshHistory } = useAcceptanceHistory();
+
   function refreshData() {
     if (isLoading) return;
+    void refreshHistory();
     if (manual) return revalidate();
     setManual(true);
   }
@@ -129,6 +133,7 @@ export default function Command() {
           key={seriesId(item)}
           item={item}
           next={next}
+          acceptanceHistory={historyFor(item.path)}
           isShowingDetail={isShowingDetail}
           setIsShowingDetail={setIsShowingDetail}
           onRefresh={refreshData}

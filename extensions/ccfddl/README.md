@@ -12,9 +12,9 @@ The detail view shows the nearest upcoming abstract or paper deadline in local t
 
 ## Acceptance History
 
-Select a conference and choose **View Acceptance History** in the action panel. Each available year shows the acceptance rate, submission count and number of accepted papers. Source links are included when available.
+The detail view shows each year’s acceptance rate, submission count and number of accepted papers below the conference information. Select a linked year to open its source. Some conferences and years have no reported data.
 
-The first time you open this view, it downloads [CCF-DDL’s acceptance statistics](https://ccfddl.com/conference/allacc.json) for all conferences with reported data. The extension reuses the file for 24 hours. Some conferences and years have no reported data.
+Search loads [CCF-DDL’s acceptance statistics](https://ccfddl.com/conference/allacc.json) alongside the catalog and reuses them for 24 hours. You can browse deadlines while the statistics load. If the download fails, the detail view labels any saved statistics. Press **⌘R** to refresh both files.
 
 ## Upcoming Deadlines
 
