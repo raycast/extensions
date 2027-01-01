@@ -1,6 +1,6 @@
 # Cloudinary Changelog
 
-## [Fix Upload Clipboard] - {PR_MERGE_DATE}
+## [Fix Upload Clipboard] - 2027-01-01
 
 - Fix uploading copied images, screenshots and image files in Raycast 2.
 
