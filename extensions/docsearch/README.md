@@ -4,6 +4,8 @@ Link **DocSearch** and **Meilisearch** into Raycast.
 
 ![interface](./metadata/docsearch-1.png)
 
+The NextJS, Taro and React Bootstrap commands use separate icons for light and dark themes.
+
 ### Supported Documentations (45 documentations | 78 different versions)
 
 |                    Documentations                     |                                                   |                                                     |
