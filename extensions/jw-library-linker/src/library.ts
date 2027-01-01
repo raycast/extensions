@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, parse } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Bookmark } from "./bookmarks";
 import type { Chapter, Publication } from "./publications";
@@ -145,7 +145,7 @@ export async function queryDatabase<T>(path: string, sql: string, options: Query
         "busy",
         "JW Library's database is busy. Wait for its current operation to finish, then retry.",
       );
-    if (/no such (table|column)/i.test(message))
+    if (/no such (table|column|function)/i.test(message))
       throw new LibraryError(
         "schema",
         "This JW Library database format is not supported. Include the app version when reporting the problem.",
@@ -200,234 +200,211 @@ async function mapLimited<T, R>(values: T[], task: (value: T) => Promise<R>): Pr
   return output;
 }
 
+function dataPath(container: string) {
+  return join(container, "Data", "Library", "Application Support", "org.jw.jwlibrary", "data");
+}
+
 export async function discoverContainer(
   containerUuid?: string,
   root = join(homedir(), "Library", "Containers"),
   signal?: AbortSignal,
 ): Promise<string | null> {
   signal?.throwIfAborted();
-  if (containerUuid?.trim()) {
-    const name = containerUuid.trim();
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(name))
-      throw new LibraryError(
-        "configuration",
-        "Enter only the container UUID or bundle identifier, without slashes or a full path.",
-      );
-    const path = join(root, name);
-    if (!(await exists(path)))
-      throw new LibraryError(
-        "configuration",
-        "The configured JW Library container does not exist. Check the UUID in preferences.",
-      );
-    return path;
-  }
-  let entries;
+  const configured = containerUuid?.trim();
+  if (configured && !/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(configured))
+    throw new LibraryError("configuration", "Enter only the container UUID, without slashes or a full path.");
+  let names: string[];
   try {
-    entries = await readdir(root, { withFileTypes: true });
+    names = configured
+      ? [configured]
+      : (await readdir(root, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => entry.name);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw filesystemError(error, "App containers");
   }
-  let unidentified = 0;
-  const candidates = await mapLimited(
-    entries.filter((entry) => entry.isDirectory()),
-    async (entry) => {
-      signal?.throwIfAborted();
-      const path = join(root, entry.name);
-      // A bundle identifier is authoritative; UUID containers need their OS metadata.
-      if (entry.name === "org.jw.jwlibrary" || entry.name === "org.jw.jwlibrary.mobile") return path;
-      try {
-        if (
-          !(await exists(join(path, "Data", "Library", "Publications"))) &&
-          !(await exists(join(path, "Data", "Documents", "UserData")))
-        )
-          return null;
-      } catch (error) {
-        // Unrelated app containers can be protected by macOS. Do not fail discovery for them.
-        if (error instanceof LibraryError && error.code === "permission") return null;
-        throw error;
-      }
-      try {
-        // macOS can protect container metadata even while the application's data is readable.
-        // The bundle-specific preferences filename identifies the same app without reading settings.
-        for (const identifier of ["org.jw.jwlibrary", "org.jw.jwlibrary.mobile"]) {
-          if (await exists(join(path, "Data", "Library", "Preferences", `${identifier}.plist`))) return path;
-        }
-        const metadata = join(path, ".com.apple.containermanagerd.metadata.plist");
-        if (!(await exists(metadata))) return null;
-        const { stdout } = await execute(
-          "/usr/bin/plutil",
-          ["-extract", "MCMMetadataIdentifier", "raw", "-o", "-", metadata],
-          { encoding: "utf8", timeout: 1500, signal },
-        );
-        return /^org\.jw\.jwlibrary(?:\.mobile)?$/.test(stdout.trim()) ? path : null;
-      } catch (error) {
-        if (isCancellation(error)) throw error;
-        unidentified++;
-        return null;
-      }
-    },
-  );
-  const matches = [...new Set(candidates.filter((path): path is string => path !== null))].sort();
+  const candidates = await mapLimited(names, async (name) => {
+    signal?.throwIfAborted();
+    const path = join(root, name);
+    try {
+      return (await exists(join(dataPath(path), "central", "central.db"))) ? path : null;
+    } catch (error) {
+      if (!configured && error instanceof LibraryError && error.code === "permission") return null;
+      throw error;
+    }
+  });
+  const matches = candidates.filter((path): path is string => path !== null);
   if (matches.length > 1)
     throw new LibraryError(
       "ambiguous-container",
-      "Multiple JW Library containers were found. Choose one with the Container UUID preference.",
+      "Multiple JW Library databases found. Choose the Container UUID in preferences.",
     );
-  if (!matches.length && unidentified)
+  if (configured && !matches.length)
     throw new LibraryError(
-      "discovery",
-      "A candidate app container could not be identified. Set JW Library Container UUID in preferences.",
+      "configuration",
+      "No current JW Library database in the selected container. Check the UUID and open JW Library.",
     );
   return matches[0] ?? null;
 }
 
-function plainTitle(value: unknown): string {
-  return String(value ?? "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .trim();
-}
-
-export async function readPublications(
-  path: string,
-  signal?: AbortSignal,
-): Promise<{ publications: Publication[]; skipped: number }> {
-  let folders;
-  try {
-    folders = await readdir(path, { withFileTypes: true });
-  } catch (error) {
-    throw filesystemError(error, "Publications");
-  }
-  let skipped = 0;
-  const publications = await mapLimited(
-    folders.filter((folder) => folder.isDirectory()),
-    async (folder) => {
-      signal?.throwIfAborted();
-      try {
-        const manifest = join(path, folder.name, "manifest.json");
-        const info = await stat(manifest);
-        if (info.size > 1024 * 1024) throw new Error("Oversized manifest");
-        const value: unknown = JSON.parse(await readFile(manifest, "utf8"));
-        const pub = (value as { publication?: Record<string, unknown> })?.publication;
-        if (!pub || typeof pub !== "object" || Array.isArray(pub)) throw new Error("Invalid publication");
-        const issue = pub.issueProperties as Record<string, unknown> | undefined;
-        let name = plainTitle(pub.title || folder.name);
-        if (
-          (pub.publicationType === "Watchtower" || pub.publicationType === "Awake!") &&
-          (issue?.title || issue?.titleRich)
-        ) {
-          const title = plainTitle(issue.title || issue.titleRich);
-          const cover = plainTitle(issue.coverTitle || issue.coverTitleRich);
-          name = cover ? `${title}: ${cover}` : title;
-        }
-        const files = await readdir(join(path, folder.name));
-        const icon = files.find((name) => name.includes("sqr") && /\.(png|jpe?g)$/i.test(name));
-        return {
-          folderName: folder.name,
-          name,
-          symbol: String(pub.symbol ?? "").toLowerCase(),
-          fileName: typeof pub.fileName === "string" ? basename(pub.fileName) : "",
-          language: typeof pub.language === "number" ? pub.language : undefined,
-          issueId: typeof pub.issueId === "number" ? pub.issueId : undefined,
-          undatedSymbol: String(pub.undatedSymbol || issue?.undatedSymbol || ""),
-          icon: icon ? join(path, folder.name, icon) : undefined,
-        } satisfies Publication;
-      } catch (error) {
-        if (isCancellation(error)) throw error;
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code === "EPERM" || code === "EACCES") throw filesystemError(error, "Publication metadata");
-        skipped++;
-        return null;
-      }
-    },
-  );
-  return {
-    publications: publications
-      .filter((pub): pub is NonNullable<typeof pub> => pub !== null)
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    skipped,
-  };
-}
-
 export type Library = {
-  containerPath: string | null;
-  publicationsPath: string | null;
+  centralDb: string | null;
   bookmarksDbPath: string | null;
   publications: Publication[];
   languages: Record<number, string>;
   warnings: string[];
 };
 
-export async function loadLibrary(containerUuid?: string, signal?: AbortSignal, root?: string): Promise<Library> {
-  const containerPath = await discoverContainer(containerUuid, root, signal);
-  const result: Library = {
-    containerPath,
-    publicationsPath: null,
-    bookmarksDbPath: null,
-    publications: [],
-    languages: { 0: "E", 2: "X" },
-    warnings: [],
-  };
-  if (!containerPath) return result;
-  const publicationsPath = join(containerPath, "Data", "Library", "Publications");
-  if (await exists(publicationsPath)) {
-    const data = await readPublications(publicationsPath, signal);
-    result.publicationsPath = publicationsPath;
-    result.publications = data.publications;
-    if (data.skipped)
-      result.warnings.push(
-        `${data.skipped} publication ${data.skipped === 1 ? "folder is incomplete or has an unreadable manifest" : "folders are incomplete or have unreadable manifests"}. Refresh after downloads finish.`,
-      );
-  }
-  for (const name of ["userdata.db", "userData.db"]) {
-    const path = join(containerPath, "Data", "Documents", "UserData", name);
-    if (await exists(path)) {
-      result.bookmarksDbPath = path;
-      break;
-    }
-  }
-  for (const pub of result.publications)
-    if (pub.language !== undefined) result.languages[pub.language] = pub.folderName.split("_")[1] || "X";
-  const apps = [join("/Applications", "JW Library.app"), join(homedir(), "Applications", "JW Library.app")];
-  for (const app of apps) {
-    for (const bundle of ["Wrapper/JWLibrary.app", "WrappedBundle"]) {
-      const db = join(app, bundle, "JWLResources", "mepsunit.db");
-      if (!(await exists(db))) continue;
-      try {
-        const languages = await queryDatabase<{ language: number; locale: string }>(
-          db,
-          "SELECT LanguageId AS language, Symbol AS locale FROM Language;",
-          { signal },
-        );
-        for (const row of languages) result.languages[row.language] = row.locale;
-      } catch (error) {
-        if (isCancellation(error)) throw error; /* Publication metadata remains a valid language fallback. */
-      }
-    }
-  }
-  return result;
-}
+type PublicationRow = {
+  fileName: string;
+  locale: string;
+  title: string | null;
+  label: string | null;
+  image: string | null;
+  lank: string;
+  singleDocument: string | null;
+};
 
-export function publicationDatabasePath(publicationsPath: string, publication: Publication): string {
-  const file = publication.fileName ? `${parse(publication.fileName).name}.db` : `${publication.folderName}.db`;
-  return join(publicationsPath, publication.folderName, file);
-}
-
-export async function queryChapters(
-  publicationsPath: string,
-  publication: Publication,
-  signal?: AbortSignal,
-): Promise<Chapter[]> {
-  const path = publicationDatabasePath(publicationsPath, publication);
-  return queryDatabase<Chapter>(
-    path,
-    "SELECT DocumentId AS documentId, MepsDocumentId AS mepsDocumentId, ChapterNumber AS chapterNumber, Title AS title, Class AS class FROM Document ORDER BY DocumentId;",
+async function readPublications(db: string, data: string, signal?: AbortSignal): Promise<Publication[]> {
+  const rows = await queryDatabase<PublicationRow>(
+    db,
+    `
+    SELECT sourceQualifier AS fileName, languageCode AS locale, lank, title,
+      json_extract(details,'$.contextTitle.inContext') AS label,
+      json_extract(details,'$.images.sqr.path') AS image, d.singleDocument
+    FROM Hierarchy h LEFT JOIN (
+      SELECT sourceQualifier AS file, MIN(baseIdentifier) AS singleDocument
+      FROM ContentItem WHERE partitionID='jw' AND source='jwpub' AND lank LIKE 'doc-%'
+      GROUP BY sourceQualifier HAVING count(*)=1
+    ) d ON d.file=h.sourceQualifier
+    WHERE partitionID='jw' AND source='jwpub'
+      AND json_type(details,'$.jwpubMetadata')='object'`,
     { signal },
   );
+  const imageDir = join(data, "partitions", "jw", "images");
+  const files = new Set(
+    await readdir(imageDir, { withFileTypes: true })
+      .then((entries) => entries.filter((e) => e.isFile()).map((e) => e.name))
+      .catch(() => []),
+  );
+  const pubs = new Map<string, Publication>();
+  for (const row of rows) {
+    if (!/^[a-zA-Z0-9_-]+\.jwpub$/.test(row.fileName)) continue;
+    const folderName = row.fileName.slice(0, -6);
+    const symbol = folderName.split("_")[0];
+    const issue = row.lank.match(/^iss-.+-(\d{6}|\d{8})$/)?.[1];
+    const stem = row.image?.replace(/(?:-\d+x\d+)?\.[a-z]+$/i, "");
+    const icon = [row.image, stem && stem + "_lg.jpg", folderName + "_lg.jpg", stem && stem + "_sm.jpg"].find(
+      (file) => file && files.has(file),
+    );
+    const name = [...new Set([row.label, row.title].filter(Boolean))].join(" – ") || folderName;
+    pubs.set(folderName, {
+      folderName,
+      fileName: row.fileName,
+      name,
+      symbol,
+      locale: row.locale,
+      // Sequenced publications and regional supplements can share a base symbol.
+      directDocument: row.lank.includes("_") ? row.singleDocument?.match(/^doc-([1-9]\d*)$/)?.[1] : undefined,
+      issueId: issue ? Number(issue.padEnd(8, "0")) : undefined,
+      icon: icon ? join(imageDir, icon) : undefined,
+    });
+  }
+  return [...pubs.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function activeBookmarks(db: string, data: string, signal?: AbortSignal) {
+  const [profile] = await queryDatabase<{ id: string }>(
+    db,
+    "SELECT json_extract(value,'$') AS id FROM AppSettings WHERE settingKey='data.userProfile'",
+    { signal },
+  );
+  if (!profile || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(profile.id)) return null;
+  const path = join(data, "partitions", "jw", "user-data", "profile-" + profile.id, "user-data.db");
+  return (await exists(path)) ? path : null;
+}
+
+export async function loadLibrary(containerUuid?: string, signal?: AbortSignal, root?: string): Promise<Library> {
+  const container = await discoverContainer(containerUuid, root, signal);
+  if (!container) return { centralDb: null, bookmarksDbPath: null, publications: [], languages: {}, warnings: [] };
+  const data = dataPath(container);
+  const centralDb = join(data, "central", "central.db");
+  const warnings: string[] = [];
+  const [publications, rows, bookmarksDbPath] = await Promise.all([
+    readPublications(centralDb, data, signal),
+    queryDatabase<{ language: number; locale: string }>(
+      centralDb,
+      "SELECT mepsLanguageIndex AS language, languageCode AS locale FROM Language",
+      { signal },
+    ),
+    activeBookmarks(centralDb, data, signal).catch((error) => {
+      if (isCancellation(error)) throw error;
+      warnings.push("Cannot read the active bookmark profile. Check Raycast permissions and refresh.");
+      return null;
+    }),
+  ]);
+  const languages: Record<number, string> = {};
+  const ids = new Map<string, number>();
+  for (const row of rows) {
+    languages[row.language] = row.locale;
+    ids.set(row.locale, row.language);
+  }
+  return {
+    centralDb,
+    bookmarksDbPath,
+    publications: publications.map((pub) => ({ ...pub, language: ids.get(pub.locale!) })),
+    languages,
+    warnings,
+  };
+}
+
+type DocumentRow = {
+  documentId: number;
+  identifier: string;
+  class: number | null;
+  title: string | null;
+  label: string | null;
+};
+
+export async function queryChapters(db: string, publication: Publication, signal?: AbortSignal): Promise<Chapter[]> {
+  if (!/^[a-zA-Z0-9_-]+\.jwpub$/.test(publication.fileName))
+    throw new LibraryError("invalid-data", "Invalid JW Library publication identifier.");
+  // ContentItem includes front matter and index entries absent from the table of contents.
+  // Use one contextual label per document even when it appears under several headings.
+  const rows = await queryDatabase<DocumentRow>(
+    db,
+    `
+    SELECT c.rowid AS documentId,c.baseIdentifier AS identifier,c.title,
+      CAST(json_extract(c.details,'$.mepsDocumentClass') AS INTEGER) AS class,
+      (SELECT json_extract(h.details,'$.contextTitle.inContext') FROM Hierarchy h
+       WHERE h.partitionID=c.partitionID AND h.languageCode=c.languageCode AND h.lank=c.lank
+       AND h.source=c.source AND h.sourceQualifier=c.sourceQualifier
+       ORDER BY h.isPrimary DESC,h.hierarchyID LIMIT 1) AS label
+    FROM ContentItem c WHERE c.partitionID='jw' AND c.source='jwpub'
+      AND c.sourceQualifier='${publication.fileName}' AND c.lank LIKE 'doc-%'
+    ORDER BY c.rowid`,
+    { signal },
+  );
+  const hasChapters = rows.some((row) => /^(?:Kapitel|Chapter|Lektion|Lesson)\s+\d+$/iu.test(row.label?.trim() ?? ""));
+  return rows.map(({ documentId, identifier, title, label, class: documentClass }) => {
+    const section = /^(?:Teil|Part|Abschnitt)\s+/iu.test(label?.trim() ?? "");
+    const number =
+      hasChapters && section
+        ? null
+        : label
+            ?.trim()
+            .match(
+              /^(?:Kapitel|Chapter|Lektion|Lesson|Abschnitt|Study|Studie|Teil|Part|Thema|Frage|Question|Geschichte|Lerneinheit|Folge|Bibelbuch)\s+(\d+)$/iu,
+            );
+    return {
+      documentId,
+      mepsDocumentId: identifier.match(/^doc-([1-9]\d*)$/)?.[1] ?? null,
+      title,
+      chapterNumber: number ? Number(number[1]) : null,
+      class: documentClass,
+    };
+  });
 }
 
 export async function queryBookmarks(path: string, signal?: AbortSignal): Promise<Bookmark[]> {
@@ -436,7 +413,7 @@ export async function queryBookmarks(path: string, signal?: AbortSignal): Promis
     `SELECT b.BookmarkId AS bookmarkId, b.Slot AS slot,
     b.Title AS title, b.Snippet AS snippet, b.BlockType AS blockType, b.BlockIdentifier AS blockIdentifier,
     l.BookNumber AS bookNumber, l.ChapterNumber AS chapterNumber, l.DocumentId AS documentId,
-    l.KeySymbol AS keySymbol, l.MepsLanguage AS mepsLanguage, l.Type AS type
+    l.IssueTagNumber AS issueTagNumber, l.KeySymbol AS keySymbol, l.MepsLanguage AS mepsLanguage, l.Type AS type
     FROM Bookmark b JOIN Location l ON b.LocationId = l.LocationId
     ORDER BY l.BookNumber, l.ChapterNumber, b.PublicationLocationId, b.Slot;`,
     { signal },

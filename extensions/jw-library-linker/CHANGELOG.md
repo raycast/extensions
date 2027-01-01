@@ -1,5 +1,12 @@
 # JW Library Linker Changelog
 
+## [Support the New JW Library for Mac] - {PR_MERGE_DATE}
+
+- Open and copy HTTPS finder links for Bible passages, publications, meetings and text bookmarks.
+- Search downloads and the active bookmark profile in the new Mac app. This release requires the Tauri version of JW Library.
+- Find the German meeting material by date. When it is missing, Raycast suggests the download you need. The extension no longer uses Accessibility or Automation to select a tab.
+- Include previously missed study Bible index results and open chapter bookmarks at the beginning of the chapter.
+
 ## [Open This Week’s Meeting Material] - 2026-12-28
 
 - Use `m`, `meeting`, or `meetings` to open the German meeting workbook on weekdays and the Watchtower study article on weekends.
