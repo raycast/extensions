@@ -1,6 +1,6 @@
 # Folnaro Changelog
 
-## [Clearer Errors and Shortcuts] - {PR_MERGE_DATE}
+## [Clearer Errors and Shortcuts] - 2027-01-01
 
 - When Folnaro can't be reached or a permission is off, search, timer, invoice and receipt views now say so, with the next step, Try Again and Copy Error Details, instead of an empty list or form
 - The menu bar timer names the cause too, like a permission that is off
