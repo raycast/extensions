@@ -1,6 +1,6 @@
 # Vim Bro Changelog
 
-## [Save personal Vim commands] - {PR_MERGE_DATE}
+## [Save personal Vim commands] - 2027-01-01
 
 - Add, edit and delete your own Vim commands. Search them alongside built-in commands and mark them as favorites.
 
