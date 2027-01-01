@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "langwatch",
+    title: "LangWatch",
+    description:
+      "Search and inspect traces, query analytics and manage prompts in LangWatch, and set up tracing, evaluations and agent tests in your code. Hosted Streamable HTTP server with OAuth sign-in; requires a LangWatch account.",
+    icon: getFavicon("https://langwatch.ai/"),
+    homepage: "https://langwatch.ai/docs/integration/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.langwatch.ai/mcp"],
+    },
+    remoteUrl: "https://app.langwatch.ai/mcp",
+  },
+  {
+    name: "laze",
+    title: "Laze",
+    description:
+      "Read and answer messages, search channels, and create and update apps in your Laze workspace, where a team and its AI agents work together. Hosted Streamable HTTP server with OAuth sign-in; requires a Laze account.",
+    icon: getFavicon("https://laze.so/"),
+    homepage: "https://laze.so/docs/agents/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://laze.so/mcp"],
+    },
+    remoteUrl: "https://laze.so/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:

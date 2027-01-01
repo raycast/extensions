@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Add LangWatch and Laze MCP Servers] - {PR_MERGE_DATE}
+
+- Add LangWatch to the official registry: search traces, query analytics and manage prompts. Hosted Streamable HTTP server at https://app.langwatch.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Laze to the official registry: read and answer messages, search channels and manage apps in a Laze workspace. Hosted Streamable HTTP server at https://laze.so/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
