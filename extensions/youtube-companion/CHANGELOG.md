@@ -1,8 +1,8 @@
 # YouTube Companion Changelog
 
-## [Consistent YouTube Icon] - {PR_MERGE_DATE}
+## [Light and Dark YouTube Icons] - {PR_MERGE_DATE}
 
-- The commands now use the same red icon as YouTube in Raycast.
+- The red play button keeps its white triangle while the surrounding tile follows the Raycast theme.
 
 ## [Fix: Update debug dependency] - 2025-09-15
 

@@ -2,8 +2,6 @@
 
 YouTube search with autosuggestions is an extension for [Raycast](https://www.raycast.com/).
 
-The commands use the same red icon as YouTube in Raycast.
-
 ## Features
 
 - YouTube search with autosuggestions
