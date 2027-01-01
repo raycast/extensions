@@ -194,14 +194,40 @@ function parseAIMetadata(raw: string): MetadataItem[] {
 
 function parseDoctorMetadata(raw: string): MetadataItem[] {
   const passed = (raw.match(/\[PASS\]/g) ?? []).length;
-  const warned = (raw.match(/\[WARN\]|\[FAIL\]/g) ?? []).length;
-  return [
-    {
+  const warned = (raw.match(/\[WARN\]/g) ?? []).length;
+  const failed = (raw.match(/\[FAIL\]/g) ?? []).length;
+  let result: MetadataItem;
+  if (failed > 0) {
+    result = {
       title: "Result",
-      text: warned === 0 ? "ALL PASS" : `${warned} WARN`,
-      color: warned === 0 ? Color.Green : Color.Orange,
+      text: `${failed} FAIL${warned > 0 ? ` · ${warned} WARN` : ""}`,
+      color: Color.Red,
       isTag: true,
-    },
+    };
+  } else if (warned > 0) {
+    result = {
+      title: "Result",
+      text: `${warned} WARN`,
+      color: Color.Orange,
+      isTag: true,
+    };
+  } else if (passed === 0) {
+    result = {
+      title: "Result",
+      text: "UNKNOWN (no checks parsed)",
+      color: Color.Orange,
+      isTag: true,
+    };
+  } else {
+    result = {
+      title: "Result",
+      text: "ALL PASS",
+      color: Color.Green,
+      isTag: true,
+    };
+  }
+  return [
+    result,
     { title: "Checks", text: `${passed} passed` },
     { title: "Engine", text: "Pure Swift · 0 daemons" },
     { title: "Telemetry", text: "Zero", color: Color.Green, isTag: true },
@@ -211,12 +237,32 @@ function parseDoctorMetadata(raw: string): MetadataItem[] {
 function parsePurgeMetadata(raw: string): MetadataItem[] {
   const count = raw.match(/Project Build Artifacts\s*\((\d+)\)/);
   const total = raw.match(/（([\d.]+\s*[KMGT]?B)）|\(([\d.]+\s*[KMGT]?B)\)/);
+  const mode: MetadataItem = {
+    title: "Mode",
+    text: "Dry-Run (Safe)",
+    color: Color.Green,
+    isTag: true,
+  };
+  if (count && count[1] === "0" && /All clean/i.test(raw)) {
+    return [
+      mode,
+      { title: "Artifacts", text: "Clean" },
+      { title: "Reclaimable", text: "0 B", color: Color.Blue },
+    ];
+  }
+  if (!count) {
+    return [
+      mode,
+      { title: "Artifacts", text: "Unrecognized output", color: Color.Orange },
+      { title: "Reclaimable", text: "Unknown", color: Color.Orange },
+    ];
+  }
   return [
-    { title: "Mode", text: "Dry-Run (Safe)", color: Color.Green, isTag: true },
-    { title: "Artifacts", text: count ? `${count[1]} found` : "Clean" },
+    mode,
+    { title: "Artifacts", text: `${count[1]} found` },
     {
       title: "Reclaimable",
-      text: total?.[1] ?? total?.[2] ?? "0 B",
+      text: total?.[1] ?? total?.[2] ?? "Unknown",
       color: Color.Blue,
     },
   ];
