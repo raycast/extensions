@@ -8,6 +8,23 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "getappniche",
+    title: "GetAppNiche",
+    description:
+      "App Store and Google Play market data from your AI assistant: search apps by revenue and download estimates, category, rating and growth; open one app with its metric history, listing changes and App Store revenue by country; score keywords for difficulty and see which apps rank for them; read store reviews. GetAppNiche uses publicly available App Store and Google Play data; revenue and downloads are its own estimates from a mathematical model it keeps improving. All tools are read-only. Official server run by GetAppNiche. Hosted Streamable HTTP server at https://api.getappniche.com/mcp with a direct HTTP connection in Raycast and OAuth 2.1 sign-in (PKCE, client ID metadata documents and dynamic client registration); other clients use the `@getappniche/mcp` npm package with an API key. A GetAppNiche account on the paid Pro plan is required, and tool calls use the plan's credits (https://getappniche.com/pricing).",
+    icon: "https://getappniche.com/press/logo-512.png",
+    homepage: "https://getappniche.com/mcp",
+    apiKeyUrl: "https://app.getappniche.com/settings/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@getappniche/mcp"],
+      env: {
+        GETAPPNICHE_API_KEY: "YOUR_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.getappniche.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
