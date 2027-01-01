@@ -1,8 +1,8 @@
 # Open in Visual Studio Code Changelog
 
-## [Consistent Visual Studio Code Icon] - {PR_MERGE_DATE}
+## [Light and Dark Visual Studio Code Icons] - {PR_MERGE_DATE}
 
-- The command now uses the same icon and size as Visual Studio Code in Raycast.
+- The blue Visual Studio Code ribbon appears on a light or dark tile to match the Raycast theme.
 
 ## [Fix: Localized File Explorer Support] - 2025-12-19
 
