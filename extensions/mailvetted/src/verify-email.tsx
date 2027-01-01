@@ -111,7 +111,7 @@ function SearchView({ history, initialText }: { history: ReturnType<typeof useHi
 
   if (!keySet) {
     return (
-      <List>
+      <List searchBarPlaceholder="Email address to verify…">
         <List.EmptyView
           icon={Icon.Key}
           title="Add your Mailvetted API key"

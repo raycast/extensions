@@ -6,7 +6,7 @@ export const STATES: Record<State, { label: string; color: Color; icon: Image.Im
     label: "Deliverable",
     color: Color.Green,
     icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-    hint: "The receiving mail server confirmed this mailbox.",
+    hint: "Mail sent to this address is expected to be delivered.",
   },
   risky: {
     label: "Risky",

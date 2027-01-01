@@ -30,7 +30,7 @@ Your last 50 results are kept on this device, so you can reopen one without spen
 
 ### Verify Emails from Clipboard
 
-Finds every address in your selection or clipboard (a column copied from a spreadsheet, a CSV, an email thread, a signature) and verifies up to 50 of them. You are asked to confirm before any credits are spent. Then copy only the deliverable or undeliverable addresses, or the full result as CSV.
+Finds every address in your selection or clipboard (a column copied from a spreadsheet, a CSV, an email thread, a signature) and verifies up to 50 of them. With a live key, you are asked to confirm before **Verify All** spends credits on more than one address; verifying a single row is a deliberate one-credit action, like the Verify Email command. Then copy only the deliverable or undeliverable addresses, or the full result as CSV.
 
 ### Check Credits
 

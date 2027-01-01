@@ -148,7 +148,7 @@ export default function VerifyClipboardCommand() {
 
   if (!hasApiKey()) {
     return (
-      <List>
+      <List searchBarPlaceholder="Filter addresses…">
         <List.EmptyView
           icon={Icon.Key}
           title="Add your Mailvetted API key"
