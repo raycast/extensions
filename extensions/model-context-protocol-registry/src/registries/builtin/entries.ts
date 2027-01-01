@@ -8132,6 +8132,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mail.lumman.co/mcp",
   },
   {
+    name: "multi-seo",
+    title: "Multi SEO",
+    description:
+      "SEO and AI visibility for all your sites in Raycast: Google, Bing, ChatGPT, Claude, Perplexity, Brave and Parallel. Multi SEO finds which pages lost traffic and why, and checks if AI apps can read them. If your account includes it, it also shows how often AI answers name your site and where it ranks in AI search. It never changes your site. OAuth sign-in, no API key.",
+    icon: "https://lumman.co/icon-seo-512.png",
+    homepage: "https://lumman.co/mcp/multi-seo",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://seo.lumman.co/mcp"],
+    },
+    remoteUrl: "https://seo.lumman.co/mcp",
+  },
+  {
     name: "nana",
     title: "Nana",
     description:
