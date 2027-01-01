@@ -1,12 +1,10 @@
-import ColorHash from "color-hash";
 import { projectIconStyle, showGitBranch, showOpenStatus } from "../lib/preferences";
 import { Entry, getEntryPrimaryPath, isEntryMultiFolder } from "../lib/entry";
 import { Color, Icon, List } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { getGitBranch } from "../lib/git";
-
-const colorHash = projectIconStyle === "colored-dot" ? new ColorHash({ saturation: 0.7, lightness: 0.7 }) : null;
+import { stringToHexColor } from "../lib/color";
 
 export interface EntryItemProps extends Pick<List.Item.Props, "icon" | "accessoryIcon" | "actions" | "keywords"> {
   entry: Entry;
@@ -43,8 +41,8 @@ function getEntryIcon(entry: Entry): List.Item.Props["icon"] {
   }
 
   // Use colored dots if preference is enabled
-  if (projectIconStyle === "colored-dot" && colorHash) {
-    return { source: Icon.Dot, tintColor: colorHash.hex(entry.title) };
+  if (projectIconStyle === "colored-dot") {
+    return { source: Icon.Dot, tintColor: stringToHexColor(entry.title) };
   }
 
   // Default: use folder icon

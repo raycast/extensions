@@ -8,11 +8,11 @@ export default defineConfig({
     alias: [
       {
         find: "@raycast/utils",
-        replacement: path.resolve(__dirname, "test/__mocks__/raycast.utils.ts"),
+        replacement: path.resolve(import.meta.dirname, "test/__mocks__/raycast.utils.ts"),
       },
       {
         find: "@raycast/api",
-        replacement: path.resolve(__dirname, "test/__mocks__/raycast.api.ts"),
+        replacement: path.resolve(import.meta.dirname, "test/__mocks__/raycast.api.ts"),
       },
     ],
   },
