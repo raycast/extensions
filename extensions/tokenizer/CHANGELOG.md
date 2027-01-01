@@ -1,6 +1,6 @@
 # Tokenizer Changelog
 
-## [Fix token counting on startup] - {PR_MERGE_DATE}
+## [Fix token counting on startup] - 2027-01-01
 
 - Fixed a startup crash when counting tokens in selected text or clipboard contents.
 
