@@ -1,7 +1,9 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { cache, CACHE_KEY } from "./api";
 import { fetchFromCDN } from "./cdn";
+import { FOLLOWED_KEY, seedCache, Series, seriesId } from "./followed";
 import { Item } from "./types";
 import { getMarkdownTable } from "./utils";
 
@@ -10,19 +12,23 @@ function ConferenceListItem({
   isShowingDetail,
   setIsShowingDetail,
   onRefresh,
+  followed,
+  onToggleFollow,
 }: {
   item: Item;
   isShowingDetail: boolean;
   setIsShowingDetail: (showing: boolean) => void;
-  onRefresh: () => void; // Added prop to pass down refresh function
+  onRefresh: () => void;
+  followed?: boolean;
+  onToggleFollow: () => Promise<void>;
 }) {
   // Get the most recent conference
   const latestConf = item.confs?.[0];
 
   return (
     <List.Item
-      key={item.title}
-      icon={Icon.Calendar}
+      key={seriesId(item)}
+      icon={followed ? Icon.StarFilled : Icon.Calendar}
       title={item.title}
       subtitle={item.sub}
       accessories={[{ text: `CCF: ${item.rank.ccf}` }, { text: latestConf?.place || "Location unknown" }]}
@@ -41,6 +47,14 @@ function ConferenceListItem({
             shortcut={{ modifiers: ["cmd"], key: "d" }}
             onAction={() => setIsShowingDetail(!isShowingDetail)}
           />
+          {followed !== undefined && (
+            <Action
+              title={followed ? "Unfollow Conference" : "Follow Conference"}
+              icon={followed ? Icon.StarDisabled : Icon.Star}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+              onAction={onToggleFollow}
+            />
+          )}
           <Action.CopyToClipboard
             title="Copy Conference Info"
             content={`${item.title}: ${item.description}`}
@@ -86,6 +100,19 @@ export default function Command() {
   const [isShowingDetail, setIsShowingDetail] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const { value: followed, setValue: setFollowed } = useLocalStorage<Series[]>(FOLLOWED_KEY, []);
+  const followedIds = new Set(followed?.map(seriesId));
+
+  async function toggleFollow(item: Item) {
+    if (!followed) return;
+    if (followedIds.has(seriesId(item))) {
+      await setFollowed(followed.filter((series) => seriesId(series) !== seriesId(item)));
+    } else {
+      seedCache(item);
+      await setFollowed([...followed, { path: item.path, title: item.title }]);
+    }
+  }
+
   // Load data on component mount
   useEffect(() => {
     fetchData();
@@ -123,9 +150,11 @@ export default function Command() {
     try {
       // Check cache first
       const cachedData = cache.get(CACHE_KEY);
-      if (cachedData) {
+      const cachedItems: Item[] = cachedData ? JSON.parse(cachedData) : [];
+      // Older search caches do not identify the source file to refresh.
+      if (cachedItems.length && cachedItems.every((item) => item.path)) {
         console.log("Using cached conference data");
-        setItems(JSON.parse(cachedData));
+        setItems(cachedItems);
         setLoading(false);
         return;
       }
@@ -173,11 +202,13 @@ export default function Command() {
     >
       {items.map((item) => (
         <ConferenceListItem
-          key={item.title}
+          key={seriesId(item)}
           item={item}
           isShowingDetail={isShowingDetail}
           setIsShowingDetail={setIsShowingDetail}
-          onRefresh={refreshData} // Pass the refresh function to child component
+          onRefresh={refreshData}
+          followed={followed && followedIds.has(seriesId(item))}
+          onToggleFollow={() => toggleFollow(item)}
         />
       ))}
     </List>

@@ -86,11 +86,11 @@ export async function fetchFromCDN(
           const yamlText = await yamlResponse.text();
 
           try {
-            const yamlContent = yaml.load(yamlText) as Item[];
+            const yamlContent = yaml.load(yamlText, { schema: yaml.JSON_SCHEMA }) as Item[];
 
             if (Array.isArray(yamlContent)) {
               console.log(`Successfully loaded ${yamlContent.length} items from ${file.name}`);
-              allItems.push(...yamlContent);
+              allItems.push(...yamlContent.map((item) => ({ ...item, path: file.name })));
             } else {
               console.log(`File ${file.name} does not contain an array of items`);
             }

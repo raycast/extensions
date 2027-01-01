@@ -1,5 +1,5 @@
 export interface Timeline {
-  abstract_deadline: string;
+  abstract_deadline?: string;
   deadline: string;
 }
 
@@ -14,6 +14,7 @@ export interface Conference {
 }
 
 export interface Item {
+  path: string;
   title: string;
   description: string;
   sub: string;

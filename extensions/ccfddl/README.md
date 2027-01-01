@@ -4,6 +4,14 @@
 
 The extension uses CDN-based data fetching for improved performance, providing faster access to the latest conference information.
 
+## Upcoming Deadlines
+
+Open **Search CCF Conferences**, select a conference, and choose **Follow Conference**. A star marks each series you follow. You can choose **Unfollow Conference** in the same menu.
+
+Add **Upcoming Deadlines** in **Manage Widgets**. The widget shows the next abstract or paper deadline across all editions and rounds of each followed series. It lists up to 12 deadlines, soonest first. Times are local to your computer. Hover over the time for the full timestamp or open the row to visit that edition’s website.
+
+The widget checks only the files for conferences you follow and reuses successful downloads for an hour. **Stale** marks cached dates when a refresh fails. A warning icon identifies conferences that could not be loaded alongside other results. Use **Reload Deadlines** to retry. The widget skips unannounced dates, invalid times, and unknown time zones. It treats AoE as UTC-12 and applies Pacific daylight saving time to PT.
+
 ## Features and Roadmap
 
 - [x] ⏰ Fetch latest data from CCF-DDL
