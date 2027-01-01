@@ -1,6 +1,6 @@
 # Ableton Live Changelog
 
-## [Fix Large Libraries] - {PR_MERGE_DATE}
+## [Fix Large Libraries] - 2027-01-01
 
 - Fix the "stdout maxBuffer length exceeded" error when searching a large number of projects
 
