@@ -1,0 +1,110 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "muse",
+  "title": "Muse - Delegate Your Tasks to Muse",
+  "description": "Send selected text or a screenshot to your Meta Muse assistant via Apple Mail.",
+  "icon": "icon.png",
+  "author": "ViGeng",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "keywords": [
+    "selection",
+    "screenshot",
+    "meta",
+    "apple mail",
+    "notes",
+    "tasks",
+    "reminders",
+    "calendar"
+  ],
+  "commands": [
+    {
+      "name": "selection-to-muse",
+      "title": "Selection to Muse",
+      "subtitle": "Meta",
+      "description": "Review selected text, choose a quick action, and send both to Muse through Apple Mail.",
+      "mode": "view"
+    },
+    {
+      "name": "screenshot-to-muse",
+      "title": "Screenshot to Muse",
+      "subtitle": "Meta",
+      "description": "Select a screen region, choose a quick action, and email the screenshot and request to Muse.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "museEmail",
+      "title": "Muse Email",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "your-muse@muse.ai",
+      "description": "Enter the full @muse.ai address that you set up for your personal Muse assistant."
+    },
+    {
+      "name": "senderEmail",
+      "title": "Send From",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "you@example.com",
+      "description": "Enter an email address you verified with Muse. The same address must be enabled in Apple Mail."
+    },
+    {
+      "name": "replyChannel",
+      "title": "Preferred Reply Channel",
+      "type": "dropdown",
+      "required": false,
+      "default": "muse",
+      "description": "Choose where Muse should reply, or select Silent to skip routine replies. Requested reminders and monitoring alerts still apply. Muse may use a different channel.",
+      "data": [
+        {
+          "title": "Muse",
+          "value": "muse"
+        },
+        {
+          "title": "Email",
+          "value": "email"
+        },
+        {
+          "title": "Silent",
+          "value": "silent"
+        }
+      ]
+    },
+    {
+      "name": "reminderTime",
+      "title": "Reminder Time",
+      "type": "textfield",
+      "required": false,
+      "default": "Tomorrow at 9 AM",
+      "description": "Specify when Muse should remind you, relative to the time you captured the text or screenshot.",
+      "placeholder": "Friday at 3 PM"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.3"
+  }
+}

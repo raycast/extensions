@@ -1,23 +1,29 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, type LaunchProps, List } from "@raycast/api";
 import { NotConnected } from "./components/not-connected";
 import { cover } from "./icons";
 import { open, showFailure } from "./run";
+import { readZone } from "./screens";
 import { useQueue } from "./use-queue";
 import { useRoon } from "./use-roon";
-import { formatTime, keywords, QUEUE_LIMIT, type QueueItem } from "./view";
+import { formatTime, keywords, QUEUE_LIMIT, type QueueItem, type SavedZone, shortTitle } from "./view";
 
-export default function Queue() {
-  const { roon, zone, isConnected, isLoading, empty } = useRoon();
+// Now Playing hands over its zone when it stays with one, which may not be the current one.
+type Props = LaunchProps<{ launchContext?: { zone?: SavedZone } }>;
+
+export default function Queue({ launchContext }: Props) {
+  const { roon, zone, isConnected, isLoading, empty } = useRoon({ only: readZone(launchContext?.zone) });
   const { queue, isLate, retry } = useQueue({ roon, zone, isConnected });
 
   const [current, ...next] = (roon && zone && queue) || [];
   const isCut = !!queue && queue.length >= QUEUE_LIMIT;
+  const isTimed = !isCut && next.every(({ length }) => length);
+  const time = isTimed && formatTime(next.reduce((sum, { length = 0 }) => sum + length, 0));
   const row = (item: QueueItem) => {
     const { line1, line2, line3 } = item.three_line;
     return (
       <List.Item
         key={item.queue_item_id}
-        title={line1}
+        title={shortTitle(line1)}
         subtitle={line2}
         keywords={keywords([line1, line2, line3])}
         icon={item.image_key ? cover(roon!.imageUrl(item.image_key)) : Icon.Music}
@@ -77,7 +83,10 @@ export default function Queue() {
         </List.Section>
       ) : null}
       {next.length ? (
-        <List.Section title="Up Next" subtitle={`${next.length}${isCut ? "+" : ""}`}>
+        <List.Section
+          title="Up Next"
+          subtitle={[`${next.length}${isCut ? "+" : ""}`, time].filter(Boolean).join(" · ")}
+        >
           {next.map(row)}
         </List.Section>
       ) : null}

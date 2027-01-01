@@ -101,7 +101,8 @@ export function addressRows(l: Lookup): Row[] {
 export function reservedRange(ip: string): string | null {
   const parsed = parseInput(ip);
   if (!parsed) return null;
-  const kind = rangeKind(calculate(parsed));
+  // The address alone: without a prefix, parseInput takes the /64 or /24 around it.
+  const kind = rangeKind(calculate({ ...parsed, prefix: parsed.family === 6 ? 128 : 32 }));
   return kind === "Public" ? null : kind;
 }
 

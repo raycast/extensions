@@ -1,5 +1,9 @@
 # Google Chrome Changelog
 
+## [Show search errors] - 2027-01-01
+
+- Search Bookmarks, Search Tabs, and Search Windows now show the original error message when a search fails unexpectedly.
+
 ## [Ask for Full Disk Access] - 2026-12-30
 
 - When macOS blocks Raycast from reading Chrome's files, Search History and Search Bookmarks now ask for Full Disk Access with a button to open System Settings, instead of showing "No Results", an unknown error or that Chrome isn't installed.

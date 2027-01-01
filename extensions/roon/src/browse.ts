@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-export type Hierarchy = "browse" | "search" | "playlists" | "internet_radio";
+export type Hierarchy = "browse" | "albums" | "search" | "playlists" | "internet_radio";
 
 export type BrowseItem = {
   title: string;
@@ -268,12 +268,15 @@ const onlyItem = (items: BrowseItem[]) =>
   items.length === 1 && items[0].item_key && items[0].hint !== "action" ? items[0] : undefined;
 
 // Roon puts "Play Album" and the like first in a list, and "Play Now" among the choices below it.
-// Artists and composers have no "Play Now", only "Shuffle" and "Start Radio".
+// Artists and composers have no "Play Now", only "Shuffle" and "Start Radio". The only album of an artist is played instead,
+// because a shuffled one begins somewhere in the middle of a work.
 export function playAction(items: BrowseItem[], wanted?: string): BrowseItem | undefined {
   const playable = items.filter((item) => item.item_key && (item.hint === "action" || item.hint === "action_list"));
   const action = (title: string) => playable.find((item) => item.hint === "action" && item.title === title);
   // A track such as "Play Dead" has its artist as the subtitle.
   const first = playable[0]?.subtitle ? undefined : playable[0];
+  const albums = items.filter((item) => item.item_key && item.hint === "list");
+  if (first?.title === "Play Artist" && albums.length === 1 && wanted !== "Start Radio") return albums[0];
   if (wanted) {
     const choices = first?.hint === "action_list" && /^Play\b/.test(first.title) ? first : undefined;
     return action(wanted) ?? choices ?? onlyItem(items);
@@ -284,6 +287,16 @@ export function playAction(items: BrowseItem[], wanted?: string): BrowseItem | u
     (/^Play\b/.test(first?.title ?? "") ? first : undefined) ??
     onlyItem(items)
   );
+}
+
+// What to play for an item of this list. "Play Artist" on the page of an artist only shuffles, like the artist itself.
+export const playedFor = (item: BrowseItem, items: BrowseItem[], wanted?: string) =>
+  item.title === "Play Artist" && !item.subtitle ? (playAction(items, wanted) ?? item) : item;
+
+// Roon has no "Add Next" and no "Queue" for artists and composers. What plays instead of an artist has both.
+export function canQueue(item: BrowseItem, items: BrowseItem[]) {
+  if (/^Play (Artist|Composer)$/.test(item.title) && !item.subtitle) return playedFor(item, items, "Queue") !== item;
+  return !/^[\d,.]+ (Albums|Compositions?)$/.test(item.subtitle ?? "");
 }
 
 // What a keyboard gives for letters and marks that are more than a letter with an accent.
@@ -301,7 +314,7 @@ const TYPED: [RegExp, string][] = [
   [/œ/g, "oe"],
   [/þ/g, "th"],
 ];
-const plain = (text: string) =>
+export const plain = (text: string) =>
   TYPED.reduce((result, [letter, typed]) => result.replace(letter, typed), text.normalize("NFKD").toLowerCase());
 
 // Every word has to occur. Items where a word of the title starts with the text come first.

@@ -1,0 +1,41 @@
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
+import { useProjects } from "./lib/projects";
+import { ErrorEmptyView, NoProjectsEmptyView } from "./lib/views";
+
+export default function Command() {
+  const { projects, isLoading, error } = useProjects();
+
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder="Search projects">
+      {error ? (
+        <ErrorEmptyView error={error} />
+      ) : projects.length === 0 && !isLoading ? (
+        <NoProjectsEmptyView />
+      ) : (
+        projects.map((project) => (
+          <List.Item
+            key={project.id}
+            icon={project.domain ? getFavicon(`https://${project.domain}`, { fallback: Icon.Folder }) : Icon.Folder}
+            title={project.name}
+            subtitle={project.domain ?? undefined}
+            keywords={project.domain ? [project.domain] : []}
+            accessories={[
+              {
+                tag: `${project.languageCode} · ${project.locationCode}`,
+                tooltip: "Market (language and location code)",
+              },
+            ]}
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser title="Open in Conqueror" url={project.url} />
+                {project.domain && <Action.OpenInBrowser title="Open Website" url={`https://${project.domain}`} />}
+                <Action.CopyToClipboard title="Copy Project ID" content={project.id} />
+              </ActionPanel>
+            }
+          />
+        ))
+      )}
+    </List>
+  );
+}

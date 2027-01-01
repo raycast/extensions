@@ -4,6 +4,50 @@
 
 - Search and read email in Atomic Mail agent inboxes. Raycast connects directly over HTTP with OAuth, and other clients use `mcp-remote`.
 
+## [Add Overchat MCP Server] - 2027-01-01
+
+- Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Skip The Rest MCP Server] - 2027-01-01
+
+- Add Skip The Rest to the official registry: finds online software for small teams, works out what it costs for their number of people and compares tools side by side, with the source page and last-seen date for each price. Data is collected automatically from vendor websites and generally rechecked every 30 days. Hosted Streamable HTTP server at https://skiptherest.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add METTLE Reverse CAPTCHA] - 2027-01-01
+
+- Add METTLE to the official registry for timed agent screenings, session progress and signed badges. Quick screenings run through uvx and contact mettle.sh without an API key.
+
+## [Add AppScreens MCP Server] - 2027-01-01
+
+- Added AppScreens to the Raycast MCP Registry for creating editable App Store and Google Play screenshots. Connect over Streamable HTTP with OAuth or use `mcp-remote` in clients that require a local proxy.
+
+## [Add Depot MCP Server] - 2027-01-01
+
+- Add Depot to the official registry: investigate failed container builds and CI runs, compare usage and search the docs. It can also retry failed CI jobs, which count toward your Depot CI usage. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.
+
+## [Add Noticias CapitalTorreon MCP Server] - 2027-01-01
+
+- Add Noticias CapitalTorreon to the official registry: world news from 3,000+ outlets and daily science papers explained in Spanish, with story timelines, search, rising topics, an agenda of what is coming and a daily summary. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add eleMusic Create MCP Server] - 2027-01-01
+
+- Add eleMusic Create for editable MIDI, synchronized WAV stems and song planning. Raycast connects directly over HTTP with OAuth. Other clients use the pinned `mcp-remote@0.19.1` proxy.
+
+## [Add Donezo Inbox MCP Server] - 2027-01-01
+
+- Add Donezo Inbox to the official registry. Connect Gmail, Google Workspace, Outlook.com, and Microsoft 365 via hosted OAuth. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default.
+
+## [Add SuperMailOS MCP Server] - 2027-01-01
+
+- Add SuperMailOS to the official registry: business email for people with several domains, with every domain in one inbox and AI agent inboxes. Search, read, file, draft and send mail, manage agent inboxes and the emails they are waiting to send, and set up domains and addresses. Hosted Streamable HTTP server at https://supermailos.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`.
+
+## [Add Chroma Audio MCP Server] - 2026-12-31
+
+- Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
+
+- Add Fine Goods Gift Catalog to the official registry: free, read-only gift catalog for gift search, curated picks, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated affiliate links; Fine Goods may earn commissions. Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

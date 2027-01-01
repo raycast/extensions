@@ -2,10 +2,26 @@ import { Application, open } from "@raycast/api";
 import { runAppleScript, runPowerShellScript } from "@raycast/utils";
 import { fileURLToPath } from "url";
 import { build } from "./preferences";
-import { isWin, uppercaseWindowsDriveLetter } from "./utils";
+import { isMac, isWin, uppercaseWindowsDriveLetter } from "./utils";
 import { getBuildScheme, getVSCodeCLI } from "./vscode";
 
-export async function openLocalProject(uri: string, editorApp: Application | undefined, closeWindows: boolean) {
+export async function openLocalProject(
+  uri: string,
+  editorApp: Application | undefined,
+  closeWindows: boolean,
+  isFile = false,
+) {
+  if (!isWin && !isMac) {
+    // Linux: there is no app lookup or window scripting available, so use the editor CLI.
+    const cli = getVSCodeCLI();
+    if (isFile || /\.code-workspace$/i.test(uri)) {
+      cli.openFileURISync(uri, closeWindows);
+    } else {
+      cli.openFolderURISync(uri, closeWindows);
+    }
+    return;
+  }
+
   if (closeWindows) {
     if (isWin) {
       await runPowerShellScript(`

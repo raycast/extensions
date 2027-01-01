@@ -12,38 +12,16 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { promisify } from "node:util";
-import { exec } from "node:child_process";
+import { type Font, getInstalledFonts } from "./fonts";
 import { createFontPreviewSVG } from "./fontPreview";
 import { sortWeights } from "./utils";
 
-const execAsync = promisify(exec);
 const cache = new Cache();
 const CACHE_KEY = "installedFonts";
 const PINNED_FONTS_KEY = "pinnedFonts";
 
-interface Font {
-  name: string;
-  path: string;
-  isSystem: boolean;
-  styles: string[];
-  isPinned?: boolean;
-  postScriptNames: string[];
-}
-
 interface Preferences {
   previewText: string;
-}
-
-interface FontFile {
-  path: string;
-  typefaces: Typeface[];
-}
-
-interface Typeface {
-  family: string;
-  style: string;
-  _name: string;
 }
 
 async function getFonts(): Promise<Font[]> {
@@ -53,40 +31,7 @@ async function getFonts(): Promise<Font[]> {
   }
 
   try {
-    const { stdout } = await execAsync("/usr/sbin/system_profiler SPFontsDataType -json", {
-      maxBuffer: 1024 * 1024 * 10, // 10 MB buffer
-    });
-    const fontData: FontFile[] = JSON.parse(stdout).SPFontsDataType;
-
-    const fontMap = new Map<string, Font>();
-
-    fontData.forEach((fontFile: FontFile) => {
-      fontFile.typefaces.forEach((typeface: Typeface) => {
-        const fontName = typeface.family;
-        if (!fontMap.has(fontName)) {
-          fontMap.set(fontName, {
-            name: fontName,
-            path: fontFile.path,
-            isSystem: fontFile.path.startsWith("/System"),
-            styles: [typeface.style],
-            postScriptNames: [typeface._name],
-          });
-        } else {
-          const font = fontMap.get(fontName)!;
-          if (!font.styles.includes(typeface.style)) {
-            font.styles.push(typeface.style);
-          }
-          if (!font.postScriptNames.includes(typeface._name)) {
-            font.postScriptNames.push(typeface._name);
-          }
-        }
-      });
-    });
-
-    const fonts = Array.from(fontMap.values())
-      .filter((font) => !font.name.startsWith("."))
-      .sort((a, b) => a.name.localeCompare(b.name)); // Sort fonts alphabetically
-
+    const fonts = await getInstalledFonts();
     cache.set(CACHE_KEY, JSON.stringify(fonts));
     return fonts;
   } catch (error) {
@@ -102,7 +47,7 @@ export default function Command() {
   const [showSystemFonts, setShowSystemFonts] = useState(true);
   const [pinnedFonts, setPinnedFonts] = useState<string[]>([]);
   const preferences = getPreferenceValues<Preferences>();
-  const abortable = useRef<AbortController>();
+  const abortable = useRef<AbortController | null>(null);
 
   const {
     isLoading,

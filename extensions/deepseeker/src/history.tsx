@@ -21,9 +21,9 @@ function HistoryDetail({ item }: { item: HistoryItem }) {
     promptDetails += "## User Input\n\n" + item.user_input + "\n\n";
   }
 
-  // Add selected text if it exists
+  // Add input text (selected or from the search bar) if it exists
   if (item.selected_text && item.selected_text.trim()) {
-    promptDetails += "## Selected Text\n\n" + item.selected_text + "\n\n";
+    promptDetails += "## Input Text\n\n" + item.selected_text + "\n\n";
   }
 
   // Always add the response
@@ -140,10 +140,10 @@ function HistoryListItem({
                 />
               )}
 
-              {/* Show selected text if available */}
+              {/* Show input text if available */}
               {item.selected_text && item.selected_text.trim() && (
                 <List.Item.Detail.Metadata.Label
-                  title="Selected Text"
+                  title="Input Text"
                   text={
                     item.selected_text.length > 100 ? item.selected_text.substring(0, 100) + "..." : item.selected_text
                   }
