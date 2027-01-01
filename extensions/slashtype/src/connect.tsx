@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Icon,
+  launchCommand,
+  LaunchType,
+  open,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -7,7 +18,6 @@ import {
   clearPendingPairing,
   DESKTOP_DOWNLOAD,
   DESKTOP_DOWNLOAD_TITLE,
-  EXPORT_SNIPPETS_COMMAND,
   IS_WINDOWS,
   loadPendingPairing,
   MERGE_EXPORTS_PAGE,
@@ -60,16 +70,27 @@ function markdown(step: Step): string {
   }
 }
 
+async function exportSnippets() {
+  try {
+    await launchCommand({
+      name: "export-snippets",
+      extensionName: "snippets",
+      ownerOrAuthorName: "raycast",
+      type: LaunchType.UserInitiated,
+    });
+  } catch {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Couldn’t open Export Snippets",
+      message: "Search for Export Snippets in Raycast. If it’s disabled, enable it in Raycast Settings.",
+    });
+  }
+}
+
 export function ExportActions() {
   return (
     <>
-      {!IS_WINDOWS && (
-        <Action
-          title="Export Snippets from Raycast"
-          icon={Icon.Upload}
-          onAction={() => open(EXPORT_SNIPPETS_COMMAND)}
-        />
-      )}
+      {!IS_WINDOWS && <Action title="Export Snippets from Raycast" icon={Icon.Upload} onAction={exportSnippets} />}
       <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
       <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
     </>

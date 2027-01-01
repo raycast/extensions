@@ -27,9 +27,6 @@ export const MAC_DOWNLOAD = siteLink("/download/Slashtype.dmg");
 /** Slashtype for Windows page, where Windows Raycast users can download the native Windows app. */
 export const WINDOWS_DOWNLOAD = siteLink("/windows");
 
-/** Raycast's own Export Snippets command (the built-in extension "Snippets"). */
-export const EXPORT_SNIPPETS_COMMAND = "raycast://extensions/raycast/snippets/export-snippets";
-
 export const DESKTOP_DOWNLOAD = IS_WINDOWS ? WINDOWS_DOWNLOAD : MAC_DOWNLOAD;
 export const DESKTOP_DOWNLOAD_TITLE = IS_WINDOWS ? "Download Slashtype for Windows" : "Download Slashtype for Mac";
 
