@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { Bookmark } from "./bookmarks";
 import type { Chapter, Publication } from "./publications";
@@ -250,10 +250,8 @@ export async function discoverContainer(
 
 export type Library = {
   centralDb: string | null;
-  bookmarksDbPath: string | null;
   publications: Publication[];
   languages: Record<number, string>;
-  warnings: string[];
 };
 
 type PublicationRow = {
@@ -314,35 +312,35 @@ async function readPublications(db: string, data: string, signal?: AbortSignal):
   return [...pubs.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function activeBookmarks(db: string, data: string, signal?: AbortSignal) {
+// Resolve the active profile only for bookmark searches. Propagate lookup failures to the results view.
+export async function activeBookmarks(db: string, signal?: AbortSignal) {
+  const data = dirname(dirname(db));
   const [profile] = await queryDatabase<{ id: string }>(
     db,
     "SELECT json_extract(value,'$') AS id FROM AppSettings WHERE settingKey='data.userProfile'",
     { signal },
   );
-  if (!profile || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(profile.id)) return null;
+  if (!profile || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(profile.id))
+    throw new LibraryError(
+      "profile",
+      "Could not identify the active JW Library profile. Open the desired profile and refresh.",
+    );
   const path = join(data, "partitions", "jw", "user-data", "profile-" + profile.id, "user-data.db");
   return (await exists(path)) ? path : null;
 }
 
 export async function loadLibrary(containerUuid?: string, signal?: AbortSignal, root?: string): Promise<Library> {
   const container = await discoverContainer(containerUuid, root, signal);
-  if (!container) return { centralDb: null, bookmarksDbPath: null, publications: [], languages: {}, warnings: [] };
+  if (!container) return { centralDb: null, publications: [], languages: {} };
   const data = dataPath(container);
   const centralDb = join(data, "central", "central.db");
-  const warnings: string[] = [];
-  const [publications, rows, bookmarksDbPath] = await Promise.all([
+  const [publications, rows] = await Promise.all([
     readPublications(centralDb, data, signal),
     queryDatabase<{ language: number; locale: string }>(
       centralDb,
       "SELECT mepsLanguageIndex AS language, languageCode AS locale FROM Language",
       { signal },
     ),
-    activeBookmarks(centralDb, data, signal).catch((error) => {
-      if (isCancellation(error)) throw error;
-      warnings.push("Cannot read the active bookmark profile. Check Raycast permissions and refresh.");
-      return null;
-    }),
   ]);
   const languages: Record<number, string> = {};
   const ids = new Map<string, number>();
@@ -352,10 +350,8 @@ export async function loadLibrary(containerUuid?: string, signal?: AbortSignal, 
   }
   return {
     centralDb,
-    bookmarksDbPath,
     publications: publications.map((pub) => ({ ...pub, language: ids.get(pub.locale!) })),
     languages,
-    warnings,
   };
 }
 

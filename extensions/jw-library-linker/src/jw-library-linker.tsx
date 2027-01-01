@@ -29,7 +29,15 @@ import { finder, openFinder } from "./finder";
 import { resolveMeeting } from "./meetings";
 import { bookmarkDestination } from "./bookmarks";
 import { readSnapshotPage } from "./pagination";
-import { clearLibraryCache, isCancellation, loadLibrary, queryBookmarks, queryChapters, type Library } from "./library";
+import {
+  activeBookmarks,
+  clearLibraryCache,
+  isCancellation,
+  loadLibrary,
+  queryBookmarks,
+  queryChapters,
+  type Library,
+} from "./library";
 
 type ResultItem = {
   id: string;
@@ -196,17 +204,20 @@ async function buildResults(query: string, library: Library | null, signal: Abor
     ];
   if (!library) return [];
   if (/^b(?:\s|$)/i.test(query)) {
-    if (!library.bookmarksDbPath)
+    if (!library.centralDb)
+      return [errorItem(new Error("Open JW Library and check the container UUID and Raycast permissions."))];
+    const bookmarksDbPath = await activeBookmarks(library.centralDb, signal);
+    if (!bookmarksDbPath)
       return [
         {
           id: "bookmarks-missing",
           title: "Bookmark database not found",
-          subtitle: "Open JW Library, create a bookmark, then refresh. Check the container preference if needed.",
+          subtitle: "Open the active profile in JW Library and refresh after it finishes loading.",
           icon: Icon.ExclamationMark,
         },
       ];
     const term = normalizeText(query.slice(1));
-    const rows = await queryBookmarks(library.bookmarksDbPath, signal);
+    const rows = await queryBookmarks(bookmarksDbPath, signal);
     const colors = [
       Color.Red,
       Color.Orange,
@@ -343,22 +354,10 @@ export default function Command() {
           const result = await readSnapshotPage(
             page,
             cursor,
-            async () => {
-              const items =
-                input.failure && !input.independent
-                  ? [errorItem(new Error(input.failure)), ...buildGeneralSearch(input.query, [])]
-                  : await buildResults(input.query, input.library, signal);
-              const warnings: ResultItem[] =
-                input.independent || input.query
-                  ? []
-                  : (input.library?.warnings ?? []).map((warning, index) => ({
-                      id: `warning-${index}`,
-                      title: "JW Library warning",
-                      subtitle: warning,
-                      icon: Icon.ExclamationMark,
-                    }));
-              return [...items, ...warnings];
-            },
+            async () =>
+              input.failure && !input.independent
+                ? [errorItem(new Error(input.failure)), ...buildGeneralSearch(input.query, [])]
+                : buildResults(input.query, input.library, signal),
             PAGE_SIZE,
           );
           signal.throwIfAborted();
@@ -427,9 +426,7 @@ export default function Command() {
         description={
           loading
             ? "Reading local publication metadata."
-            : library?.warnings.length
-              ? "No titles match. Some downloads are incomplete; refresh after they finish, or try another search."
-              : "Try a Bible reference, publication title, 'b' for bookmarks, or 'm' for meetings."
+            : "Try a Bible reference, publication title, 'b' for bookmarks, or 'm' for meetings."
         }
         actions={
           <ActionPanel>
