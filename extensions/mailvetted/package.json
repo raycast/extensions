@@ -1,0 +1,189 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mailvetted",
+  "title": "Mailvetted",
+  "description": "Verify email addresses with Mailvetted: status, score, catch-all, disposable and role checks, typo suggestions, and bulk checks of addresses on your clipboard.",
+  "icon": "icon.png",
+  "author": "Mailvetted",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Communication",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "email",
+    "verify",
+    "validation",
+    "verification",
+    "deliverability",
+    "bounce",
+    "catch-all",
+    "disposable",
+    "mailvetted"
+  ],
+  "commands": [
+    {
+      "name": "verify-email",
+      "title": "Verify Email",
+      "subtitle": "Mailvetted",
+      "description": "Check whether an email address is deliverable, with the score, the reason and every signal Mailvetted found",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "email",
+          "type": "text",
+          "placeholder": "Email address",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "email",
+        "address",
+        "validate",
+        "check",
+        "bounce",
+        "smtp",
+        "mx"
+      ]
+    },
+    {
+      "name": "verify-clipboard",
+      "title": "Verify Emails from Clipboard",
+      "subtitle": "Mailvetted",
+      "description": "Find every email address in your selection or clipboard and verify them all at once",
+      "mode": "view",
+      "keywords": [
+        "bulk",
+        "list",
+        "batch",
+        "clipboard",
+        "selection"
+      ]
+    },
+    {
+      "name": "check-credits",
+      "title": "Check Credits",
+      "subtitle": "Mailvetted",
+      "description": "Show how many verification credits are left on your Mailvetted account",
+      "mode": "no-view",
+      "keywords": [
+        "balance",
+        "credits",
+        "usage"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "verify-email",
+      "title": "Verify Email",
+      "description": "Verify a single email address with Mailvetted. Returns the state (deliverable, risky, undeliverable or unknown), the reason in plain words, a score from 0 to 100, the catch-all, disposable, role and free-provider signals, the mail provider and MX record, and a typo suggestion when there is one. Spends one credit, except when the state is unknown, which is free."
+    },
+    {
+      "name": "get-credits",
+      "title": "Get Credits",
+      "description": "Get the number of verification credits left on the Mailvetted account. Free: does not spend a credit."
+    }
+  ],
+  "ai": {
+    "instructions": "- Each verify-email call spends one Mailvetted credit, unless the result is unknown (free) or the key is a test key (ev_test_, never charged; test keys return fixed sample results chosen by the part before the @). The creditsSpent field says which. Verify only what the user asked about and never re-verify an address you already have a result for in this conversation.\n- Start an answer about an address with Mailvetted's state label (Deliverable, Risky, Undeliverable or Unknown), then the reason and the score.\n- Report what Mailvetted returned and nothing it did not. Do not invent signals, and do not present the score as a probability.\n- When didYouMean is returned, surface the suggested correction and offer to verify it instead.\n- Unknown means the mail server did not give a definite answer (for example a timeout or greylisting). Say that plainly and that no credit was spent; it can be retried later.\n- If a tool rejects the input as not an email address, say it was not sent to Mailvetted and no credit was spent.\n- If a call fails because the account is out of credits, say so and stop; do not retry.\n- If a call fails because no API key is set or the key was refused, tell the user to add or update it in the Mailvetted extension preferences and stop; do not retry.",
+    "evals": [
+      {
+        "input": "@mailvetted is jane@example.com a real address?",
+        "mocks": {
+          "verify-email": {
+            "email": "jane@example.com",
+            "state": "deliverable",
+            "stateLabel": "Deliverable",
+            "reason": "The mailbox exists and accepts mail.",
+            "score": 96,
+            "creditsSpent": 1
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "verify-email"
+          }
+        ]
+      },
+      {
+        "input": "@mailvetted check john@gmial.com",
+        "mocks": {
+          "verify-email": {
+            "email": "john@gmial.com",
+            "state": "undeliverable",
+            "stateLabel": "Undeliverable",
+            "reason": "The domain has a typo.",
+            "score": 0,
+            "didYouMean": "john@gmail.com",
+            "creditsSpent": 1
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "verify-email"
+          }
+        ]
+      },
+      {
+        "input": "@mailvetted how many credits do I have left?",
+        "mocks": {
+          "get-credits": {
+            "credits": 4820,
+            "testKey": false,
+            "creditsSpent": 0
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-credits"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "Mailvetted API Key",
+      "placeholder": "ev_live_… or ev_test_…",
+      "description": "Create one at mailvetted.com under My account > API keys. A test key (ev_test_) returns sample results and never spends credits."
+    },
+    {
+      "name": "saveHistory",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "History",
+      "label": "Save verification history",
+      "description": "Keeps your last 50 results on this device so you can reopen them without spending another credit."
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.104.24",
+    "@raycast/utils": "^2.2.7",
+    "react": "^19.2.6"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  }
+}
