@@ -4,8 +4,6 @@ Open any URL or Google search in a small, chromeless Google Chrome window — li
 
 The window has no address bar, tab bar or bookmarks bar, uses your normal Chrome profile (so you stay signed in), and can be moved, resized and closed like any other window. Open as many as you like.
 
-The commands use the same icon and size as Google Chrome in Raycast.
-
 ## Commands
 
 - **Open Little Chrome** — type a URL or search terms and press Enter. Matching Chrome bookmarks are listed below the search bar, followed by your Chrome history (with favicons), ranked by how often and how recently you visited each page. The top match is selected; press ↑ to open exactly what you typed instead. Press ⌘↵ to open it in a tab of a normal Chrome window instead.

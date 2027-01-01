@@ -8,8 +8,6 @@
     View your Google Chrome profiles, show bookmarks, open the right profile.
 </p>
 
-The commands use the same icon and size as Google Chrome in Raycast.
-
 ## Why
 
 Profiles in Chrome are absolutely awesome. It allows to keep your browsing experience (bookmarks, navigation history, passwords, and other settings) separated by company / perso / pro / whatever.

@@ -1,8 +1,8 @@
 # Little Chrome Changelog
 
-## [Consistent Chrome Icon] - {PR_MERGE_DATE}
+## [Light and Dark Chrome Icons] - {PR_MERGE_DATE}
 
-- The commands now use the same icon and size as Google Chrome in Raycast.
+- The Chrome icon uses a light tile in light themes and a near-black tile in dark themes.
 
 ## [Chrome Profiles and Copy URL Fix] - 2026-11-11
 
