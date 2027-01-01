@@ -53,13 +53,13 @@ function ScrubBreakdownDetail({ result }: { result: ScrubResult }) {
 
   const markdownParts = [
     count > 0
-      ? `## Secret Scrubber — ${count} Secret${count === 1 ? "" : "s"} Redacted`
-      : "## Secret Scrubber — No Known Secrets Detected",
+      ? `## Secret Scrubber: ${count} Secret${count === 1 ? "" : "s"} Redacted`
+      : "## Secret Scrubber: No Known Secrets Detected",
     count === 0
       ? "_No known secret patterns were matched. Verify manually before sharing sensitive logs._"
       : "",
     preview.truncated
-      ? `_Preview truncated (showing first 20,000 chars of ${preview.totalKB} KB) — Copy and Paste actions use the full scrubbed text._`
+      ? `_Preview truncated (showing first 20,000 chars of ${preview.totalKB} KB). Copy and Paste actions use the full scrubbed text._`
       : "",
     "",
     codeBlock(preview.text, "text"),
@@ -122,7 +122,6 @@ function ScrubBreakdownDetail({ result }: { result: ScrubResult }) {
             title="Paste Scrubbed Text"
             icon={Icon.Document}
             content={fullScrubbed}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
           />
         </ActionPanel>
       }
@@ -270,11 +269,10 @@ export default function ScrubSecretsCommand() {
         ? "Paste logs, curl commands, stack traces, or configs above."
         : count > 0
           ? `${count} secret${count === 1 ? "" : "s"} redacted (${kindSummary})${snippet.truncated ? " · Press ⌘I for full view" : ""}`
-          : `No known secrets detected — verify manually before sharing.${snippet.truncated ? " Press ⌘I for full view." : ""}`;
+          : `No known secrets detected. Verify manually before sharing.${snippet.truncated ? " Press ⌘I for full view." : ""}`;
 
   return (
     <Form
-      navigationTitle="Secret Scrubber"
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -289,7 +287,6 @@ export default function ScrubSecretsCommand() {
                 title="Paste Scrubbed Text"
                 icon={Icon.Document}
                 content={fullScrubbed}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
               />
               <Action.Push
                 title="Inspect Full Preview"

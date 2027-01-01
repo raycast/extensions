@@ -18,7 +18,22 @@ export async function openAppTool(
   mode?: string,
   noView = false,
 ): Promise<void> {
-  const apps = await getApplications();
+  let apps;
+  try {
+    apps = await getApplications();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (noView) {
+      await showHUD(`Could not check installed apps: ${msg}`);
+      return;
+    }
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not check installed apps",
+      message: msg,
+    });
+    return;
+  }
   const app = apps.find(
     (a) => a.bundleId === APP_BUNDLE_ID || a.name === APP_NAME,
   );
@@ -26,7 +41,7 @@ export async function openAppTool(
   if (!app) {
     if (noView) {
       await showHUD(
-        "Open Dev Tools is not installed — install via Homebrew: brew install --cask open-dev-tools",
+        "Open Dev Tools is not installed. Install via Homebrew: brew install --cask open-dev-tools",
       );
       return;
     }
@@ -72,7 +87,7 @@ export async function openAppTool(
   } catch (err) {
     if (noView) {
       await showHUD(
-        "Could not open Open Dev Tools — launch it once from Applications",
+        "Could not open Open Dev Tools. Launch it once from Applications.",
       );
       return;
     }

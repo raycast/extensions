@@ -21,7 +21,6 @@ export function OdtInstallErrorDetail({
 }: OdtInstallErrorDetailProps) {
   return (
     <Detail
-      navigationTitle={title}
       markdown={`## ${title}\n\n${error}`}
       actions={
         <ActionPanel>

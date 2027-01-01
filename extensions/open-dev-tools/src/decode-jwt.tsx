@@ -380,14 +380,13 @@ export default function DecodeJwtCommand() {
       : !result
         ? "Paste a JWT or Authorization: Bearer / Basic header above."
         : isJwt
-          ? `JWT${alg ? ` (${algIsNone ? "⚠️ none — UNSIGNED" : alg})` : ""} · ${expiry ? `${expiry.label} (${expiry.isoDate})` : "No exp claim"}${payloadSnippet.truncated ? " · Press ⌘I for full view" : ""}`
+          ? `JWT${alg ? ` (${algIsNone ? "⚠️ none (UNSIGNED)" : alg})` : ""} · ${expiry ? `${expiry.label} (${expiry.isoDate})` : "No exp claim"}${payloadSnippet.truncated ? " · Press ⌘I for full view" : ""}`
           : "HTTP Basic credentials decoded offline";
 
   const copyUnredactedPrimary = reveal || !isJwt;
 
   return (
     <Form
-      navigationTitle="JWT & Auth Inspector"
       isLoading={isLoading}
       actions={
         <ActionPanel>

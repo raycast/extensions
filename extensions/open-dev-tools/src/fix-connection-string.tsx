@@ -324,7 +324,7 @@ function ConnStrBreakdownDetail({
       "",
       uriChanged
         ? "Normalized canonical connection string."
-        : "Valid — no issues found.",
+        : "Valid, no issues found.",
     );
   }
 
@@ -361,7 +361,7 @@ function ConnStrBreakdownDetail({
             />
           </Detail.Metadata.TagList>
           <Detail.Metadata.Label title="Dialect" text={dialectTitle} />
-          <Detail.Metadata.Label title="Scheme" text={fixed.scheme || "—"} />
+          <Detail.Metadata.Label title="Scheme" text={fixed.scheme || "-"} />
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label
             title="Host"
@@ -369,11 +369,11 @@ function ConnStrBreakdownDetail({
           />
           <Detail.Metadata.Label
             title="Database"
-            text={fixed.database || "—"}
+            text={fixed.database || "-"}
           />
           <Detail.Metadata.Label
             title="Username"
-            text={fixed.username || "—"}
+            text={fixed.username || "-"}
           />
           <Detail.Metadata.TagList title="Password">
             <Detail.Metadata.TagList.Item
@@ -950,7 +950,6 @@ export default function FixConnectionStringCommand() {
 
   return (
     <Form
-      navigationTitle="Fix Connection String"
       isLoading={isLoading}
       actions={
         <ActionPanel>

@@ -1,15 +1,15 @@
 # Open Dev Tools
 
-100% offline-first local developer utilities for macOS — powered by the native **Open Dev Tools** app and `odt` CLI (built with Blood & SwiftUI, zero network access).
+100% offline-first local developer utilities for macOS, powered by the native **Open Dev Tools** app and `odt` CLI (built with Blood & SwiftUI, zero network access).
 
 ## Commands
 
-- **Fix Connection String** — Paste or edit DB connection strings (or individual host/port/database/user/password fields) with live auto-fix, redacted preview, and concealed URI / `.env` / CLI / Prisma / JDBC / SQLAlchemy / `libpq` / JSON exports.
-- **Secret Scrubber** — Paste logs, curl commands, or configs to redact API keys, tokens, PEM keys, and database credentials live before copying or pasting into Slack, tickets, or AI chats.
-- **Decode JWT / Auth Header** — Paste JWTs or `Authorization: Basic` / `Bearer` headers to inspect headers, live expiry status, and claims offline with redacted previews and opt-in reveal / concealed copy.
-- **Kubernetes Secret Codec** — Paste a `kind: Secret` YAML manifest with automatic `data:` / `stringData:` detection and masked-by-default decoded previews (`ConfigMap`s are safely left untouched).
-- **Open Native App Tool** — Jump straight to any tool in the native Open Dev Tools macOS app.
-- **Auto Detect Clipboard** — Explicitly classify your current clipboard offline and open the best matching tool in Open Dev Tools.
+- **Fix Connection String**: Paste or edit DB connection strings (or individual host/port/database/user/password fields) with live auto-fix, redacted preview, and concealed URI / `.env` / CLI / Prisma / JDBC / SQLAlchemy / `libpq` / JSON exports.
+- **Secret Scrubber**: Paste logs, curl commands, or configs to redact API keys, tokens, PEM keys, and database credentials live before copying or pasting into Slack, tickets, or AI chats.
+- **Decode JWT / Auth Header**: Paste JWTs or `Authorization: Basic` / `Bearer` headers to inspect headers, live expiry status, and claims offline with redacted previews and opt-in reveal / concealed copy.
+- **Kubernetes Secret Codec**: Paste a `kind: Secret` YAML manifest with automatic `data:` / `stringData:` detection and masked-by-default decoded previews (`ConfigMap`s are safely left untouched).
+- **Open Native App Tool**: Jump straight to any tool in the native Open Dev Tools macOS app.
+- **Auto Detect Clipboard**: Explicitly classify your current clipboard offline and open the best matching tool in Open Dev Tools.
 
 ## Requirements
 

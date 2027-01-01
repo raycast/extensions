@@ -68,11 +68,54 @@ function splitYamlDocs(yaml: string): string[] {
   return yaml.split(/^---\s*$/m);
 }
 
+function isBlockScalarHeader(afterColon: string): boolean {
+  const v = afterColon.replace(/\s+#.*$/, "").trim();
+  return /^[|>][+-]?\d*$/.test(v) || /^[|>]\d+[+-]?$/.test(v);
+}
+
+function parseKeyValue(content: string): { key: string; val: string } | null {
+  const colonIdx = findUnquotedColon(content);
+  if (colonIdx <= 0) return null;
+  const rawKey = content.slice(0, colonIdx).trim();
+  if (!rawKey) return null;
+  return {
+    key: unquoteScalar(rawKey),
+    val: content.slice(colonIdx + 1),
+  };
+}
+
+function minDocIndent(lines: string[]): number {
+  let min = Number.POSITIVE_INFINITY;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const indent = rawLine.length - rawLine.trimStart().length;
+    if (indent < min) min = indent;
+  }
+  return min === Number.POSITIVE_INFINITY ? 0 : min;
+}
+
 function docKind(doc: string): string {
-  for (const rawLine of doc.split(/\r?\n/)) {
-    const t = rawLine.trim().replace(/^-\s+/, "");
-    if (t.startsWith("kind:")) {
-      return unquoteScalar(t.slice(5)).toLowerCase();
+  const lines = doc.split(/\r?\n/);
+  const topIndent = minDocIndent(lines);
+  let blockIndent: number | null = null;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const indent = rawLine.length - rawLine.trimStart().length;
+    if (blockIndent !== null) {
+      if (indent > blockIndent) continue;
+      blockIndent = null;
+    }
+    if (trimmed === "-" || /^-\s+/.test(trimmed)) continue;
+    const kv = parseKeyValue(trimmed);
+    if (!kv) continue;
+    if (isBlockScalarHeader(kv.val)) {
+      blockIndent = indent;
+    }
+    if (indent === topIndent && kv.key === "kind") {
+      return unquoteScalar(kv.val).toLowerCase();
     }
   }
   return "";
@@ -81,12 +124,133 @@ function docKind(doc: string): string {
 function detectMode(yaml: string): ResolvedMode {
   for (const doc of splitYamlDocs(yaml)) {
     const k = docKind(doc);
-    if (k && k !== "secret" && k !== "list") continue;
-    const lines = doc.split(/\r?\n/).map((l) => l.trim().replace(/^-\s+/, ""));
-    const hasData = lines.some((l) => l === "data:" || l.startsWith("data:"));
-    const hasStringData = lines.some(
-      (l) => l === "stringData:" || l.startsWith("stringData:"),
-    );
+    if (k && k !== "secret" && k !== "list" && k !== "secretlist") continue;
+
+    const lines = doc.split(/\r?\n/);
+    const topIndent = minDocIndent(lines);
+
+    if (k === "list" || k === "secretlist") {
+      let inItems = false;
+      let itemsIndent = topIndent;
+      let inItem = false;
+      let itemDashIndent = 0;
+      let itemFieldIndent: number | null = null;
+      let itemKind = "";
+      let itemHasData = false;
+      let itemHasStringData = false;
+      let blockIndent: number | null = null;
+
+      const evalItem = (): ResolvedMode | null => {
+        if (!inItem) return null;
+        if (itemKind === "secret" || (!itemKind && k === "secretlist")) {
+          if (itemHasStringData && !itemHasData) return "encode";
+          if (itemHasData) return "decode";
+        }
+        return null;
+      };
+
+      for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed || trimmed.startsWith("#")) continue;
+        const indent = rawLine.length - rawLine.trimStart().length;
+        if (blockIndent !== null) {
+          if (indent > blockIndent) continue;
+          blockIndent = null;
+        }
+
+        const isDashLine = trimmed === "-" || /^-\s+/.test(trimmed);
+
+        if (!inItems) {
+          if (!isDashLine) {
+            const kv = parseKeyValue(trimmed);
+            if (kv) {
+              if (isBlockScalarHeader(kv.val)) blockIndent = indent;
+              if (indent === topIndent && kv.key === "items") {
+                inItems = true;
+                itemsIndent = indent;
+              }
+            }
+          }
+          continue;
+        }
+
+        if (indent < itemsIndent || (indent === itemsIndent && !isDashLine)) {
+          const res = evalItem();
+          if (res) return res;
+          inItems = false;
+          inItem = false;
+          continue;
+        }
+
+        if (isDashLine && (!inItem || indent <= itemDashIndent)) {
+          const res = evalItem();
+          if (res) return res;
+          inItem = true;
+          itemDashIndent = indent;
+          itemFieldIndent = null;
+          itemKind = "";
+          itemHasData = false;
+          itemHasStringData = false;
+
+          const dashMatch = trimmed.match(/^(-\s+)(.+)$/);
+          if (dashMatch) {
+            itemFieldIndent = indent + dashMatch[1].length;
+            const kv = parseKeyValue(dashMatch[2]);
+            if (kv) {
+              if (isBlockScalarHeader(kv.val)) blockIndent = itemFieldIndent;
+              if (kv.key === "kind")
+                itemKind = unquoteScalar(kv.val).toLowerCase();
+              else if (kv.key === "data") itemHasData = true;
+              else if (kv.key === "stringData") itemHasStringData = true;
+            }
+          }
+          continue;
+        }
+
+        if (inItem) {
+          if (itemFieldIndent === null && indent > itemDashIndent) {
+            itemFieldIndent = indent;
+          }
+          const kv = parseKeyValue(trimmed);
+          if (kv) {
+            if (isBlockScalarHeader(kv.val)) blockIndent = indent;
+            if (itemFieldIndent !== null && indent === itemFieldIndent) {
+              if (kv.key === "kind")
+                itemKind = unquoteScalar(kv.val).toLowerCase();
+              else if (kv.key === "data") itemHasData = true;
+              else if (kv.key === "stringData") itemHasStringData = true;
+            }
+          }
+        }
+      }
+
+      const finalRes = evalItem();
+      if (finalRes) return finalRes;
+      continue;
+    }
+
+    let hasData = false;
+    let hasStringData = false;
+    let blockIndent: number | null = null;
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const indent = rawLine.length - rawLine.trimStart().length;
+      if (blockIndent !== null) {
+        if (indent > blockIndent) continue;
+        blockIndent = null;
+      }
+      if (trimmed === "-" || /^-\s+/.test(trimmed)) continue;
+      const kv = parseKeyValue(trimmed);
+      if (!kv) continue;
+      if (isBlockScalarHeader(kv.val)) blockIndent = indent;
+      if (indent === topIndent) {
+        if (kv.key === "data") hasData = true;
+        else if (kv.key === "stringData") hasStringData = true;
+      }
+    }
+
     if (hasStringData && !hasData) return "encode";
     if (hasData) return "decode";
   }
@@ -273,7 +437,7 @@ function K8sBreakdownDetail({
     <Detail
       navigationTitle={`K8s Secret · ${resolvedMode === "decode" ? "Decode" : "Encode"}`}
       markdown={[
-        `## K8s Secret — ${resolvedMode === "decode" ? "Decoded (`data` → `stringData`)" : "Encoded (`stringData` → `data`)"}`,
+        `## K8s Secret: ${resolvedMode === "decode" ? "Decoded (`data` → `stringData`)" : "Encoded (`stringData` → `data`)"}`,
         isMasked
           ? "_Secret values are masked on screen. Copy uses the full decoded YAML, or press `⌘⇧R` to reveal._"
           : "",
@@ -301,7 +465,7 @@ function K8sBreakdownDetail({
             />
           </Detail.Metadata.TagList>
           <Detail.Metadata.Separator />
-          <Detail.Metadata.Label title="Secret Name" text={meta.name || "—"} />
+          <Detail.Metadata.Label title="Secret Name" text={meta.name || "-"} />
           <Detail.Metadata.Label
             title="Namespace"
             text={meta.namespace || "default"}
@@ -486,7 +650,6 @@ export default function K8sSecretCommand() {
 
   return (
     <Form
-      navigationTitle="Kubernetes Secret Codec"
       isLoading={isLoading}
       actions={
         <ActionPanel>

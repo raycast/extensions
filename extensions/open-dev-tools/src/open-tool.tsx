@@ -89,15 +89,23 @@ const TOOLS: ToolEntry[] = [
 
 export default function OpenToolCommand() {
   const handleAutoDetect = async () => {
-    const text = (await Clipboard.readText())?.trim() ?? "";
-    if (!text) {
+    try {
+      const text = (await Clipboard.readText())?.trim() ?? "";
+      if (!text) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Clipboard is empty",
+        });
+        return;
+      }
+      await openAppTool("auto", true);
+    } catch (err) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Clipboard is empty",
+        title: "Auto Detect failed",
+        message: err instanceof Error ? err.message : String(err),
       });
-      return;
     }
-    await openAppTool("auto", true);
   };
 
   return (
