@@ -2,6 +2,8 @@
 
 Collection of scripts to improve YouTube browsing experience
 
+The commands use the same red icon as YouTube in Raycast.
+
 ### Scripts
 
 | Command               | Description                                             |

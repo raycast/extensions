@@ -1,5 +1,9 @@
 # YouTube Companion Changelog
 
+## [Consistent YouTube Icon] - {PR_MERGE_DATE}
+
+- The commands now use the same red icon as YouTube in Raycast.
+
 ## [Fix: Update debug dependency] - 2025-09-15
 
 - Upgraded `debug` from 4.4.2 (contained obfuscated code) to 4.4.3.

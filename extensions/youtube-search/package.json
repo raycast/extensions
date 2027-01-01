@@ -5,6 +5,9 @@
   "description": "Search YouTube with autocomplete suggestions and search history, or search YouTube for the selected text.",
   "icon": "command-icon.png",
   "author": "muhammetakay",
+  "contributors": [
+    "ViGeng"
+  ],
   "license": "MIT",
   "categories": [
     "Web"
