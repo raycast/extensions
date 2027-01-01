@@ -11104,6 +11104,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://gituas.com/mcp",
   },
+  {
+    name: "raisekit",
+    title: "RaiseKit: Find Investors",
+    description:
+      "Fundraising CRM for founders: find and match investors, read and update fundraising pipelines, log meetings and emails, and draft follow-ups for approval. The directory is compiled from public fund websites, published writing and announced investments, according to RaiseKit (https://raisekit.co/privacy); profile removals can be requested at https://raisekit.co/remove. Connected assistants can read and update permitted workspace data, including investor contacts, threads and pitch materials. VC agents can also update investment criteria and set pass, track or talk decisions visible to founders. Official server run by RaiseKit. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A RaiseKit account is required. Limited free usage; term-sheet review requires a paid plan ($79/month or $199/year, https://raisekit.co/pricing).",
+    icon: "https://raw.githubusercontent.com/pareen/raisekit-claude-plugin/main/icon.png",
+    homepage: "https://raisekit.co/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://raisekit.co/api/mcp"],
+    },
+    remoteUrl: "https://raisekit.co/api/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [

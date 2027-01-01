@@ -4,6 +4,10 @@
 
 - Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
 
+## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
+
+- Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
+
 ## [Add Gituas MCP Server] - 2027-01-01
 
 - Add Gituas to the official registry: manage connected social accounts, read and reply to comments and messages, publish or schedule supported posts, and manage automatic reply rules. Hosted Streamable HTTP server at https://gituas.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. MCP Free has usage limits; MCP Unlimited costs $10 per month.
