@@ -1,6 +1,6 @@
 # WordPress Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2027-01-01
 
 - WordPress Docs is now available on Windows
 
