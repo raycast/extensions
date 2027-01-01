@@ -10932,6 +10932,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
   },
+  {
+    name: "jupiter-recipes",
+    title: "Jupiter Recipes",
+    description: "Find recipes from food creators, watch their cooking videos, and save the ones you like.",
+    icon: "https://connect.jupiter.co/icon.png",
+    homepage: "https://www.jupiter.shop/connect-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://connect.jupiter.co/mcp"],
+    },
+    remoteUrl: "https://connect.jupiter.co/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
