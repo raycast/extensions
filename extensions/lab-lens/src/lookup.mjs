@@ -1,5 +1,5 @@
 import { contextual, contextCards, adultRows } from "./adult.mjs";
-import { normalise } from "./measure.mjs";
+import { normalise, invalidWeek } from "./measure.mjs";
 import { notification } from "./critical.mjs";
 import { gestational } from "./specialties.mjs";
 import { labs, search } from "./data.mjs";
@@ -275,6 +275,21 @@ export function lookupLab(input, policy = "both") {
     .replace(/[ \t]+/g, " ")
     .trim();
   if (!q) return null;
+  if (invalidWeek(q))
+    return {
+      heading: "Check input",
+      cards: [failure("Check age", "Use a whole, unsigned number of weeks.")],
+    };
+  if (
+    /\b\d+\s*(?:weeks?|wks?)\b/.test(q) &&
+    /\b(?:trimester|t[123])\b/.test(q)
+  )
+    return {
+      heading: "Check input",
+      cards: [
+        failure("Conflicting timing", "Enter either a week or a trimester."),
+      ],
+    };
   if (q.includes("critical") && !q.startsWith("critical"))
     return {
       heading: "Reporting policies",

@@ -1,5 +1,5 @@
 import { panelKey } from "./directory.mjs";
-import { normalise, adultAge, classify } from "./measure.mjs";
+import { normalise, adultAge, classify, invalidWeek } from "./measure.mjs";
 import { gestational } from "./specialties.mjs";
 import { children, pregnancy } from "./extended.mjs";
 import { labs, convert, search, orderLab } from "./data.mjs";
@@ -59,7 +59,10 @@ function matchesWeek(label, week) {
 }
 
 export function specialist(input) {
-  const parsed = adultAge(normalise(input));
+  const normalized = normalise(input);
+  if (invalidWeek(normalized))
+    return { message: "Use a whole, unsigned number of weeks" };
+  const parsed = adultAge(normalized);
   let q = orderLab(parsed.input);
   if (
     parsed.age &&
@@ -69,12 +72,6 @@ export function specialist(input) {
   )
     return {};
   if (["ogtt", "gtt", "gestational diabetes"].includes(q)) q += " pregnancy";
-  if (
-    /\b(pregnant|pregnancy|hcg|bhcg)\b/.test(q) &&
-    /\d+\.\d+\s*(?:wk|week)/.test(q)
-  )
-    return { message: "Use whole gestational weeks for this table" };
-
   const weekMatch = q.match(/\b(\d+)\s*(?:weeks?|wks?)\b/);
   const gestWeek =
     weekMatch && /\b(pregnancy|pregnant|hcg|bhcg|beta-hcg)\b/.test(q)

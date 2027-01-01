@@ -13,6 +13,15 @@ export function normalise(input) {
     .replace(/([a-z0-9])([<>≤≥])/gi, "$1 $2")
     .replace(/\b(\d+)\s+(?:years?|yrs?|y)\b/gi, "$1y");
 }
+export function invalidWeek(input) {
+  const tokens = input.matchAll(
+    /(?:^|[\s,;])([^\s,;]+)\s*(?:weeks?|wks?)\b/gi,
+  );
+  for (const [, token] of tokens) {
+    if (!/^=?\d+$/.test(token)) return true;
+  }
+  return false;
+}
 export function adultAge(input) {
   const match = input.match(/(?:^|\s)(\d+)(?:years?|yrs?|y)\b/i);
   if (!match || +match[1] < 18) return { input };
