@@ -1,6 +1,6 @@
 # Quick Event Changelog
 
-## [Choose a calendar in the event text] - {PR_MERGE_DATE}
+## [Choose a calendar in the event text] - 2027-01-01
 
 - End a query with `in 'Social' calendar` to make Social the first action. Existing calendar shortcuts still work.
 
