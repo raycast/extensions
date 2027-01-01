@@ -11,13 +11,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "quiz-factory",
     title: "Quiz Factory",
     description:
-      "Create practice question banks from a topic, notes or a document in your chat, in formats such as multiple choice, fill-in, matching and written answers. Edit and reorder questions, attach pictures, then practice the bank on the web, share it with people you invite or publish it. Also search public banks and past exam papers. Official server run by Quiz Factory. Hosted Streamable HTTP server at https://mcp.quiz-factory.tw/mcp through `mcp-remote` with OAuth sign-in, no API key to paste. A Quiz Factory account is required; accounts without a subscription can own a limited number of banks.",
+      "Create practice question banks from a topic, notes or a document in your chat, in formats such as multiple choice, fill-in, matching and written answers. Edit and reorder questions, attach pictures, then practice the bank on the web, share it with people you invite or publish it. Also search public banks and past exam papers. Official server run by Quiz Factory. Hosted Streamable HTTP server at https://mcp.quiz-factory.tw/mcp with OAuth sign-in and no API key to paste, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Quiz Factory account is required; accounts without a subscription can own a limited number of banks.",
     icon: "https://quiz-factory.tw/icons/icon-512.png",
     homepage: "https://quiz-factory.tw/en/ai",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.quiz-factory.tw/mcp"],
     },
+    remoteUrl: "https://mcp.quiz-factory.tw/mcp",
   },
   {
     name: "skip-the-rest",
