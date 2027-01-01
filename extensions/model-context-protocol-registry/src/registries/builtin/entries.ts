@@ -8322,6 +8322,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://withppl.com/mcp",
   },
   {
+    name: "pq402",
+    title: "PQ402",
+    description:
+      "Free, read-only checks from PQ402. See whether a Solana Mainnet wallet address exposes its public key, which a large enough quantum computer could use to work out the secret key. Check whether a PQ402 payment receipt is genuine and who signed it, using its post-quantum ML-DSA-65 signature. 2 tools. It makes no payments and never asks for a secret key or seed phrase. The address or receipt you check is sent to pq402.com. Beta. Official server run by PQ402. Hosted remote Streamable HTTP server at https://pq402.com/api/v1/mcp/check with no account, sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://pq402.com/icons/icon-512.png",
+    homepage: "https://pq402.com/docs/api/reads",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pq402.com/api/v1/mcp/check"],
+    },
+    remoteUrl: "https://pq402.com/api/v1/mcp/check",
+  },
+  {
     name: "prisma",
     title: "Prisma",
     description:
