@@ -188,4 +188,4 @@ PDFs stored relative to Zotero’s **Linked Attachment Base Directory** are reso
 
 ## Icon
 
-Raycast selects the light or dark version of the [Zotero macOS icon](https://github.com/zotero/zotero/blob/3461bb6be9bcbb428a6ebb39b7da027ae571be7c/app/mac/Contents/Resources/Assets.car) to match your Raycast theme. Zotero is a registered trademark of the [Corporation for Digital Scholarship](https://www.zotero.org/support/terms/trademark).
+In Root Search, look for **Search Database** with the Zotero subtitle and a red Z. Raycast selects the light or dark version of the [Zotero macOS icon](https://github.com/zotero/zotero/blob/3461bb6be9bcbb428a6ebb39b7da027ae571be7c/app/mac/Contents/Resources/Assets.car) to match your Raycast theme. Zotero is a registered trademark of the [Corporation for Digital Scholarship](https://www.zotero.org/support/terms/trademark).

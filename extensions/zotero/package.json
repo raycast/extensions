@@ -3,7 +3,7 @@
   "name": "zotero",
   "title": "Search Zotero",
   "description": "Search your local Zotero library, open PDFs and items, and copy citations, BibTeX entries, DOIs and citation keys.",
-  "icon": "command-icon.png",
+  "icon": "search-zotero.png",
   "author": "reckoning-dev",
   "categories": [
     "Productivity"
