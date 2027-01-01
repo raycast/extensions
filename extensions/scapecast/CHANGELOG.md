@@ -1,6 +1,6 @@
 # Scapecast Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2027-01-01
 
 - Scapecast now runs on Windows.
 - Reload in the widgets now fetches fresh data instead of returning cached results.
