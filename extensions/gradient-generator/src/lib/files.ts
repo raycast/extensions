@@ -28,7 +28,8 @@ export function validateFilename(
     throw new Error(
       'Use a filename without paths, reserved characters, or trailing spaces/dots (maximum 240 bytes)',
     );
-  if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name))
+  const stem = name.split('.', 1)[0].trimEnd();
+  if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])$/i.test(stem))
     throw new Error('This filename is reserved on Windows');
   if (
     !name.toLowerCase().endsWith(`.${extension}`) ||
@@ -38,12 +39,17 @@ export function validateFilename(
   return name;
 }
 
-export function exportDirectory(value?: string) {
-  const input = value?.trim() || path.join(homedir(), 'Downloads');
+export function exportDirectory(
+  value?: string,
+  paths = path,
+  home = homedir(),
+) {
+  const input = value?.trim() || '~/Downloads';
   const expanded = /^~[/\\]/.test(input)
-    ? path.join(homedir(), input.slice(2))
+    ? paths.join(home, input.slice(2))
     : input;
-  if (!path.isAbsolute(expanded))
+  const root = paths.parse(expanded).root;
+  if (!paths.isAbsolute(expanded) || (paths.sep === '\\' && root.length === 1))
     throw new Error(
       'Choose an absolute export directory in extension preferences',
     );
