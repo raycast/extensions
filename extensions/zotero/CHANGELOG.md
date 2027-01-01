@@ -3,6 +3,7 @@
 ## [Recent Papers Widget] - {PR_MERGE_DATE}
 
 - The optional Recent Papers widget reopens PDFs and items from Search Database in Zotero. You can clear its local history without changing your search order.
+- The extension now uses the Zotero icon in light and dark Raycast themes.
 
 ## [Skip RSS Feeds] - 2026-12-07
 

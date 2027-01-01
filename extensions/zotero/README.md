@@ -1,6 +1,6 @@
 # Raycast Search Zotero
 
-This extension brings [Zotero](https://www.zotero.org/) search to raycast!
+This community extension lets you search your local [Zotero](https://www.zotero.org/) library in Raycast.
 
 ![A screenshot of searching via raycast](./media/menu.png)
 
@@ -185,3 +185,7 @@ action opens them in the Zotero app.
 ## Relative Linked Attachments
 
 PDFs stored relative to Zotero’s **Linked Attachment Base Directory** are resolved automatically for both primary and secondary attachments. The extension reads that setting from the Zotero profile matching the configured Zotero data directory. If no matching profile is available, or matching profiles specify conflicting base directories, the relative file remains unresolved. Imported `storage:` attachments and absolute linked paths retain their existing behavior.
+
+## Icon
+
+Raycast selects the light or dark version of the [Zotero macOS icon](https://github.com/zotero/zotero/blob/3461bb6be9bcbb428a6ebb39b7da027ae571be7c/app/mac/Contents/Resources/Assets.car) to match your Raycast theme. Zotero is a registered trademark of the [Corporation for Digital Scholarship](https://www.zotero.org/support/terms/trademark).
