@@ -14,10 +14,12 @@ import type { RaycastFolder } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { folderTint } from "./lib/folderColors";
 import { foldersAtom } from "./lib/reads";
-import { useSearchText } from "./lib/useSearchText";
+import { useAccountText } from "./lib/useAccountText";
+import { usePushedView } from "./lib/usePushedView";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function FolderCardsView({ folder }: { folder: RaycastFolder }) {
+  usePushedView();
   return (
     <CardsListCommand
       emptyDescription={
@@ -51,7 +53,7 @@ export default function FoldersCommand() {
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  const [searchText, setSearchText] = useSearchText();
+  const [searchText, setSearchText] = useAccountText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter folders…",

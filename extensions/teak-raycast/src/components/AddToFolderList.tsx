@@ -21,7 +21,7 @@ import { useTeakRead } from "../lib/atoms";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { folderTint } from "../lib/folderColors";
 import { foldersAtom } from "../lib/reads";
-import { usePopWhileOpen } from "../lib/usePopWhileOpen";
+import { usePushedView } from "../lib/usePushedView";
 
 interface AddToFolderListProps {
   card: RaycastCard;
@@ -29,7 +29,7 @@ interface AddToFolderListProps {
 }
 
 export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
-  const pop = usePopWhileOpen();
+  const { openedIn, pop } = usePushedView();
   const { data, error, isLoading } = useTeakRead(foldersAtom);
   const folders: RaycastFolder[] = useMemo(() => data?.items ?? [], [data]);
   const [addedTo, setAddedTo] = useState<string[]>(card.folderIds ?? []);
@@ -79,6 +79,7 @@ export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
         }
       }),
       "interactive",
+      openedIn,
     );
 
   return (

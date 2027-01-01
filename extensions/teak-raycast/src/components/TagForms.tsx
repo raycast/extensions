@@ -15,7 +15,7 @@ import { useMemo, useRef } from "react";
 import type { TagSummary } from "../lib/api";
 import { runTeak } from "../lib/api";
 import { changeTagWithFeedback } from "../lib/tagOperations";
-import { usePopOnAccountSwitch, usePopWhileOpen } from "../lib/usePopWhileOpen";
+import { usePushedView } from "../lib/usePushedView";
 
 const MAX_TAG_LENGTH = 64;
 
@@ -25,8 +25,7 @@ interface TagChangeProps {
 }
 
 export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
-  const pop = usePopWhileOpen();
-  usePopOnAccountSwitch();
+  const { openedIn, pop } = usePushedView();
   const submittingRef = useRef<boolean>(false);
 
   const handleSubmit = (values: { name: string }) =>
@@ -66,6 +65,7 @@ export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (
@@ -96,8 +96,7 @@ interface MergeTagListProps extends TagChangeProps {
 }
 
 export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
-  const pop = usePopWhileOpen();
-  usePopOnAccountSwitch();
+  const { openedIn, pop } = usePushedView();
   const targets = useMemo(
     () => tags.filter((other) => other.name !== tag.name),
     [tag.name, tags],
@@ -124,6 +123,7 @@ export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (

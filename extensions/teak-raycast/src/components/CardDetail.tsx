@@ -7,7 +7,6 @@ import {
   Keyboard,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect, Fiber, Result } from "effect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +35,6 @@ import {
 } from "../lib/cardDetailModel";
 import { formatDate, formatDateTime } from "../lib/dateFormat";
 import { doneStatusLabel, isDone } from "../lib/doneStates";
-import { currentAccount } from "../lib/oauth";
 import { cardAtom } from "../lib/reads";
 import { teakLayer } from "../lib/teak";
 import {
@@ -44,6 +42,7 @@ import {
   moveCardToTrash,
   restoreFromTrash,
 } from "../lib/trashActions";
+import { usePushedView } from "../lib/usePushedView";
 import { AccountActions } from "./AccountActions";
 import { CardCopyActions, CardOrganizeActions } from "./CardOrganizeActions";
 import { getCardSavedAt } from "./cardListItem";
@@ -110,14 +109,11 @@ export function CardDetail({
   onNavigateBackAfterDelete,
   onSignedOut,
 }: CardDetailProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const [cardState, setCardState] = useState(card);
-  // Every change is for the account the card was opened in.
-  const [openedIn] = useState(currentAccount);
   const [isDeleting, setIsDeleting] = useState(false);
   const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
-  const isOpenRef = useRef<boolean>(true);
   const favoriteMutationRef = useRef<FavoriteMutationState>({
     desired: card.isFavorited,
     inFlight: null,
@@ -179,10 +175,7 @@ export function CardDetail({
                 message: "It was removed from your list.",
               }),
             );
-            if (isOpenRef.current) {
-              isOpenRef.current = false;
-              pop();
-            }
+            pop();
             return false;
           }
 
@@ -258,9 +251,7 @@ export function CardDetail({
 
   const leaveDetail = useCallback(() => {
     onNavigateBackAfterDelete();
-    if (isOpenRef.current) {
-      pop();
-    }
+    pop();
   }, [onNavigateBackAfterDelete, pop]);
 
   const handleMoveToTrash = useCallback(
@@ -361,18 +352,17 @@ export function CardDetail({
 
   // Leaving the detail sends a favorite change still waiting on its debounce,
   // since the list already shows it.
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
+  useEffect(
+    () => () => {
       const mutationState = favoriteMutationRef.current;
       if (mutationState.timer) {
         clearTimeout(mutationState.timer);
         mutationState.timer = null;
         Effect.runFork(flushFavoriteCommitRef.current());
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   const openableUrl = getOpenableUrl(cardState);
   const domain = getCardDomain(cardState);
@@ -510,9 +500,7 @@ export function CardDetail({
             beforeSignOut={settleFavorite}
             onSignedOut={() => {
               onSignedOut?.();
-              if (isOpenRef.current) {
-                pop();
-              }
+              pop();
             }}
           />
         </ActionPanel>

@@ -358,8 +358,28 @@ const forgetOtherLegacy = Effect.gen(function* () {
   return keys.length > 0;
 });
 
+// Sign Out is for the account on screen, not one another command signed in to.
+const requireShownAccount = Effect.gen(function* () {
+  const shown = account;
+  const saved = yield* storage(() =>
+    LocalStorage.getItem<string>(credentialsKey()),
+  );
+  const credentials = Result.try(
+    () => JSON.parse(saved ?? "null") as OAuthCredentials | null,
+  );
+  if (!(shown && Result.isSuccess(credentials) && credentials.success)) {
+    return;
+  }
+  const { ownerId } = credentials.success;
+  if (ownerId !== shown.ownerId) {
+    noteAccount(ownerId);
+    yield* Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
+  }
+});
+
 export const signOutTeak: Effect.Effect<SignOutResult, unknown> = Effect.gen(
   function* () {
+    yield* requireShownAccount;
     const result = yield* teakSession().signOut;
     return (yield* forgetOtherLegacy) ? "signed-out-here" : result;
   },

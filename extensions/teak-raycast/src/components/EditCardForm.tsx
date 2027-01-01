@@ -23,7 +23,7 @@ import {
   paletteHexes,
   parsePaletteHexList,
 } from "../lib/paletteColors";
-import { usePopWhileOpen } from "../lib/usePopWhileOpen";
+import { usePushedView } from "../lib/usePushedView";
 
 interface EditCardFormProps {
   card: RaycastCard;
@@ -42,7 +42,7 @@ interface EditCardFormValues {
 const EDITABLE_CONTENT_TYPES = new Set(["text", "quote"]);
 
 export function EditCardForm({ card, onCardUpdated }: EditCardFormProps) {
-  const pop = usePopWhileOpen();
+  const { openedIn, pop } = usePushedView();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [colorsError, setColorsError] = useState<string | undefined>();
 
@@ -149,6 +149,7 @@ export function EditCardForm({ card, onCardUpdated }: EditCardFormProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (

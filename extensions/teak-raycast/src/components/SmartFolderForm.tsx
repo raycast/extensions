@@ -14,14 +14,14 @@ import {
   getUserFacingErrorMessage,
   runTeak,
 } from "../lib/api";
-import { usePopWhileOpen } from "../lib/usePopWhileOpen";
+import { usePushedView } from "../lib/usePushedView";
 
 interface SmartFolderFormProps {
   query: string;
 }
 
 export function SmartFolderForm({ query }: SmartFolderFormProps) {
-  const pop = usePopWhileOpen();
+  const { openedIn, pop } = usePushedView();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = (values: { name: string }) =>
@@ -74,6 +74,7 @@ export function SmartFolderForm({ query }: SmartFolderFormProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (

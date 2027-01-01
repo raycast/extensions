@@ -19,10 +19,12 @@ import {
 import type { TagSummary } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { tagsAtom } from "./lib/reads";
-import { useSearchText } from "./lib/useSearchText";
+import { useAccountText } from "./lib/useAccountText";
+import { usePushedView } from "./lib/usePushedView";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function TagCardsView({ tag }: { tag: string }) {
+  usePushedView();
   return (
     <CardsListCommand
       emptyDescription={`No cards are tagged with "${tag}" right now.`}
@@ -45,7 +47,7 @@ export default function TagsCommand() {
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
-  const [searchText, setSearchText] = useSearchText();
+  const [searchText, setSearchText] = useAccountText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter tags…",

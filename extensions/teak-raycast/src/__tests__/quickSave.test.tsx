@@ -2,11 +2,13 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
+import { seedTeakSignIn } from "./raycastApiMock";
 import {
   fields,
   mockRaycastUi,
   setClipboard,
   setFormValues,
+  shownToasts,
 } from "./raycastUiMock";
 
 const transportGlobals = { Headers, ReadableStream, Request, Response };
@@ -89,5 +91,53 @@ test("a save clears what it saved and keeps what was typed meanwhile", async () 
     expect(container.textContent).not.toContain("work");
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("another account starts with an empty form, and the draft can be copied", async () => {
+  setClipboard({ text: "Copied earlier" });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = (() => {
+    requests += 1;
+    return Promise.reject(new Error("Nothing may be sent"));
+  }) as unknown as typeof fetch;
+  await act(async () => root.render(createElement(QuickSaveCommand)));
+  await settle();
+  await act(async () => {
+    fields.get("content")?.("A private draft");
+    fields.get("tags")?.("secret plans");
+    fields.get("notes")?.("For me");
+  });
+  expect(container.textContent).toContain("A private draft");
+  await seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+  try {
+    setFormValues({
+      content: "A private draft",
+      notes: "For me",
+      tags: "secret plans",
+    });
+    await act(async () => {
+      Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Save to Teak")
+        ?.click();
+    });
+    await settle();
+    for (const text of [
+      "A private draft",
+      "secret plans",
+      "For me",
+      "Copied earlier",
+    ]) {
+      expect(container.textContent).not.toContain(text);
+    }
+    expect(requests).toBe(0);
+    expect(shownToasts.at(-1)).toMatchObject({
+      primaryAction: { title: "Copy Draft" },
+      title: "Save failed",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    await seedTeakSignIn({ accessToken: "test-access-token" });
   }
 });

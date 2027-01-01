@@ -81,7 +81,7 @@ export const listPagination: { onLoadMore?: () => void } = {};
 /** What a question to the person is answered with. */
 export const confirmation = { answer: () => Promise.resolve(true) };
 
-export const navigation = { pops: 0 };
+export const navigation: { onPop?: () => void; pops: number } = { pops: 0 };
 
 export const shownToasts: Record<string, unknown>[] = [];
 
@@ -120,6 +120,7 @@ export const mockRaycastUi = () => {
     useNavigation: () => ({
       pop: () => {
         navigation.pops += 1;
+        navigation.onPop?.();
       },
       push: () => undefined,
     }),

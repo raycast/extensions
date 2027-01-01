@@ -8,7 +8,7 @@
 - Open in Teak and other web links go to teakvault.com/app, Teak's new web address
 - Edit Card changes only what you edited, so tags and notes added somewhere else stay
 - Quick Save keeps what you type while a card is saving
-- Signing in to another account starts with an empty search, and stops an upload meant for the last one
+- Signing in to another account starts afresh: searches and drafts are empty, open cards and forms close, and nothing started in the last one is sent
 - A card's details show Teak's suggested tags in its Tags row instead of a separate AI Tags row
 
 ## [Maintenance] - 2026-12-07

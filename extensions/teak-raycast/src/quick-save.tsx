@@ -20,9 +20,11 @@ import {
   getUserFacingErrorMessage,
   type QuickSaveResponse,
   quickSaveCard,
+  RaycastApiError,
   runTeak,
 } from "./lib/api";
 import { parseCaptureExtras, savedToastText } from "./lib/capture";
+import { useAccountText } from "./lib/useAccountText";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 interface FormValues {
@@ -61,9 +63,9 @@ const clipboardTextAtom = Atom.make(
 );
 
 export default function QuickSaveCommand() {
-  const [content, setContent] = useState("");
-  const [tags, setTags] = useState("");
-  const [notes, setNotes] = useState("");
+  const [content, setContent] = useAccountText();
+  const [tags, setTags] = useAccountText();
+  const [notes, setNotes] = useAccountText();
   const [isSaving, setIsSaving] = useState(false);
   // Set before the first await, so a second ⌘↵ can't save the card twice.
   const savingRef = useRef<boolean>(false);
@@ -139,6 +141,18 @@ export default function QuickSaveCommand() {
             toast.message = hint
               ? `${getUserFacingErrorMessage(error)} ${hint}`
               : getUserFacingErrorMessage(error);
+            // The form is empty for the new account; the words aren't lost.
+            if (
+              error instanceof RaycastApiError &&
+              error.code === "ACCOUNT_CHANGED"
+            ) {
+              toast.primaryAction = {
+                onAction: () => {
+                  void Clipboard.copy(values.content);
+                },
+                title: "Copy Draft",
+              };
+            }
           }
         }).pipe(
           Effect.ensuring(
