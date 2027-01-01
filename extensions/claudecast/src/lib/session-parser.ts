@@ -34,6 +34,7 @@ import { wslLinuxPathToUnc } from "./wsl-core";
 import {
   isMissingPathError,
   shouldStopMetadataScan,
+  readCustomTitle,
 } from "./session-parser-core";
 
 export type PermissionMode =
@@ -562,6 +563,7 @@ export async function listSessionFiles(
  */
 async function parseSessionMetadataFast(
   filePath: string,
+  includeRenames = false,
 ): Promise<Partial<SessionMetadata>> {
   return new Promise((resolve, reject) => {
     const result: Partial<SessionMetadata> = {};
@@ -569,6 +571,7 @@ async function parseSessionMetadataFast(
     let turnCount = 0;
     let resolved = false;
     let sawUserEntry = false;
+    let titlesOnly = false;
 
     const safeResolve = () => {
       if (resolved) return;
@@ -603,6 +606,13 @@ async function parseSessionMetadataFast(
 
     rl.on("line", (line) => {
       if (resolved) return;
+      // Renames are appended to the transcript. Avoid parsing large message
+      // records after the metadata window, and keep usage scans short.
+      if (titlesOnly) {
+        const title = readCustomTitle(line);
+        if (title) result.title = sanitizeString(safeTruncate(title, 500));
+        return;
+      }
       lineCount++;
 
       try {
@@ -663,8 +673,12 @@ async function parseSessionMetadataFast(
         // Skip unparseable lines silently to avoid memory accumulation from console.warn
       }
 
-      // Read enough lines for metadata, then cleanup immediately
+      // Only Browse Sessions needs the latest rename.
       if (shouldStopMetadataScan(lineCount, sawUserEntry)) {
+        if (includeRenames) {
+          titlesOnly = true;
+          return;
+        }
         cleanup();
         safeResolve();
       }
@@ -793,6 +807,7 @@ async function parseFullSession(
     let id = path.basename(filePath, ".jsonl");
     let model: string | undefined;
     let firstMessage = "";
+    let title: string | undefined;
     let sessionProjectPath: string | undefined;
 
     const stream = fs.createReadStream(filePath, { encoding: "utf8" });
@@ -809,6 +824,9 @@ async function parseFullSession(
           id = entry.leafUuid || id;
         }
 
+        if (entry.customTitle?.trim()) {
+          title = sanitizeString(safeTruncate(entry.customTitle.trim(), 500));
+        }
         if (!sessionProjectPath) {
           const sessionCwd = validateClaudeSessionCwd(
             entry.cwd,
@@ -890,6 +908,7 @@ async function parseFullSession(
           projectName: getProjectName(projectPath),
           summary,
           firstMessage,
+          ...(title && { title }),
           lastModified: stat.mtime,
           turnCount: totalMessageCount,
           cost: 0,
@@ -1149,6 +1168,7 @@ export async function listAllSessions(options?: {
   limit?: number;
   afterDate?: Date;
   includeInbox?: boolean;
+  includeRenames?: boolean;
 }): Promise<SessionMetadata[]> {
   const sessions: SessionMetadata[] = [];
   const projectDirs = await listProjectDirs();
@@ -1183,7 +1203,10 @@ export async function listAllSessions(options?: {
   for (const fileInfo of filesToParse) {
     const { filePath, projectDir, mtime } = fileInfo;
     try {
-      const metadata = await parseSessionMetadataFast(filePath);
+      const metadata = await parseSessionMetadataFast(
+        filePath,
+        options?.includeRenames,
+      );
       const projectPath = fileInfo.wsl
         ? fileInfo.wsl.windowsProjectPath
         : metadata.projectPath || (await resolveProjectPathOnce(projectDir));

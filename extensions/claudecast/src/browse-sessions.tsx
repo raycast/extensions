@@ -33,7 +33,10 @@ export default function BrowseSessions() {
     const sequence = ++loadSequence.current;
     setIsLoading(true);
     try {
-      const allSessions = await listAllSessions({ limit: 200 });
+      const allSessions = await listAllSessions({
+        limit: 200,
+        includeRenames: true,
+      });
       if (sequence !== loadSequence.current) return;
       const seenIdentities = new Map<string, SessionMetadata>();
       for (const session of allSessions) {
@@ -421,7 +424,7 @@ function SessionDetailView({ result }: { result: SessionMetadata }) {
 }
 
 function formatSessionMarkdown(session: SessionDetail): string {
-  let md = `# ${session.firstMessage || session.summary || "Session"}\n\n`;
+  let md = `# ${session.title || session.firstMessage || session.summary || "Session"}\n\n`;
 
   if (session.summary) {
     md += `> ${session.summary}\n\n`;
