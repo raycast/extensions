@@ -6,7 +6,7 @@ import { format, formatDuration, intervalToDuration } from "date-fns";
 type Input = {
   /** The ID of the meeting to delete */
   meetingId: string;
-  /** The start time of the session to delete, exactly as returned by get-upcoming-meetings. Always set it to delete a single session of a recurring meeting (type 8): all its sessions share the same ID, and without a start time the whole series is deleted. */
+  /** The start time of the session to delete, exactly as returned by get-upcoming-meetings. Always set it to delete a single session of a recurring meeting (type 8): all its sessions share the same ID, and without a start time the whole series is deleted. Leave it out for any other meeting: nothing is deleted if the meeting has no separate sessions. */
   start_time?: string;
 };
 
