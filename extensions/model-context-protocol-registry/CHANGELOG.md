@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Quiz Factory MCP Server] - {PR_MERGE_DATE}
+
+- Add Quiz Factory to the official registry: create practice question banks from a topic, notes or a document, edit them in the chat, then practice, share or publish them on the web. Hosted Streamable HTTP server at https://mcp.quiz-factory.tw/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Quiz Factory account is required.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
