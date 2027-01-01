@@ -1,6 +1,6 @@
 # QR Code Scanner Changelog
 
-## [Preview scanned URLs] - {PR_MERGE_DATE}
+## [Preview scanned URLs] - 2027-01-01
 
 - Enable Show URL Preview to inspect a full URL before opening it. The preview takes priority over automatic opening. Scans still copy to the clipboard by default.
 
