@@ -35,9 +35,14 @@ export async function createContact(aliasId: number, email: string) {
   return data;
 }
 
-export async function toggleContact(id: number) {
+export async function setContactBlocked(aliasId: number, id: number, blocked: boolean) {
+  // SimpleLogin only offers a toggle. Check again after confirmation in case another client changed it.
+  const current = (await listContacts(aliasId)).find((contact) => contact.id === id);
+  if (!current || typeof current.block_forward !== "boolean") throw new Error("Refresh contacts and try again.");
+  if (current.block_forward === blocked) return;
   const { data } = await client.post<{ block_forward: boolean }>(`/api/contacts/${id}/toggle`);
-  return data.block_forward;
+  if (data.block_forward !== blocked)
+    throw new Error("Forwarding changed elsewhere. Check the contact's current state.");
 }
 
 export async function deleteContact(id: number) {
