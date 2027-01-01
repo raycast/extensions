@@ -50,6 +50,15 @@
       "default": false
     },
     {
+      "name": "previewUrl",
+      "title": "URL Preview",
+      "label": "Show URL Preview",
+      "description": "Show the full scanned URL after copying it. This takes priority over automatic opening.",
+      "required": false,
+      "type": "checkbox",
+      "default": false
+    },
+    {
       "name": "openUrlAfterScan",
       "title": "Open URL After Scan",
       "label": "Open URL Automatically",
