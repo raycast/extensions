@@ -127,15 +127,44 @@ describe("verifySessionThroughUnlock", () => {
     expect(setSessionToken).not.toHaveBeenCalledWith("old-token");
   });
 
-  it("returns true without touching setSessionToken when verification succeeds", async () => {
+  it("returns false when a lock or logout supersedes handleUnlock before completion", async () => {
+    let generation = 1;
+    let currentToken: string | undefined = "prev-token";
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      getCurrentToken: () => "prev-token",
-      getGeneration: () => 1,
+      getCurrentToken: () => currentToken,
+      getGeneration: () => generation,
       verify: ({ shouldCommit }) => {
         expect(shouldCommit()).toBe(true);
-        return Promise.resolve({});
+        // handleUnlock commits rotated token, then a lock clears it before verify resolves.
+        generation = 2;
+        currentToken = "rotated-token";
+        generation = 3;
+        currentToken = undefined;
+        return Promise.resolve({ result: "rotated-token" });
+      },
+    });
+
+    expect(ok).toBe(false);
+    expect(setSessionToken).not.toHaveBeenCalled();
+  });
+
+  it("returns true when handleUnlock commits the rotated token and advances generation", async () => {
+    let generation = 1;
+    let currentToken: string | undefined = "prev-token";
+    const setSessionToken = jest.fn();
+    const ok = await verifySessionThroughUnlock({
+      bitwarden: { setSessionToken },
+      getCurrentToken: () => currentToken,
+      getGeneration: () => generation,
+      verify: ({ shouldCommit }) => {
+        expect(shouldCommit()).toBe(true);
+        // Simulate handleUnlock advancing generation and updating currentTokenRef.
+        generation = 2;
+        currentToken = "rotated-token";
+        expect(shouldCommit()).toBe(false);
+        return Promise.resolve({ result: "rotated-token" });
       },
     });
 

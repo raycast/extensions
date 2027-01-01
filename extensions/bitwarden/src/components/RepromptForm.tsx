@@ -71,6 +71,7 @@ const RepromptForm = (props: RepromptFormProps) => {
               />
             ) : (
               <Action.SubmitForm
+                icon={Icon.LockUnlocked}
                 title="Confirm"
                 // Submit the controlled state, not the form values: the field id swaps to
                 // `plainPassword` when the password is visible, so `values.password`

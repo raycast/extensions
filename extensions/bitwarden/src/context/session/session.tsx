@@ -136,7 +136,7 @@ export function SessionProvider(props: SessionProviderProps) {
    * restored nor allowed to commit a stale unlock.
    */
   function verifyThroughUnlock(
-    verify: (options: { shouldCommit: () => boolean }) => Promise<{ error?: unknown }>
+    verify: (options: { shouldCommit: () => boolean }) => Promise<{ result?: string; error?: unknown }>
   ): Promise<boolean> {
     return verifySessionThroughUnlock({
       bitwarden,
@@ -196,7 +196,7 @@ export async function verifySessionThroughUnlock(params: {
   bitwarden: { setSessionToken: (token: string) => void };
   getCurrentToken: () => string | undefined;
   getGeneration: () => number;
-  verify: (options: { shouldCommit: () => boolean }) => Promise<{ error?: unknown }>;
+  verify: (options: { shouldCommit: () => boolean }) => Promise<{ result?: string; error?: unknown }>;
 }): Promise<boolean> {
   const { bitwarden, getCurrentToken, getGeneration, verify } = params;
   const startGeneration = getGeneration();
@@ -204,8 +204,13 @@ export async function verifySessionThroughUnlock(params: {
   const shouldCommit = () => getGeneration() === startGeneration;
   let verificationError: unknown;
   try {
-    const { error } = await verify({ shouldCommit });
-    if (!error) return shouldCommit();
+    const { result, error } = await verify({ shouldCommit });
+    if (!error) {
+      // `handleUnlock` advances the generation and stores the rotated token, so compare
+      // against the committed token rather than re-checking `shouldCommit()` (which is
+      // now false on the happy path).
+      return !!result && getCurrentToken() === result;
+    }
     verificationError = error;
   } catch (error) {
     // Verification errors (wrong password, canceled prompt) surface as `false`.
