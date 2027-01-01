@@ -27,7 +27,8 @@ import { checkTerminalSetup } from "./utils/terminalUtils";
 import { getTerminalCapabilities, type TerminalCapabilities } from "./utils/terminalLaunchUtils";
 
 export default function Command({ launchContext }: LaunchProps<{ launchContext: { sessionId: string } }>) {
-  const selectedId = launchContext?.sessionId;
+  const requestedId = launchContext?.sessionId;
+  const [awaitingTarget, setAwaitingTarget] = useState(Boolean(requestedId));
   const [loadError, setLoadError] = useState<string>();
   const [sessions, setSessions] = useState<Array<TmuxSession>>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -87,7 +88,11 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext: 
   const setupListSesssions = async () => {
     setIsLoading(true);
     try {
-      setSessions(await getAllSessionsWithInfo());
+      const nextSessions = await getAllSessionsWithInfo();
+      if (awaitingTarget && nextSessions.some((session) => session.id === requestedId)) {
+        setAwaitingTarget(false);
+      }
+      setSessions(nextSessions);
       setLoadError(undefined);
     } catch (error) {
       setSessions([]);
@@ -132,7 +137,8 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext: 
     }
   }, [isTerminalSetup, isLoading]);
 
-  const missing = selectedId && !isLoading && !sessions.some((session) => session.id === selectedId);
+  const missing = awaitingTarget && !isLoading;
+  const selectedId = sessions.find((session) => session.id === requestedId)?.id;
   const visibleSessions = missing ? [] : sessions;
 
   return (
@@ -146,13 +152,17 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext: 
           description={
             loadError ??
             (missing
-              ? "Reload Recent Sessions and select a session again."
+              ? "Show all sessions to choose another one."
               : "Create one with the Create New Session command, or start tmux in your terminal.")
           }
           actions={
             loadError ? (
               <ActionPanel>
                 <Action title="Retry" onAction={setupListSesssions} />
+              </ActionPanel>
+            ) : missing ? (
+              <ActionPanel>
+                <Action title="Show All Sessions" onAction={() => setAwaitingTarget(false)} />
               </ActionPanel>
             ) : undefined
           }

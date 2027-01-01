@@ -23,7 +23,7 @@ This is a extension for raycast to manage tmux sessions.
 
 Choose your terminal with **Change Default Terminal**, then add **Recent Sessions** in **Manage Widgets**. The widget lists up to 12 local sessions by last activity. Each row shows how many windows the session has and whether any client is attached. Attachment does not indicate whether a job is running.
 
-Click a row to attach in a new window of your configured terminal. If the terminal does not support opening windows through the extension, **Manage Tmux Session** opens with that session selected. You can then switch an existing client with Return. If a session has changed or closed, use **Reload** to refresh the list.
+Click a row to attach in a new window of your configured terminal. If the terminal does not support opening windows through the extension, **Manage Tmux Session** opens with that session selected. You can then switch an existing client with Return. If a session has changed or closed, use **Reload** to refresh the widget. If it disappears while the manager opens, choose **Show All Sessions** to see the remaining sessions.
 
 The widget reads local tmux session metadata only. It never reads pane contents or creates sessions. Raycast saves the last displayed card locally, so session names can appear in Root Search.
 
