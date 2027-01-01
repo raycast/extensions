@@ -2,7 +2,7 @@
 
 ## [Windows Support] - {PR_MERGE_DATE}
 
-- SVGO is now available on Windows: select SVG files in File Explorer, or copy SVG code, and optimize them from Raycast
+- On Windows, optimize SVG code from the clipboard or files selected in the active File Explorer tab. Selections in other windows and tabs stay untouched.
 - `Optimize SVG Files` now tells you when no SVG file is selected instead of reporting success
 
 ## [OXVG provider & SVGO v4] - 2026-06-29
