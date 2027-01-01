@@ -7,6 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { DOWNLOAD_URL, HOMEBREW_INSTALL_CMD } from "./odt";
 
 const APP_BUNDLE_ID = "dev.opendevtools.app";
@@ -22,16 +23,12 @@ export async function openAppTool(
   try {
     apps = await getApplications();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
     if (noView) {
+      const msg = err instanceof Error ? err.message : String(err);
       await showHUD(`Could not check installed apps: ${msg}`);
       return;
     }
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not check installed apps",
-      message: msg,
-    });
+    await showFailureToast(err, { title: "Could not check installed apps" });
     return;
   }
   const app = apps.find(
@@ -91,8 +88,7 @@ export async function openAppTool(
       );
       return;
     }
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(err, {
       title: "Could not open Open Dev Tools",
       message:
         err instanceof Error

@@ -8,6 +8,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openAppTool } from "./lib/open-app";
 
 interface ToolEntry {
@@ -100,11 +101,7 @@ export default function OpenToolCommand() {
       }
       await openAppTool("auto", true);
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Auto Detect failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Auto Detect failed" });
     }
   };
 

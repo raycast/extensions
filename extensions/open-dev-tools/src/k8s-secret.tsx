@@ -121,6 +121,18 @@ function docKind(doc: string): string {
   return "";
 }
 
+function classifyMappingValue(
+  afterColon: string,
+): "empty" | "populated" | "block" {
+  const inline = afterColon.replace(/\s+#.*$/, "").trim();
+  if (!inline) return "block";
+  if (inline === "{}" || inline === "null" || inline === "~") return "empty";
+  if (inline.startsWith("{") && inline.endsWith("}")) {
+    return inline.slice(1, -1).trim().length > 0 ? "populated" : "empty";
+  }
+  return "populated";
+}
+
 function detectMode(yaml: string): ResolvedMode {
   let foundAnyData = false;
   let foundAnyStringData = false;
@@ -142,13 +154,37 @@ function detectMode(yaml: string): ResolvedMode {
       let itemHasData = false;
       let itemHasStringData = false;
       let blockIndent: number | null = null;
+      let pendingSection: {
+        field: "data" | "stringData";
+        indent: number;
+      } | null = null;
 
       const recordItem = () => {
+        pendingSection = null;
         if (!inItem) return;
         if (itemKind === "secret" || (!itemKind && k === "secretlist")) {
           if (itemHasData) foundAnyData = true;
           if (itemHasStringData) foundAnyStringData = true;
         }
+      };
+
+      const applyItemField = (
+        key: string,
+        val: string,
+        fieldIndent: number,
+      ): { field: "data" | "stringData"; indent: number } | null => {
+        if (key === "kind") {
+          itemKind = unquoteScalar(val).toLowerCase();
+        } else if (key === "data" || key === "stringData") {
+          const state = classifyMappingValue(val);
+          if (state === "populated") {
+            if (key === "data") itemHasData = true;
+            else itemHasStringData = true;
+          } else if (state === "block") {
+            return { field: key, indent: fieldIndent };
+          }
+        }
+        return null;
       };
 
       for (const rawLine of lines) {
@@ -198,16 +234,22 @@ function detectMode(yaml: string): ResolvedMode {
             const kv = parseKeyValue(dashMatch[2]);
             if (kv) {
               if (isBlockScalarHeader(kv.val)) blockIndent = itemFieldIndent;
-              if (kv.key === "kind")
-                itemKind = unquoteScalar(kv.val).toLowerCase();
-              else if (kv.key === "data") itemHasData = true;
-              else if (kv.key === "stringData") itemHasStringData = true;
+              pendingSection = applyItemField(kv.key, kv.val, itemFieldIndent);
             }
           }
           continue;
         }
 
         if (inItem) {
+          if (pendingSection !== null) {
+            if (indent > pendingSection.indent) {
+              if (pendingSection.field === "data") itemHasData = true;
+              else itemHasStringData = true;
+              pendingSection = null;
+            } else {
+              pendingSection = null;
+            }
+          }
           if (itemFieldIndent === null && indent > itemDashIndent) {
             itemFieldIndent = indent;
           }
@@ -215,10 +257,7 @@ function detectMode(yaml: string): ResolvedMode {
           if (kv) {
             if (isBlockScalarHeader(kv.val)) blockIndent = indent;
             if (itemFieldIndent !== null && indent === itemFieldIndent) {
-              if (kv.key === "kind")
-                itemKind = unquoteScalar(kv.val).toLowerCase();
-              else if (kv.key === "data") itemHasData = true;
-              else if (kv.key === "stringData") itemHasStringData = true;
+              pendingSection = applyItemField(kv.key, kv.val, itemFieldIndent);
             }
           }
         }
@@ -229,6 +268,10 @@ function detectMode(yaml: string): ResolvedMode {
     }
 
     let blockIndent: number | null = null;
+    let pendingSection: {
+      field: "data" | "stringData";
+      indent: number;
+    } | null = null;
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
@@ -238,13 +281,30 @@ function detectMode(yaml: string): ResolvedMode {
         if (indent > blockIndent) continue;
         blockIndent = null;
       }
+      if (pendingSection !== null) {
+        if (indent > pendingSection.indent) {
+          if (pendingSection.field === "data") foundAnyData = true;
+          else foundAnyStringData = true;
+          pendingSection = null;
+        } else {
+          pendingSection = null;
+        }
+      }
       if (trimmed === "-" || /^-\s+/.test(trimmed)) continue;
       const kv = parseKeyValue(trimmed);
       if (!kv) continue;
       if (isBlockScalarHeader(kv.val)) blockIndent = indent;
-      if (indent === topIndent) {
-        if (kv.key === "data") foundAnyData = true;
-        else if (kv.key === "stringData") foundAnyStringData = true;
+      if (
+        indent === topIndent &&
+        (kv.key === "data" || kv.key === "stringData")
+      ) {
+        const state = classifyMappingValue(kv.val);
+        if (state === "populated") {
+          if (kv.key === "data") foundAnyData = true;
+          else foundAnyStringData = true;
+        } else if (state === "block") {
+          pendingSection = { field: kv.key, indent };
+        }
       }
     }
   }
