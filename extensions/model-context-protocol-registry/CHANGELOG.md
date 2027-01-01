@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FieldGrid MCP Server] - {PR_MERGE_DATE}
+
+- Add FieldGrid to the official registry: 20 read-only public web data tools across Google Ads Transparency Center, Apple App Store, Google Play, Shopify, Chrome Web Store, ATS job boards (Greenhouse, Lever, Ashby), Y Combinator, Hacker News and Bluesky, with native Skills over MCP and 3 workflow prompts. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with no account or API key required for the free tier (15 calls/day per IP), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
