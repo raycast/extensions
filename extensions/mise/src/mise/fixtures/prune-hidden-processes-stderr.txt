@@ -1,0 +1,6 @@
+mise pruned configuration links
+mise scanning tracked configs resolving tools for this directory
+mise scanning tracked configs listing installed versions
+mise scanning tracked configs checking running processes
+mise WARN  not pruning: some of your running processes are hidden from mise, for example by a sandbox or container, so any version may still be in use
+mise scanning tracked configs ✓ done

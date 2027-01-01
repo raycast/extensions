@@ -1,5 +1,22 @@
 # Mise Changelog
 
+## [Tool Updates Widget] - 2026-12-29
+
+- New **Tool Updates** widget for Root Search: see how many tools are outdated, how many have known vulnerabilities (mise 2026.11.12 or later) and how many mise couldn't check. From the card you can open Show Outdated Tools, refresh the counts or start **Upgrade All**. Counts are reused for up to an hour, and checked again after you install, upgrade or uninstall a tool from Raycast.
+- Show Outdated Tools has a **Deprecated** section for tools in your global config that mise's registry marks as deprecated, even when they're up to date (mise 2026.12.9 or later). Each row shows mise's reason and, when it names one, the replacement. **Copy Replacement Command** copies `mise use -g <tool>`.
+- With **Include inactive tools** enabled and mise 2026.12.19 or later, the vulnerability check also covers inactive installs. Show Outdated Tools marks them **Inactive**, and **Upgrade Vulnerable Tools** installs the latest version of those tools too. mise keeps the replaced version for a day by default, so it stays listed until then, or until you run **Prune Unused Versions**.
+- On mise 2026.12.8 or later, **Run in Terminal** and **Copy Command** in Manage Tasks run the global task you picked even in a project that has a task with the same name (`mise run --global`). A dependency the project redefines still runs the project's version.
+- Manage Tasks shows the config environment a task runs in when the task sets `mise_env` (mise 2026.12.17 or later).
+- Toasts and the HUD say when mise left something undone. **Prune Unused Versions** names the versions mise kept and why. Uninstalling with **Remove the tool from config when uninstalling a configured version** on says when mise kept the version. **Upgrade** on one tool says when there was nothing to upgrade, when mise couldn't check the tool, and when the newer version is outside the configured range. **Upgrade All** names the tools mise couldn't check instead of saying "All tools upgraded". The toast is red when what you asked for didn't happen, such as "jq not upgraded".
+- **Upgrade** on an Inactive tool in Show Installed Tools installs the latest version even with **Include inactive tools** off (mise 2026.5.5 or later). Before, it said "upgraded" without doing anything. mise then removes the tool's older installs that no config needs, a day later by default.
+- **Cancel** stops a global upgrade. Before, mise could keep installing in the background.
+- With **Close window after actions** on, the HUD after a failed or partly done operation offers **Copy Logs**, so you can copy mise's output without reopening Raycast.
+- Commands no longer load forever when your login shell takes longer than 5 seconds to start. mise then runs with the shell environment Raycast last read, or with only the standard `PATH` if it has never read one.
+- **Run in Terminal** is now ⌥⌘T. Its old shortcut, ⌘T, is the one Raycast uses to open a toast's actions, so pressing it to reach **Cancel** or **Copy Logs** started the command in your terminal instead.
+- Errors show mise's own message instead of the last line of its output, such as "Invalid TOML in config file" for a config mise can't parse.
+- **Upgrade Vulnerable Tools** names every tool that is still vulnerable afterwards. Before, it could say "Vulnerable tools upgraded" when mise had warned that no fixed version was available.
+- Show Outdated Tools and the menu bar no longer list `[bootstrap.plugins]` updates (mise 2026.12.17 or later) as tools. **Upgrade All** still updates the plugins in your global config.
+
 ## [mise 2026.12 Support] - 2026-12-17
 
 - With **Include inactive tools** enabled, Show Outdated Tools and the menu bar show the configured version even when older installs are still on disk. Upgrade All, including in Terminal, skips redundant upgrades of those older copies.

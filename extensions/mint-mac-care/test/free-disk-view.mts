@@ -4,6 +4,7 @@
 // the scope. What the test asserts is what the view's own expressions list, never a copy of them.
 import { stripTypeScriptTypes } from "node:module";
 import { evaluate, viewSource } from "./source-expression.mts";
+import { mintScannedSince } from "../src/recent-answer.ts";
 import type { DiskScan, OptimizePresent, OptimizeScan } from "../src/mint-panes.ts";
 import type { DiskRun, DiskClean } from "../src/disk-run.ts";
 
@@ -69,11 +70,29 @@ export function constExpression(src: string, name: string, from: number): string
 }
 
 /**
+ * What a view reads of Mint's files beside the scope a test gives it (2026-12-22): Mint's last Scan within its day and
+ * no older Scan to show, unless the scope says otherwise; when Mint last scanned is the scope's own menu bar.
+ */
+const withFiles = (scope: Record<string, unknown>): Record<string, unknown> => ({
+  savedPastItsDay: () => false,
+  pastItsDay: false,
+  readOlderScan: () => undefined,
+  older: undefined,
+  savedRows: true,
+  keptKey: "free-disk:2",
+  mintScannedSince,
+  restored: undefined,
+  useMemo,
+  ...scope,
+  lastMintScan: () => scope.menuBar,
+});
+
+/**
  * Evaluates the view's `const`s named in `names`, in that order, each with the scope and the ones before it. A name the
  * view does not declare is left out: a later expression that needs it throws.
  */
 export function render(src: string, from: number, names: string[], scope: Record<string, unknown>) {
-  const values: Record<string, unknown> = { ...scope };
+  const values: Record<string, unknown> = withFiles(scope);
   for (const name of names) {
     const expression = constExpression(src, name, from);
     if (expression !== undefined) values[name] = evaluate(expression, values);
@@ -97,7 +116,7 @@ export function stateInitial<T>(src: string, name: string, scope: Record<string,
   const start = match.index + match[0].length;
   // Prettier leaves a comma after a long argument.
   const initializer = src.slice(start, codeEnd(src, start, ")")).replace(/,\s*$/, "");
-  return evaluate<() => T>(js(`(${initializer})`), scope)();
+  return evaluate<() => T>(js(`(${initializer})`), withFiles(scope))();
 }
 
 /** What `useMemo` gives in one render: its callback's value. */
@@ -113,6 +132,8 @@ export const FREE_DISK_RENDER = [
   "liveKept",
   "keptActs",
   "source",
+  "showOlder",
+  "older",
   "hourKept",
   "disk",
   "diskOnly",
@@ -122,6 +143,7 @@ export const FREE_DISK_RENDER = [
   "buckets",
   "looking",
   "diskSession",
+  "keepOnItsWay",
   "groups",
   "sections",
 ];

@@ -30,6 +30,9 @@ export function checkName(name: string, what = "name"): string {
   return name;
 }
 
+/** Typed text as a name checkName takes, e.g. "meeting notes" as meeting_notes; "" when nothing in it can be one. */
+export const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9_.-]+|\.{2,}/g, "_").replace(/^[_.-]+|[_.-]+$/g, "");
+
 /** Folders in the Custom Patterns folder (fabric may or may not see them). */
 export function listMyPatterns(myDir: string): string[] {
   try {

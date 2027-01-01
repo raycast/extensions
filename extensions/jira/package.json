@@ -24,7 +24,8 @@
     "Murreey",
     "erayack",
     "0xdhrv",
-    "dytsou"
+    "dytsou",
+    "tofrankie"
   ],
   "pastContributors": [
     "igor9silva",
@@ -619,6 +620,7 @@
     "brace-expansion@2": "2.1.7",
     "brace-expansion@5": "5.0.12",
     "minimatch@>=9 <11": "^11.0.13",
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "4.1.2"
   }
 }

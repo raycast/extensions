@@ -6,6 +6,9 @@
   "icon": "twingate-icon.png",
   "author": "guy_scher",
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "version": "1.0.0",
   "categories": [
     "Developer Tools",
@@ -136,7 +139,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.83.1",
+    "@raycast/api": "^1.104.25",
     "@raycast/utils": "^1.17.0",
     "graphql-request": "^6.1.0"
   },

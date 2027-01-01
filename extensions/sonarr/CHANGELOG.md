@@ -1,5 +1,12 @@
 # Sonarr Changelog
 
+## [Tags] - 2026-12-30
+
+### Added
+
+- Pick tags when adding a series from `Search Series`
+- `Edit Tags` action (`⌘T` / `Ctrl+T`) in `Series Library` to change an existing series' tags
+
 ## [Second Instance and Windows Connection Fix] - 2026-08-25
 
 ### Added

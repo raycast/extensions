@@ -25,6 +25,19 @@
   ],
   "preferences": [
     {
+      "name": "cloneEditor",
+      "type": "dropdown",
+      "title": "Clone Editor",
+      "description": "Choose the editor to use when cloning a repository.",
+      "required": false,
+      "default": "vscode",
+      "data": [
+        { "title": "VS Code", "value": "vscode" },
+        { "title": "VS Code Insiders", "value": "vscode-insiders" },
+        { "title": "Cursor", "value": "cursor" }
+      ]
+    },
+    {
       "name": "token",
       "type": "password",
       "required": false,
@@ -98,7 +111,5 @@
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx -y @raycast/api@latest publish"
   },
-  "platforms": [
-    "macOS"
-  ]
+  "platforms": ["macOS", "Windows"]
 }

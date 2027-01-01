@@ -82,7 +82,7 @@ const Details = ({ path }: Props) => {
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Name" text={data?.name} icon={getFavicon(WEB_URL) || Icon.Globe} />
-          <Detail.Metadata.Label title="Location" text={data?.location_long} icon={Icon.Pin} />
+          {data?.location_long && <Detail.Metadata.Label title="Location" text={data.location_long} icon={Icon.Pin} />}
           <Detail.Metadata.Label title="Broadcast" text={getDate(data?.broadcast)} icon={Icon.Play} />
           <Detail.Metadata.TagList title={`Genres (${data?.genres?.length})`}>
             {data?.genres

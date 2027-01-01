@@ -1,5 +1,6 @@
 export interface Message {
   guid: string;
+  account?: string;
   message_date: string;
   sender: string;
   text: string;
@@ -31,6 +32,7 @@ export interface VerificationLink {
   url: string;
   type: "verification" | "sign-in";
   messageId: string;
+  account?: string;
   source: "email" | "imessage";
   messageDate: string;
   sender: string;

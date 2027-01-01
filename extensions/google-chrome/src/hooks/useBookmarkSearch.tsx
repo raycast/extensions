@@ -1,9 +1,10 @@
 import { HistoryEntry, SearchResult } from "../interfaces";
 import { ReactNode, useMemo, useState } from "react";
 import { NO_BOOKMARKS_MESSAGE, NOT_INSTALLED_MESSAGE } from "../constants";
-import { NotInstalledError, UnknownError } from "../components";
+import { FullDiskAccessError, NotInstalledError, UnknownError } from "../components";
 import { getBookmarks } from "../util";
 import { useFrecencySorting, usePromise } from "@raycast/utils";
+import { isPermissionError } from "../util/permissions";
 import { parseSearchQuery, matchesQuery } from "../util/search-parser";
 
 type BookmarkSearchResult = Required<SearchResult<HistoryEntry> & { readonly errorView: ReactNode }> & {
@@ -18,6 +19,7 @@ export function useBookmarkSearch(profile: string, query?: string): BookmarkSear
   const {
     isLoading,
     data: bookmarkData,
+    error,
     revalidate,
   } = usePromise(
     async (profile: string, query?: string) => {
@@ -44,6 +46,8 @@ export function useBookmarkSearch(profile: string, query?: string): BookmarkSear
           setErrorView(<NotInstalledError />);
         } else if (error.message === NO_BOOKMARKS_MESSAGE) {
           setIsEmpty(true);
+        } else if (isPermissionError(error)) {
+          setErrorView(<FullDiskAccessError description="This is required to search your Google Chrome bookmarks." />);
         } else {
           setErrorView(<UnknownError />);
         }
@@ -67,5 +71,13 @@ export function useBookmarkSearch(profile: string, query?: string): BookmarkSear
     sortUnvisited: (a, b) => (baseOrder.get(a.id) ?? 0) - (baseOrder.get(b.id) ?? 0),
   });
 
-  return { errorView, isLoading, data: sortedData, revalidate, visitItem, resetRanking };
+  return {
+    errorView,
+    needsFullDiskAccess: isPermissionError(error),
+    isLoading,
+    data: sortedData,
+    revalidate,
+    visitItem,
+    resetRanking,
+  };
 }

@@ -1,5 +1,5 @@
 import { List } from "@raycast/api";
-import { usePromise, withAccessToken } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { retainAirlineBrands } from "./airline-brand";
 import {
@@ -7,8 +7,12 @@ import {
   fetchUpcomingFlights,
   type OwnFlightsCursor,
 } from "./api";
-import { type FlightListEntry, FlightsList } from "./flights-list";
-import { getJumpseatAccessToken, jumpseatOAuthClient } from "./oauth";
+import {
+  type FlightListEntry,
+  FlightsList,
+  showFlightLoadFailure,
+} from "./flights-list";
+import { withJumpseatAuthorization } from "./command-authorization";
 
 const ACTIVE_REFRESH_INTERVAL_MS = 60_000;
 
@@ -44,8 +48,17 @@ function UpcomingFlights({
     error,
     isLoading,
     revalidate,
-  } = usePromise(async () =>
-    retainAirlineBrands(previousFlights.current, await fetchUpcomingFlights()),
+  } = usePromise(
+    async () =>
+      retainAirlineBrands(
+        previousFlights.current,
+        await fetchUpcomingFlights(),
+      ),
+    [],
+    {
+      onError: (error): Promise<void> =>
+        showFlightLoadFailure(error, "personal", revalidate),
+    },
   );
   if (!error && flights.length > 0) previousFlights.current = flights;
 
@@ -91,6 +104,10 @@ function PastFlights({
         };
       },
     [],
+    {
+      onError: (error): Promise<void> =>
+        showFlightLoadFailure(error, "past", revalidate),
+    },
   );
 
   return (
@@ -117,7 +134,4 @@ function UpcomingFlightsCommand() {
   );
 }
 
-export default withAccessToken({
-  authorize: getJumpseatAccessToken,
-  client: jumpseatOAuthClient,
-})(UpcomingFlightsCommand);
+export default withJumpseatAuthorization(UpcomingFlightsCommand);
