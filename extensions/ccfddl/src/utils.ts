@@ -1,15 +1,22 @@
+import { nextDeadline } from "./deadlines";
 import { Item } from "./types";
 
-export function getMarkdownTable(item: Item): string {
-  const latestConf = item.confs?.[0];
+export function conferenceDetails(item: Item) {
+  const next = nextDeadline(item.confs, Date.now());
+  const edition = next ? item.confs.find((conf) => conf.year === next.year && conf.link === next.link) : item.confs[0];
+  const link = edition?.link;
+  const website = typeof link === "string" && /^https?:\/\//i.test(link) && URL.canParse(link) ? link : undefined;
+  const deadline = next ? new Date(next.time).toLocaleString() : "No upcoming deadline";
+  const stage = next ? `${next.stage} Deadline (Local)` : "Deadline";
+  const markdown = `
+**${item.title} ${edition?.year ?? ""}**
 
-  return `
-**Next Conference**
 | Information | Value |
 | ----------- | ----- |
-| Date | ${latestConf?.date || "Not announced"} |
-| Location | ${latestConf?.place || "Not announced"} |
-| Deadline | ${latestConf?.timeline?.[0]?.deadline || "Not announced"} |
-| Website | ${latestConf?.link ? `[${latestConf.link}](${latestConf.link})` : "Not announced"} |
+| ${stage} | ${deadline} |
+| Date | ${edition?.date || "Not announced"} |
+| Location | ${edition?.place || "Not announced"} |
+| Website | ${website ? `[Conference website](${website})` : "Not announced"} |
   `.trim();
+  return { edition, website, markdown };
 }

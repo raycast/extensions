@@ -20,17 +20,9 @@ export interface Item {
   sub: string;
   rank: {
     ccf: string;
-    core: string;
-    thcpl: string;
+    core?: string;
+    thcpl?: string;
   };
   dblp: string;
   confs: Conference[];
-}
-
-export interface GitHubContent {
-  name: string;
-  path: string;
-  type: string;
-  url: string;
-  download_url: string | null;
 }

@@ -1,118 +1,68 @@
-import { Cache, showToast, Toast } from "@raycast/api";
-import * as yaml from "js-yaml";
-import { GitHubContent, Item } from "./types";
+import { Cache } from "@raycast/api";
+import { Item } from "./types";
 
-// Constants
-export const CACHE_KEY = "ccfddl-conference-data";
-export const CACHE_TTL = 1000 * 60 * 60 * 24; // 24 hours
-export const cache = new Cache();
+export const CATALOG_URL = "https://ccfddl.com/conference/allconf.json";
+const cache = new Cache();
+const cacheKey = "ccfddl-conference-data";
+const maxAge = 60 * 60 * 1000;
+const timeout = 8_000;
 
-// Modified to take a manual refresh parameter and callbacks
-export async function fetchFromGitHub(
-  isManualRefresh = false,
-  options: {
-    onSuccess: (data: Item[]) => void;
-    onError: (error: Error) => void;
-    onFinish: () => void;
-  },
-) {
+function validItem(item: Item): boolean {
+  return (
+    typeof item?.title === "string" &&
+    item.title.length > 0 &&
+    typeof item.description === "string" &&
+    typeof item.sub === "string" &&
+    typeof item.rank?.ccf === "string" &&
+    typeof item.path === "string" &&
+    /^\/conference\/[\w-]+\/[\w&.-]+\.yml$/.test(item.path) &&
+    Array.isArray(item.confs) &&
+    item.confs.length > 0 &&
+    item.confs.every((edition) => Number.isInteger(edition?.year) && Array.isArray(edition.timeline))
+  );
+}
+
+export function readCatalog(): { items: Item[]; fresh: boolean } {
   try {
-    // GitHub repo API endpoint for the conference directory
-    const repoOwner = "ccfddl";
-    const repoName = "ccf-deadlines";
-    const conferenceDirPath = "conference";
-    const apiUrl = `https://api.github.com/repos/${repoOwner}/${repoName}/contents/${conferenceDirPath}`;
-
-    // Dynamically import node-fetch
-    const { default: fetch } = await import("node-fetch");
-    console.log("Fetching categories from GitHub:", apiUrl);
-
-    const categoriesResponse = await fetch(apiUrl);
-    if (!categoriesResponse.ok) {
-      throw new Error(`GitHub API error: ${categoriesResponse.statusText}`);
+    const saved = JSON.parse(cache.get(cacheKey) ?? "null");
+    // Earlier versions stored an array, even when some requests failed.
+    const items = Array.isArray(saved) ? saved : saved?.items;
+    if (Array.isArray(items) && items.length && items.every(validItem)) {
+      const age = Date.now() - saved.fetchedAt;
+      return { items, fresh: age >= 0 && age < maxAge };
     }
-
-    const categories = (await categoriesResponse.json()) as GitHubContent[];
-    const allItems: Item[] = [];
-
-    // Process each category directory
-    for (const category of categories) {
-      if (category.type === "dir") {
-        const categoryUrl = `https://api.github.com/repos/${repoOwner}/${repoName}/contents/${category.path}`;
-        console.log(`Fetching files from category: ${category.name}`);
-
-        const filesResponse = await fetch(categoryUrl);
-        if (!filesResponse.ok) {
-          console.error(`Failed to fetch files for ${category.name}: ${filesResponse.statusText}`);
-          continue;
-        }
-
-        const files = (await filesResponse.json()) as GitHubContent[];
-
-        // Process each YAML file in the category
-        for (const file of files) {
-          if (file.name.endsWith(".yml") && file.download_url) {
-            console.log(`Fetching YAML from: ${file.name}`);
-
-            const yamlResponse = await fetch(file.download_url);
-            if (!yamlResponse.ok) {
-              console.error(`Failed to fetch YAML for ${file.name}: ${yamlResponse.statusText}`);
-              continue;
-            }
-
-            const yamlText = await yamlResponse.text();
-            try {
-              const yamlContent = yaml.load(yamlText) as Item[];
-              if (Array.isArray(yamlContent)) {
-                allItems.push(...yamlContent);
-              }
-            } catch (yamlError) {
-              console.error(`Failed to parse YAML for ${file.name}:`, yamlError);
-            }
-          }
-        }
-      }
-    }
-
-    // Sort conferences within each item by year (descending)
-    allItems.forEach((item) => {
-      if (item.confs && Array.isArray(item.confs)) {
-        item.confs.sort((a, b) => b.year - a.year);
-      }
-    });
-
-    // Store in cache
-    cache.set(CACHE_KEY, JSON.stringify(allItems));
-
-    console.log(`Loaded ${allItems.length} conferences from GitHub and cached`);
-
-    // Call success callback
-    options.onSuccess(allItems);
-
-    // Show success toast when manually refreshed
-    if (isManualRefresh) {
-      showToast({
-        style: Toast.Style.Success,
-        title: "Data Refreshed",
-        message: `Successfully loaded ${allItems.length} conferences`,
-      });
-    }
-  } catch (error) {
-    console.error("Failed to load conference data from GitHub:", error);
-
-    // Call error callback with the caught error
-    options.onError(error instanceof Error ? error : new Error(String(error)));
-
-    // Show error toast for manual refreshes
-    if (isManualRefresh) {
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Refresh Failed",
-        message: "Failed to refresh conference data",
-      });
-    }
-  } finally {
-    // Always call the finish callback
-    options.onFinish();
+  } catch {
+    // A corrupt cache can be replaced by the next successful download.
   }
+  return { items: [], fresh: false };
+}
+
+export async function fetchCatalog(manual: boolean): Promise<Item[]> {
+  const signal = AbortSignal.timeout(timeout);
+  let response: Response;
+  let data: unknown;
+  try {
+    response = await fetch(CATALOG_URL, { signal, cache: manual ? "no-cache" : "default" });
+    if (response.ok) data = await response.json();
+  } catch (error) {
+    if (signal.aborted) throw new Error("CCF-DDL timed out after 8 seconds.");
+    if (error instanceof SyntaxError) throw new Error("CCF-DDL returned invalid JSON.");
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+    const reason = typeof code === "string" && /^[A-Z0-9_]{2,40}$/.test(code) ? ` (${code})` : "";
+    throw new Error(`Could not reach CCF-DDL${reason}.`);
+  }
+  if (!response.ok) throw new Error(`CCF-DDL returned HTTP ${response.status}.`);
+  if (!Array.isArray(data) || !data.length) throw new Error("CCF-DDL returned an empty catalog.");
+
+  const items: Item[] = data.map((record) => ({ ...record, path: `/conference/${record?.conference_key}.yml` }));
+  if (!items.every(validItem) || new Set(items.map((item) => item.path)).size !== items.length) {
+    throw new Error("CCF-DDL returned invalid or duplicate conference records.");
+  }
+  for (const item of items) item.confs.sort((a, b) => b.year - a.year);
+  return items;
+}
+
+export function saveCatalog(items: Item[]) {
+  cache.set(cacheKey, JSON.stringify({ items, fetchedAt: Date.now() }));
 }

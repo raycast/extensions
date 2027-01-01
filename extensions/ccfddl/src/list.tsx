@@ -1,27 +1,55 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { seriesId } from "./followed";
 import { Item } from "./types";
-import { getMarkdownTable } from "./utils";
+import { conferenceDetails } from "./utils";
 
-export function renderListItem(item: Item, isShowingDetail: boolean, setIsShowingDetail: (showing: boolean) => void) {
-  // Get the most recent conference
-  const latestConf = item.confs?.[0];
+export function ConferenceListItem({
+  item,
+  isShowingDetail,
+  setIsShowingDetail,
+  onRefresh,
+  followed,
+  onToggleFollow,
+}: {
+  item: Item;
+  isShowingDetail: boolean;
+  setIsShowingDetail: (showing: boolean) => void;
+  onRefresh: () => void;
+  followed?: boolean;
+  onToggleFollow: () => Promise<void>;
+}) {
+  const { edition, website, markdown } = conferenceDetails(item);
 
   return (
     <List.Item
-      key={item.title}
-      icon={Icon.Calendar}
+      key={seriesId(item)}
+      icon={followed ? Icon.StarFilled : Icon.Calendar}
       title={item.title}
       subtitle={item.sub}
-      accessories={[{ text: `CCF: ${item.rank.ccf}` }, { text: latestConf?.place || "Location unknown" }]}
+      accessories={[{ text: `CCF: ${item.rank.ccf}` }, { text: edition?.place || "Location unknown" }]}
       actions={
         <ActionPanel>
-          {latestConf?.link && <Action.OpenInBrowser title="Open Conference Website" url={latestConf.link} />}
+          {website && <Action.OpenInBrowser title="Open Conference Website" url={website} />}
+          <Action
+            title="Refresh Data"
+            icon={Icon.RotateClockwise}
+            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            onAction={onRefresh}
+          />
           <Action
             title="Toggle Detail View"
             icon={Icon.Eye}
             shortcut={{ modifiers: ["cmd"], key: "d" }}
             onAction={() => setIsShowingDetail(!isShowingDetail)}
           />
+          {followed !== undefined && (
+            <Action
+              title={followed ? "Unfollow Conference" : "Follow Conference"}
+              icon={followed ? Icon.StarDisabled : Icon.Star}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+              onAction={onToggleFollow}
+            />
+          )}
           <Action.CopyToClipboard
             title="Copy Conference Info"
             content={`${item.title}: ${item.description}`}
@@ -31,7 +59,7 @@ export function renderListItem(item: Item, isShowingDetail: boolean, setIsShowin
       }
       detail={
         <List.Item.Detail
-          markdown={getMarkdownTable(item)}
+          markdown={markdown}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label title="Conference" text={item.title} />
@@ -41,17 +69,6 @@ export function renderListItem(item: Item, isShowingDetail: boolean, setIsShowin
               <List.Item.Detail.Metadata.Label title="CCF Rank" text={item.rank.ccf || "N/A"} />
               <List.Item.Detail.Metadata.Label title="CORE Rank" text={item.rank.core || "N/A"} />
               <List.Item.Detail.Metadata.Label title="THCPL Rank" text={item.rank.thcpl || "N/A"} />
-              {latestConf && (
-                <>
-                  <List.Item.Detail.Metadata.Separator />
-                  <List.Item.Detail.Metadata.Label title="Next Conference" text={`${latestConf.year}`} />
-                  <List.Item.Detail.Metadata.Label
-                    title="Next Deadline"
-                    text={latestConf.timeline?.[0]?.deadline || "N/A"}
-                  />
-                  <List.Item.Detail.Metadata.Label title="Timezone" text={latestConf.timezone || "N/A"} />
-                </>
-              )}
             </List.Item.Detail.Metadata>
           }
         />

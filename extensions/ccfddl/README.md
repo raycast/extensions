@@ -2,7 +2,11 @@
 
 [CCF-DDL](https://github.com/ccfddl/ccf-deadlines) is a collaborative repository for renowned CCF conferences. This extension allows you to search for conferences in CCF-DDL and open them in your browser.
 
-The extension uses CDN-based data fetching for improved performance, providing faster access to the latest conference information.
+## Search CCF Conferences
+
+Search downloads the [CCF-DDL catalog](https://ccfddl.com/conference/allconf.json) in a single request. It displays saved results immediately and refreshes them when they are at least an hour old. Press **⌘R** to refresh at any time. If the refresh fails, your saved results remain available.
+
+The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. **Open Conference Website** opens that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition.
 
 ## Upcoming Deadlines
 
@@ -16,7 +20,7 @@ The widget checks only the files for conferences you follow and reuses successfu
 
 - [x] ⏰ Fetch latest data from CCF-DDL
 - [x] 🔍 Search for conferences with detailed information
-- [x] ✅ Performance improvements using CDN for data
+- [x] Search reuses the saved catalog between refreshes.
 - [ ] Search Bar filtering by Research Area
 - [ ] Sort by DDL Date
 - [ ] AI Extension support

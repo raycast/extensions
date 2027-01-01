@@ -1,7 +1,9 @@
 # CCFDDL Changelog
 
-## [Upcoming Deadlines Widget] - {PR_MERGE_DATE}
+## [Upcoming Deadlines Widget and Conference Search] - {PR_MERGE_DATE}
 
+- Search loads the official catalog in one request. You can keep browsing saved conferences if a refresh fails.
+- Search details show the next abstract or paper deadline in local time and link to the matching edition.
 - You can follow and unfollow conferences in Search CCF Conferences.
 - The Upcoming Deadlines widget shows the next abstract or paper deadline for each followed series in local time and opens the corresponding conference website.
 
