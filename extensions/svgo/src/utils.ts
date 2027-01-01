@@ -25,7 +25,7 @@ interface SVGItem {
  * processFilePath('/path/to/file'));
  * // => "/path/to/file.min.svg"
  */
-const processFilePath = (filePath: string) => {
+export const processFilePath = (filePath: string) => {
   const { dir, name, ext } = parse(filePath);
 
   return join(dir, `${name}.min${ext || ".svg"}`);

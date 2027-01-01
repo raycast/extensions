@@ -1,39 +1,50 @@
-import { closeMainWindow, getSelectedFinderItems, showHUD, showToast, Toast } from "@raycast/api";
+import {
+  Alert,
+  closeMainWindow,
+  confirmAlert,
+  FileSystemItem,
+  getSelectedFinderItems,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { selected_files as getSelectedExplorerFiles } from "rust:../rust";
 
-import optimizeItems from "./utils";
+import optimizeItems, { processFilePath } from "./utils";
 import { configHelper } from "./utils-2";
 
 const command = async () => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: "Optimizing files...",
-  });
-
   try {
-    const plugins = configHelper.getEnabledPlugins();
-    const items =
-      process.platform === "win32"
-        ? (await getSelectedExplorerFiles())
-            .filter((path) => path.toLowerCase().endsWith(".svg"))
-            .map((path) => ({ path }))
-        : await getSelectedFinderItems();
+    let items: FileSystemItem[];
+    if (process.platform === "win32") {
+      const { paths, foreground } = await getSelectedExplorerFiles();
+      items = paths.filter((path) => path.toLowerCase().endsWith(".svg")).map((path) => ({ path }));
+      if (items.length > 0 && !foreground) {
+        const targets = items.map(({ path }) => processFilePath(path));
+        const confirmed = await confirmAlert({
+          title: "Optimize the Selection in File Explorer?",
+          message: `File Explorer isn't in front. Optimizing will create or replace the following files.\n\n${targets.join("\n")}`,
+          primaryAction: { title: "Optimize", style: Alert.ActionStyle.Destructive },
+        });
+        if (!confirmed) return;
+      }
+    } else {
+      items = await getSelectedFinderItems();
+    }
 
     if (items.length === 0) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "No SVG files selected";
+      await showToast({ style: Toast.Style.Failure, title: "No SVG files selected" });
       return;
     }
 
-    await optimizeItems(items, plugins);
+    await showToast({ style: Toast.Style.Animated, title: "Optimizing files..." });
+    await optimizeItems(items, configHelper.getEnabledPlugins());
     await closeMainWindow();
-    showHUD("🎉 Success");
+    await showHUD("🎉 Success");
   } catch (error) {
     console.error(error);
 
-    toast.style = Toast.Style.Failure;
-    toast.title = "Something went wrong!";
-    toast.message = String(error);
+    await showToast({ style: Toast.Style.Failure, title: "Something went wrong!", message: String(error) });
   }
 };
 

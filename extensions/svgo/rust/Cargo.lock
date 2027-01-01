@@ -280,6 +280,7 @@ version = "0.1.0"
 dependencies = [
  "raycast-rust-macros",
  "raycast-rust-runtime",
+ "serde",
  "serde_json",
  "tokio",
  "windows",
