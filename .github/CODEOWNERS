@@ -519,7 +519,7 @@
 /extensions/claude-session-bookmarks                                @eaescob
 /extensions/claude-sessions                                         @kud
 /extensions/claude-usage-tracker                                    @05bmckay
-/extensions/claudecast                                              @qazi0 @RoderickJDunn @diskun00
+/extensions/claudecast                                              @qazi0 @RoderickJDunn @diskun00 @0xdhrv
 /extensions/claudescope                                             @vladar107
 /extensions/clean-agent-text                                        @rhukster
 /extensions/clean-folders                                           @chomamateusz
@@ -2120,7 +2120,7 @@
 /extensions/move-cursor-next-display                                @jsiu93
 /extensions/mozaika                                                 @sezabut
 /extensions/mozeidon                                                @egovelox
-/extensions/mozilla-firefox                                         @crisboarna @grandkrav @Laptop765 @kud @Bryan-0220 @rockschtar
+/extensions/mozilla-firefox                                         @crisboarna @grandkrav @Laptop765 @kud @Bryan-0220 @rockschtar @0xdhrv
 /extensions/mozilla-vpn                                             @nwhistler
 /extensions/ms-todo                                                 @bhekanik
 /extensions/mui-documentation                                       @kgrhartlage
@@ -2588,7 +2588,7 @@
 /extensions/pollen-count                                            @h16nning
 /extensions/polymarket                                              @0xOsprey @dKloecker @nmluthfi
 /extensions/pomo                                                    @claudfuen
-/extensions/pomodoro                                                @KELiON @pernielsentikaer @brodelp @susonthapa @mikikiv @MartinGonzalez @Nathanjms @cchalop1 @haydencbarnes @LitoMore @ridemountainpig @mepearso @alastairsounds @dangkhoipro @cblokkeel
+/extensions/pomodoro                                                @KELiON @pernielsentikaer @brodelp @susonthapa @mikikiv @MartinGonzalez @Nathanjms @cchalop1 @haydencbarnes @LitoMore @ridemountainpig @mepearso @alastairsounds @dangkhoipro @cblokkeel @0xdhrv
 /extensions/pomodoro-md                                             @yukitomo
 /extensions/pond                                                    @0xdhrv @0xdhrv
 /extensions/popcorn                                                 @martipops
@@ -3545,7 +3545,7 @@
 /extensions/toggle-proxy                                            @Kaidstor
 /extensions/toggle-scroll-bars-visibility                           @danulqua
 /extensions/toggle-trackpad                                         @tjdakf
-/extensions/tokenizer                                               @ashleymavericks
+/extensions/tokenizer                                               @ashleymavericks @0xdhrv
 /extensions/tokentrack                                              @liel20946
 /extensions/tomito-controls                                         @elyyyse
 /extensions/ton-address                                             @drankou

@@ -4,6 +4,10 @@
 
 - Search and read email in Atomic Mail agent inboxes. Raycast connects directly over HTTP with OAuth, and other clients use `mcp-remote`.
 
+## [Add Videofy MCP Server] - 2027-01-01
+
+- Add Videofy to the official registry: short motion-graphics marketing videos from one sentence. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Overchat MCP Server] - 2027-01-01
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
