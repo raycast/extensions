@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Multi SEO MCP Server] - {PR_MERGE_DATE}
+
+- Add Multi SEO, Lumman's hosted server for SEO and AI visibility across a person's sites in Google, Bing, ChatGPT, Claude, Perplexity, Brave and Parallel: Streamable HTTP at https://seo.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
