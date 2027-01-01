@@ -275,7 +275,7 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
   const [requiredAccount, setRequiredAccount] = useState<RequiredAccount | null>(null);
   const requiredAccountPromise = useRef<Promise<RequiredAccount | null>>(Promise.resolve(null));
 
-  async function loadRequiredAccount(attributeKey: string, projectId: string): Promise<RequiredAccount | null> {
+  async function loadRequiredAccount(attributeKey: string, projectId: string): Promise<RequiredAccount> {
     try {
       const [accounts, links] = await Promise.all([
         fetchAllFromTempoAPI<TempoAccount>("/accounts"),
@@ -298,14 +298,18 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
       return requiredAccount;
     } catch (error) {
       const isForbidden = error instanceof Error && error.message.startsWith("Tempo API error: 403");
-      await showFailureToast(
-        isForbidden
-          ? "Your Tempo workspace requires an account. Use a Tempo API token with access to the Accounts scope"
-          : error,
-        { title: "Failed to load accounts" },
-      );
-      return null;
+      throw isForbidden
+        ? new Error("Your Tempo workspace requires an account. Use a Tempo API token with access to the Accounts scope")
+        : error;
     }
+  }
+
+  // Resolves to null when no account is required, and rejects when that is unknown or no account can be offered
+  async function checkRequiredAccount(issuePromise: Promise<JiraIssue | null>): Promise<RequiredAccount | null> {
+    const attributes = await fetchAllFromTempoAPI<TempoWorkAttribute>("/work-attributes");
+    const attribute = attributes.find(({ type, required }) => type === "ACCOUNT" && required);
+    const issue = attribute && (await issuePromise);
+    return issue ? loadRequiredAccount(attribute.key, issue.fields.project.id) : null;
   }
 
   // Fetch details of the selected issue
@@ -339,18 +343,12 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
           setIsRemainingEstimateRequired(false);
         });
 
-      requiredAccountPromise.current = fetchAllFromTempoAPI<TempoWorkAttribute>("/work-attributes")
-        .then(async (attributes) => {
-          const attribute = attributes.find(({ type, required }) => type === "ACCOUNT" && required);
-          const issue = attribute && (await issuePromise);
-          return issue ? loadRequiredAccount(attribute.key, issue.fields.project.id) : null;
-        })
-        .catch((error) => {
-          console.error("Failed to load work attributes:", error);
-          return null;
-        });
+      requiredAccountPromise.current = checkRequiredAccount(issuePromise);
+      const accountPromise = requiredAccountPromise.current.catch((error) =>
+        showFailureToast(error, { title: "Failed to load account settings" }),
+      );
 
-      await Promise.all([issuePromise, configPromise, requiredAccountPromise.current]);
+      await Promise.all([issuePromise, configPromise, accountPromise]);
       setIsLoading(false);
     }
     loadIssue();
@@ -472,7 +470,17 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
       }
 
       // The form can be submitted before the accounts are loaded
-      const requiredAccount = await requiredAccountPromise.current;
+      let requiredAccount: RequiredAccount | null;
+      try {
+        // If loading failed, try again so the user doesn't have to reopen the form
+        requiredAccount = await requiredAccountPromise.current.catch(() => {
+          requiredAccountPromise.current = checkRequiredAccount(Promise.resolve(issue));
+          return requiredAccountPromise.current;
+        });
+      } catch (error) {
+        await showFailureToast(error, { title: "Worklog not added: failed to load account settings" });
+        return;
+      }
       if (requiredAccount && !values.account) {
         await showToast({
           style: Toast.Style.Failure,
