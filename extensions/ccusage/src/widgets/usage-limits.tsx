@@ -3,7 +3,7 @@ import { upperFirst } from "es-toolkit";
 import { useClaudeUsageLimits } from "../hooks/useClaudeUsageLimits";
 import { showRemainingUsage } from "../preferences";
 import { getLimitRows } from "../utils/limit-rows";
-import { formatRelativeTime, formatTimeRemaining } from "../utils/usage-limits-formatter";
+import { formatRelativeTime, formatResetsIn } from "../utils/usage-limits-formatter";
 
 // the host draws every gauge in the text color, so only a limit running out gets one
 const warningColor = (utilization: number): Color | undefined =>
@@ -19,6 +19,8 @@ export default function UsageLimits() {
     : !isUsageLimitsAvailable
       ? { title: "Not signed in to Claude Code", subtitle: "Run claude login to see your usage limits" }
       : { title: "Couldn't load usage limits", subtitle: error?.message };
+
+  const staleReason = isRateLimited ? ` · ${emptyState.title}` : error ? ` · ${error.message}` : "";
 
   return (
     <Widget.Gauges
@@ -41,7 +43,7 @@ export default function UsageLimits() {
             key={row.key}
             title={row.label}
             subtitle={upperFirst(
-              [row.period && `${row.period} limit`, row.resets_at && `resets in ${formatTimeRemaining(row.resets_at)}`]
+              [row.period && `${row.period} limit`, row.resets_at && formatResetsIn(row.resets_at)]
                 .filter(Boolean)
                 .join(" · "),
             )}
@@ -49,7 +51,7 @@ export default function UsageLimits() {
             fraction={Math.min(1, Math.max(0, percent / 100))}
             color={warningColor(row.utilization)}
             isStale={isStale}
-            tooltip={isStale ? `Updated ${formatRelativeTime(lastFetched)}` : undefined}
+            tooltip={isStale ? `Updated ${formatRelativeTime(lastFetched)}${staleReason}` : undefined}
           />
         );
       })}

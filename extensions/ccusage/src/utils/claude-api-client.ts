@@ -32,6 +32,7 @@ export const fetchClaudeUsageLimits = async (accessToken: string): Promise<Usage
         "User-Agent": "claude-code/2.0.32",
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(20_000),
     });
 
     if (response.status === 429) {

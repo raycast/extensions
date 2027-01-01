@@ -218,8 +218,20 @@ export default function MenuBarccusage() {
     return getMenuBarIcon();
   })();
 
+  const showsLimits =
+    sections.rateLimits ||
+    showTimeRemaining ||
+    iconStyle === "pie" ||
+    ["fiveHour", "sevenDay", "utilization"].includes(menuBarTitlePref);
+
   return (
-    <MenuBarExtra icon={{ source: menuBarIcon }} title={menuBarTitle} tooltip={getTooltip()}>
+    // Raycast unloads the command once isLoading is false, which would cut off a limits request still in flight
+    <MenuBarExtra
+      icon={{ source: menuBarIcon }}
+      title={menuBarTitle}
+      tooltip={getTooltip()}
+      isLoading={showsLimits && limitsLoading}
+    >
       {hasError && (
         <MenuBarExtra.Section title="Error">
           <MenuBarExtra.Item
@@ -247,14 +259,14 @@ export default function MenuBarccusage() {
         <>
           {sections.rateLimits && isUsageLimitsAvailable && (
             <MenuBarExtra.Section title={rateLimitsSectionTitle}>
-              {limitsRateLimited && !limitsData && (
+              {limitsRateLimited && (
                 <MenuBarExtra.Item
                   title={`Rate limited — retry in ${rateLimitedUntil ? formatDuration(Math.max(0, rateLimitedUntil - Date.now())) : "…"}`}
                   icon={Icon.Clock}
                   onAction={revalidate}
                 />
               )}
-              {limitsError && !limitsData && !limitsRateLimited && (
+              {limitsError && !limitsRateLimited && (
                 <MenuBarExtra.Item
                   title="Unable to fetch limits"
                   subtitle="Open for details"
