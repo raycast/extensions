@@ -4,9 +4,17 @@
 
 ## Search CCF Conferences
 
-Search downloads the [CCF-DDL catalog](https://ccfddl.com/conference/allconf.json) in a single request. It displays saved results immediately and refreshes them when they are at least an hour old. Press **⌘R** to refresh at any time. If the refresh fails, your saved results remain available.
+The list shows the nearest deadlines first, followed by conferences without an upcoming deadline. Use the menu beside the search field to sort by **Conference Name** or **Next Deadline**. You can combine a research area, a CCF rank and **Followed Only**. Choose **Clear Filters** to keep your sort order and show all conferences again.
+
+Search and the widget share the [CCF-DDL catalog](https://ccfddl.com/conference/allconf.json) and reuse each download for an hour. Search displays saved results immediately and refreshes them when they expire. Press **⌘R** to refresh at any time. If the refresh fails, your saved results remain available.
 
 The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. **Open Conference Website** opens that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition.
+
+## Acceptance History
+
+Select a conference and choose **View Acceptance History** in the action panel. Each available year shows the acceptance rate, submission count and number of accepted papers. Source links are included when available.
+
+The first time you open this view, it downloads [CCF-DDL’s acceptance statistics](https://ccfddl.com/conference/allacc.json) for all conferences with reported data. The extension reuses the file for 24 hours. Some conferences and years have no reported data.
 
 ## Upcoming Deadlines
 
@@ -14,15 +22,15 @@ On macOS, open **Search CCF Conferences**, select a conference, and choose **Fol
 
 Add **Upcoming Deadlines** in **Manage Widgets**. The widget shows the next abstract or paper deadline across all editions and rounds of each followed series. It lists up to 12 deadlines, soonest first. Times are local to your computer. Hover over the time for the full timestamp or open the row to visit that edition’s website.
 
-The widget checks only the files for conferences you follow and reuses successful downloads for an hour. **Stale** marks cached dates when a refresh fails. A warning icon identifies conferences that could not be loaded alongside other results. Use **Reload Deadlines** to retry. The widget skips unannounced dates, invalid times, and unknown time zones. It treats AoE as UTC-12 and applies Pacific daylight saving time to PT.
+The widget reads the shared catalog and filters it locally. It skips the download when you follow no conferences and never requests acceptance statistics. **Stale** marks cached dates when a refresh fails. A warning icon identifies conferences that could not be loaded alongside other results. Use **Reload Deadlines** to retry. The widget skips unannounced dates, invalid times, and unknown time zones. It treats AoE as UTC-12 and applies Pacific daylight saving time to PT.
 
 ## Features and Roadmap
 
 - [x] ⏰ Fetch latest data from CCF-DDL
 - [x] 🔍 Search for conferences with detailed information
 - [x] Search reuses the saved catalog between refreshes.
-- [ ] Search Bar filtering by Research Area
-- [ ] Sort by DDL Date
+- [x] You can filter by research area, CCF rank and follow status.
+- [x] You can sort by deadline or conference name.
 - [ ] AI Extension support
-- [ ] Add acceptance rate data
+- [x] You can view historical acceptance rates.
 - [ ] UI improvements

@@ -17,7 +17,7 @@
     {
       "name": "search",
       "title": "Search CCF Conferences",
-      "description": "Search CCF-ranked conferences, open their websites, and follow conferences for upcoming deadlines.",
+      "description": "Sort conferences by deadline, filter by research area or CCF rank, and view historical acceptance rates.",
       "mode": "view"
     }
   ],
@@ -31,9 +31,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.18.1",
-    "@raycast/utils": "^2.3.3",
-    "@types/js-yaml": "^4.0.9",
-    "js-yaml": "^4.1.2"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",

@@ -7,6 +7,11 @@ const cacheKey = "ccfddl-conference-data";
 const maxAge = 60 * 60 * 1000;
 const timeout = 8_000;
 
+// Existing follows use the original file path as their local identifier.
+export function conferencePath(key: string) {
+  return `/conference/${key}.yml`;
+}
+
 function validItem(item: Item): boolean {
   return (
     typeof item?.title === "string" &&
@@ -37,12 +42,12 @@ export function readCatalog(): { items: Item[]; fresh: boolean } {
   return { items: [], fresh: false };
 }
 
-export async function fetchCatalog(manual: boolean): Promise<Item[]> {
+export async function fetchJSON(url: string, manual = false): Promise<unknown> {
   const signal = AbortSignal.timeout(timeout);
   let response: Response;
   let data: unknown;
   try {
-    response = await fetch(CATALOG_URL, { signal, cache: manual ? "no-cache" : "default" });
+    response = await fetch(url, { signal, cache: manual ? "no-cache" : "default" });
     if (response.ok) data = await response.json();
   } catch (error) {
     if (signal.aborted) throw new Error("CCF-DDL timed out after 8 seconds.");
@@ -53,9 +58,14 @@ export async function fetchCatalog(manual: boolean): Promise<Item[]> {
     throw new Error(`Could not reach CCF-DDL${reason}.`);
   }
   if (!response.ok) throw new Error(`CCF-DDL returned HTTP ${response.status}.`);
+  return data;
+}
+
+export async function fetchCatalog(manual: boolean): Promise<Item[]> {
+  const data = await fetchJSON(CATALOG_URL, manual);
   if (!Array.isArray(data) || !data.length) throw new Error("CCF-DDL returned an empty catalog.");
 
-  const items: Item[] = data.map((record) => ({ ...record, path: `/conference/${record?.conference_key}.yml` }));
+  const items: Item[] = data.map((record) => ({ ...record, path: conferencePath(record?.conference_key) }));
   if (!items.every(validItem) || new Set(items.map((item) => item.path)).size !== items.length) {
     throw new Error("CCF-DDL returned invalid or duplicate conference records.");
   }

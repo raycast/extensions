@@ -1,10 +1,15 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { seriesId } from "./followed";
+import { Deadline } from "./deadlines";
+import { areas } from "./filters";
+import { AcceptanceHistory } from "./acceptance";
 import { Item } from "./types";
 import { conferenceDetails } from "./utils";
 
+const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
 export function ConferenceListItem({
   item,
+  next,
   isShowingDetail,
   setIsShowingDetail,
   onRefresh,
@@ -12,21 +17,30 @@ export function ConferenceListItem({
   onToggleFollow,
 }: {
   item: Item;
+  next?: Deadline;
   isShowingDetail: boolean;
   setIsShowingDetail: (showing: boolean) => void;
   onRefresh: () => void;
   followed?: boolean;
   onToggleFollow: () => Promise<void>;
 }) {
-  const { edition, website, markdown } = conferenceDetails(item);
+  const { edition, website, markdown } = conferenceDetails(item, next);
+  const accessories: List.Item.Accessory[] = [];
+  if (!isShowingDetail)
+    accessories.push({ text: `CCF: ${item.rank.ccf}` }, { text: edition?.place || "Location unknown" });
+  if (next)
+    accessories.push({
+      text: shortDate.format(next.time),
+      tooltip: `${next.stage} · ${new Date(next.time).toLocaleString()}`,
+    });
 
   return (
     <List.Item
-      key={seriesId(item)}
+      keywords={[item.description, item.sub, areas[item.sub] ?? item.sub]}
       icon={followed ? Icon.StarFilled : Icon.Calendar}
       title={item.title}
       subtitle={item.sub}
-      accessories={[{ text: `CCF: ${item.rank.ccf}` }, { text: edition?.place || "Location unknown" }]}
+      accessories={accessories}
       actions={
         <ActionPanel>
           {website && <Action.OpenInBrowser title="Open Conference Website" url={website} />}
@@ -55,6 +69,11 @@ export function ConferenceListItem({
             content={`${item.title}: ${item.description}`}
             shortcut={{ modifiers: ["cmd"], key: "c" }}
           />
+          <Action.Push
+            title="View Acceptance History"
+            icon={Icon.BarChart}
+            target={<AcceptanceHistory item={item} />}
+          />
         </ActionPanel>
       }
       detail={
@@ -65,7 +84,7 @@ export function ConferenceListItem({
               <List.Item.Detail.Metadata.Label title="Conference" text={item.title} />
               <List.Item.Detail.Metadata.Label title="Description" text={item.description} />
               <List.Item.Detail.Metadata.Separator />
-              <List.Item.Detail.Metadata.Label title="Category" text={item.sub} />
+              <List.Item.Detail.Metadata.Label title="Research Area" text={areas[item.sub] ?? item.sub} />
               <List.Item.Detail.Metadata.Label title="CCF Rank" text={item.rank.ccf || "N/A"} />
               <List.Item.Detail.Metadata.Label title="CORE Rank" text={item.rank.core || "N/A"} />
               <List.Item.Detail.Metadata.Label title="THCPL Rank" text={item.rank.thcpl || "N/A"} />

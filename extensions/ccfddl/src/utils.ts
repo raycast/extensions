@@ -1,8 +1,7 @@
-import { nextDeadline } from "./deadlines";
+import { Deadline } from "./deadlines";
 import { Item } from "./types";
 
-export function conferenceDetails(item: Item) {
-  const next = nextDeadline(item.confs, Date.now());
+export function conferenceDetails(item: Item, next?: Deadline) {
   const edition = next ? item.confs.find((conf) => conf.year === next.year && conf.link === next.link) : item.confs[0];
   const link = edition?.link;
   const website = typeof link === "string" && /^https?:\/\//i.test(link) && URL.canParse(link) ? link : undefined;

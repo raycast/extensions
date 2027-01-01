@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { loadDeadlines } from "../followed";
 
 const localTime = new Intl.DateTimeFormat(undefined, {
@@ -11,7 +12,8 @@ const localTime = new Intl.DateTimeFormat(undefined, {
 });
 
 export default function UpcomingDeadlines() {
-  const { data, isLoading, error, revalidate } = usePromise(loadDeadlines);
+  const [manual, setManual] = useState(false);
+  const { data, isLoading, error, revalidate } = usePromise(loadDeadlines, [manual]);
   const unavailable = data?.unavailable ?? [];
   const failed = error || unavailable.length > 0;
   const deadlines = error ? [] : data?.deadlines;
@@ -31,7 +33,11 @@ export default function UpcomingDeadlines() {
             icon={Icon.MagnifyingGlass}
             onAction={() => launchCommand({ name: "search", type: LaunchType.UserInitiated })}
           />
-          <Action title="Reload Deadlines" icon={Icon.RotateClockwise} onAction={revalidate} />
+          <Action
+            title="Reload Deadlines"
+            icon={Icon.RotateClockwise}
+            onAction={() => (manual ? revalidate() : setManual(true))}
+          />
         </ActionPanel>
       }
     >

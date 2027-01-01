@@ -26,7 +26,7 @@ export function deadlineTime(value: unknown, zone: unknown): number | undefined 
   if (utc) return wallTime - Number(utc[1] ?? 0) * hour;
 }
 
-type Deadline = {
+export type Deadline = {
   year: number;
   link: string;
   stage: "Abstract" | "Paper";
