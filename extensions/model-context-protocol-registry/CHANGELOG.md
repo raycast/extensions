@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Gituas MCP Server] - {PR_MERGE_DATE}
+## [Add Gituas MCP Server] - 2027-01-01
 
 - Add Gituas to the official registry: manage connected social accounts, read and reply to comments and messages, publish or schedule supported posts, and manage automatic reply rules. Hosted Streamable HTTP server at https://gituas.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. MCP Free has usage limits; MCP Unlimited costs $10 per month.
 
