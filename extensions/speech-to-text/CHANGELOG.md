@@ -1,6 +1,6 @@
 # Speech to Text Changelog
 
-## [Fix Long Recordings] - {PR_MERGE_DATE}
+## [Fix Long Recordings] - 2027-01-01
 
 - Fixed long recordings failing with a "Request Entity Too Large" error by uploading a smaller, compressed copy when the audio file is over Groq's upload limit
 - Show a clear message when a recording is still too large to transcribe
