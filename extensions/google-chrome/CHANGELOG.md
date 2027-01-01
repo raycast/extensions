@@ -1,6 +1,6 @@
 # Google Chrome Changelog
 
-## [Show search errors] - {PR_MERGE_DATE}
+## [Show search errors] - 2027-01-01
 
 - Search Bookmarks, Search Tabs, and Search Windows now show the original error message when a search fails unexpectedly.
 
