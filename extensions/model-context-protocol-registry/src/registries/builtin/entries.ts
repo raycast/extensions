@@ -21,6 +21,70 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://altworthy.com/mcp",
   },
   {
+    name: "overchat",
+    title: "Overchat",
+    description:
+      "Generate and edit images and videos from your assistant with 60 AI models (GPT Image 2.6, Nano Banana 3, Seedance 2.6, Kling 4.0 and more), run ready-made presets and tools such as face swap, and keep the same character in every image. Official server run by Overchat. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Overchat account is required; it works on the free plan, and generations use Overchat credits. By default, connections have no daily credit limit; you can set one for each app in Settings.",
+    icon: "https://cdn.prod.website-files.com/673728fe79d73c09073776cb/67375314778c5748e79cfb70_Header%20Icon%20Container.png",
+    homepage: "https://overchat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.overchat.ai/mcp"],
+    },
+    remoteUrl: "https://api.overchat.ai/mcp",
+  },
+  {
+    name: "skip-the-rest",
+    title: "Skip The Rest",
+    description:
+      "Find online software for small teams: say the need, the number of people and the budget, and get what fits, what it costs for that team and what to take instead. Compare software side by side and see changes. Skip The Rest automatically collects prices and product facts from vendor websites using its SkipTheRestReader crawler, which follows robots.txt according to its documentation (https://skiptherest.com/how-we-check). Prices are generally rechecked every 30 days, and each fact includes the source page and last-seen date. Search and compare for free without an account or API key. Two tools submit missing software or report incorrect facts; submissions are reviewed, and published submitted listings require a badge or paid Verified plan ($49/year). Official server run by Skip The Rest. Hosted Streamable HTTP server at https://skiptherest.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://skiptherest.com/static/look/icon-512.png",
+    homepage: "https://skiptherest.com/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://skiptherest.com/mcp"],
+    },
+    remoteUrl: "https://skiptherest.com/mcp",
+  },
+  {
+    name: "mettle",
+    title: "METTLE Reverse CAPTCHA",
+    description:
+      "Run a timed reverse CAPTCHA, check session progress and review the result. A signed badge records a qualifying session. The local server uses uvx and sends answers and timing data to mettle.sh. Quick screenings need no API key.",
+    icon: "https://mettle.sh/static/favicon-192.png",
+    homepage: "https://mettle.sh/guide#mcp-integration",
+    configuration: {
+      command: "uvx",
+      args: ["--with", "mettle-verifier[mcp]==0.5.14", "mettle-verifier@0.5.14"],
+    },
+  },
+  {
+    name: "appscreens",
+    title: "AppScreens",
+    description:
+      "Create editable App Store and Google Play screenshots from real app captures with AppScreens MCP. Ask your AI assistant to write captions, preview each device size and export a ZIP. Reuse the same editable project for your next release. Sign in with OAuth. Free includes one project with up to five screenshots for your own app using Free features. Translation and approved uploads to App Store Connect and Google Play require a paid plan.",
+    icon: "https://appscreens.com/android-chrome-512x512.png",
+    homepage: "https://appscreens.com/developers/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.20.0", "https://api.appscreens.com/mcp"],
+    },
+    remoteUrl: "https://api.appscreens.com/mcp",
+  },
+  {
+    name: "donezo-inbox",
+    title: "Donezo Inbox",
+    description:
+      "Search and read Gmail, Google Workspace, Outlook.com, and Microsoft 365 inboxes, organize messages, and draft replies. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default; full read/write access without approval is optional. Requires a Donezo Inbox account. Hosted Streamable HTTP server with OAuth sign-in, a direct HTTP connection in Raycast, and an mcp-remote fallback for other clients.",
+    icon: "https://donezoinbox.com/icon-512.png",
+    homepage: "https://donezoinbox.com/integrations/claude-and-codex/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://donezoinbox.com/mcp"],
+    },
+    remoteUrl: "https://donezoinbox.com/mcp",
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:
@@ -689,6 +753,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
     },
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
+    name: "elemusic-create",
+    title: "eleMusic Create",
+    description:
+      "Create original songs with vocals or instrumentals. Plan albums and, where supported, bulk catalogs of original songs. Go from text to MIDI with five editable parts and synced WAV stems for your DAW. Arrange your own sheet music. Eligible US accounts can make instrumental covers from the verified US public domain catalog. For sung covers, choose a supported edition and review the lyrics before requesting a quote. MIDI composition uses no Studio Credits. Review credit estimates before approving paid audio generation. Unlocking an existing full track or ringtone can also cost credits. Sign in via OAuth with a Create account (18+). To test the eleMusic MCP connector without spending credits, ask it to check your account status.",
+    icon: "https://create.elemusiclabs.com/apple-touch-icon.png",
+    homepage: "https://create.elemusiclabs.com/mcp-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.19.1", "https://create.elemusiclabs.com/mcp"],
+    },
+    remoteUrl: "https://create.elemusiclabs.com/mcp",
   },
   {
     name: "postey",
@@ -5662,6 +5739,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://shopwithin.co/mcp",
   },
   {
+    name: "noticias-capitaltorreon",
+    title: "Noticias CapitalTorreon",
+    description:
+      "World news from 3,000+ outlets and daily science papers, explained in Spanish with a link to every source. Read today's big stories, the full timeline of a story across the outlets that covered it, search, rising topics, what is scheduled to happen next and a ready-to-send daily summary. 22 tools: reading needs nothing; the few that save preferences, notes or webhooks use a key the server hands out on the spot. Official server run by Noticias CapitalTorreon. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://noticias.capitaltorreon.com/icono-512.png",
+    homepage: "https://noticias.capitaltorreon.com/agentes",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://noticias.capitaltorreon.com/mcp"],
+    },
+    remoteUrl: "https://noticias.capitaltorreon.com/mcp",
+  },
+  {
     name: "tesseract",
     title: "Tesseract",
     description:
@@ -9010,6 +9100,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "supermailos",
+    title: "SuperMailOS",
+    description:
+      "Business email for people with several domains: every domain in one inbox, with AI agent inboxes on your own domains. Search, read and file conversations, save draft replies for you to send, and send email; sending and creating addresses are separate permissions you tick when you sign in, and every send needs an idempotency key. Also manage AI agent inboxes and the emails they are waiting to send, add a domain and check its DNS records, and set up aliases and mailboxes (a new paid seat is confirmed by a person in the app). Official server run by SuperMailOS. Hosted Streamable HTTP server at https://supermailos.com/mcp through `mcp-remote`; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A SuperMailOS account is required: plans from $3 per mailbox a month billed yearly, or $4 billed monthly, with a 14-day free trial and no card needed. Pricing: https://supermailos.com/pricing",
+    icon: "https://supermailos.com/icons/app-512.png",
+    homepage: "https://supermailos.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://supermailos.com/mcp"],
+    },
+  },
+  {
     name: "suprsend",
     title: "SuprSend",
     description:
@@ -10131,6 +10233,24 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "mcp-remote", "https://gen-pdf.com/mcp"],
     },
+  },
+  {
+    name: "depot",
+    title: "Depot",
+    description:
+      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. It can also retry failed CI jobs, which count toward your Depot CI usage. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+    icon: {
+      source: {
+        light: "https://depot.dev/favicon-light/apple-touch-icon.png",
+        dark: "https://depot.dev/favicon-dark/apple-touch-icon.png",
+      },
+    },
+    homepage: "https://depot.dev/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.depot.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.depot.dev/mcp",
   },
   {
     name: "linear",
