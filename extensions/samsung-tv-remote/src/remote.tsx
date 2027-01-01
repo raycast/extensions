@@ -1,6 +1,6 @@
 import { Grid, ActionPanel, Action, Keyboard } from "@raycast/api";
 import { usePromise, showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { connect, send, close } from "./tv";
 import Manage from "./manage";
 import { activeName, devices } from "./devices";
@@ -23,31 +23,38 @@ export default function Remote() {
   const { data: list = [], revalidate } = usePromise(devices);
   const name = activeName(list);
   const [status, setStatus] = useState("Connecting…");
+  const tracked = useRef<Awaited<ReturnType<typeof connect>>>(undefined);
+  function track(socket: Awaited<ReturnType<typeof connect>>) {
+    setStatus("Connected");
+    if (tracked.current === socket) return;
+    tracked.current = socket;
+    socket.once("close", () => {
+      if (tracked.current !== socket) return;
+      tracked.current = undefined;
+      setStatus("Disconnected");
+    });
+  }
   useEffect(() => {
     let active = true;
     setStatus("Connecting…");
     connect()
       .then((s) => {
-        if (active) {
-          setStatus("Connected");
-          s.once("close", () => {
-            if (active) setStatus("Disconnected");
-          });
-        }
+        if (active) track(s);
       })
       .catch((error: Error) => {
         if (active) setStatus(error.message);
       });
     return () => {
       active = false;
+      tracked.current = undefined;
       close();
     };
   }, [revision]);
   async function press(key: string) {
     if (status !== "Connected") setStatus("Connecting…");
     try {
+      track(await connect());
       await send(key);
-      setStatus("Connected");
     } catch (error) {
       setStatus("Disconnected");
       await showFailureToast(error, { title: "Could not control TV" });
