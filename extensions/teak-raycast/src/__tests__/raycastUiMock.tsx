@@ -67,6 +67,7 @@ const component = (name: string): unknown =>
     },
   );
 let clipboard: { file?: string; text: string } = { text: "" };
+export const copiedText = () => clipboard.text;
 export const setClipboard = (next: { file?: string; text: string }) => {
   clipboard = next;
 };
@@ -96,6 +97,10 @@ export const mockRaycastUi = () => {
     ActionPanel: component("ActionPanel"),
     Alert: { ActionStyle: { Destructive: "destructive" } },
     Clipboard: {
+      copy: (text: string) => {
+        clipboard = { text };
+        return Promise.resolve();
+      },
       read: () => Promise.resolve(clipboard),
       readText: () => Promise.resolve(clipboard.text || undefined),
     },

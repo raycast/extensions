@@ -4,11 +4,13 @@ import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
 import { seedTeakSignIn } from "./raycastApiMock";
 import {
+  copiedText,
   fields,
   mockRaycastUi,
   setClipboard,
   setFormValues,
   shownToasts,
+  type Undo,
 } from "./raycastUiMock";
 
 const transportGlobals = { Headers, ReadableStream, Request, Response };
@@ -136,6 +138,9 @@ test("another account starts with an empty form, and the draft can be copied", a
       primaryAction: { title: "Copy Draft" },
       title: "Save failed",
     });
+    const copy = shownToasts.at(-1)?.primaryAction as Undo | undefined;
+    await copy?.onAction(undefined);
+    expect(copiedText()).toBe("A private draft\n\nFor me\n\nsecret plans");
   } finally {
     globalThis.fetch = originalFetch;
     await seedTeakSignIn({ accessToken: "test-access-token" });

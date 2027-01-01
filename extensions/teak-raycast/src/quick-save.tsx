@@ -148,7 +148,12 @@ export default function QuickSaveCommand() {
             ) {
               toast.primaryAction = {
                 onAction: () => {
-                  void Clipboard.copy(values.content);
+                  void Clipboard.copy(
+                    [values.content, values.notes, values.tags]
+                      .map((text) => text.trim())
+                      .filter(Boolean)
+                      .join("\n\n"),
+                  );
                 },
                 title: "Copy Draft",
               };
