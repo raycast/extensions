@@ -15,6 +15,10 @@ The "Output" preference sets what the second **↵** does: paste (default), copy
 
 Set the "Indentation" preference to a tab (default) or 1–8 spaces.
 
+## Maximum Repeats
+
+The "Maximum Repeats" preference sets the highest number of repeated elements in one abbreviation (default: 1,000). With a limit of 100, `li*500` creates only 100 items. This way, a typo like `li*100000` does not block Raycast.
+
 ## Cursor (optional)
 
 Off by default. Turn it on with "Place cursor at the first edit point". After pasting, the cursor then jumps to the first empty edit point (tag content or attribute). If all edit points have default values, the first one is selected.

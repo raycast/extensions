@@ -1,4 +1,4 @@
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { useEffect, useState } from "react";
 import { getAdbDir } from "./utils";
 import { showToast, Toast } from "@raycast/api";
@@ -7,7 +7,7 @@ import { DeviceOption } from "./types";
 export default function useDevices() {
   const [devices, setDevices] = useState<DeviceOption[]>([]);
   useEffect(() => {
-    exec(`${getAdbDir()}/adb devices`, (err, stdout) => {
+    execFile(`${getAdbDir()}/adb`, ["devices"], (err, stdout) => {
       if (err) {
         showToast({
           style: Toast.Style.Failure,

@@ -492,16 +492,7 @@ export const getArcFocusedPageUrl = async () => getFocusedWebAreaUrl("company.th
 
 export const getCrestFocusedPageUrl = async () => getFocusedWebAreaUrl("com.pauldavis.crest");
 
-// Notion desktop app.
-// Notion is not scriptable and does not expose the page URL through the
-// accessibility tree, but its Edit menu has "Copy Link to Current Page" (⌘L).
-// Press that menu item and read the link from the clipboard. Menu items are
-// found by their shortcut rather than their title so this works in every
-// display language, and pressing a menu item (instead of sending the shortcut)
-// is not affected by modifier keys still held down from the Raycast hotkey.
-// The menus are read through the accessibility API directly: asking System Events
-// to search each menu took most of a second in Notion.
-export const scriptNotionPressMenuItem = (bundleId: string, shortcutKey: string) => `
+const menuAccessibility = `
 ObjC.import("Cocoa");
 ObjC.import("ApplicationServices");
 ObjC.bindFunction("AXUIElementCreateApplication", ["id", ["int"]]);
@@ -518,6 +509,149 @@ function children(el) {
   if (list) for (let i = 0; i < list.count; i++) out.push(list.objectAtIndex(i));
   return out;
 }
+`;
+
+// Radian's native Copy URL command follows the focused split pane. Invoke
+// the menu item directly. Sending its shortcut could trigger Raycast again.
+export const scriptRadianPageUrl = String.raw`
+${menuAccessibility}
+function value(el, key) {
+  return ObjC.unwrap(attr(el, key));
+}
+function pause() {
+  $.NSThread.sleepForTimeInterval(0.01);
+}
+// Materialize each representation before the native action replaces it.
+// Never send clipboard contents to the extension or persist them to disk.
+function snapshot(board) {
+  const items = board.pasteboardItems;
+  const saved = [];
+  for (let i = 0; i < items.count; i++) {
+    const item = items.objectAtIndex(i);
+    const types = item.types;
+    const clone = $.NSPasteboardItem.alloc.init;
+    for (let j = 0; j < types.count; j++) {
+      const type = types.objectAtIndex(j);
+      const data = item.dataForType(type);
+      if (data.isNil() || !clone.setDataForType(data, type)) return null;
+    }
+    saved.push(clone);
+  }
+  return saved;
+}
+function readCopy(board, press) {
+  const before = Number(board.changeCount);
+  const saved = snapshot(board);
+  if (!saved || Number(board.changeCount) !== before) return "";
+  let changed;
+  let accepted = false;
+  try {
+    if (!press(before)) return "";
+    for (let i = 0; i < 30; i++) {
+      const current = Number(board.changeCount);
+      if (current !== before) {
+        // Two copies can finish before the first poll. Never adopt the newer one.
+        if (current !== before + 1) return "";
+        changed = current;
+        const text = (ObjC.unwrap(board.stringForType($.NSPasteboardTypeString)) || "").trim();
+        if (text) {
+          if (!/^https?:\/\/\S+$/i.test(text)) return "";
+          const url = $.NSURL.URLWithString($(text));
+          if (url.isNil() || !ObjC.unwrap(url.host) || Number(ObjC.unwrap(url.port)) > 65535) return "";
+          if (Number(board.changeCount) !== changed) return "";
+          accepted = true;
+          return JSON.stringify({ url: text, changeCount: changed });
+        }
+      }
+      pause();
+    }
+    return "";
+  } finally {
+    // Leave any newer copy alone, even if validation failed.
+    if (!accepted && changed !== undefined && Number(board.changeCount) === changed) {
+      board.clearContents;
+      if (saved.length) board.writeObjects($(saved));
+    }
+  }
+}
+function run(argv) {
+  const [bundleId] = argv;
+  let browser = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  // Raycast can still be active after closeMainWindow. Radian disables Copy URL
+  // in the background. Never pull focus back from an unrelated application.
+  if (browser && ObjC.unwrap(browser.bundleIdentifier) === "com.raycast.macos") {
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+    if (Number(apps.count) !== 1) return "";
+    browser = apps.objectAtIndex(0);
+    if (!browser.activateWithOptions(0)) return "";
+  }
+  if (!browser || ObjC.unwrap(browser.bundleIdentifier) !== bundleId) return "";
+  const app = $.AXUIElementCreateApplication(browser.processIdentifier);
+  for (let i = 0; i < 20 && !value(app, "AXFrontmost"); i++) pause();
+  const win = attr(app, "AXFocusedWindow");
+  if (!win || !value(app, "AXFrontmost") || value(win, "AXModal")) return "";
+  for (const menu of children(attr(app, "AXMenuBar"))) {
+    const item = children(children(menu)[0]).find(e => value(e, "AXTitle") === "Copy URL");
+    if (!item) continue;
+    if (!value(item, "AXEnabled")) return "";
+    const board = $.NSPasteboard.generalPasteboard;
+    return readCopy(board, (before) => {
+      const focused = attr(app, "AXFocusedWindow");
+      return value(app, "AXFrontmost") && focused && focused.isEqual(win) && !value(focused, "AXModal")
+        && Number(board.changeCount) === before && $.AXUIElementPerformAction(item, $("AXPress")) === 0;
+    });
+  }
+  return "";
+}
+`;
+
+type RadianCopy = { url: string; changeCount: number };
+
+export const getRadianPageUrl = async (bundleId: string): Promise<RadianCopy | ""> => {
+  try {
+    const result = await runAppleScript(scriptRadianPageUrl, [bundleId], {
+      language: "JavaScript",
+      timeout: APPLESCRIPT_TIMEOUT_MS,
+    });
+    return result ? JSON.parse(result) : "";
+  } catch {
+    return "";
+  }
+};
+
+// Check and write in the same native script, after any asynchronous title lookup.
+// Even a second copy of the identical URL belongs to the user.
+const scriptRewriteRadianCopy = `
+ObjC.import("Cocoa");
+function run(argv) {
+  const [changeCount, content] = argv;
+  const board = $.NSPasteboard.generalPasteboard;
+  const text = $(content);
+  if (Number(board.changeCount) !== Number(changeCount)) return false;
+  board.clearContents;
+  return board.setStringForType(text, $.NSPasteboardTypeString);
+}
+`;
+
+export const rewriteRadianCopy = async (copy: RadianCopy, content: string) => {
+  const written = await runAppleScript(scriptRewriteRadianCopy, [String(copy.changeCount), content], {
+    language: "JavaScript",
+    timeout: APPLESCRIPT_TIMEOUT_MS,
+  });
+  if (written.trim() !== "true") throw new Error("Radian clipboard changed or write failed");
+};
+
+// Notion desktop app.
+// Notion is not scriptable and does not expose the page URL through the
+// accessibility tree, but its Edit menu has "Copy Link to Current Page" (⌘L).
+// Press that menu item and read the link from the clipboard. Menu items are
+// found by their shortcut rather than their title so this works in every
+// display language, and pressing a menu item (instead of sending the shortcut)
+// is not affected by modifier keys still held down from the Raycast hotkey.
+// The menus are read through the accessibility API directly: asking System Events
+// to search each menu took most of a second in Notion.
+export const scriptNotionPressMenuItem = (bundleId: string, shortcutKey: string) => `
+${menuAccessibility}
 function hasShortcut(menuItem, key) {
   const char = attr(menuItem, "AXMenuItemCmdChar");
   const modifiers = attr(menuItem, "AXMenuItemCmdModifiers");

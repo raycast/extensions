@@ -31,7 +31,7 @@ export function ReceiverSetup() {
       <List.EmptyView
         icon={Icon.Speaker}
         title="Set Up Your Denon CEOL"
-        description="Search your local network for a receiver or enter its IP address or hostname manually."
+        description="Find your receiver on the network or enter its address."
         actions={
           <ActionPanel>
             <Action

@@ -7,6 +7,10 @@ export type WidgetQuotaWindow = keyof typeof PERIODS;
 
 export const QUOTA_TIMEOUT: QuotaResult = { quota: null, fetchedAt: null, error: "Quota refresh timed out" };
 
+export function isTimeout(message: string, status?: number) {
+  return status === 408 || status === 504 || /timed out|didn't respond within/i.test(message);
+}
+
 export async function loadAccountQuota(
   connection: ConnectionId,
   account: AuthFile,
@@ -70,5 +74,5 @@ function quotaFailure(result: QuotaResult | null) {
   // Snapshots written before errorStatus was added still carry the HTTP status in these messages.
   if (result.errorStatus === 429 || /^(?:(?:Upstream |Quota endpoint returned )?HTTP )?429(?:\s|$)/.test(result.error))
     return "Rate limited";
-  return result.error === QUOTA_TIMEOUT.error ? "Timed out" : "Refresh failed";
+  return isTimeout(result.error, result.errorStatus) ? "Timed out" : "Refresh failed";
 }

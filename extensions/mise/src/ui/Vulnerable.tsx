@@ -1,9 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, type Image } from "@raycast/api";
 import { fixedVersion, severityName, type Advisory, type Severity, type VulnerableTool } from "../mise/audit";
 import type { MiseLocation } from "../mise/locate";
-import { upgradeVulnerable } from "../mise/operations";
+import type { MiseOperation } from "../mise/operations";
 import { miseCommandLine } from "../terminal/script";
-import { upgradeOptions, type MisePreferences } from "./preferences";
 import { RunInTerminalAction } from "./runInTerminal";
 import { runOperation } from "./runOperation";
 
@@ -32,21 +31,21 @@ function severityTag(severity: Severity | undefined, score?: number, vector?: st
 
 export function VulnerableItem({
   vulnerable,
+  upgradeAll,
   location,
-  prefs,
   refresh,
   revalidate,
 }: {
   vulnerable: VulnerableTool;
+  upgradeAll: MiseOperation;
   location: MiseLocation;
-  prefs: MisePreferences;
   refresh: () => void;
   revalidate: () => void;
 }) {
-  const upgradeAll = upgradeVulnerable(upgradeOptions(prefs, location));
   const count = vulnerable.advisories.length;
   const fixedIn = fixedVersion(vulnerable);
   const accessories: List.Item.Accessory[] = [
+    ...(vulnerable.inactive ? [{ tag: "Inactive" }] : []),
     { icon: Icon.Bug, text: String(count), tooltip: count === 1 ? "1 advisory" : `${count} advisories` },
     severityTag(vulnerable.severity, vulnerable.score),
     ...(fixedIn ? [{ text: `fixed in ${fixedIn}` }] : []),
