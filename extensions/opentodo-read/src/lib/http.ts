@@ -74,6 +74,14 @@ export class ApiClient {
   constructor(config: { baseUrl: string; token: string; fetchImpl?: typeof fetch }) {
     this.baseUrl = normalizeBaseUrl(config.baseUrl);
     this.token = config.token.trim();
+    // Said here, since the error of fetch for such a header repeats the token.
+    if (!/^[\x21-\x7e]+$/.test(this.token)) {
+      throw new ApiError(
+        0,
+        "invalid_config",
+        "The API token is empty or has a space, a line break, or another wrong character.",
+      );
+    }
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 

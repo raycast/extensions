@@ -215,7 +215,7 @@ export class ReadApi {
   async change(
     article: Pick<Article, "id"> & Partial<Article>,
     change: Change,
-  ): Promise<{ now: Partial<Article>; undo?: () => Promise<unknown> }> {
+  ): Promise<{ now: Partial<Article>; undo?: () => Promise<unknown>; undoDeletes?: boolean }> {
     const { id, state = "new", later, labels = [] } = article;
     const undo = () => this.restore(id, state, later);
     switch (change.do) {
@@ -233,8 +233,13 @@ export class ReadApi {
         return { now: { read: false, state: "later", later: change.until }, undo };
       case "keep": {
         const kept = await this.keep({ itemId: id });
-        // What was kept before stays: forgetting it would lose its highlights.
-        return { now: { kept: kept.id }, undo: article.kept ? undefined : () => this.forget(kept.id) };
+        // What was kept before stays: forgetting it would lose its highlights. The server does not say whether it was kept
+        // elsewhere since the article was loaded, so taking it back needs a confirmation.
+        return {
+          now: { kept: kept.id },
+          undo: article.kept ? undefined : () => this.forget(kept.id),
+          undoDeletes: true,
+        };
       }
       case "label":
       case "unlabel": {
@@ -250,9 +255,11 @@ export class ReadApi {
   }
   private async restore(id: number, state: string, later?: string) {
     const past = later && later !== "someday" && new Date(later) <= new Date();
+    // The server takes no time in the past: an article that was back already comes back again in some minutes.
+    if (past && state === "later")
+      return this.setArticle(id, { later: new Date(Date.now() + 5 * 60_000).toISOString() });
     // The server sets "later" only through a time, and forgets that time when an article becomes started.
-    if (later && (state === "later" || state === "started"))
-      return this.setArticle(id, { later: past ? "someday" : later });
+    if (later && !past && (state === "later" || state === "started")) return this.setArticle(id, { later });
     // Putting off makes an article unread, so its state goes last.
     await this.setArticle(id, { later: past ? "" : (later ?? "") });
     await this.setArticle(id, { state });
@@ -324,8 +331,20 @@ export class ReadApi {
   follow = async (source: { url: string; folder?: string; list?: string }) =>
     (await this.http.json<{ source: Source }>(`${V}/sources`, { method: "POST", body: source, timeoutMs: 60_000 }))
       .source;
-  changeSource = (id: string, change: { name?: string; folder?: string }) =>
-    this.http.json<void>(`${V}/sources/${seg(id)}`, { method: "PATCH", body: change });
+  /** Changes only what is given. */
+  async changeSource(id: string, { name, folder }: { name?: string; folder?: string }) {
+    if (name === undefined) {
+      if (folder === undefined) return;
+      return this.http.json<void>(`${V}/sources/bulk`, { method: "POST", body: { ids: [id], folder } });
+    }
+    // This route empties what is left out, so the folder goes along as it is now.
+    if (folder === undefined) {
+      const source = (await this.sources()).find((source) => source.id === id);
+      if (!source) throw new Error("You no longer follow this source");
+      folder = source.folder;
+    }
+    return this.http.json<void>(`${V}/sources/${seg(id)}`, { method: "PATCH", body: { name, folder } });
+  }
   weighSource = (id: string, weight: number) =>
     this.http.json<void>(`${V}/sources/bulk`, { method: "POST", body: { ids: [id], weight } });
   unfollow = (id: string) => this.http.json<void>(`${V}/sources/${seg(id)}`, { method: "DELETE" });

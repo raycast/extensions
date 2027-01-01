@@ -47,6 +47,10 @@ export function useSubmit(): [boolean, (action: () => Promise<unknown>) => Promi
   return [busy, submit];
 }
 
+/** The fields of a form that the person changed: the others may have a newer value on the server. */
+export const changed = <T extends Record<string, string>>(values: T, before: { [K in keyof T]?: string }) =>
+  Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== (before[key] ?? ""))) as Partial<T>;
+
 /** A shortcut with ⌘ on macOS and Ctrl on Windows. */
 export const shortcut = (key: Keyboard.KeyEquivalent, shift = false): Keyboard.Shortcut => ({
   macOS: { modifiers: shift ? ["cmd", "shift"] : ["cmd"], key },

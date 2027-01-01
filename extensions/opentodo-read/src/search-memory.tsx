@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
-import { confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
+import { changed, confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
 import { readApi } from "./connections";
 import { keptMarkdown } from "./lib/format";
 import { errorMessage } from "./lib/http";
@@ -182,7 +182,8 @@ function KeptForm({ kept, reload }: { kept: Kept; reload: () => unknown }) {
             title="Save"
             onSubmit={(values: { note: string; category: string }) =>
               submit(async () => {
-                if (!(await run("Saving", () => readApi().changeKept(kept.id, values), "Saved")).ok) return;
+                const save = () => readApi().changeKept(kept.id, changed(values, kept));
+                if (!(await run("Saving", save, "Saved")).ok) return;
                 reload();
                 pop();
               })

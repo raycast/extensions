@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import BrowseArticles from "./browse-articles";
-import { confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
+import { changed, confirm, Empty, PreferencesAction, run, useSubmit } from "./components/common";
 import { readApi } from "./connections";
 import FollowSource from "./follow-source";
 import type { Source } from "./lib/read";
@@ -91,13 +91,13 @@ export default function ManageSources() {
                         title="Mark All as Read"
                         icon={Icon.CheckCircle}
                         onAction={async () => {
-                          const message = `${source.unread} unread articles of ${source.name} are marked as read.`;
+                          // Before the question, so that what arrives while it is open stays unread.
+                          const newest = await run("Checking", () => readApi().newestId(source.id), "Checked");
+                          if (!newest.ok) return;
+                          await newest.toast.hide();
+                          const message = `All articles of ${source.name} that have arrived until now are marked as read.`;
                           if (!(await confirm("Mark all as read?", message, "Mark as Read"))) return;
-                          await act(
-                            "Marking",
-                            async () => readApi().markSourceRead(source.id, await readApi().newestId(source.id)),
-                            "All read",
-                          );
+                          await act("Marking", () => readApi().markSourceRead(source.id, newest.result), "All read");
                         }}
                       />
                     </ActionPanel.Section>
@@ -154,7 +154,8 @@ function SourceForm({ source, reload }: { source: Source; reload: () => unknown 
             title="Save"
             onSubmit={(values: { name: string; folder: string }) =>
               submit(async () => {
-                if (!(await run("Saving", () => readApi().changeSource(source.id, values), "Saved")).ok) return;
+                const save = () => readApi().changeSource(source.id, changed(values, source));
+                if (!(await run("Saving", save, "Saved")).ok) return;
                 reload();
                 pop();
               })

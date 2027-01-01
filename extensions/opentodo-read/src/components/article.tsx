@@ -12,7 +12,7 @@ import {
 } from "../lib/format";
 import { errorMessage } from "../lib/http";
 import type { Article, Change } from "../lib/read";
-import { Empty, PreferencesAction, run, shortcut, useSubmit } from "./common";
+import { confirm, Empty, PreferencesAction, run, shortcut, useSubmit } from "./common";
 
 /** Shows an article's new state. A list loads again; an open article takes `now`, since loading would open it again. */
 type Reload = (now?: Partial<Article>) => unknown;
@@ -74,13 +74,15 @@ export function ArticleItem(props: { article: Article; reload: Reload; extra?: R
 async function change(article: Article, what: Change, done: string, reload: Reload) {
   const outcome = await run("Updating article", () => readApi().change(article, what), done);
   if (!outcome.ok) return false;
-  const { now, undo } = outcome.result;
+  const { now, undo, undoDeletes } = outcome.result;
   const before = Object.fromEntries(Object.keys(now).map((key) => [key, article[key as keyof Article]]));
   if (undo) {
     outcome.toast.primaryAction = {
       title: "Undo",
       shortcut: shortcut("z"),
       onAction: async () => {
+        const message = "Its copy in your memory is deleted, with any highlights and note, also those made elsewhere.";
+        if (undoDeletes && !(await confirm(`Forget "${article.title}"?`, message, "Forget"))) return;
         if ((await run("Undoing", undo, "Undone")).ok) reload(before);
       },
     };
