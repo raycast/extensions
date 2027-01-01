@@ -1,6 +1,6 @@
 # Gram Changelog
 
-## [Open in New Window & Fixes] - {PR_MERGE_DATE}
+## [Open in New Window & Fixes] - 2027-01-01
 
 - Add an "Open in New Window" preference to "Open in Gram" and "Search & Open Recent Projects". From [PR #31439](https://github.com/raycast/extensions/pull/31439)
 - Update pin and remove shortcuts to use Raycast common defaults. From [PR #31439](https://github.com/raycast/extensions/pull/31439)
