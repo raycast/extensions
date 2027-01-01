@@ -1,6 +1,6 @@
 # SimpleLogin Changelog
 
-## [Manage contacts and reverse aliases] - {PR_MERGE_DATE}
+## [Manage contacts and reverse aliases] - 2027-01-01
 
 - Use List Contacts on an alias to search contacts, copy reverse aliases, block or unblock forwarding, and delete contacts. Create Contact copies the reverse alias for a recipient. Creating new reverse aliases requires a supported paid plan.
 
