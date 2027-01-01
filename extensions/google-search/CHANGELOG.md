@@ -1,5 +1,9 @@
 # Google Search Changelog
 
+## [Open Google Search when no text is selected] - {PR_MERGE_DATE}
+
+- Enable Open Google Search When Empty in Google Search Selected Text to use one hotkey for both commands. If clipboard fallback is enabled, the clipboard is tried first.
+
 ## [Search Modes and Fixes] - 2026-12-14
 
 - Add a Search Mode dropdown with All Results, AI Mode, and Classic (links-only results). Google Search remembers your last choice.
