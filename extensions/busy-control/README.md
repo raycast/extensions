@@ -68,6 +68,8 @@ The BUSY Bar does not accept content during a BUSY or CUSTOM session. Stop the t
 
 If a file upload fails, BUSY Control keeps the previous file on the Bar. It does not clear the display or stop the sound.
 
+If the Bar rejects the image, animation, or sound after the upload, BUSY Control removes only the new file. If the Bar does not respond, BUSY Control keeps both files.
+
 Sent content is shown above apps. When you launch an app from BUSY Control, the content that you sent is removed.
 
 ## Troubleshooting

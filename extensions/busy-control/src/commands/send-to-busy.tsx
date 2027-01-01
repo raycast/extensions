@@ -62,7 +62,13 @@ export default function SendToBusy() {
       duration: "0",
     },
     async onSubmit(submitted) {
-      await runAction({ ...describe(submitted), work: () => send(submitted) });
+      await runAction({
+        ...describe(submitted),
+        work: async (toast) => {
+          const result = await send(submitted);
+          if (result) toast.message = result.warning;
+        },
+      });
     },
     validation: {
       text: (text) => (form.values.kind === "text" ? messageFrom(() => parseText(text ?? "")) : undefined),
@@ -183,7 +189,7 @@ function toSource(choice: string, files: string[]): MediaSource {
   return choice === FILE ? { file: files[0] } : { stock: choice };
 }
 
-async function send(values: Values): Promise<void> {
+async function send(values: Values) {
   const api = getApi();
   switch (values.kind as Kind) {
     case "text":

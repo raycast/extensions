@@ -1,16 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Detail,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard, launchCommand, LaunchType, List } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { PreferencesAction, RefreshAction } from "../components/actions";
 import { ErrorView } from "../components/error-view";
 import { useDevice } from "../components/use-device";
@@ -72,9 +61,8 @@ function OpenCommand({ name, ...props }: { name: string; title: string; icon: Ic
   async function open() {
     try {
       await launchCommand({ name, type: LaunchType.UserInitiated });
-    } catch {
-      await showToast({
-        style: Toast.Style.Failure,
+    } catch (error) {
+      await showFailureToast(error, {
         title: `Could not open ${props.title}`,
         message: `Check that ${props.title} is enabled in Raycast Settings.`,
       });

@@ -7,7 +7,7 @@ interface RunOptions {
   success: string;
   /** Text when `work` returns false because there was nothing to do. */
   nothingToDo?: string;
-  work: () => Promise<unknown>;
+  work: (toast: Toast) => Promise<unknown>;
   /** Closes Raycast and shows the result as a HUD. Use it for actions that end the task. */
   close?: boolean;
 }
@@ -17,7 +17,7 @@ export async function runAction({ progress, success, nothingToDo, work, close }:
   const toast = await showToast({ style: Toast.Style.Animated, title: progress });
   let result: string;
   try {
-    result = (await work()) === false && nothingToDo ? nothingToDo : success;
+    result = (await work(toast)) === false && nothingToDo ? nothingToDo : success;
   } catch (error) {
     await showFailure(error, toast);
     return false;

@@ -27,6 +27,7 @@ const MAX_TEXT_LENGTH = 200;
 const MAX_DURATION_SECONDS = 24 * 60 * 60;
 
 export type MediaSource = { stock: string } | { file: string };
+type SendResult = void | { warning: string };
 
 export interface TextOptions {
   text: string;
@@ -82,19 +83,19 @@ export async function sendText(api: BusyApi, options: TextOptions): Promise<void
   });
 }
 
-export function sendImage(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
+export function sendImage(api: BusyApi, source: MediaSource, duration: number): Promise<SendResult> {
   return sendMedia(api, APPLICATION, source, prepareImage, (asset) =>
     draw(api, { id: "content", type: "image", timeout: duration, ...CENTER, ...asset }),
   );
 }
 
-export function sendAnimation(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
+export function sendAnimation(api: BusyApi, source: MediaSource, duration: number): Promise<SendResult> {
   return sendMedia(api, APPLICATION, source, prepareAnimation, (asset) =>
     draw(api, { id: "content", type: "animation", loop: true, timeout: duration, ...CENTER, ...asset }),
   );
 }
 
-export function playSound(api: BusyApi, source: MediaSource): Promise<void> {
+export function playSound(api: BusyApi, source: MediaSource): Promise<SendResult> {
   return sendMedia(api, SOUND_APPLICATION, source, prepareSound, async (asset) => {
     if ("path" in asset) await stopSound(api);
     await api.playSound(SOUND_APPLICATION, asset);
@@ -138,7 +139,7 @@ async function sendMedia(
   source: MediaSource,
   prepare: (path: string) => Promise<DeviceFile>,
   present: (asset: AssetSource) => Promise<void>,
-): Promise<void> {
+): Promise<SendResult> {
   if ("stock" in source) return present({ stock_path: source.stock });
   const { extension, data } = await prepare(source.file);
   const directory = `/ext/user_assets/${application}`;
@@ -147,8 +148,29 @@ async function sendMedia(
 
   const { result } = await api.uploadAsset(application, path, data);
   if (result !== "OK") throw new BusyError("invalid-response", "The BUSY Bar did not confirm the upload.");
-  await present({ path });
-  if (previous && previous !== path) await api.removeStorageFile(`${directory}/${previous}`);
+  try {
+    await present({ path });
+  } catch (error) {
+    // Draw and play reject requests with these codes. After a timeout the Bar may already be using the file.
+    if (error instanceof BusyError && error.status && [400, 404, 409].includes(error.status)) {
+      const removed = await removeUpload(api, `${directory}/${path}`);
+      if (!removed) error.message += " The new file may still be on the Bar.";
+    }
+    throw error;
+  }
+  if (previous && previous !== path && !(await removeUpload(api, `${directory}/${previous}`))) {
+    return { warning: "The previous file may still be on the Bar." };
+  }
+}
+
+async function removeUpload(api: BusyApi, path: string): Promise<boolean> {
+  try {
+    const { result } = await api.removeStorageFile(path);
+    return result === "OK";
+  } catch (error) {
+    if (error instanceof BusyError) return false;
+    throw error;
+  }
 }
 
 async function previousUpload(api: BusyApi, directory: string, sound: boolean): Promise<string | undefined> {
