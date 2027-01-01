@@ -3,7 +3,7 @@
 ## [Open the Right Folder on Windows] - {PR_MERGE_DATE}
 
 - Folders and files with letters such as ż, é or ü in their name now open correctly
-- With several File Explorer windows or tabs open, the one in front is used
+- VS Code opens files and folders from the active tab of the frontmost File Explorer window on your current desktop
 
 ## [Fix: Localized File Explorer Support] - 2025-12-19
 

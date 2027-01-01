@@ -9,6 +9,7 @@ raycast-rust-runtime = { git = "https://github.com/raycast/extensions-rust-tools
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 windows = { version = "0.62", features = [
+    "Win32_Graphics_Dwm",
     "Win32_System_Com",
     "Win32_System_Ole",
     "Win32_System_Variant",

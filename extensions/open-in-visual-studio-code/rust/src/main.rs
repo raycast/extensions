@@ -3,6 +3,7 @@ use windows::{
     core::{w, Interface, Result as WinResult},
     Win32::{
         Foundation::HWND,
+        Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
         System::Com::{
             CoCreateInstance, CoInitializeEx, CoUninitialize, IServiceProvider,
             CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
@@ -12,7 +13,7 @@ use windows::{
                 Folder2, IShellBrowser, IShellFolderViewDual, IShellWindows, IWebBrowser2,
                 SID_STopLevelBrowser, ShellWindows,
             },
-            WindowsAndMessaging::{FindWindowExW, FindWindowW, IsIconic, IsWindowVisible},
+            WindowsAndMessaging::{FindWindowExW, IsIconic, IsWindowVisible},
         },
     },
 };
@@ -31,14 +32,30 @@ fn explorer_paths() -> Result<Vec<String>, String> {
 
 fn front_tab() -> Option<(HWND, HWND)> {
     unsafe {
-        let window = FindWindowW(w!("CabinetWClass"), None).ok()?;
-        if !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() {
-            return None;
+        // Walk Explorer frames in Z order. Other desktops can still have WS_VISIBLE set.
+        let mut after = None;
+        while let Ok(window) = FindWindowExW(None, after, w!("CabinetWClass"), None) {
+            after = Some(window);
+            if !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() {
+                continue;
+            }
+            let mut cloaked = 0u32;
+            DwmGetWindowAttribute(
+                window,
+                DWMWA_CLOAKED,
+                std::ptr::from_mut(&mut cloaked).cast(),
+                size_of::<u32>() as u32,
+            )
+            .ok()?;
+            if cloaked != 0 {
+                continue;
+            }
+            // The active tab is first in Z order. Older Explorer versions use the frame itself.
+            let tab = FindWindowExW(Some(window), None, w!("ShellTabWindowClass"), None)
+                .unwrap_or(window);
+            return Some((window, tab));
         }
-        // The active tab is first in Z order. Older Explorer versions use the frame itself.
-        let tab =
-            FindWindowExW(Some(window), None, w!("ShellTabWindowClass"), None).unwrap_or(window);
-        Some((window, tab))
+        None
     }
 }
 
