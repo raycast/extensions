@@ -394,37 +394,34 @@ export function maskSecretYamlValues(yaml: string): string {
       const strippedItem = trimmed.startsWith("- ")
         ? trimmed.slice(2).trim()
         : trimmed;
-      const cleanNoComment = strippedItem.replace(/\s+#.*$/, "").trim();
+      const kv = parseKeyValue(strippedItem);
 
-      if (cleanNoComment.startsWith("kind:")) {
-        currentKind = unquoteScalar(cleanNoComment.slice(5)).toLowerCase();
+      if (kv?.key === "kind") {
+        currentKind = unquoteScalar(kv.val).toLowerCase();
       }
 
       const isSecretDoc =
-        !currentKind || currentKind === "secret" || currentKind === "list";
+        !currentKind ||
+        currentKind === "secret" ||
+        currentKind === "list" ||
+        currentKind === "secretlist";
 
-      if (
-        isSecretDoc &&
-        (cleanNoComment === "data:" || cleanNoComment === "stringData:")
-      ) {
-        inSecretSection = true;
-        sectionIndent = indent;
-        keyIndent = null;
-        return line;
-      }
-
-      // Inline flow mapping: data: { A: secret } or stringData: { A: secret }
-      if (
-        isSecretDoc &&
-        (cleanNoComment.startsWith("data:") ||
-          cleanNoComment.startsWith("stringData:"))
-      ) {
-        const colonIdx = findUnquotedColon(line);
-        if (colonIdx !== -1) {
-          const rhs = line.slice(colonIdx + 1).trim();
-          if (rhs.startsWith("{")) {
-            inSecretSection = false;
-            keyIndent = null;
+      if (isSecretDoc && kv && (kv.key === "data" || kv.key === "stringData")) {
+        const rhs = kv.val.replace(/\s+#.*$/, "").trim();
+        if (!rhs) {
+          inSecretSection = true;
+          sectionIndent = indent;
+          keyIndent = null;
+          return line;
+        }
+        if (rhs.startsWith("{")) {
+          inSecretSection = false;
+          keyIndent = null;
+          if (rhs === "{}") {
+            return line;
+          }
+          const colonIdx = findUnquotedColon(line);
+          if (colonIdx !== -1) {
             return `${line.slice(0, colonIdx + 1)} { •••••••• }`;
           }
         }
@@ -456,7 +453,7 @@ export function maskSecretYamlValues(yaml: string): string {
             .slice(colonIdx + 1)
             .replace(/\s+#.*$/, "")
             .trim();
-          if (/^[|>][+-]?\d*$/.test(valPart)) {
+          if (isBlockScalarHeader(valPart)) {
             inBlockScalar = true;
             blockKeyIndent = indent;
             return line;

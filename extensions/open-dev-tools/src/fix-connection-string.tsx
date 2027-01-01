@@ -268,7 +268,7 @@ function ConnStrBreakdownDetail({
   selectedFormat,
 }: BreakdownDetailProps) {
   const outputs = fixed.outputs;
-  const redactedOutputs = fixed.outputs_redacted ?? outputs;
+  const redactedOutputs = fixed.outputs_redacted;
   const remainingDiags = fixed.diagnostics ?? [];
   const remainingErrors = remainingDiags.filter((d) => d.sev === "err");
   const remainingWarnings = remainingDiags.filter((d) => d.sev !== "err");
@@ -285,11 +285,18 @@ function ConnStrBreakdownDetail({
 
   const selectedValue =
     getOutputByFormat(outputs, selectedFormat) || (outputs?.uri ?? "");
+  const hasPassword = Boolean(fixed.password);
   const selectedRedacted =
     selectedFormat === "redacted"
-      ? (outputs?.redacted ?? "")
+      ? (outputs?.redacted ??
+        (hasPassword
+          ? "[Redacted preview unavailable. Use Copy to copy concealed output.]"
+          : selectedValue))
       : getOutputByFormat(redactedOutputs, selectedFormat) ||
-        (outputs?.redacted ?? "");
+        (outputs?.redacted ?? "") ||
+        (hasPassword
+          ? "[Redacted preview unavailable. Use Copy to copy concealed output.]"
+          : selectedValue);
 
   const sections: string[] = [
     `## ${dialectTitle} Connection String Breakdown`,
@@ -510,7 +517,7 @@ export default function FixConnectionStringCommand() {
   const [database, setDatabase] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [maskPassword, setMaskPassword] = useState(false);
+  const [maskPassword, setMaskPassword] = useState(true);
   const [paramsText, setParamsText] = useState("");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("uri");
 
@@ -894,7 +901,7 @@ export default function FixConnectionStringCommand() {
     : [...BASE_PROTOCOL_OPTIONS, { value: scheme, title: `${scheme}://` }];
 
   const outputs = fixedResult?.outputs;
-  const redactedOutputs = fixedResult?.outputs_redacted ?? outputs;
+  const redactedOutputs = fixedResult?.outputs_redacted;
   const availableFormats: Array<{ value: ExportFormat; title: string }> = [
     { value: "uri", title: "Fixed URI (Encoded · Concealed Copy)" },
     { value: "redacted", title: "Redacted URI (Safe to Share)" },
@@ -919,12 +926,19 @@ export default function FixConnectionStringCommand() {
     ? exportFormat
     : "uri";
   const selectedOutput = getOutputByFormat(outputs, effectiveFormat);
+  const hasPassword = Boolean(fixedResult?.password || password);
   const showRedactedPreview = maskPassword || effectiveFormat === "redacted";
   const selectedPreview = showRedactedPreview
     ? effectiveFormat === "redacted"
-      ? (outputs?.redacted ?? "")
+      ? (outputs?.redacted ??
+        (hasPassword
+          ? "[Redacted preview unavailable. Press ⌘⇧M to reveal or Copy (Concealed).]"
+          : selectedOutput))
       : getOutputByFormat(redactedOutputs, effectiveFormat) ||
-        (outputs?.redacted ?? "")
+        (outputs?.redacted ?? "") ||
+        (hasPassword
+          ? "[Redacted preview unavailable. Press ⌘⇧M to reveal or Copy (Concealed).]"
+          : selectedOutput)
     : selectedOutput;
 
   const remainingDiags = fixedResult?.diagnostics ?? [];

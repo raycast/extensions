@@ -80,6 +80,16 @@ export function resolveOdtBinary(): { bin: string; isCustom: boolean } {
   throw new OdtNotFoundError();
 }
 
+function describeExecFailure(err: NodeJS.ErrnoException): string {
+  if (err.code === "ENOENT") return "binary not found";
+  if (err.code === "EACCES") return "permission denied (not executable)";
+  if (err.code === "EPERM") {
+    return "blocked by macOS security policy (launch Open Dev Tools once from Applications)";
+  }
+  if (typeof err.code === "number") return `exited with status ${err.code}`;
+  return "process execution failed";
+}
+
 export async function evalOdt<T extends { ok: boolean; error?: string }>(
   payload: Record<string, unknown>,
   signal?: AbortSignal,
@@ -87,10 +97,7 @@ export async function evalOdt<T extends { ok: boolean; error?: string }>(
   const { bin, isCustom } = resolveOdtBinary();
   const inputJson = JSON.stringify(payload);
 
-  const { stdout, stderr } = await new Promise<{
-    stdout: string;
-    stderr: string;
-  }>((resolve, reject) => {
+  const stdout = await new Promise<string>((resolve, reject) => {
     const child = execFile(
       bin,
       ["eval"],
@@ -100,7 +107,7 @@ export async function evalOdt<T extends { ok: boolean; error?: string }>(
         timeout: EXEC_TIMEOUT_MS,
         signal,
       },
-      (err, out, errOut) => {
+      (err, out) => {
         if (err) {
           const e = err as NodeJS.ErrnoException & { killed?: boolean };
           if (e.name === "AbortError" || e.code === "ABORT_ERR") {
@@ -125,21 +132,20 @@ export async function evalOdt<T extends { ok: boolean; error?: string }>(
             return;
           }
           if (out && out.trim().startsWith("{")) {
-            resolve({ stdout: out, stderr: errOut ?? "" });
+            resolve(out);
             return;
           }
-          const detail =
-            (errOut ?? "").trim() || e.message || "Failed to execute odt";
+          const reason = describeExecFailure(e);
           reject(
             isCustom
-              ? new OdtInvalidBinaryError(bin, detail)
+              ? new OdtInvalidBinaryError(bin, reason)
               : new Error(
-                  `Failed to run Open Dev Tools CLI (\`odt\`): ${detail}`,
+                  `Failed to run Open Dev Tools CLI (\`odt\`): ${reason}. Verify your Open Dev Tools installation or binary path in Extension Preferences.`,
                 ),
           );
           return;
         }
-        resolve({ stdout: out ?? "", stderr: errOut ?? "" });
+        resolve(out ?? "");
       },
     );
 
@@ -153,14 +159,11 @@ export async function evalOdt<T extends { ok: boolean; error?: string }>(
 
   const trimmed = stdout.trim();
   if (!trimmed) {
-    const detail = stderr.trim();
     if (isCustom) {
-      throw new OdtInvalidBinaryError(bin, detail || "returned empty output");
+      throw new OdtInvalidBinaryError(bin, "returned empty output");
     }
     throw new Error(
-      detail
-        ? `Open Dev Tools CLI returned empty output: ${detail}`
-        : "Open Dev Tools CLI returned empty output. Try updating Open Dev Tools.",
+      "Open Dev Tools CLI returned empty output. Try updating Open Dev Tools or verify your binary path in Extension Preferences.",
     );
   }
 
@@ -168,15 +171,14 @@ export async function evalOdt<T extends { ok: boolean; error?: string }>(
   try {
     parsed = JSON.parse(trimmed) as T;
   } catch {
-    const detail = stderr.trim();
     if (isCustom) {
       throw new OdtInvalidBinaryError(
         bin,
-        detail || "returned unexpected non-JSON output",
+        "returned unexpected non-JSON output",
       );
     }
     throw new Error(
-      `Open Dev Tools CLI returned unexpected non-JSON output.${detail ? ` (${detail})` : " Verify your `odt` binary in Extension Preferences."}`,
+      "Open Dev Tools CLI returned unexpected non-JSON output. Verify your `odt` binary in Extension Preferences.",
     );
   }
 
