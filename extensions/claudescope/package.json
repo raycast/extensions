@@ -44,6 +44,13 @@
       "mode": "view"
     },
     {
+      "name": "live-agents-menu-bar",
+      "title": "ClaudeScope Menu Bar",
+      "description": "Show in the menu bar how many coding-agent sessions wait for you and how many are working",
+      "mode": "menu-bar",
+      "interval": "30s"
+    },
+    {
       "name": "open-claudescope",
       "title": "Open ClaudeScope",
       "description": "Open the local ClaudeScope web app",
@@ -55,7 +62,8 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --enable-source-maps --import ./test/setup.js --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@raycast/api": "^1.104.23",

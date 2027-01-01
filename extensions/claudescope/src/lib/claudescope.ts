@@ -1,10 +1,11 @@
-import { getPreferenceValues } from "@raycast/api";
+import { Cache, environment, getPreferenceValues } from "@raycast/api";
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { MachineProject, syncedMachineLabel } from "./machines";
 
 const execFileAsync = promisify(execFile);
 
@@ -24,6 +25,10 @@ export interface SearchHit {
   score: number;
   messageUuid: string;
   role: string;
+  /** All matching messages of the session. Absent before ClaudeScope 0.36.0. */
+  matchCount?: number;
+  /** The machine of a synced session. Absent for a session of this Mac. */
+  syncedFrom?: string;
 }
 
 export interface SearchResponse {
@@ -41,6 +46,8 @@ export interface SessionMeta {
   totalTokens: number;
   totalCostUsd: number;
   connectorId: string;
+  /** The machine of a synced session. Absent for a session of this Mac. */
+  syncedFrom?: string;
 }
 
 export type LiveState = "idle" | "working" | "tool" | "subagents" | "ended" | "unknown";
@@ -124,7 +131,7 @@ interface PreferencePromise<T> {
 
 let executableCache: PreferencePromise<string> | undefined;
 let installedClaudeScopeCache: PreferencePromise<InstalledClaudeScope> | undefined;
-let projectDisplayNamesCache: PreferencePromise<ReadonlyMap<string, string>> | undefined;
+let projectsCache: PreferencePromise<ProjectPayload[]> | undefined;
 
 function executablePreference(): string {
   return getPreferenceValues<Preferences>().executablePath?.trim() ?? "";
@@ -170,7 +177,43 @@ interface LoginShellResult {
   path?: string;
 }
 
+const LOGIN_SHELL_CACHE_KEY = "login-shell";
+const LOGIN_SHELL_CACHE_MS = 60 * 60_000;
+// Its own namespace: two Cache instances on one directory overwrite each other's index,
+// and the hooks of @raycast/utils already have one on the default directory.
+const storage = new Cache({ namespace: "login-shell" });
+
 let loginShellPathCache: Promise<string | undefined> | undefined;
+
+async function storedLoginShell(): Promise<LoginShellResult | undefined> {
+  const stored = storage.get(LOGIN_SHELL_CACHE_KEY);
+  if (!stored) return undefined;
+  try {
+    const { executable, path, savedAt } = JSON.parse(stored) as LoginShellResult & { savedAt: number };
+    if (!(Date.now() - savedAt < LOGIN_SHELL_CACHE_MS)) return undefined;
+    if (executable && !(await validatedExecutable(executable))) return undefined;
+    return { executable, path };
+  } catch {
+    return undefined;
+  }
+}
+
+/** For a failure that a newer PATH or installation can solve. */
+function forgetLoginShell(): void {
+  storage.remove(LOGIN_SHELL_CACHE_KEY);
+}
+
+/** The menu bar is a new process twice a minute and on every click, and a login
+ * shell can take seconds to start, so only that command reuses an earlier answer. */
+async function loginShell(): Promise<LoginShellResult> {
+  if (environment.commandMode === "menu-bar") {
+    const stored = await storedLoginShell();
+    if (stored) return stored;
+  }
+  const result = await queryLoginShell();
+  if (result.path) storage.set(LOGIN_SHELL_CACHE_KEY, JSON.stringify({ ...result, savedAt: Date.now() }));
+  return result;
+}
 
 /** Ask the login shell for the executable and its PATH using a constant
  * command. User input never enters the shell string; all ClaudeScope calls use
@@ -207,13 +250,13 @@ async function queryLoginShell(): Promise<LoginShellResult> {
 }
 
 async function discoverFromLoginShell(): Promise<string | undefined> {
-  const { executable, path } = await queryLoginShell();
+  const { executable, path } = await loginShell();
   if (path) loginShellPathCache = Promise.resolve(path);
   return executable;
 }
 
 function loginShellPath(): Promise<string | undefined> {
-  loginShellPathCache ??= queryLoginShell().then((result) => result.path);
+  loginShellPathCache ??= loginShell().then((result) => result.path);
   return loginShellPathCache;
 }
 
@@ -240,6 +283,7 @@ export async function resolveClaudeScopeExecutable(): Promise<string> {
         if (executable) return executable;
       }
 
+      forgetLoginShell();
       throw new ClaudeScopeError(
         "missing",
         "ClaudeScope is not installed or could not be found.",
@@ -364,7 +408,10 @@ async function execute(executable: string, args: string[], signal?: AbortSignal)
     return stdout.trim();
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw normalizedCommandError(error);
+    const failure = normalizedCommandError(error);
+    // The stored PATH can name a version manager's directory that is gone by now.
+    if (failure.kind === "command") forgetLoginShell();
+    throw failure;
   }
 }
 
@@ -394,6 +441,7 @@ async function compatibleExecutable(minimum: string): Promise<string> {
     // A failed version check may become valid after `claudescope update`, so a
     // later Retry must run it again. The check itself is not cancellable.
     if (installedClaudeScopeCache === cache) installedClaudeScopeCache = undefined;
+    forgetLoginShell();
     throw new ClaudeScopeError(
       "incompatible",
       `ClaudeScope ${minimum} or later is required.`,
@@ -433,7 +481,16 @@ function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-type SearchHitPayload = Omit<SearchHit, "projectDisplayName">;
+interface MachinePayload {
+  machineId?: string;
+  machineName?: string;
+}
+
+function hasMachine(value: Record<string, unknown>): boolean {
+  return isOptional(value.machineId, isString) && isOptional(value.machineName, isString);
+}
+
+type SearchHitPayload = Omit<SearchHit, "projectDisplayName" | "syncedFrom"> & MachinePayload;
 
 function isSearchHit(value: unknown): value is SearchHitPayload {
   if (!isRecord(value)) return false;
@@ -444,18 +501,34 @@ function isSearchHit(value: unknown): value is SearchHitPayload {
     typeof value.snippet === "string" &&
     typeof value.score === "number" &&
     isNonBlankString(value.messageUuid) &&
-    typeof value.role === "string"
+    typeof value.role === "string" &&
+    isOptional(value.matchCount, isNumber) &&
+    hasMachine(value)
   );
 }
 
-function isProjectMeta(value: unknown): value is { id: string; displayName: string } {
-  return isRecord(value) && isNonBlankString(value.id) && isNonBlankString(value.displayName);
+interface ProjectPayload extends MachineProject {
+  id: string;
+  displayName: string;
 }
 
-/** Resolve stable project ids to the human names shown by ClaudeScope. */
-async function projectDisplayNames(): Promise<ReadonlyMap<string, string>> {
+function isProjectSource(value: unknown): boolean {
+  return isRecord(value) && isString(value.machineId) && typeof value.isLocal === "boolean";
+}
+
+function isProjectMeta(value: unknown): value is ProjectPayload {
+  return (
+    isRecord(value) &&
+    isNonBlankString(value.id) &&
+    isNonBlankString(value.displayName) &&
+    (value.sources === undefined || (Array.isArray(value.sources) && value.sources.every(isProjectSource)))
+  );
+}
+
+/** The projects hold the names ClaudeScope shows and tell which machine is this Mac. */
+async function listProjects(): Promise<ProjectPayload[]> {
   const preference = executablePreference();
-  if (!projectDisplayNamesCache || projectDisplayNamesCache.preference !== preference) {
+  if (!projectsCache || projectsCache.preference !== preference) {
     const pending = (async () => {
       const output = await runClaudeScope(["projects", "--json"]);
       const parsed = parseJson(output);
@@ -466,18 +539,18 @@ async function projectDisplayNames(): Promise<ReadonlyMap<string, string>> {
           "Update ClaudeScope and retry.",
         );
       }
-      return new Map(parsed.map((project) => [project.id, project.displayName]));
+      return parsed;
     })();
     const cache = { preference, promise: pending };
-    projectDisplayNamesCache = cache;
+    projectsCache = cache;
     void pending.catch(() => {
-      if (projectDisplayNamesCache === cache) projectDisplayNamesCache = undefined;
+      if (projectsCache === cache) projectsCache = undefined;
     });
   }
-  return projectDisplayNamesCache.promise;
+  return projectsCache.promise;
 }
 
-function isSessionMeta(value: unknown): value is SessionMeta {
+function isSessionMeta(value: unknown): value is Omit<SessionMeta, "syncedFrom"> & MachinePayload {
   if (!isRecord(value)) return false;
   return (
     isNonBlankString(value.id) &&
@@ -489,7 +562,8 @@ function isSessionMeta(value: unknown): value is SessionMeta {
     typeof value.messageCount === "number" &&
     typeof value.totalTokens === "number" &&
     typeof value.totalCostUsd === "number" &&
-    typeof value.connectorId === "string"
+    typeof value.connectorId === "string" &&
+    hasMachine(value)
   );
 }
 
@@ -506,10 +580,12 @@ export async function searchTranscripts(query: string, signal?: AbortSignal): Pr
       "Update ClaudeScope and retry.",
     );
   }
-  const projectNames = await projectDisplayNames().catch(() => new Map<string, string>());
+  const projects = await listProjects().catch((): ProjectPayload[] => []);
+  const projectNames = new Map(projects.map((project) => [project.id, project.displayName]));
   return parsed.sessions.slice(0, 30).map((hit) => ({
     ...hit,
     projectDisplayName: projectNames.get(hit.projectId) ?? hit.projectId,
+    syncedFrom: syncedMachineLabel(hit, projects),
   }));
 }
 
@@ -523,7 +599,11 @@ export async function listRecentSessions(signal?: AbortSignal): Promise<SessionM
       "Update ClaudeScope and retry.",
     );
   }
-  return parsed.slice(0, 75);
+  // Not in parallel: each call starts the daemon when it is stopped, and two of them would start two.
+  const projects = parsed.some((session) => session.machineId)
+    ? await listProjects().catch((): ProjectPayload[] => [])
+    : [];
+  return parsed.slice(0, 75).map((session) => ({ ...session, syncedFrom: syncedMachineLabel(session, projects) }));
 }
 
 const LIVE_STATES: readonly string[] = ["idle", "working", "tool", "subagents", "ended", "unknown"];
@@ -616,9 +696,9 @@ function knownLiveState(state: string): LiveState {
 }
 
 /** List sessions written to in the last 15 minutes. Never starts the daemon. */
-export async function listLiveSessions(signal?: AbortSignal): Promise<LiveResponse> {
+export async function listLiveSessions(signal?: AbortSignal, full = true): Promise<LiveResponse> {
   const output = await runClaudeScope(
-    ["live", "--window", "15", "--full", "--json"],
+    ["live", "--window", "15", ...(full ? ["--full"] : []), "--json"],
     signal,
     MINIMUM_LIVE_CLAUDESCOPE_VERSION,
   );
