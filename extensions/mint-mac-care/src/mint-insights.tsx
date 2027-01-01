@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, LaunchType, List, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchType, List, launchCommand } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { keptAgents, readAgents } from "./agents-read";
@@ -10,16 +10,17 @@ import type { Way } from "./insights-model";
 import { readCareRuns, readMemoryRecord, readReady } from "./insights-read";
 import { diskRows } from "./mint-care";
 import type { DiskBucket } from "./mint-care";
-import { formatCompact, openMint, plural, runMintSurface } from "./mint-cli";
+import { escapeMarkdown, formatCompact, openMint, plural, ranOutOfTime, runMintSurface } from "./mint-cli";
 import type { MintCLIVersion } from "./mint-cli";
 import { getBackSpace } from "./mint-get-back-space";
 import type { GetBackEnd } from "./mint-get-back-space";
-import { PILE_COLORS } from "./mint-model";
+import { PILE_COLORS, STATUS_WORDS, statusPlaceholder } from "./mint-model";
 import type { AutoCareJSON } from "./mint-model";
 import { pilesOf } from "./mint-panes";
 import type { MemoryScan } from "./mint-panes";
 import { MissingMint } from "./missing-mint";
 import { usePlanWall } from "./plan-wall";
+import { sayReadFailed } from "./read-failed";
 import { useMintChanges } from "./use-mint-changes";
 import { useMintCLI } from "./use-mint-cli";
 
@@ -63,18 +64,31 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
   const ready = usePromise(async (path: string) => readReady(path, version, end.current?.signal), [cli], {
     abortable: end,
   });
+  // A read that fails says so, as in Mac Status: one toast for the opening, and a row with its own ↵ where it has nothing
+  // to show (Raycast's review of #36375). What was kept from before stays.
+  const told = useRef(false);
+  const failed = (couldNot: string) => (failure: Error) => {
+    if (told.current) return;
+    told.current = true;
+    void sayReadFailed(failure, couldNot, () => {
+      told.current = false;
+      plans.revalidate();
+      agents.revalidate();
+      memory.revalidate();
+    });
+  };
   const plans = useCachedPromise(
     async (path: string) => runMintSurface<AutoCareJSON>(path, { action: "autocare.list" }, 60_000),
     [cli],
-    { keepPreviousData: true, onError: () => undefined },
+    { keepPreviousData: true, onError: failed(STATUS_WORDS.care) },
   );
   const [before] = useState(() => keptAgents(true)?.answer);
-  const agents = usePromise(async () => (await readAgents())?.answer, [], { onError: () => undefined });
+  const agents = usePromise(async () => (await readAgents())?.answer, [], { onError: failed(STATUS_WORDS.agents) });
   const record = usePromise(async () => readMemoryRecord());
   const memory = usePromise(
     async (path: string) => runMintSurface<MemoryScan>(path, { action: "memory.scan" }, 60_000),
     [cli],
-    { onError: () => undefined },
+    { onError: failed(STATUS_WORDS.memory) },
   );
   const { write, busy } = useCareWrite(cli, () => plans.revalidate());
   const readDisk = () => {
@@ -97,6 +111,9 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
   const inMemory = memoryNow(memory.data, pilesOf(memory.data));
   const idle = inMemory?.idle;
   const apps = (idle?.apps ?? []).filter((app) => app.bytes >= HELD);
+  const careFailed = statusPlaceholder("care", plans, ranOutOfTime(plans.error));
+  const agentsFailed = before ? undefined : statusPlaceholder("agents", agents, ranOutOfTime(agents.error));
+  const memoryFailed = statusPlaceholder("memory", memory, ranOutOfTime(memory.error));
 
   const getBack = async () => {
     if (running) return;
@@ -150,6 +167,30 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
     />
   );
   const mint = <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />;
+  /** In place of the rows a read did not bring: what happened, and ↵ asks for them again. */
+  const failedRow = (id: string, failure: { title: string; text: string }, retry: () => void) => (
+    <List.Item
+      id={id}
+      icon={{ source: Icon.Warning, tintColor: Color.SecondaryText }}
+      title={failure.title}
+      accessories={[{ text: "—" }]}
+      detail={<List.Item.Detail markdown={`## ${failure.title}\n\n${escapeMarkdown(failure.text)}`} />}
+      actions={
+        <ActionPanel>
+          <Action
+            title="Try Again"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={() => {
+              told.current = false;
+              retry();
+            }}
+          />
+          {mint}
+        </ActionPanel>
+      }
+    />
+  );
 
   return (
     <List
@@ -216,7 +257,8 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
           day.bytes > 0 ? `${formatCompact(day.bytes)} in ${day.days === 1 ? "24 hours" : "7 days"}` : undefined
         }
       >
-        {groups.map((row) => (
+        {careFailed ? failedRow("care-failed", careFailed, plans.revalidate) : null}
+        {(careFailed ? [] : groups).map((row) => (
           <List.Item
             key={row.bucket}
             id={row.bucket}
@@ -262,6 +304,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
         ))}
       </List.Section>
       <List.Section title="Added this week" subtitle="AI tools">
+        {agentsFailed ? failedRow("agents-failed", agentsFailed, agents.revalidate) : null}
         {weeks.map((week) => (
           <List.Item
             key={week.tool}
@@ -285,11 +328,12 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
           />
         ))}
       </List.Section>
-      {inMemory || record.data ? (
+      {inMemory || record.data || memoryFailed ? (
         <List.Section
           title="Memory"
           subtitle={inMemory ? `${Math.round((inMemory.used / inMemory.total) * 100)}% in use` : undefined}
         >
+          {memoryFailed ? failedRow("memory-failed", memoryFailed, memory.revalidate) : null}
           <List.Item
             id="memory"
             icon={{ source: Icon.MemoryChip, tintColor: PILE_COLORS.idle }}

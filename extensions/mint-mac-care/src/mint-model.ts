@@ -264,6 +264,9 @@ export const STATUS_WORDS = {
   /** Organize a Folder's and Free Memory's titles for the same failure. */
   folders: "Mint could not list its folders",
   memory: "Mint could not read memory",
+  /** Mint Insights: its Auto Care rows, and what the AI tools added. */
+  care: "Mint could not read Auto Care",
+  agents: "Your AI tools could not be measured",
   /** The detail's last line, beside its key, in place of ⌘⇧A, which needs Mint's answer. */
   tryAgain: "Try again",
 };
@@ -277,7 +280,7 @@ export const COULD_NOT_FINISH = "Mint could not finish";
  * once it answered.
  */
 export function statusPlaceholder<T>(
-  what: "folders" | "memory",
+  what: "folders" | "memory" | "care" | "agents",
   read: StatusRead<T>,
   timedOut: boolean,
 ): { title: string; text: string } | undefined {

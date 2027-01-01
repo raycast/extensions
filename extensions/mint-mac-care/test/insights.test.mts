@@ -363,14 +363,28 @@ test("the records are read from Mint's folder, and one that is missing or half w
   assert.deepEqual((await read.readMemoryRecord(NOW, folder)).days, []);
 });
 
-type Reads = { ready?: object; care?: unknown[]; agents?: unknown; memory?: unknown; plans?: object };
+type Reads = {
+  ready?: object;
+  care?: unknown[];
+  agents?: unknown;
+  memory?: unknown;
+  plans?: object;
+  /** Reads that ended with an error, or are under way, in place of their answers. */
+  whole?: { agents?: object; memory?: object; plans?: object };
+};
 /** The command's list, drawn once with these reads (in the order the view makes them). */
-function opened({ ready, care = [], agents, memory, plans }: Reads) {
+function opened({ ready, care = [], agents, memory, plans, whole = {} }: Reads) {
   stub.newRender();
   stub.scene.version = VERSION;
   stub.scene.reads = {
-    usePromise: [{ data: model.parseCareRuns(care) }, ready, { data: agents }, {}, { data: memory }],
-    useCachedPromise: [{ data: plans }],
+    usePromise: [
+      { data: model.parseCareRuns(care) },
+      ready,
+      whole.agents ?? { data: agents },
+      {},
+      whole.memory ?? { data: memory },
+    ],
+    useCachedPromise: [whole.plans ?? { data: plans }],
   };
   const root = view.default();
   return root.type(root.props);
@@ -473,6 +487,60 @@ test("what Mint has not said is not made up, and a plan without Auto Care leads 
   assert.equal(unread.accessories, undefined);
   assert.deepEqual(steps(unread), ["Open Free Disk", "Open Mint"]);
   assert.equal(steps(rowsOf(opened({ ready: {}, plans: { automationAllowed: false, tasks: [] } }))[1])[0], "plan page");
+});
+
+test("a part that could not be read says so in its own place, and ↵ asks for it again (Raycast's review of #36375)", async () => {
+  const asked: string[] = [];
+  const failed = (name: string, message: string) => ({
+    error: new Error(message),
+    isLoading: false,
+    revalidate: () => asked.push(name),
+  });
+  const whole = {
+    plans: failed("plans", "Mint's settings could not be read"),
+    agents: failed("agents", "EACCES: permission denied"),
+    memory: failed("memory", "Mint said no"),
+  };
+  const ready = { data: { smaller: 1.7 * GB, at: Date.now() } };
+  stub.scene.toasts.length = 0;
+  const rows = rowsOf(opened({ ready, whole }));
+  assert.deepEqual(
+    rows.filter((row) => /-failed$/.test(row.id)).map((row) => [row.id, row.title, ...steps(row)]),
+    [
+      ["care-failed", "Mint could not read Auto Care", "Try Again", "Open Mint"],
+      ["agents-failed", "Your AI tools could not be measured", "Try Again", "Open Mint"],
+      ["memory-failed", "Mint could not read memory", "Try Again", "Open Mint"],
+    ],
+  );
+  // No group row that looks as if Auto Care were still being read, and what was read stays.
+  assert.ok(!rows.some((row) => ["optimizable", "rebuildable", "clutter"].includes(row.id)));
+  assert.deepEqual(steps(rows[0])[0], "Get Back 1.7 GB");
+  for (const row of rows.filter((one) => /-failed$/.test(one.id)))
+    flat(row.actions)
+      .find((node) => node.props?.title === "Try Again")
+      .props.onAction();
+  assert.deepEqual(asked, ["plans", "agents", "memory"]);
+  assert.match(rows.find((row) => row.id === "memory-failed").detail.props.markdown, /Mint said no/);
+
+  // One toast for the opening, in Mint's words and with Retry, however many reads failed.
+  const calls = [stub.scene.all.useCachedPromise[0], stub.scene.all.usePromise[2], stub.scene.all.usePromise[4]];
+  for (const call of calls) call.options.onError(new Error("Mint said no"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(
+    stub.scene.toasts.map((toast: any) => [toast.title, toast.message, toast.primaryAction.title]),
+    [["Mint could not read Auto Care", "Mint said no", "Retry"]],
+  );
+
+  // Out of time: the approved line. Still asking: no failure yet. Kept from before: its rows stay.
+  const busy = rowsOf(opened({ ready, whole: { memory: failed("memory", "") } })).find(
+    (row) => row.id === "memory-failed",
+  );
+  assert.match(busy.detail.props.markdown, /Your Mac is busy right now\. Try again in a moment\./);
+  const asking = { data: undefined, isLoading: true };
+  const quiet = (reads: Reads) => !rowsOf(opened(reads)).some((row) => /-failed$/.test(row.id));
+  assert.ok(quiet({ ready, whole: { plans: asking, agents: asking, memory: asking } }));
+  const plans = { ...failed("plans", "x"), data: { automationAllowed: true, tasks: [] } };
+  assert.ok(quiet({ ready, whole: { plans } }));
 });
 
 test("↵ on what is ready runs Optimizable alone, and what apps make again opens Free Disk on that group", () => {
