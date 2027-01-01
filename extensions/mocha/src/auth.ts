@@ -36,6 +36,11 @@ async function exchange(params: Record<string, string>) {
   const data = (await response.json()) as OAuth.TokenResponse;
   if (!data.access_token || !data.refresh_token || !data.expires_in)
     throw new Problem("Mocha sign-in did not finish.");
+  if (
+    params.grant_type === "refresh_token" &&
+    (await client.getTokens())?.refreshToken !== params.refresh_token
+  )
+    throw new Problem("Your Mocha session changed. Try again.");
   await client.setTokens(data);
   return data.access_token;
 }
