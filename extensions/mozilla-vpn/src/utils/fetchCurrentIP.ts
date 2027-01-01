@@ -114,7 +114,7 @@ export async function fetchCurrentIPInfo(
   return null;
 }
 
-export function formatIPInfo(info: IPInfo | null): string {
+export function formatIPInfo(info: IPInfo | null | undefined): string {
   if (!info) {
     return 'IP information unavailable';
   }

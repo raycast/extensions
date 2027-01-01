@@ -1,24 +1,15 @@
 // src/tools/mozilla-vpn-control.ts
 
-import {
-  fetchServerLocations,
-  selectRandomServerFromCity,
-  CountryLocation,
-  CityLocation,
-} from '../utils/serverUtils';
-import { runCommand, checkVpnStatus } from '../utils/vpnService';
-import { fetchCurrentIP } from '../utils/fetchCurrentIP';
 import { open } from '@raycast/api';
-import { notifyVpnStatusChange } from '../utils/vpnCache';
 import type { Tool } from '@raycast/api';
-
-// Timing constants for VPN operations
-const DISCONNECT_DELAY_MS = 4000;
-const CONNECT_DELAY_MS = 2000;
-const SERVER_SWITCH_DELAY_MS = 4000;
-const RETRY_DELAY_MS = 2000;
-const RETRY_CONNECT_DELAY_MS = 3000;
-const MAX_CONNECTION_RETRIES = 2;
+import { fetchCurrentIP } from '../utils/fetchCurrentIP';
+import { refreshMenuBar } from '../utils/menuBar';
+import {
+  CityLocation,
+  CountryLocation,
+  describeState,
+  vpn,
+} from '../utils/vpnCli';
 
 /**
  * Input parameters for controlling Mozilla VPN.
@@ -59,6 +50,9 @@ type VpnControlInput = {
    */
   connect_after_change?: boolean;
 };
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 const COUNTRY_ALIASES: Record<string, string[]> = {
   usa: ['usa', 'us', 'united states', 'united states of america'],
@@ -137,54 +131,36 @@ async function findCountryFromLocations(
 
   return country || null;
 }
-async function connectByCountryAndCity(
-  countryName: string,
-  cityName?: string
-): Promise<{ success: boolean; message: string }> {
-  const locations = await fetchServerLocations();
-  const country = await findCountryFromLocations(countryName, locations);
 
-  if (!country) {
-    return { success: false, message: `Country "${countryName}" not found.` };
-  }
+/** Switch location, connecting if asked to (or if already connected). */
+async function switchServer(
+  input: VpnControlInput,
+  connect?: boolean
+): Promise<string> {
+  const locations = await vpn.getServers();
+  const country = await findCountryFromLocations(
+    input.country ?? '',
+    locations
+  );
+  if (!country) return `Country "${input.country}" not found.`;
 
-  let city;
-  if (cityName) {
-    city = country.cities.find(
-      (c) =>
-        c.cityName.toLowerCase() === cityName.toLowerCase() ||
-        c.cityName.toLowerCase().includes(cityName.toLowerCase())
-    );
-    if (!city) {
-      return {
-        success: false,
-        message: `City "${cityName}" not found in ${country.country}.`,
-      };
-    }
-  } else {
-    city = country.cities[Math.floor(Math.random() * country.cities.length)];
-  }
+  const cityQuery = input.city?.trim().toLowerCase();
+  const city = cityQuery
+    ? (country.cities.find((c) => c.cityName.toLowerCase() === cityQuery) ??
+      country.cities.find((c) => c.cityName.toLowerCase().includes(cityQuery)))
+    : country.cities[Math.floor(Math.random() * country.cities.length)];
+  if (!city) return `City "${input.city}" not found in ${country.country}.`;
 
   try {
-    const serverChanged = await selectRandomServerFromCity(
-      country.countryCode,
-      city.cityCode
-    );
-    if (!serverChanged) {
-      return {
-        success: false,
-        message: `Failed to switch VPN server to ${city.cityName}, ${country.country}.`,
-      };
+    const status = await vpn.changeServer(city, connect);
+    const message = `VPN server switched to ${status.serverCity}, ${status.serverCountry}.`;
+    if (!status.isActive) return `${message}\nThe VPN is not connected.`;
+    if (connect === false) {
+      return `${message}\nThe current connection stays on the previous server until you reconnect.`;
     }
-    return {
-      success: true,
-      message: `VPN server switched to ${city.cityName}, ${country.country}.`,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      message: `Error selecting server: ${err instanceof Error ? err.message : String(err)}`,
-    };
+    return `${message}\nVPN connected successfully.\nNew IP address: ${await fetchCurrentIP()}`;
+  } finally {
+    await refreshMenuBar();
   }
 }
 
@@ -288,7 +264,7 @@ async function handleCountryCityOperation(
   }
 
   try {
-    const locations = await fetchServerLocations();
+    const locations = await vpn.getServers();
     const country = await findCountryFromLocations(input.country, locations);
 
     if (!country) {
@@ -335,16 +311,34 @@ async function handleCountryCityOperation(
     }
   } catch (error) {
     const actionText = action === 'list_cities' ? 'cities' : 'servers';
-    return `Failed to retrieve ${actionText}: ${error instanceof Error ? error.message : String(error)}`;
+    return `Failed to retrieve ${actionText}: ${errorText(error)}`;
   }
 }
 
 export const confirmation: Tool.Confirmation<VpnControlInput> = async (
   input
-) =>
-  detectActionFromInput(input) === 'disconnect'
-    ? { message: 'Disconnect Mozilla VPN?' }
-    : undefined;
+) => {
+  const action = detectActionFromInput(input);
+  if (action === 'disconnect') return { message: 'Disconnect Mozilla VPN?' };
+
+  const switchesServer =
+    (action === 'change_server' || action === 'connect') &&
+    Boolean(input.country) &&
+    input.connect_after_change !== false;
+  if (!switchesServer) return undefined;
+
+  // Ask when the status is unknown too, since the VPN may be on
+  const isOff = await vpn.getStatus().then(
+    (status) => status.state === 'off',
+    () => false
+  );
+  return isOff
+    ? undefined
+    : {
+        message:
+          'Switch server? The VPN disconnects for a few seconds, so your traffic is briefly unprotected.',
+      };
+};
 
 /**
  * Control Mozilla VPN: connect, disconnect, check connection status, and list or select server locations.
@@ -366,48 +360,41 @@ export default async function tool(input: VpnControlInput): Promise<string> {
 
         return `Opened Mozilla account portal in browser: ${accountUrl}`;
       } catch (error) {
-        return `Failed to open account portal: ${error instanceof Error ? error.message : String(error)}`;
+        return `Failed to open account portal: ${errorText(error)}`;
       }
     }
 
     case 'disconnect': {
       try {
-        await runCommand('deactivate');
-        await new Promise((resolve) =>
-          setTimeout(resolve, DISCONNECT_DELAY_MS)
-        );
-        const status = await checkVpnStatus();
-        if (!status.isActive) {
-          notifyVpnStatusChange();
-          return 'Mozilla VPN disconnected successfully.';
-        } else {
-          return 'Tried to disconnect, but VPN is still active. Please try again or use the VPN app directly.';
-        }
+        await vpn.setActive(false);
+        return 'Mozilla VPN disconnected successfully.';
       } catch (error) {
-        return `Failed to disconnect Mozilla VPN: ${error instanceof Error ? error.message : String(error)}`;
+        return `Failed to disconnect Mozilla VPN: ${errorText(error)}`;
+      } finally {
+        await refreshMenuBar();
       }
     }
 
     case 'status': {
       try {
-        const status = await checkVpnStatus();
+        const status = await vpn.getStatus();
         const ip = await fetchCurrentIP();
-        return `VPN is currently ${status.isActive ? 'connected' : 'disconnected'}.\nServer: ${status.serverCity}, ${status.serverCountry}\nIP address: ${ip}`;
+        return `VPN is currently ${describeState(status.state).label.toLowerCase()}.\nServer: ${status.serverCity}, ${status.serverCountry}\nIP address: ${ip}`;
       } catch (error) {
-        return `Failed to retrieve VPN status: ${error instanceof Error ? error.message : String(error)}`;
+        return `Failed to retrieve VPN status: ${errorText(error)}`;
       }
     }
 
     case 'list': {
       try {
-        const locations = await fetchServerLocations();
+        const locations = await vpn.getServers();
         if (!locations.length) {
           return 'No VPN countries are currently available.';
         }
         const countryNames = locations.map((loc) => loc.country).sort();
         return `Available VPN countries: ${countryNames.join(', ')}`;
       } catch (error) {
-        return `Failed to retrieve country list: ${error instanceof Error ? error.message : String(error)}`;
+        return `Failed to retrieve country list: ${errorText(error)}`;
       }
     }
 
@@ -420,145 +407,32 @@ export default async function tool(input: VpnControlInput): Promise<string> {
     }
 
     case 'connect': {
-      if (
-        !input.country ||
-        ['connect', 'activate', 'start', 'vpn'].includes(
-          input.country.trim().toLowerCase()
-        )
-      ) {
-        try {
-          await runCommand('activate');
-          await new Promise((resolve) => setTimeout(resolve, CONNECT_DELAY_MS));
-          const status = await checkVpnStatus();
-          if (status.isActive) {
-            notifyVpnStatusChange();
-            const newIp = await fetchCurrentIP();
-            return `VPN connected using your last configuration.\nServer: ${status.serverCity}, ${status.serverCountry}\nNew IP address: ${newIp}`;
-          } else {
-            return 'Tried to connect, but VPN is still inactive. Please check the VPN app or try again.';
-          }
-        } catch (error) {
-          return `Failed to connect VPN: ${error instanceof Error ? error.message : String(error)}`;
+      const country = input.country?.trim().toLowerCase();
+      try {
+        if (
+          country &&
+          !['connect', 'activate', 'start', 'vpn'].includes(country)
+        ) {
+          return await switchServer(input, input.connect_after_change ?? true);
         }
+        const status = await vpn.setActive(true);
+        return `VPN connected using your last configuration.\nServer: ${status.serverCity}, ${status.serverCountry}\nNew IP address: ${await fetchCurrentIP()}`;
+      } catch (error) {
+        return `Failed to connect VPN: ${errorText(error)}`;
+      } finally {
+        await refreshMenuBar();
       }
-
-      const { success, message } = await connectByCountryAndCity(
-        input.country,
-        input.city
-      );
-      if (!success) {
-        return message;
-      }
-
-      const shouldConnect = input.connect_after_change !== false;
-      if (shouldConnect) {
-        try {
-          await runCommand('activate');
-          await new Promise((resolve) =>
-            setTimeout(resolve, SERVER_SWITCH_DELAY_MS)
-          );
-
-          let status = await checkVpnStatus();
-          let retries = 0;
-
-          while (!status.isActive && retries < MAX_CONNECTION_RETRIES) {
-            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-            await runCommand('activate');
-            await new Promise((resolve) =>
-              setTimeout(resolve, RETRY_CONNECT_DELAY_MS)
-            );
-            status = await checkVpnStatus();
-            retries++;
-          }
-
-          if (status.isActive) {
-            notifyVpnStatusChange();
-            const newIp = await fetchCurrentIP();
-            return `${message}\nVPN connected successfully.\nServer: ${status.serverCity}, ${status.serverCountry}\nNew IP address: ${newIp}`;
-          } else {
-            notifyVpnStatusChange();
-            return `${message}\nServer changed but failed to connect after ${MAX_CONNECTION_RETRIES + 1} attempts. Please try connecting manually or check the VPN app.`;
-          }
-        } catch (error) {
-          notifyVpnStatusChange();
-          return `${message}\nFailed to connect VPN: ${error instanceof Error ? error.message : String(error)}`;
-        }
-      }
-
-      notifyVpnStatusChange();
-      const currentStatus = await checkVpnStatus().catch(() => null);
-      if (currentStatus?.isActive) {
-        return `${message}\nVPN remains connected on ${currentStatus.serverCity}, ${currentStatus.serverCountry}.`;
-      }
-      return `${message}\nVPN server changed but not connected.`;
     }
 
     case 'change_server': {
       if (!input.country) {
         return 'Please specify a country to change the VPN server to (e.g. "Change server to Germany").';
       }
-
-      let wasConnected = false;
       try {
-        const currentStatus = await checkVpnStatus();
-        wasConnected = currentStatus.isActive;
-      } catch {
-        // Silently continue if status check fails
+        return await switchServer(input, input.connect_after_change);
+      } catch (error) {
+        return `Failed to change VPN server: ${errorText(error)}`;
       }
-
-      const { success, message } = await connectByCountryAndCity(
-        input.country,
-        input.city
-      );
-      if (!success) {
-        return message;
-      }
-
-      notifyVpnStatusChange();
-
-      // Only connect if explicitly requested via connect_after_change=true,
-      // or if VPN was ALREADY connected when the change was requested
-      const shouldConnect =
-        input.connect_after_change === true ||
-        (input.connect_after_change === undefined && wasConnected);
-
-      if (shouldConnect) {
-        try {
-          await runCommand('activate');
-          await new Promise((resolve) =>
-            setTimeout(resolve, SERVER_SWITCH_DELAY_MS)
-          );
-
-          let status = await checkVpnStatus();
-          let retries = 0;
-
-          while (!status.isActive && retries < MAX_CONNECTION_RETRIES) {
-            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-            await runCommand('activate');
-            await new Promise((resolve) =>
-              setTimeout(resolve, RETRY_CONNECT_DELAY_MS)
-            );
-            status = await checkVpnStatus();
-            retries++;
-          }
-
-          if (status.isActive) {
-            notifyVpnStatusChange();
-            const newIp = await fetchCurrentIP();
-            return `${message}\nVPN connected successfully.\nServer: ${status.serverCity}, ${status.serverCountry}\nNew IP address: ${newIp}`;
-          } else {
-            return `${message}\nServer changed but failed to connect after ${MAX_CONNECTION_RETRIES + 1} attempts.`;
-          }
-        } catch (error) {
-          return `${message}\nFailed to connect VPN: ${error instanceof Error ? error.message : String(error)}`;
-        }
-      }
-
-      const currentStatus = await checkVpnStatus().catch(() => null);
-      if (currentStatus?.isActive) {
-        return `${message}\nVPN remains connected on ${currentStatus.serverCity}, ${currentStatus.serverCountry}.`;
-      }
-      return `${message}\nVPN server changed but not connected. Say 'connect' to activate the VPN.`;
     }
 
     default: {

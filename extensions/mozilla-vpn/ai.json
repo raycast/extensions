@@ -4,7 +4,7 @@
     {
       "input": "@mozilla-vpn Connect to VPN",
       "mocks": {
-        "mozilla-vpn-control": "VPN connected using your last configuration.\nServer: Seattle, WA, USA\nNew IP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN connected using your last configuration.\nServer: Seattle, WA, USA\nNew IP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "connect" } } }
@@ -24,7 +24,7 @@
     {
       "input": "@mozilla-vpn VPN status",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -63,7 +63,7 @@
     {
       "input": "@mozilla-vpn Connect to Seattle, USA",
       "mocks": {
-        "mozilla-vpn-control": "VPN server switched to Seattle, WA, USA.\nVPN connected successfully.\nServer: Seattle, WA, USA\nNew IP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN server switched to Seattle, WA, USA.\nVPN connected successfully.\nServer: Seattle, WA, USA\nNew IP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "connect", "country": "USA", "city": "Seattle" } } }
@@ -100,7 +100,7 @@
     {
       "input": "@mozilla-vpn What is my IP?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently disconnected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently disconnected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -163,7 +163,7 @@
     {
       "input": "@mozilla-vpn What's my IP address?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -172,7 +172,7 @@
     {
       "input": "@mozilla-vpn Is VPN connected?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
