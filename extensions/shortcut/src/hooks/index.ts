@@ -11,8 +11,6 @@ import {
   Project,
   SearchResults,
   Story,
-  StorySearchResult,
-  StorySlim,
   Workflow,
 } from "@useshortcut/client";
 
@@ -77,19 +75,6 @@ export const useIterations = () => {
   return useCachedPromise<() => Promise<IterationSlim[]>>(() => shortcut.listIterations().then((res) => res.data));
 };
 
-export const useIterationMap = () => {
-  const { data: iterations } = useIterations();
-
-  return useMemo(() => {
-    return (
-      iterations?.reduce(
-        (map, iteration) => ({ ...map, [iteration.id]: iteration }),
-        {} as Record<IterationSlim["id"], IterationSlim>
-      ) || {}
-    );
-  }, [iterations]);
-};
-
 export const useIterationStories = (iterationId?: IterationSlim["id"]) => {
   return useCachedPromise(
     (iterationId) => shortcut.listIterationStories(iterationId, {}).then((res) => res.data),
@@ -127,29 +112,8 @@ export const useStory = (storyId?: Story["id"]) => {
   );
 };
 
-export const useStoryWorkflow = (story?: Story | StorySlim | StorySearchResult) => {
-  const workflowMap = useWorkflowMap();
-  const workflow = useMemo(() => {
-    if (!story || !workflowMap) {
-      return;
-    }
-
-    return workflowMap[story.workflow_id];
-  }, [story, workflowMap]);
-
-  return workflow;
-};
-
 export const useGroups = () => {
   return useCachedPromise<() => Promise<Group[]>>(() => shortcut.listGroups().then((res) => res.data));
-};
-
-export const useGroupsMap = () => {
-  const { data } = useGroups();
-
-  return useMemo(() => {
-    return data?.reduce((map, group) => ({ ...map, [group.id]: group }), {} as Record<Group["id"], Group>) || {};
-  }, [data]);
 };
 
 export const useProject = (projectId?: Project["id"]) => {
@@ -179,6 +143,20 @@ export const useLabelsMap = () => {
     return data?.reduce((map, label) => ({ ...map, [label.id]: label }), {} as Record<Label["id"], Label>) || {};
   }, [data]);
 };
+
+// Call this once per view and pass the result down: every hook call keeps its own copy of the data in memory.
+export const useWorkspace = () => {
+  const { data: memberInfo } = useMemberInfo();
+  const { data: iterations } = useIterations();
+  const { data: groups } = useGroups();
+  const memberMap = useMemberMap();
+  const labelsMap = useLabelsMap();
+  const workflowMap = useWorkflowMap();
+
+  return { memberInfo, iterations, groups, memberMap, labelsMap, workflowMap };
+};
+
+export type Workspace = ReturnType<typeof useWorkspace>;
 
 export const useSearch = (query?: string) => {
   return useCachedPromise<(query: string) => Promise<SearchResults>>(

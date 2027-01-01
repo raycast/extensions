@@ -3,6 +3,7 @@ import path, { resolve } from "path";
 import { homedir } from "os";
 import { ChatGPTAtlasLocalState, SupportedBrowsers } from "../interfaces";
 import { getPreferenceValues } from "@raycast/api";
+import { CHROMIUM_BROWSERS, findProfile, getUserDataDirectory, resolveWindowsDirectory } from "../chromium";
 import {
   defaultProfilePathArc,
   defaultProfilePathBrave,
@@ -21,7 +22,15 @@ import {
   defaultProfilePathChatGPTAtlas,
   defaultProfilePathZen,
   defaultProfilePathRoar,
+  WINDOWS_MOZILLA_BROWSERS,
 } from "../constants";
+
+const isWindows = process.platform === "win32";
+
+export const isAvailableOnPlatform = (browser: SupportedBrowsers) =>
+  !isWindows ||
+  browser in WINDOWS_MOZILLA_BROWSERS ||
+  CHROMIUM_BROWSERS.some(({ id, windows }) => id === browser && windows);
 
 const userLibraryDirectoryPath = () => {
   if (!process.env.HOME) {
@@ -102,7 +111,25 @@ const getMozillaProfilePath = (directory: string) => {
   );
 };
 
+const getWindowsHistoryDbPath = (browser: SupportedBrowsers) => {
+  const customProfilePath = getPreferenceValues<Preferences.SearchHistory>()[`profilePath${browser}`];
+  const mozilla = WINDOWS_MOZILLA_BROWSERS[browser];
+  if (mozilla) {
+    const profilePath = customProfilePath || getMozillaProfilePath(resolveWindowsDirectory(mozilla.directory));
+    return path.join(profilePath, "places.sqlite");
+  }
+
+  const chromium = CHROMIUM_BROWSERS.find(({ id }) => id === browser);
+  const userDataDirectory = chromium && getUserDataDirectory(chromium);
+  if (!userDataDirectory) {
+    throw new Error("Unsupported browser.");
+  }
+  return path.join(customProfilePath || findProfile(userDataDirectory) || userDataDirectory, "History");
+};
+
 export const getHistoryDbPath = (browser: SupportedBrowsers) => {
+  if (isWindows) return getWindowsHistoryDbPath(browser);
+
   const {
     profilePathChrome,
     profilePathFirefox,

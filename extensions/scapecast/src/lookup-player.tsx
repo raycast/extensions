@@ -19,9 +19,11 @@ import { capitalize, formatNumber, timeAgo } from "./lib/format";
 import { HttpError } from "./lib/http";
 import { isSaved, recordRecent, removeRecent, toggleSaved, usePlayerLists } from "./lib/players";
 import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
+import { refreshWithToast } from "./lib/refresh-toast";
 import { usePlayerData } from "./lib/use-player";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
 import { Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
+import { commandShortcut } from "./lib/shortcuts";
 
 const PLACEHOLDER = "sprite-placeholder.png";
 
@@ -56,7 +58,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   const columns = Number(getPreferenceValues<Preferences.LookupPlayer>().columns) || 6;
   const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
-  const { player, gains } = usePlayerData(username);
+  const { player, gains, reload: reloadData } = usePlayerData(username);
 
   const displayName = player.data?.displayName;
   useEffect(() => {
@@ -65,10 +67,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   const name = displayName ?? username;
   const saved = isSaved(lists, name);
-  const reload = () => {
-    player.reload();
-    gains.reload();
-  };
+  const reload = () => refreshWithToast("player data", reloadData);
 
   async function update() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });
@@ -88,12 +87,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   const actions = (
     <>
       <ActionPanel.Section>
-        <Action
-          title="Update from Hiscores"
-          icon={Icon.Download}
-          shortcut={{ modifiers: ["cmd"], key: "u" }}
-          onAction={update}
-        />
+        <Action title="Update from Hiscores" icon={Icon.Download} shortcut={commandShortcut("u")} onAction={update} />
         <Action.OpenInBrowser
           icon={Icon.Globe}
           title="Open on Wise Old Man"
@@ -111,7 +105,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
         <Action.Push
           title="Look up Another Player"
           icon={Icon.MagnifyingGlass}
-          shortcut={{ modifiers: ["cmd"], key: "l" }}
+          shortcut={commandShortcut("l")}
           target={<PlayerPicker />}
         />
         <Action
@@ -130,8 +124,11 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   if (sections.length === 0) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
+    // After a failed request, Enter retries rather than asking Wise Old Man to update the player.
+    const retryFirst = player.error != null && !notTracked;
+    const reloadAction = <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />;
     return (
-      <Grid isLoading={player.isLoading}>
+      <Grid isLoading={player.isLoading} searchBarPlaceholder="Filter skills, bosses, and activities...">
         {!player.isLoading && (
           <Grid.EmptyView
             icon={notTracked ? Icon.MagnifyingGlass : Icon.Warning}
@@ -143,13 +140,14 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
             }
             actions={
               <ActionPanel>
+                {retryFirst && reloadAction}
                 <Action
                   title={notTracked ? "Track on Wise Old Man" : "Update from Hiscores"}
                   icon={Icon.Download}
                   onAction={update}
                 />
                 <Action.Push title="Look up Another Player" icon={Icon.MagnifyingGlass} target={<PlayerPicker />} />
-                <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
+                {!retryFirst && reloadAction}
               </ActionPanel>
             }
           />
@@ -164,7 +162,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
       inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
       navigationTitle={pushed ? name : undefined}
-      searchBarPlaceholder="Filter skills, bosses and activities..."
+      searchBarPlaceholder="Filter skills, bosses, and activities..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
           {Object.entries(CATEGORIES).map(([key, title]) => (

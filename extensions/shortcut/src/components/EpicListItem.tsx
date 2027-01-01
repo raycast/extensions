@@ -2,12 +2,16 @@ import { List, Icon, ActionPanel, Action } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
 import { Epic, EpicSlim } from "@useshortcut/client";
 import { getOwnersAccessoryItems } from "../helpers/storyHelpers";
-import { useMemberMap } from "../hooks";
+import { Workspace } from "../hooks";
 import EpicStories from "./EpicStories";
 
-export default function EpicListItem({ epic }: { epic: EpicSlim | Epic }) {
-  const memberMap = useMemberMap();
-
+export default function EpicListItem({
+  epic,
+  memberMap,
+}: {
+  epic: EpicSlim | Epic;
+  memberMap: Workspace["memberMap"];
+}) {
   const owners = epic.owner_ids.map((ownerId) => memberMap?.[ownerId]);
   const progress = epic.stats.num_stories_done / epic.stats.num_stories_total;
 

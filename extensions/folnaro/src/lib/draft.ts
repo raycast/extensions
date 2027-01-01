@@ -13,6 +13,34 @@ export interface LineState {
 
 export type FormValues = Record<string, string | Date | null | undefined>;
 
+type Rule = (value: unknown) => string | undefined;
+
+const text = (value: unknown) => String(value ?? "").trim();
+
+const LINE_RULES: Record<string, Rule> = {
+  title: (value) => (text(value) ? undefined : t("draft.validation.lineTitle")),
+  quantity: (value) => (parseDecimalInput(text(value)) ? undefined : t("draft.validation.quantity")),
+  price: (value) => (parseDecimalInput(text(value)) ? undefined : t("draft.validation.price")),
+};
+
+/** The values a new line item block starts with. */
+export function lineDefaults(key: number): Record<string, string> {
+  return {
+    [`title-${key}`]: "",
+    [`quantity-${key}`]: "1",
+    [`unit-${key}`]: "HUR",
+    [`price-${key}`]: "",
+    [`tax-${key}`]: "19",
+  };
+}
+
+/** The `useForm` validation of every line item block on screen. */
+export function lineValidation(lines: LineState[]): Record<string, Rule> {
+  return Object.fromEntries(
+    lines.flatMap(({ key }) => Object.entries(LINE_RULES).map(([field, rule]) => [`${field}-${key}`, rule])),
+  );
+}
+
 /**
  * Turns the form into documents_create_draft lines, or field errors.
  * Unit prices are net; Folnaro computes line totals and VAT itself.
@@ -22,24 +50,20 @@ export function buildLines(
   lines: LineState[],
 ): { lines?: DraftLineInput[]; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
-  const result: DraftLineInput[] = [];
-  for (const { key } of lines) {
-    const title = String(values[`title-${key}`] ?? "").trim();
-    const quantity = parseDecimalInput(String(values[`quantity-${key}`] ?? ""));
-    const price = parseDecimalInput(String(values[`price-${key}`] ?? ""));
-    if (!title) errors[`title-${key}`] = t("draft.validation.lineTitle");
-    if (!quantity) errors[`quantity-${key}`] = t("draft.validation.quantity");
-    if (!price) errors[`price-${key}`] = t("draft.validation.price");
-    if (title && quantity && price) {
-      result.push({
-        kind: "item",
-        title,
-        quantity,
-        unit: String(values[`unit-${key}`] || "HUR"),
-        unit_price: price,
-        tax_rate: String(values[`tax-${key}`] || "19"),
-      });
-    }
+  for (const [id, rule] of Object.entries(lineValidation(lines))) {
+    const error = rule(values[id]);
+    if (error) errors[id] = error;
   }
-  return Object.keys(errors).length ? { errors } : { lines: result, errors };
+  if (Object.keys(errors).length) return { errors };
+  return {
+    errors,
+    lines: lines.map(({ key }) => ({
+      kind: "item",
+      title: text(values[`title-${key}`]),
+      quantity: parseDecimalInput(text(values[`quantity-${key}`])) as string,
+      unit: String(values[`unit-${key}`] || "HUR"),
+      unit_price: parseDecimalInput(text(values[`price-${key}`])) as string,
+      tax_rate: String(values[`tax-${key}`] || "19"),
+    })),
+  };
 }

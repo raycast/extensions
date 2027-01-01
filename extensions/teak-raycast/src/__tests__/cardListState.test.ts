@@ -20,6 +20,7 @@ const makeCard = (id: string, isFavorited = false): RaycastCard => ({
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: null,
+  title: "Untitled",
   metadataDescription: null,
 });
 

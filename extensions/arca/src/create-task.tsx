@@ -57,6 +57,7 @@ export default function Command() {
   const [isLoadingData, setIsLoadingData] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchWorkspaces() {
       try {
         const res = await fetch(`${BASE_URL}/workspaces`, {
@@ -64,21 +65,30 @@ export default function Command() {
         });
         if (!res.ok) throw new Error("Failed to fetch workspaces");
         const data: Workspace[] = await res.json();
+        if (cancelled) return;
         setWorkspaces(data);
         if (data.length > 0) setSelectedWorkspaceId(String(data[0].id));
       } catch {
-        await showToast({ style: Toast.Style.Failure, title: "Could not load workspaces" });
+        if (!cancelled) await showToast({ style: Toast.Style.Failure, title: "Could not load workspaces" });
       } finally {
-        setIsLoadingWorkspaces(false);
+        if (!cancelled) setIsLoadingWorkspaces(false);
       }
     }
     fetchWorkspaces();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!selectedWorkspaceId) return;
+    let cancelled = false;
+    setLists([]);
+    setStatuses([]);
+    setMembers([]);
+    setIsLoadingData(true);
+
     async function fetchListsAndStatuses() {
-      setIsLoadingData(true);
       try {
         const [listsRes, statusesRes, membersRes] = await Promise.all([
           fetch(`${BASE_URL}/workspaces/${selectedWorkspaceId}/lists`, {
@@ -98,16 +108,20 @@ export default function Command() {
           statusesRes.json(),
           membersRes.ok ? membersRes.json() : Promise.resolve([]),
         ]);
+        if (cancelled) return;
         setLists(listsData);
         setStatuses(statusesData);
         setMembers(membersData);
       } catch {
-        await showToast({ style: Toast.Style.Failure, title: "Could not load lists / statuses" });
+        if (!cancelled) await showToast({ style: Toast.Style.Failure, title: "Could not load lists / statuses" });
       } finally {
-        setIsLoadingData(false);
+        if (!cancelled) setIsLoadingData(false);
       }
     }
     fetchListsAndStatuses();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedWorkspaceId]);
 
   async function handleSubmit(values: FormValues) {
@@ -117,8 +131,13 @@ export default function Command() {
       return;
     }
 
-    if (!values.listId) {
-      await showToast({ style: Toast.Style.Failure, title: "Please select a list" });
+    if (!values.listId || !lists.some((list) => String(list.id) === String(values.listId))) {
+      await showToast({ style: Toast.Style.Failure, title: "Please select a valid list" });
+      return;
+    }
+
+    if (values.statusId && !statuses.some((status) => String(status.id) === String(values.statusId))) {
+      await showToast({ style: Toast.Style.Failure, title: "Please select a valid status" });
       return;
     }
 

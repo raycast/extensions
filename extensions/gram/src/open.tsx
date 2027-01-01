@@ -1,6 +1,6 @@
 import { runAppleScript } from "@raycast/utils";
-import { closeMainWindow, getSelectedFinderItems, open, showToast, Toast } from "@raycast/api";
-import { getGramApp } from "./lib/gram";
+import { closeMainWindow, getPreferenceValues, getSelectedFinderItems, open, showToast, Toast } from "@raycast/api";
+import { getGramApp, getGramCliPath, MISSING_CLI_NEW_WINDOW_MESSAGE, openWithGramCli } from "./lib/gram";
 
 export const getCurrentFinderPath = async (): Promise<string> => {
   const getCurrentFinderPathScript = `
@@ -30,20 +30,30 @@ async function getPathsToOpen(): Promise<string[]> {
 export default async function openWithGram() {
   try {
     const paths = await getPathsToOpen();
+    const { openInNewWindow } = getPreferenceValues<Preferences.Open>();
     const app = await getGramApp();
 
-    if (!app) {
-      await showToast({
-        title: "Gram not found",
-        style: Toast.Style.Failure,
-        message: "Please install Gram to use this command",
-      });
-      return;
+    if (openInNewWindow) {
+      const cliPath = getGramCliPath(undefined, app?.path);
+      if (!cliPath) {
+        throw new Error(MISSING_CLI_NEW_WINDOW_MESSAGE);
+      }
+      await openWithGramCli(cliPath, paths, true);
+    } else {
+      if (!app) {
+        await showToast({
+          title: "Gram not found",
+          style: Toast.Style.Failure,
+          message: "Please install Gram to use this command",
+        });
+        return;
+      }
+
+      for (const path of paths) {
+        await open(path, app);
+      }
     }
 
-    for (const path of paths) {
-      await open(encodeURI(path), app);
-    }
     await closeMainWindow();
   } catch (error) {
     await showToast({

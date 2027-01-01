@@ -23,10 +23,14 @@ import {
   formatShortDate,
   formatMoney,
 } from "./lib/format";
+import { LoadErrorView } from "./lib/load-error";
 import { t, type StringKey } from "./lib/text";
 import { openFolnaro, quickLook, savePdf, showError, useFolnaro } from "./lib/raycast";
 import { EMPTY_RESULTS, SEARCH_SCOPES, isEmpty, recordLink, runSearch, type SearchScope } from "./lib/search";
 import type { Customer, DocumentSummary, Expense, Project } from "./lib/types";
+
+/** ⌘⇧C copies the number, so the amount next to it has its own keys. */
+const COPY_AMOUNT_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "a" };
 
 export default function SearchFolnaro() {
   const api = useFolnaro();
@@ -34,10 +38,11 @@ export default function SearchFolnaro() {
   const [scope, setScope] = useState<SearchScope>("all");
   const [showingDetail, setShowingDetail] = useState(false);
 
-  const { data, isLoading, revalidate } = usePromise(
+  const { data, error, isLoading, revalidate } = usePromise(
     (text: string, selected: SearchScope) => runSearch(api, text.trim(), selected),
     [query, scope],
-    { onError: (error) => void showError(error) },
+    // The list itself says what went wrong (LoadErrorView), so there is no toast.
+    { onError: () => undefined },
   );
 
   const results = data ?? EMPTY_RESULTS;
@@ -68,7 +73,8 @@ export default function SearchFolnaro() {
         </List.Dropdown>
       }
     >
-      {!isLoading && isEmpty(results) ? (
+      {error ? <LoadErrorView api={api} error={error} onRetry={revalidate} /> : null}
+      {!error && !isLoading && isEmpty(results) ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={t("search.empty.title")}
@@ -263,11 +269,7 @@ function DocumentItem(props: SharedProps & { document: DocumentSummary }) {
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
             ) : null}
-            <Action.CopyToClipboard
-              title={t("action.copyAmount")}
-              content={amount}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
+            <Action.CopyToClipboard title={t("action.copyAmount")} content={amount} shortcut={COPY_AMOUNT_SHORTCUT} />
           </ActionPanel.Section>
           <CommonActions {...props} link={link} />
         </ActionPanel>
@@ -432,11 +434,7 @@ function ExpenseItem(props: SharedProps & { expense: Expense }) {
             <OpenInFolnaro link={link} />
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title={t("action.copyAmount")}
-              content={amount}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
+            <Action.CopyToClipboard title={t("action.copyAmount")} content={amount} shortcut={COPY_AMOUNT_SHORTCUT} />
             {expense.invoice_number ? (
               <Action.CopyToClipboard
                 title={t("action.copyNumber")}
