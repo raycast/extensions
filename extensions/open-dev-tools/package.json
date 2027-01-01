@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "open-dev-tools",
   "title": "Open Dev Tools",
-  "description": "100% offline local developer utilities powered by the native Open Dev Tools app and CLI (odt).",
+  "description": "Fix database connection strings, redact secrets, decode JWTs, and convert Kubernetes Secret YAML offline with Open Dev Tools.",
   "icon": "icon.png",
   "author": "jack2000-dev",
   "categories": [
@@ -25,6 +25,7 @@
     {
       "name": "auto-detect",
       "title": "Auto Detect Clipboard",
+      "subtitle": "Open Dev Tools",
       "description": "Detect clipboard content offline and open the best matching Open Dev Tools utility.",
       "keywords": [
         "auto",
@@ -38,6 +39,7 @@
     {
       "name": "fix-connection-string",
       "title": "Fix Connection String",
+      "subtitle": "Open Dev Tools",
       "description": "Parse, auto-fix special characters, and export database connection strings offline.",
       "keywords": [
         "postgres",
@@ -55,6 +57,7 @@
     {
       "name": "scrub-secrets",
       "title": "Secret Scrubber",
+      "subtitle": "Open Dev Tools",
       "description": "Paste and redact API keys, tokens, PEM keys, and credentials offline.",
       "keywords": [
         "redact",
@@ -70,6 +73,7 @@
     {
       "name": "decode-jwt",
       "title": "Decode JWT / Auth Header",
+      "subtitle": "Open Dev Tools",
       "description": "Inspect JWT claims and Authorization headers offline with sensitive fields redacted.",
       "keywords": [
         "jwt",
@@ -84,6 +88,7 @@
     {
       "name": "k8s-secret",
       "title": "Kubernetes Secret Codec",
+      "subtitle": "Open Dev Tools",
       "description": "Decode or encode Kubernetes Secret YAML between data and stringData offline.",
       "keywords": [
         "k8s",
@@ -98,6 +103,7 @@
     {
       "name": "open-tool",
       "title": "Open Native App Tool",
+      "subtitle": "Open Dev Tools",
       "description": "Jump straight to any tool in the native Open Dev Tools macOS application.",
       "keywords": [
         "open",

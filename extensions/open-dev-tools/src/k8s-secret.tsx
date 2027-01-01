@@ -122,6 +122,9 @@ function docKind(doc: string): string {
 }
 
 function detectMode(yaml: string): ResolvedMode {
+  let foundAnyData = false;
+  let foundAnyStringData = false;
+
   for (const doc of splitYamlDocs(yaml)) {
     const k = docKind(doc);
     if (k && k !== "secret" && k !== "list" && k !== "secretlist") continue;
@@ -140,13 +143,12 @@ function detectMode(yaml: string): ResolvedMode {
       let itemHasStringData = false;
       let blockIndent: number | null = null;
 
-      const evalItem = (): ResolvedMode | null => {
-        if (!inItem) return null;
+      const recordItem = () => {
+        if (!inItem) return;
         if (itemKind === "secret" || (!itemKind && k === "secretlist")) {
-          if (itemHasStringData && !itemHasData) return "encode";
-          if (itemHasData) return "decode";
+          if (itemHasData) foundAnyData = true;
+          if (itemHasStringData) foundAnyStringData = true;
         }
-        return null;
       };
 
       for (const rawLine of lines) {
@@ -175,16 +177,14 @@ function detectMode(yaml: string): ResolvedMode {
         }
 
         if (indent < itemsIndent || (indent === itemsIndent && !isDashLine)) {
-          const res = evalItem();
-          if (res) return res;
+          recordItem();
           inItems = false;
           inItem = false;
           continue;
         }
 
         if (isDashLine && (!inItem || indent <= itemDashIndent)) {
-          const res = evalItem();
-          if (res) return res;
+          recordItem();
           inItem = true;
           itemDashIndent = indent;
           itemFieldIndent = null;
@@ -224,13 +224,10 @@ function detectMode(yaml: string): ResolvedMode {
         }
       }
 
-      const finalRes = evalItem();
-      if (finalRes) return finalRes;
+      recordItem();
       continue;
     }
 
-    let hasData = false;
-    let hasStringData = false;
     let blockIndent: number | null = null;
 
     for (const rawLine of lines) {
@@ -246,14 +243,14 @@ function detectMode(yaml: string): ResolvedMode {
       if (!kv) continue;
       if (isBlockScalarHeader(kv.val)) blockIndent = indent;
       if (indent === topIndent) {
-        if (kv.key === "data") hasData = true;
-        else if (kv.key === "stringData") hasStringData = true;
+        if (kv.key === "data") foundAnyData = true;
+        else if (kv.key === "stringData") foundAnyStringData = true;
       }
     }
-
-    if (hasStringData && !hasData) return "encode";
-    if (hasData) return "decode";
   }
+
+  if (foundAnyData) return "decode";
+  if (foundAnyStringData) return "encode";
   return "decode";
 }
 
