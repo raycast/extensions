@@ -179,7 +179,6 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext: 
       .join("\n");
     return (
       <Detail
-        navigationTitle="Scanned URL"
         markdown={markdown}
         actions={
           <ActionPanel>
