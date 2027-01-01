@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mcp-library",
+    title: "MCP Library",
+    description:
+      "Submit, edit and manage your own listings on MCP Library, a library of MCP servers, clients and agent skills. Start a listing from a GitHub repository, a registry name or an endpoint, prove the ownership, run the checks, write and translate its texts in 15 languages, read the score report, audit an MCP server and answer member reviews. 11 of the 24 tools only read; the others create or change listings, and some replace saved texts, pictures or replies. No tool can pay or delete a listing. Requires a free MCP Library account; sign-in is OAuth in the browser, where you choose read-only or read and write access. Official server run by MCP Library.",
+    icon: "https://www.mcplibrary.io/_astro/apple-touch-icon.DErWqVko.png",
+    homepage: "https://www.mcplibrary.io/en/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.mcplibrary.io/mcp"],
+    },
+  },
+  {
     name: "overchat",
     title: "Overchat",
     description:

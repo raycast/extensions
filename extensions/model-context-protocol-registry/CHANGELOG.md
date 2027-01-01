@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MCP Library MCP Server] - {PR_MERGE_DATE}
+
+- Add MCP Library to the official registry: submit, edit, translate and audit your own MCP Library listings. Hosted Streamable HTTP server at https://www.mcplibrary.io/mcp with OAuth sign-in, connected through `mcp-remote`.
+
 ## [Add Overchat MCP Server] - 2027-01-01
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
