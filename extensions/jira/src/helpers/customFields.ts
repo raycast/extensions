@@ -44,8 +44,11 @@ export function getCustomFieldValue(fieldSchema: CustomFieldSchema, value: unkno
       return typedValue;
     }
     case CustomFieldSchema.float:
-    case CustomFieldSchema.sprint:
     case CustomFieldSchema.storyPointEstimate: {
+      const typedValue = value as string;
+      return Number(typedValue);
+    }
+    case CustomFieldSchema.sprint: {
       const typedValue = value as string;
       return parseInt(typedValue);
     }
