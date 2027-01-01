@@ -1,9 +1,10 @@
-import { LocalStorage } from "@raycast/api";
+import { LocalStorage, showToast, Toast } from "@raycast/api";
 import { useEffect, useReducer } from "react";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { PasswordGeneratorOptions, PasswordType } from "~/types/passwords";
 import useAbortController from "~/utils/hooks/useAbortController";
 import { useBitwarden } from "~/context/bitwarden";
+import { captureException } from "~/utils/development";
 import { getPasswordGeneratorOptions } from "~/utils/passwords";
 import { DEFAULT_PASSWORD_OPTIONS } from "~/constants/passwords";
 
@@ -19,21 +20,18 @@ type GeneratorActions =
   | { type: "generate" }
   | { type: "setPassword"; password: string }
   | { type: "setOptions"; options: PasswordGeneratorOptions }
-  | { type: "cancelGenerate" }
-  | { type: "clearPassword"; password: string };
+  | { type: "generationFailed" };
 
 const passwordReducer = (state: GeneratorState, action: GeneratorActions): GeneratorState => {
   switch (action.type) {
     case "generate":
-      return { ...state, isGenerating: true };
+      return { ...state, password: undefined, isGenerating: true };
     case "setPassword":
       return { ...state, password: action.password, isGenerating: false };
     case "setOptions":
       return { ...state, options: action.options };
-    case "cancelGenerate":
+    case "generationFailed":
       return { ...state, isGenerating: false };
-    case "clearPassword":
-      return { ...state, isGenerating: false, password: undefined };
   }
 };
 
@@ -75,18 +73,19 @@ function usePasswordGenerator(request?: { generator: PasswordType; size: number 
   useEffect(() => void restoreStoredOptions(), []);
 
   const generatePassword = async (newOptions = options) => {
-    try {
-      if (state.isGenerating) abortPreviousGenerate();
-      renewAbortController();
+    abortPreviousGenerate();
+    renewAbortController();
+    const controller = abortControllerRef.current;
+    dispatch({ type: "generate" });
 
-      dispatch({ type: "generate" });
-      const password = await bitwarden.generatePassword(newOptions, abortControllerRef?.current);
-      dispatch({ type: "setPassword", password });
-    } catch {
-      // generate password was likely aborted
-      if (abortControllerRef?.current.signal.aborted) {
-        dispatch({ type: "cancelGenerate" });
-      }
+    try {
+      const password = await bitwarden.generatePassword(newOptions, controller);
+      if (!controller.signal.aborted) dispatch({ type: "setPassword", password });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      dispatch({ type: "generationFailed" });
+      captureException("Failed to generate password", error);
+      await showToast(Toast.Style.Failure, "Failed to generate password");
     }
   };
 

@@ -53,7 +53,7 @@ function GeneratePasswordFormContent({ generator }: { generator: UsePasswordGene
       isLoading={isGenerating}
       actions={<FormActionPanel password={password} regeneratePassword={regeneratePassword} />}
     >
-      <Form.Description title="🔑" text={password ?? "Generating..."} />
+      <Form.Description title="🔑" text={password ?? (isGenerating ? "Generating..." : "Generation failed")} />
       <Form.Separator />
       <Form.Dropdown
         {...stringifyBooleanItemProps<PasswordType>(itemProps.passphrase, "passphrase", "password")}

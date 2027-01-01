@@ -12,12 +12,14 @@ type Constraint = RecordOfAny;
 
 export type CopyObjectStringFieldsActionsProps<TValue extends Constraint> = {
   selector: (item: Item) => TValue | null | undefined;
+  sensitiveFields?: (keyof TValue)[];
   sorter?: (itemA: [string, any], itemB: [string, any]) => number;
   labelMapper?: (field: keyof TValue) => string;
 };
 
 function CopyObjectStringFieldsActions<TValue extends Constraint>({
   selector,
+  sensitiveFields,
   sorter,
   labelMapper,
 }: CopyObjectStringFieldsActionsProps<TValue>) {
@@ -32,7 +34,8 @@ function CopyObjectStringFieldsActions<TValue extends Constraint>({
       const value = await getUpdatedVaultItem(selectedItem, (item) => selector(item)?.[field], `Getting ${field}...`);
       if (typeof value !== "string") throw new Error(`Value of ${field} is not a string`);
       if (value) {
-        await Clipboard.copy(value, { concealed: getTransientCopyPreference("other") });
+        const type = sensitiveFields?.includes(field) ? "password" : "other";
+        await Clipboard.copy(value, { concealed: getTransientCopyPreference(type) });
         await showCopySuccessMessage(`Copied ${label} to clipboard`);
       }
     } catch (error) {

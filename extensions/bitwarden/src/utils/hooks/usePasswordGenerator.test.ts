@@ -1,4 +1,5 @@
-import { LocalStorage } from "@raycast/api";
+import { LocalStorage, showToast, Toast } from "@raycast/api";
+import { useReducer } from "react";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import type { PasswordGeneratorOptions } from "~/types/passwords";
 import usePasswordGenerator from "./usePasswordGenerator";
@@ -39,4 +40,51 @@ it("still saves changes in the regular generator", async () => {
     LOCAL_STORAGE_KEY.PASSWORD_OPTIONS,
     expect.stringContaining('"length":"36"')
   );
+});
+
+// The shared React mock doesn't re-render. Observe each transition through the hook's own reducer.
+function observeGeneratorState() {
+  let state: unknown;
+  jest.mocked(useReducer).mockImplementationOnce((reducer, initial) => {
+    state = initial;
+    return [
+      initial,
+      (...args) => {
+        state = reducer(state, ...args);
+      },
+    ];
+  });
+  return () => state;
+}
+
+it("clears the previous password, stops loading and allows retry after a CLI failure", async () => {
+  const getState = observeGeneratorState();
+  const { regeneratePassword } = usePasswordGenerator();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(getState()).toMatchObject({ password: "fixture", isGenerating: false });
+
+  mockGenerate.mockRejectedValueOnce(new Error("CLI failed"));
+  const attempt = regeneratePassword({ length: "36" });
+  const pending = getState();
+  await attempt;
+  expect(getState()).toMatchObject({ password: undefined, isGenerating: false });
+  expect(pending).toMatchObject({ password: undefined, isGenerating: true });
+  expect(showToast).toHaveBeenCalledWith(Toast.Style.Failure, "Failed to generate password");
+
+  mockGenerate.mockResolvedValueOnce("replacement");
+  await regeneratePassword();
+  expect(getState()).toMatchObject({ password: "replacement", isGenerating: false });
+});
+
+it("silently ignores a generation cancelled by a newer request", async () => {
+  const getState = observeGeneratorState();
+  const { regeneratePassword } = usePasswordGenerator();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  mockGenerate.mockRejectedValueOnce(new Error("cancelled")).mockResolvedValueOnce("latest");
+  const previous = regeneratePassword({ length: "24" });
+  const latest = regeneratePassword({ length: "32" });
+  await Promise.all([previous, latest]);
+
+  expect(showToast).not.toHaveBeenCalled();
+  expect(getState()).toMatchObject({ password: "latest", isGenerating: false });
 });

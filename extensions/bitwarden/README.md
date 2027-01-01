@@ -27,6 +27,10 @@ Enter search terms and credentials in Bitwarden. Keep secrets out of chat, since
 
 The generator accepts 16–128 characters or 5–20 words from AI and defaults to 24 characters or 6 words. You can adjust the options before copying. Changes in a generator opened from AI apply only to that view. Open Generate Password directly to change your defaults. The existing commands also work without Raycast AI.
 
+## Bitwarden Send
+
+[Creating a file Send](https://bitwarden.com/help/create-send/) requires a verified email address and either Bitwarden Premium or membership in a paid organization. Free accounts can send text.
+
 ## Setup
 
 ### Set your account's API secrets
