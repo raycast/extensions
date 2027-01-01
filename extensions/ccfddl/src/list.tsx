@@ -1,10 +1,21 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { Deadline } from "./deadlines";
 import { areas } from "./filters";
 import { Item } from "./types";
-import { conferenceDetails } from "./utils";
+import { conferenceDetails, localDeadline } from "./utils";
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const day = 24 * 60 * 60 * 1000;
+
+function deadlineAccessory(next: Deadline): List.Item.Accessory {
+  const remaining = next.time - Date.now();
+  const value = shortDate.format(next.time);
+  const tooltip = `${next.stage} · ${localDeadline.format(next.time)}`;
+  if (remaining <= 7 * day) {
+    return { tag: { value, color: remaining <= day ? Color.Red : Color.Orange }, tooltip };
+  }
+  return { text: { value, color: Color.Blue }, tooltip };
+}
 
 export function ConferenceListItem({
   item,
@@ -26,19 +37,21 @@ export function ConferenceListItem({
   onToggleFollow: () => Promise<void>;
 }) {
   const { edition, website, markdown } = conferenceDetails(item, next);
+  const area = areas[item.sub] ?? item.sub;
+  const description = [item.description, `Area · ${area}`].filter(Boolean).join("  \n");
   const accessories: List.Item.Accessory[] = [];
   if (!isShowingDetail)
     accessories.push({ text: `CCF: ${item.rank.ccf}` }, { text: edition?.place || "Location unknown" });
-  if (next)
-    accessories.push({
-      text: shortDate.format(next.time),
-      tooltip: `${next.stage} · ${new Date(next.time).toLocaleString()}`,
-    });
+  if (next) accessories.push(deadlineAccessory(next));
 
   return (
     <List.Item
-      keywords={[item.description, item.sub, areas[item.sub] ?? item.sub]}
-      icon={followed ? Icon.StarFilled : Icon.Calendar}
+      keywords={[item.description, item.sub, area]}
+      icon={
+        followed
+          ? { source: Icon.StarFilled, tintColor: Color.Yellow }
+          : { source: Icon.Calendar, tintColor: next ? Color.PrimaryText : Color.SecondaryText }
+      }
       title={item.title}
       subtitle={item.sub}
       accessories={accessories}
@@ -74,16 +87,14 @@ export function ConferenceListItem({
       }
       detail={
         <List.Item.Detail
-          markdown={`${markdown}\n\n### Acceptance History\n\n${acceptanceHistory}`}
+          markdown={`${markdown}\n\n${description}\n\n${acceptanceHistory}`}
           metadata={
             <List.Item.Detail.Metadata>
-              <List.Item.Detail.Metadata.Label title="Conference" text={item.title} />
-              <List.Item.Detail.Metadata.Label title="Description" text={item.description} />
-              <List.Item.Detail.Metadata.Separator />
-              <List.Item.Detail.Metadata.Label title="Research Area" text={areas[item.sub] ?? item.sub} />
-              <List.Item.Detail.Metadata.Label title="CCF Rank" text={item.rank.ccf || "N/A"} />
-              <List.Item.Detail.Metadata.Label title="CORE Rank" text={item.rank.core || "N/A"} />
-              <List.Item.Detail.Metadata.Label title="THCPL Rank" text={item.rank.thcpl || "N/A"} />
+              <List.Item.Detail.Metadata.TagList title="Rankings">
+                <List.Item.Detail.Metadata.TagList.Item text={`CCF ${item.rank.ccf || "N/A"}`} color={Color.Blue} />
+                <List.Item.Detail.Metadata.TagList.Item text={`CORE ${item.rank.core || "N/A"}`} />
+                <List.Item.Detail.Metadata.TagList.Item text={`THCPL ${item.rank.thcpl || "N/A"}`} />
+              </List.Item.Detail.Metadata.TagList>
             </List.Item.Detail.Metadata>
           }
         />

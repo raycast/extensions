@@ -59,7 +59,13 @@ function table(records: Year[]) {
         : year;
     return `| ${label} | ${rate}% | ${submitted.toLocaleString()} | ${accepted.toLocaleString()} |`;
   });
-  return ["| Year | Rate | Submitted | Accepted |", "| --- | ---: | ---: | ---: |", ...rows].join("\n");
+  return [
+    "### Acceptance History",
+    "",
+    "| Year | Rate | Submitted | Accepted |",
+    "| --- | ---: | ---: | ---: |",
+    ...rows,
+  ].join("\n");
 }
 
 export function useAcceptanceHistory() {

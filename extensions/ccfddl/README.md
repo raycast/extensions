@@ -8,7 +8,9 @@ The list shows the nearest deadlines first, followed by conferences without an u
 
 Search and the widget share the [CCF-DDL catalog](https://ccfddl.com/conference/allconf.json) and reuse each download for an hour. Search displays saved results immediately and refreshes them when they expire. Press **⌘R** to refresh at any time. If the refresh fails, your saved results remain available.
 
-The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. **Open Conference Website** opens that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition.
+The list highlights deadlines within 24 hours in red and other deadlines within seven days in orange. Later dates appear in blue. Hover over a date to see the submission stage and exact local time.
+
+The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. The conference dates and location appear just below it. Select **Website** or press **Return** to open that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition. The three ranking systems share one row.
 
 ## Acceptance History
 
