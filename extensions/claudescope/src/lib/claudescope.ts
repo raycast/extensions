@@ -293,7 +293,7 @@ export async function resolveClaudeScopeExecutable(): Promise<string> {
       throw new ClaudeScopeError(
         "missing",
         "ClaudeScope is not installed or could not be found.",
-        "Install with npm (Node.js 22.12+), Homebrew, or Nix. See ClaudeScope Quick start.",
+        "Install with npm (Node.js 22.13+), Homebrew, or Nix. See ClaudeScope Quick start.",
       );
     })();
     const cache = { preference, promise: pending };
