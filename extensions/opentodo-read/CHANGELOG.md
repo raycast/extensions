@@ -1,6 +1,6 @@
 # OpenTodo Read Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2027-01-01
 
 - Read today's five, browse and search articles, and use summaries and translations of your server's AI.
 - Manage sources, memory, highlights, rules, mutes, and watchers.
