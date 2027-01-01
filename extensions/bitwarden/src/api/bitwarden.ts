@@ -79,6 +79,11 @@ type LogoutOptions = {
   immediate?: boolean;
 };
 
+type UnlockOptions = {
+  /** Checked before mutating session state so superseded verifications cannot reopen a locked/logged-out vault */
+  shouldCommit?: () => boolean;
+};
+
 type ReceiveSendOptions = {
   savePath?: string;
   password?: string;
@@ -450,8 +455,30 @@ export class Bitwarden {
     }
   }
 
-  async unlock(password: string): Promise<MaybeError<string>> {
+  private async commitUnlock(
+    password: string | null,
+    sessionToken: string,
+    shouldCommit?: () => boolean
+  ): Promise<MaybeError<string>> {
+    const canCommit = () => !shouldCommit || shouldCommit();
+    if (!canCommit()) {
+      return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
+    }
+    this.setSessionToken(sessionToken);
+    await this.saveLastVaultStatus("unlock", "unlocked");
+    if (!canCommit()) {
+      return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
+    }
+    await this.callActionListeners("unlock", password, sessionToken);
+    return { result: sessionToken };
+  }
+
+  async unlock(password: string, options?: UnlockOptions): Promise<MaybeError<string>> {
     try {
+      const canCommit = () => !options?.shouldCommit || options.shouldCommit();
+      if (!canCommit()) {
+        return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
+      }
       this.clearSessionToken();
       const result = await this.exec(["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
         resetVaultTimeout: true,
@@ -461,11 +488,7 @@ export class Bitwarden {
       const sessionToken = result.stdout;
       if (!sessionToken.trim()) throw new InvalidSessionTokenError();
 
-      this.setSessionToken(sessionToken);
-      await this.saveLastVaultStatus("unlock", "unlocked");
-      await this.callActionListeners("unlock", password, sessionToken);
-
-      return { result: sessionToken };
+      return await this.commitUnlock(password, sessionToken, options?.shouldCommit);
     } catch (execError) {
       captureException("Failed to unlock vault", execError);
       const { error } = await this.handleCommonErrors(execError);
@@ -482,9 +505,13 @@ export class Bitwarden {
    * interactive master password prompt when biometrics are unavailable, which cannot be
    * answered here — that outcome is surfaced as a {@link BiometricUnlockError}.
    */
-  async unlockWithBiometrics(): Promise<MaybeError<string>> {
+  async unlockWithBiometrics(options?: UnlockOptions): Promise<MaybeError<string>> {
     try {
+      const canCommit = () => !options?.shouldCommit || options.shouldCommit();
       await this.assertBiometricsAvailable();
+      if (!canCommit()) {
+        return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
+      }
 
       this.clearSessionToken();
       let execResult: ExecaReturnValue;
@@ -517,11 +544,7 @@ export class Bitwarden {
       const sessionToken = execResult.stdout;
       if (!sessionToken.trim()) throw new InvalidSessionTokenError();
 
-      this.setSessionToken(sessionToken);
-      await this.saveLastVaultStatus("unlock", "unlocked");
-      await this.callActionListeners("unlock", null, sessionToken);
-
-      return { result: sessionToken };
+      return await this.commitUnlock(null, sessionToken, options?.shouldCommit);
     } catch (execError) {
       // Pre-check failures are already displayable; surface them through the result contract.
       if (execError instanceof BiometricUnlockError) return { error: execError };

@@ -43,6 +43,7 @@ export function SessionProvider(props: SessionProviderProps) {
   const [state, dispatch] = useSessionReducer();
   const pendingActionRef = useRef<Promise<any>>(Promise.resolve());
   const sessionGenerationRef = useRef(0);
+  const currentTokenRef = useRef<string | undefined>(undefined);
 
   useOnceEffect(bootstrapSession, bitwarden);
 
@@ -56,6 +57,7 @@ export function SessionProvider(props: SessionProviderProps) {
       const [token, passwordHash, lastActivityTimeString, lastVaultStatus] = await SessionStorage.getSavedSession();
       if (!token || !passwordHash) throw new LockVaultError();
 
+      currentTokenRef.current = token;
       dispatch({ type: "loadState", token, passwordHash });
       bitwarden.setSessionToken(token);
 
@@ -98,15 +100,20 @@ export function SessionProvider(props: SessionProviderProps) {
   }
 
   async function handleUnlock(password: string | null, token: string) {
-    sessionGenerationRef.current += 1;
+    const generation = ++sessionGenerationRef.current;
+    currentTokenRef.current = token;
     const passwordHash = password ? await hashMasterPasswordForReprompting(password) : BIOMETRIC_REPROMPT_HASH;
+    if (sessionGenerationRef.current !== generation) return;
     await SessionStorage.saveSession(token, passwordHash);
+    if (sessionGenerationRef.current !== generation) return;
     await LocalStorage.removeItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
+    if (sessionGenerationRef.current !== generation) return;
     dispatch({ type: "unlock", token, passwordHash });
   }
 
   async function handleLock(reason?: string) {
     sessionGenerationRef.current += 1;
+    currentTokenRef.current = undefined;
     await cleanupPostLock();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "lock" });
@@ -114,6 +121,7 @@ export function SessionProvider(props: SessionProviderProps) {
 
   async function handleLogout(reason?: string) {
     sessionGenerationRef.current += 1;
+    currentTokenRef.current = undefined;
     await cleanupPostLogout();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "logout" });
@@ -122,14 +130,17 @@ export function SessionProvider(props: SessionProviderProps) {
   /**
    * Runs a verification unlock. Both unlock methods clear the CLI wrapper's session
    * token before invoking the CLI, so a recoverable failed verification (wrong password,
-   * dismissed Touch ID) must restore the previous token while the session is still active —
+   * dismissed Touch ID) must restore the live token captured when verification began —
    * otherwise later vault reads run without a session while the UI still shows unlocked.
-   * On success, logout, lock, or session replacement, the previous token is not restored.
+   * On success, logout, lock, or session replacement, the previous token is neither
+   * restored nor allowed to commit a stale unlock.
    */
-  function verifyThroughUnlock(verify: () => Promise<{ error?: unknown }>): Promise<boolean> {
+  function verifyThroughUnlock(
+    verify: (options: { shouldCommit: () => boolean }) => Promise<{ error?: unknown }>
+  ): Promise<boolean> {
     return verifySessionThroughUnlock({
       bitwarden,
-      previousToken: state.token,
+      getCurrentToken: () => currentTokenRef.current,
       getGeneration: () => sessionGenerationRef.current,
       verify,
     });
@@ -142,7 +153,7 @@ export function SessionProvider(props: SessionProviderProps) {
     // password against anyway.
     if (password.length === 0) {
       if (!isBiometricUnlockAvailable()) return false;
-      return verifyThroughUnlock(() => bitwarden.unlockWithBiometrics());
+      return verifyThroughUnlock((options) => bitwarden.unlockWithBiometrics(options));
     }
     // Biometric unlock stores a sentinel instead of a master password hash — the master
     // password itself never passes through the extension, so there is nothing to compare
@@ -151,7 +162,7 @@ export function SessionProvider(props: SessionProviderProps) {
     // rotates the session key, and the unlock listener adopts the new key plus a real
     // reprompt hash, so later reprompts compare hashes directly.
     if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) {
-      return verifyThroughUnlock(() => bitwarden.unlock(password));
+      return verifyThroughUnlock((options) => bitwarden.unlock(password, options));
     }
     const enteredPasswordHash = await hashMasterPasswordForReprompting(password);
     return enteredPasswordHash === state.passwordHash;
@@ -183,16 +194,18 @@ export function SessionProvider(props: SessionProviderProps) {
 
 export async function verifySessionThroughUnlock(params: {
   bitwarden: { setSessionToken: (token: string) => void };
-  previousToken?: string;
+  getCurrentToken: () => string | undefined;
   getGeneration: () => number;
-  verify: () => Promise<{ error?: unknown }>;
+  verify: (options: { shouldCommit: () => boolean }) => Promise<{ error?: unknown }>;
 }): Promise<boolean> {
-  const { bitwarden, previousToken, getGeneration, verify } = params;
+  const { bitwarden, getCurrentToken, getGeneration, verify } = params;
   const startGeneration = getGeneration();
+  const previousToken = getCurrentToken();
+  const shouldCommit = () => getGeneration() === startGeneration;
   let verificationError: unknown;
   try {
-    const { error } = await verify();
-    if (!error) return true;
+    const { error } = await verify({ shouldCommit });
+    if (!error) return shouldCommit();
     verificationError = error;
   } catch (error) {
     // Verification errors (wrong password, canceled prompt) surface as `false`.

@@ -8,7 +8,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
       verify: () => Promise.resolve({ error: new BiometricUnlockError("cancelled") }),
     });
@@ -21,7 +21,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
       verify: () => Promise.reject(new Error("Invalid master password")),
     });
@@ -34,7 +34,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
       verify: () => Promise.resolve({ error: new NotLoggedInError("Not logged in") }),
     });
@@ -47,7 +47,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
       verify: () => Promise.resolve({ error: new InvalidSessionTokenError() }),
     });
@@ -60,7 +60,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
       verify: () => Promise.reject(new VaultIsLockedError()),
     });
@@ -74,7 +74,7 @@ describe("verifySessionThroughUnlock", () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => generation,
       verify: () => {
         generation = 2;
@@ -86,13 +86,57 @@ describe("verifySessionThroughUnlock", () => {
     expect(setSessionToken).not.toHaveBeenCalled();
   });
 
+  it("returns false and denies commit when a late unlock resolves after lock or logout", async () => {
+    let generation = 1;
+    let shouldCommitResult: boolean | undefined;
+    const setSessionToken = jest.fn();
+    const ok = await verifySessionThroughUnlock({
+      bitwarden: { setSessionToken },
+      getCurrentToken: () => "prev-token",
+      getGeneration: () => generation,
+      verify: ({ shouldCommit }) => {
+        generation = 2;
+        shouldCommitResult = shouldCommit();
+        return Promise.resolve({});
+      },
+    });
+
+    expect(shouldCommitResult).toBe(false);
+    expect(ok).toBe(false);
+    expect(setSessionToken).not.toHaveBeenCalled();
+  });
+
+  it("reads the latest live token when verification starts after an overlapping rotation", async () => {
+    let generation = 1;
+    let currentToken: string | undefined = "old-token";
+    const setSessionToken = jest.fn();
+
+    // Overlapping reprompt A rotated the session before B began verifying.
+    generation = 2;
+    currentToken = "rotated-token";
+
+    const ok = await verifySessionThroughUnlock({
+      bitwarden: { setSessionToken },
+      getCurrentToken: () => currentToken,
+      getGeneration: () => generation,
+      verify: () => Promise.resolve({ error: new BiometricUnlockError("cancelled") }),
+    });
+
+    expect(ok).toBe(false);
+    expect(setSessionToken).toHaveBeenCalledWith("rotated-token");
+    expect(setSessionToken).not.toHaveBeenCalledWith("old-token");
+  });
+
   it("returns true without touching setSessionToken when verification succeeds", async () => {
     const setSessionToken = jest.fn();
     const ok = await verifySessionThroughUnlock({
       bitwarden: { setSessionToken },
-      previousToken: "prev-token",
+      getCurrentToken: () => "prev-token",
       getGeneration: () => 1,
-      verify: () => Promise.resolve({}),
+      verify: ({ shouldCommit }) => {
+        expect(shouldCommit()).toBe(true);
+        return Promise.resolve({});
+      },
     });
 
     expect(ok).toBe(true);

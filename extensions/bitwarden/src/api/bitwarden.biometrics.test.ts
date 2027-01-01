@@ -167,6 +167,28 @@ describe("unlockWithBiometrics", () => {
 
     expect(error).toBeInstanceOf(NotLoggedInError);
   });
+
+  it("does not commit session token or notify unlock listeners when shouldCommit returns false", async () => {
+    let shouldCommit = true;
+    const onUnlock = jest.fn();
+    execaMock.mockImplementation((command: string, args: string[]) => {
+      if (command === "pgrep") return { stdout: "12345" };
+      if (args[0] === "unlock") {
+        shouldCommit = false;
+        return { stdout: "LATE_SESSION_TOKEN", stderr: "" };
+      }
+      throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
+    });
+
+    const bitwarden = buildBitwarden();
+    bitwarden.actionListeners.set("unlock", new Set([onUnlock]));
+    const { error, result } = await bitwarden.unlockWithBiometrics({ shouldCommit: () => shouldCommit });
+
+    expect(result).toBeUndefined();
+    expect(error).toBeInstanceOf(Error);
+    expect(bitwarden.env.BW_SESSION).toBeUndefined();
+    expect(onUnlock).not.toHaveBeenCalled();
+  });
 });
 
 describe("ensureBiometricsAvailable", () => {
