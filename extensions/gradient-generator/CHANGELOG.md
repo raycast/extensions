@@ -1,6 +1,6 @@
 # Gradient Generator Changelog
 
-## [Add Windows Support] - {PR_MERGE_DATE}
+## [Add Windows Support] - 2027-01-01
 
 - Create, preview, and save gradients on Windows.
 - Use Windows keyboard shortcuts and export PNG or SVG files to Windows directories.
