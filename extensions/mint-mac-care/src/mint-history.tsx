@@ -133,13 +133,13 @@ function History({ cli }: { cli: string }) {
         toast.title = `Put back ${result.restoredCount} of ${batch.operationCount}`;
         toast.message =
           result.nextStep ??
-          "The remaining items could not be restored. They may be unavailable or conflict with existing files.";
+          "The rest was not put back. An item may be gone already, or a file with its name may be there.";
         if (refusedHere(result)) toast.primaryAction = OPEN_MINTS_LOG;
       }
       refresh();
     } catch (undoError) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint could not put it back";
+      toast.title = "Not put back yet";
       toast.message = undoError instanceof Error ? undoError.message : String(undoError);
       if (refusedHere(undoError)) toast.primaryAction = OPEN_MINTS_LOG;
     }

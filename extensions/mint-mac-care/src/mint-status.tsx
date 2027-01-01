@@ -441,7 +441,7 @@ function MacStatus({
       await launchCommand({ name, type: LaunchType.UserInitiated, context });
     } catch (error) {
       // Raycast refuses when that command is turned off in its settings.
-      await showFailureToast(error, { title: `Could not open ${title}` });
+      await showFailureToast(error, { title: `${title} did not open` });
     }
   };
   const refresh = () => {

@@ -161,7 +161,7 @@ function FreeMemory({ cli, only }: { cli: string; only?: string }) {
       strike.end([], () => setRun(undefined));
       await showToast({
         style: Toast.Style.Failure,
-        title: "Mint could not free memory",
+        title: "Memory not freed",
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -268,7 +268,7 @@ function FreeMemory({ cli, only }: { cli: string; only?: string }) {
       {scan.error && !scan.data ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Mint could not read memory"
+          title="Memory not loaded yet"
           description={scan.error.message}
           actions={<RetryActions onRetry={scan.revalidate} />}
         />

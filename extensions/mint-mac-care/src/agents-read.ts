@@ -36,6 +36,14 @@ export const AGENT_FILES = {
 const MOST_BYTES = 64 * 1024 * 1024;
 /** The disk's answer is waited for this long: a widget's run ends at 30 s, and Mint's record stands in for it. */
 export const MEASURE_MS = 20_000;
+/**
+ * With no record to stand in, a page goes on measuring by itself: a new person's first look, with the largest AI folders
+ * and nothing in the disk's cache, is the one 20 s is too short for (Yukun, 2027-01-01: never "could not measure").
+ */
+export const PAGE_MEASURE_MS = 5 * 60_000;
+/** How often it asks the disk again after the first wait, and the pause before each. */
+const MEASURES_AGAIN = 2;
+const AGAIN_AFTER_MS = 2_000;
 /** What is kept: a few kilobytes. */
 const cache = new Cache({ namespace: "mint-agents", capacity: 1024 * 1024 });
 const ANSWER_KEY = "answer-v2";
@@ -199,16 +207,45 @@ function isThere(path: string): boolean {
   }
 }
 
-/** Everything read again and kept for the next opening. Undefined when neither the disk nor Mint's files answered. */
-export async function readAgents(
-  options: { folder?: string; home?: string; mint?: boolean; signal?: AbortSignal } = {},
+/**
+ * A page's read: when neither the disk nor Mint's files answered, it measures again by itself before it says anything.
+ * `onStill` hears that the first wait was not enough. Undefined when it was stopped, or after the last try.
+ */
+export async function readAgentsPatiently(
+  options: ReadOptions & { onStill?: () => void; pauseMs?: number } = {},
 ): Promise<AgentsRead | undefined> {
+  const { onStill, pauseMs = AGAIN_AFTER_MS, ...rest } = options;
+  const from = Date.now();
+  let read = await readAgents(rest);
+  for (let again = 0; !read && again < MEASURES_AGAIN; again++) {
+    const left = PAGE_MEASURE_MS - (Date.now() - from);
+    if (rest.signal?.aborted || left <= 0) return undefined;
+    if (!again) onStill?.();
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    if (rest.signal?.aborted) return undefined;
+    read = await readAgents({ ...rest, waitMs: left });
+  }
+  return read;
+}
+
+type ReadOptions = {
+  folder?: string;
+  home?: string;
+  mint?: boolean;
+  signal?: AbortSignal;
+  waitMs?: number;
+  /** A test's disk. */
+  measure?: typeof measureAgents;
+};
+
+/** Everything read again and kept for the next opening. Undefined when neither the disk nor Mint's files answered. */
+export async function readAgents(options: ReadOptions = {}): Promise<AgentsRead | undefined> {
   const folder = options.folder ?? support();
   const home = options.home ?? homedir();
   const mint = options.mint ?? mintCLIPresent();
   const stamp = agentsStamp(folder, mint);
   const [live, history, offer, report, claims] = await Promise.all([
-    measureAgents(home, options.signal),
+    (options.measure ?? measureAgents)(home, options.signal, options.waitMs),
     readFolderHistory(join(folder, AGENT_FILES.history), {
       lineDays: LINE_DAYS,
       signal: options.signal,

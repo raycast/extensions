@@ -37,7 +37,7 @@ export function putBackTop(read: PutBackRead, timedOut: boolean): PutBackTop {
 }
 
 /** I21 (`output/raycast-release-2026-12/WORDS-FOR-YUKUN.md`) and MintBusy's heading: Mint did not answer in time. */
-export const NO_ANSWER_IN_TIME = "Mint didn't answer in time";
+export const NO_ANSWER_IN_TIME = "Taking longer than usual";
 
 /** What Mint History says when `history.list` failed: a heading and its line. */
 export type HistoryFailure = { title: string; text: string };
@@ -46,14 +46,14 @@ export type HistoryFailure = { title: string; text: string };
  * History's own words for a failed `history.list`, on its page and its toast (VM walk 5, 12-03, F3: the toast read
  * Raycast's "Failed to fetch latest data"). A read that ran out of time, or that mint-cli could not finish checking
  * (its words are the approved line, `SurfaceCommand.couldNotCheckMessage`), takes I21 and that line; any other failure
- * keeps "Mint could not read its history" and Mint's own words.
+ * keeps "History not loaded yet" and Mint's own words.
  */
 export function historyFailure(error: Error, timedOut: boolean): HistoryFailure {
   return readFailure(error, timedOut, HISTORY_COULD_NOT);
 }
 
 /** History's heading for a `history.list` Mint refused. */
-export const HISTORY_COULD_NOT = "Mint could not read its history";
+export const HISTORY_COULD_NOT = "History not loaded yet";
 
 /**
  * A read's words when it failed (History's rule, round 12; Mac Status's reads too, round 15, VM walk 6 F4): I21 and the

@@ -873,14 +873,9 @@ test("a run that took nothing and was told why says it did not finish, as Get Ba
       endedTitle(how, 0),
     ]),
     [
-      [
-        "Mint could not finish",
-        "5 MB back · nothing deleted",
-        "5 MB back · nothing deleted",
-        "Nothing more to get back",
-      ],
-      ["Mint could not finish", "5 MB back", "5 MB back", "0 B back"],
-      ["Mint could not finish", "5 MB in the Trash", "5 MB in the Trash", "0 B in the Trash"],
+      ["Not finished", "5 MB back · nothing deleted", "5 MB back · nothing deleted", "Nothing more to get back"],
+      ["Not finished", "5 MB back", "5 MB back", "0 B back"],
+      ["Not finished", "5 MB in the Trash", "5 MB in the Trash", "0 B in the Trash"],
     ],
   );
 });

@@ -149,7 +149,7 @@ test("O-1 bounds: mint-cli could not start Mint or check it → the section says
   try {
     for (const [fake, words] of [
       [busy, "Your Mac is busy right now. Try again in a moment."],
-      [silent, "Mint could not complete this action."],
+      [silent, "This did not finish. Try again in a moment."],
     ] as const) {
       const { error } = await askUndoList(fake.path, 5_000);
       assert.deepEqual(putBackTop({ isLoading: false, error }, cli.ranOutOfTime(error)), {

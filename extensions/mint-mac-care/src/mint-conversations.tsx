@@ -69,8 +69,8 @@ type Archive = { id: string; title: string; path: string; sizeBytes: number; est
 type ArchiveScan = { sessionID: string; agentArchives?: { complete: boolean; candidates: Archive[] } };
 type ArchiveResult = { optimizedCount?: number; savedBytes?: number; quotaBlockedCount?: number; failures?: unknown[] };
 
-const CODEX_UNREAD = "Mint could not read Codex's conversations";
-const CLAUDE_UNREAD = "Mint could not read Claude Code's conversations";
+const CODEX_UNREAD = "Codex's conversations not loaded yet";
+const CLAUDE_UNREAD = "Claude Code's conversations not loaded yet";
 /** The picked conversations are gone from Mint's fresh answer: said in Mint's words for it. */
 const LISTED_CHANGED = { cancelled: true, started: false, approval: "review_changed" };
 
@@ -262,7 +262,7 @@ function Conversations({ cli }: { cli: string }) {
       },
       {
         done: (result) => conversationReceipt(verb, result),
-        failed: "Mint could not change these conversations",
+        failed: "Conversations not changed",
         kept: (result) =>
           keptSizes(
             result.failures,
@@ -288,7 +288,7 @@ function Conversations({ cli }: { cli: string }) {
       { action: "disk.compress", sessionID: review.sessionID, itemIDs: rows.map((row) => row.id) },
       {
         done: transcriptReceipt,
-        failed: "Mint could not remove these pictures",
+        failed: "Pictures not removed",
         kept: (result) =>
           keptSizes(
             result.failures,
@@ -310,7 +310,7 @@ function Conversations({ cli }: { cli: string }) {
       {
         done: (result) =>
           `${plural(result.optimizedCount ?? 0, "archive")} optimized · ${formatCompact(result.savedBytes ?? 0)} back`,
-        failed: "Mint could not optimize these archives",
+        failed: "Archives not optimized",
         held: (result) => (result.quotaBlockedCount ?? 0) > 0,
       },
       wall,
@@ -505,7 +505,7 @@ function Conversations({ cli }: { cli: string }) {
             <List.Item
               id={conversationRowId.archiveError}
               icon={Icon.Warning}
-              title="Mint could not look"
+              title="Archives not loaded yet"
               subtitle={archives.error?.message}
               actions={<RetryActions onRetry={lookAgain} />}
             />
@@ -631,12 +631,12 @@ function Pictures({
         result = await runParity<PictureResult>(cli, { ...request, confirmed: true });
         await showToast({ style: Toast.Style.Success, title: `Keeping ${plural(changed(result), "picture")}` });
       } catch (keepError) {
-        await showFailureToast(keepError, { title: "Mint could not save the Keep choice" });
+        await showFailureToast(keepError, { title: "Keep choice not saved" });
       }
     } else {
       result = await runConfirmedInMint<PictureResult>(cli, request, {
         done: (answer) => `${plural(changed(answer), "picture")} no longer kept`,
-        failed: "Mint could not save the Keep choice",
+        failed: "Keep choice not saved",
       });
     }
     // The choice stays ticked when nothing was saved, to try again.
@@ -653,7 +653,7 @@ function Pictures({
       { action: "pictures.remove", sessionID: review.sessionID, itemIDs },
       {
         done: (answer) => pictureRemovalReceipt(itemIDs, answer),
-        failed: "Mint could not remove these pictures",
+        failed: "Pictures not removed",
         kept: (answer) =>
           keptSizes(
             answer.failures,
@@ -692,7 +692,7 @@ function Pictures({
       {scan.error ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Mint could not read the pictures"
+          title="Pictures not loaded yet"
           description={scan.error.message}
           actions={<RetryActions onRetry={scan.revalidate} />}
         />

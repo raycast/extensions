@@ -40,7 +40,7 @@ import {
   waysShown,
 } from "./agents-pane";
 import type { Came, Ended, Motion, NextStep, Ticks } from "./agents-pane";
-import { agentsStamp, keptAgents, readAgents } from "./agents-read";
+import { agentsStamp, keptAgents, readAgentsPatiently } from "./agents-read";
 import { askSaved, clearFiles, endedTitle, keptSaid, lookInTrash, saidOf, trashFolder } from "./agents-run";
 import type { RowSaid } from "./agents-run";
 import type { AgentFile } from "./agents-rows";
@@ -51,7 +51,7 @@ import { OPTIMIZE_KEY, runningClean } from "./free-disk-steps";
 import { windowWords } from "./growth-parts";
 import { formatCompact, openMint } from "./mint-cli";
 import type { MintCLIVersion } from "./mint-cli";
-import { COULD_NOT_FINISH } from "./mint-model";
+import { COULD_NOT_FINISH, STATUS_WORDS, STILL_MEASURING } from "./mint-model";
 import { NATIVE_APPROVAL_CAPABILITY, hasCapability } from "./mint-parity";
 import type { TrashRemoval } from "./mint-parity";
 import { keptSizes } from "./mint-plan";
@@ -96,7 +96,7 @@ async function openCommand(name: string, title: string, context?: Record<string,
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     // Raycast refuses when that command is turned off in its settings.
-    await showFailureToast(error, { title: `Could not open ${title}` });
+    await showFailureToast(error, { title: `${title} did not open` });
   }
 }
 
@@ -126,8 +126,11 @@ function Agents({
   const { push } = useNavigation();
   const drain = useDrain();
   const wall = usePlanWall(cli ?? "");
+  // The first wait was not enough, and the disk is being asked again by itself.
+  const [still, setStill] = useState(false);
   const fresh = useRead(async (signal) => {
-    const read = await readAgents({ signal });
+    setStill(false);
+    const read = await readAgentsPatiently({ signal, onStill: () => setStill(true) });
     // The disk itself again: nothing left to correct.
     if (read) setLeft({});
     return read;
@@ -353,7 +356,7 @@ function Agents({
         },
         {
           done: (gone) => `${formatCompact(gone.physicallyReclaimedBytes ?? gone.processedBytes ?? 0)} back`,
-          failed: "Mint could not delete it from the Trash",
+          failed: "Not deleted from the Trash",
           comesBack: true,
           kept: (gone) =>
             keptSizes(
@@ -407,19 +410,23 @@ function Agents({
   const [openFiles] = useState(() => (tool: string) => push(<AgentFiles tool={tool} feed={feed} acts={acts} />));
 
   if (!read || !answer) {
+    const measuring = still ? STATUS_WORDS.still : "Measuring…";
     return (
       <List
         isLoading={fresh.loading}
         isShowingDetail={fresh.loading}
-        searchBarPlaceholder={fresh.loading ? "Measuring your AI tools…" : "AI tools on this Mac"}
+        searchBarPlaceholder={fresh.loading ? measuring : "AI tools on this Mac"}
       >
         {fresh.loading ? (
-          <AskingMintRow title="Measuring your AI tools…" detail="Adding up what each AI tool keeps on this Mac…" />
+          <AskingMintRow
+            title={measuring}
+            detail={still ? STILL_MEASURING : "Adding up what each AI tool keeps on this Mac…"}
+          />
         ) : (
           <List.EmptyView
             icon={Icon.HardDrive}
-            title="Your Mac did not answer in time"
-            description="Press ↵ to measure again."
+            title={STATUS_WORDS.agents}
+            description={`${STATUS_WORDS.busy} Press ↵ to measure again.`}
             actions={
               <ActionPanel>
                 <Action title="Measure Again" icon={Icon.ArrowClockwise} onAction={() => fresh.read()} />

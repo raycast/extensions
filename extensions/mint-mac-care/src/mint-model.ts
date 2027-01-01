@@ -257,22 +257,31 @@ export function waitingText(phase: ReadPhase): string {
   return phase === "failed" ? "—" : "…";
 }
 
-/** Mac Status's words when a read ends without an answer (drafts for Yukun, but `busy`, approved 2026-11-13). */
+/**
+ * Mac Status's words when a read ends without an answer (drafts for Yukun, but `busy`, approved 2026-11-13). Every phrase
+ * about something that did not work, here and on the other pages, names the thing and how it stands now, never what Mint
+ * or the Mac cannot do (Yukun, 2027-01-01: "不要破坏信任"). Mint's own reason and the next step stand under it.
+ */
 export const STATUS_WORDS = {
   /** mint-cli's own words when it could not finish checking Mint (`couldNotCheckMessage`) and MintBusy's. */
   busy: "Your Mac is busy right now. Try again in a moment.",
   /** Organize a Folder's and Free Memory's titles for the same failure. */
-  folders: "Mint could not list its folders",
-  memory: "Mint could not read memory",
+  folders: "Folders not loaded yet",
+  memory: "Memory not loaded yet",
   /** Mint Insights: its Auto Care rows, and what the AI tools added. */
-  care: "Mint could not read Auto Care",
-  agents: "Could not measure AI tools",
+  care: "Auto Care not loaded yet",
+  agents: "Not measured yet",
+  /** While a first look goes on by itself (Yukun, 2027-01-01: "就 still measuring 就行了"). */
+  still: "Still measuring…",
   /** The detail's last line, beside its key, in place of ⌘⇧A, which needs Mint's answer. */
   tryAgain: "Try again",
 };
 
 /** The heading when Mint did not finish what was asked, with Mint's own words under it (Get Back Space, Free Disk). */
-export const COULD_NOT_FINISH = "Mint could not finish";
+export const COULD_NOT_FINISH = "Not finished";
+
+/** Under "Still measuring…", when the AI tools' first look takes longer than a moment. */
+export const STILL_MEASURING = "Adding up what your AI tools keep. The first time can take a few minutes.";
 
 /**
  * What stands in for a section's rows when its read ended without an answer: a title and the sentence under it. A read

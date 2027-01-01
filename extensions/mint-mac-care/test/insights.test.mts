@@ -3,7 +3,7 @@
 // the view is the real one (`src/mint-insights.tsx`, compiled by `view-render-hook.mjs`) with Mint's files in a HOME of
 // the test's own.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -507,9 +507,9 @@ test("a part that could not be read says so in its own place, and ↵ asks for i
   assert.deepEqual(
     rows.filter((row) => /-failed$/.test(row.id)).map((row) => [row.id, row.title, ...steps(row)]),
     [
-      ["care-failed", "Mint could not read Auto Care", "Try Again", "Open Mint"],
-      ["agents-failed", "Could not measure AI tools", "Try Again", "Open Mint"],
-      ["memory-failed", "Mint could not read memory", "Try Again", "Open Mint"],
+      ["care-failed", "Auto Care not loaded yet", "Try Again", "Open Mint"],
+      ["agents-failed", "Not measured yet", "Try Again", "Open Mint"],
+      ["memory-failed", "Memory not loaded yet", "Try Again", "Open Mint"],
     ],
   );
   // No group row that looks as if Auto Care were still being read, and what was read stays.
@@ -534,7 +534,7 @@ test("a part that could not be read says so in its own place, and ↵ asks for i
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(
     stub.scene.toasts.map((toast: any) => [toast.title, toast.message, toast.primaryAction.title]),
-    [["Mint could not read Auto Care", "Mint said no", "Retry"]],
+    [["Auto Care not loaded yet", "Mint said no", "Retry"]],
   );
 
   // Out of time: the approved line. Still asking: no failure yet. Kept from before: its rows stay.
@@ -547,8 +547,26 @@ test("a part that could not be read says so in its own place, and ↵ asks for i
   assert.ok(quiet({ ready, whole: { plans: asking, agents: asking, memory: asking } }));
   const plans = { ...failed("plans", "x"), data: { automationAllowed: true, tasks: [] } };
   assert.ok(quiet({ ready, whole: { plans } }));
-  // The AI tools' read ends without an error when the disk was too slow and nothing was kept: that is a failure here too.
-  assert.match(viewSource("mint-insights.tsx"), /const read = await readAgents\(\);[^]*?if \(!read\) throw new Error/);
+  // The AI tools' read ends without an error when the disk was too slow every time and nothing was kept: said here too.
+  assert.match(viewSource("mint-insights.tsx"), /await readAgentsPatiently\(\{[^]*?if \(!read\) throw new Error/);
+});
+
+test("no page says what Mint or the Mac could not do: a phrase names the thing and how it stands (Yukun, 2027-01-01)", () => {
+  // Whether a download or a copy of Mint is genuine is said outright: those words are for the person's safety.
+  // `mint-blocker.ts` holds mint-cli's own sentences, to recognize them; its pages have their own words.
+  const outright = /signature|verified|installer|verify/;
+  const src = new URL("../src/", import.meta.url);
+  const found = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && file !== "mint-blocker.ts")
+    .flatMap((file) =>
+      readFileSync(new URL(file, src), "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .flatMap((line) => line.match(/"[^"]*"|`[^`]*`/g) ?? [])
+        .filter((words) => /could ?n[o']t|did ?n[o']t answer/i.test(words) && !outright.test(words))
+        .map((words) => `${file}: ${words}`),
+    );
+  assert.deepEqual(found, []);
 });
 
 test("↵ on what is ready runs Optimizable alone, and what apps make again opens Free Disk on that group", () => {

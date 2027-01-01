@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, LaunchType, List, launchCommand } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
-import { keptAgents, readAgents } from "./agents-read";
+import { keptAgents, readAgentsPatiently } from "./agents-read";
 import { appearanceNow } from "./appearance";
+import { AskingMintRow } from "./asking-mint";
 import { DiskCareToggle, LockedCareAction, careTag, useCareWrite } from "./care-actions";
 import { byItselfPicture, idleAppPicture, memoryPicture, weekPicture } from "./insights-figures";
 import { afterGetBack, careDay, memoryNow, weeksOf } from "./insights-model";
@@ -14,7 +15,7 @@ import { escapeMarkdown, formatCompact, openMint, plural, ranOutOfTime, runMintS
 import type { MintCLIVersion } from "./mint-cli";
 import { getBackSpace } from "./mint-get-back-space";
 import type { GetBackEnd } from "./mint-get-back-space";
-import { PILE_COLORS, STATUS_WORDS, statusPlaceholder } from "./mint-model";
+import { PILE_COLORS, STATUS_WORDS, STILL_MEASURING, statusPlaceholder } from "./mint-model";
 import type { AutoCareJSON } from "./mint-model";
 import { pilesOf } from "./mint-panes";
 import type { MemoryScan } from "./mint-panes";
@@ -42,7 +43,7 @@ async function openCommand(name: string, title: string, context?: Record<string,
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     // Raycast refuses when that command is turned off in its settings.
-    await showFailureToast(error, { title: `Could not open ${title}` });
+    await showFailureToast(error, { title: `${title} did not open` });
   }
 }
 
@@ -86,15 +87,22 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
     { keepPreviousData: true, onError: failed(STATUS_WORDS.care) },
   );
   const [before] = useState(() => keptAgents(true)?.answer);
+  // The first wait was not enough, and the disk is being asked again by itself.
+  const [still, setStill] = useState(false);
+  const agentsEnd = useRef<AbortController>(undefined);
   const agents = usePromise(
     async () => {
-      const read = await readAgents();
-      // The disk did not answer in time and Mint has no record of the tools: no error of its own, and nothing to list.
+      setStill(false);
+      const read = await readAgentsPatiently({
+        signal: agentsEnd.current?.signal,
+        onStill: () => setStill(true),
+      });
+      // The disk did not answer in all that time and Mint has no record of the tools: nothing to list, and no error of its own.
       if (!read) throw new Error(STATUS_WORDS.busy);
       return read.answer;
     },
     [],
-    { onError: failed(STATUS_WORDS.agents) },
+    { abortable: agentsEnd, onError: failed(STATUS_WORDS.agents) },
   );
   const record = usePromise(async () => readMemoryRecord());
   const memory = usePromise(
@@ -125,6 +133,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
   const apps = (idle?.apps ?? []).filter((app) => app.bytes >= HELD);
   const careFailed = statusPlaceholder("care", plans, ranOutOfTime(plans.error));
   const agentsFailed = before ? undefined : statusPlaceholder("agents", agents, ranOutOfTime(agents.error));
+  const measuring = still && agents.isLoading && !agents.data && !before;
   const memoryFailed = statusPlaceholder("memory", memory, ranOutOfTime(memory.error));
 
   const getBack = async () => {
@@ -313,6 +322,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
       </List.Section>
       <List.Section title="Added this week" subtitle="AI tools">
         {agentsFailed ? failedRow("agents-failed", agentsFailed) : null}
+        {measuring ? <AskingMintRow title={STATUS_WORDS.still} detail={STILL_MEASURING} /> : null}
         {weeks.map((week) => (
           <List.Item
             key={week.tool}

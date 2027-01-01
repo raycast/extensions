@@ -106,7 +106,7 @@ export const NEW_WORDS = {
   /** The toast's button after the website's checkout (Mint 1.2.0): Mint's sign-in, `mint://account/sign-in`. */
   signInAction: "Sign In to Mint",
   /** When macOS did not open the checkout. */
-  checkoutFailed: "Could not open checkout",
+  checkoutFailed: "The checkout did not open",
 } as const;
 
 /** `plan.value`'s left column: the plan page's own figures (RaycastPlanSurface.answer). */

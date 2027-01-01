@@ -66,7 +66,7 @@ export function growthNotice(load: Exclude<GrowthLoad, { status: "ok" }>): { tit
       };
     case "historyUnreadable":
       return {
-        title: "What grew in each bucket could not be read",
+        title: "Growth by bucket not loaded yet",
         // The reason (`load.message`) is for us, not the person (Yukun, 2026-12-03, G17).
         description: "Try again in a moment. Below: what grew, by app.",
       };

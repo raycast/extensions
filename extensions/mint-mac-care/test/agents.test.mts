@@ -87,6 +87,47 @@ test("the size is what the disk says now; Mint's older record is the trend, neve
   assert.equal(windowWords(answer!.weekFrom!, answer!.at), "in 7 days");
 });
 
+test("with nothing to stand in, a page measures again by itself before it says anything", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mint-agents-again-"));
+  const folder = join(home, "Mint");
+  const live = { at: Date.now(), tools: {} };
+  const look = async (answers: Array<typeof live | undefined>, stop?: AbortController) => {
+    const waits: Array<number | undefined> = [];
+    let still = 0;
+    const measure = async (_home?: string, _signal?: AbortSignal, waitMs?: number) => {
+      waits.push(waitMs);
+      if (stop && waits.length === 2) stop.abort();
+      return answers[waits.length - 1];
+    };
+    const found = await read.readAgentsPatiently({
+      home,
+      folder,
+      mint: false,
+      measure,
+      pauseMs: 0,
+      signal: stop?.signal,
+      onStill: () => still++,
+    });
+    return { found: found !== undefined, asked: waits.length, still, waits };
+  };
+  try {
+    const once = await look([live]);
+    assert.deepEqual([once.found, once.asked, once.still], [true, 1, 0]);
+    // The first wait is the widget's 20 s, every later one what is left of the page's five minutes.
+    const third = await look([undefined, undefined, live]);
+    assert.deepEqual([third.found, third.asked, third.still], [true, 3, 1]);
+    assert.equal(third.waits[0], undefined);
+    for (const wait of third.waits.slice(1)) assert.ok(wait! > read.MEASURE_MS && wait! <= read.PAGE_MEASURE_MS);
+    // It ends: a disk that never answers is asked three times, and a closed page asks no more.
+    const never = await look([]);
+    assert.deepEqual([never.found, never.asked], [false, 3]);
+    const closed = await look([], new AbortController());
+    assert.deepEqual([closed.found, closed.asked], [false, 2]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("when the disk did not answer, Mint's record stands in, dated as it is", () => {
   const answer = agentsAnswer({
     home: HOME,

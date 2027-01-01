@@ -340,7 +340,7 @@ test("a look at Optimizable that fails is never called nothing: Mint's words say
     const { sent, last } = await press(cli);
     onlyOptimizable(sent);
     assert.ok(!actions(sent).includes("disk.optimize"));
-    assert.equal(last?.title, "Mint could not finish");
+    assert.equal(last?.title, "Not finished");
     assert.equal(last?.message, "Mint could not read this folder.");
   } finally {
     cli.done();
@@ -389,7 +389,7 @@ test("files Mint left as they were: what came back and why; when none came back,
   const left = [{ name: "clip copy.mov", reason: "the file is in use" }];
   for (const [bytes, title] of [
     [0.5 * GB, "500 MB back · nothing deleted"],
-    [0, "Mint could not finish"],
+    [0, "Not finished"],
   ] as const) {
     freshRaycast();
     keepFreeDiskAnswer(5, true);
@@ -420,7 +420,7 @@ test("Mint refuses the Optimize: Mint's words, and nothing sent in its place", a
     const { sent, last } = await press(cli);
     assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
     assert.equal(last?.style, "FAILURE");
-    assert.equal(last?.title, "Mint could not finish");
+    assert.equal(last?.title, "Not finished");
     assert.equal(last?.message, "Scan again. Mint's answer about these copies has expired.");
   } finally {
     cli.done();
@@ -435,7 +435,7 @@ test("busy: mint-cli could not finish checking Mint; its approved words, and no 
     const { sent, last } = await press(cli);
     // The Optimize once, the week asked once, nothing sent again.
     assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
-    assert.equal(last?.title, "Mint didn't answer in time");
+    assert.equal(last?.title, "Taking longer than usual");
     assert.equal(last?.message, STATUS_WORDS.busy);
   } finally {
     cli.done();
@@ -454,7 +454,7 @@ test("a request that runs out of time says Mint did not answer in time, with the
     );
     assert.deepEqual(command.failureWords(error), {
       style: "FAILURE",
-      title: "Mint didn't answer in time",
+      title: "Taking longer than usual",
       message: STATUS_WORDS.busy,
     });
   } finally {
@@ -526,7 +526,7 @@ test("Mint missing, refused or too old: Free Disk opens on its page for it; its 
       api.reset();
       api.shown.launchFails = true;
       const again = await press(cli, async () => ({ status }));
-      assert.equal(again.last?.title, "Mint could not finish");
+      assert.equal(again.last?.title, "Not finished");
       assert.equal(
         again.last?.message,
         status === "incompatible"
@@ -542,7 +542,7 @@ test("Mint missing, refused or too old: Free Disk opens on its page for it; its 
   try {
     const { sent, last } = await press(cli, async () => ({ status: "slow" }));
     assert.deepEqual(sent, []);
-    assert.equal(last?.title, "Mint didn't answer in time");
+    assert.equal(last?.title, "Taking longer than usual");
     assert.equal(last?.message, STATUS_WORDS.busy);
   } finally {
     cli.done();
@@ -754,7 +754,7 @@ const ENDINGS: Array<{
       keepFreeDiskAnswer(5, true),
       { ...ALL_GOOD, "disk.optimize": { stderr: STATUS_WORDS.busy, exit: 5 } }
     ),
-    title: "Mint didn't answer in time",
+    title: "Taking longer than usual",
     message: STATUS_WORDS.busy,
     style: "FAILURE",
   },
@@ -768,7 +768,7 @@ const ENDINGS: Array<{
         "access.check": ALL_GOOD["access.check"],
       }
     ),
-    title: "Mint could not finish",
+    title: "Not finished",
     message: "Mint could not read this folder.",
     style: "FAILURE",
   },

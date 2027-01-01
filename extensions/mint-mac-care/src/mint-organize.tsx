@@ -62,7 +62,7 @@ function FolderList({ cli, canStop, asked }: { cli: string; canStop: boolean; as
         (folder) => folder.enabled !== false,
       ),
     [cli],
-    { failureToastOptions: { title: "Mint could not list its folders" } },
+    { failureToastOptions: { title: "Folders not loaded yet" } },
   );
   const careList = useCachedPromise(
     async (path: string) =>
@@ -115,7 +115,7 @@ function FolderList({ cli, canStop, asked }: { cli: string; canStop: boolean; as
       {folders.error ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Mint could not list its folders"
+          title="Folders not loaded yet"
           description={folders.error.message}
           actions={
             <ActionPanel>
@@ -248,7 +248,7 @@ function FolderRow({
             moved === 0 && !held
               ? "already tidy"
               : failed
-                ? `${plural(moved, "file")} sorted · ${failed} could not move`
+                ? `${plural(moved, "file")} sorted · ${failed} left in place`
                 : `${plural(moved, "file")} sorted into ${plural(folders, "folder")}`,
         });
         setSpent(planned);
@@ -260,7 +260,7 @@ function FolderRow({
       if (failed) {
         await showToast({
           style: Toast.Style.Failure,
-          title: `${failed} could not move`,
+          title: `${failed} left in place`,
           message:
             response.result.organizeFailures?.[0]?.message ?? response.result.errors?.[0] ?? "macOS refused the move.",
         });
@@ -272,7 +272,7 @@ function FolderRow({
       });
       await showToast({
         style: Toast.Style.Failure,
-        title: `Mint could not organize ${name}`,
+        title: `${name} not organized`,
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -293,7 +293,7 @@ function FolderRow({
     } catch (error) {
       toast.style = Toast.Style.Failure;
       setSpent(before);
-      toast.title = "Mint could not change the template";
+      toast.title = "Template not changed";
       toast.message = error instanceof Error ? error.message : String(error);
     }
   }
@@ -374,7 +374,7 @@ function FolderRow({
                   const stopped = await runConfirmedInMint(
                     cli,
                     { action: "organize.remove", path: folder.path },
-                    { done: () => `Mint no longer manages ${name}`, failed: `Mint could not stop managing ${name}` },
+                    { done: () => `Mint no longer manages ${name}`, failed: `${name} is still managed` },
                   );
                   if (stopped) onChanged();
                 }}
@@ -412,7 +412,7 @@ function OrganizePreview({
         previewEnd.current?.signal,
       ),
     [cli, folder.path],
-    { abortable: previewEnd, failureToastOptions: { title: "Mint could not preview this folder" } },
+    { abortable: previewEnd, failureToastOptions: { title: "Preview not ready yet" } },
   );
   const result = preview.data?.result ?? known;
   const groups = Object.entries(result?.categoryCounts ?? {})
@@ -518,7 +518,7 @@ function AddFolder({ cli, onAdded }: { cli: string; onAdded: () => void }) {
       await runMintSurface(cli, { action: "organize.add", path, confirmed: true }, 60_000);
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint could not add this folder";
+      toast.title = "Folder not added";
       toast.message = error instanceof Error ? error.message : String(error);
       return;
     }

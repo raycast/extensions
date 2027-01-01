@@ -22,6 +22,7 @@ import { appearanceNow } from "./appearance";
 import { MintCLIVersion, formatCompact, openMint, plural, processRuns, runMintSurface, whyAndWhere } from "./mint-cli";
 import { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan, bucketsOf, chipOf } from "./mint-panes";
 import { autoCareSupported, diskRows } from "./mint-care";
+import { COULD_NOT_FINISH } from "./mint-model";
 import type { AutoCareJSON } from "./mint-model";
 import { AutoCareAction, ownKey } from "./mint-actions";
 import { MissingMint } from "./missing-mint";
@@ -161,7 +162,7 @@ async function openConversations(): Promise<void> {
   try {
     await launchCommand({ name: "mint-conversations", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open AI Conversations" });
+    await showFailureToast(error, { title: "AI Conversations did not open" });
   }
 }
 
@@ -696,7 +697,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
       }
       if (outcome?.problem) void showToast({ style: Toast.Style.Failure, title: outcome.problem });
       if (phase.phase === "refused") {
-        void showToast({ style: Toast.Style.Failure, title: "Mint could not finish", message: phase.message });
+        void showToast({ style: Toast.Style.Failure, title: COULD_NOT_FINISH, message: phase.message });
       }
     };
     const first = runPhase(restored, Date.now(), readText, processRuns);
@@ -795,7 +796,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
       if (await wall.refused(bytes)) return false;
       await showToast({
         style: Toast.Style.Failure,
-        title: "Mint could not finish",
+        title: COULD_NOT_FINISH,
         message: error instanceof Error ? error.message : String(error),
       });
       return false;

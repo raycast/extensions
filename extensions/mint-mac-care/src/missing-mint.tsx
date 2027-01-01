@@ -302,7 +302,7 @@ function MintBusy({ onRetry }: { onRetry: () => void }) {
     <Detail
       navigationTitle="Mint"
       isLoading={quiet}
-      markdown={`${IMAGE}\n\n## Mint didn't answer in time${quiet ? "" : "\n\nYour Mac is busy right now. Try again in a moment."}`}
+      markdown={`${IMAGE}\n\n## Taking longer than usual${quiet ? "" : "\n\nYour Mac is busy right now. Try again in a moment."}`}
       actions={
         <ActionPanel>
           <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
