@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fieldgrid",
+    title: "FieldGrid",
+    description:
+      "Query structured JSON from 20 read-only public web data tools: Google Ads Transparency Center creatives and advertisers, Apple App Store and Google Play apps and reviews, Shopify stores and Shopify App Store listings, Chrome Web Store extensions and reviews, Greenhouse, Lever and Ashby job boards, Y Combinator companies, Hacker News stories and Who is Hiring posts, and Bluesky posts, plus 3 built-in workflow prompts and native Skills over MCP. Official server run by FieldGrid. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free tier requires no account or API key (15 calls/day per IP); optional paid keys ($9 one-time 5,000-call Credit Pack or $19/mo Pro) work via Authorization Bearer header or `?api_key=`.",
+    icon: "https://fieldgrid-mcp.pages.dev/icon.png",
+    homepage: "https://fieldgrid-mcp.pages.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://fg-api.viewcourier.com/mcp"],
+    },
+    remoteUrl: "https://fg-api.viewcourier.com/mcp",
+  },
+  {
     name: "overchat",
     title: "Overchat",
     description:

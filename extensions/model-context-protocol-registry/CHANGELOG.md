@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FieldGrid MCP Server] - 2027-01-01
+
+- Add FieldGrid to the official registry: 20 read-only public web data tools across Google Ads Transparency Center, Apple App Store, Google Play, Shopify, Chrome Web Store, ATS job boards (Greenhouse, Lever, Ashby), Y Combinator, Hacker News and Bluesky, with native Skills over MCP and 3 workflow prompts. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with no account or API key required for the free tier (15 calls/day per IP), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Overchat MCP Server] - 2027-01-01
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
