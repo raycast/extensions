@@ -2717,7 +2717,7 @@
 /extensions/quick-access-infomaniak                                 @apiaget
 /extensions/quick-airdrop                                           @ridemountainpig @05bmckay
 /extensions/quick-call                                              @karbassi @pernielsentikaer
-/extensions/quick-event                                             @mblode @bascomb @whitespacecode @ridemountainpig @madeyexz
+/extensions/quick-event                                             @mblode @bascomb @whitespacecode @ridemountainpig @madeyexz @0xdhrv
 /extensions/quick-git                                               @joshdales
 /extensions/quick-groups                                            @neilbartlett
 /extensions/quick-jump                                              @akadir
@@ -3148,7 +3148,7 @@
 /extensions/simple-youdao                                           @xeric
 /extensions/simplebackups                                           @zOxta
 /extensions/simplebanking                                           @klotzbrocken
-/extensions/simplelogin                                             @adrian-schnell @marcelruhf
+/extensions/simplelogin                                             @adrian-schnell @marcelruhf @0xdhrv
 /extensions/simpletexocr                                            @zhuozhiyongde @yiran-frank-mao @Xel-naga7
 /extensions/simpread                                                @Kenshin
 /extensions/simready-assets                                         @0xdhrv
@@ -3734,7 +3734,7 @@
 /extensions/vietqr-transfer                                         @phucannguyen-dev
 /extensions/vikunja                                                 @flexorflex @strikerlulu
 /extensions/vim-bro                                                 @ajaypremshankar @pernielsentikaer @d3chapma @zayadur @xmok @0xdhrv
-/extensions/vim-leader-key                                          @devaxai
+/extensions/vim-leader-key                                          @devaxai @0xdhrv
 /extensions/virtfusion                                              @xmok
 /extensions/virtual-desktop-manager                                 @sameedmajgaonkar
 /extensions/virtual-pet                                             @timoransky
