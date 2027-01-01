@@ -6,6 +6,8 @@
 
 A Raycast extension that allows you to create, list, edit, and delete [Cloudflare](https://www.cloudflare.com/) email aliases directly from Raycast. 
 
+On Windows, use Ctrl in place of ⌘, Alt in place of Option, and Shift for ⇧.
+
 ## 🚀 Features
 
 - 📧 **Create Email Aliases**: Instantly generate random email aliases that forward to your real inbox.
