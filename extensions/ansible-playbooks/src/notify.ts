@@ -21,9 +21,10 @@ export const NOTIFY = String.raw`notify_result() {
   osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title (item 2 of argv) sound name "Glass"' -e 'end run' "$body" "$icon $3" >/dev/null 2>&1
 }`;
 
-/** "ansible-playbook -i 'hosts' 'playbooks/site.yml' --check --diff" -> "site (dry run)" */
-export function runTitle(command: string): string {
-  const name = command.match(/([\w.-]+?)\.ya?ml/)?.[1] ?? "Ansible";
-  const tag = command.match(/--tags (\S+)/)?.[1];
-  return `${name}${tag ? ` [${tag}]` : ""}${command.includes("--check --diff") ? " (dry run)" : ""}`;
+/** ansible-playbook -i hosts playbooks/site.yml --check --diff -> "site (dry run)" */
+export function runTitle(args: string[]): string {
+  const playbook = args.find((a) => /\.ya?ml$/.test(a));
+  const name = playbook?.match(/([^/]+)\.ya?ml$/)?.[1] ?? "Ansible";
+  const tag = args.includes("--tags") ? args[args.indexOf("--tags") + 1] : undefined;
+  return `${name}${tag ? ` [${tag}]` : ""}${args.includes("--check") ? " (dry run)" : ""}`;
 }

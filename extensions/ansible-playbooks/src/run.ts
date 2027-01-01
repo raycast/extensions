@@ -15,7 +15,7 @@ import {
 import { userInfo } from "os";
 import { join } from "path";
 import { NOTIFY, runTitle } from "./notify";
-import { quote } from "./repo";
+import { commandLine } from "./repo";
 
 export interface Run {
   id: string;
@@ -35,7 +35,7 @@ const exitFile = (dir: string, id: string) => join(dir, `${id}.exit`);
  * Starts the command in its own process group so it keeps running when Raycast closes the window.
  * Logs may contain secrets because of --diff, so only the user can read them.
  */
-export function startRun(dir: string, repo: string, command: string, variables = ""): Run {
+export function startRun(dir: string, repo: string, args: string[], variables = ""): Run {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -45,15 +45,19 @@ export function startRun(dir: string, repo: string, command: string, variables =
     // Common install locations in case the login shell does not add them
     'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"',
     NOTIFY,
-    `cd ${quote(repo)} && ${command}`,
+    // All values arrive as positional parameters, so none of them is read as shell code
+    "repo=$1 exit_file=$2 log_file=$3 title=$4; shift 4",
+    'command -v "$1" >/dev/null || echo "$1 not found. Install Ansible, for example with: brew install ansible"',
+    'cd "$repo" && "$@"',
     "code=$?",
-    `echo $code > ${quote(exitFile(dir, id))}`,
-    `notify_result ${quote(logFile(dir, id))} $code ${quote(runTitle(command))}`,
+    'echo $code > "$exit_file"',
+    'notify_result "$log_file" $code "$title"',
   ].join("\n");
   // Raycast gives extensions their own environment, so set user and home explicitly
   const { username, homedir } = userInfo();
   const out = openSync(logFile(dir, id), "a");
-  const child = spawn("/bin/zsh", ["-lc", script], {
+  const parameters = [repo, exitFile(dir, id), logFile(dir, id), runTitle(args), ...args];
+  const child = spawn("/bin/zsh", ["-lc", script, "zsh", ...parameters], {
     detached: true,
     stdio: ["ignore", out, out],
     env: {
@@ -71,7 +75,7 @@ export function startRun(dir: string, repo: string, command: string, variables =
   closeSync(out);
   child.unref();
   if (!child.pid) throw new Error("Could not start the process");
-  const run = { id, command, repo, started: Date.now(), pid: child.pid };
+  const run = { id, command: commandLine(args), repo, started: Date.now(), pid: child.pid };
   writeFileSync(metaFile(dir, id), JSON.stringify(run), { mode: 0o600 });
   prune(dir);
   return run;

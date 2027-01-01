@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ansible-playbooks",
   "title": "Ansible Playbooks",
-  "description": "Find, dry-run and run the playbooks of your own Ansible repository.",
+  "description": "Find, dry-run and run your own Ansible playbooks with a local Ansible install.",
   "icon": "icon.png",
   "author": "dominicpratt",
   "license": "MIT",
@@ -87,7 +87,8 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

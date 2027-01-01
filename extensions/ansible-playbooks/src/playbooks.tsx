@@ -12,19 +12,17 @@ import {
   getPreferenceValues,
   openExtensionPreferences,
   showHUD,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
-import { execFile } from "child_process";
-import { existsSync } from "fs";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
+import { statSync } from "fs";
 import { join } from "path";
-import { promisify } from "util";
 import { listRuns, startRun, status } from "./run";
 import { RunView, STATUS } from "./run-view";
 import {
   command,
   expand,
+  commandLine,
   inRepo,
   inventory,
   inventoryOption,
@@ -53,39 +51,39 @@ end run`,
 
 const RUNS = join(environment.supportPath, "runs");
 
-async function confirmed(cmd: string, needsConfirm: boolean) {
+async function confirmed(args: string[], needsConfirm: boolean) {
   if (!needsConfirm) return true;
   const running = listRuns(RUNS).filter((r) => status(RUNS, r) === "running").length;
   return confirmAlert({
     title: "Really run on the servers?",
-    message: running ? `Warning: another run is already active (${running}).\n${cmd}` : cmd,
+    message: running ? `Warning: another run is already active (${running}).\n${commandLine(args)}` : commandLine(args),
     primaryAction: { title: "Run", style: Alert.ActionStyle.Destructive },
   });
 }
 
 function useRunner(repo: string) {
   const { push } = useNavigation();
-  return async (cmd: string, needsConfirm: boolean) => {
-    if (!(await confirmed(cmd, needsConfirm))) return;
+  return async (args: string[], needsConfirm: boolean) => {
+    if (!(await confirmed(args, needsConfirm))) return;
     try {
       const { environment: variables } = getPreferenceValues<Preferences>();
-      push(<RunView dir={RUNS} run={startRun(RUNS, repo, cmd, variables)} />);
+      push(<RunView dir={RUNS} run={startRun(RUNS, repo, args, variables)} />);
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not start", message: String(error) });
+      await showFailureToast(error, { title: "Could not start" });
     }
   };
 }
 
-async function runInTerminal(repo: string, cmd: string, needsConfirm: boolean) {
-  if (!(await confirmed(cmd, needsConfirm))) return;
+async function runInTerminal(repo: string, args: string[], needsConfirm: boolean) {
+  if (!(await confirmed(args, needsConfirm))) return;
   const { terminal } = getPreferenceValues<Preferences>();
   try {
     await closeMainWindow();
-    await promisify(execFile)("/usr/bin/osascript", ["-e", SCRIPTS[terminal], inRepo(repo, cmd)]);
+    await runAppleScript(SCRIPTS[terminal], [inRepo(repo, args)]);
   } catch (error) {
-    await Clipboard.copy(inRepo(repo, cmd));
+    await Clipboard.copy(inRepo(repo, args));
     await showHUD(`${terminal} unavailable, command copied`);
-    await showToast({ style: Toast.Style.Failure, title: terminal, message: String(error) });
+    await showFailureToast(error, { title: terminal });
   }
 }
 
@@ -123,7 +121,7 @@ function PlaybookActions({ repo, playbook }: { repo: string; playbook: Playbook 
         {playbook.tags.length > 0 && (
           <ActionPanel.Submenu title="Run Only Tag…" icon={Icon.Tag} shortcut={{ modifiers: ["cmd"], key: "t" }}>
             {playbook.tags.map((tag) => (
-              <Action key={tag} title={tag} onAction={() => run(build({ tag }), true)} />
+              <Action key={tag} title={tag} icon={Icon.Tag} onAction={() => run(build({ tag }), true)} />
             ))}
           </ActionPanel.Submenu>
         )}
@@ -159,19 +157,19 @@ function PlaybookActions({ repo, playbook }: { repo: string; playbook: Playbook 
   );
 }
 
-function ShortcutActions({ repo, cmd }: { repo: string; cmd: string }) {
+function ShortcutActions({ repo, args }: { repo: string; args: string[] }) {
   const run = useRunner(repo);
-  const needsConfirm = !isReadOnly(cmd);
+  const needsConfirm = !isReadOnly(args);
   const { terminal } = getPreferenceValues<Preferences>();
   return (
     <ActionPanel>
-      <Action title="Run" icon={Icon.Play} onAction={() => run(cmd, needsConfirm)} />
+      <Action title="Run" icon={Icon.Play} onAction={() => run(args, needsConfirm)} />
       <Action
         title={`Run in ${terminal}`}
         icon={Icon.Terminal}
-        onAction={() => runInTerminal(repo, cmd, needsConfirm)}
+        onAction={() => runInTerminal(repo, args, needsConfirm)}
       />
-      <Action.CopyToClipboard title="Copy Command" content={inRepo(repo, cmd)} />
+      <Action.CopyToClipboard title="Copy Command" content={inRepo(repo, args)} />
     </ActionPanel>
   );
 }
@@ -180,7 +178,7 @@ export default function Command() {
   const preferences = getPreferenceValues<Preferences>();
   const repo = expand(preferences.repo);
   const dir = preferences.playbookDir?.trim() || ".";
-  if (!existsSync(join(repo, dir))) {
+  if (!statSync(join(repo, dir), { throwIfNoEntry: false })?.isDirectory()) {
     return (
       <List>
         <List.EmptyView
@@ -222,11 +220,11 @@ export default function Command() {
       <List.Section title="README Shortcuts">
         {shortcuts(repo).map((s) => (
           <List.Item
-            key={s.command}
+            key={commandLine(s.args)}
             title={s.title}
             icon={Icon.Bolt}
-            keywords={s.command.split(/[\s/]+/)}
-            actions={<ShortcutActions repo={repo} cmd={s.command} />}
+            keywords={s.args.flatMap((a) => a.split(/[\s/]+/))}
+            actions={<ShortcutActions repo={repo} args={s.args} />}
           />
         ))}
       </List.Section>

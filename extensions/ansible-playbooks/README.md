@@ -40,7 +40,8 @@ in the playbook are found automatically.
     |---|---|
     | `packages` | Install packages |
 
-Commands in a `bash` block under `## Shortcuts` become list items. The comment above a command is its title.
+Commands starting with `ansible` in a `bash` block under `## Shortcuts` become list items. The comment above a command is
+its title. They run without a shell, so lines with pipes, redirects or variables are left out.
 
     ## Shortcuts
 

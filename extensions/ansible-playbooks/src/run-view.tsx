@@ -38,10 +38,11 @@ export function RunView({ dir, run }: { dir: string; run: Run }) {
         <ActionPanel>
           <Action.Open
             title="Open Log"
+            icon={Icon.Document}
             target={logFile(dir, run.id)}
             application={getPreferenceValues<Preferences>().editor}
           />
-          <Action.CopyToClipboard title="Copy Log" content={log} />
+          <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Log" content={log} />
           {state === "running" && (
             <Action
               title="Cancel Run"

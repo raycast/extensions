@@ -10,7 +10,7 @@ export interface Playbook {
 }
 export interface Shortcut {
   title: string;
-  command: string;
+  args: string[];
 }
 
 export const expand = (p: string) => p.replace(/^~(?=\/|$)/, homedir());
@@ -78,7 +78,10 @@ export function shortcuts(repo: string): Shortcut[] {
   let title = "";
   for (const line of block.split("\n")) {
     if (line.startsWith("# ")) title = line.slice(2);
-    else if (line.startsWith("ansible")) result.push({ title: title || line, command: line });
+    else if (line.startsWith("ansible")) {
+      const args = parseArguments(line);
+      if (args) result.push({ title: title || line, args });
+    }
   }
   return result;
 }
@@ -107,8 +110,29 @@ export function inventory(repo: string, option?: string): { groups: string[]; ho
   return { groups: [...groups], hosts: [...hosts] };
 }
 
-export const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
-export const inRepo = (repo: string, command: string) => `cd ${quote(repo)} && ${command}`;
+/** Quotes an argument for display and for typing into a terminal. */
+export const quote = (s: string) => (/^[\w./:@,+-][\w./:=@,+-]*$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+export const commandLine = (args: string[]) => args.map(quote).join(" ");
+export const inRepo = (repo: string, args: string[]) => `cd ${quote(repo)} && ${commandLine(args)}`;
+
+/**
+ * Splits a README command into arguments without a shell. Returns undefined for lines that need one
+ * (pipes, redirects, variables, command substitution) or have an unclosed quote.
+ */
+export function parseArguments(line: string): string[] | undefined {
+  const args: string[] = [];
+  const token =
+    /\s+|#.*$|((?:'[^']*'|"[^"$`\\]*"|\\.|[^\s'"\\|&;<>()$`#])(?:'[^']*'|"[^"$`\\]*"|\\.|[^\s'"\\|&;<>()$`])*)/y;
+  while (token.lastIndex < line.length) {
+    const match = token.exec(line);
+    if (!match) return undefined;
+    if (match[1])
+      args.push(
+        match[1].replace(/'([^']*)'|"([^"]*)"|\\(.)/g, (_, single, double, escaped) => single ?? double ?? escaped),
+      );
+  }
+  return args;
+}
 
 export interface CommandOptions {
   inventory?: string;
@@ -117,17 +141,14 @@ export interface CommandOptions {
   dryRun?: boolean;
 }
 
-export const command = (path: string, options: CommandOptions = {}) =>
-  [
-    "ansible-playbook",
-    options.inventory && `-i ${quote(options.inventory)}`,
-    quote(path),
-    options.tag && `--tags ${options.tag}`,
-    options.limit && `--limit ${quote(options.limit)}`,
-    options.dryRun && "--check --diff",
-  ]
-    .filter(Boolean)
-    .join(" ");
+export const command = (path: string, options: CommandOptions = {}) => [
+  "ansible-playbook",
+  ...(options.inventory ? ["-i", options.inventory] : []),
+  path,
+  ...(options.tag ? ["--tags", options.tag] : []),
+  ...(options.limit ? ["--limit", options.limit] : []),
+  ...(options.dryRun ? ["--check", "--diff"] : []),
+];
 
 /** Only commands that cannot change anything run without confirmation. */
-export const isReadOnly = (cmd: string) => /(^|\s)(--check|-m ping)(\s|$)/.test(cmd);
+export const isReadOnly = (args: string[]) => args.includes("--check") || args[args.indexOf("-m") + 1] === "ping";
