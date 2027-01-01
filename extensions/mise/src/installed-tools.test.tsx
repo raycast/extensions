@@ -74,6 +74,30 @@ describe("Installed Tools", () => {
     );
   });
 
+  it.each([
+    { version: "2026.12.21", missing: undefined, args: ["upgrade", "--inactive", "jq"] },
+    { version: "2026.12.21", missing: true, args: ["upgrade", "--global", "jq"] },
+    { version: undefined, missing: undefined, args: ["upgrade", "jq"] },
+  ])(
+    "upgrades an inactive row with Include inactive tools off (mise $version, configured but missing $missing)",
+    async ({ version: running, missing, args }) => {
+      setup();
+      useCachedPromiseFixtures.set(
+        listInstalled,
+        parseInstalled(lsFixture).map((tool) => ({ ...tool, missing })),
+      );
+      vi.spyOn(version, "readVersion").mockResolvedValue(running ? { version: running } : undefined);
+      const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+      vi.spyOn(exec, "miseJson").mockResolvedValue([]);
+      const { root } = await render(<Command {...launch} />);
+      const jq = root.findAllByType(List.Item).find((n) => n.props.title === "jq");
+      const panel = await render(jq?.props.actions);
+      const action = panel.root.findAllByType(Action).find((n) => n.props.title === "Upgrade");
+      await flush(() => action?.props.onAction());
+      expect(runMise).toHaveBeenCalledWith(expect.objectContaining({ path: "/bin/sh" }), args, expect.anything());
+    },
+  );
+
   it("uninstalls a configured version through unuse on its config file when the preference is on", async () => {
     setup();
     mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, uninstallRemovesConfig: true });

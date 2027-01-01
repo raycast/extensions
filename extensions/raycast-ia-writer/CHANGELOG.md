@@ -1,5 +1,9 @@
 # iAWriter Changelog
 
+## [Fix Missing Auth Token] - 2027-01-01
+
+- [Fix] Quick Note no longer opens iA Writer with an invalid auth token when none is set, and now shows where to find and add it
+
 ## [Update] - 2024-12-13
 
 - [New] add daily note command [@chewhx](https://github.com/chewhx)

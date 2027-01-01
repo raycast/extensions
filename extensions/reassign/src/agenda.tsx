@@ -102,12 +102,12 @@ function KindFilterActions(props: KindFilter) {
   return (
     <>
       <Action
-        title={props.hideNonBlocking ? "Show Non-Blocking Blocks" : "Hide Non-Blocking Blocks"}
+        title={props.hideNonBlocking ? "Show Non-Blocking Activities" : "Hide Non-Blocking Activities"}
         icon={props.hideNonBlocking ? Icon.Eye : Icon.EyeDisabled}
         onAction={props.onToggleNonBlocking}
       />
       <Action
-        title={props.hideReference ? "Show Reference Blocks" : "Hide Reference Blocks"}
+        title={props.hideReference ? "Show Reference Activities" : "Hide Reference Activities"}
         icon={props.hideReference ? Icon.Eye : Icon.EyeDisabled}
         onAction={props.onToggleReference}
       />
@@ -119,11 +119,11 @@ function KindFilterActions(props: KindFilter) {
 function SearchAction() {
   return (
     <Action.Push
-      title="Search Blocks…"
+      title="Search Activities…"
       icon={Icon.MagnifyingGlass}
       // Raycast on Windows binds ctrl+f to the Emacs "move right" key by default.
       shortcut={crossShortcut({ modifiers: ["cmd"], key: "f" }, { modifiers: ["ctrl", "shift"], key: "f" })}
-      target={<SearchView navigationTitle="Search Blocks" />}
+      target={<SearchView navigationTitle="Search Activities" />}
     />
   );
 }
@@ -237,11 +237,11 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
       isLoading={isLoading}
       isShowingDetail={Boolean(model) && !isEmpty && showingDetail}
       navigationTitle={`Agenda · ${dayLabel}`}
-      searchBarPlaceholder="Filter blocks by name, area, or activity"
+      searchBarPlaceholder="Filter activities by name, area, or activity type"
       searchBarAccessory={
         model && hasFilters ? (
-          <List.Dropdown tooltip="Filter by area or activity" value={filter} onChange={setFilter}>
-            <List.Dropdown.Item title="All Blocks" value="all" />
+          <List.Dropdown tooltip="Filter by area or activity type" value={filter} onChange={setFilter}>
+            <List.Dropdown.Item title="All Activities" value="all" />
             {filterOptions.areas.length > 0 && (
               <List.Dropdown.Section title="Areas">
                 {filterOptions.areas.map((area) => (
@@ -255,7 +255,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
               </List.Dropdown.Section>
             )}
             {filterOptions.activities.length > 0 && (
-              <List.Dropdown.Section title="Activities">
+              <List.Dropdown.Section title="Activity Types">
                 {filterOptions.activities.map((activity) => (
                   <List.Dropdown.Item key={activity.id} title={activity.name} value={`activity:${activity.id}`} />
                 ))}
@@ -302,11 +302,11 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
       {isEmpty && (
         <List.EmptyView
           icon={isFiltered ? Icon.Filter : Icon.Calendar}
-          title={isFiltered ? "No blocks match" : "Nothing planned"}
+          title={isFiltered ? "No activities match" : "Nothing planned"}
           description={
             isFiltered
-              ? "Pick another area or activity, or clear the filter."
-              : `You have no blocks for ${dayLabel.toLowerCase()}.`
+              ? "Pick another area or activity type, or clear the filter."
+              : `You have no activities for ${dayLabel.toLowerCase()}.`
           }
           actions={
             <ActionPanel>
@@ -321,7 +321,11 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                   }}
                 />
               )}
-              <Action title="Add Block…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block", { date })} />
+              <Action
+                title="Add Activity…"
+                icon={Icon.Plus}
+                onAction={() => openCommand("add", "Add Activity", { date })}
+              />
               <OpenInboxAction />
               {navSection()}
             </ActionPanel>
@@ -447,7 +451,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
   function placeholderActions(date: string) {
     return (
       <ActionPanel>
-        <Action title="Add Block…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block", { date })} />
+        <Action title="Add Activity…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Activity", { date })} />
         <Action.OpenInBrowser title="Open Day in Reassign" url={webDayUrl(date)} />
         {navSection()}
       </ActionPanel>
@@ -459,7 +463,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
       isLoading={isLoading}
       isShowingDetail={hasAnyEvent && showingDetail}
       navigationTitle={`Agenda · Next ${WEEK_DAYS} Days`}
-      searchBarPlaceholder="Filter blocks by name, area, or activity"
+      searchBarPlaceholder="Filter activities by name, area, or activity type"
     >
       {filteredDays.map(({ day, events }) => (
         <List.Section key={day.date} title={relativeDayLabel(day.date, todayIso)} subtitle={String(events.length)}>
@@ -468,8 +472,8 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
               icon={day.model.events.length > 0 ? Icon.EyeDisabled : Icon.Calendar}
               title={
                 day.model.events.length > 0
-                  ? "All blocks hidden by the filter"
-                  : "Nothing planned — press Enter to add a block"
+                  ? "All activities hidden by the filter"
+                  : "Nothing planned — press Enter to add an activity"
               }
               actions={placeholderActions(day.date)}
             />

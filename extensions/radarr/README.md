@@ -8,8 +8,8 @@ A comprehensive Raycast extension that provides full integration with your Radar
 
 ### 🔍 Movie Management
 
-- **Search Movies** - Search and add new movies to your collection with detailed previews
-- **Movie Library** - Browse and manage your existing movie collection
+- **Search Movies** - Search and add new movies to your collection with detailed previews, choosing their tags as you add them
+- **Movie Library** - Browse and manage your existing movie collection, and edit a movie's tags
 - **Missing Movies** - View wanted/missing movies with availability status
 - **Unmonitored Movies** - Manage movies that are not being monitored
 

@@ -2,7 +2,7 @@
 
 Search the web, read any public page as Markdown, and get structured data from 1,200+ sites with [Bright Data](https://brightdata.com/?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension). Bright Data handles proxies, CAPTCHAs and bot detection, so pages that block ordinary requests still load.
 
-> **Pricing:** Bright Data is a paid service with a monthly free tier. Every account gets 5,000 free credits a month, with no credit card required. One search, page read or scraper record uses one credit. Usage beyond the free tier is paid. See [Bright Data pricing](https://brightdata.com/pricing?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension).
+> **Pricing:** Bright Data is a paid service with a monthly free tier. Every account gets 5,000 free credits a month. One search, page read or scraper record uses one credit. Reading pages also needs a verified business email and a payment method on the account. Usage beyond the free tier is paid. See [Bright Data pricing](https://brightdata.com/pricing?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=raycast-extension).
 
 ## Setup
 

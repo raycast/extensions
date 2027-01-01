@@ -11,10 +11,8 @@ import { percentage, speed, transferSize } from "../display";
 import { showCommand } from "../launch";
 
 export default function Transfers() {
-  const { data, error, isLoading, revalidate } = useDownloads();
-  const tasks = error
-    ? []
-    : data?.filter((item) => item.status !== "done").slice(0, 12);
+  const { data, error, isLoading, revalidate } = useDownloads("unfinished");
+  const tasks = error ? [] : data?.slice(0, 12);
   return (
     <Widget.List
       layout="rows"

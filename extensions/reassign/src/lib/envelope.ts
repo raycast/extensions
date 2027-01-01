@@ -41,7 +41,7 @@ export function receiptNotice(receipt: { results?: BatchResultRow[] } | undefine
 }
 
 /** The toast line for `left_group` when the row has no note. */
-export const LEFT_GROUP_NOTE = "The block is no longer in its group.";
+export const LEFT_GROUP_NOTE = "The activity is no longer in its group.";
 
 /**
  * The group `notes` of the applied rows as one line, or undefined. A note tells
@@ -99,6 +99,8 @@ export function needsSignIn(code: ClientCode): boolean {
 }
 
 export function toClientCode(code: string | undefined, status: number): ClientCode {
+  // Since reassign#2346 the plan gate sends its own code. A calendar sync refusal still sends `permission`.
+  if (code === "plan_required") return "permission";
   if (code && Object.hasOwn(KNOWN_CODES, code)) return code as ErrorCode;
   if (status === 429) return "rate_limited";
   if (status === 503) return "internal";

@@ -14,6 +14,9 @@ import { openCodexApp } from "./utils/launch";
 import { revalidateWithToast } from "./utils/raycast";
 import { calculateRecentTokenUsage } from "./utils/token-usage";
 import {
+  estimateRunway,
+  weeklyMinutes,
+  quotaWindows,
   creditBalance,
   creditNumber,
   readCredits,
@@ -67,6 +70,10 @@ function RateLimitsSection({
   onRefresh: () => Promise<CodexUsage | undefined>;
 }) {
   const rows = buildRateLimitRows(data);
+  const weekly = quotaWindows(data.rateLimits).find(
+    (window) => window.duration === weeklyMinutes,
+  );
+  const forecast = weekly && estimateRunway(weekly, Date.now());
   // Codex says this permission overrides the percentages, so a blocked
   // account must not look like it has healthy quota left.
   const isUsageBlocked = data.rateLimits.ordinaryUsageAllowed === false;
@@ -82,6 +89,24 @@ function RateLimitsSection({
           actions={<UsageActions onRefresh={onRefresh} />}
         />
       ) : null}
+      {forecast && !isUsageBlocked && (
+        <List.Item
+          title="Weekly Forecast"
+          subtitle="At current pace"
+          icon={{
+            source: Icon.LineChart,
+            tintColor: forecast.lastsUntilReset ? Color.Green : Color.Orange,
+          }}
+          accessories={[
+            {
+              text: forecast.lastsUntilReset
+                ? "Lasts until reset"
+                : `May run out ${formatResetDate(forecast.exhaustedAt / 1000)}`,
+            },
+          ]}
+          actions={<UsageActions onRefresh={onRefresh} />}
+        />
+      )}
       {rows.map((row) => {
         const remaining = Math.max(
           0,

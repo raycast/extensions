@@ -8,7 +8,13 @@ export const shortcut = (
   extra: ('shift' | 'opt')[] = [],
 ): Keyboard.Shortcut => ({
   macOS: { modifiers: ['cmd', ...extra], key },
-  Windows: { modifiers: ['ctrl', ...extra], key },
+  Windows: {
+    modifiers: [
+      'ctrl',
+      ...extra.map((modifier) => (modifier === 'opt' ? 'alt' : modifier)),
+    ],
+    key,
+  },
 });
 export async function saveGradient(g: Gradient, ref?: EntryRef) {
   const saved = await library.save(

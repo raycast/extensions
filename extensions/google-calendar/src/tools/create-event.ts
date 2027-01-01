@@ -8,6 +8,7 @@ import {
   requireLabel,
 } from "../lib/calendar-resources";
 import {
+  addOrganizer,
   buildEventResource,
   describeEventInput,
   getNotificationLevel,
@@ -41,7 +42,10 @@ type Input = {
   description?: string;
   /** Physical or virtual location text. */
   location?: string;
-  /** Comma-separated required guest emails. `attendees` is a backwards-compatible alias. */
+  /**
+   * Comma-separated required guest emails. `attendees` is a backwards-compatible alias.
+   * The current user is added automatically on their primary calendar.
+   */
   requiredAttendees?: string;
   /** Backwards-compatible comma-separated required guest emails. */
   attendees?: string;
@@ -139,6 +143,7 @@ const tool = async (input: Input) => {
     defaultDurationMinutes: Number(preferences.defaultEventDuration ?? 30),
     addSignature: Boolean(preferences.addSignature),
   });
+  requestBody.attendees = await addOrganizer(calendar, calendarId, requestBody.attendees);
   const requestParams: calendar_v3.Params$Resource$Events$Insert & Partial<EventLabelVersionParams> = {
     calendarId,
     requestBody,
