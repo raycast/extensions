@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FieldGrid MCP Server] - 2027-01-01
+
+- Add FieldGrid to the official registry: 20 read-only public web data tools across Google Ads Transparency Center, Apple App Store, Google Play, Shopify, Chrome Web Store, ATS job boards (Greenhouse, Lever, Ashby), Y Combinator, Hacker News and Bluesky, with native Skills over MCP and 3 workflow prompts. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with no account or API key required for the free tier (15 calls/day per IP), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Overchat MCP Server] - 2027-01-01
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -438,6 +442,7 @@ Explain how failed requests and successful empty results are billed.
 ## [Update Search Fragments Description] - 2026-12-17
 
 - Search Fragments' entry now leads with the verdict engine: a sourced answer, leads to follow, or not reachable. It keeps "Built to decline rather than guess" and the note that it also checks specific factual claims.
+
 ## [Add Terno MCP Server] - 2026-12-21
 
 - Add Terno to the official registry to search and read email across connected accounts using the local MCP server bundled with Terno for macOS.
@@ -545,6 +550,7 @@ Explain how failed requests and successful empty results are billed.
 ## [Add Grades.com Reviews MCP] - 2026-12-21
 
 - Add Grades.com Reviews MCP to the official registry: review management from your AI assistant (read and search reviews, draft replies you confirm, send review requests, check AI Reputation). Hosted Streamable HTTP server at https://mcp.grades.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Grades.com account is required.
+
 ## [Add AdBanana MCP Server] - 2026-12-21
 
 - Add AdBanana to the official registry: AI fashion photoshoots, virtual try-on, AI product photos, AI ad creatives, product videos and marketplace-ready sizes from your product photos. Hosted Streamable HTTP server at https://api.adbanana.co/v1/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AdBanana account is required.
@@ -724,6 +730,7 @@ Explain how failed requests and successful empty results are billed.
 ## [Add Flowboost MCP Server] - 2026-12-17
 
 - Add Flowboost to the official registry: a hosted MCP server for analyzing and managing Google Ads (Wolfy analysis, automations, reports and Shopping product labels). Streamable HTTP at https://app.flowboost.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Chime Scheduler entry] - 2026-12-17
 
 - Update the Chime Scheduler entry: it now posts to 15 networks, and first comments are no longer offered.
@@ -1345,7 +1352,6 @@ Explain how failed requests and successful empty results are billed.
 
 - Add NodeRings to the official registry: official MCP server for NodeRings, a marketplace for VPS providers, founded in 2025. Search live VPS plans, and manage VMs, DNS and support tickets, after OAuth sign-in. Hosted Streamable HTTP server at https://mcp.noderings.com/mcp with OAuth 2.0 (PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
-
 ## [Add kosa8 MCP Server] - 2026-12-07
 
 - Add kosa8 to the official registry: sealed microVM sandboxes for agents (commands, files, preview URLs, snapshots and forks) with host-enforced egress rules and a signed audit log. Hosted Streamable HTTP server at https://api.kosa8.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A kosa8 account is required; the Starter tier is free with no card.
@@ -1425,7 +1431,6 @@ Explain how failed requests and successful empty results are billed.
 ## [Update Glasp description] - 2026-12-03
 
 - Update the Glasp entry: 11 tools (10 read-only), and saving to bookmarks can come with the connection and cannot be turned off on its own.
-
 
 ## [Add Buddy.Works MCP Server] - 2026-12-03
 
