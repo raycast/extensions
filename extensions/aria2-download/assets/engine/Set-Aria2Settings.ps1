@@ -48,14 +48,37 @@ try {
     $diff = Compare-Aria2Settings -Old $oldSettings -New $newSettings
 
     $null = Initialize-Aria2StateLayout -Paths $paths
-    Save-Aria2Settings -Path $paths.SettingsFile -Settings $newSettings
     $secret = Initialize-Aria2SecretFile -Paths $paths
-    $null = New-Aria2RuntimeConf -Settings $newSettings -Secret $secret -Paths $paths
+    $tempConf = $paths.RuntimeConfFile + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        $null = New-Aria2RuntimeConf -Settings $newSettings -Secret $secret -Paths $paths -ConfPath $tempConf
+        Save-Aria2Settings -Path $paths.SettingsFile -Settings $newSettings
+        Move-Item -LiteralPath $tempConf -Destination $paths.RuntimeConfFile -Force
+        $null = Set-Aria2SecretAcl -Path $paths.RuntimeConfFile
+    } finally {
+        if (Test-Path -LiteralPath $tempConf -PathType Leaf) {
+            Remove-Item -LiteralPath $tempConf -Force -ErrorAction SilentlyContinue
+        }
+    }
 
-    $restartRequired = $false
-    if ($diff.Changed) {
-        $oldPort = [int]$oldSettings['rpcPort']
-        $restartRequired = [bool](Test-Aria2RpcAvailable -Port $oldPort -Secret $secret -TimeoutMs 1200)
+    $nonDaemonKeys = @('autoStartOnAdd', 'notifications', 'autoStopWhenIdle')
+    $daemonChangedKeys = @($diff.ChangedKeys | Where-Object { $nonDaemonKeys -notcontains $_ })
+    $watcherChanged = ($diff.ChangedKeys -contains 'notifications') -or ($diff.ChangedKeys -contains 'autoStopWhenIdle')
+    $oldPort = [int]$oldSettings['rpcPort']
+    $rpcUp = [bool](Test-Aria2RpcAvailable -Port $oldPort -Secret $secret -TimeoutMs 1200)
+    $restartRequired = ($daemonChangedKeys.Count -gt 0) -and $rpcUp
+
+    if ($watcherChanged -and $rpcUp) {
+        try {
+            if ([bool]$newSettings['notifications'] -or [bool]$newSettings['autoStopWhenIdle']) {
+                # Watch-Aria2.ps1 reloads notifications and autoStopWhenIdle on each poll,
+                # so keep the running watcher alive to preserve completion/idle state.
+                $null = Start-Aria2Watcher -Paths $paths
+            } else {
+                Stop-Aria2Watcher -Paths $paths
+            }
+        } catch {
+        }
     }
 
     Write-Output (ConvertTo-Aria2Json -Value ([ordered]@{ ok = $true; restartRequired = $restartRequired }) -Compress)

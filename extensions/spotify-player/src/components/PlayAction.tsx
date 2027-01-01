@@ -45,7 +45,6 @@ export function PlayAction({ id, type, playingContext, onPlay, tracksToQueue }: 
           title: message.toLowerCase().includes("no active device") ? "No active device" : "Failed to play",
           primaryAction: {
             title: "Copy Error",
-            shortcut: { macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } },
             onAction: async () => {
               await Clipboard.copy(message);
             },

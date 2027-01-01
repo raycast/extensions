@@ -72,7 +72,7 @@
       "type": "textfield",
       "required": false,
       "title": "Tesseract language",
-      "description": "Language which will be used for OCR. Run tesseract --list-langs in your terminal for list of available languages.",
+      "description": "Language which will be used for OCR. Join several with +, e.g. jpn+eng. Run tesseract --list-langs in your terminal for list of available languages.",
       "placeholder": "Tesseract language",
       "default": "eng"
     },

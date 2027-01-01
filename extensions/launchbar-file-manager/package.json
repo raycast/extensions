@@ -5,6 +5,9 @@
   "description": "Browse files LaunchBar-style with the keyboard, preview them, and copy, move, rename or trash files, including the Finder selection.",
   "icon": "icon.png",
   "author": "imed",
+  "contributors": [
+    "jordan_lian"
+  ],
   "license": "MIT",
   "platforms": [
     "macOS"

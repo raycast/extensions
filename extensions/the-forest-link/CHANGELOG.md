@@ -1,3 +1,7 @@
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add a **Forest Walks** widget that shows a website to visit today and your recent walks above Raycast's root search.
+
 ## [Plant Bare Domains] - 2026-10-12
 
 - Accept domains such as `example.com` in Plant a Website and the Plant Website AI tool, defaulting to HTTPS.

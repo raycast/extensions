@@ -1,34 +1,14 @@
-import { useFetch } from "@raycast/utils";
-
-import { ApiHeaders, ApiUrls } from "@/api/helpers";
+import { ApiPaths } from "@/api/helpers";
+import { type EntitiesOptions, useEntities } from "@/hooks/useEntities";
 import { ProductObject } from "@/types/product";
-import { ApiPaginatedResponse, Filters, UseFetchOptions } from "@/types/utils";
 
-type Props = {
-  filters?: Filters<ProductObject>;
-  options?: UseFetchOptions<ApiPaginatedResponse<ProductObject[]>>;
-};
-
-export function useProducts(
-  { filters, options }: Props = {
-    filters: {
-      limit: 100,
-      offset: 0,
-    },
-  },
-) {
-  const endpoint = new URL(ApiUrls.products);
-  Object.entries(filters ?? {}).forEach(([key, value]) => endpoint.searchParams.append(key, String(value)));
-
-  const { data, error, isLoading, mutate } = useFetch<ApiPaginatedResponse<ProductObject[]>>(endpoint.href, {
-    headers: ApiHeaders,
-    ...options,
-  });
+export function useProducts(options?: EntitiesOptions) {
+  const { data, isLoading, pagination, mutate } = useEntities<ProductObject>(ApiPaths.products, options);
 
   return {
-    productsData: data?.entities,
-    productsError: error,
+    productsData: data,
     productsIsLoading: isLoading,
+    productsPagination: pagination,
     productsMutate: mutate,
   };
 }

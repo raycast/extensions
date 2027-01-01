@@ -11,6 +11,8 @@ import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatDefinitionText, formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { matchLetterTiles } from "../utils/letter-tiles";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface WritingSelectionTrainingProps {
   items: MixedTrainingItem[];
@@ -24,6 +26,7 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
   const [queue, setQueue] = useState<MixedTrainingItem[]>([...items]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedLetters, setSelectedLetters] = useState<string[]>([]);
+  const [pendingText, setPendingText] = useState("");
   const [showResult, setShowResult] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const resultsRef = useRef<GenericTrainingResultItem[]>([]);
@@ -34,6 +37,7 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
   function selectLetter(letter: string) {
     if (showResult) return;
     setSelectedLetters([...selectedLetters, letter]);
+    setPendingText("");
   }
 
   function checkAnswer() {
@@ -95,6 +99,7 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
     if (currentIndex < queue.length - 1) {
       setCurrentIndex(currentIndex + 1);
       setSelectedLetters([]);
+      setPendingText("");
       setShowResult(false);
       setIsCorrect(false);
     } else if (onComplete) {
@@ -133,21 +138,10 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
   function handleSearchTextChange(text: string) {
     if (showResult) return;
 
-    // Validate that every character in the new text can be formed from available options
-    const pool = [...payload.options];
-    const validChars: string[] = [];
-    for (const char of text) {
-      const idx = pool.indexOf(char);
-      if (idx !== -1) {
-        validChars.push(char);
-        pool.splice(idx, 1);
-      }
-    }
-
-    // Only accept if all typed characters are valid options
-    if (validChars.length === text.length) {
-      setSelectedLetters(validChars);
-    }
+    const match = matchLetterTiles(text, payload.options);
+    if (!match) return;
+    setSelectedLetters(match.tiles);
+    setPendingText(match.pending);
   }
 
   const currentAnswer = selectedLetters.join("");
@@ -165,9 +159,9 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
 
   return (
     <List
-      navigationTitle={`Writing (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
+      navigationTitle={`Writing (${formatTrainingProgress(currentIndex, items.length, progress)})`}
       filtering={false}
-      searchText={currentAnswer}
+      searchText={currentAnswer + pendingText}
       onSearchTextChange={handleSearchTextChange}
       searchBarPlaceholder="Type your answer..."
     >

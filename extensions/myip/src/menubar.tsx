@@ -1,8 +1,11 @@
 import { MenuBarExtra, Icon, Clipboard, showHUD } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
+import { isIP } from "node:net";
 import { networkInterfaces } from "os";
+import { getPublicIPv4 } from "./ip";
 
 const PUBLIC_IPS_MAX_AGE_MS = 15 * 60 * 1000;
+const PUBLIC_IPV6_URL = "https://api6.ipify.org";
 
 type Ips = { ipv4?: string; ipv6?: string };
 type Adapter = Ips & { name: string; internal: boolean };
@@ -24,18 +27,27 @@ function readAdapters(): Adapter[] {
   return adapters;
 }
 
+async function fetchPublicIPv6(): Promise<string | undefined> {
+  try {
+    const response = await fetch(PUBLIC_IPV6_URL, {
+      signal: AbortSignal.timeout(5_000),
+      headers: { "User-Agent": "raycast-myip/1.0" },
+    });
+    if (!response.ok) return undefined;
+
+    const address = (await response.text()).trim();
+    return isIP(address) === 6 ? address : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchPublicIps(): Promise<Ips> {
-  const fetchIp = async (url: string): Promise<string | undefined> => {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return undefined;
-      return (await res.text()).trim() || undefined;
-    } catch {
-      return undefined;
-    }
+  const [ipv4, ipv6] = await Promise.allSettled([getPublicIPv4(), fetchPublicIPv6()]);
+  return {
+    ipv4: ipv4.status === "fulfilled" ? ipv4.value : undefined,
+    ipv6: ipv6.status === "fulfilled" ? ipv6.value : undefined,
   };
-  const [ipv4, ipv6] = await Promise.all([fetchIp("https://api.ipify.org"), fetchIp("https://api6.ipify.org")]);
-  return { ipv4, ipv6 };
 }
 
 async function copyIp(label: string, ip: string | undefined) {
@@ -92,16 +104,20 @@ export default function Command() {
 
   const fingerprint = connected.map((a: Adapter) => `${a.name}|${a.ipv4 ?? ""}|${a.ipv6 ?? ""}`).join(",");
   const isStale = !cache || Date.now() - cache.fetchedAt > PUBLIC_IPS_MAX_AGE_MS;
-  const shouldFetch = cache?.fingerprint !== fingerprint || isStale;
+  const shouldFetch = !cache?.ips.ipv4 || cache.fingerprint !== fingerprint || isStale;
 
-  const { isLoading, revalidate } = usePromise(fetchPublicIps, [], {
+  const {
+    data: fetchedIps,
+    isLoading,
+    revalidate,
+  } = usePromise(fetchPublicIps, [], {
     execute: shouldFetch,
     onData: (ips) => {
       if (ips.ipv4 || ips.ipv6) setCache({ ips, fingerprint, fetchedAt: Date.now() });
     },
   });
 
-  const publicIps = cache?.ips ?? {};
+  const publicIps = (fetchedIps?.ipv4 ? fetchedIps : cache?.ips) ?? {};
   const menubarOptions: MenubarOption[] = [
     { name: "Public IPv4", ip: publicIps.ipv4 },
     { name: "Public IPv6", ip: publicIps.ipv6 },

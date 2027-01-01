@@ -76,7 +76,7 @@
     "fs-extra": "^11.2.0",
     "minecraft-server-util": "^5.4.4",
     "modern-async": "^2.0.0",
-    "prismarine-nbt": "^2.7.0",
+    "nbtify": "^2.2.0",
     "react-if": "^4.1.5",
     "use-async-effect": "^2.2.7"
   },

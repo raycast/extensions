@@ -12,6 +12,10 @@ import type {
   SearchStyle,
   SourceSetOption,
 } from "./types";
+import tablerSvgNames from "./tabler-svg-names.json";
+
+const TABLER_LIBRARIES = new Set(["tabler", "tabler-icons", "iconify-tabler"]);
+const TABLER_SVG_ALIASES: Record<string, string> = tablerSvgNames.aliases;
 
 type ApiResponse = {
   icons?: unknown;
@@ -56,6 +60,7 @@ export async function searchIcons(
   if (options.style !== "all") url.searchParams.set("style", options.style);
 
   const response = await fetch(url.toString(), {
+    redirect: "error",
     headers: {
       accept: "application/json",
       authorization: `Bearer ${options.token}`,
@@ -184,8 +189,8 @@ function normalizeIcon(value: unknown): IconSearchIcon | undefined {
   };
 }
 
-function getPreviewUrls(
-  icon: Record<string, unknown>,
+export function getPreviewUrls(
+  icon: { svgUrl?: unknown; previewUrls?: unknown },
   library: string,
   name: string,
 ): string[] {
@@ -194,16 +199,34 @@ function getPreviewUrls(
   const add = (value: unknown) => {
     const url = stringFrom(value).trim();
     if (!url) return;
-    if (url.startsWith("/")) {
-      urls.add(`${API_BASE}${url}`);
-      return;
+    if (!/^(\/|https?:\/\/)/i.test(url)) return;
+    try {
+      const parsed = new URL(url, API_BASE);
+      if (!["https:", "http:"].includes(parsed.protocol)) return;
+      if (parsed.origin === "https://iconsearch.info") {
+        parsed.hostname = "www.iconsearch.info";
+      }
+      urls.add(parsed.toString());
+    } catch {
+      // Ignore malformed preview URLs returned by the catalog.
     }
-    if (url.startsWith("//")) {
-      urls.add(`https:${url}`);
-      return;
-    }
-    if (url.startsWith("https://") || url.startsWith("http://")) urls.add(url);
   };
+
+  const tablerName =
+    TABLER_LIBRARIES.has(library) && Object.hasOwn(TABLER_SVG_ALIASES, name)
+      ? TABLER_SVG_ALIASES[name]
+      : undefined;
+  if (tablerName) {
+    add(`${API_BASE}/api/svg/tabler/${tablerName}`);
+    add(`https://api.iconify.design/tabler/${tablerName}.svg`);
+    const filled = tablerName.endsWith("-filled");
+    const filename = filled
+      ? tablerName.slice(0, -"-filled".length)
+      : tablerName;
+    add(
+      `https://cdn.jsdelivr.net/npm/@tabler/icons@${tablerSvgNames.version}/icons/${filled ? "filled" : "outline"}/${filename}.svg`,
+    );
+  }
 
   add(icon.svgUrl);
   if (Array.isArray(icon.previewUrls)) icon.previewUrls.forEach(add);

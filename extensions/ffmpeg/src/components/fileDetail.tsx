@@ -4,15 +4,17 @@ import * as path from "path";
 import { Fragment } from "react";
 import { fileState$ } from "../managers/fileManager";
 import { FileType } from "../type/file";
+import { formatDb } from "../utils/ffmpeg";
 
 export function FileDetail() {
-  const loading = fileState$.loading.use();
+  const loading = fileState$.detailLoading.use();
   const selectedFilePath = fileState$.selectedFilePath.use();
   const fileInfo = fileState$.fileInfo.use();
   const fileSize = fileState$.fileSize.use();
   const fileType = fileState$.fileType.use();
   const hasAudioStream = fileState$.hasAudioStream.use();
   const previewImage = fileState$.previewImage.use();
+  const loudness = fileState$.loudness.use();
 
   const previewImagePath = previewImage[selectedFilePath];
   const markdownString = previewImagePath
@@ -79,6 +81,18 @@ export function FileDetail() {
                 </Fragment>
               );
             })}
+
+            {loudness && (
+              <>
+                <List.Item.Detail.Metadata.TagList title="Loudness">
+                  <List.Item.Detail.Metadata.TagList.Item text="EBU R128" color={Color.Purple} />
+                </List.Item.Detail.Metadata.TagList>
+                <List.Item.Detail.Metadata.Label title="Integrated" text={formatDb(loudness.integrated, "LUFS")} />
+                <List.Item.Detail.Metadata.Label title="Loudness Range" text={formatDb(loudness.lra, "LU")} />
+                <List.Item.Detail.Metadata.Label title="True Peak" text={formatDb(loudness.truePeak, "dBTP")} />
+                <List.Item.Detail.Metadata.Label title="Sample Peak" text={formatDb(loudness.samplePeak, "dBFS")} />
+              </>
+            )}
           </List.Item.Detail.Metadata>
         }
       />

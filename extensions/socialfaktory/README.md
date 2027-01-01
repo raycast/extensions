@@ -1,8 +1,8 @@
 # SocialFaktory
 
-Write, post and schedule X and LinkedIn posts in your brand's voice, and track scheduled posts and credits across TikTok, Instagram, YouTube, X, LinkedIn, Facebook and Pinterest, without leaving Raycast.
+Write, post and schedule X and LinkedIn posts in your brand's voice, and track scheduled posts and credits across TikTok, Instagram, YouTube, X, LinkedIn, Facebook, Pinterest and Threads, without leaving Raycast.
 
-[SocialFaktory](https://www.socialfaktory.com) runs a brand's social media from one place: it writes posts in the brand's own voice, generates short video, and schedules and publishes on TikTok, Instagram, YouTube, X, LinkedIn, Facebook and Pinterest. This extension brings the everyday parts of it to Raycast.
+[SocialFaktory](https://www.socialfaktory.com) runs a brand's social media from one place: it writes posts in the brand's own voice, generates short video, and schedules and publishes on TikTok, Instagram, YouTube, X, LinkedIn, Facebook, Pinterest and Threads. This extension brings the everyday parts of it to Raycast.
 
 ## Commands
 

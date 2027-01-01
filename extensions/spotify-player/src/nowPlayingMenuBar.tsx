@@ -51,9 +51,12 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
   // Determine if we should fetch from API based on spotify app state
   const isSpotifyActive = spotifyAppData?.state !== "NOT_RUNNING" && spotifyAppData?.state !== "NOT_PLAYING";
   const uriChanged = isSpotifyActive && uriFromSpotify !== spotifyAppData?.uri;
+  // Raycast can't find the Spotify app (not installed, or installed outside the usual locations), so only the API can
+  // tell what's playing.
+  const isSpotifyAppMissing = !spotifyAppDataIsLoading && !spotifyAppData;
 
   const { currentlyPlayingData, currentlyPlayingIsLoading, currentlyPlayingRevalidate } = useCurrentlyPlaying({
-    options: { execute: isSpotifyActive && (uriChanged || !!uriFromSpotify) },
+    options: { execute: isSpotifyActive && (uriChanged || !!uriFromSpotify || isSpotifyAppMissing) },
   });
 
   // The hooks below will only execute when the Menu Bar is opened
@@ -98,7 +101,8 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
     return <OpenSpotify isLoading={false} />;
   }
 
-  const isPlaying = spotifyAppData?.state === "PLAYING";
+  const isPlaying = isSpotifyAppMissing ? !!currentlyPlayingData?.is_playing : spotifyAppData?.state === "PLAYING";
+  const revalidatePlayback = isSpotifyAppMissing ? currentlyPlayingRevalidate : spotifyAppDataRevalidate;
   const trackAlreadyLiked = containsMySavedTracksData?.[0];
   const isTrack = currentlyPlayingData?.currently_playing_type !== "episode";
 
@@ -270,7 +274,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await pause();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);
@@ -285,7 +289,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await play();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);

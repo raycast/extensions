@@ -44,6 +44,7 @@ export interface PetalModel {
   recommended?: boolean;
   isDownloaded?: boolean;
   supportsLiveTranscription?: boolean;
+  unavailable?: boolean;
 }
 
 export interface PetalModelCatalogEntry {

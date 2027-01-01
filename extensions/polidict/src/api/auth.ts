@@ -2,7 +2,8 @@ import { OAuth } from "@raycast/api";
 import { getApiUrl } from "./config";
 
 const RAYCAST_CLIENT_ID = "raycast";
-type AuthLocale = "en" | "uk";
+const AUTH_LOCALES = ["en", "uk", "ar", "zh"] as const;
+type AuthLocale = (typeof AUTH_LOCALES)[number];
 
 const client = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.AppURI,
@@ -24,8 +25,9 @@ interface TokenResponsePayload {
   expiresIn?: number;
 }
 
-function getAuthLocale(): AuthLocale {
-  return "en";
+export function getAuthLocale(systemLocale = Intl.DateTimeFormat().resolvedOptions().locale): AuthLocale {
+  const language = systemLocale.split(/[-_]/)[0]?.toLowerCase();
+  return AUTH_LOCALES.find((locale) => locale === language) ?? "en";
 }
 
 async function storeTokens(tokens: TokenResponsePayload): Promise<void> {
@@ -147,6 +149,11 @@ export async function signInWithGoogle(): Promise<string> {
   });
 
   if (!tokenResponse.ok) {
+    const details = await tokenResponse.json().catch(() => null);
+    if (details?.errorCode === "ACCOUNT_CONNECTION_REQUIRED")
+      throw new Error(
+        "Sign into your existing Polidict account by email, then deliberately connect this provider at https://polidict.com. No accounts were merged.",
+      );
     throw new Error("Failed to exchange authorization code for tokens");
   }
 
@@ -182,7 +189,25 @@ export async function requestEmailMagicLink(email: string, locale: AuthLocale = 
   }
 }
 
-export async function verifyEmailMagicLink(magicLinkOrToken: string): Promise<string> {
+export async function verifyEmailMagicLink(magicLinkOrToken: string, email?: string): Promise<string> {
+  const code = magicLinkOrToken.replace(/[\s-]/g, "").toUpperCase();
+  if (/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
+    if (!email?.trim()) throw new Error("Enter the email address for this code");
+    const response = await fetch(`${getApiUrl()}/api/auth/email-code/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        code,
+        clientId: RAYCAST_CLIENT_ID,
+      }),
+    });
+    if (!response.ok) throw new Error("Unable to verify email code. Check the code or request another email.");
+    const tokens = (await response.json()) as TokenResponsePayload;
+    if (!tokens.accessToken || !tokens.refreshToken) throw new Error("Invalid token response");
+    await storeTokens(tokens);
+    return tokens.accessToken;
+  }
   const token = extractMagicLinkToken(magicLinkOrToken);
   const apiUrl = getApiUrl();
 
@@ -228,10 +253,12 @@ export async function getAccessToken(): Promise<string | null> {
       }
       const refreshedTokens = await refreshPromise;
       return refreshedTokens.accessToken;
-    } catch {
-      // If refresh fails, clear tokens to trigger re-auth
-      await client.removeTokens();
-      return null;
+    } catch (error) {
+      if (error instanceof RefreshRejectedError) {
+        await client.removeTokens();
+        return null;
+      }
+      throw new Error("Sign-in is temporarily unavailable. Your saved session is kept.");
     }
   }
 
@@ -247,11 +274,11 @@ async function refreshTokens(refreshToken: string): Promise<{ accessToken: strin
     body: JSON.stringify({ refreshToken }),
   });
 
-  if (!response.ok) {
-    throw new Error("Failed to refresh tokens");
-  }
+  if (response.status === 401 || response.status === 403) throw new RefreshRejectedError();
+  if (!response.ok) throw new Error("Sign-in temporarily unavailable");
 
   const tokens = (await response.json()) as TokenResponsePayload;
+  if (!tokens.accessToken || !tokens.refreshToken) throw new Error("Invalid token refresh response");
   await storeTokens(tokens);
 
   return tokens;
@@ -264,3 +291,5 @@ export async function logout(): Promise<void> {
 export function getOAuthClient(): OAuth.PKCEClient {
   return client;
 }
+
+class RefreshRejectedError extends Error {}

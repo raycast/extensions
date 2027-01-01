@@ -15,6 +15,17 @@ export class GranolaRequestError extends Error {
   }
 }
 
+/**
+ * A rejected sign-in was refreshed, but the request wasn't sent again because it isn't a catalogued
+ * read. A caller that knows its request is safe to repeat can send it once more.
+ */
+export class SignInRefreshed extends Error {
+  constructor(requestId: string) {
+    super(`Granola sign-in refreshed. Run the command again; this request was not retried. Reference: ${requestId}`);
+    this.name = "SignInRefreshed";
+  }
+}
+
 /** Shared transport. Never retries mutations or consumes/logs response bodies. */
 export async function granolaFetch(url: string, options: RequestInit = {}): Promise<Response> {
   return request(url, options, true);
@@ -80,9 +91,7 @@ async function request(url: string, options: RequestInit, recoverAuth: boolean):
         headers.set("Authorization", `Bearer ${accessToken}`);
         return request(url, { ...options, headers }, false);
       }
-      throw new Error(
-        `Granola sign-in refreshed. Run the command again; this request was not retried. Reference: ${requestId}`,
-      );
+      throw new SignInRefreshed(requestId);
     }
     throw new GranolaRequestError(
       response.status,

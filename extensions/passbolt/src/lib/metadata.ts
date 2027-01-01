@@ -1,5 +1,6 @@
+import { passkeyInfo, sameId, vaultUrl, validatePasskeyEdit, type PasskeyEdit } from "../utils/passkeys";
 import * as openpgp from "openpgp";
-import type { ApiResource, Resource, ResourceLoadProgress } from "../types";
+import type { ApiResource, PasskeyInfo, Resource, ResourceLoadProgress } from "../types";
 
 export interface SharedMetadataKey {
   id: string;
@@ -43,7 +44,28 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+// Passbolt 5.19 permits an empty name and username, but requires both
+// to be strings. Only edit a complete v5-passkey document.
+function editableMetadata(metadata: Record<string, unknown>, typeId?: string): boolean {
+  const locked = readObject(metadata.passkey);
+  return (
+    metadata.object_type === "PASSBOLT_RESOURCE_METADATA" &&
+    sameId(metadata.resource_type_id, typeId) &&
+    typeof metadata.username === "string" &&
+    typeof metadata.name === "string" &&
+    typeof locked.prf_support === "boolean" &&
+    !!text(locked.credential_id) &&
+    !!text(locked.user_handle)
+  );
+}
+
 export class MetadataDecryptor {
+  // Passbolt's modified timestamps can coincide. Compare the encrypted version
+  // from search with a fresh read before editing, including the key selection.
+  private passkeyVersions = new WeakMap<
+    PasskeyInfo,
+    Pick<ApiResource, "id" | "metadata" | "metadata_key_type" | "metadata_key_id">
+  >();
   private userKey?: Promise<openpgp.PrivateKey>;
   private sharedKeys?: Promise<SharedMetadataKeys>;
   private decryptedKeys = new Map<string, Promise<openpgp.PrivateKey>>();
@@ -151,52 +173,50 @@ export class MetadataDecryptor {
 
   public async decryptResource(resource: ApiResource, signal?: AbortSignal): Promise<Resource> {
     const normalized: Resource = {
-      ...resource,
+      id: resource.id,
+      created: resource.created,
+      modified: resource.modified,
+      deleted: resource.deleted,
+      favorite: resource.favorite,
+      tags: resource.tags,
+      personal: resource.personal,
+      permission: resource.permission,
+      folder_parent_id: resource.folder_parent_id,
+      resource_type_id: resource.resource_type_id,
+      passkey: resource.passkey,
       name: text(resource.name),
       username: text(resource.username),
       uri: text(resource.uri),
       description: text(resource.description),
     };
-    if (resource.metadata == null && !resource.metadata_key_type) return normalized;
+    if (!resource.passkey && resource.metadata == null && !resource.metadata_key_type) return normalized;
 
     try {
-      if (typeof resource.metadata !== "string" || !resource.metadata) {
-        throw new MetadataError("Encrypted metadata is missing");
-      }
-
-      let key: openpgp.PrivateKey;
-      if (resource.metadata_key_type === "user_key") {
-        key = await this.getUserKey();
-      } else if (resource.metadata_key_type === "shared_key" && resource.metadata_key_id) {
-        key = await this.getDecryptedSharedKey(resource.metadata_key_id);
-      } else {
-        throw new MetadataError("Metadata key type or identifier is missing or unsupported");
-      }
-
-      // Stop before starting new crypto when the load was cancelled while this entry
-      // waited for its key. Crypto that already started is allowed to finish.
-      signal?.throwIfAborted();
-
-      const message = await openpgp.readMessage({ armoredMessage: resource.metadata });
-      const decrypted = await openpgp.decrypt({ message, decryptionKeys: key, format: "utf8" });
-      const metadata = readJsonObject(decrypted.data);
-      if (metadata.object_type !== undefined && metadata.object_type !== "PASSBOLT_RESOURCE_METADATA") {
-        throw new MetadataError("Unexpected metadata object type");
-      }
+      const { metadata } = await this.readMetadata(resource, signal);
+      if (metadata.passkey != null) normalized.passkey = passkeyInfo(metadata.passkey);
+      if (normalized.passkey && !normalized.passkey.domain)
+        throw new MetadataError("Invalid passkey domain. Check this item in Passbolt.");
       // The metadata also carries a resource_type_id, but the clear-text row is the id the API
       // and the rest of the client use. Passbolt only advises writers to keep the pair in sync,
       // and its own migration bug (API PB-39512) left legitimate vaults where the two differ.
       // The decrypted metadata is the trusted side — the clear-text id is server-controlled — so
       // a stale or missing id here must not hide an entry the Passbolt app opens normally.
-      if (!text(metadata.name).trim()) throw new MetadataError("Decrypted metadata has no name");
+      if (!normalized.passkey && !text(metadata.name).trim()) throw new MetadataError("Decrypted metadata has no name");
       if (
         metadata.uris != null &&
-        (!Array.isArray(metadata.uris) || metadata.uris.some((uri) => typeof uri !== "string"))
+        (!Array.isArray(metadata.uris) || metadata.uris.some((uri) => uri != null && typeof uri !== "string"))
       ) {
         throw new MetadataError("Invalid metadata URIs");
       }
-      const uris = (metadata.uris as string[] | null | undefined) ?? (text(metadata.uri) ? [text(metadata.uri)] : []);
+      const uris =
+        (metadata.uris as (string | null)[] | null | undefined)?.filter((uri): uri is string => !!uri) ??
+        (text(metadata.uri) ? [text(metadata.uri)] : []);
 
+      if (normalized.passkey && resource.canEditPasskey && editableMetadata(metadata, resource.resource_type_id)) {
+        normalized.canEditPasskey = true;
+        const { id, metadata, metadata_key_type, metadata_key_id } = resource;
+        this.passkeyVersions.set(normalized.passkey, { id, metadata, metadata_key_type, metadata_key_id });
+      }
       return {
         ...normalized,
         name: text(metadata.name),
@@ -213,12 +233,75 @@ export class MetadataDecryptor {
       return {
         ...normalized,
         name: "Unable to decrypt resource",
+        username: "",
+        uri: "",
+        description: "",
+        passkey: normalized.passkey ? {} : undefined,
         metadata_error:
           error instanceof MetadataError
             ? error.message
             : "Metadata decryption failed. Check that this item opens in the Passbolt web app.",
       };
     }
+  }
+
+  private async readMetadata(resource: ApiResource, signal?: AbortSignal) {
+    if (typeof resource.metadata !== "string" || !resource.metadata) {
+      throw new MetadataError("Encrypted metadata is missing");
+    }
+
+    let key: openpgp.PrivateKey;
+    if (resource.metadata_key_type === "user_key") {
+      key = await this.getUserKey();
+    } else if (resource.metadata_key_type === "shared_key" && resource.metadata_key_id) {
+      key = await this.getDecryptedSharedKey(resource.metadata_key_id);
+    } else {
+      throw new MetadataError("Metadata key type or identifier is missing or unsupported");
+    }
+
+    // Stop before starting new crypto when the load was cancelled while this entry
+    // waited for its key. Crypto that already started is allowed to finish.
+    signal?.throwIfAborted();
+
+    const message = await openpgp.readMessage({ armoredMessage: resource.metadata });
+    const decrypted = await openpgp.decrypt({ message, decryptionKeys: key, format: "utf8" });
+    const metadata = readJsonObject(decrypted.data);
+    if (metadata.object_type !== undefined && metadata.object_type !== "PASSBOLT_RESOURCE_METADATA") {
+      throw new MetadataError("Unexpected metadata object type");
+    }
+    return { metadata, key };
+  }
+
+  // Re-encrypt the original document with its existing recipient. Never reconstruct
+  // a passkey from the display fields or include the resource secret in an edit.
+  public async editPasskey(resource: ApiResource, original: PasskeyInfo, edit: PasskeyEdit) {
+    const version = this.passkeyVersions.get(original);
+    if (
+      !version ||
+      !sameId(version.id, resource.id) ||
+      version.metadata !== resource.metadata ||
+      version.metadata_key_type !== resource.metadata_key_type ||
+      version.metadata_key_id?.toLowerCase() !== resource.metadata_key_id?.toLowerCase()
+    )
+      throw new MetadataError("This passkey changed. Refresh the vault before editing.");
+
+    const { metadata, key } = await this.readMetadata(resource);
+    const { domain } = passkeyInfo(metadata.passkey);
+    if (!domain || domain !== original.domain || !editableMetadata(metadata, resource.resource_type_id))
+      throw new MetadataError("Inconsistent passkey metadata. Open this entry in Passbolt.");
+    validatePasskeyEdit(edit, domain, vaultUrl(this.baseUrl));
+    return openpgp.encrypt({
+      message: await openpgp.createMessage({
+        text: JSON.stringify({
+          ...metadata,
+          name: edit.name,
+          description: edit.description || null,
+          uris: edit.uris,
+        }),
+      }),
+      encryptionKeys: key.toPublic(),
+      signingKeys: await this.getUserKey(),
+    });
   }
 
   public async getVerifiedSharedPublicKey(id: string): Promise<openpgp.PublicKey> {
@@ -228,9 +311,9 @@ export class MetadataDecryptor {
   private async decryptSharedKey(id: string): Promise<openpgp.PrivateKey> {
     const userKey = await this.getUserKey();
     const { userId, keys } = await this.getSharedKeys();
-    const sharedKey = keys.find((key) => key.id === id);
+    const sharedKey = keys.find((key) => sameId(key.id, id));
     const envelope = sharedKey?.metadata_private_keys?.find(
-      (key) => key.user_id === userId && (!key.metadata_key_id || key.metadata_key_id === id),
+      (key) => sameId(key.user_id, userId) && (!key.metadata_key_id || sameId(key.metadata_key_id, id)),
     );
     if (!sharedKey || !envelope) throw new MetadataError("The metadata key has not been shared with your account");
 

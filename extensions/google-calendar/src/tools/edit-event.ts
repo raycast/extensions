@@ -8,6 +8,7 @@ import {
   requireLabel,
 } from "../lib/calendar-resources";
 import {
+  addOrganizer,
   buildEventResource,
   describeEventInput,
   getNotificationLevel,
@@ -131,6 +132,9 @@ const tool = async (input: Input) => {
     addSignature: Boolean(preferences.addSignature),
   });
   if (Object.keys(requestBody).length === 0) throw new Error("No event changes were provided.");
+  if (existing.data.organizer?.self) {
+    requestBody.attendees = await addOrganizer(calendar, calendarId, requestBody.attendees);
+  }
 
   const requestParams: calendar_v3.Params$Resource$Events$Patch & Partial<EventLabelVersionParams> = {
     calendarId,

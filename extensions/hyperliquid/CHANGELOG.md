@@ -1,5 +1,9 @@
 # Hyperliquid Changelog
 
+## [Fix Favorites for Lowercase Coins] - 2026-12-07
+
+- Starring a market whose Hyperliquid name is not all upper case (e.g. `kPEPE`, or HIP-3 markets such as `xyz:TSLA`) now marks it as a favorite and shows it in Favorites and the menu bar
+
 ## [Initial Version] - 2026-07-22
 
 - Browse perp markets with live prices, 24h change, funding and volume, plus a volume / open-interest overview header

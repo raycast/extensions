@@ -49,7 +49,7 @@ function CommonActions() {
       style={Action.Style.Destructive}
       shortcut={{
         macOS: { modifiers: ["cmd", "shift"], key: "x" },
-        windows: { modifiers: ["ctrl", "shift"], key: "x" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "x" },
       }}
       onAction={async () => {
         if (

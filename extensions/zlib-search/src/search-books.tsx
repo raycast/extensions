@@ -4,7 +4,6 @@ import {
   Action,
   List,
   showToast,
-  Toast,
   getPreferenceValues,
   Icon,
   Color,
@@ -14,13 +13,19 @@ import {
   Book,
   QueueItem,
   QUEUE_STORAGE_KEY,
+  LANGUAGES,
+  bookLanguages,
+  matchesLanguage,
   buildExecEnv,
-  downloadBook,
+  downloadWithToast,
+  fileFormatArgs,
+  matchesFileFormats,
+  parseFileFormats,
   resolveZlibPath,
   runBulkDownload,
-  truncate,
   websiteSearchUrl,
 } from "./lib/zlib";
+import Downloads from "./downloads";
 
 interface SearchResult {
   books: Book[];
@@ -32,6 +37,9 @@ const EMPTY_RESULT: SearchResult = { books: [], page: 0, total_pages: 0 };
 
 export default function Command() {
   const [searchText, setSearchText] = useState("");
+  // "" means all languages. Deliberately not remembered between launches, so a
+  // forgotten choice never hides results.
+  const [language, setLanguage] = useState("");
   // Keyed by id but storing the full Book, not just the id: a book selected
   // in an earlier search no longer appears in `books` once the user searches
   // again, so resolving selections against the current results would lose it.
@@ -42,6 +50,7 @@ export default function Command() {
   const zlibPath = resolveZlibPath(prefs.zlibPath);
   const downloadDir = prefs.downloadDir || "~/Downloads";
   const execEnv = buildExecEnv(prefs.zlibDomain);
+  const fileFormats = parseFileFormats(prefs.fileFormats);
 
   const { value: queue = [], setValue: setQueue } = useLocalStorage<
     QueueItem[]
@@ -49,7 +58,15 @@ export default function Command() {
 
   const { isLoading, data } = useExec(
     zlibPath,
-    ["search", searchText, "--json", "--count", "30"],
+    [
+      "search",
+      searchText,
+      "--json",
+      "--count",
+      "30",
+      ...fileFormatArgs(fileFormats),
+      ...(language ? ["--language", language.toLowerCase()] : []),
+    ],
     {
       execute: searchText.trim().length > 0,
       env: execEnv,
@@ -72,34 +89,18 @@ export default function Command() {
     },
   );
 
-  const books = data?.books ?? [];
+  // The CLI already filters by format; this also drops anything it lets
+  // through, so excluded formats never show up.
+  // The language check also hides the previous language's results while the
+  // new search is still loading.
+  const books = (data?.books ?? []).filter(
+    (book) =>
+      matchesFileFormats(book, fileFormats) && matchesLanguage(book, language),
+  );
   const isQueued = (id: string) => queue.some((item) => item.id === id);
 
   async function handleDownload(book: Book) {
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: `Downloading ${truncate(book.name)}`,
-      message: "0s",
-    });
-
-    const startedAt = Date.now();
-    const elapsedTimer = setInterval(() => {
-      const seconds = Math.round((Date.now() - startedAt) / 1000);
-      toast.message = `${seconds}s`;
-    }, 1000);
-
-    try {
-      await downloadBook(zlibPath, book, downloadDir, execEnv);
-      toast.style = Toast.Style.Success;
-      toast.title = "Downloaded";
-      toast.message = book.name;
-    } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Download failed";
-      toast.message = err instanceof Error ? err.message : String(err);
-    } finally {
-      clearInterval(elapsedTimer);
-    }
+    await downloadWithToast(zlibPath, book, downloadDir, execEnv);
   }
 
   function toggleSelected(book: Book) {
@@ -150,14 +151,45 @@ export default function Command() {
     <List
       isLoading={isLoading}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Search Z-Library…"
+      searchBarPlaceholder={
+        fileFormats.length > 0
+          ? `Search Z-Library (${fileFormats.join(", ").toUpperCase()} only)…`
+          : "Search Z-Library…"
+      }
       throttle
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Edition Language"
+          value={language}
+          onChange={setLanguage}
+        >
+          <List.Dropdown.Item title="All Languages" value="" />
+          <List.Dropdown.Section>
+            {LANGUAGES.map((name) => (
+              <List.Dropdown.Item key={name} title={name} value={name} />
+            ))}
+          </List.Dropdown.Section>
+        </List.Dropdown>
+      }
     >
       {searchText.trim().length === 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="Search Z-Library"
           description="Type a title, author, or keyword to search."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Show Downloads"
+                icon={Icon.List}
+                target={<Downloads />}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "j" },
+                  Windows: { modifiers: ["ctrl"], key: "j" },
+                }}
+              />
+            </ActionPanel>
+          }
         />
       ) : (
         <>
@@ -178,6 +210,7 @@ export default function Command() {
                   queued
                     ? { icon: Icon.Bookmark, tooltip: "In download queue" }
                     : {},
+                  ...bookLanguages(book).map((name) => ({ tag: name })),
                   book.extension ? { tag: book.extension } : {},
                   book.size ? { text: book.size } : {},
                   book.year ? { text: book.year } : {},
@@ -199,6 +232,15 @@ export default function Command() {
                       <Action.CopyToClipboard
                         title="Copy to Clipboard"
                         content={book.id}
+                      />
+                      <Action.Push
+                        title="Show Downloads"
+                        icon={Icon.List}
+                        target={<Downloads />}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "j" },
+                          Windows: { modifiers: ["ctrl"], key: "j" },
+                        }}
                       />
                     </ActionPanel.Section>
                     <ActionPanel.Section title="Selection">
@@ -262,8 +304,19 @@ export default function Command() {
                       url={websiteSearchUrl(
                         searchText,
                         prefs.zlibDomain,
-                        books[0]?.url,
+                        data?.books?.[0]?.url,
+                        fileFormats,
+                        language,
                       )}
+                    />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
                     />
                   </ActionPanel>
                 }

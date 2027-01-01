@@ -1,5 +1,9 @@
 # Ploi Changelog
 
+## [Ping IP Address] - 2026-12-18
+
+- Added a "Ping IP Address" action on servers to ping their IP address in Terminal, Ghostty, or iTerm2
+
 ## [SSH Terminal Preference] - 2026-09-16
 
 - Added an "SSH Terminal" preference to open SSH connections in Terminal, Ghostty or iTerm2

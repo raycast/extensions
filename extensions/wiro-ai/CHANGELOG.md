@@ -1,5 +1,19 @@
 # Wiro AI Changelog
 
+## [Prices That Match the Charge] - 2026-12-24
+
+- On models where each input image adds to the price of every output file, the price line now counts the images you picked and says how much they add
+- Models that make one file for each size, or for each file you pick, show the price of all of them: Smart Resize, Remove Background, the converters
+- Search Models takes a model's discount off its price, your own discounts too
+- The result of a workflow, or of a model with a discount, shows what you were charged a moment after it ends, or Free when it cost nothing. Until then, its cost is marked as the list price
+- A price setting you empty, such as the number of images, is priced at the model's default, which the run uses
+- After you change the API key, prices, tasks, workflows, agents and the balance of the old project no longer show while the new ones load
+- Smart Resize has a field for its target sizes, so it runs from Run Any Model
+
+## [Model ID Example] - 2026-12-13
+
+- The model ID error now gives openai/gpt-image-2-6-sunburst as its example, since OpenAI ends GPT Image 2 on February 10, 2027
+
 ## [Initial Version] - 2026-11-30
 
 - Generate Image: pick a text-to-image model from the Wiro AI catalog, write a prompt and see the price for your settings before you run it

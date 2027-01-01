@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "twitter-video-downloader",
   "title": "X/Twitter Video Downloader",
-  "description": "Download videos from X (Twitter) posts by pasting a tweet URL or reading it from your clipboard, and save them locally.",
+  "description": "Download original-resolution images, videos, and GIFs from X (Twitter) posts using a pasted or copied post URL.",
   "icon": "icon.png",
   "author": "kaanrkaraman",
+  "contributors": [
+    "yuche"
+  ],
   "categories": [
     "Media",
     "Fun",
@@ -21,6 +24,7 @@
   "keywords": [
     "twitter",
     "x",
+    "image",
     "video",
     "download",
     "tweet"
@@ -28,9 +32,9 @@
   "commands": [
     {
       "name": "index",
-      "title": "Download Video",
+      "title": "Download Media",
       "subtitle": "X/Twitter",
-      "description": "Paste an X/Twitter status URL and save its video locally.",
+      "description": "Paste an X/Twitter post URL and save its images, videos, and GIFs locally.",
       "mode": "view",
       "arguments": [
         {
@@ -43,9 +47,9 @@
     },
     {
       "name": "download-from-clipboard",
-      "title": "Download Video from Clipboard",
+      "title": "Download Media from Clipboard",
       "subtitle": "X/Twitter",
-      "description": "Read an X/Twitter status URL from the clipboard and download its video without opening a form.",
+      "description": "Read an X/Twitter post URL from the clipboard and download its media without opening a form.",
       "mode": "no-view"
     }
   ],
@@ -53,7 +57,7 @@
     {
       "name": "downloadFolder",
       "title": "Download Folder",
-      "description": "Folder where videos are saved. Defaults to ~/Downloads when empty.",
+      "description": "Folder where media is saved. Defaults to ~/Downloads when empty.",
       "type": "directory",
       "required": false,
       "default": ""
@@ -61,16 +65,39 @@
     {
       "name": "filenameTemplate",
       "title": "Filename Template",
-      "description": "Placeholders: {username}, {tweetId}, {index}, {date}. The .mp4 extension is appended automatically.",
+      "description": "Placeholders: {username}, {tweetId}, {index}, {date}. The appropriate file extension is appended automatically.",
       "type": "textfield",
       "required": false,
+      "placeholder": "{username}_{tweetId}",
       "default": "{username}_{tweetId}"
     },
     {
+      "name": "mediaTypes",
+      "title": "Media Types",
+      "description": "Which kinds of media to download from a post.",
+      "type": "dropdown",
+      "required": false,
+      "default": "all",
+      "data": [
+        {
+          "title": "Images and Videos",
+          "value": "all"
+        },
+        {
+          "title": "Images Only",
+          "value": "images"
+        },
+        {
+          "title": "Videos Only",
+          "value": "videos"
+        }
+      ]
+    },
+    {
       "name": "downloadAllMedia",
-      "title": "Multi-Video Tweets",
-      "label": "Download every video when a tweet has multiple",
-      "description": "When a tweet contains more than one video or GIF, save all of them instead of only the first.",
+      "title": "Multi-Media Posts",
+      "label": "Download every item when a post has several",
+      "description": "When a post contains more than one matching image, video, or GIF, save all of them instead of only the first.",
       "type": "checkbox",
       "required": false,
       "default": true
@@ -84,7 +111,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^10.11.0",
     "prettier": "^3.9.9",
     "typescript": "^6.0.3"

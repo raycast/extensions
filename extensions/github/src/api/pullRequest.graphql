@@ -26,6 +26,27 @@ fragment PullRequestFields on PullRequest {
   comments(first: 0) {
     totalCount
   }
+  reviewRequests(first: 0) {
+    totalCount
+  }
+  latestOpinionatedReviews(first: 20) {
+    nodes {
+      state
+      author {
+        __typename
+        login
+      }
+    }
+  }
+  latestReviews(first: 20) {
+    nodes {
+      state
+      author {
+        __typename
+        login
+      }
+    }
+  }
   reviewThreads(first: 100) {
     totalCount
     nodes {
@@ -106,6 +127,7 @@ fragment PullRequestDetailsFields on PullRequest {
     id
     title
   }
+  reviewDecision
   repository {
     ...ShortRepositoryFields
   }
@@ -154,11 +176,20 @@ fragment PullRequestDetailsFields on PullRequest {
       }
     }
   }
-  reviews(first: 10, states: [PENDING, APPROVED, CHANGES_REQUESTED]) {
-    totalCount
+  latestOpinionatedReviews(first: 50) {
     nodes {
       state
       author {
+        __typename
+        ...AuthorFields
+      }
+    }
+  }
+  latestReviews(first: 50) {
+    nodes {
+      state
+      author {
+        __typename
         ...AuthorFields
       }
     }

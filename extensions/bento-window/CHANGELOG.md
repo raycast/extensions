@@ -1,5 +1,13 @@
 # Bento Window Changelog
 
+## [Faster Tiling & Multi-Display Reliability] - 2026-12-15
+
+- **Faster tiling.** Roughly halved warm tiling latency
+- **Per-display toggle snapshots.** Tiling on a second display no longer overwrites the restore snapshot on your first display
+- **More reliable window matching & filtering.** Fixed edge cases with overlapping or cascaded windows, invisible overlay windows, native full-screen windows, floating dialogs/sheets, narrow portrait displays, and apps that enforce a minimum window width (such as Chromium-based browsers)
+- **Clearer HUD feedback.** Status messages now appear as lightweight HUD notifications (including partial failure and 10-window limit counts), while missing Accessibility permission still shows an actionable toast
+- **5-window layout.** Updated the 5-window grid to a 4-column 50/50 split (`2×2` small tiles on the left, half-screen main tile on the right) to match the documented layout
+
 ## [Much Faster Tiling] - 2026-09-25
 
 - **Tiling is about 4× faster.** Every window read and move used to go through System Events via AppleScript, which handles one request at a time at roughly 30 ms each — ten windows took close to four seconds and visibly landed one by one. Windows are now read and moved by a small Swift helper that calls the Accessibility API directly, so the same nine-window grid goes from about 3.7 s to under 0.8 s, and restoring drops from 3.5 s to about 0.5 s. Nothing changes in how you use it or in the permissions it needs

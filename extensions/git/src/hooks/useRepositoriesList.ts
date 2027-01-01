@@ -26,7 +26,7 @@ type DiscoveredWorktree = {
  * Supports tilde (~) paths.
  */
 export function useRepositoriesList() {
-  const [storedRepositories, setRepositories] = useStorage<Repository[]>("managed-repositories-list", []);
+  const [storedRepositories, setRepositories, isLoading] = useStorage<Repository[]>("managed-repositories-list", []);
 
   // Keeps callbacks stable while still reading the latest stored list
   const storedRepositoriesRef = useRef(storedRepositories);
@@ -135,6 +135,8 @@ export function useRepositoriesList() {
   const addRepository = useCallback(
     async (path: string, cloning?: RepositoryCloningProcess) => {
       const resolvedPath = resolveTildePath(path).replace(/\/+$/, "");
+      // Read the visit time before the language scan, so a slow scan does not shift the visit order
+      const visitedAt = Date.now();
       const stats = await detectRepositoryLanguages(resolvedPath);
       const worktree = readWorktreeOrigin(resolvedPath);
 
@@ -145,7 +147,7 @@ export function useRepositoriesList() {
           id: Buffer.from(resolvedPath).toString("base64"),
           name: worktree?.displayName ?? basename(resolvedPath),
           path: resolvedPath,
-          lastOpenedAt: Date.now(),
+          lastOpenedAt: visitedAt,
           languageStats: stats,
           cloning,
           worktree,
@@ -164,10 +166,21 @@ export function useRepositoriesList() {
         return addRepository(repositoryPath);
       }
 
-      const stats = await detectRepositoryLanguages(repositoryPath);
+      // Read the visit time before the language scan, so a slow scan does not shift the visit order
+      const visitedAt = Date.now();
+      // A failed scan must not drop the visit, otherwise the repository keeps its old position
+      const stats = await detectRepositoryLanguages(repositoryPath).catch(() => undefined);
+
       setRepositories((currentRepositories) =>
         currentRepositories.map((repo) =>
-          repo.path === repositoryPath ? { ...repo, lastOpenedAt: Date.now(), languageStats: stats } : repo,
+          repo.path === repositoryPath
+            ? {
+                ...repo,
+                // A scan that started earlier can finish later. Keep the newer visit in that case.
+                lastOpenedAt: Math.max(repo.lastOpenedAt, visitedAt),
+                languageStats: stats ?? repo.languageStats,
+              }
+            : repo,
         ),
       );
     },
@@ -208,6 +221,7 @@ export function useRepositoriesList() {
 
   return {
     repositories,
+    isLoading,
     addRepository,
     visitRepository,
     removeRepository,

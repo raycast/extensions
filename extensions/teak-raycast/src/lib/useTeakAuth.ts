@@ -1,53 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { hasStoredTeakSession } from "./oauth";
-import { grandfatheredApiKey } from "./preferences";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { Cause, Effect } from "effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { getUserFacingErrorMessage } from "./apiErrors";
+import { accountSwitchesAtom } from "./atoms";
+import { teakAccessToken } from "./oauth";
 
 export interface TeakAuthState {
+  /** Changes with the account, as the `key` of a view that is for one. */
+  account: number;
   error: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   refresh: () => void;
 }
 
-const checkCredentials = async () => {
-  if (grandfatheredApiKey()) {
-    return { error: null, isAuthenticated: true };
-  }
-  try {
-    return { error: null, isAuthenticated: await hasStoredTeakSession() };
-  } catch {
-    return {
-      error: "Unable to reach Teak. Check your connection and retry.",
-      isAuthenticated: false,
-    };
-  }
-};
+export const signedInAtom = Atom.make(Effect.map(teakAccessToken, Boolean));
 
 export function useTeakAuth(): TeakAuthState {
-  const [state, setState] = useState<Omit<TeakAuthState, "refresh">>({
-    error: null,
-    isAuthenticated: false,
-    isLoading: true,
-  });
-  const latestCheck = useRef(0);
-
-  const refresh = useCallback(() => {
-    latestCheck.current += 1;
-    const check = latestCheck.current;
-    setState((current) => ({ ...current, error: null, isLoading: true }));
-    void checkCredentials().then((result) => {
-      if (check === latestCheck.current) {
-        setState({ ...result, isLoading: false });
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    return () => {
-      latestCheck.current += 1;
-    };
-  }, [refresh]);
-
-  return { ...state, refresh };
+  const account = useAtomValue(accountSwitchesAtom);
+  const result = useAtomValue(signedInAtom);
+  const refresh = useAtomRefresh(signedInAtom);
+  const isLoading = AsyncResult.isInitial(result) || result.waiting;
+  return {
+    account,
+    error:
+      AsyncResult.isFailure(result) && !isLoading
+        ? getUserFacingErrorMessage(Cause.squash(result.cause))
+        : null,
+    isAuthenticated: AsyncResult.isSuccess(result) && result.value,
+    isLoading,
+    refresh,
+  };
 }

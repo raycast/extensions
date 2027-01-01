@@ -3,7 +3,8 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { IPCHECK_URL } from "../lib/constants";
 import { countryCodeToFlagEmoji } from "../lib/geo";
 import { fetchIPDetails, formatUTCOffset } from "../lib/ip-details";
-import { MAP_ATTRIBUTION, staticMapURL } from "../lib/map";
+import { requestPNG } from "../lib/http";
+import { MAP_ATTRIBUTION, MAP_PLACEHOLDER, staticMapURL } from "../lib/map";
 import { IPDetails } from "../lib/types";
 import { describeReservedIP, isIPv6, isValidIP } from "../lib/valid-ip";
 
@@ -22,13 +23,36 @@ export function IPDetailView({ ip, source }: { ip: string; source?: string }) {
   });
 
   const details = lookupAllowed ? data : undefined;
+
+  const mapURL =
+    details?.lat !== undefined && details.lon !== undefined ? staticMapURL(details.lat, details.lon) : undefined;
+  const map = useCachedPromise(requestPNG, [mapURL ?? ""], {
+    execute: mapURL !== undefined,
+    // The map is decoration: without it the view is still complete, so no toast.
+    onError: () => {},
+  });
+
+  function refresh() {
+    revalidate();
+    if (mapURL && map.error) map.revalidate();
+  }
+
   const family = isIPv6(ip) ? "IPv6" : "IPv4";
 
   return (
     <Detail
-      isLoading={isLoading}
+      isLoading={isLoading || map.isLoading}
       navigationTitle={ip}
-      markdown={buildMarkdown({ ip, family, source, reserved, error, details })}
+      markdown={buildMarkdown({
+        ip,
+        family,
+        source,
+        reserved,
+        error,
+        details,
+        mapImage: mapURL && map.data,
+        mapFailed: map.error !== undefined,
+      })}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="IP Address" text={ip} icon={Icon.Globe} />
@@ -58,7 +82,7 @@ export function IPDetailView({ ip, source }: { ip: string; source?: string }) {
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              onAction={revalidate}
+              onAction={refresh}
               shortcut={Keyboard.Shortcut.Common.Refresh}
             />
           )}
@@ -79,6 +103,7 @@ function PublicMetadata({ details }: { details: IPDetails | undefined }) {
     details.lat !== undefined && details.lon !== undefined ? `${details.lat}, ${details.lon}` : undefined;
   const offset = formatUTCOffset(details.offset);
   const timezone = [details.timezone, offset && `(${offset})`].filter(Boolean).join(" ");
+  const provider = details.provider ?? "ip-api.com";
 
   return (
     <>
@@ -98,13 +123,18 @@ function PublicMetadata({ details }: { details: IPDetails | undefined }) {
       {details.asname && <Detail.Metadata.Label title="AS Name" text={details.asname} />}
       {details.reverse && <Detail.Metadata.Label title="Reverse DNS" text={details.reverse} />}
 
-      <Detail.Metadata.Separator />
-      <BooleanLabel title="Mobile Network" value={details.mobile} />
-      <BooleanLabel title="Proxy or VPN" value={details.proxy} />
-      <BooleanLabel title="Hosting Provider" value={details.hosting} />
+      {/* ipwho.is has no such flags, and a "No" there would be a made-up answer. */}
+      {provider === "ip-api.com" && (
+        <>
+          <Detail.Metadata.Separator />
+          <BooleanLabel title="Mobile Network" value={details.mobile} />
+          <BooleanLabel title="Proxy or VPN" value={details.proxy} />
+          <BooleanLabel title="Hosting Provider" value={details.hosting} />
+        </>
+      )}
 
       <Detail.Metadata.Separator />
-      <Detail.Metadata.Link title="Data Source" target="https://ip-api.com" text="ip-api.com" />
+      <Detail.Metadata.Link title="Data Source" target={`https://${provider}`} text={provider} />
     </>
   );
 }
@@ -130,6 +160,8 @@ function buildMarkdown({
   reserved,
   error,
   details,
+  mapImage,
+  mapFailed,
 }: {
   ip: string;
   family: string;
@@ -137,6 +169,8 @@ function buildMarkdown({
   reserved?: string;
   error?: Error;
   details?: IPDetails;
+  mapImage?: string;
+  mapFailed: boolean;
 }): string {
   const lines = [`# ${ip}`];
 
@@ -161,7 +195,8 @@ function buildMarkdown({
   }
 
   if (!details) {
-    lines.push("Looking up this address…");
+    // The same shape as the finished view — place, network, map — so it fills in without moving.
+    lines.push("## Looking up…", "&nbsp;", `![](${MAP_PLACEHOLDER})`);
     return lines.join("\n\n");
   }
 
@@ -176,7 +211,11 @@ function buildMarkdown({
 
   // The map fills what is otherwise a lot of empty space under the heading.
   if (details.lat !== undefined && details.lon !== undefined) {
-    lines.push(`![${place || ip}](${staticMapURL(details.lat, details.lon)})`, `_${MAP_ATTRIBUTION}._`);
+    if (mapImage) {
+      lines.push(`![${place || ip}](${mapImage})`, `_${MAP_ATTRIBUTION}._`);
+    } else if (!mapFailed) {
+      lines.push(`![](${MAP_PLACEHOLDER})`);
+    }
   }
 
   return lines.join("\n\n");

@@ -17,16 +17,19 @@ export function useLanguageManagement(authIdentity: string, isAuthenticated: boo
     setNativeLanguage,
     removeNativeLanguage,
     revalidate,
-  } = useUserLanguages(authIdentity);
-  const { supportedLanguages, isLoading: isLoadingSupportedLanguages } = useSupportedLanguages(
-    isAuthenticated && hasLanguages,
-  );
+  } = useUserLanguages(authIdentity, isAuthenticated);
+  const {
+    supportedLanguages,
+    supportedNativeLanguages,
+    isLoading: isLoadingSupportedLanguages,
+  } = useSupportedLanguages(isAuthenticated && hasLanguages);
 
   const languageActions: LanguageActionsProps = {
     languages,
     currentLanguage,
     nativeLanguage,
     supportedLanguages,
+    supportedNativeLanguages,
     isLoadingSupportedLanguages,
     setCurrentLanguage,
     addLanguage,
@@ -48,6 +51,7 @@ export function useLanguageManagement(authIdentity: string, isAuthenticated: boo
     removeNativeLanguage,
     revalidate,
     supportedLanguages,
+    supportedNativeLanguages,
     isLoadingSupportedLanguages,
     languageActions,
   };

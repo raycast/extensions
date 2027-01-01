@@ -38,6 +38,86 @@ test("delayed schedule expiry preserves a manual replacement and its saved metad
   assert.equal(JSON.parse(h.storage.get(reason.day)).IsRunning, false);
 });
 
+test("schedule expiry keeps a schedule extended and started during the check", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const reason = expiredSchedule(h);
+  await utils.startCaffeinate(quiet, undefined, "-t 300", reason);
+  const extended = JSON.stringify({ ...JSON.parse(h.storage.get(reason.day)), to: "23:59" });
+  let replacement;
+  const status = h.load("status.ts", {
+    "./utils": {
+      ...utils,
+      getCaffeinationState: async () => {
+        h.storage.set(reason.day, extended);
+        await utils.startCaffeinate(quiet, undefined, "-t 300", { ...reason, to: "23:59" });
+        replacement = h.storage.get(sessionKey);
+        return utils.getCaffeinationState();
+      },
+    },
+  });
+  await status.checkSchedule();
+  assert.equal(h.storage.get(sessionKey), replacement);
+  assert.ok(h.table.has(JSON.parse(replacement).pid));
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 1); // Only the replaced schedule was stopped.
+  assert.equal(h.storage.get(reason.day), extended);
+});
+
+test("schedule expiry stops its session without saving over an edit made meanwhile", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const reason = expiredSchedule(h);
+  await utils.startCaffeinate(quiet, undefined, "-t 300", reason);
+  const edited = JSON.stringify({ ...JSON.parse(h.storage.get(reason.day)), to: "23:59", IsRunning: false });
+  const status = h.load("status.ts", {
+    "./utils": {
+      ...utils,
+      stopCaffeinateIfMatches: async (...args) => {
+        const result = await utils.stopCaffeinateIfMatches(...args);
+        h.storage.set(reason.day, edited);
+        return result;
+      },
+    },
+  });
+  await status.checkSchedule();
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 1);
+  assert.equal(h.storage.has(sessionKey), false);
+  assert.equal(h.storage.get(reason.day), edited);
+});
+
+test("schedule expiry stops a session with other times if the schedule is unchanged", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const reason = expiredSchedule(h);
+  await utils.startCaffeinate(quiet, undefined, "-t 300", { ...reason, to: "23:59" });
+  await h.load("status.ts").checkSchedule();
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 1);
+  assert.equal(h.storage.has(sessionKey), false);
+  assert.equal(JSON.parse(h.storage.get(reason.day)).IsRunning, false);
+});
+
+test("schedule expiry still handles a shortened session when only the running flag changed", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const reason = expiredSchedule(h);
+  await utils.startCaffeinate(quiet, undefined, "-t 300", { ...reason, to: "23:59" });
+  const status = h.load("status.ts", {
+    "./utils": {
+      ...utils,
+      getCaffeinationState: async () => {
+        const state = await utils.getCaffeinationState();
+        const stored = JSON.parse(h.storage.get(reason.day));
+        h.storage.set(reason.day, JSON.stringify({ ...stored, IsRunning: false }));
+        return state;
+      },
+    },
+  });
+  await status.checkSchedule();
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 1);
+  assert.equal(h.storage.has(sessionKey), false);
+  assert.equal(JSON.parse(h.storage.get(reason.day)).IsRunning, false);
+});
+
 test("conditional stop matches a scheduled identity and remains a no-op after it ends", async () => {
   const h = createHarness();
   const utils = h.load("utils.ts");
@@ -138,6 +218,39 @@ test("a targeted inspection failure after reading metadata preserves ownership",
   assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
 });
 
+test("a targeted inspection that can't read the process table preserves ownership", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  const saved = h.storage.get(sessionKey);
+  h.processes.execFile.mock.mockImplementation((executable, args, options, callback) => {
+    if (args.includes("200")) callback(null, "", "ps: Failure calling sysctl: Cannot allocate memory\n");
+    else {
+      const row = h.table.get(100);
+      callback(null, `${row.pid} ${row.uid} ${row.createdAt} ${row.executable}`, "");
+    }
+  });
+  await assert.rejects(utils.stopCaffeinate(quiet), /Failure calling sysctl/);
+  assert.equal(h.storage.get(sessionKey), saved);
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
+});
+
+test("a full process scan that exits 1 without output preserves ownership", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  const saved = h.storage.get(sessionKey);
+  h.processes.execFile.mock.mockImplementation((executable, args, options, callback) => {
+    if (args.includes("-axww")) callback(Object.assign(new Error("ps found nothing"), { code: 1 }), "", "");
+    else {
+      const row = h.table.get(100);
+      callback(null, `${row.pid} ${row.uid} ${row.createdAt} ${row.executable}`, "");
+    }
+  });
+  await assert.rejects(utils.getCaffeinationState(), /ps found nothing/);
+  assert.equal(h.storage.get(sessionKey), saved);
+});
+
 test("Windows reasons are identity-bound and legacy metadata cannot authorize expiry", async () => {
   const h = createHarness({ platform: "win32" });
   const utils = h.load("utils.ts");
@@ -205,4 +318,106 @@ test("ordinary Windows stop cannot clear metadata saved by a concurrent replacem
   await utils.stopCaffeinate(quiet);
   assert.equal((await utils.getCaffeinationState()).reason.appName, "Editor");
   assert.equal(h.storage.get("caffeinationReason"), JSON.stringify(replacement));
+});
+
+// "24:00" keeps the schedule active whenever the test runs.
+function activeSchedule(h) {
+  const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date().getDay()];
+  h.storage.set(day, JSON.stringify({ day, from: "00:00", to: "24:00", IsRunning: false, IsManuallyDecafed: false }));
+  return day;
+}
+
+function statusChangingScheduleDuringStart(h, change) {
+  const utils = h.load("utils.ts");
+  return h.load("status.ts", {
+    "./utils": {
+      ...utils,
+      startCaffeinate: async (...args) => {
+        const session = await utils.startCaffeinate(...args);
+        change();
+        return session;
+      },
+    },
+  });
+}
+
+for (const [change, edit] of [
+  ["deleted", () => undefined],
+  ["edited", (schedule) => ({ ...schedule, to: "23:00" })],
+  ["paused", (schedule) => ({ ...schedule, IsManuallyDecafed: true })],
+]) {
+  test(`a schedule ${change} while it starts keeps the change and stops its session`, async () => {
+    const h = createHarness();
+    const day = activeSchedule(h);
+    const changed = edit(JSON.parse(h.storage.get(day)));
+    const status = statusChangingScheduleDuringStart(h, () => {
+      if (changed) h.storage.set(day, JSON.stringify(changed));
+      else h.storage.delete(day);
+    });
+    assert.equal(await status.checkSchedule(), false);
+    assert.equal(h.storage.get(day), changed && JSON.stringify(changed));
+    assert.equal(h.table.has(200), false);
+  });
+}
+
+test("a schedule another check marks running while it starts keeps its session", async () => {
+  const h = createHarness();
+  const day = activeSchedule(h);
+  const status = statusChangingScheduleDuringStart(h, () =>
+    h.storage.set(day, JSON.stringify({ ...JSON.parse(h.storage.get(day)), IsRunning: true })),
+  );
+  assert.equal(await status.checkSchedule(), true);
+  assert.ok(h.table.has(200));
+});
+
+test("a schedule deleted before it starts leaves the user's own session running", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const day = activeSchedule(h);
+  const status = h.load("status.ts", {
+    "./utils": {
+      ...utils,
+      getCaffeinationState: async () => {
+        const state = await utils.getCaffeinationState();
+        h.storage.delete(day);
+        await utils.startCaffeinate(quiet);
+        return state;
+      },
+    },
+  });
+  assert.equal(await status.checkSchedule(), false);
+  assert.equal(h.storage.has(day), false);
+  assert.ok(h.table.has(200));
+  assert.equal(h.processes.spawn.mock.callCount(), 1);
+});
+
+function findElement(node, type) {
+  if (!node || typeof node !== "object") return undefined;
+  if (node.type === type) return node;
+  for (const child of Object.values(node)) {
+    const found = findElement(child, type);
+    if (found) return found;
+  }
+}
+
+test("deleting a schedule from a list loaded before it started stops its session", async () => {
+  const h = createHarness();
+  const day = activeSchedule(h);
+  const listed = JSON.parse(h.storage.get(day));
+  assert.equal(await h.load("status.ts").checkSchedule(), true);
+  const react = {
+    Fragment: "Fragment",
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState: (initial) => [Array.isArray(initial) ? [listed] : initial, () => {}],
+  };
+  const List = Object.assign(() => null, { Section: "Section", Item: "Item", EmptyView: "EmptyView" });
+  const { default: Command } = h.load("addSchedule.tsx", {
+    react,
+    "@raycast/api": { ...h.api, List, ActionPanel: "ActionPanel", Action: "Action", Icon: {}, Color: {} },
+    "./hooks/useLoadStoredSchedules": { useLoadStoredSchedules: () => {} },
+    "./components/ListActionPanel": { ListActionPanel: "ListActionPanel" },
+  });
+  await findElement(Command(), "ListActionPanel").props.onDeleteScheduleAction(listed);
+  assert.equal(h.storage.has(day), false);
+  assert.equal(h.table.has(200), false);
 });

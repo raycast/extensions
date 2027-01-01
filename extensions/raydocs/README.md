@@ -5,6 +5,9 @@ when you need it. The list is parsed live from the [`raycast/extensions`](https:
 table of contents, cached locally and refreshed whenever the fetch succeeds — grouped by section, filterable
 by a dropdown, and ordered so your most-opened pages sit at the top of their section.
 
+Search looks at page titles first, then at the headings inside each page, so `AuthorizationRequestOptions` finds the
+OAuth page. You can also type your search in Raycast's root search, next to the command.
+
 ## Actions
 
 Read and Open in Browser are the list's first two actions, so they run on Return and
@@ -23,3 +26,5 @@ Ask Raycast AI things like "what's the file structure of an extension?" and it c
 
 - **Get Links** — the full list of documentation entries.
 - **Get Link Content** — the markdown for a given doc, by its raw GitHub URL.
+
+Answers link to the pages they came from.

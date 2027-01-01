@@ -3,6 +3,10 @@ import { CacheKey, defaultCache } from "./constants";
 import { refreshInterval } from "../types/preferences";
 import { scriptQuitAppsWithoutWindow } from "./applescript-utils";
 
+export function isSameApp(a: Application, b: Application): boolean {
+  return a.bundleId && b.bundleId ? a.bundleId === b.bundleId : a.path === b.path;
+}
+
 export const isEmpty = (string: string | null | undefined) => {
   return !(string != null && String(string).length > 0);
 };

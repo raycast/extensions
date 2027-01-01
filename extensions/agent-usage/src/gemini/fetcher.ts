@@ -206,6 +206,7 @@ async function fetchQuota(
       const quota: GeminiModelQuota = {
         percentLeft: Math.round(bucket.remainingFraction * 100),
         resetsIn: formatResetTime(bucket.resetTime),
+        resetAt: bucket.resetTime ?? null,
         modelId: bucket.modelId,
       };
 

@@ -10,9 +10,14 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { AddAppView } from "./components/AddAppView";
+import {
+  createDeeplink,
+  showFailureToast,
+  useCachedPromise,
+} from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
+import { AddAppView, AddCustomAppForm } from "./components/AddAppView";
+import { AddUrlForm } from "./components/AddUrlForm";
 import { AppGrid } from "./components/AppGrid";
 import { CreateFolderForm } from "./components/CreateFolderForm";
 import { EditFolderForm } from "./components/EditFolderForm";
@@ -25,11 +30,25 @@ import {
   prewarmFoldersIcons,
 } from "./utils/iconExtractor";
 import {
+  countMissingItems,
+  getItemType,
+  getSortedFolderItems,
+} from "./utils/itemHelpers";
+import { IS_WINDOWS } from "./utils/platform";
+import {
+  forceQuitAllAppsInFolder,
+  getRunningAppPaths,
+  quitAllAppsInFolder,
+} from "./utils/processControl";
+import {
   deleteFolder,
   formatFolderTitle,
-  getFolders,
+  getFoldersSync,
+  getShowShortcutHintsSync,
   moveFolder,
+  removeAllMissingItems,
   resetToDefaultFolders,
+  revalidateStorageSnapshot,
 } from "./utils/storage";
 
 /**
@@ -37,13 +56,39 @@ import {
  */
 export default function ManageFolders() {
   const [, setRenderVersion] = useState(0);
+
+  const initialSnapshot = useMemo(() => {
+    const syncFolders = getFoldersSync();
+    if (!syncFolders) return undefined;
+    return {
+      folders: syncFolders,
+      showShortcutHints: getShowShortcutHintsSync(),
+    };
+  }, []);
+
   const {
-    data: foldersData,
+    data: snapshot,
     isLoading,
     error,
     revalidate,
-  } = usePromise(getFolders);
-  const folders = foldersData ?? [];
+  } = useCachedPromise(
+    async () => {
+      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
+      return { folders, showShortcutHints };
+    },
+    [],
+    {
+      initialData: initialSnapshot,
+      keepPreviousData: true,
+    },
+  );
+
+  const folders = snapshot?.folders ?? [];
+  const showShortcutHints = snapshot?.showShortcutHints ?? true;
+
+  useEffect(() => {
+    void getRunningAppPaths();
+  }, []);
 
   useEffect(() => {
     if (folders.length === 0) return;
@@ -116,11 +161,39 @@ export default function ManageFolders() {
     }
   }
 
-  if (isLoading && !foldersData) {
+  const totalMissingCount = folders.reduce(
+    (sum, f) => sum + countMissingItems(f),
+    0,
+  );
+
+  async function handleCleanUpAllMissing() {
+    const confirmed = await confirmAlert({
+      title: t.cleanUpConfirmTitle,
+      message: t.cleanUpConfirmMessage(totalMissingCount),
+      primaryAction: {
+        title: t.cleanUpMissingAll(totalMissingCount),
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
+
+    try {
+      const removed = await removeAllMissingItems();
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.cleanUpSuccessToast(removed),
+      });
+      await revalidate();
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+    }
+  }
+
+  if (!snapshot && isLoading) {
     return <List isLoading={true} />;
   }
 
-  if (error) {
+  if (error && !snapshot) {
     return (
       <List searchBarPlaceholder={t.searchFoldersPlaceholder}>
         <List.EmptyView
@@ -143,7 +216,7 @@ export default function ManageFolders() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={!snapshot && isLoading}
       searchBarPlaceholder={t.searchFoldersPlaceholder}
     >
       {folders.length === 0 ? (
@@ -156,6 +229,7 @@ export default function ManageFolders() {
               <Action.Push
                 title={t.createFolder}
                 icon={Icon.Plus}
+                shortcut={Keyboard.Shortcut.Common.New}
                 target={<CreateFolderForm onFolderCreated={revalidate} />}
               />
               <Action.Push
@@ -172,6 +246,25 @@ export default function ManageFolders() {
             const slotText = folder.slot ? t.slotN(folder.slot) : t.noSlot;
             const itemIcon = getFolderIconSource(folder);
             const itemTitle = formatFolderTitle(folder);
+            const folderMissingCount = countMissingItems(folder);
+            const hasAppItems = folder.apps.some(
+              (a) => getItemType(a) === "app",
+            );
+            const folderQuicklink = createDeeplink({
+              command: "open-app-folder",
+              context: { folderId: folder.id },
+            });
+            const accessories: List.Item.Accessory[] = [];
+            if (folderMissingCount > 0) {
+              accessories.push({
+                tag: {
+                  value: t.missingCountBadge(folderMissingCount),
+                  color: Color.Orange,
+                },
+                icon: Icon.Warning,
+              });
+            }
+            accessories.push({ text: slotText });
 
             return (
               <List.Item
@@ -184,7 +277,7 @@ export default function ManageFolders() {
                   ...folder.apps.flatMap((a) => a.keywords || []),
                 ]}
                 icon={itemIcon}
-                accessories={[{ text: slotText }]}
+                accessories={accessories}
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section title={t.openSection}>
@@ -194,6 +287,8 @@ export default function ManageFolders() {
                         target={
                           <AppGrid
                             folder={folder}
+                            initialAllFolders={folders}
+                            initialShowShortcutHints={showShortcutHints}
                             onUpdateFolder={revalidate}
                           />
                         }
@@ -203,13 +298,51 @@ export default function ManageFolders() {
                           title={t.openAllApps}
                           icon={Icon.Rocket}
                           shortcut={{
-                            modifiers: ["cmd", "shift"],
-                            key: "return",
+                            macOS: {
+                              modifiers: ["cmd", "shift"],
+                              key: "return",
+                            },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "return",
+                            },
                           }}
-                          onAction={() =>
-                            launchAllApps(folder.apps, folder.name)
-                          }
+                          onAction={async () => {
+                            await launchAllApps(
+                              getSortedFolderItems(folder),
+                              folder.name,
+                              folder.id,
+                            );
+                            await revalidate();
+                          }}
                         />
+                      )}
+                      {hasAppItems && (
+                        <>
+                          <Action
+                            title={t.quitAllApps}
+                            icon={Icon.XMarkCircleFilled}
+                            style={Action.Style.Destructive}
+                            shortcut={{
+                              macOS: { modifiers: ["opt", "shift"], key: "q" },
+                              Windows: {
+                                modifiers: ["alt", "shift"],
+                                key: "q",
+                              },
+                            }}
+                            onAction={() =>
+                              quitAllAppsInFolder(folder.apps, folder.name)
+                            }
+                          />
+                          <Action
+                            title={t.forceQuitAllApps}
+                            icon={Icon.ExclamationMark}
+                            style={Action.Style.Destructive}
+                            onAction={() =>
+                              forceQuitAllAppsInFolder(folder.apps, folder.name)
+                            }
+                          />
+                        </>
                       )}
                     </ActionPanel.Section>
 
@@ -225,11 +358,59 @@ export default function ManageFolders() {
                       <Action.Push
                         title={t.addApp}
                         icon={Icon.PlusCircle}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                        }}
                         target={
                           <AddAppView folder={folder} onAppAdded={revalidate} />
                         }
                       />
+                      <Action.Push
+                        title={t.addCustomAppAction}
+                        icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
+                        shortcut={Keyboard.Shortcut.Common.Open}
+                        target={
+                          <AddCustomAppForm
+                            folder={folder}
+                            onAppsAdded={revalidate}
+                          />
+                        }
+                      />
+                      <Action.Push
+                        title={t.addUrlAction}
+                        icon={Icon.Globe}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "u" },
+                          Windows: { modifiers: ["ctrl"], key: "u" },
+                        }}
+                        target={
+                          <AddUrlForm
+                            folder={folder}
+                            onItemAdded={revalidate}
+                          />
+                        }
+                      />
+                      <Action.CreateQuicklink
+                        title={t.createFolderQuicklink}
+                        icon={Icon.Link}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                        }}
+                        quicklink={{
+                          name: folder.name,
+                          link: folderQuicklink,
+                        }}
+                      />
+                      {totalMissingCount > 0 && (
+                        <Action
+                          title={t.cleanUpMissingAll(totalMissingCount)}
+                          icon={Icon.Trash}
+                          style={Action.Style.Destructive}
+                          onAction={handleCleanUpAllMissing}
+                        />
+                      )}
                       <Action
                         title={t.moveUp}
                         icon={Icon.ArrowUp}

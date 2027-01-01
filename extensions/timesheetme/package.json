@@ -1,0 +1,130 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "timesheetme",
+  "title": "TimesheetMe",
+  "description": "See today's hours, pause or resume capture, focus on a project and log time in TimesheetMe, the private AI timesheet that runs on your Mac.",
+  "icon": "extension-icon.png",
+  "author": "solaivia_inc",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "TimesheetMe",
+      "description": "Hours, earnings, capture, focus and entries of the day; validate entries, close the day.",
+      "mode": "view",
+      "keywords": [
+        "timesheet",
+        "hours",
+        "day"
+      ]
+    },
+    {
+      "name": "toggle-capture",
+      "title": "Toggle Capture",
+      "subtitle": "TimesheetMe",
+      "description": "Pause capture, or resume it (outside work hours, capture anyway).",
+      "mode": "no-view",
+      "keywords": [
+        "pause",
+        "resume",
+        "record"
+      ]
+    },
+    {
+      "name": "capture-outside-work-hours",
+      "title": "Capture Outside Work Hours",
+      "subtitle": "TimesheetMe",
+      "description": "Record now even outside your work hours, until they start again.",
+      "mode": "no-view",
+      "keywords": [
+        "evening",
+        "weekend",
+        "override"
+      ]
+    },
+    {
+      "name": "focus",
+      "title": "Focus on Project",
+      "subtitle": "TimesheetMe",
+      "description": "Send every capture to one project for a while, without AI detection.",
+      "mode": "view",
+      "keywords": [
+        "project",
+        "focus"
+      ],
+      "arguments": [
+        {
+          "name": "project",
+          "placeholder": "Project",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "duration",
+          "placeholder": "1h",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "add-entry",
+      "title": "Add Time Entry",
+      "subtitle": "TimesheetMe",
+      "description": "Log time no capture saw: a call, a meeting away from the computer, travel.",
+      "mode": "view",
+      "keywords": [
+        "log",
+        "time",
+        "entry"
+      ]
+    },
+    {
+      "name": "search-projects",
+      "title": "Search Projects & Customers",
+      "subtitle": "TimesheetMe",
+      "description": "Hours this week and month per project; focus, log time or open it in TimesheetMe.",
+      "mode": "view",
+      "keywords": [
+        "client",
+        "customer",
+        "project"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "connectionFile",
+      "title": "Connection File",
+      "description": "Only if TimesheetMe keeps its data in a custom folder: its local-api.json (Integrations \u203a Automation shows the path). When set, only this file is used.",
+      "type": "file",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -18,7 +18,7 @@ export type TabTarget = {
 };
 
 export const AUTOMATION_PERMISSION_MESSAGE = isWindows
-  ? "Open Dia with its sidebar visible. Windows tab search covers active spaces only; switch to the tab's space first."
+  ? "Open Dia with its sidebar visible."
   : "Raycast needs permission to control Dia. Enable Dia under Raycast in System Settings → Privacy & Security → Automation, then try again.";
 
 /** Replaces a denied Apple Events error (-1743) with instructions to grant Automation access. */
@@ -45,13 +45,15 @@ export async function findTab({ tabId, query }: TabTarget): Promise<Tab> {
   }
 
   // Every space, so tabs in a space a window isn't showing can be found too
-  const tabs = await getTabs({ allSpaces: !isWindows });
+  const tabs = await getTabs({ allSpaces: true });
   if (tabs.length === 0) {
     throw new Error(`No open tabs found in Dia. Make sure Dia is open. ${AUTOMATION_PERMISSION_MESSAGE}`);
   }
 
   if (tabId) {
-    const tab = tabs.find((t) => t.tabId === tabId);
+    const matches = tabs.filter((t) => t.tabId === tabId);
+    if (isWindows && matches.length > 1) throw new Error("Ambiguous Dia tab ID. Refresh the tab list.");
+    const tab = matches[0];
     if (!tab) {
       throw new Error(`No open tab has the ID "${tabId}". It may have been closed.`);
     }

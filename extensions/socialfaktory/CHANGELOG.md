@@ -1,5 +1,9 @@
 # SocialFaktory Changelog
 
+## [Update] - 2026-12-10
+
+- Update the README to list Threads among the channels SocialFaktory publishes to
+
 ## [Initial Version] - 2026-10-02
 
 - Add the Write Post command to write three post variants in a brand's voice for X or LinkedIn

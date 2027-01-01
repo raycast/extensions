@@ -26,6 +26,13 @@
       "subtitle": "Z-Library",
       "description": "Review and bulk-download books you've saved for later",
       "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Downloads",
+      "subtitle": "Z-Library",
+      "description": "See ongoing and completed downloads",
+      "mode": "view"
     }
   ],
   "preferences": [
@@ -43,6 +50,15 @@
       "description": "Where downloaded books are saved",
       "type": "textfield",
       "default": "~/Downloads",
+      "required": false
+    },
+    {
+      "name": "fileFormats",
+      "title": "File Formats",
+      "description": "Only show books in these formats, separated by commas (for example: epub or epub, pdf). Leave blank to show all formats.",
+      "type": "textfield",
+      "placeholder": "epub, pdf",
+      "default": "",
       "required": false
     },
     {

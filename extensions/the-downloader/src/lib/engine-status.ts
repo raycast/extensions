@@ -6,6 +6,8 @@ import {
   EngineId,
   EngineSettings,
   enginesFor,
+  isChatModel,
+  selectOllamaModel,
   FM_PATH,
   parseFmAvailability,
   raycastAvailable,
@@ -151,11 +153,6 @@ function isLocal(url: string): boolean {
   }
 }
 
-/** Ollama resolves a bare name to its `:latest` tag. */
-function hasModel(models: string[], wanted: string): boolean {
-  return models.includes(wanted) || (!wanted.includes(":") && models.includes(`${wanted}:latest`));
-}
-
 export function ollamaStatus(probe: OllamaProbe): EngineStatus {
   const engine: EngineId = "ollama";
   const wanted = probe.wanted?.trim();
@@ -166,7 +163,7 @@ export function ollamaStatus(probe: OllamaProbe): EngineStatus {
         ready: false,
         state: "missing",
         title: "Ollama isn't installed",
-        message: `Ollama runs AI models on your Mac for free. Install it, then download a model with \`ollama pull ${SUGGESTED_OLLAMA_MODEL}\`.`,
+        message: `Install Ollama on this computer, then download a model with \`ollama pull ${SUGGESTED_OLLAMA_MODEL}\`.`,
         fixes: [{ type: "open-url", title: "Get Ollama", url: OLLAMA_DOWNLOAD_URL }, retry, switchEngine],
       };
     }
@@ -174,10 +171,10 @@ export function ollamaStatus(probe: OllamaProbe): EngineStatus {
       engine,
       ready: false,
       state: "stopped",
-      title: "Ollama isn't running",
+      title: isLocal(probe.url) ? "Ollama isn't running" : "Can't reach the Ollama server",
       message: isLocal(probe.url)
         ? "Open the Ollama app, or run `ollama serve` in Terminal — then check again."
-        : `Couldn't reach Ollama at ${probe.url}. Make sure it's running there and reachable from this Mac, or change Ollama URL in Chat About Link's preferences.`,
+        : `Check that ${new URL(probe.url).host} is reachable from this computer, or change Ollama URL in Chat About Link's preferences.`,
       fixes: [
         ...(isLocal(probe.url) ? [copy("ollama serve")] : [{ type: "preferences" } as EngineFix]),
         retry,
@@ -185,27 +182,37 @@ export function ollamaStatus(probe: OllamaProbe): EngineStatus {
       ],
     };
   }
-  if (probe.models.length === 0) {
-    return {
-      engine,
-      ready: false,
-      state: "no-models",
-      title: "Ollama has no models yet",
-      message: `Download one in Terminal with \`ollama pull ${SUGGESTED_OLLAMA_MODEL}\` (about 2 GB), then check again.`,
-      fixes: [copy(`ollama pull ${SUGGESTED_OLLAMA_MODEL}`), retry, switchEngine],
-    };
-  }
-  if (wanted && !hasModel(probe.models, wanted)) {
+  const selected = selectOllamaModel(probe.models, wanted);
+  if (wanted && !isChatModel(wanted)) {
     return {
       engine,
       ready: false,
       state: "model-missing",
-      title: `Ollama doesn't have “${wanted}”`,
-      message: `Download it with \`ollama pull ${wanted}\`, or clear Ollama Model in Chat About Link's preferences to use ${probe.models[0]}, which is installed.`,
-      fixes: [copy(`ollama pull ${wanted}`), { type: "preferences" }, retry],
+      title: "Ollama needs a chat model",
+      message: "Change or clear Ollama Model in preferences. Embedding and ranking models can't answer questions.",
+      fixes: [{ type: "preferences" }, retry, switchEngine],
     };
   }
-  return { engine, ready: true, detail: wanted || probe.models[0] };
+  if (!selected) {
+    const models = probe.models.filter(isChatModel);
+    const empty = !models.length;
+    const model = wanted && isChatModel(wanted) ? wanted : SUGGESTED_OLLAMA_MODEL;
+    const canPull = isLocal(probe.url) && /^[a-z0-9][a-z0-9._:/-]*$/i.test(model);
+    const instruction = canPull
+      ? `Run \`ollama pull ${model}\` in a terminal, then check again.`
+      : "Install a model on the configured Ollama server, then check again.";
+    return {
+      engine,
+      ready: false,
+      state: empty ? "no-models" : "model-missing",
+      title: empty ? "Ollama has no chat models yet" : `Ollama can't chat with “${wanted}”`,
+      message: empty
+        ? instruction
+        : `${instruction} Or clear Ollama Model in Chat About Link's preferences to use ${models[0]}.`,
+      fixes: [...(canPull ? [copy(`ollama pull ${model}`)] : []), { type: "preferences" }, retry, switchEngine],
+    };
+  }
+  return { engine, ready: true, detail: selected };
 }
 
 // ---------------------------------------------------------------------------

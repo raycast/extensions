@@ -40,6 +40,13 @@ function cleanFields(fields: Item["fields"]): Item["fields"] {
   }));
 }
 
+type Passkey = NonNullable<NonNullable<Item["login"]>["fido2Credentials"]>[number];
+
+function cleanPasskey(passkey: Passkey): Passkey {
+  const entries = Object.entries(passkey).map(([key, value]) => [key, hideIfDefined(value)]);
+  return Object.fromEntries(entries) as Passkey;
+}
+
 function cleanLogin(login: Item["login"]): Item["login"] {
   if (!login) return undefined;
   return {
@@ -48,6 +55,8 @@ function cleanLogin(login: Item["login"]): Item["login"] {
     password: hideIfDefined(login.password),
     passwordRevisionDate: hideIfDefined(login.passwordRevisionDate),
     totp: hideIfDefined(login.totp),
+    // only the presence of passkeys is kept, for the list indicator; every value is hidden
+    fido2Credentials: login.fido2Credentials?.map(cleanPasskey),
   };
 }
 

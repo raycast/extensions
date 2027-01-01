@@ -39,6 +39,9 @@ interface ChatData {
   chats: ChatEntry[];
 }
 
+// Stable identifier for a message's list item, used for both the React key and the List selection.
+const messageId = (message: ChatMessage) => message.prompt + message.creationDate;
+
 interface ChatLaunchContext {
   query?: string;
   response?: string;
@@ -186,18 +189,21 @@ export default function Chat({ launchContext }: LaunchProps<{ launchContext: Cha
             const shouldGenerateTitle = currentChatObj.messages.length === 0;
             if (currentChatObj.messages.length == 0 || currentChatObj.messages[0].finished) {
               toast(Toast.Style.Animated, "Response Loading", "Please Wait");
+              const newMessage: ChatMessage = {
+                prompt: query,
+                answer: "",
+                creationDate: new Date().toISOString(),
+                finished: false,
+              };
               setChatData((x) => {
                 const newChatData = structuredClone(x!);
                 const currentChat = getChat(currentChatName, newChatData.chats)!;
 
-                currentChat.messages.unshift({
-                  prompt: query,
-                  answer: "",
-                  creationDate: new Date().toISOString(),
-                  finished: false,
-                });
+                currentChat.messages.unshift({ ...newMessage });
                 return newChatData;
               });
+              // The new message goes to the top of the list, so move the selection there too.
+              setSelectedItemId(messageId(newMessage));
 
               (async () => {
                 try {
@@ -265,6 +271,7 @@ export default function Chat({ launchContext }: LaunchProps<{ launchContext: Cha
                     getChat(currentChatName, newChatData.chats)!.messages.shift();
                     return newChatData;
                   });
+                  setSelectedItemId(undefined);
                   console.error(e);
                   const message = e instanceof Error ? e.message : String(e);
                   if (message.includes("429")) {
@@ -610,6 +617,7 @@ export default function Chat({ launchContext }: LaunchProps<{ launchContext: Cha
   }, [chatData]);
 
   const [searchText, setSearchText] = useState("");
+  const [selectedItemId, setSelectedItemId] = useState<string | undefined>(undefined);
 
   const getChat = (target: string, customChat: ChatEntry[] = chatData?.chats ?? []): ChatEntry | null => {
     for (const chat of customChat) {
@@ -630,6 +638,7 @@ export default function Chat({ launchContext }: LaunchProps<{ launchContext: Cha
     <List
       searchText={searchText}
       onSearchTextChange={setSearchText}
+      selectedItemId={selectedItemId}
       isShowingDetail={getChat(chatData.currentChat)!.messages.length > 0}
       searchBarPlaceholder="Ask Gemini..."
       searchBarAccessory={
@@ -666,7 +675,8 @@ export default function Chat({ launchContext }: LaunchProps<{ launchContext: Cha
               title={x.prompt}
               subtitle={formatDate(x.creationDate)}
               detail={<List.Item.Detail markdown={x.answer || ""} />}
-              key={x.prompt + x.creationDate}
+              id={messageId(x)}
+              key={messageId(x)}
               actions={<GeminiActionPanel idx={i} />}
             />
           );

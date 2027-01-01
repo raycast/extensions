@@ -7,30 +7,32 @@ import {
   getPreferenceValues,
   Image,
   Color,
+  Keyboard,
   environment,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { setTimeout as delay } from "node:timers/promises";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import * as path from "path";
+import { spawn } from "child_process";
 import { launchGame } from "./utils/launcher";
-import { Game, Achievement, PLATFORMS, ARCADE_SYSTEMS } from "./types";
+import {
+  renderDetailPresentation,
+  selectRecentBadges,
+} from "./utils/detail-presentation";
+import {
+  Game,
+  Achievement,
+  AchievementData,
+  PLATFORMS,
+  ARCADE_SYSTEMS,
+} from "./types";
 interface GameMeta {
   release_year?: number;
   genres?: string[];
   developer?: string;
   publisher?: string;
   rating?: number;
-}
-
-interface AchievementData {
-  total: number;
-  earned: number;
-  totalPoints?: number;
-  earnedPoints?: number;
-  developer?: string;
-  publisher?: string;
-  genre?: string;
-  achievements: Achievement[];
-  gameId: number;
 }
 
 interface PlayStat {
@@ -65,6 +67,46 @@ function getDisplayName(game: Game, db: Metadata | null): string {
   title = title.replace(/^(.*?),\s*(The|A|An)\b(.*)$/i, "$2 $1$3");
 
   return title;
+}
+
+async function revealRomInExplorer(gamePath: string): Promise<void> {
+  try {
+    const fileStat = await fs.stat(gamePath);
+    if (!fileStat.isFile()) {
+      throw new Error("The selected path is not a file.");
+    }
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could not show ROM in Explorer",
+    });
+    return;
+  }
+
+  const windowsRoot =
+    process.env.WINDIR || process.env.SystemRoot || "C:\\Windows";
+  const explorerPath = path.join(windowsRoot, "explorer.exe");
+  let failureReported = false;
+
+  const reportFailure = (error: unknown) => {
+    if (failureReported) return;
+    failureReported = true;
+    void showFailureToast(error, {
+      title: "Could not show ROM in Explorer",
+    });
+  };
+
+  try {
+    const explorer = spawn(explorerPath, [`/select,"${gamePath}"`], {
+      detached: true,
+      stdio: "ignore",
+      shell: false,
+      windowsVerbatimArguments: true,
+    });
+    explorer.once("error", reportFailure);
+    explorer.unref();
+  } catch (error) {
+    reportFailure(error);
+  }
 }
 
 const SUPPORTED_RA_CORES = new Set([
@@ -367,7 +409,7 @@ function AchievementList({
             gameId ? (
               <ActionPanel>
                 <Action.OpenInBrowser
-                  title="Open in Retroachievements"
+                  title="Open in RetroAchievements"
                   icon={Icon.Link}
                   url={`https://retroachievements.org/game/${gameId}`}
                 />
@@ -392,7 +434,7 @@ function AchievementList({
           subtitle={a.description}
           accessories={[
             ...(a.earnedHardcore ? [{ tag: "Hardcore" }] : []),
-            { text: `${a.points || 0} Pts` },
+            ...(a.points !== undefined ? [{ text: `${a.points} Pts` }] : []),
             { text: a.earned ? "✅" : "🔒" },
           ]}
           actions={
@@ -404,7 +446,7 @@ function AchievementList({
               />
               {gameId && (
                 <Action.OpenInBrowser
-                  title="Open Game on Retroachievements"
+                  title="Open Game on RetroAchievements"
                   icon={Icon.Globe}
                   url={`https://retroachievements.org/game/${gameId}`}
                   shortcut={
@@ -468,10 +510,12 @@ ${achievement.description}
 
           <Detail.Metadata.Separator />
 
-          <Detail.Metadata.Label
-            title="Points"
-            text={`${achievement.points || 0} Pts`}
-          />
+          {achievement.points !== undefined && (
+            <Detail.Metadata.Label
+              title="Points"
+              text={`${achievement.points} Pts`}
+            />
+          )}
 
           <Detail.Metadata.Label
             title="Total Unlocks"
@@ -486,7 +530,7 @@ ${achievement.description}
       actions={
         <ActionPanel>
           <Action.OpenInBrowser
-            title="Open in Retroachievements"
+            title="Open in RetroAchievements"
             icon={Icon.Link}
             url={`https://retroachievements.org/achievement/${achievement.id}`}
             shortcut={
@@ -497,7 +541,7 @@ ${achievement.description}
           />
           {gameId && (
             <Action.OpenInBrowser
-              title="Open Game on Retroachievements"
+              title="Open Game on RetroAchievements"
               icon={Icon.Globe}
               url={`https://retroachievements.org/game/${gameId}`}
             />
@@ -507,50 +551,204 @@ ${achievement.description}
     />
   );
 }
-const imageUrlCache = new Map<string, string>();
+const THUMBNAIL_REPOSITORIES: Record<string, string> = {
+  MAME: "MAME",
+  "FBNeo - Arcade Games": "FBNeo_-_Arcade_Games",
+  "Atari - 2600": "Atari_-_2600",
+  "Atari - 5200": "Atari_-_5200",
+  "Atari - 7800": "Atari_-_7800",
+  "Atari - Lynx": "Atari_-_Lynx",
+  "Atari - Jaguar": "Atari_-_Jaguar",
+  "Atari - ST": "Atari_-_ST",
+  "Nintendo - Nintendo Entertainment System":
+    "Nintendo_-_Nintendo_Entertainment_System",
+  "Nintendo - Super Nintendo Entertainment System":
+    "Nintendo_-_Super_Nintendo_Entertainment_System",
+  "Nintendo - Family Computer Disk System":
+    "Nintendo_-_Family_Computer_Disk_System",
+  "Nintendo - Nintendo 64": "Nintendo_-_Nintendo_64",
+  "Nintendo - Game Boy": "Nintendo_-_Game_Boy",
+  "Nintendo - Game Boy Color": "Nintendo_-_Game_Boy_Color",
+  "Nintendo - Game Boy Advance": "Nintendo_-_Game_Boy_Advance",
+  "Nintendo - GameCube": "Nintendo_-_GameCube",
+  "Nintendo - Wii": "Nintendo_-_Wii",
+  "Nintendo - Nintendo 3DS": "Nintendo_-_Nintendo_3DS",
+  "Nintendo - Nintendo DS": "Nintendo_-_Nintendo_DS",
+  "Nintendo - Virtual Boy": "Nintendo_-_Virtual_Boy",
+  "Nintendo - Pokemon Mini": "Nintendo_-_Pokemon_Mini",
+  "Sega - SG-1000": "Sega_-_SG-1000",
+  "Sega - Master System - Mark III": "Sega_-_Master_System_-_Mark_III",
+  "Sega - Mega Drive - Genesis": "Sega_-_Mega_Drive_-_Genesis",
+  "Sega - Game Gear": "Sega_-_Game_Gear",
+  "Sega - Mega-CD - Sega CD": "Sega_-_Mega-CD_-_Sega_CD",
+  "Sega - 32X": "Sega_-_32X",
+  "Sega - Saturn": "Sega_-_Saturn",
+  "Sega - Dreamcast": "Sega_-_Dreamcast",
+  "Sega - Naomi": "Sega_-_Naomi",
+  "Sony - PlayStation": "Sony_-_PlayStation",
+  "Sony - PlayStation 2": "Sony_-_PlayStation_2",
+  "Sony - PlayStation Portable": "Sony_-_PlayStation_Portable",
+  "SNK - Neo Geo": "SNK_-_Neo_Geo",
+  "SNK - Neo Geo CD": "SNK_-_Neo_Geo_CD",
+  "SNK - Neo Geo Pocket Color": "SNK_-_Neo_Geo_Pocket_Color",
+  "Commodore - 64": "Commodore_-_64",
+  "Commodore - VIC-20": "Commodore_-_VIC-20",
+  "Commodore - Amiga": "Commodore_-_Amiga",
+  "NEC - PC Engine - TurboGrafx 16": "NEC_-_PC_Engine_-_TurboGrafx_16",
+  "NEC - PC Engine CD - TurboGrafx-CD": "NEC_-_PC_Engine_CD_-_TurboGrafx-CD",
+  "NEC - PC Engine SuperGrafx": "NEC_-_PC_Engine_SuperGrafx",
+  "NEC - PC-FX": "NEC_-_PC-FX",
+  "Sharp - X68000": "Sharp_-_X68000",
+  "The 3DO Company - 3DO": "The_3DO_Company_-_3DO",
+  "Bandai - WonderSwan Color": "Bandai_-_WonderSwan_Color",
+  "Mattel - Intellivision": "Mattel_-_Intellivision",
+  "Coleco - ColecoVision": "Coleco_-_ColecoVision",
+  "Magnavox - Odyssey2": "Magnavox_-_Odyssey2",
+  "Sinclair - ZX Spectrum": "Sinclair_-_ZX_Spectrum",
+  "Amstrad - CPC": "Amstrad_-_CPC",
+  "Watara - Supervision": "Watara_-_Supervision",
+  "GCE - Vectrex": "GCE_-_Vectrex",
+  "Emerson - Arcadia 2001": "Emerson_-_Arcadia_2001",
+  DOS: "DOS",
+  ScummVM: "ScummVM",
+  "TIC-80": "TIC-80",
+  Dinothawr: "Dinothawr",
+  "Cave Story": "Cave_Story",
+  MrBoom: "MrBoom",
+  Cannonball: "Cannonball",
+  Quake: "Quake1",
+};
+
+type CoverResult =
+  | { state: "resolved"; url: string }
+  | { state: "missing" | "unavailable" | "cancelled" };
+type CoverState = CoverResult | { state: "loading" };
+type CachedCover = { url: string; expiresAt: number; candidates: string };
+
+const imageUrlCache = new Map<string, CachedCover>();
 const MAX_CACHE = 200;
-const cacheOrder: string[] = [];
-function addToCache(key: string, value: string) {
-  if (imageUrlCache.has(key)) {
-    const index = cacheOrder.indexOf(key);
-    if (index > -1) cacheOrder.splice(index, 1);
-  }
-  cacheOrder.push(key);
+const COVER_CACHE_TTL = 5 * 60 * 1000;
+const COVER_CACHE_PREFIX = "resolved_img_v2_";
+
+function addToCache(key: string, value: CachedCover) {
+  imageUrlCache.delete(key);
   imageUrlCache.set(key, value);
   if (imageUrlCache.size > MAX_CACHE) {
-    const oldest = cacheOrder.shift();
-    if (oldest) imageUrlCache.delete(oldest);
+    const oldest = imageUrlCache.keys().next().value;
+    if (oldest !== undefined) imageUrlCache.delete(oldest);
   }
 }
+
+function githubThumbnailUrl(source: string): string | undefined {
+  try {
+    const url = new URL(source);
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "thumbnails.libretro.com" ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return;
+    const parts = url.pathname.split("/");
+    if (
+      parts.length !== 4 ||
+      !/^Named_(Boxarts|Titles|Snaps)$/.test(parts[2]) ||
+      !parts[3]
+    )
+      return;
+    const system = decodeURIComponent(parts[1]);
+    const repo = Object.hasOwn(THUMBNAIL_REPOSITORIES, system)
+      ? THUMBNAIL_REPOSITORIES[system]
+      : undefined;
+    if (!repo) return;
+    const branch = system === "Sega - Naomi" ? "main" : "master";
+    return `https://raw.githubusercontent.com/libretro-thumbnails/${repo}/${branch}/${parts[2]}/${parts[3]}`;
+  } catch {
+    return;
+  }
+}
+
+type Validation = "valid" | "missing" | "unavailable" | "cancelled";
+async function validateCover(
+  url: string,
+  signal: AbortSignal,
+  deadline: number,
+): Promise<Validation> {
+  if (signal.aborted) return "cancelled";
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return "unavailable";
+  const timeout = AbortSignal.timeout(Math.max(1, Math.min(3000, remaining)));
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      signal: AbortSignal.any([signal, timeout]),
+    });
+    if (signal.aborted) return "cancelled";
+    if (
+      response.ok &&
+      /^image\//i.test(response.headers.get("content-type")?.trim() ?? "")
+    )
+      return "valid";
+    if (response.status === 404 || response.status === 410) return "missing";
+    console.warn(
+      `Cover validation inconclusive: HTTP ${response.status}, content-type ${response.headers.get("content-type") ?? "missing"}, ${url}`,
+    );
+    return "unavailable";
+  } catch (error) {
+    if (signal.aborted) return "cancelled";
+    console.warn(
+      `Cover validation ${timeout.aborted ? "timed out" : "network failure"}: ${url}`,
+      error,
+    );
+    return "unavailable";
+  }
+}
+
 async function findFirstValidUrl(
   urls: string[],
   signal: AbortSignal,
-): Promise<string | null> {
-  if (!urls || urls.length === 0) return null;
-
-  const limitedUrls = urls.slice(0, 2);
-
-  try {
-    const fetchSignal = AbortSignal.any([signal, AbortSignal.timeout(3000)]);
-    return await Promise.any(
-      limitedUrls.map(async (url) => {
-        const res = await fetch(url, { method: "HEAD", signal: fetchSignal });
-        if (!res.ok) throw new Error("Not Found");
-        return url;
-      }),
-    );
-  } catch (e: unknown) {
-    if (e instanceof Error && e.name !== "AbortError") {
-      console.error("Image Fetch Error:", e);
+): Promise<CoverResult> {
+  const candidates = [...new Set(urls)];
+  if (!candidates.length) return { state: "missing" };
+  const deadline = Date.now() + 15000;
+  let incomplete = false;
+  const attempted = new Set<string>();
+  for (const primary of candidates) {
+    const fallback = githubThumbnailUrl(primary);
+    for (const url of fallback ? [primary, fallback] : [primary]) {
+      if (attempted.has(url)) continue;
+      attempted.add(url);
+      if (signal.aborted) return { state: "cancelled" };
+      if (Date.now() >= deadline) return { state: "unavailable" };
+      const result = await validateCover(url, signal, deadline);
+      if (result === "valid") return { state: "resolved", url };
+      if (result === "cancelled") return { state: "cancelled" };
+      if (result === "unavailable") incomplete = true;
     }
-    return null;
   }
+  return { state: incomplete ? "unavailable" : "missing" };
+}
+
+function coverPlaceholder(
+  state: "missing" | "unavailable",
+  appearance: "light" | "dark",
+): string {
+  const background = appearance === "dark" ? "#252525" : "#eeeeee";
+  const text = appearance === "dark" ? "#707070" : "#666666";
+  const label = state === "missing" ? "No Cover" : "Cover Unavailable";
+  const size = state === "missing" ? 40 : 25;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="250" height="250" viewBox="0 0 250 250"><rect width="250" height="250" fill="${background}"/><text x="125" y="125" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="${size}" fill="${text}">${label}</text></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
 const GameDetail = ({
   game,
   db,
   meta,
   playStats,
+  cachedAchievements,
   onAchievementsLoaded,
   isSelected,
 }: {
@@ -558,6 +756,7 @@ const GameDetail = ({
   db: Metadata;
   meta?: GameMeta;
   playStats?: PlayStat;
+  cachedAchievements?: AchievementData;
   onAchievementsLoaded?: (gamePath: string, data: AchievementData) => void;
   isSelected?: boolean;
 }) => {
@@ -568,30 +767,23 @@ const GameDetail = ({
     [systemDef, game.path, game.console, db],
   );
 
-  const prefs = getPreferenceValues();
+  const { retroAchievementsUsername, retroAchievementsApiKey } =
+    getPreferenceValues();
+  const credentialsMissing =
+    !retroAchievementsUsername || !retroAchievementsApiKey;
+  const achievementSupported = SUPPORTED_RA_CORES.has(game.core);
 
-  const [achievementData, setAchievementData] = useState<{
-    total: number;
-    earned: number;
-    totalPoints?: number;
-    earnedPoints?: number;
-    developer?: string;
-    publisher?: string;
-    genre?: string;
-    achievements: Achievement[];
-    gameId: number;
-  } | null>(null);
+  const [achievementData, setAchievementData] =
+    useState<AchievementData | null>(cachedAchievements ?? null);
+  const cachedAchievementsRef = useRef(cachedAchievements);
+  cachedAchievementsRef.current = cachedAchievements;
   const [loadingAchievements, setLoadingAchievements] = useState(false);
-  const activeRequestRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!isSelected) return;
-
-    if (
-      !prefs.retroAchievementsUsername ||
-      !prefs.retroAchievementsApiKey ||
-      !SUPPORTED_RA_CORES.has(game.core)
-    ) {
+    if (!isSelected) {
+      return;
+    }
+    if (credentialsMissing || !achievementSupported) {
       setAchievementData(null);
       setLoadingAchievements(false);
       return;
@@ -600,12 +792,7 @@ const GameDetail = ({
     const abortController = new AbortController();
     let isMounted = true;
 
-    const queueKey = game.path;
-
-    // 🔒 SAFE DEDUPE (no global race condition)
-    if (activeRequestRef.current.has(queueKey)) return;
-    activeRequestRef.current.add(queueKey);
-
+    setAchievementData(cachedAchievementsRef.current ?? null);
     setLoadingAchievements(true);
 
     const timer = setTimeout(async () => {
@@ -613,18 +800,22 @@ const GameDetail = ({
         const romShortName = path.parse(game.path).name;
         const consoleKey = game.console;
 
-        let systemRaids =
+        const platformRaids =
           db.raids?.[consoleKey] ||
           db.raids?.[consoleKey.toLowerCase()] ||
           db.raids?.[consoleKey.toUpperCase()];
-
-        if (!systemRaids && ARCADE_SYSTEMS.includes(consoleKey.toUpperCase())) {
-          systemRaids = db.raids?.[PLATFORMS.ARCADE];
+        const arcadeRaids = ARCADE_SYSTEMS.includes(consoleKey.toUpperCase())
+          ? db.raids?.[PLATFORMS.ARCADE]
+          : undefined;
+        const systemRaids = platformRaids || arcadeRaids;
+        if (!systemRaids) {
+          return;
         }
 
-        if (!systemRaids) return;
-
-        const resolveGameId = (): number | null => {
+        const resolveGameId = (
+          ids: Record<string, number>,
+          exactOnly = false,
+        ): number | null => {
           const lookupNames: string[] = [romShortName];
           const arcadeName = db.arcade_names?.[romShortName.toLowerCase()];
 
@@ -637,8 +828,8 @@ const GameDetail = ({
           }
 
           const normalizedRaidsMap: Record<string, number> = {};
-          for (const key in systemRaids) {
-            const id = systemRaids[key];
+          for (const key in ids) {
+            const id = ids[key];
             const cleanKey = baseNormalize(key);
             if (!normalizedRaidsMap[cleanKey]) {
               normalizedRaidsMap[cleanKey] = id;
@@ -650,8 +841,8 @@ const GameDetail = ({
             const baseRom = baseNormalize(currentName);
 
             for (const cand of candidates) {
-              if (systemRaids[cand]) {
-                return systemRaids[cand];
+              if (ids[cand]) {
+                return ids[cand];
               }
             }
 
@@ -664,6 +855,10 @@ const GameDetail = ({
               if (normalizedRaidsMap[normCand]) {
                 return normalizedRaidsMap[normCand];
               }
+            }
+
+            if (exactOnly) {
+              continue;
             }
 
             const removeStopWords = (str: string) =>
@@ -704,17 +899,25 @@ const GameDetail = ({
           return null;
         };
 
-        const gameId = resolveGameId();
+        const gameId =
+          resolveGameId(systemRaids) ??
+          (arcadeRaids && arcadeRaids !== systemRaids
+            ? resolveGameId(arcadeRaids, true)
+            : null);
 
-        if (!gameId) return;
+        if (!gameId) {
+          return;
+        }
 
         const data = await getAchievements(
-          prefs,
+          { retroAchievementsUsername, retroAchievementsApiKey },
           gameId,
           abortController.signal,
         );
 
-        if (!isMounted) return;
+        if (!isMounted) {
+          return;
+        }
 
         setAchievementData(data ? { ...data, gameId } : null);
 
@@ -722,12 +925,11 @@ const GameDetail = ({
         if (data && onAchievementsLoaded) {
           onAchievementsLoaded(game.path, { ...data, gameId });
         }
-      } catch (e) {
+      } catch {
         if (!isMounted) return;
         setAchievementData(null);
       } finally {
-        activeRequestRef.current.delete(queueKey);
-        setLoadingAchievements(false);
+        if (isMounted) setLoadingAchievements(false);
       }
     }, 1000);
 
@@ -735,87 +937,143 @@ const GameDetail = ({
       isMounted = false;
       clearTimeout(timer);
       abortController.abort();
-      queueKey && activeRequestRef.current.delete(queueKey);
     };
-  }, [isSelected, game.path, game.console, game.core, db]);
-
-  const placeholderUrl = `file://${environment.assetsPath.replace(/\\/g, "/")}/nocover.png`;
-
-  const transparentPixel =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-  const [displayUrl, setDisplayUrl] = useState<string>(transparentPixel);
+  }, [
+    isSelected,
+    game.path,
+    game.console,
+    db,
+    achievementSupported,
+    credentialsMissing,
+    retroAchievementsUsername,
+    retroAchievementsApiKey,
+    onAchievementsLoaded,
+  ]);
 
   useEffect(() => {
-    if (!isSelected) {
-      setDisplayUrl(transparentPixel);
-      return;
+    if (isSelected && cachedAchievements) {
+      setAchievementData(cachedAchievements);
     }
+  }, [cachedAchievements, isSelected]);
 
-    let isMounted = true;
-    const abortController = new AbortController();
-    let fetchTimer: NodeJS.Timeout;
+  const coverKey = `${game.console}_${path.parse(game.path).name}`;
+  const candidateSignature = JSON.stringify(boxartUrls);
+  const coverDisplayKey = `${coverKey}\u0000${candidateSignature}`;
+  const coverAbortable = useRef<AbortController | undefined>(undefined);
 
-    const rawFileName = path.parse(game.path).name;
-    const cacheKey = `${game.console}_${rawFileName}`;
-    if (!cacheKey || cacheKey.length > 300) return;
+  const { data: cover } = usePromise(
+    async (
+      key: string,
+      signature: string,
+      urls: string[],
+    ): Promise<{ key: string; value: CoverResult }> => {
+      const signal = coverAbortable.current?.signal;
+      const displayKey = `${key}\u0000${signature}`;
 
-    if (imageUrlCache.has(cacheKey)) {
-      const cached = imageUrlCache.get(cacheKey)!;
-      setDisplayUrl(cached === "NOT_FOUND" ? placeholderUrl : cached);
-      return;
-    }
+      if (!signal || signal.aborted) {
+        return { key: displayKey, value: { state: "cancelled" } };
+      }
 
-    LocalStorage.getItem<string>(`resolved_img_${cacheKey}`).then(
-      (cachedUrl) => {
-        if (!isMounted) return;
-        if (cachedUrl) {
-          addToCache(cacheKey, cachedUrl);
-          setDisplayUrl(cachedUrl === "NOT_FOUND" ? placeholderUrl : cachedUrl);
-          return;
+      try {
+        const cached = imageUrlCache.get(key);
+
+        if (
+          cached &&
+          cached.expiresAt > Date.now() &&
+          cached.candidates === signature
+        ) {
+          return {
+            key: displayKey,
+            value: { state: "resolved", url: cached.url },
+          };
         }
 
-        if (!boxartUrls.length) {
-          setDisplayUrl(placeholderUrl);
-          return;
+        if (!urls.length) {
+          return { key: displayKey, value: { state: "missing" } };
         }
 
-        const firstCandidate = boxartUrls[0] || placeholderUrl;
-        setDisplayUrl(firstCandidate);
+        await delay(1000, undefined, { signal });
 
-        fetchTimer = setTimeout(() => {
-          findFirstValidUrl(boxartUrls, abortController.signal)
-            .then((url) => {
-              if (!isMounted) return;
-              const finalUrl = url || placeholderUrl;
-              addToCache(cacheKey, url || "NOT_FOUND");
-              setDisplayUrl(finalUrl);
-              LocalStorage.setItem(
-                `resolved_img_${cacheKey}`,
-                url || "NOT_FOUND",
-              );
-            })
-            .catch((error) => {
-              if (error instanceof Error && error.name !== "AbortError") {
-                console.error(
-                  `[Image Fetch Error] Failed to fetch boxart for ${game.path}:`,
-                  error,
-                );
-              }
-            });
-        }, 1000);
-      },
-    );
+        // Stored URLs are hints only: every new session resolves in candidate order again.
+        const stored = await LocalStorage.getItem<string>(
+          `${COVER_CACHE_PREFIX}${key}`,
+        ).catch(() => undefined);
 
-    return () => {
-      isMounted = false;
-      if (fetchTimer) clearTimeout(fetchTimer);
-      abortController.abort();
-    };
-  }, [game.path, boxartUrls, placeholderUrl, isSelected]);
+        let previous: CachedCover | undefined;
+
+        try {
+          if (stored) previous = JSON.parse(stored) as CachedCover;
+        } catch {
+          previous = undefined;
+        }
+
+        if (signal.aborted) {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        const result = await findFirstValidUrl(urls, signal);
+
+        if (signal.aborted || result.state === "cancelled") {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        if (result.state === "resolved") {
+          const expiresAt =
+            previous?.url === result.url &&
+            previous.candidates === signature &&
+            previous.expiresAt > Date.now()
+              ? previous.expiresAt
+              : Date.now() + COVER_CACHE_TTL;
+
+          const entry = {
+            url: result.url,
+            expiresAt,
+            candidates: signature,
+          };
+
+          addToCache(key, entry);
+
+          void LocalStorage.setItem(
+            `${COVER_CACHE_PREFIX}${key}`,
+            JSON.stringify(entry),
+          ).catch((error) => {
+            console.warn("Cover URL cache write failed", error);
+          });
+        }
+
+        return { key: displayKey, value: result };
+      } catch (error) {
+        if (signal.aborted) {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        console.warn("Cover resolution failed", error);
+        return { key: displayKey, value: { state: "unavailable" } };
+      }
+    },
+    [coverKey, candidateSignature, boxartUrls],
+    {
+      abortable: coverAbortable,
+      execute: Boolean(isSelected),
+    },
+  );
+
+  const coverState: CoverState =
+    isSelected &&
+    cover?.key === coverDisplayKey &&
+    cover.value.state !== "cancelled"
+      ? cover.value
+      : { state: "loading" };
+  const displayUrl =
+    coverState.state === "resolved"
+      ? coverState.url
+      : coverState.state === "missing" || coverState.state === "unavailable"
+        ? coverPlaceholder(coverState.state, environment.appearance)
+        : "";
 
   const gameTitle = getDisplayName(game, db);
 
-  const isInitialLoading = displayUrl.startsWith("data:image/png;base64");
+  const isInitialLoading = coverState.state === "loading";
 
   const consoleUpper = game.console.toUpperCase();
 
@@ -853,173 +1111,146 @@ const GameDetail = ({
   }
   const imgMarkdown = `![Cover](${displayUrl}?raycast-width=${raycastWidth})`;
 
-  const markdownContent = `
-# ${gameTitle}
+  const badgeUrls = useMemo(() => {
+    if (!achievementSupported || credentialsMissing || !achievementData?.total)
+      return [];
+    return [
+      ...new Set(
+        selectRecentBadges(achievementData.achievements).badges.map(
+          ({ badgeUrl }) => badgeUrl,
+        ),
+      ),
+    ];
+  }, [achievementData, achievementSupported, credentialsMissing]);
+  const badgeSignature = JSON.stringify(badgeUrls);
+  const badgeAbortable = useRef<AbortController | undefined>(undefined);
 
-${isInitialLoading ? `_Loading cover image..._` : imgMarkdown}
-  `;
+  const { data: badges, error: badgeError } = usePromise(
+    async (urls: string[]) => {
+      const signal = badgeAbortable.current?.signal;
+      const signature = JSON.stringify(urls);
 
-  return (
-    <List.Item.Detail
-      markdown={markdownContent}
-      metadata={
-        <List.Item.Detail.Metadata>
-          {SUPPORTED_RA_CORES.has(game.core) &&
-            (loadingAchievements ||
-              (achievementData && achievementData.total > 0) ||
-              (!loadingAchievements &&
-                (!prefs.retroAchievementsUsername ||
-                  !prefs.retroAchievementsApiKey))) && (
-              <>
-                {loadingAchievements && (
-                  <List.Item.Detail.Metadata.Label
-                    title="Achievements"
-                    text="Loading..."
-                  />
-                )}
-                {!loadingAchievements &&
-                  (!prefs.retroAchievementsUsername ||
-                    !prefs.retroAchievementsApiKey) && (
-                    <List.Item.Detail.Metadata.Label
-                      title="Achievements"
-                      text="Credentials Missing"
-                      icon={Icon.Warning}
-                    />
-                  )}
-                {achievementData && achievementData.total > 0 && (
-                  <>
-                    {achievementData.earned === achievementData.total ? (
-                      <List.Item.Detail.Metadata.Label
-                        title="Status"
-                        text="Beaten"
-                        icon="🏆"
-                      />
-                    ) : (
-                      <>
-                        <List.Item.Detail.Metadata.Label
-                          title="Completion"
-                          text={`${"█".repeat(Math.round((achievementData.earned / achievementData.total) * 10))}${"░".repeat(
-                            10 -
-                              Math.round(
-                                (achievementData.earned /
-                                  achievementData.total) *
-                                  10,
-                              ),
-                          )}  ${achievementData.earned}/${achievementData.total}`}
-                        />
-                        {achievementData.achievements.filter((a) => a.earned)
-                          .length > 0 && (
-                          <List.Item.Detail.Metadata.TagList title="Recent">
-                            {achievementData.achievements
-                              .filter((a) => a.earned)
-                              .slice(0, 5)
-                              .map((a) => (
-                                <List.Item.Detail.Metadata.TagList.Item
-                                  key={a.id}
-                                  icon={{
-                                    source: a.badgeUrl,
-                                    mask: Image.Mask.RoundedRectangle,
-                                  }}
-                                />
-                              ))}
-                          </List.Item.Detail.Metadata.TagList>
-                        )}
-                      </>
-                    )}
-                    <List.Item.Detail.Metadata.Label
-                      title="Game Points"
-                      text={`${achievementData.earnedPoints || 0} / ${achievementData.totalPoints || 0} Pts`}
-                    />
-                  </>
-                )}
-                <List.Item.Detail.Metadata.Separator />
-              </>
-            )}
-          {playStats && (
-            <>
-              <List.Item.Detail.Metadata.Label
-                title="Play Count"
-                text={playStats.playCount.toString()}
-                icon={Icon.PlayFilled}
-              />
-              <List.Item.Detail.Metadata.Label
-                title="Last Played"
-                text={new Date(playStats.lastPlayed).toLocaleString(undefined, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-                icon={Icon.Clock}
-              />
-              <List.Item.Detail.Metadata.Separator />
-            </>
-          )}
-          {meta && (
-            <>
-              {meta.rating && meta.rating > 0 ? (
-                <List.Item.Detail.Metadata.Label
-                  title="IGDB Rating"
-                  text={`⭐ ${meta.rating} / 100`}
-                />
-              ) : null}
-              {meta.release_year ? (
-                <List.Item.Detail.Metadata.Label
-                  title="Release Year"
-                  text={String(meta.release_year)}
-                  icon={Icon.Calendar}
-                />
-              ) : null}
-              {meta.developer ? (
-                <List.Item.Detail.Metadata.Label
-                  title="Developer"
-                  text={meta.developer}
-                />
-              ) : null}
-              {meta.publisher ? (
-                <List.Item.Detail.Metadata.Label
-                  title="Publisher"
-                  text={meta.publisher}
-                />
-              ) : null}
-              {meta.genres && meta.genres.length > 0 ? (
-                <List.Item.Detail.Metadata.TagList title="Genres">
-                  {meta.genres.map((g: string) => (
-                    <List.Item.Detail.Metadata.TagList.Item key={g} text={g} />
-                  ))}
-                </List.Item.Detail.Metadata.TagList>
-              ) : null}
-              <List.Item.Detail.Metadata.Separator />
-            </>
-          )}
-          <List.Item.Detail.Metadata.Label
-            title="System"
-            text={systemDef?.name || game.console}
-            icon={Icon.ComputerChip}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Core"
-            text={game.core}
-            icon={Icon.Gear}
-          />
-          <List.Item.Detail.Metadata.Separator />
-          <List.Item.Detail.Metadata.Label
-            title="Format"
-            text={
-              path.extname(game.path).toUpperCase().replace(".", "") ||
-              "UNKNOWN"
-            }
-            icon={Icon.Document}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Location"
-            text={path.basename(path.dirname(game.path))}
-            icon={Icon.Folder}
-          />
-          <List.Item.Detail.Metadata.Label title="Full Path" text={game.path} />
-        </List.Item.Detail.Metadata>
+      if (!signal || signal.aborted || !urls.length) {
+        return {
+          signature,
+          images: new Map<string, string>(),
+        };
       }
-    />
+
+      return {
+        signature,
+        images: await loadBadgeImages(urls, signal),
+      };
+    },
+    [badgeUrls],
+    {
+      abortable: badgeAbortable,
+      execute: Boolean(isSelected),
+      onError: (error) => {
+        console.warn("Achievement badge loading failed", error);
+      },
+    },
   );
+
+  const markdownContent = renderDetailPresentation({
+    appearance: environment.appearance,
+    title: gameTitle,
+    coverMarkdown: isInitialLoading
+      ? "_Loading cover image..._"
+      : `<div align="center">\n\n${imgMarkdown}\n\n</div>`,
+    achievementSupported,
+    achievementLoading: loadingAchievements,
+    credentialsMissing,
+    achievements: achievementData,
+    badgeImages:
+      badges?.signature === badgeSignature ? badges.images : undefined,
+    badgeImagesLoading:
+      Boolean(isSelected) &&
+      badgeUrls.length > 0 &&
+      badges?.signature !== badgeSignature &&
+      !badgeError,
+    playStats,
+    meta,
+    system: systemDef?.name || game.console,
+    core: game.core,
+    format: path.extname(game.path).toUpperCase().replace(".", ""),
+    location: path.basename(path.dirname(game.path)),
+    fullPath: game.path,
+  });
+
+  return <List.Item.Detail markdown={markdownContent} />;
 };
+
+// The Markdown fallback can use the original URL if its PNG cannot be inlined.
+async function readBadgeImage(
+  source: string,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const limit = 32 * 1024;
+  try {
+    const url = new URL(source);
+    if (
+      url.origin !== "https://media.retroachievements.org" ||
+      url.username ||
+      url.password ||
+      !/^\/Badge\/[a-z0-9_-]+\.png$/i.test(url.pathname)
+    )
+      return;
+    const response = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+      redirect: "error",
+    });
+    if (
+      !response.ok ||
+      response.headers
+        .get("content-type")
+        ?.split(";")[0]
+        .trim()
+        .toLowerCase() !== "image/png" ||
+      Number(response.headers.get("content-length")) > limit
+    ) {
+      await response.body?.cancel();
+      return;
+    }
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit || signal.aborted) {
+        await reader.cancel();
+        return;
+      }
+      chunks.push(value);
+    }
+    const bytes = Buffer.concat(chunks);
+    const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
+    if (bytes.subarray(0, 8).equals(pngSignature))
+      return `data:image/png;base64,${bytes.toString("base64")}`;
+  } catch {
+    // A badge failure must leave the rest of the achievements visible.
+  }
+}
+
+async function loadBadgeImages(
+  urls: string[],
+  signal: AbortSignal,
+): Promise<ReadonlyMap<string, string>> {
+  const images = new Map<string, string>();
+  let next = 0;
+  const worker = async () => {
+    while (!signal.aborted && next < urls.length) {
+      const url = urls[next++];
+      const image = await readBadgeImage(url, signal);
+      if (image && !signal.aborted) images.set(url, image);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  return images;
+}
 
 export default function Command() {
   const [games, setGames] = useState<ProcessedGame[]>([]);
@@ -1175,12 +1406,7 @@ export default function Command() {
   const handleAchievementsLoaded = useCallback(
     (gamePath: string, data: AchievementData) => {
       setAchievementCache((prev) => {
-        if (
-          prev[gamePath]?.earned === data?.earned &&
-          prev[gamePath]?.total === data?.total &&
-          prev[gamePath]?.gameId
-        )
-          return prev;
+        if (prev[gamePath]?.achievements === data.achievements) return prev;
         const updated = { ...prev, [gamePath]: data };
         const keys = Object.keys(updated);
         if (keys.length > MAX_ACHIEVEMENT_CACHE) {
@@ -1354,12 +1580,14 @@ export default function Command() {
                 : []
             }
             detail={
-              metadata && isSelected ? (
+              showDetails && metadata && isSelected ? (
                 <GameDetail
+                  key={game.path}
                   game={game}
                   db={metadata}
                   meta={game.meta}
                   playStats={globalStats[game.statKey]}
+                  cachedAchievements={achievementCache[game.path]}
                   onAchievementsLoaded={handleAchievementsLoaded}
                   isSelected={true}
                 />
@@ -1372,15 +1600,30 @@ export default function Command() {
                   icon={Icon.PlayFilled}
                   onAction={() => launchGame(game)}
                 />
-                <Action.ShowInFinder
-                  title="Show in Explorer"
-                  path={game.path}
-                  shortcut={
-                    process.platform === "darwin"
-                      ? { modifiers: ["cmd"], key: "e" }
-                      : { modifiers: ["ctrl"], key: "e" }
-                  }
-                />
+                {/* eslint-disable @raycast/prefer-common-shortcut -- Revealing a file is not an edit action. */}
+                {process.platform === "win32" ? (
+                  <Action
+                    title="Show in Explorer"
+                    icon={Icon.HardDrive}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "e" },
+                      Windows: { modifiers: ["ctrl"], key: "e" },
+                    }}
+                    onAction={() => {
+                      void revealRomInExplorer(game.path);
+                    }}
+                  />
+                ) : (
+                  <Action.ShowInFinder
+                    title="Show in Explorer"
+                    path={game.path}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "e" },
+                      Windows: { modifiers: ["ctrl"], key: "e" },
+                    }}
+                  />
+                )}
+                {/* eslint-enable @raycast/prefer-common-shortcut */}
                 {SUPPORTED_RA_CORES.has(game.core) &&
                   achievementCache[game.path]?.total > 0 && (
                     <Action.Push
@@ -1410,6 +1653,11 @@ export default function Command() {
                       ? { modifiers: ["cmd"], key: "m" }
                       : { modifiers: ["ctrl"], key: "m" }
                   }
+                />
+                <Action.CopyToClipboard
+                  title="Copy Full Path"
+                  content={game.path}
+                  shortcut={Keyboard.Shortcut.Common.Copy}
                 />
               </ActionPanel>
             }

@@ -1,20 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  Toast,
-  environment,
-  open,
-  showToast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, Toast, open, showToast, useNavigation } from "@raycast/api";
 import { statfsSync } from "node:fs";
 import { homedir } from "node:os";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { formatBytes, openMint, runMintSurface } from "./mint-cli";
+import { appearanceNow } from "./appearance";
+import { formatBytes, openMint, openMintSignIn, runMintSurface } from "./mint-cli";
 import type { MintCLIVersion } from "./mint-cli";
 import { hasCapability } from "./mint-parity";
 import {
@@ -32,11 +22,10 @@ import {
   statusLine,
   usableValue,
   valueFooter,
-  heldForWeek,
-  refusedForPlan,
   unlockRows,
 } from "./mint-plan";
 import type { PlanAccess, PlanAnswer, PlanGate, PlanTile } from "./mint-plan";
+import { planHeld, planRefused } from "./plan-gate";
 import { savedGroups } from "./mint-saved";
 import { markdownImage, planWallSVG } from "./mint-visuals";
 import { BUNDLED_MODEL, usableModel } from "./space-value-model";
@@ -45,30 +34,11 @@ import { useMintCLI } from "./use-mint-cli";
 type SurfaceRequest = Parameters<typeof runMintSurface>[1];
 /** The wall falls back on its own (Mint 1.2.0's side, the bundled prices): no error toast over it. */
 const quiet = () => undefined;
-type Checkout = { opened?: boolean; planActive?: boolean };
+type Checkout = { opened?: boolean; planActive?: boolean; purchaseEmailRequired?: boolean };
+/** The page while Mint's figures are on their way (draft for Yukun, 2026-12-19: every wait says what it is, 11-12). */
+export const PLAN_WAIT = "Reading what Mint has done on this Mac…";
 
-/**
- * Whether Mint refused a request for the free plan (`refusedForPlan`). Asked
- * after a run failed or left files as they were, so the wall replaces the
- * error only then; when Mint cannot be asked, the error stays.
- */
-export async function planRefused(cli: string, gate: PlanGate = "week"): Promise<boolean> {
-  try {
-    return refusedForPlan(await runMintSurface<PlanAccess>(cli, { action: "access.check" }, 30_000), gate);
-  } catch {
-    return false;
-  }
-}
-
-/** Whether the week held back a run Mint answered with files left as they were (`heldForWeek`). */
-export async function planHeld(cli: string, keptBytes: number[]): Promise<boolean> {
-  if (keptBytes.length === 0) return false;
-  try {
-    return heldForWeek(await runMintSurface<PlanAccess>(cli, { action: "access.check" }, 30_000), keptBytes);
-  } catch {
-    return false;
-  }
-}
+export { planHeld, planRefused } from "./plan-gate";
 
 export type PlanWallPush = {
   /** Mint answered and held part of it back for the week (`refusedBytes`: the selection, when known). */
@@ -110,8 +80,8 @@ function diskCapacityBytes(): number | undefined {
 
 /**
  * The plan wall: what Mint has done here and what that is worth, what is
- * ready now, and the two plans: ↵ Buy One-Time, ⌘↵ Start Rent-to-Own, ⌘O Open
- * Mint. With Mint 1.2.1+ every figure is Mint's (`plan.value`) and a press
+ * ready now, and the plans on sale: ↵ Buy One-Time (⌘↵ a second plan, while the website
+ * lists one), ⌘O Open Mint. With Mint 1.2.1+ every figure is Mint's (`plan.value`) and a press
  * opens Mint's own checkout (`plan.checkout`). With Mint 1.2.0 the left side
  * comes from the shared value model (no "so far"), the right from Mint's saved
  * groups, and a press opens the website's checkout, labelled Raycast.
@@ -126,6 +96,7 @@ export function PlanWall({
   /** What the week just held back, when a run opened the wall; none when opened by choice. */
   refusedBytes?: number;
 }) {
+  const { pop } = useNavigation();
   // The caller's answer, else this Mint's own (what its mint-cli says it can do).
   const { resolution } = useMintCLI();
   const own = hasCapability(
@@ -182,10 +153,9 @@ export function PlanWall({
   let markdown = "";
   if (!loading) {
     const { svg, width, height } = planWallSVG({
-      // Read once, as every picture in this extension is: Raycast offers no theme-aware image for
-      // markdown and no appearance-change event, so a wall left open across an Auto appearance change
-      // keeps its colours until it is opened again (View Mac Status's cards do the same).
-      appearance: environment.appearance === "light" ? "light" : "dark",
+      // Decided once per opening, as for every picture here (appearance.ts): a wall left open while macOS
+      // switches keeps its colours until it is opened again.
+      appearance: appearanceNow(),
       format: formatBytes,
       title: WORDS.title,
       // The week's line, in the page's words, whenever Mint says what is left (also when opened by choice).
@@ -213,16 +183,20 @@ export function PlanWall({
     markdown = markdownImage(svg, width, height, WORDS.title);
   }
 
+  const checkoutTitle = (tile: PlanTile) => (tile.mode === "monthly" ? WORDS.subscribe : WORDS.buyOneTime);
+
   const buy = async (tile: PlanTile) => {
-    const title = tile.mode === "one_time" ? WORDS.buyOneTime : WORDS.startRentToOwn;
+    const title = checkoutTitle(tile);
     if (fallback) {
       // Mint 1.2.0 cannot open its own checkout: the website's, the order labelled Raycast.
       try {
-        await open(purchaseURL(feed.data, tile.mode));
+        await open(purchaseURL(tile.mode));
         await showToast({
           style: Toast.Style.Success,
           title: NEW_WORDS.checkoutOpened,
           message: NEW_WORDS.checkoutNextSignIn,
+          // The plan reaches this Mac when Mint signs in with the email that paid: Mint's own sign-in.
+          primaryAction: { title: NEW_WORDS.signInAction, onAction: () => openMintSignIn() },
         });
       } catch (error) {
         await showFailureToast(error, { title: NEW_WORDS.checkoutFailed });
@@ -233,14 +207,17 @@ export function PlanWall({
     try {
       const result = await runMintSurface<Checkout>(cli, { action: "plan.checkout", mode: tile.mode }, 60_000);
       if (result.planActive) {
+        // Bought since this page was drawn: nothing is for sale here, so back to the command (2026-12-22; the page
+        // stayed and the press did nothing).
         await toast.hide();
+        pop();
         return;
       }
       if (result.opened) {
         toast.style = Toast.Style.Success;
         toast.title = NEW_WORDS.checkoutOpened;
-        toast.message = NEW_WORDS.checkoutNext;
-        toast.primaryAction = { title: "Open Mint", onAction: openMint };
+        toast.message = result.purchaseEmailRequired ? NEW_WORDS.checkoutNextSignIn : NEW_WORDS.checkoutNext;
+        toast.primaryAction = { title: "Open Mint", onAction: () => openMint() };
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = NEW_WORDS.checkoutFailed;
@@ -255,26 +232,30 @@ export function PlanWall({
   return (
     <Detail
       isLoading={loading}
-      markdown={markdown}
+      // While Mint's figures are on their way the page says so, and ↵ buys nothing until the plans are on it (VM walk 8
+      // 12-19 P3: 13–20 s of a blank page whose ↵ was already Buy One-Time).
+      markdown={loading ? PLAN_WAIT : markdown}
       actions={
         <ActionPanel>
-          {/* ↵ and ⌘↵ buy, in the page's order; ⌘O opens Mint, the extension's own Open shortcut. */}
-          <ActionPanel.Section>
-            {tiles.map((tile) => (
-              <Action
-                key={tile.mode}
-                title={tile.mode === "one_time" ? WORDS.buyOneTime : WORDS.startRentToOwn}
-                icon={tile.mode === "one_time" ? Icon.Cart : Icon.Calendar}
-                onAction={() => buy(tile)}
-              />
-            ))}
-          </ActionPanel.Section>
+          {/* ↵ (and ⌘↵ for a second plan) buys, in the page's order; ⌘O opens Mint, the extension's own Open shortcut. */}
+          {loading ? null : (
+            <ActionPanel.Section>
+              {tiles.map((tile) => (
+                <Action
+                  key={tile.mode}
+                  title={checkoutTitle(tile)}
+                  icon={tile.mode === "one_time" ? Icon.Cart : Icon.Calendar}
+                  onAction={() => buy(tile)}
+                />
+              ))}
+            </ActionPanel.Section>
+          )}
           <ActionPanel.Section>
             <Action
               title="Open Mint"
               icon={Icon.AppWindow}
               shortcut={Keyboard.Shortcut.Common.Open}
-              onAction={openMint}
+              onAction={() => openMint()}
             />
           </ActionPanel.Section>
         </ActionPanel>

@@ -2,7 +2,7 @@
 // opportunity"): when Mint's free week holds back something started here, a
 // small copy of Mint's plan page. Left, what Mint has done on this Mac and what
 // that is worth over 3 years, with the page's chart; right, what is ready now,
-// split Safe to clean / Optimizable, and the two plans. Pure, like
+// split Safe to clean / Optimizable, and the plans on sale. Pure, like
 // mint-visuals, so node can test it; the view is in plan-wall.tsx.
 //
 // The figures are Mint's when it can say them (`plan.value`, Mint 1.2.1+,
@@ -15,16 +15,17 @@
 import { formatBytes } from "./mint-cli";
 import { GROUPS } from "./mint-visuals";
 import { dollars, gapLabel, keptGB, roomChart, storageGBFor, worth } from "./space-value-model";
+import { randomUUID } from "node:crypto";
 import type { SpaceValueModel } from "./space-value-model";
 
 export const PLAN_CAPABILITY = "surface.plan.v1";
 /** The prices the plan page reads, on a Mint without plan.value (PlanPricing.endpoint). */
 export const PRICING_URL = "https://mintstorage.app/api/pricing.json";
-/** The website's checkout handoff the Pricing page uses (website/functions/r/purchase.js): no deploy needed. */
-export const PURCHASE_URL = "https://mintstorage.app/r/purchase/";
-/** Where a press goes when the price feed did not say which checkout: the plans, labelled Raycast. */
-export const PRICING_PAGE_URL =
-  "https://mintstorage.app/pricing/?utm_source=Raycast&utm_medium=referral&utm_campaign=plan_wall";
+/**
+ * The checkout handoff Mint 1.2.5+ opens from its own plan buttons (website/functions/r/checkout.js,
+ * DirectTrialCopy.checkoutURL): Stripe, with the press's plan, campaign and entry point kept on the order.
+ */
+export const CHECKOUT_URL = "https://mintstorage.app/r/checkout";
 /**
  * What an order from the wall says about itself: the custom fields /r/purchase passes on
  * (website/functions/_mintPlanCheckout.js). The entry point is the one Mint 1.2.1's own
@@ -71,11 +72,8 @@ export const WORDS = {
   threeYears: "3 yrs",
   /** DirectPaywallView.planLine */
   payOnce: "Pay once",
-  monthlyThenYours: "Monthly, then yours",
   /** DirectPaywallView.planTerms */
   oneTimeTerms: "Every 1.x update · 30-day refund · plus tax",
-  monthlyTerms: (payments: number, total: string) =>
-    `${payments} payments, ${total} total · then billing stops · plus tax`,
   /** DirectPaywallView.comparisonRows: what a plan changes, free → plan */
   cleanupOrganize: "Cleanup + Organize",
   perWeek: (size: string) => `${size}/wk`,
@@ -83,9 +81,12 @@ export const WORDS = {
   autoCare: "Auto Care",
   pauses: "Pauses",
   nonStop: "Non-stop",
-  /** DirectTrialCopy (English): oneTimeAction, monthlyAction */
+  /** DirectTrialCopy (English): oneTimeAction */
   buyOneTime: "Buy One-Time",
-  startRentToOwn: "Start Rent-to-Own",
+  /** A monthly plan's name, terms and button (Yukun, 2026-11-23), drawn only while the website lists one. */
+  monthly: "Monthly",
+  monthlyTerms: "Renews monthly · Cancel anytime · Plus tax",
+  subscribe: "Subscribe",
 } as const;
 
 /**
@@ -102,6 +103,8 @@ export const NEW_WORDS = {
   checkoutNext: "After you pay, open Mint and it unlocks.",
   /** Under it, Mint 1.2.0: the website's checkout, which Mint learns of through the account. */
   checkoutNextSignIn: "After you pay, sign in to Mint with the same email.",
+  /** The toast's button after the website's checkout (Mint 1.2.0): Mint's sign-in, `mint://account/sign-in`. */
+  signInAction: "Sign In to Mint",
   /** When macOS did not open the checkout. */
   checkoutFailed: "Could not open checkout",
 } as const;
@@ -123,12 +126,18 @@ export type PlanValue = {
   chart: { width: number; height: number; top?: number; axis?: number; mint: number[][]; never: number[][] };
 };
 
+/** One plan on sale, as the website lists it (website/src/data/appPlans.js), its price written out. */
+export type PlanOffer = { id: string; price: string };
+
+/**
+ * What the wall sells. `plans` is what is on sale now (Mint 1.2.11+, and the website's feed). Mint 1.2.1–1.2.10
+ * send no `plans` but still a `rent` and Rent to Own figures; neither is sold since 2026-12-19 (DZG-1186), so
+ * the wall reads neither.
+ */
 export type PlanPrices = {
   currency?: string;
   oneTime: string;
-  monthly: string;
-  paymentsToOwn: number;
-  monthlyTotal: string;
+  plans?: PlanOffer[];
 };
 
 /** The whole `plan.value` answer. */
@@ -147,7 +156,6 @@ export type PlanAccess = {
   allowed?: boolean;
   plan?: boolean;
   remainingCleanupBytes?: number | null;
-  customRulesAllowed?: boolean;
   automationAllowed?: boolean;
 };
 
@@ -155,10 +163,9 @@ export type PlanAccess = {
  * Which of Mint's plan refusals a command can meet. `week`: the gate every
  * cleaning action passes first (RaycastSurfaceCommand.perform,
  * DirectAccessPolicy.allowsSurfaceAction), refused exactly when access.check
- * says `allowed` is false. `rules`: a custom cleanup rule, a plan feature
- * (`customRulesAllowed`). `autocare`: turning Auto Care on (`automationAllowed`).
+ * says `allowed` is false. `autocare`: turning Auto Care on (`automationAllowed`).
  */
-export type PlanGate = "week" | "rules" | "autocare";
+export type PlanGate = "week" | "autocare";
 
 /** A chart Mint sent that can be drawn: both lines, every point two finite numbers. */
 export function isDrawableChart(chart: PlanValue["chart"] | undefined): chart is PlanValue["chart"] {
@@ -198,7 +205,6 @@ export function statusLine(access: PlanAccess | PlanAnswer | undefined): string 
  */
 export function refusedForPlan(access: PlanAccess | undefined, gate: PlanGate = "week"): boolean {
   if (!access || access.plan) return false;
-  if (gate === "rules") return access.customRulesAllowed === false;
   if (gate === "autocare") return access.automationAllowed === false;
   return access.allowed === false;
 }
@@ -262,7 +268,7 @@ export function money(amount: number, currency = "USD"): string {
 }
 
 /** What ships in the app if the price feed never answers (PlanPricing.Snapshot.bundled). */
-export const BUNDLED_PRICES = { currency: "USD", oneTime: 39.99, monthly: 9.99, paymentsToOwn: 4 };
+export const BUNDLED_PRICES = { currency: "USD", oneTime: 39.99 };
 
 /**
  * The website's pricing feed, read as PlanPricing.decode reads it: anything
@@ -276,25 +282,18 @@ export function pricesFromFeed(feed: unknown): PlanPrices {
       ? root.currency.toUpperCase()
       : BUNDLED_PRICES.currency;
   const oneTime = (root.one_time ?? {}) as Record<string, unknown>;
-  const rent = (root.rent_to_own ?? {}) as Record<string, unknown>;
-  const payments =
-    typeof rent.payments_to_own === "number" && Number.isInteger(rent.payments_to_own) && rent.payments_to_own >= 1
-      ? Math.min(24, rent.payments_to_own)
-      : BUNDLED_PRICES.paymentsToOwn;
-  const one = amount(oneTime.price) ?? BUNDLED_PRICES.oneTime;
-  const monthly = amount(rent.monthly) ?? BUNDLED_PRICES.monthly;
-  return {
-    currency,
-    oneTime: money(one, currency),
-    monthly: money(monthly, currency),
-    paymentsToOwn: payments,
-    monthlyTotal: money(Math.round(monthly * payments * 100) / 100, currency),
-  };
+  const plans = (Array.isArray(root.plans) ? root.plans : []).flatMap((entry: unknown): PlanOffer[] => {
+    const { id, price } = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
+    const listed = amount(price);
+    return typeof id === "string" && listed ? [{ id, price: money(listed, currency) }] : [];
+  });
+  return { currency, oneTime: money(amount(oneTime.price) ?? BUNDLED_PRICES.oneTime, currency), plans };
 }
 
 /** One plan tile: its price, the page's line, its terms, and the key that buys it. */
 export type PlanTile = {
-  mode: "one_time" | "rent_to_own";
+  /** What Mint's `plan.checkout` and the website's /r/checkout both take. */
+  mode: "one_time" | "monthly";
   price: string;
   suffix?: string;
   line: string;
@@ -302,19 +301,39 @@ export type PlanTile = {
   key: string;
 };
 
-/** The page's two tiles, One-Time first and on ↵ as the page starts chosen, Rent to Own on ⌘↵. */
+/** Raycast's own keys for a page's first two actions. */
+const TILE_KEYS = ["↵", "⌘ ↵"];
+
+/** The plans the wall can sell, in the order it draws them: ↵ always buys One-Time while it is on sale. */
+const TILE_ORDER = ["one_time", "monthly"] as const;
+
+/**
+ * The plans on sale. Only a listed plan is drawn: Monthly left the website's list on 2026-12-19 (DZG-1186), and a
+ * tile for it opened a page that no longer sells it. The website says which plans are on sale and at what price,
+ * never which key buys which. Without a list, or with none the wall can sell, it is One-Time, which every Mint sells.
+ */
 export function planTiles(prices: PlanPrices): PlanTile[] {
-  return [
-    { mode: "one_time", price: prices.oneTime, line: WORDS.payOnce, terms: WORDS.oneTimeTerms, key: "↵" },
-    {
-      mode: "rent_to_own",
-      price: prices.monthly,
-      suffix: `×${prices.paymentsToOwn}`,
-      line: WORDS.monthlyThenYours,
-      terms: WORDS.monthlyTerms(prices.paymentsToOwn, prices.monthlyTotal),
-      key: "⌘ ↵",
+  const price = (id: PlanTile["mode"]) => prices.plans?.find((plan) => plan.id === id)?.price;
+  const known: Record<PlanTile["mode"], Omit<PlanTile, "key">> = {
+    one_time: {
+      mode: "one_time",
+      price: price("one_time") ?? prices.oneTime,
+      line: WORDS.payOnce,
+      terms: WORDS.oneTimeTerms,
     },
-  ];
+    monthly: {
+      mode: "monthly",
+      price: price("monthly") ?? "",
+      suffix: "/mo",
+      line: WORDS.monthly,
+      terms: WORDS.monthlyTerms,
+    },
+  };
+  const listed = TILE_ORDER.filter((id) => prices.plans?.some((plan) => plan.id === id));
+  return (listed.length ? listed : TILE_ORDER.slice(0, 1)).map((id, index) => ({
+    ...known[id],
+    key: TILE_KEYS[index],
+  }));
 }
 
 /** What is ready now: the page's figure when Mint sent one, else the saved groups'. */
@@ -392,24 +411,17 @@ export function modelValue(input: {
 }
 
 /**
- * A plan's checkout on Mint 1.2.0: the website's /r/purchase handoff for the plan the price feed
- * names (its `enabled` variant on pay.dzgapp.com), carrying the wall's labels; the plans page,
- * labelled Raycast, when the feed did not say.
+ * A plan's checkout when Mint cannot open its own (Mint 1.2.0, or a plan.value that failed): the same
+ * /r/checkout handoff Mint 1.2.5+ opens (DirectTrialCopy.checkoutURL), so the order reaches Stripe and keeps
+ * that it came from Raycast's wall (`entry`, `campaign`) under a random press id.
  */
-export function purchaseURL(feed: unknown, mode: "one_time" | "rent_to_own"): string {
-  const root = (feed && typeof feed === "object" ? feed : {}) as Record<string, { checkout_url?: unknown } | undefined>;
-  const raw = (mode === "one_time" ? root.one_time : root.rent_to_own)?.checkout_url;
-  let variant: string | null = null;
-  try {
-    const url = new URL(String(raw));
-    if (url.protocol === "https:" && url.hostname === "pay.dzgapp.com") variant = url.searchParams.get("enabled");
-  } catch {
-    variant = null;
-  }
-  if (!variant || !/^\d{1,12}$/.test(variant)) return PRICING_PAGE_URL;
-  const url = new URL(PURCHASE_URL);
-  url.searchParams.set("enabled", variant);
-  for (const [key, value] of Object.entries(ORDER_LABELS)) url.searchParams.set(`checkout[custom][${key}]`, value);
+export function purchaseURL(mode: PlanTile["mode"], pressID: string = randomUUID()): string {
+  const url = new URL(CHECKOUT_URL);
+  url.searchParams.set("plan", mode);
+  url.searchParams.set("a", pressID.toLowerCase());
+  url.searchParams.set("campaign", ORDER_LABELS.campaign);
+  url.searchParams.set("entry", ORDER_LABELS.entry_point);
+  url.searchParams.set("provider", "stripe");
   return url.toString();
 }
 

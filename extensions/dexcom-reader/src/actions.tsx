@@ -3,8 +3,9 @@ import {
   Action,
   showToast,
   openCommandPreferences,
-  LocalStorage,
+  getPreferenceValues,
 } from "@raycast/api";
+import { forgetSession } from "./api/auth";
 
 interface UpdateCredentialsActionProps {
   fetchData: () => void;
@@ -14,7 +15,8 @@ export function UpdateCredentialsAction({
   fetchData,
 }: UpdateCredentialsActionProps) {
   function clearSessionId() {
-    LocalStorage.removeItem("sessionId");
+    const { accountName, isNorthAmerica } = getPreferenceValues<Preferences>();
+    forgetSession(accountName, isNorthAmerica);
     openCommandPreferences();
     showToast({
       title: "Session ID cleared",
@@ -22,12 +24,9 @@ export function UpdateCredentialsAction({
     });
   }
 
+  // The list shows its loading bar while it refreshes, and a toast if that fails.
   function refreshData() {
     fetchData();
-    showToast({
-      title: "Data refreshed",
-      message: "Data has been refreshed",
-    });
   }
 
   return (

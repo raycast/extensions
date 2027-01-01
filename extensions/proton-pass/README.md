@@ -30,6 +30,8 @@ This uses web login: `pass-cli` prints a URL, you complete authentication in you
 
 You can also log in from Raycast, with the Login command or Login with Browser on the Not Logged In screen. The login keeps going if Raycast closes while you're in the browser, and the extension picks it up when you come back. After a login done elsewhere, such as in the terminal, Check Again (⌘R) picks up the new session. To log out, use Logout in the Login command.
 
+pass-cli can lock its session after a while unused, until you enter a lock code. The Login command manages that lock. Create Lock adds one to a session without one. Change Lock Delay sets how long the session may stay unused, from 30 seconds to 15 minutes, the most pass-cli allows. Change Lock Code replaces the code, and Remove Lock removes the lock. If you forgot the code, log out, then log in again. On Windows, these actions give the commands to run in PowerShell.
+
 ### 3. Verify
 
 Test that the CLI is working:
@@ -44,11 +46,15 @@ Browse Items opens on your items. Esc goes back to the vault list, where All Vau
 
 A vault, opened from the vault list or the vault menu, shows its Proton Pass folders first, empty ones included, then the items in none of them. Enter opens a folder on its subfolders, then its own items, and Esc goes back up. An opened folder has Sort by in its search bar, where a vault has its vault menu. The search finds what's on screen: an item in a folder shows once its folder is open, or in All Vaults. The item details say which folder an item is in, under Vault.
 
+Items pinned in Proton Pass come first, under Pinned, whatever the order, in each list and in Get TOTP Code. Pin them in Proton Pass: they show as pinned with pass-cli 2.8.1 or later.
+
 The item details show what each type of item holds: a login's username, email, password and TOTP code; a card's cardholder name, number, expiration date, security code and PIN; an identity's name, email, phone number and address, then its other fields that are filled; an alias's address; an SSH key's public and private keys; a Wi-Fi network's name, password and security. Secrets are masked, a card's number showing its last 4 digits only, and every field has a Copy action. Custom fields come last, by section, and custom items show them first.
+
+The item details also list an item's attachments under its note, each with its name and size, and a paperclip marks the items that have some in the list. Each attachment has a Download action in the item's actions: it saves the file in your Downloads folder, under another name if that one is taken, and shows it in Finder without opening it. A downloaded attachment is a file like any other, outside Proton Pass, which nothing removes afterwards.
 
 ## Preferences
 
-- **CLI Path**: Path to your own `pass-cli` executable, version 2.5.1 or later. With the default, `pass-cli`, the extension uses the version installed on your Mac or downloads version 2.7.1.
+- **CLI Path**: Path to your own `pass-cli` executable, version 2.5.1 or later. With the default, `pass-cli`, the extension uses the version installed on your Mac or downloads version 2.8.1.
 - **Primary Action**: What Enter does on an item: view its details (default), copy or paste the password, fill the login, copy or paste the TOTP code, or open the website. Pasting and filling are for macOS; on Windows, they copy instead. If an item lacks what the selected action needs, it opens its details. A note shows its note.
 - **Fill Login**: Press Return after the password, to submit the login form (off by default)
 - **Transient Clipboard**: Keep copied secrets (passwords, TOTP codes, notes, card numbers and codes, private keys, government ID numbers and hidden fields) out of clipboard history
@@ -60,7 +66,7 @@ The item details show what each type of item holds: a login's username, email, p
 
 ### Browse Items
 
-- **Sort items by**: Order of the items: most used from Raycast (default), name, last modified or date created. Sort by (⌘⇧S) changes it until the window closes
+- **Sort items by**: Order of the items: most used from Raycast (default), recently used (from Raycast, or filled in by Proton Pass with pass-cli 2.7.1 or later), name, last modified or date created. Sort by (⌘⇧S) changes it until the window closes
 - **Sort vaults by**: Order of the vaults in the vault list and the vault menu: name (default), item count or most used. The menu at the top right of the vault list, or Sort by (⌘⇧S) there, changes it until the window closes
 - **Sort folders by**: Order of the folders in an opened vault or folder, and in a selected folder's side panel: name (default), item count (their subfolders' items included) or most opened from Raycast. Sort Folders by (⌘⇧S) on a folder changes it until the window closes
 

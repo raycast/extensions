@@ -822,6 +822,222 @@
       "mode": "no-view"
     }
   ],
+  "widgets": [
+    {
+      "name": "live-stats",
+      "title": "Live Stats",
+      "description": "Current memory pressure, swap, CPU, GPU and temperatures from Mac Performance Monitor",
+      "preferences": [
+        {
+          "name": "showMemoryPressure",
+          "type": "checkbox",
+          "title": "Show",
+          "label": "Memory Pressure",
+          "description": "Show the memory pressure gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showSwap",
+          "type": "checkbox",
+          "title": "",
+          "label": "Swap Used",
+          "description": "Show the swap used gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showCpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU",
+          "description": "Show the CPU gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showCpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU Temperature",
+          "description": "Show the CPU temperature gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU",
+          "description": "Show the GPU gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU Temperature",
+          "description": "Show the GPU temperature gauge.",
+          "default": true,
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "history-charts",
+      "title": "History Charts",
+      "description": "Memory pressure, CPU, GPU, temperature and disk history from Mac Performance Monitor",
+      "preferences": [
+        {
+          "name": "range",
+          "type": "dropdown",
+          "title": "Time Range",
+          "description": "How far back the charts go. Capped at how long Mac Performance Monitor keeps high-res history",
+          "default": "30m",
+          "required": false,
+          "data": [
+            {
+              "title": "Last 5 Minutes",
+              "value": "5m"
+            },
+            {
+              "title": "Last 15 Minutes",
+              "value": "15m"
+            },
+            {
+              "title": "Last 30 Minutes",
+              "value": "30m"
+            },
+            {
+              "title": "Last 1 Hour",
+              "value": "1h"
+            },
+            {
+              "title": "Last 2 Hours",
+              "value": "2h"
+            },
+            {
+              "title": "Last 6 Hours",
+              "value": "6h"
+            },
+            {
+              "title": "Last 12 Hours",
+              "value": "12h"
+            },
+            {
+              "title": "Last 24 Hours",
+              "value": "24h"
+            },
+            {
+              "title": "Last 48 Hours",
+              "value": "48h"
+            }
+          ]
+        },
+        {
+          "name": "showMemoryPressure",
+          "type": "checkbox",
+          "title": "Show",
+          "label": "Memory Pressure",
+          "description": "Show the memory pressure chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showCpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU",
+          "description": "Show the CPU chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showCpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU Temperature",
+          "description": "Show the CPU temperature chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU",
+          "description": "Show the GPU chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU Temperature",
+          "description": "Show the GPU temperature chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDiskRead",
+          "type": "checkbox",
+          "title": "",
+          "label": "Disk Read",
+          "description": "Show the disk read chart",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDiskWrite",
+          "type": "checkbox",
+          "title": "",
+          "label": "Disk Write",
+          "description": "Show the disk write chart",
+          "default": true,
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "top-apps",
+      "title": "Top Apps",
+      "description": "The apps using the most memory, CPU, GPU, disk or energy right now, from Mac Performance Monitor",
+      "preferences": [
+        {
+          "name": "sortMetric",
+          "type": "dropdown",
+          "title": "Sort By",
+          "description": "Which stat ranks the apps",
+          "default": "memory",
+          "required": false,
+          "data": [
+            {
+              "title": "Memory",
+              "value": "memory"
+            },
+            {
+              "title": "CPU",
+              "value": "cpu"
+            },
+            {
+              "title": "GPU",
+              "value": "gpu"
+            },
+            {
+              "title": "Disk",
+              "value": "disk"
+            },
+            {
+              "title": "Energy",
+              "value": "energy"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "defaultRange",
@@ -893,15 +1109,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "eslint": "^10.13.0",
-    "prettier": "^3.9.10",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3"
   },
   "scripts": {

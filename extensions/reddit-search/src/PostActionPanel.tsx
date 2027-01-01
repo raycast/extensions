@@ -4,6 +4,30 @@ import ToggleDetailAction from "./ToggleDetailAction";
 import RefreshAction from "./RefreshAction";
 import NewSearchAction from "./NewSearchAction";
 import { postMarkdown } from "./util/postMarkdown";
+import { PostThreadView } from "./components/PostThreadView";
+import { modShortcut } from "./oauth/format";
+import type { RedditPost } from "./oauth/types";
+import { absolutizeRedditUrl } from "./oauth/urls";
+
+function resultItemToInitialPost(data: RedditResultItem): RedditPost {
+  const cleanId = data.id.replace(/^t3_/i, "").trim();
+  const cleanSubreddit = data.subreddit.replace(/^\/?r\//i, "").replace(/\/+$/, "") || "reddit";
+  const permalink = absolutizeRedditUrl(data.url) || `https://www.reddit.com/comments/${cleanId}/`;
+  return {
+    id: cleanId || data.id,
+    fullname: cleanId ? `t3_${cleanId}` : data.id,
+    subreddit: cleanSubreddit,
+    title: data.title,
+    author: "[unknown]",
+    createdAt: data.created || undefined,
+    permalink,
+    ...(data.contentUrl && data.contentUrl !== data.url ? { url: data.contentUrl } : {}),
+    ...(data.description ? { selftext: data.description } : {}),
+    ...(data.thumbnail ? { thumbnail: data.thumbnail } : {}),
+    ...(data.imageUrl ? { images: [data.imageUrl] } : {}),
+    source: "rss",
+  };
+}
 
 export default function PostActionPanel({
   data,
@@ -57,6 +81,12 @@ export default function PostActionPanel({
         title="Copy Post as Markdown"
         content={postMarkdown(data)}
         shortcut={Keyboard.Shortcut.Common.CopyName}
+      />
+      <Action.Push
+        title="Read Thread & Comments"
+        icon={Icon.Message}
+        shortcut={modShortcut(["shift"], "t")}
+        target={<PostThreadView postRef={data.url || data.id} initialPost={resultItemToInitialPost(data)} />}
       />
       <ToggleDetailAction isShowingDetail={isShowingDetail} setIsShowingDetail={setIsShowingDetail} />
       <RefreshAction onRefresh={onRefresh} />

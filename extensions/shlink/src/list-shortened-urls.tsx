@@ -1,5 +1,21 @@
-import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, Toast, confirmAlert, showToast } from "@raycast/api";
-import { showFailureToast, useCachedState } from "@raycast/utils";
+import {
+    Action,
+    ActionPanel,
+    Alert,
+    Clipboard,
+    Color,
+    Icon,
+    Keyboard,
+    List,
+    Toast,
+    confirmAlert,
+    showHUD,
+    showToast,
+} from "@raycast/api";
+import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
+import { tmpdir } from "os";
+import path from "path";
+import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "./api/shlinkClient";
@@ -17,6 +33,20 @@ interface State {
 
 const pageSize = 20;
 
+// Shlink 5.0 removed the `/qr-code` endpoint, so QR codes are generated locally.
+const qrOptions = { width: 200, margin: 2 };
+
+async function copyQRCode(shortUrl: string, shortCode: string) {
+    try {
+        const file = path.join(tmpdir(), `shlink-qr-${shortCode.replace(/[^\w-]/g, "_")}.png`);
+        await QRCode.toFile(file, shortUrl, qrOptions);
+        await Clipboard.copy({ file });
+        await showHUD("Copied QR Code to Clipboard");
+    } catch (error) {
+        await showFailureToast(error, { title: "Failed to copy QR code" });
+    }
+}
+
 export default function Command() {
     const [state, setState] = useState<State>({
         searchText: "",
@@ -28,6 +58,14 @@ export default function Command() {
     const [error, setError] = useState<Error | null>(null);
     const cancelRef = useRef<AbortController | null>(null);
     const [showQR, setShowQR] = useCachedState<boolean>("showQR", false);
+    const { data: qrCodes = {} } = usePromise(
+        async (shortUrls: string[]) =>
+            Object.fromEntries(
+                await Promise.all(shortUrls.map(async (url) => [url, await QRCode.toDataURL(url, qrOptions)] as const)),
+            ),
+        [state.data.map((item) => item.shortUrl)],
+        { execute: showQR, failureToastOptions: { title: "Failed to generate QR codes" } },
+    );
 
     const loadNextPage = useCallback(async (searchText: string, nextPage: number, signal?: AbortSignal) => {
         setState((previous) => ({ ...previous, isLoading: true }));
@@ -144,8 +182,8 @@ export default function Command() {
                     detail={
                         <List.Item.Detail
                             markdown={
-                                showQR
-                                    ? `![QRCode for short url](${item.shortUrl}/qr-code?roundBlockSize=true&size=200&margin=10&format=png)`
+                                showQR && qrCodes[item.shortUrl]
+                                    ? `![QRCode for short url](${qrCodes[item.shortUrl]})`
                                     : null
                             }
                             metadata={
@@ -239,9 +277,10 @@ export default function Command() {
                     actions={
                         <ActionPanel>
                             <Action.CopyToClipboard title={"Copy Short URL"} content={item.shortUrl} />
-                            <Action.CopyToClipboard
-                                title="Copy QR Code URL"
-                                content={`${item.shortUrl}/qr-code?roundBlockSize=true&size=200&margin=10&format=png`}
+                            <Action
+                                icon={Icon.Clipboard}
+                                title="Copy QR Code"
+                                onAction={() => copyQRCode(item.shortUrl, item.shortCode)}
                             />
                             <Action.OpenInBrowser
                                 title={"Open Short URL"}

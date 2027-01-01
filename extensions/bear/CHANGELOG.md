@@ -1,5 +1,11 @@
 # Bear Changelog
 
+## [Fix Create Note dropping Markdown] - 2026-12-08
+
+- Create Note now URL-encodes the title, tags and text, so text containing `#` or `&` (like Markdown headings) is no longer cut off: [#25317](https://github.com/raycast/extensions/issues/25317), [#29114](https://github.com/raycast/extensions/issues/29114)
+- The Create Note AI tool encodes the same way, and no longer sends `tags=undefined` when no tags are given
+- Create Note no longer requires text, so you can create a note with just a title: [#29114](https://github.com/raycast/extensions/issues/29114)
+
 ## [Show Bear 2 images in note previews] - 2026-11-18
 
 - Images embedded in Bear 2 notes now show in the Search Notes detail and the note preview, instead of failing to load: [#33454](https://github.com/raycast/extensions/issues/33454)

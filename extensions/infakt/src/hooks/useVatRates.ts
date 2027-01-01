@@ -1,34 +1,14 @@
-import { useFetch } from "@raycast/utils";
-
-import { ApiHeaders, ApiUrls } from "@/api/helpers";
-import { ApiPaginatedResponse, Filters, UseFetchOptions } from "@/types/utils";
+import { ApiPaths } from "@/api/helpers";
+import { type EntitiesOptions, useEntities } from "@/hooks/useEntities";
 import { VatRateObject } from "@/types/vat_rate";
 
-type Props = {
-  filters?: Filters<VatRateObject>;
-  options?: UseFetchOptions<ApiPaginatedResponse<VatRateObject[]>>;
-};
-
-export function useVatRates(
-  { filters, options }: Props = {
-    filters: {
-      limit: 100,
-      offset: 0,
-    },
-  },
-) {
-  const endpoint = new URL(ApiUrls.vat_rates);
-  Object.entries(filters ?? {}).forEach(([key, value]) => endpoint.searchParams.append(key, String(value)));
-
-  const { data, error, isLoading, mutate } = useFetch<ApiPaginatedResponse<VatRateObject[]>>(endpoint.href, {
-    headers: ApiHeaders,
-    ...options,
-  });
+export function useVatRates(options?: EntitiesOptions) {
+  const { data, isLoading, pagination, mutate } = useEntities<VatRateObject>(ApiPaths.vat_rates, options);
 
   return {
-    vatRatesData: data?.entities,
-    vatRatesError: error,
+    vatRatesData: data,
     vatRatesIsLoading: isLoading,
+    vatRatesPagination: pagination,
     vatRatesMutate: mutate,
   };
 }

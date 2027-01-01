@@ -1,5 +1,9 @@
 # Synonyms Changelog
 
+## [Fix] - 2026-12-13
+
+- Replace the retired default Anthropic model with Claude Haiku 4.5
+
 ## [Add OpenAI Compatible and LMStudio providers] - 2025-08-13
 
 - Add OpenAI Compatible provider

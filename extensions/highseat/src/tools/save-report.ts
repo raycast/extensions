@@ -70,7 +70,7 @@ function clearNone(fields: object) {
 
 export default withAccessToken(highseat)(async ({ site, id, ...fields }: Input) => {
   const body = clearNone(fields)
-  if (id) return request("patch", "/sites/{site}/reports/{id}", { path: { site, id }, body })
+  if (id) return request("patch", "/sites/{site}/reports/{reportId}", { path: { site, reportId: id }, body })
   return request("post", "/sites/{site}/reports", { path: { site }, body })
 })
 

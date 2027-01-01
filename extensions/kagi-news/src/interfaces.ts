@@ -52,8 +52,10 @@ export interface Article {
   keyPlayers?: string[];
   leagueStandings?: string;
   location?: string;
+  otherAngles?: RelatedStory[];
   performanceStatistics?: string[];
   perspectives?: Array<{ text: string; sources?: Source[] }>;
+  previousStory?: RelatedStory;
   primary_image?: { url: string; caption: string; credit: string };
   quote?: string;
   quoteAttribution?: string;
@@ -68,6 +70,20 @@ export interface Article {
   travelAdvisory?: string[];
   userActionItems?: string[];
   userExperienceImpact?: string;
+}
+
+// A link to another story on news.kagi.com (`url` is a path relative to the site)
+export interface RelatedStory {
+  title: string;
+  url: string;
+  category_name?: string;
+}
+
+// An upcoming event from Coming Up; `date` is YYYY-MM-DD, or just YYYY-MM / YYYY when the exact day isn't known yet
+export interface ComingUpEvent {
+  date: string;
+  title: string;
+  stories: RelatedStory[];
 }
 
 export interface HistoricalEvent {

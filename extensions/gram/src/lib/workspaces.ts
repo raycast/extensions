@@ -6,7 +6,7 @@ export type GramWorkspaceType = "local" | "remote";
 
 export interface GramBaseWorkspace {
   id: number;
-  timestamp: number;
+  timestamp: number | string;
   type: GramWorkspaceType;
   paths: string;
   paths_order: string | null;
@@ -29,10 +29,6 @@ export interface GramRemoteWorkspace extends GramBaseWorkspace {
 
 export type GramWorkspace = GramLocalWorkspace | GramRemoteWorkspace;
 
-function isWslWorkspace(workspace: GramRemoteWorkspace): boolean {
-  return workspace.kind === "wsl" && !!workspace.user && !!workspace.distro;
-}
-
 export interface Workspace {
   id: number;
   lastOpened: number;
@@ -43,7 +39,6 @@ export interface Workspace {
   uri: string;
   host?: string;
   isOpen?: boolean;
-  wsl?: { user: string | null; distro: string | null } | null;
 }
 
 /**
@@ -131,14 +126,16 @@ export function parseGramWorkspace(gramWorkspace: GramWorkspace): Workspace | nu
   }
 
   if (gramWorkspace.type === "remote") {
+    if (gramWorkspace.kind !== "ssh") {
+      return null;
+    }
+
     const processedPaths = paths.map((p) => p.replace(/^\/+/, "").replace(/\/+$/, ""));
     const primaryPath = processedPaths[0];
     const uri = `ssh://${gramWorkspace.user ? gramWorkspace.user + "@" : ""}${gramWorkspace.host}${
       gramWorkspace.port ? ":" + gramWorkspace.port : ""
     }/${primaryPath}`;
 
-    const hasWsl = isWslWorkspace(gramWorkspace);
-    const wsl = hasWsl ? { user: gramWorkspace.user, distro: gramWorkspace.distro } : null;
     return {
       id: gramWorkspace.id,
       lastOpened: parseTimestamp(gramWorkspace.timestamp),
@@ -146,7 +143,6 @@ export function parseGramWorkspace(gramWorkspace: GramWorkspace): Workspace | nu
       uri,
       paths: processedPaths,
       host: gramWorkspace.host,
-      ...(hasWsl && { wsl }),
     };
   }
 

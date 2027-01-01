@@ -13,6 +13,13 @@ This Raycast extension allows you to interact with your FreeAgent account direct
 - **List Bank Transactions** - View all bank transactions
 - **List Unexplained Transactions** - See transactions needing attention
 
+### Widgets
+Add these above your Root Search results with **Manage Widgets** (Raycast 2.16 or later):
+- **To Do** - Overdue invoices, bank transactions to explain and upcoming tax deadlines
+- **Money** - Bank balance, what you're owed, what's overdue and unbilled time
+- **Unpaid Invoices** - Open and overdue invoices, most overdue first
+- **Timer** - Your running FreeAgent timer, with Stop, and Start on a recent task
+
 ### Error Handling
 If you get a **422 error** "This transaction has already been fully explained":
 1. The transaction is likely **marked for review** rather than unexplained

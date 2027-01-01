@@ -1,3 +1,4 @@
+import { getQuotation } from "./text-card";
 import { getObjectDisplayTitle } from "./display-title";
 import { getObjectKind } from "./object-kind";
 import { MainEntity, MyMindObject } from "./types";
@@ -96,8 +97,14 @@ function buildSummarySection(item: MyMindObject): string | undefined {
 export function getObjectDetailMarkdown(item: MyMindObject, assets: DetailAssets): string {
   const title = getObjectDisplayTitle(item);
   const heroImage = getHeroImage(item, assets);
-  const body = getObjectBody(item);
-  const summarySection = buildSummarySection(item);
+  const quote = getQuotation(item);
+  const body = quote
+    ? quote.body
+        .split("\n")
+        .map((line) => "> " + line)
+        .join("\n")
+    : getObjectBody(item);
+  const summarySection = quote ? undefined : buildSummarySection(item);
   const notesSection = buildNotesSection(item);
   const sections = [`# ${title}`];
 

@@ -1,4 +1,3 @@
-import { Cache } from "@raycast/api";
 import { randomUUID } from "node:crypto";
 import {
   AuthFile,
@@ -13,6 +12,7 @@ import {
   UpstreamResponse,
 } from "./api";
 import { fetchProviderQuota, parseGroups } from "./providerQuota";
+import { requestQuota } from "./quotaStore";
 
 // Upstream quota for Codex and Claude accounts, fetched through CLIProxyAPI's /api-call proxy.
 // Endpoints and headers mirror the official Management Center (router-for-me/Cli-Proxy-API-Management-Center).
@@ -85,23 +85,10 @@ export async function fetchQuota(connection: ConnectionId, file: QuotaAccount): 
 }
 
 /** Latest quota for an account. On failure `quota` is the last good fetch (if any) and `error` says why it's stale. */
-export type QuotaResult = { quota: Quota | null; fetchedAt: number | null; error: string | null };
+export type QuotaResult = { quota: Quota | null; fetchedAt: number | null; error: string | null; errorStatus?: number };
 
-const lastGood = new Cache({ namespace: "quota" });
-
-/** The last good fetch is kept per connection, as auth indexes repeat across servers. */
-export async function loadQuota(connection: ConnectionId, account: QuotaAccount): Promise<QuotaResult> {
-  const key = `${connection}/${account.auth_index}`;
-  try {
-    const result = { quota: await fetchQuota(connection, account), fetchedAt: Date.now(), error: null };
-    lastGood.set(key, JSON.stringify(result));
-    return result;
-  } catch (error) {
-    const cached = lastGood.get(key);
-    const previous: QuotaResult | null = cached ? JSON.parse(cached) : null;
-    const message = error instanceof Error ? error.message : String(error);
-    return { quota: previous?.quota ?? null, fetchedAt: previous?.fetchedAt ?? null, error: message };
-  }
+export function loadQuota(connection: ConnectionId, account: QuotaAccount, force = false): Promise<QuotaResult> {
+  return requestQuota(connection, account.auth_index, force, () => fetchQuota(connection, account));
 }
 
 /** Spend one reset credit/grant, then clear CLIProxyAPI's local cooldown. Returns a status message. */
@@ -380,7 +367,7 @@ function expectOk(res: UpstreamResponse): Record<string, unknown> {
   if (res.status < 200 || res.status >= 300) {
     const body = record(res.body);
     const message = isRecord(body.error) ? str(body.error.message) : (str(body.error) ?? str(body.message));
-    throw new Error(message ? `${res.status} ${message}` : `Upstream HTTP ${res.status}`);
+    throw new ApiError(message ? `${res.status} ${message}` : `Upstream HTTP ${res.status}`, res.status);
   }
   if (!isRecord(res.body)) throw new Error("Unexpected upstream response");
   return res.body;

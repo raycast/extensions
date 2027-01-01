@@ -1,0 +1,11 @@
+query widgetItem($nodeId: ID!) {
+  node(id: $nodeId) {
+    __typename
+    ... on PullRequest {
+      ...PullRequestFields
+    }
+    ... on Issue {
+      ...IssueFields
+    }
+  }
+}

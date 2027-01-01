@@ -12,6 +12,7 @@ The main goal of this extension is to speed up frequently performed tasks that w
 
 ## Project Structure
 - `src/api/zabbix/` - Contains classes used to manage communication with the Zabbix API.
+- `src/widgets/` - Contains Raycast Widget entry points (`src/widgets/<name>.tsx`, mapped from the `widgets` array in `package.json`) and code shared between widgets.
 - `src/ui/` - Contains UI React code.
 - `src/ui/components` - Contains shared UI React components.
 - `src/ui/cache.ts` - Contains code used for managing Raycast extension cache.

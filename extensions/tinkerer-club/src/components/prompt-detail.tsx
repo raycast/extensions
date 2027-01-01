@@ -1,8 +1,9 @@
+import { fetchPromptDetail } from "../api/prompt-detail";
 import { Action, ActionPanel, Detail, Icon, Toast, confirmAlert, showToast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { TinkererApiClient } from "../api/client";
-import { errorMessage, formatJson, isJsonObject, unwrapPayload } from "../lib/json";
-import { parsePromptDisplay, PromptDisplay, promptMarkdown } from "../lib/prompt";
+import { errorMessage, formatJson } from "../lib/json";
+import { PromptDisplay, promptMarkdown } from "../lib/prompt";
 
 interface PromptDetailProps {
   client: TinkererApiClient;
@@ -21,10 +22,7 @@ export function PromptDetail({ client, prompt }: PromptDetailProps) {
 
     async function loadPrompt(id: string) {
       try {
-        const response = await client.call({ path: "prompt.byId", type: "query" }, { id }, controller.signal);
-        const payload = unwrapPayload(response);
-        const value = isJsonObject(payload) && isJsonObject(payload.prompt) ? payload.prompt : payload;
-        const loaded = parsePromptDisplay(value, 0, client.baseUrl);
+        const loaded = await fetchPromptDetail(client, id, controller.signal);
         const author = loaded.author ?? prompt.author;
         const description = loaded.description ?? prompt.description;
         const kind = loaded.kind ?? prompt.kind;

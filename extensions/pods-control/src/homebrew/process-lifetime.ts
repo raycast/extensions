@@ -18,11 +18,7 @@ export interface ProcessLifetimeResult {
   outputLimitExceeded: boolean;
 }
 
-/**
- * Run a detached supervisor while keeping the parent alive through its result.
- * The supervisor's stdin is a lifeline: ending it asks the supervisor to tear
- * down the process group it owns before releasing any inherited lock.
- */
+// Closing stdin asks the supervisor to clean up descendants before releasing the lock.
 export function runProcessWithLifetime(
   file: string,
   args: string[],

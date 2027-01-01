@@ -1,20 +1,18 @@
 /**
  * Energy command: system power draw and die temperatures over time, and every
- * running app sorted by energy impact.
+ * running app sorted by energy impact
  */
 
 import { Color, Icon, List } from "@raycast/api";
-import { AppGroupActions } from "./components/Actions";
-import { ErrorNotice } from "./components/ErrorNotice";
-import { InactiveNotice } from "./components/InactiveNotice";
+import { AppGroupActions } from "./components/AppGroupActions";
 import { RangeDropdown } from "./components/RangeDropdown";
-import { UpdateNotice } from "./components/UpdateNotice";
+import { statusNotice } from "./components/Notices";
 import { AppGroup } from "./data/types";
 import { useLiveStats } from "./hooks/useLiveStats";
 import { generateAreaChart, generateDualAreaChart } from "./utils/charts";
 import { formatPercent } from "./utils/formatting";
 
-/** Energy impact uses Activity Monitor's scale: red above 25, orange above 10. */
+/** Energy impact uses Activity Monitor's scale: red above 25, orange above 10 */
 function energyTagColor(energyImpact: number): Color {
   if (energyImpact > 25) {
     return Color.Red;
@@ -26,20 +24,16 @@ function energyTagColor(energyImpact: number): Color {
 }
 
 export default function Command() {
-  const stats = useLiveStats({ sortMetric: "energy" });
+  const stats = useLiveStats("energy");
   const snapshot = stats.snapshot;
 
   if (stats.isLoading) {
     return <List isLoading searchBarPlaceholder="Loading energy telemetry..." />;
   }
-  if (stats.error !== undefined) {
-    return <ErrorNotice error={stats.error} onRetry={stats.refresh} />;
-  }
-  if (stats.outdatedVersion !== null) {
-    return <UpdateNotice installedVersion={stats.outdatedVersion} />;
-  }
-  if (!stats.isAppRunning || snapshot === null) {
-    return <InactiveNotice />;
+  // statusNotice also covers a missing snapshot
+  const notice = statusNotice(stats);
+  if (notice !== null || snapshot === null) {
+    return notice;
   }
 
   const powerValues = stats.history.map((point) => point.powerWatts);

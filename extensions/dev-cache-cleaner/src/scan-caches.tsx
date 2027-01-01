@@ -15,7 +15,7 @@ import { useState, useEffect, useCallback } from "react";
 import { CATEGORY_META } from "./types";
 import type { ScanCategory, ScanResult } from "./types";
 import { scanAll } from "./scanners";
-import { cleanResult, cleanAllSafe } from "./utils/cleaner";
+import { cleanResult, cleanAllSafe, isSafeToClean } from "./utils/cleaner";
 import { formatBytes } from "./utils/disk";
 import { buildDetailMarkdown } from "./utils/format";
 import { setCachedResults } from "./utils/cache-store";
@@ -172,7 +172,7 @@ function ResultItem({
               icon={Icon.Trash}
               shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
               onAction={async () => {
-                const safeResults = allResults.filter((r) => r.risk === "safe" && r.available && r.size > 0);
+                const safeResults = allResults.filter(isSafeToClean);
                 const safeTotal = safeResults.reduce((sum, r) => sum + r.size, 0);
                 const confirmed = await confirmAlert({
                   title: `Clean ${safeResults.length} Safe Items?`,
@@ -180,7 +180,7 @@ function ResultItem({
                   primaryAction: { title: "Clean All Safe" },
                 });
                 if (!confirmed) return;
-                const freed = await cleanAllSafe(allResults);
+                const { freed } = await cleanAllSafe(allResults);
                 await showToast({
                   style: Toast.Style.Success,
                   title: "All safe caches cleaned",

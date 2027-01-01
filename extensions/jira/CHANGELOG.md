@@ -1,5 +1,30 @@
 # Jira Changelog
 
+## [Fix decimal custom fields] - 2027-01-01
+
+- Fix decimal values in Number and Story Point Estimate custom fields being truncated to integers when creating an issue
+
+## [Update Jira icon] - 2026-12-28
+
+- Update Jira icon
+
+## [Copy Issue Content] - 2026-12-25
+
+- Copy an issue’s key, summary and Markdown description from the list or detail view.
+
+## [Fix inline image rendering] - 2026-12-24
+
+- Use the image type returned by Jira instead of treating every image as a JPEG.
+
+## [Fix projects with a reserved JQL word as key] - 2026-12-16
+
+- Quote the project key in issue searches, so projects whose key is a reserved JQL word (e.g. `SET`) no longer fail with an error.
+
+## [Fix sprint rate limiting] - 2026-12-08
+
+- Load sprint details a few at a time on the Create Issue form instead of all at once, so large sprint lists no longer trip Jira's rate limit, which could also stop assignees from loading (#29015).
+- Skip sprints whose details fail to load instead of failing the whole sprint dropdown.
+
 ## [Jira reliability fixes] - 2026-11-05
 
 - Load all accessible projects and saved filters, including when Jira returns smaller pages.

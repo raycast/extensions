@@ -1,0 +1,111 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "brello-super",
+  "title": "Brello Super",
+  "description": "Compress videos and PDFs, merge PDFs, remove backgrounds, convert images, make GIFs and translate files with the paid Brello Super app for Mac.",
+  "icon": "icon.png",
+  "author": "rehan47-star",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-tools",
+      "title": "Search Brello Super Tools",
+      "subtitle": "Brello Super",
+      "description": "Find any Brello Super tool and run it on the files selected in Finder or files you pick.",
+      "mode": "view"
+    },
+    {
+      "name": "compress-video",
+      "title": "Compress Video",
+      "subtitle": "Brello Super",
+      "description": "Make videos smaller to send or keep, at the quality you choose.",
+      "mode": "view"
+    },
+    {
+      "name": "remove-background",
+      "title": "Remove Background",
+      "subtitle": "Brello Super",
+      "description": "Cut out the subject of a photo.",
+      "mode": "view"
+    },
+    {
+      "name": "merge-pdfs",
+      "title": "Merge PDFs",
+      "subtitle": "Brello Super",
+      "description": "Join PDFs and pictures into one PDF, in the order you choose.",
+      "mode": "view"
+    },
+    {
+      "name": "compress-pdf",
+      "title": "Compress PDF",
+      "subtitle": "Brello Super",
+      "description": "Make PDFs smaller by shrinking the pictures inside.",
+      "mode": "view"
+    },
+    {
+      "name": "convert-images",
+      "title": "Convert Images",
+      "subtitle": "Brello Super",
+      "description": "Change pictures to JPEG, PNG, HEIC, TIFF and more.",
+      "mode": "view"
+    },
+    {
+      "name": "video-to-gif",
+      "title": "Video to GIF",
+      "subtitle": "Brello Super",
+      "description": "Turn a moment of a video into a GIF.",
+      "mode": "view"
+    },
+    {
+      "name": "translate",
+      "title": "Translate",
+      "subtitle": "Brello Super",
+      "description": "Translate text, documents and subtitles, on your Mac.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "brelloApp",
+      "title": "Brello Super App",
+      "description": "Choose Brello Super if it isn't in the Applications folder.",
+      "type": "appPicker",
+      "required": false,
+      "default": "ai.brello.mac"
+    },
+    {
+      "name": "outputFolder",
+      "title": "Results Folder",
+      "description": "Where results are saved. Leave empty for Downloads/Brello Toolbox, as in Brello Super.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.3",
+    "@types/react": "19.3.3",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

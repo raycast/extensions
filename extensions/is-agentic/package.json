@@ -121,14 +121,22 @@
       }
     ]
   },
+  "widgets": [
+    {
+      "name": "readiness-scores",
+      "title": "Readiness Scores",
+      "description": "Shows the agent-readiness scores of websites you checked recently",
+      "interval": "1h"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
-    "@raycast/utils": "^2.2.7"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^10.5.0",
     "prettier": "^3.8.5",
     "react-test-renderer": "19.0.0",

@@ -1,47 +1,23 @@
-// src/subscriptions-list.tsx
-import { List, Icon, Color, ActionPanel, Action, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
-import { authorize } from "./oauth";
-import { useState, useEffect, useMemo } from "react";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
+import { formatAmount, formatDate, formatTotals, methodIcon } from "./format";
+import { Amount, list, mollie, useList, withMollie } from "./mollie";
+import { PaymentsList } from "./payments-list";
 
-// --- Type Interfaces for Mollie API Responses ---
-interface Amount {
-  value: string;
-  currency: string;
-}
+type Status = "active" | "pending" | "canceled" | "suspended" | "completed";
 
-type SubscriptionStatus = "active" | "pending" | "canceled" | "suspended" | "completed";
-
-interface Subscription {
+export interface Subscription {
   id: string;
   customerId: string;
-  mode: "live" | "test";
-  status: SubscriptionStatus;
+  status: Status;
   amount: Amount;
   times: number | null;
   timesRemaining: number | null;
   interval: string;
-  startDate: string;
   nextPaymentDate: string | null;
   description: string;
   method: string | null;
-  mandateId: string | null;
-  canceledAt: string | null;
-  createdAt: string;
-  metadata: Record<string, unknown> | null;
-  _links: {
-    self: { href: string };
-    customer: { href: string };
-    payments?: { href: string };
-    documentation: { href: string };
-  };
-}
-
-interface PaginatedSubscriptions {
-  count: number;
-  _embedded: {
-    subscriptions: Subscription[];
-  };
 }
 
 interface Customer {
@@ -50,318 +26,172 @@ interface Customer {
   email: string | null;
 }
 
-interface PaginatedCustomers {
-  _embedded: {
-    customers: Customer[];
-  };
+const STATUSES: { value: Status; title: string; color: Color }[] = [
+  { value: "active", title: "Active", color: Color.Green },
+  { value: "pending", title: "Pending", color: Color.Orange },
+  { value: "suspended", title: "Suspended", color: Color.Red },
+  { value: "completed", title: "Completed", color: Color.Blue },
+  { value: "canceled", title: "Canceled", color: Color.SecondaryText },
+];
+
+/** "1 month" → "Monthly", "2 weeks" → "Every 2 weeks". */
+export function interval(value: string) {
+  const [count, unit] = value.split(" ");
+  if (count === "1")
+    return (
+      { day: "Daily", days: "Daily", week: "Weekly", weeks: "Weekly", month: "Monthly", months: "Monthly" }[unit] ??
+      value
+    );
+  if (value === "12 months") return "Yearly";
+  return `Every ${value}`;
 }
 
-interface MollieErrorResponse {
-  detail?: string;
-  title?: string;
+/** Normalized to a month, to sum recurring revenue across intervals. */
+function monthly(subscription: Subscription) {
+  const [count, unit] = subscription.interval.split(" ");
+  const perMonth = { day: 30.44, days: 30.44, week: 4.345, weeks: 4.345, month: 1, months: 1 }[unit] ?? 0;
+  return (Number(subscription.amount.value) * perMonth) / Number(count);
 }
 
-// Helper to format currency
-const formatCurrency = (value: string, currency: string) => {
-  return new Intl.NumberFormat("nl-NL", { style: "currency", currency }).format(parseFloat(value));
-};
-
-// Helper to format date
-const formatDate = (dateString: string | null): string => {
-  if (!dateString) return "N/A";
-  return new Date(dateString).toLocaleDateString("nl-NL", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
+function Command() {
+  const [status, setStatus] = useState("all");
+  const { data = [], isLoading, pagination, revalidate } = useList<Subscription>("/subscriptions");
+  // ponytail: first 250 customers only; look up per customer if names go missing on big accounts.
+  const { data: customers } = useCachedPromise(async () => {
+    const { items } = await list<Customer>("/customers");
+    return Object.fromEntries(items.map((c) => [c.id, c]));
   });
-};
+  const subscriptions = status === "all" ? data : data.filter((s) => s.status === status);
 
-// Helper to format date short (for accessories)
-const formatDateShort = (dateString: string | null): string => {
-  if (!dateString) return "";
-  return new Date(dateString).toLocaleDateString("nl-NL", {
-    day: "2-digit",
-    month: "short",
-  });
-};
+  const mrr: Record<string, number> = {};
+  for (const s of data.filter((s) => s.status === "active"))
+    mrr[s.amount.currency] = (mrr[s.amount.currency] ?? 0) + monthly(s);
 
-// Helper to get status icon
-const getStatusIcon = (status: SubscriptionStatus): { source: Icon; tintColor: Color } => {
-  switch (status) {
-    case "active":
-      return { source: Icon.CheckCircle, tintColor: Color.Green };
-    case "pending":
-      return { source: Icon.Clock, tintColor: Color.Orange };
-    case "suspended":
-      return { source: Icon.Pause, tintColor: Color.Red };
-    case "completed":
-      return { source: Icon.CheckCircle, tintColor: Color.Blue };
-    case "canceled":
-      return { source: Icon.XMarkCircle, tintColor: Color.SecondaryText };
-    default:
-      return { source: Icon.Circle, tintColor: Color.SecondaryText };
-  }
-};
-
-// Helper to get status tag
-const getStatusTag = (status: SubscriptionStatus): List.Item.Accessory => {
-  switch (status) {
-    case "active":
-      return { tag: { value: "Active", color: Color.Green } };
-    case "pending":
-      return { tag: { value: "Pending", color: Color.Orange } };
-    case "suspended":
-      return { tag: { value: "Suspended", color: Color.Red } };
-    case "completed":
-      return { tag: { value: "Completed", color: Color.Blue } };
-    case "canceled":
-      return { tag: { value: "Canceled", color: Color.SecondaryText } };
-    default:
-      return { tag: { value: status, color: Color.SecondaryText } };
-  }
-};
-
-// The actual Subscriptions List component
-function SubscriptionsList({ accessToken }: { accessToken: string }) {
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [customerMap, setCustomerMap] = useState<Map<string, Customer>>(new Map());
-
-  // Fetch subscriptions
-  const { data, isLoading, revalidate } = useFetch<PaginatedSubscriptions>(
-    `https://api.mollie.com/v2/subscriptions?limit=250`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      keepPreviousData: true,
-    },
-  );
-
-  const allSubscriptions = data?._embedded?.subscriptions || [];
-
-  // Fetch customers for name resolution
-  useEffect(() => {
-    async function fetchCustomers() {
-      try {
-        const response = await fetch(`https://api.mollie.com/v2/customers?limit=250`, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        });
-
-        if (response.ok) {
-          const customersData = (await response.json()) as PaginatedCustomers;
-          const map = new Map<string, Customer>();
-          customersData._embedded?.customers?.forEach((customer) => {
-            map.set(customer.id, customer);
-          });
-          setCustomerMap(map);
-        }
-      } catch (error) {
-        console.error("Failed to fetch customers:", error);
-      }
-    }
-
-    if (allSubscriptions.length > 0) {
-      fetchCustomers();
-    }
-  }, [accessToken, allSubscriptions.length]);
-
-  // Function to handle cancel subscription
-  async function handleCancelSubscription(subscription: Subscription) {
+  async function cancel(subscription: Subscription) {
     const confirmed = await confirmAlert({
-      title: "Cancel Subscription",
-      message: `Are you sure you want to cancel "${subscription.description || "this subscription"}"?\n\nThis action cannot be undone.`,
-      primaryAction: {
-        title: "Cancel Subscription",
-        style: Alert.ActionStyle.Destructive,
-      },
+      title: "Cancel this subscription?",
+      message: `${subscription.description} · ${formatAmount(subscription.amount)} ${interval(subscription.interval).toLowerCase()}. This can't be undone.`,
+      primaryAction: { title: "Cancel Subscription", style: Alert.ActionStyle.Destructive },
+      dismissAction: { title: "Keep Subscription" },
     });
-
-    if (!confirmed) {
-      return;
-    }
-
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Canceling subscription...",
-    });
-
+    if (!confirmed) return;
+    const toast = await showToast(Toast.Style.Animated, "Canceling subscription…");
     try {
-      const response = await fetch(
-        `https://api.mollie.com/v2/customers/${subscription.customerId}/subscriptions/${subscription.id}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        },
-      );
-
-      if (!response.ok) {
-        const errorData = (await response.json()) as MollieErrorResponse;
-        throw new Error(errorData.detail || errorData.title || `HTTP error! Status: ${response.status}`);
-      }
-
-      toast.style = Toast.Style.Success;
-      toast.title = "Subscription Canceled";
-      toast.message = subscription.description || subscription.id;
-
-      // Refresh the subscription list
+      await mollie(`/customers/${subscription.customerId}/subscriptions/${subscription.id}`, { method: "DELETE" });
+      Object.assign(toast, { style: Toast.Style.Success, title: "Subscription canceled" });
       revalidate();
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to Cancel";
-      toast.message = error instanceof Error ? error.message : "An unknown error occurred.";
+      showFailureToast(error, { title: "Couldn't cancel subscription" });
     }
   }
-
-  // Filter subscriptions based on selected status
-  const filteredSubscriptions = useMemo(() => {
-    if (statusFilter === "all") {
-      return allSubscriptions;
-    }
-    return allSubscriptions.filter((subscription) => subscription.status === statusFilter);
-  }, [allSubscriptions, statusFilter]);
-
-  // Get customer display name
-  const getCustomerDisplay = (customerId: string): string => {
-    const customer = customerMap.get(customerId);
-    if (customer?.name) return customer.name;
-    if (customer?.email) return customer.email;
-    return customerId;
-  };
 
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search subscriptions..."
+      pagination={pagination}
+      searchBarPlaceholder="Search subscriptions"
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter by Status" value={statusFilter} onChange={setStatusFilter}>
+        <List.Dropdown tooltip="Filter by status" value={status} onChange={setStatus}>
           <List.Dropdown.Item title="All Subscriptions" value="all" />
           <List.Dropdown.Section title="Status">
-            <List.Dropdown.Item title="Active" value="active" icon={{ source: Icon.Dot, tintColor: Color.Green }} />
-            <List.Dropdown.Item title="Pending" value="pending" icon={{ source: Icon.Dot, tintColor: Color.Orange }} />
-            <List.Dropdown.Item title="Suspended" value="suspended" icon={{ source: Icon.Dot, tintColor: Color.Red }} />
-            <List.Dropdown.Item
-              title="Completed"
-              value="completed"
-              icon={{ source: Icon.Dot, tintColor: Color.Blue }}
-            />
-            <List.Dropdown.Item
-              title="Canceled"
-              value="canceled"
-              icon={{ source: Icon.Dot, tintColor: Color.SecondaryText }}
-            />
+            {STATUSES.map((s) => (
+              <List.Dropdown.Item
+                key={s.value}
+                title={s.title}
+                value={s.value}
+                icon={{ source: Icon.Dot, tintColor: s.color }}
+              />
+            ))}
           </List.Dropdown.Section>
         </List.Dropdown>
       }
     >
-      {filteredSubscriptions.map((subscription) => {
-        const statusTag = getStatusTag(subscription.status);
-        const statusIcon = getStatusIcon(subscription.status);
-        const customerDisplay = getCustomerDisplay(subscription.customerId);
-
-        const accessories: List.Item.Accessory[] = [
-          statusTag,
-          { text: subscription.interval },
-          { text: formatCurrency(subscription.amount.value, subscription.amount.currency) },
-        ];
-
-        if (subscription.nextPaymentDate) {
-          accessories.push({
-            text: `Next: ${formatDateShort(subscription.nextPaymentDate)}`,
-            tooltip: `Next payment: ${formatDate(subscription.nextPaymentDate)}`,
-          });
+      <List.EmptyView icon={Icon.Calendar} title={data.length ? "No matching subscriptions" : "No subscriptions yet"} />
+      <List.Section
+        title="Recurring revenue"
+        subtitle={
+          data.length
+            ? `${formatTotals(mrr)} per month${pagination?.hasMore ? `, from the ${data.length} loaded` : ""}`
+            : undefined
         }
+      >
+        {subscriptions.map((subscription) => {
+          const customer = customers?.[subscription.customerId];
+          const who = customer?.name || customer?.email || subscription.customerId;
+          const s = STATUSES.find((s) => s.value === subscription.status);
+          const accessories: List.Item.Accessory[] = [
+            subscription.status === "active" && subscription.nextPaymentDate
+              ? { text: formatDate(subscription.nextPaymentDate), tooltip: "Next payment" }
+              : { tag: { value: s?.title ?? subscription.status, color: s?.color ?? Color.SecondaryText } },
+            {
+              text: `${formatAmount(subscription.amount)} ${interval(subscription.interval).toLowerCase()}`,
+              tooltip: subscription.timesRemaining ? `${subscription.timesRemaining} payments left` : undefined,
+            },
+          ];
 
-        return (
-          <List.Item
-            key={subscription.id}
-            icon={statusIcon}
-            title={subscription.description || "No description"}
-            subtitle={customerDisplay}
-            accessories={accessories}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser
-                  url={`https://my.mollie.com/dashboard/customers/${subscription.customerId}/subscriptions/${subscription.id}`}
-                  title="Open in Mollie Dashboard"
-                />
-                {(subscription.status === "active" || subscription.status === "pending") && (
-                  <Action
-                    title="Cancel Subscription"
-                    icon={Icon.XMarkCircle}
-                    style={Action.Style.Destructive}
-                    onAction={() => handleCancelSubscription(subscription)}
-                    shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+          return (
+            <List.Item
+              key={subscription.id}
+              icon={methodIcon(subscription.method)}
+              title={subscription.description || "No description"}
+              subtitle={who}
+              keywords={[subscription.id, subscription.customerId, customer?.email ?? ""]}
+              accessories={accessories}
+              actions={
+                <ActionPanel>
+                  <Action.OpenInBrowser
+                    title="Open in Mollie Dashboard"
+                    url={`https://my.mollie.com/dashboard/customers/${subscription.customerId}/subscriptions/${subscription.id}`}
                   />
-                )}
-                <Action.CopyToClipboard
-                  title="Copy Subscription ID"
-                  content={subscription.id}
-                  shortcut={{ modifiers: ["cmd"], key: "c" }}
-                />
-                <Action.CopyToClipboard
-                  title="Copy Customer ID"
-                  content={subscription.customerId}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                />
-                <Action
-                  title="Refresh"
-                  icon={Icon.ArrowClockwise}
-                  onAction={() => revalidate()}
-                  shortcut={{ modifiers: ["cmd"], key: "r" }}
-                />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
-      {!isLoading && filteredSubscriptions.length === 0 && (
-        <List.EmptyView
-          title="No Subscriptions Found"
-          description={
-            statusFilter === "all"
-              ? "You don't have any subscriptions yet."
-              : `No ${statusFilter} subscriptions found. Try changing the filter.`
-          }
-          icon={Icon.Calendar}
-        />
-      )}
+                  <Action.Push
+                    title="View Payments"
+                    icon={Icon.List}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                    target={
+                      <PaymentsList
+                        path={`/customers/${subscription.customerId}/subscriptions/${subscription.id}/payments`}
+                        title={subscription.description}
+                      />
+                    }
+                  />
+                  {(subscription.status === "active" || subscription.status === "pending") && (
+                    <Action
+                      title="Cancel Subscription"
+                      icon={Icon.XMarkCircle}
+                      style={Action.Style.Destructive}
+                      shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                      onAction={() => cancel(subscription)}
+                    />
+                  )}
+                  <ActionPanel.Section>
+                    {customer?.email && (
+                      <Action.CopyToClipboard
+                        title="Copy Customer Email"
+                        content={customer.email}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                      />
+                    )}
+                    <Action.CopyToClipboard
+                      title="Copy Subscription ID"
+                      content={subscription.id}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
+                    />
+                    <Action.CopyToClipboard title="Copy Customer ID" content={subscription.customerId} />
+                    <Action
+                      title="Refresh"
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={revalidate}
+                    />
+                  </ActionPanel.Section>
+                </ActionPanel>
+              }
+            />
+          );
+        })}
+      </List.Section>
     </List>
   );
 }
 
-// Main component to handle the authorization flow
-export default function Command() {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    async function doAuthorize() {
-      try {
-        const token = await authorize();
-        setAccessToken(token);
-      } catch (err) {
-        console.error("Authorization failed:", err);
-        setError(err as Error);
-        showToast(Toast.Style.Failure, "Authorization Failed", (err as Error).message);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    doAuthorize();
-  }, []);
-
-  if (error) {
-    return (
-      <List>
-        <List.EmptyView title="Authorization Failed" description={error.message} icon={Icon.Warning} />
-      </List>
-    );
-  }
-
-  return isLoading ? <List isLoading={true} /> : <SubscriptionsList accessToken={accessToken!} />;
-}
+export default withMollie(Command);

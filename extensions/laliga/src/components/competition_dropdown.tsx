@@ -1,4 +1,5 @@
 import { List } from "@raycast/api";
+import { currentSeasonYear } from "../api";
 
 const decades = [
   {
@@ -42,11 +43,7 @@ const seasons: Record<string, { title: string; value: string }[]> = {};
 
 decades.forEach(({ from, to, competitions }) => {
   if (!to) {
-    const date = new Date();
-    const currentYear = date.getFullYear();
-    const currentMonth = date.getMonth();
-
-    to = currentMonth >= 6 ? currentYear + 1 : currentYear;
+    to = currentSeasonYear() + 1;
   }
 
   for (let year = from; year < to; year++) {

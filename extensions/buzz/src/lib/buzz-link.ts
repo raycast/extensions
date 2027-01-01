@@ -1,32 +1,16 @@
 /**
- * `buzz://message` link building, mirroring
- * `desktop/src/features/messages/lib/messageLink.ts` in block/buzz so a link
- * built here behaves exactly like one copied from the Buzz app.
+ * `buzz://` link building, matching what the Buzz app's parser accepts
+ * (`src/features/navigation/buzz-links.ts` in block/buzz-app), so a link built
+ * here behaves exactly like one copied from the app.
  *
- * Format: buzz://message?channel=<uuid>&id=<eventId>
+ * Message format: buzz://message?channel=<uuid>&id=<eventId>
  *
  * The optional `thread` param that format also allows is deliberately omitted:
- * our Message carries no thread reference, and neither the desktop nor the
- * mobile handler consumes it today.
+ * our Message carries no thread reference, and the app finds the thread itself.
  */
 
 const SCHEME = "buzz:";
 const HOST = "message";
-
-/**
- * A syntactically valid event id that cannot exist.
- *
- * Buzz has no `buzz://channel` host, but its deep-link parser only requires
- * `channel` and `id` to be present and non-empty, never to resolve, and the app
- * opens the channel normally when the anchor is not found. Verified against the
- * desktop app on 2026-07-30. That is what lets a channel be opened with no
- * relay query at all.
- *
- * Safe to open, not safe to share: pasted into a Buzz conversation this would
- * render as a link to a message that does not exist, which is why Copy Link is
- * offered for messages only.
- */
-export const ANCHORLESS_MESSAGE_ID = "0".repeat(64);
 
 export function buildMessageLink(channelId: string, messageId: string): string {
   if (!channelId) {
@@ -41,6 +25,17 @@ export function buildMessageLink(channelId: string, messageId: string): string {
   return `${SCHEME}//${HOST}?${params.toString()}`;
 }
 
+/**
+ * `buzz://channel/<id>`, the link Buzz's own "Copy link" on a channel builds.
+ *
+ * Both current desktop apps open it: Buzz 1.x and the last 0.x release
+ * (0.5.30). Older 0.x builds had no channel link, so this used to be a message
+ * link to an id that could not exist, which they opened at the channel. Buzz
+ * 1.x reports that as a message it failed to open, so do not bring it back.
+ */
 export function buildChannelLink(channelId: string): string {
-  return buildMessageLink(channelId, ANCHORLESS_MESSAGE_ID);
+  if (!channelId) {
+    throw new Error("buildChannelLink: channelId is required");
+  }
+  return `${SCHEME}//channel/${encodeURIComponent(channelId)}`;
 }

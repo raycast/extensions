@@ -1,6 +1,19 @@
 # Quit Applications Changelog
 
-## [Improve README] - {PR_MERGE_DATE}
+## [Faster quitting] - 2026-12-24
+
+- Remove an app from the list as soon as you quit it, and put it back if the quit fails.
+- Quit apps through macOS instead of AppleScript, so apps such as VLC no longer take focus and close Raycast.
+- Stop quitting an app that is not running from launching it first.
+- Hide Raycast from the list, so it no longer shows up while its Settings window is open.
+- Quit All quits apps in parallel and shows one summary toast.
+- Add a Force Quit action, also offered when a quit fails. It asks before it discards unsaved changes.
+- Show progress while an app restarts.
+- Quit and restart quicklinks now close Raycast with a HUD instead of leaving an empty list that keeps loading.
+- Keep the selection on the next app after a quit.
+- Show the folder of apps that share a name.
+
+## [Improve README] - 2026-12-24
 
 - Rewrite the README to explain what each command does.
 

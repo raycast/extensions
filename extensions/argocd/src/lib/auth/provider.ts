@@ -16,10 +16,16 @@ import { instanceHost } from "../config/instances";
 import { isExpired, type CliToken } from "./cliConfig";
 
 export class AuthError extends Error {
+  /**
+   * @param expired True when there was a session and it lapsed or was refused, as opposed to
+   * no credential at all. The UI starts the sign-in again by itself only in that case: opening
+   * a browser for an instance the operator never logged in to would be a surprise.
+   */
   constructor(
     message: string,
     readonly instanceId: string,
     readonly host: string,
+    readonly expired = false,
   ) {
     super(message);
     this.name = "AuthError";
@@ -74,7 +80,7 @@ export function createTokenProvider(deps: TokenProviderDeps): TokenProvider {
       throw new AuthError(`No argocd CLI session for ${host}. Run the SSO login to create one.`, instance.id, host);
     }
     if (isExpired(session, deps.now())) {
-      throw new AuthError(`The argocd CLI session for ${host} has expired. Log in again.`, instance.id, host);
+      throw new AuthError(`The argocd CLI session for ${host} has expired. Log in again.`, instance.id, host, true);
     }
     return session.token;
   };

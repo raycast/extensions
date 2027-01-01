@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGroups, useLearningItems } from "./hooks";
 import { createApiClient } from "./api";
+import { getSiteUrl } from "./api/config";
 import { LearningItemForm } from "./components/LearningItemForm";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { formatDefinitionsMarkdown } from "./components/DefinitionsList";
@@ -45,11 +46,17 @@ function ViewVocabularyContent({
 
   const filterKey = `${searchText}|${groupFilter}|${definitionFilter}`;
 
+  // The previous list stays on screen until the new one arrives.
   useEffect(() => {
     setPage(1);
-    setAccumulatedItems([]);
     lastProcessedPage.current = 0;
   }, [filterKey, currentLanguage.languageCode]);
+
+  // Another language's words must not stay: their actions would use the new language.
+  useEffect(() => {
+    setAccumulatedItems([]);
+    setHasMore(false);
+  }, [currentLanguage.languageCode]);
 
   const {
     data: learningItemsData,
@@ -65,7 +72,8 @@ function ViewVocabularyContent({
   });
 
   useEffect(() => {
-    if (!learningItemsData || page <= lastProcessedPage.current) return;
+    if (!learningItemsData) return;
+    if (page > 1 && page <= lastProcessedPage.current) return;
 
     setHasMore(learningItemsData.hasNext);
 
@@ -90,7 +98,6 @@ function ViewVocabularyContent({
 
   const revalidate = useCallback(() => {
     setPage(1);
-    setAccumulatedItems([]);
     lastProcessedPage.current = 0;
     setTimeout(() => revalidateHook(), 0);
   }, [revalidateHook]);
@@ -183,7 +190,9 @@ function ViewVocabularyContent({
           onChange={(value) => {
             if (value.startsWith("group:")) {
               setGroupFilter(value.replace("group:", ""));
+              setDefinitionFilter("all");
             } else if (value.startsWith("def:")) {
+              setGroupFilter("all");
               setDefinitionFilter(value.replace("def:", "") as DefinitionFilter);
             }
           }}
@@ -263,7 +272,7 @@ function ViewVocabularyContent({
                     <Action.Push
                       icon={Icon.Plus}
                       title="Add New Item"
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                       target={
                         <LearningItemForm
                           authIdentity={authIdentity}
@@ -287,6 +296,14 @@ function ViewVocabularyContent({
                       shortcut={{ modifiers: ["cmd"], key: "s" }}
                       onAction={() => playSpeech(item.text, item.speechUrl)}
                     />
+                    {item.imageUrl && (
+                      <Action.OpenInBrowser
+                        icon={Icon.Crop}
+                        title="Adjust Image Framing in Browser"
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                        url={`${getSiteUrl()}/app/learning-items?search=${encodeURIComponent(item.text)}`}
+                      />
+                    )}
                     <Action.CopyToClipboard
                       title="Copy Text"
                       content={item.text}
@@ -302,7 +319,7 @@ function ViewVocabularyContent({
                     <Action
                       icon={Icon.ArrowClockwise}
                       title="Refresh"
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={() => revalidate()}
                     />
                     <CurrentLanguageActions {...languageActions} onLanguageChanged={() => setGroupFilter("all")} />

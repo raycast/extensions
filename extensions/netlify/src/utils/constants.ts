@@ -1,8 +1,5 @@
 import { getPreferenceValues } from '@raycast/api';
 
-export const ALGOLIA_APP_ID = '4RTNPM1QF9';
-export const ALGOLIA_PUBLIC_API_KEY = '260466eb2466a36278b2fdbcc56ad7ba';
-export const ALGOLIA_INDEX_NAME = 'docs-manual';
 export const { token: API_TOKEN } = getPreferenceValues<Preferences>();
 
 export const DNS_RECORD_TYPES = {

@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01T17:30:36.639Z",
+  "candidate": "anthropic/default",
+  "judge": "anthropic:messages:claude-sonnet-5-5",
+  "promptfooVersion": "0.125.1",
+  "git": {
+    "commit": "eb8062105db4e0f9930eca4a7cb4baecba1abd73",
+    "dirty": true,
+    "diffSha256": "ed41bee5f8f8c6450f74b4e8b718e3cb13436a0abd5c997c868dbf14a5fa47ea"
+  },
+  "suiteSha256": "af80c3f778e4b8cac7bbb33b85c1a96b571b9d9d9c01f3dc180974a4f633d0f0",
+  "caseSetSha256": "f18194c4ed9521bd7262b5be8dd4bdd056c8aa7683ca1fb275a751da8a748167",
+  "repeats": 3,
+  "overall": {
+    "passed": 192,
+    "failed": 129,
+    "errors": 0,
+    "passRate": 0.5981
+  },
+  "cases": {
+    "be->en:дзякуй": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "be->en:калі ласка": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "cs->en:děkuji": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "cs->en:prozvonit": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "de->en:Gift": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "de->en:Haus": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "de->en:Schadenfreude": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->be:carefully": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->be:mother": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->cs:actual": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->cs:city": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->de:become": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->de:book": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->es:embarrassed": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->es:family": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->fr:actually": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->fr:friend": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->it:factory": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->it:morning": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->ja:book": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->ja:wear": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->ko:friend": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->ko:wear": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->nl:bicycle": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->nl:brave": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->pl:eventually": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->pl:water": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->pt:bread": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->pt:pretend": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->ru:accurate": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->ru:bread": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->sv:coffee": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->sv:semester": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->tr:time": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->tr:you": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:bank": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:barrage": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:beat around the bush": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:bellwether": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:break down": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:charge": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:clamshell": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:eat": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:fahj89sdf": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:fair": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:give up": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:hello": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:kick the bucket": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:kik the bucket": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:light": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:look up": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:love": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:make up": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:match": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:mean": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:nascent": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:once in a blue moon": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:ratchet": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:ratchets": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "en->uk:red hering": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:red herring": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:runing": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:set": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:spill the beans": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->uk:stiff": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:the best of both worlds": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:time": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "en->uk:work": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:xqfjvbn": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:zzqpplx": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->uk:привіт": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "en->zh:home": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "en->zh:uncle": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "es->en:gracias": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "es->en:sobremesa": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "fr->en:dépaysement": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "fr->en:merci": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "it->en:casa": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "it->en:magari": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "ja->en:もったいない": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "ja->en:水": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "ko->en:눈치": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "ko->en:안녕하세요": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "nl->en:gezellig": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "nl->en:huis": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "pl->en:dom": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "pl->en:załatwić": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "pt->en:obrigado": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "pt->en:saudade": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "ru->en:авось": {
+      "passed": 1,
+      "failed": 2,
+      "errors": 0
+    },
+    "ru->en:спасибо": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "ru->uk:кощунство": {
+      "passed": 0,
+      "failed": 3,
+      "errors": 0
+    },
+    "sv->en:lagom": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "sv->en:tack": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "tr->en:geçmiş olsun": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "tr->en:merhaba": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:tacit": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "uk->en:бабине літо": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:дякую": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:знічев'я": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:накивати п'ятами": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "uk->en:ні пуху ні пера": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:превіт": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "uk->en:таки": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    },
+    "uk->en:фждлрп": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "zh->en:加油": {
+      "passed": 3,
+      "failed": 0,
+      "errors": 0
+    },
+    "zh->en:朋友": {
+      "passed": 2,
+      "failed": 1,
+      "errors": 0
+    }
+  }
+}

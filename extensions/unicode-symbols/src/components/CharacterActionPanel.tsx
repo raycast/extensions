@@ -1,18 +1,62 @@
 import { useMemo } from "react";
-import { Action, ActionPanel, Icon, Keyboard, getFrontmostApplication } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Form, Icon, Keyboard, getFrontmostApplication, useNavigation } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import type { Character } from "@/types";
 import { primaryAction } from "@/lib/preferences";
 import { useListContext } from "@/context/ListContext";
 import { useCharacterFormatting } from "@/hooks/use-character-formatting";
 
+function KeywordForm({
+  item,
+  initial,
+  save,
+}: {
+  item: Character;
+  initial: string;
+  save: (code: number, value: string) => Promise<void>;
+}) {
+  const { pop } = useNavigation();
+  return (
+    <Form
+      navigationTitle={item.n}
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Save Keywords"
+            onSubmit={async ({ words }: { words: string }) => {
+              try {
+                await save(item.c, words);
+                pop();
+              } catch (error) {
+                await showFailureToast(error, { title: "Could not save keywords" });
+              }
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        id="words"
+        title="Keywords"
+        placeholder="Enter comma-separated keywords"
+        defaultValue={initial}
+        info="Separate keywords with commas. Clear the field to remove them."
+      />
+    </Form>
+  );
+}
+
 export const CharacterActionPanel = ({ item, section }: { item: Character; section?: string }) => {
-  const { data: frontmostApp } = usePromise(getFrontmostApplication, []);
+  // getFrontmostApplication can reject with "Cannot get bundle for application".
+  // The paste action already falls back to "Active App", so skip the error toast.
+  const { data: frontmostApp } = usePromise(getFrontmostApplication, [], { onError: () => {} });
   const { findHtmlEntity, setDatasetFilterAnd, filter } = useListContext();
   const html = findHtmlEntity(item.c);
   const formatting = useCharacterFormatting(item);
 
   const {
+    keywords,
+    saveKeywords,
     addToRecentlyUsedItems,
     isRecentlyUsed,
     clearRecentlyUsedItems,
@@ -140,6 +184,13 @@ export const CharacterActionPanel = ({ item, section }: { item: Character; secti
           )}
         </ActionPanel.Section>
       )}
+      <ActionPanel.Section>
+        <Action.Push
+          title="Edit Search Keywords"
+          icon={Icon.Tag}
+          target={<KeywordForm item={item} initial={keywords[item.c]?.join(", ") ?? ""} save={saveKeywords} />}
+        />
+      </ActionPanel.Section>
       <ActionPanel.Section title="Favorites">
         {isItemFavorite ? (
           <Action

@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 const mode = process.argv[2];
 const args = process.argv.slice(3);
@@ -25,9 +25,12 @@ const expectedArgs = {
   "json:item-shares": ["share", "list", "--only-items", "true", "--output", "json"],
   "json:vault-members": ["vault", "member", "list", "--share-id=vault-1", "--output", "json"],
   "json:items-full": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
+  "json:items-2.8.1": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:folders": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:folders-wrapper": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:item-view": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:item-view-attachments": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:items-attachments": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:totps-wrapper": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   "json:totps-flat": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   unlock: ["session", "unlock"],
@@ -52,7 +55,7 @@ const PROMPT_DELAY_MS = 100;
  * Like pass-cli, which reads the code with rpassword: from the terminal only, with echo off unless `echo`. The code
  * must come once the prompt shows: typed before, it would show on screen.
  */
-function promptForCode({ echo = false } = {}) {
+function promptForCode({ echo = false, prompt = "Enter lock code: " } = {}) {
   if (!process.stdin.isTTY) {
     console.error(
       "Error: Error reading lock code\n\nCaused by:\n    0: Error prompting for password\n    1: Device not configured (os error 6)",
@@ -63,18 +66,23 @@ function promptForCode({ echo = false } = {}) {
   let prompted = false;
   let typed = "";
   return new Promise((resolve) => {
-    process.stdin.on("data", (chunk) => {
+    process.stdin.on("data", function read(chunk) {
       if (!prompted) {
         console.error("Error: the code came before the prompt");
         process.exit(1);
       }
       typed += chunk.toString("utf8");
       const end = typed.search(/[\r\n]/);
-      if (end >= 0) resolve(typed.slice(0, end));
+      if (end < 0) return;
+      // Like rpassword, which shows the typing again once the code is read.
+      process.stdin.off("data", read);
+      if (!echo) process.stdin.setRawMode(false);
+      process.stdout.write("\r\n");
+      resolve(typed.slice(0, end));
     });
     setTimeout(() => {
       prompted = true;
-      process.stdout.write("Enter lock code: ");
+      process.stdout.write(prompt);
     }, PROMPT_DELAY_MS);
   });
 }
@@ -160,6 +168,45 @@ const fixtures = {
       },
     ],
   },
+  // pass-cli 2.8.1's `item list --show-secrets`: each item has its last use by Proton Pass (2.7.1, null when never
+  // used) and whether it's pinned (2.8.1); the vault's folders come with the items (2.6.0, commands/item/list.rs).
+  "items-2.8.1": {
+    items: [
+      {
+        id: "item-login",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-06-01T12:34:56",
+        last_use_time: "2026-11-30T18:45:00",
+        folder_id: "folder-cards",
+        pinned: true,
+        content: {
+          title: "Example Login",
+          content: { Login: { username: "alice", password: "must-never-be-cached", urls: [] } },
+        },
+      },
+      {
+        id: "item-note",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-01-15T08:00:00",
+        last_use_time: null,
+        folder_id: null,
+        pinned: false,
+        content: { title: "Example Note", content: { Note: {} } },
+      },
+    ],
+    folders: [
+      { folder_id: "folder-banking", folder_name: "Banking", parent_id: null },
+      { folder_id: "folder-cards", folder_name: "Cards", parent_id: "folder-banking" },
+    ],
+  },
   // pass/src/domain/models/folder.rs: content is FolderData, whose only field is the name.
   folders: [
     { id: "folder-banking", share_id: "vault-1", parent_folder_id: null, content: { name: "Banking" } },
@@ -181,6 +228,60 @@ const fixtures = {
       },
     },
     attachments: [],
+  },
+  // pass/src/item/get_one.rs: `item view` prints the item and, beside it, its attachments (proton-pass-common's
+  // ItemAttachment), with what decrypts them, which the extension has no use for.
+  "item-view-attachments": {
+    item: {
+      id: "item-login",
+      flags: ["ItemHasFiles"],
+      content: {
+        title: "Example Login",
+        content: {
+          Login: {
+            username: "alice",
+            password: "detail-password",
+            urls: [{ url: "https://example.com/login" }],
+          },
+        },
+      },
+    },
+    attachments: [
+      {
+        id: "attachment-1",
+        size: 1258291,
+        encryption_version: 1,
+        content: { name: "passport.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-1", index: 0, size: 1258291 }],
+        encrypted_file_key: [1, 2, 3],
+      },
+      {
+        id: "attachment-2",
+        size: 86016,
+        encryption_version: 1,
+        content: { name: "contract.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-2", index: 0, size: 86016 }],
+        encrypted_file_key: [4, 5, 6],
+      },
+    ],
+  },
+  // pass/src/domain/models/item/mod.rs: an item's `flags`, ItemHasFiles for one that has attachments and
+  // ItemHasHadFiles for one that had some.
+  "items-attachments": {
+    items: [
+      {
+        id: "item-passport",
+        state: "Active",
+        flags: ["SkipHealthCheck", "ItemHasFiles"],
+        content: { title: "Passport", content: { Note: {} } },
+      },
+      {
+        id: "item-login",
+        state: "Active",
+        flags: ["ItemHasHadFiles"],
+        content: { title: "Example Login", content: { Login: { username: "alice" } } },
+      },
+    ],
   },
   // `item list` without `--show-secrets` (pass-cli 2.7.1's ItemSummary): no contents, only the type.
   "items-summary": {
@@ -261,7 +362,72 @@ async function sessionState(state) {
   }
 }
 
+function failLock(error, ...causes) {
+  console.error([`Error: ${error}`, ...(causes.length ? ["", "Caused by:", ...causes] : [])].join("\n"));
+  process.exit(1);
+}
+
+/**
+ * The session lock's commands, as pass-cli 2.7.1's commands/session/*.rs, on the session kept in the JSON file that
+ * FAKE_PASS_CLI_STATE names: its lock's `code` and `seconds`, if it has one, and whether it's `locked`. What goes wrong
+ * on purpose: `removeFails` and `createFails`, "refused" (nothing done), "answer-lost" (done, but pass-cli fails
+ * anyway) or "hang" (done, but pass-cli never ends), and `checkFails`, for the lock check.
+ */
+async function sessionLock() {
+  const state = JSON.parse(readFileSync(process.env.FAKE_PASS_CLI_STATE, "utf8"));
+  const save = (changes) => writeFileSync(process.env.FAKE_PASS_CLI_STATE, JSON.stringify({ ...state, ...changes }));
+  const offline = ["    0: Error sending request", "    1: network is unreachable"];
+  const wrong = "    Could not perform operation. Reason: InvalidValue";
+  const hang = () => new Promise(() => setInterval(() => {}, 1_000));
+  const [group, command, ...options] = args;
+  if (process.env.FAKE_PASS_CLI_LOG)
+    appendFileSync(process.env.FAKE_PASS_CLI_LOG, `${JSON.stringify({ args, env: process.env })}\n`);
+  if (state.ended) {
+    for (const line of INVALIDATED) console.error(line);
+    process.exit(1);
+  }
+  if (args.join(" ") === "info --output json") {
+    const lock = { session_has_lock: state.code !== undefined, session_lock_after_seconds: state.seconds ?? null };
+    console.log(JSON.stringify({ release_track: "stable", id: "user-1", ...lock }));
+  } else if (group === "session" && command === "unlock" && !options.length) {
+    if (state.checkFails && !process.stdin.isTTY) failLock("Error checking session lock", ...offline);
+    if (state.code === undefined) failLock("Session has no lock");
+    if (!state.locked) return console.log("Session is not locked");
+    if ((await promptForCode()) !== state.code) failLock("Error unlocking session", wrong);
+    save({ locked: false });
+    console.log("Session unlocked successfully");
+  } else if (group === "session" && command === "remove-lock" && !options.length) {
+    if (state.code === undefined) failLock("Session has no lock");
+    const code = await promptForCode();
+    if (state.removeFails === "refused") failLock("Error removing session lock", ...offline);
+    if (code !== state.code) failLock("Error removing session lock", wrong);
+    save({ code: undefined, seconds: undefined });
+    if (state.removeFails === "answer-lost") failLock("Error persisting session");
+    if (state.removeFails === "hang") await hang();
+    console.log("Session lock removed successfully");
+  } else if (group === "session" && command === "create-lock") {
+    if (state.code !== undefined) failLock("Session already has a lock");
+    const code = await promptForCode();
+    if ((await promptForCode({ prompt: "Re-enter lock code: " })) !== code) failLock("Lock codes do not match");
+    const seconds = options[0] === "--idle-timeout" && options.length === 2 ? Number(options[1]) : NaN;
+    if (!(seconds >= 30)) failLock("Lock time must be at least 30 seconds");
+    if (seconds > 900) failLock("Lock time must be at most 900 seconds");
+    if (state.createFails === "refused") failLock("Error locking session", ...offline);
+    save({ code, seconds });
+    if (state.createFails === "answer-lost") failLock("Error persisting session");
+    if (state.createFails === "hang") await hang();
+    console.log("Session locked successfully");
+  } else {
+    console.error(`Unexpected arguments for ${mode}`);
+    process.exit(3);
+  }
+  process.exit(0);
+}
+
 switch (mode) {
+  case "session-lock":
+    await sessionLock();
+    break;
   case "session:locked":
   case "session:unlocked":
   case "session:no-lock":
@@ -283,7 +449,6 @@ switch (mode) {
   case "unlock": {
     const code = await promptForCode();
     if (code !== LOCK_CODE) wrongCode();
-    process.stdout.write("\r\n");
     console.log("Session unlocked successfully");
     process.exit(0);
     break;
@@ -322,6 +487,30 @@ switch (mode) {
   case "echo-args":
     console.log(JSON.stringify(args));
     break;
+  // `item attachment download` (pass-cli/src/commands/item/attachment/download.rs) creates the file at --output, or
+  // empties the one that's there, then fills it: a download that fails leaves a file behind.
+  case "attachment-download":
+  case "attachment-download-slow":
+  case "attachment-download-fail": {
+    const ids = ["--share-id=vault-1", "--item-id=item-login", "--attachment-id=attachment-1"];
+    const output = args[6]?.startsWith("--output=") ? args[6].slice("--output=".length) : "";
+    if (JSON.stringify(args.slice(0, 6)) !== JSON.stringify(["item", "attachment", "download", ...ids]) || !output) {
+      console.error(`Unexpected arguments for ${mode}`);
+      process.exit(3);
+    }
+    console.log("Downloading attachment...");
+    if (mode === "attachment-download-fail") {
+      writeFileSync(output, "PARTIAL");
+      // A made-up message: what matters here is the file left behind.
+      console.error("Error: The attachment couldn't be downloaded");
+      process.exitCode = 1;
+      break;
+    }
+    if (mode === "attachment-download-slow") await new Promise((resolve) => setTimeout(resolve, 400));
+    writeFileSync(output, "FAKE ATTACHMENT");
+    console.log(`Successfully downloaded attachment to: ${output}`);
+    break;
+  }
   case "auth-ok":
     break;
   case "auth-denied":

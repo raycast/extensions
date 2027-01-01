@@ -25,10 +25,11 @@ export const CATEGORIES = [
 export interface CourseListParams {
   search?: string;
   category?: string;
+  pageSize?: number;
 }
 
 export function courseListUrl(page: number, params: CourseListParams = {}): string {
-  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  const query = new URLSearchParams({ page: String(page), pageSize: String(params.pageSize ?? PAGE_SIZE) });
   if (params.search) query.set("search", params.search);
   if (params.category) query.set("category", params.category);
   return `${API_BASE_URL}/api/courses?${query.toString()}`;
@@ -71,12 +72,12 @@ export function transformCourse(item: Partial<CourseSummary>): CourseSummary {
 // Load every page of a (optionally filtered) result set. The catalogue is paginated
 // server-side, so favorites and global sorts need the complete set to be accurate. Page 1
 // is fetched first to learn pageCount, then the remaining pages run in parallel.
-export async function fetchAllCourses(params: CourseListParams = {}): Promise<CourseSummary[]> {
-  const first = await fetchCoursePage(1, params);
+export async function fetchAllCourses(params: CourseListParams = {}, signal?: AbortSignal): Promise<CourseSummary[]> {
+  const first = await fetchCoursePage(1, params, signal);
   if (first.pageCount <= 1) return first.courses;
 
   const remaining = await Promise.all(
-    Array.from({ length: first.pageCount - 1 }, (_, index) => fetchCoursePage(index + 2, params)),
+    Array.from({ length: first.pageCount - 1 }, (_, index) => fetchCoursePage(index + 2, params, signal)),
   );
   return remaining.reduce((acc, page) => acc.concat(page.courses), first.courses);
 }
@@ -84,8 +85,9 @@ export async function fetchAllCourses(params: CourseListParams = {}): Promise<Co
 async function fetchCoursePage(
   page: number,
   params: CourseListParams,
+  signal?: AbortSignal,
 ): Promise<{ courses: CourseSummary[]; pageCount: number }> {
-  const response = await fetch(courseListUrl(page, params));
+  const response = await fetch(courseListUrl(page, params), { signal });
   const result = await parseCourseList(response);
   return { courses: result.data.map(transformCourse), pageCount: result.pagination.pageCount };
 }

@@ -29,9 +29,12 @@ function Zones(props: { value?: string; onChange: (z: Zone) => void }) {
       }}
     >
       <List.Dropdown.Section>
-        {zones?.map((z) => (
-          <List.Dropdown.Item key={z.id} title={`${z.id} - ${z.name}`} value={z.id} keywords={[z.state, z.id]} />
-        ))}
+        {zones?.map((z) => {
+          const title = `${z.id} - ${z.name}`;
+          const displayTitle = title.length > 35 ? `${title.slice(0, 32)}...` : title;
+
+          return <List.Dropdown.Item key={z.id} title={displayTitle} value={z.id} keywords={[title, z.state, z.id]} />;
+        })}
       </List.Dropdown.Section>
     </List.Dropdown>
   );

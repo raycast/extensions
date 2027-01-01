@@ -3,6 +3,7 @@ import {
   ActionPanel,
   Alert,
   closeMainWindow,
+  Color,
   confirmAlert,
   Form,
   getPreferenceValues,
@@ -18,17 +19,14 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import fs from "node:fs";
 import path from "node:path";
-import { getSettings } from "@/settings";
-import { getTranslations } from "@/i18n";
-import { getDawLabels, getTemplateLabels } from "@/daws/labels";
+import { strings } from "@/strings";
+import { labels, templateLabels } from "@/daws/labels";
 import { openWithDaw } from "@/core/daw-app";
-import { showFailure } from "@/core/ui/toast";
+import { listEmptyState } from "@/core/ui/shared/list-empty-state";
+import { errorMessage, showFailure } from "@/core/ui/shared/toast";
+import { LOG_PREFIX } from "@/core/log";
+import { ShowInFinderAction } from "@/core/ui/actions/show-in-finder";
 import { defaultTemplatesFolder, isTemplate, listTemplates, type Template, type TemplateGroup } from "./templates";
-
-const settings = getSettings();
-const t = getTranslations(settings.language);
-const labels = getDawLabels(settings.language);
-const templateLabels = getTemplateLabels(settings.language);
 
 function templatesFolderPreference(): string | undefined {
   return getPreferenceValues<Preferences>().templatesFolder || undefined;
@@ -41,13 +39,28 @@ const TEMPLATES_FOLDER = templatesFolderPreference() ?? defaultTemplatesFolder()
 export function TemplatesView() {
   const [groups, setGroups] = useState<TemplateGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // 读取失败的原因：列表为空时据此显示出错页面，而不是看起来像没有模板。
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
-    setGroups(listTemplates(TEMPLATES_FOLDER, isTemplate));
-    setIsLoading(false);
+    try {
+      setGroups(listTemplates(TEMPLATES_FOLDER, isTemplate));
+      setLoadError(null);
+    } catch (error) {
+      console.error(`${LOG_PREFIX} Failed to load templates:`, error);
+      setLoadError(errorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(reload, [reload]);
+
+  // 出错页面上的 Retry：重读期间显示加载，读完再收起。
+  const retryLoad = () => {
+    setIsLoading(true);
+    reload();
+  };
 
   // 和打开已有 Set 一样：用 Live 打开模板原件，然后关掉 Raycast 窗口。
   async function handleCreate(template: Template) {
@@ -61,18 +74,22 @@ export function TemplatesView() {
 
   async function handleTrash(template: Template) {
     const confirmed = await confirmAlert({
-      title: t.moveToTrash,
+      title: strings.moveToTrash,
       icon: Icon.Trash,
       message: `${templateLabels.templateTrashHint}\n${template.name}`,
-      primaryAction: { title: t.moveToTrash, style: Alert.ActionStyle.Destructive },
+      primaryAction: { title: strings.moveToTrash, style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
     try {
       await trash(template.path);
       reload();
-      await showToast({ style: Toast.Style.Success, title: t.movedToTrash, message: template.name });
+      await showToast({
+        style: Toast.Style.Success,
+        title: templateLabels.templateMovedToTrash,
+        message: template.name,
+      });
     } catch (error) {
-      await showFailure(t.trashFailed, error);
+      await showFailure(templateLabels.trashTemplateFailed, error);
     }
   }
 
@@ -84,19 +101,19 @@ export function TemplatesView() {
       actions={
         <ActionPanel>
           <Action
-            title={templateLabels.createLiveSet}
+            title={templateLabels.newProjectWithTemplate}
             icon={Icon.NewDocument}
             onAction={() => handleCreate(template)}
           />
-          <Action.ShowInFinder path={template.path} title={t.showInFinder} />
+          <ShowInFinderAction path={template.path} />
           <Action.Push
-            title={t.rename}
+            title={templateLabels.renameTemplate}
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
             target={<RenameTemplate template={template} onRenamed={reload} />}
           />
           <Action
-            title={t.moveToTrash}
+            title={strings.moveToTrash}
             icon={Icon.Trash}
             style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
@@ -107,20 +124,35 @@ export function TemplatesView() {
     />
   );
 
+  const emptyState = listEmptyState(isLoading, groups.length, loadError);
+
   return (
     <List
       isLoading={isLoading}
       navigationTitle={templateLabels.newProjectWithTemplate}
       searchBarPlaceholder={templateLabels.searchTemplates}
     >
-      {!isLoading && groups.length === 0 && (
+      {emptyState === "error" && (
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title={templateLabels.loadTemplatesFailed}
+          description={loadError ?? undefined}
+          actions={
+            <ActionPanel>
+              <Action title={strings.retry} icon={Icon.ArrowClockwise} onAction={retryLoad} />
+              <Action title={strings.openExtensionPreferences} icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {emptyState === "empty" && (
         <List.EmptyView
           icon={Icon.Folder}
           title={templateLabels.noTemplates}
           description={templateLabels.noTemplatesHint.replace("{folder}", TEMPLATES_FOLDER)}
           actions={
             <ActionPanel>
-              <Action title={t.openPreferences} icon={Icon.Gear} onAction={openExtensionPreferences} />
+              <Action title={strings.openExtensionPreferences} icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
@@ -142,7 +174,7 @@ function RenameTemplate({ template, onRenamed }: { template: Template; onRenamed
   async function handleSubmit() {
     const trimmed = name.trim();
     if (trimmed === "" || trimmed.includes("/") || trimmed.includes(":")) {
-      await showToast({ style: Toast.Style.Failure, title: t.invalidName });
+      await showToast({ style: Toast.Style.Failure, title: strings.invalidName });
       return;
     }
     if (trimmed === template.name) {
@@ -159,24 +191,24 @@ function RenameTemplate({ template, onRenamed }: { template: Template; onRenamed
     try {
       fs.renameSync(template.path, target);
     } catch (error) {
-      await showFailure(t.renameFailed, error);
+      await showFailure(templateLabels.renameTemplateFailed, error);
       return;
     }
     onRenamed();
-    await showToast({ style: Toast.Style.Success, title: t.renamed, message: trimmed });
+    await showToast({ style: Toast.Style.Success, title: templateLabels.templateRenamed, message: trimmed });
     pop();
   }
 
   return (
     <Form
-      navigationTitle={`${t.rename} — ${template.name}`}
+      navigationTitle={`${templateLabels.renameTemplate} — ${template.name}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={t.rename} icon={Icon.Check} onSubmit={handleSubmit} />
+          <Action.SubmitForm title={strings.save} icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title={t.name} placeholder={template.name} value={name} onChange={setName} />
+      <Form.TextField id="name" title={strings.name} placeholder={template.name} value={name} onChange={setName} />
     </Form>
   );
 }

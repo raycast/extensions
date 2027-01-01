@@ -1,5 +1,19 @@
 # macOS Tweaks Changelog
 
+## [Modified Tweaks Widget] - 2026-12-11
+
+### New Widget
+
+- **Modified Tweaks**: the tweaks you changed from their macOS defaults, right in Root Search, each with its current value and its category's icon; hover the icon for what the tweak does, the value for its default and the app a change restarts
+  - Click a row to open that tweak in My Tweaks, where you can switch it back or reset it to its default
+  - Past 12 tweaks, the last row says how many more My Tweaks lists
+  - With nothing modified, the card offers Browse All Tweaks
+
+### Improved
+
+- **My Tweaks** selects the tweak the widget opened it on
+- Updated to `@raycast/api` 2.16.1
+
 ## [Dock Spacers] - 2026-10-19
 
 ### New Command

@@ -38,13 +38,9 @@ export const NoBookmarksText = `
 [![Google Chrome](https://www.google.com/chrome/static/images/chrome-logo-m100.svg)]()
 `;
 
-export const UnknownErrorText = `
-# 🚨Error: Something happened while trying to run your command
-
-[![Google Chrome](https://www.google.com/chrome/static/images/chrome-logo-m100.svg)]()
-`;
-
 export const DEFAULT_ERROR_TITLE = "An Error Occurred";
 
 export const NOT_INSTALLED_MESSAGE = "Google Chrome not installed";
 export const NO_BOOKMARKS_MESSAGE = "Google Chrome has no bookmarks.";
+
+export const TAB_NOT_FOUND_MESSAGE = "This tab is no longer open";

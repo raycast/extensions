@@ -10,7 +10,8 @@
     "samuelkraft",
     "sacha_crispin",
     "chihkang",
-    "tomjohn"
+    "tomjohn",
+    "samer_b"
   ],
   "categories": [
     "Productivity",
@@ -53,9 +54,16 @@
     },
     {
       "name": "inspect",
-      "title": "Inspect Media",
+      "title": "Media Doctor",
+      "keywords": [
+        "inspect media",
+        "diagnose",
+        "playback",
+        "check",
+        "metadata"
+      ],
       "subtitle": "Media Converter",
-      "description": "Inspect codecs, streams, dimensions, bitrate and metadata",
+      "description": "Check media files for playback issues and inspect technical details",
       "mode": "view"
     },
     {
@@ -69,7 +77,7 @@
       "name": "edit",
       "title": "Edit Media",
       "subtitle": "Media Converter",
-      "description": "Resize, crop, change speed or frame rate, remove or extract audio, normalize loudness, or edit subtitles",
+      "description": "Trim losslessly, resize, crop, change speed or frame rate, remove or extract audio, normalize loudness, or edit subtitles",
       "mode": "view"
     }
   ],
@@ -762,6 +770,44 @@
       "description": "Default output format for video conversions."
     },
     {
+      "name": "defaultVideoCodec",
+      "type": "dropdown",
+      "title": "Default Video Codec (MP4 / MKV)",
+      "default": "auto",
+      "required": false,
+      "data": [
+        {
+          "title": "Format Default (.mp4 → H.264, .mkv → H.265)",
+          "value": "auto"
+        },
+        {
+          "title": "H.264 (libx264)",
+          "value": "h264"
+        },
+        {
+          "title": "H.264 (NVIDIA NVENC)",
+          "value": "h264-nvenc"
+        },
+        {
+          "title": "H.265 / HEVC (libx265)",
+          "value": "hevc"
+        },
+        {
+          "title": "H.265 / HEVC (NVIDIA NVENC)",
+          "value": "hevc-nvenc"
+        },
+        {
+          "title": "AV1 (CPU)",
+          "value": "av1"
+        },
+        {
+          "title": "AV1 (NVIDIA NVENC)",
+          "value": "av1-nvenc"
+        }
+      ],
+      "description": "Default video codec for MP4 and MKV conversions."
+    },
+    {
       "name": "defaultVideoQualityPreset",
       "type": "dropdown",
       "title": "Default Video Quality Preset (Simple Mode)",
@@ -928,6 +974,48 @@
       "placeholder": "/path/to/output/folder",
       "required": false,
       "description": "Used when 'Default Output Location' is set to 'Custom folder'. Must be an existing folder you can write to."
+    },
+    {
+      "name": "preserveFileDates",
+      "type": "checkbox",
+      "title": "Preserve Original Modification Date",
+      "label": "Use each source file’s modification date",
+      "default": true,
+      "required": false,
+      "description": "Independent of embedded metadata. Turn this off to use the conversion date."
+    },
+    {
+      "name": "imageMetadata",
+      "type": "dropdown",
+      "title": "Image Metadata",
+      "required": false,
+      "default": "inherit",
+      "data": [
+        {
+          "title": "Use Strip Metadata Default",
+          "value": "inherit"
+        },
+        {
+          "title": "Preserve",
+          "value": "preserve"
+        },
+        {
+          "title": "Remove Location",
+          "value": "location"
+        },
+        {
+          "title": "Remove All",
+          "value": "strip"
+        }
+      ],
+      "description": "Remove Location requires ExifTool. Keeps common camera, capture and copyright tags, not arbitrary text or maker notes."
+    },
+    {
+      "name": "exifToolPath",
+      "type": "file",
+      "title": "Custom ExifTool Path",
+      "required": false,
+      "description": "Choose the ExifTool executable (e.g. /opt/homebrew/bin/exiftool or exiftool.exe on Windows). Leave empty for automatic detection."
     },
     {
       "name": "defaultStripMetadata",

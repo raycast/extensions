@@ -6,9 +6,11 @@
   "icon": "icon.png",
   "author": "thomaslombart",
   "contributors": [
-    "j3lte",
     "tofrankie",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "categories": [

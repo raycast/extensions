@@ -88,7 +88,7 @@ The grid the extension picks based on the number of windows of the target app:
 
 On a **portrait** display the same tables are transposed, so the tiles keep
 sensible proportions instead of turning into slivers — two windows stack rather
-than splitting the width, 6 becomes 3×2 instead of 2×3, and so on. Landscape
+than splitting the width, 6 becomes 2×3 instead of 3×2, and so on. Landscape
 screens are unaffected.
 
 ```text

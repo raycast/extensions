@@ -74,6 +74,10 @@ export class WiiMAPI {
     await this.command("setPlayerCmd:onepause");
   }
 
+  async stop(): Promise<void> {
+    await this.command("setPlayerCmd:stop");
+  }
+
   async next(): Promise<void> {
     await this.command("setPlayerCmd:next");
   }

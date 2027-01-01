@@ -12,6 +12,7 @@ import { createApiClient } from "../api";
 import { formatRaycastError } from "../utils";
 import { playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface WritingTrainingProps {
   items: MixedTrainingItem[];
@@ -135,7 +136,7 @@ export function WritingTraining({ items, userLanguage, onComplete, progress }: W
 
   return (
     <Form
-      navigationTitle={`Writing (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
+      navigationTitle={`Writing (${formatTrainingProgress(currentIndex, items.length, progress)})`}
       actions={
         <ActionPanel>
           {!showResult ? (

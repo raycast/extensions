@@ -1,5 +1,14 @@
 # Ligue 1 Changelog
 
+## [Matchday Widgets] - 2026-12-11
+
+- Added the Next Match widget, which counts down to the next Ligue 1 match, of every club or the one you choose, and shows the score while it's played.
+- Added the League Table widget, with your favorite club highlighted and kept on the card.
+- Added the Game Week widget, with every match of the current game week, live scores and kick-off times.
+- Added the My Club widget, with your favorite club's position, points, next match and recent form.
+- Added a Favorite Club preference that League Table and My Club follow.
+- Fixed the season list starting at a season that hasn't begun between January and June.
+
 ## [Maintenance & Windows Support] - 2025-11-11
 
 - Updated the Fixtures & Results view to default to displaying the latest season upon opening.

@@ -1,17 +1,33 @@
 import { describe, expect, test } from "bun:test";
+import { Cause, Effect, Exit } from "effect";
 import { RaycastApiError } from "../lib/apiErrors";
 import {
-  parseCardsPageResponse,
-  parseFolderCardsResult,
-  parseFoldersResponse,
-  parseQuickSaveResponse,
-  parseRaycastCard,
-  parseTagOperation,
-  parseToolCardId,
-} from "../lib/apiParsers";
+  decodeCardsPage,
+  decodeQuickSave,
+  decodeRaycastCard,
+  decodeToolInput,
+  ToolCardId,
+} from "../lib/apiSchemas";
+
+const run = <A, E>(effect: Effect.Effect<A, E>): A => {
+  const exit = Effect.runSyncExit(effect);
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  throw Cause.squash(exit.cause);
+};
+
+const parseRaycastCard = (input: Parameters<typeof decodeRaycastCard>[0]) =>
+  run(decodeRaycastCard(input));
+const parseCardsPageResponse = (input: Parameters<typeof decodeCardsPage>[0]) =>
+  run(decodeCardsPage(input));
+const parseQuickSaveResponse = (input: Parameters<typeof decodeQuickSave>[0]) =>
+  run(decodeQuickSave(input));
+const parseToolCardId = (input: unknown) =>
+  run(decodeToolInput(ToolCardId)(input));
 
 const sampleCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123",
+  appUrl: "https://teakvault.com/app/?card=card_123",
   id: "card_123",
   type: "link",
   content: "https://teakvault.com",
@@ -28,33 +44,11 @@ const sampleCard = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "Teak",
+  title: "Teak",
   metadataDescription: "Personal knowledge hub",
 };
 
 describe("raycast api response parsing", () => {
-  test("parses a paginated cards page with item-count total", () => {
-    const result = parseCardsPageResponse({
-      items: [sampleCard],
-      pageInfo: { hasMore: false, nextCursor: null },
-    });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.total).toBe(1);
-  });
-
-  test("parses a valid quick-save response", () => {
-    const result = parseQuickSaveResponse({
-      appUrl: "https://app.teakvault.com/?card=card_123",
-      card: sampleCard,
-      status: "created",
-      cardId: "card_123",
-    });
-
-    expect(result.status).toBe("created");
-    expect(result.cardId).toBe("card_123");
-    expect(result.card?.id).toBe("card_123");
-  });
-
   test("keeps a quick-save response's re-save outcome and the card's savedAt", () => {
     const result = parseQuickSaveResponse({
       appUrl: null,
@@ -173,6 +167,33 @@ describe("newer card fields", () => {
     ).toThrow(RaycastApiError);
   });
 
+  test("names a card the server sent without a title", () => {
+    const untitled = Object.fromEntries(
+      Object.entries(sampleCard).filter(([field]) => field !== "title"),
+    );
+    const named = (fields: Record<string, unknown>) =>
+      parseCardsPageResponse({
+        items: [{ ...untitled, metadataTitle: null, ...fields }, sampleCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }).items.map((card) => card.title);
+    expect(named({ metadataTitle: "Teak" })).toEqual(["Teak", "Teak"]);
+    expect(named({ title: null })).toEqual(["teakvault.com", "Teak"]);
+    expect(named({ fileName: "poster.png", type: "image" })[0]).toBe(
+      "poster.png",
+    );
+    expect(named({ content: "# Plan\nMore", type: "text" })[0]).toBe("Plan");
+    expect(named({ content: "", type: "palette" })[0]).toBe("Color palette");
+    expect(named({ content: "", type: "image" })[0]).toBe("Saved card");
+  });
+
+  test("keeps the spelling the API suggests", () => {
+    const page = { items: [], pageInfo: { hasMore: false, nextCursor: null } };
+    expect(
+      parseCardsPageResponse({ ...page, didYouMean: "kestrel" }).didYouMean,
+    ).toBe("kestrel");
+    expect(parseCardsPageResponse(page).didYouMean).toBeUndefined();
+  });
+
   test("keeps the similarity status of a page of similar cards", () => {
     const page = parseCardsPageResponse({
       items: [],
@@ -187,68 +208,6 @@ describe("newer card fields", () => {
         similarity: "later",
       }).similarity,
     ).toBeUndefined();
-  });
-});
-
-describe("folders and tag operations", () => {
-  test("keeps what the views read from a folder", () => {
-    const folder = {
-      cardCount: 2,
-      color: null,
-      createdAt: 1,
-      id: "folder_1",
-      kind: "manual" as const,
-      name: "Reading list",
-      query: null,
-      rules: null,
-      updatedAt: 1,
-    };
-    expect(parseFoldersResponse({ items: [folder] }).items).toEqual([
-      {
-        cardCount: 2,
-        color: null,
-        id: "folder_1",
-        kind: "manual",
-        name: "Reading list",
-        query: null,
-      },
-    ]);
-  });
-
-  test("reads which cards a folder took and which it refused", () => {
-    expect(
-      parseFolderCardsResult({
-        failedIds: ["a"],
-        folderLimitIds: ["a"],
-        updatedIds: ["b"],
-      }),
-    ).toEqual({ failedIds: ["a"], folderLimitIds: ["a"], updatedIds: ["b"] });
-  });
-
-  test("reads a tag operation's progress and its failure", () => {
-    expect(
-      parseTagOperation({
-        changed: 2,
-        completedAt: 3,
-        createdAt: 1,
-        error: "boom",
-        from: "a",
-        id: "op_1",
-        kind: "merge",
-        processed: 5,
-        status: "failed",
-        to: "b",
-        total: 5,
-        updatedAt: 3,
-      }),
-    ).toEqual({
-      changed: 2,
-      error: "boom",
-      id: "op_1",
-      kind: "merge",
-      status: "failed",
-      total: 5,
-    });
   });
 });
 

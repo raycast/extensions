@@ -68,5 +68,8 @@
   },
   "contributors": [
     "ray.dhruv"
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

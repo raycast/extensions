@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import { fileURLToPath } from "url";
 import { addToLibrary } from "./lib/ingest";
-import { isImagePath, nameFromFilename } from "./lib/library";
+import { isImagePath, nameFromFilename } from "./lib/store";
 
 type Values = {
   files: string[];
@@ -99,7 +99,7 @@ export default function Command() {
       .filter(Boolean);
 
     try {
-      const result = addToLibrary({
+      const result = await addToLibrary({
         sourcePath: path,
         name: finalName,
         keywords,

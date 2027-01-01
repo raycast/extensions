@@ -1,6 +1,6 @@
 import type { ApplicationInfo, AppUsage, Counters, NetworkSnapshot, ProcessInfo, RawSample, SortBy } from "../types";
 import { basename } from "node:path";
-import { attributeProcess } from "./processes";
+import { attributeProcess, kernelProcess } from "./processes";
 
 export const QUIET_BYTES_PER_SECOND = 1000;
 const HISTORY_MS = 120_000;
@@ -70,7 +70,7 @@ export class UsageSession {
       app.uploadBps += bytesOut / seconds;
       app.downloadedBytes += bytesIn;
       app.uploadedBytes += bytesOut;
-      const info = processes.get(row.pid);
+      const info = row.pid === 0 ? kernelProcess : processes.get(row.pid);
       if (info)
         app.processes.push({
           ...info,

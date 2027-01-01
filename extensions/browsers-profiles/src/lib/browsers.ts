@@ -1,4 +1,4 @@
-import { exec } from "child_process";
+import { exec, execFile } from "child_process";
 
 export const launchBrowser = (browserType: string, app: string, profile: string) => {
   if (browserType === "FIREFOX") {
@@ -7,6 +7,10 @@ export const launchBrowser = (browserType: string, app: string, profile: string)
 
   if (browserType === "CHROMIUM") {
     launchChromium(app, profile);
+  }
+
+  if (browserType === "ORION") {
+    launchOrion(app);
   }
 };
 
@@ -22,4 +26,11 @@ export const launchChromium = (app: string, profile: string) => {
  ****************************************************************************/
 export const launchFirefox = (app: string, profile: string) => {
   exec(`"${app}" -P --no-remote ${profile}`);
+};
+
+/*****************************************************************************
+ * Launch Orion profiles (each profile is its own app bundle)
+ ****************************************************************************/
+export const launchOrion = (app: string) => {
+  execFile("open", [app]);
 };

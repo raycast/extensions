@@ -9,7 +9,7 @@ export function parseProcesses(output: string): Map<number, ProcessInfo> {
   const processes = new Map<number, ProcessInfo>();
   for (const line of output.split("\n")) {
     if (!line.trim()) continue;
-    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+)$/.exec(line);
+    const match = /^\s*(\d+)\s+(\d+)\s+(-?\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+)$/.exec(line);
     if (!match) throw new Error("Unable to read the macOS process list.");
     const [, pid, ppid, uid, startedAt, executable] = match;
     processes.set(Number(pid), { pid: Number(pid), ppid: Number(ppid), uid: Number(uid), startedAt, executable });
@@ -35,12 +35,26 @@ export function outerAppPath(executable: string): string | null {
 
 type Attribution = Pick<AppUsage, "id" | "name" | "identity" | "isSystem" | "note">;
 
+/** Stands in for the ps entry of nettop's kernel_task row: ps does not list PID 0. */
+export const kernelProcess: ProcessInfo = { pid: 0, ppid: 0, uid: 0, startedAt: "", executable: "kernel_task" };
+
 export function attributeProcess(
   row: Counters,
   processes: Map<number, ProcessInfo>,
   applications: Map<string, ApplicationInfo>,
   currentUid: number,
 ): Attribution {
+  // nettop reports sockets owned by the kernel, such as SMB, NFS and FUSE-T mounts, as kernel_task (PID 0),
+  // which ps does not list.
+  if (row.pid === 0) {
+    return {
+      id: "process:kernel_task",
+      name: "kernel_task",
+      identity: { kind: "process" },
+      isSystem: true,
+      note: "Connections made by the macOS kernel, such as SMB, NFS and FUSE-T mounts.",
+    };
+  }
   const process = processes.get(row.pid);
   const executable = process?.executable ?? row.name;
   const name = basename(executable);

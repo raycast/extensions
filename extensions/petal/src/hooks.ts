@@ -1,4 +1,4 @@
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { loadHistoryRecords } from "./history";
 
 export function useHistoryRecords() {
@@ -7,15 +7,9 @@ export function useHistoryRecords() {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(
-    async () => {
-      return loadHistoryRecords();
-    },
-    [],
-    {
-      keepPreviousData: true,
-    },
-  );
+  } = usePromise(async () => {
+    return loadHistoryRecords();
+  }, []);
 
   return {
     records: records ?? [],

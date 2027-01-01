@@ -2,7 +2,7 @@
   <h1 align="center">Premier League</h1>
 </p>
 
-Get instant access to Premier League data right from your Raycast menu. Easily search for teams, players, fixtures, results, standings and awards.
+Check Premier League tables, fixtures, live matches and results, and browse clubs, player stats and awards, including past seasons.
 
 ![Example](./metadata/premier-league-1.png)
 

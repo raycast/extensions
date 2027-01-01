@@ -16,6 +16,8 @@ SkyFrom is a Raycast extension for previewing the sky over a city, copying its g
 - Press **⌘F** on macOS or **Ctrl+F** on Windows to add or remove a favorite. **Favorite Skies** lets you search, rename, and reuse saved skies. A solar preset with the date left blank follows the event on the destination’s current day.
 - Choose **Use City as Default** in Explore Sky or enter a default city in the extension settings. **Current Sky** always shows the default city’s live sky. Setting a favorite as the default also gives **Copy Sky Gradient** and **Set Sky Wallpaper** its saved time.
 
+Add the **Live Skies** widget to see the sky right now over your default city and the cities in your favorites, with each city’s local time. With a single city, the card also shows colors from that sky’s gradient, ready to copy. It refreshes every 15 minutes. Click your default city to open Current Sky, or another city to open Favorite Skies. Use a city’s actions to copy the gradient or set the wallpaper.
+
 ![Sky Details in Raycast, showing the sunrise gradient and its hex colors](media/sky-details.png)
 
 ## Wallpaper

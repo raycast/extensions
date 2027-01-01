@@ -1,6 +1,16 @@
 import path from "node:path";
-import { DownloadKind, DownloadSnapshot, Stage, knownTotalBytes, stagesFor } from "./download-session.js";
-import { formatBytes, formatClock, formatSpeed, plural, wrapText } from "./format.js";
+import { DownloadKind, DownloadSnapshot, Stage, fetchedBytes, knownTotalBytes, stagesFor } from "./download-session.js";
+import {
+  clockTime,
+  formatBitrate,
+  formatBytes,
+  formatClock,
+  formatScheduled,
+  formatSpeed,
+  plural,
+  wrapText,
+} from "./format.js";
+import { saveModeLabel } from "./filetype.js";
 import { kindTitle } from "./kinds.js";
 import { FONT, svg, theme, xml } from "./svg.js";
 
@@ -22,14 +32,14 @@ const ACCENT: Record<DownloadKind, string> = {
   video: theme.blue,
   audio: theme.purple,
   gallery: theme.yellow,
-  spotify: theme.green,
   website: theme.blue,
   transcript: theme.yellow,
   thumbnail: theme.yellow,
+  file: theme.green,
 };
 
 /** Kinds that report a running count instead of a percentage, and what they count. */
-const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file", spotify: "track" };
+const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file" };
 
 const WORKING_LABEL: Partial<Record<DownloadKind, string>> = {
   website: "saving page…",
@@ -42,6 +52,23 @@ const DETAILS: Partial<Record<DownloadKind, string>> = {
   transcript: "yt-dlp is fetching the subtitles; they are cleaned up into plain text before saving.",
   thumbnail: "yt-dlp is fetching the thumbnail at the best resolution the site offers.",
 };
+
+/** What the card says while a runner without progress output works. */
+function workingDetail(s: DownloadSnapshot): string {
+  if (s.detail) return s.detail;
+  // A page saved as Markdown is read by the extension itself: monolith has no part in it.
+  if (s.kind === "website" && s.format === saveModeLabel("markdown")) {
+    return "Reading the page and writing its article as Markdown: text, links, lists, code and tables.";
+  }
+  return DETAILS[s.kind] ?? "Working…";
+}
+
+/** What the card says under "Saved": the file's name, or for a webpage all that was saved with it. */
+function savedDetail(s: DownloadSnapshot): string {
+  // A page's result names its images and linked files too, and which of them weren't saved.
+  if (s.kind === "website" && s.resultMessage) return s.resultMessage;
+  return s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done.");
+}
 
 export function accentFor(kind: DownloadKind): string {
   return ACCENT[kind];
@@ -57,7 +84,7 @@ export { kindTitle, knownTotalBytes };
 export function downloadedBytes(s: DownloadSnapshot): number | undefined {
   if (s.status === "done") return knownTotalBytes(s);
   const current = s.streamIndex > 0 ? s.streamIndex - 1 : 0;
-  const finished = s.streamBytes.slice(0, current).reduce((a, b) => a + (b ?? 0), 0);
+  const finished = s.streamBytes.slice(0, current).reduce((a, b) => a + (b ?? 0), s.finishedBytes ?? 0);
   if (s.downloadedBytes === undefined) return finished > 0 ? finished : undefined;
   return finished + s.downloadedBytes;
 }
@@ -68,7 +95,7 @@ const mean = (samples: number[]) =>
 
 /** Bytes over the time progress was actually flowing, so preparing and merging don't drag it down. */
 function averageSpeed(s: DownloadSnapshot): number | undefined {
-  const total = knownTotalBytes(s);
+  const total = fetchedBytes(s);
   const { firstProgressAt: first, lastProgressAt: last } = s;
   if (total !== undefined && first !== undefined && last !== undefined && last - first >= 500) {
     return total / ((last - first) / 1000);
@@ -94,6 +121,11 @@ function truncate(value: string, max: number): string {
 // ---------------------------------------------------------------------------
 // Ring
 // ---------------------------------------------------------------------------
+
+/** A clock's size in the ring: `1:02:03` and longer must still fit inside it. */
+function clockSize(clock: string): number {
+  return clock.length >= 8 ? 24 : clock.length >= 7 ? 28 : 34;
+}
 
 function ring(s: DownloadSnapshot, now: number, accent: string): string {
   const cx = RING_BOX / 2;
@@ -127,12 +159,60 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
     bigSize = 26;
     bigColor = theme.red;
     small = "see details below";
+  } else if (s.status === "cancelled" && s.live) {
+    // A recording discarded, or a wait cancelled: nothing was kept but the parts already saved.
+    big = "Cancelled";
+    bigSize = 26;
+    bigColor = theme.muted;
+    small = s.items > 0 ? `${plural(s.items, "part")} kept` : "nothing saved";
   } else if (s.status === "cancelled") {
     if (s.percent !== undefined && !noun) arcs = arc(s.percent / 100, theme.muted, 0.6);
     big = "Stopped";
     bigSize = 26;
     bigColor = theme.muted;
     small = noun ? plural(s.items, noun) : s.percent !== undefined ? `at ${Math.floor(s.percent)}%` : "";
+  } else if (s.queue) {
+    // Waiting for a slot, or paused: nothing moves, so neither does the ring. A paused one keeps how far it got.
+    if (s.queue.state === "queued") {
+      arcs = arc(0.2, theme.muted, 0.6);
+      big = "Queued";
+      small = s.queue.ahead > 0 ? `${s.queue.ahead} ahead` : "next";
+    } else {
+      if (s.percent !== undefined && !noun) arcs = arc(s.percent / 100, theme.muted, 0.6);
+      big = "Paused";
+      small =
+        s.queue.reason === "blocked"
+          ? "site refusing"
+          : s.queue.reason === "interrupted"
+            ? "connection lost"
+            : noun
+              ? plural(s.items, noun)
+              : s.percent !== undefined
+                ? `at ${Math.floor(s.percent)}%`
+                : "";
+    }
+    bigSize = 26;
+    bigColor = theme.muted;
+  } else if (s.live && (s.live.phase !== "recording" || s.stage !== "prepare")) {
+    // A recording has no end, so the ring never fills: it carries the recorded time (the stream's own clock, not
+    // the time this has run), a countdown to a scheduled start, or the finish.
+    const at = s.meta?.startsAt;
+    if (s.live.phase === "waiting") {
+      arcs = arc(0.2, accent, 0.9);
+      big = at !== undefined && at > now ? formatClock((at - now) / 1000) : "Waiting";
+      bigSize = at !== undefined && at > now ? clockSize(big) : 26;
+      small = at !== undefined && at > now ? "until it starts" : "for the stream";
+    } else if (s.live.phase === "finishing") {
+      arcs = arc(1, accent, 0.45);
+      big = "Saving";
+      bigSize = 26;
+      small = "the recording";
+    } else {
+      arcs = arc(1, theme.red, 0.22);
+      big = clockTime(s.live.seconds ?? 0);
+      bigSize = clockSize(big);
+      small = "recorded";
+    }
   } else if (noun && s.stage !== "prepare") {
     arcs = arc(1, accent, 0.22);
     big = String(s.items);
@@ -150,13 +230,26 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
     // Kept short: the label has to fit inside the ring.
     const stream = s.streams > 1 ? (s.stage === "audio" ? "audio" : "video") : "";
     const size = s.totalBytes ? formatBytes(s.totalBytes) : "";
-    small = stream && size ? `${stream} · ${size}` : stream ? `${stream} stream` : size ? `of ${size}` : "downloading";
+    // A playlist says which of its videos this is; the tiles carry the sizes.
+    const place = s.listIndex && s.listTotal && s.listTotal > 1 ? `${s.listIndex} of ${s.listTotal}` : "";
+    small = place
+      ? stream
+        ? `${place} · ${stream}`
+        : place
+      : stream && size
+        ? `${stream} · ${size}`
+        : stream
+          ? `${stream} stream`
+          : size
+            ? `of ${size}`
+            : "downloading";
   } else {
     // No percentage to show (still preparing, or a tool without progress output):
     // a short static arc plus the elapsed clock, which the view ticks every second.
     arcs = arc(0.2, accent, 0.9);
     big = formatClock(elapsedSeconds(s, now));
-    small = s.stage === "prepare" ? "preparing…" : (WORKING_LABEL[s.kind] ?? "working…");
+    small =
+      s.stage === "prepare" ? "preparing…" : s.cutting ? "cutting the clip…" : (WORKING_LABEL[s.kind] ?? "working…");
   }
 
   const bigY = icon ? cy + 12 : cy + 8;
@@ -187,6 +280,8 @@ function tiles(s: DownloadSnapshot, now: number): Tile[] {
     ];
   }
 
+  if (s.live) return liveTiles(s, elapsed, folder, now);
+
   if (s.kind === "video" || s.kind === "audio") {
     const total = knownTotalBytes(s);
     const top = peak(s.speedSamples);
@@ -194,7 +289,12 @@ function tiles(s: DownloadSnapshot, now: number): Tile[] {
       return [
         { label: "Average", value: formatSpeed(averageSpeed(s)) },
         { label: "Took", value: formatClock(elapsed) },
-        { label: "Size", value: formatBytes(total), sub: s.streams > 1 ? `${s.streams} streams merged` : undefined },
+        {
+          label: "Size",
+          value: formatBytes(total),
+          // A playlist's videos, or one video's streams.
+          sub: s.items > 1 ? plural(s.items, "file") : s.streams > 1 ? `${s.streams} streams merged` : undefined,
+        },
         { label: "Peak", value: formatSpeed(top) },
       ];
     }
@@ -235,6 +335,33 @@ function tiles(s: DownloadSnapshot, now: number): Tile[] {
     { label: "Type", value: kindTitle(s.kind) },
     { label: "Folder", value: folder },
   ];
+}
+
+/** A recording's tiles: what it recorded, how big and at what bitrate; or, while it waits, when it starts. */
+function liveTiles(s: DownloadSnapshot, elapsed: number, folder: string, now: number): Tile[] {
+  const live = s.live!;
+  const ran = { label: s.status === "running" ? "Elapsed" : "Took", value: formatClock(elapsed) };
+  if (s.status === "running" && live.phase === "waiting") {
+    const at = s.meta?.startsAt;
+    return [
+      {
+        label: "Scheduled",
+        value: at !== undefined ? formatScheduled(at, now) : "—",
+        sub: at ? undefined : "not given",
+      },
+      {
+        label: "Next Check",
+        value: live.nextCheckAt !== undefined ? formatScheduled(live.nextCheckAt, now) : "—",
+      },
+      { label: "Waiting", value: formatClock(elapsed) },
+      { label: "Folder", value: folder },
+    ];
+  }
+  const size = { label: "Size", value: formatBytes(s.downloadedBytes) };
+  const bitrate = { label: "Bitrate", value: formatBitrate(live.bitrate) };
+  // While it runs the ring carries the recorded time; once it has ended the ring says how, and a tile says how long.
+  if (s.status === "running") return [size, bitrate, ran, { label: "Folder", value: folder }];
+  return [{ label: "Recorded", value: live.seconds !== undefined ? clockTime(live.seconds) : "—" }, size, bitrate, ran];
 }
 
 function tileGrid(s: DownloadSnapshot, now: number): string {
@@ -291,13 +418,13 @@ function sparkline(samples: number[], color: string, title: string, format: (v: 
     ${text(lastX + 12, labelY, format(samples[samples.length - 1]), { size: 14, weight: 600 })}`;
 }
 
-function messageCard(title: string, message: string, color: string): string {
+function messageCard(title: string, message: string, color: string, messageColor = theme.muted): string {
   const lines = wrapText(message, 78, 3);
   return `${text(14, 28, title, { size: 14, weight: 700, color })}
-    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: theme.muted })).join("")}`;
+    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: messageColor })).join("")}`;
 }
 
-function chartCard(s: DownloadSnapshot, accent: string): string {
+function chartCard(s: DownloadSnapshot, accent: string, now: number): string {
   const noun = COUNTED[s.kind];
   let body: string;
   let fill = theme.card;
@@ -306,22 +433,50 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   if (s.status === "failed") {
     fill = theme.red;
     fillOpacity = 0.14;
-    body = messageCard(s.resultTitle ?? "Download failed", s.resultMessage ?? "Something went wrong.", theme.red);
+    // The reason in the text color: grey on the red tint is hard to read, in dark mode most of all.
+    body = messageCard(
+      s.resultTitle ?? "Download failed",
+      s.resultMessage ?? "Something went wrong.",
+      theme.red,
+      theme.text,
+    );
+  } else if (s.status === "cancelled" && s.live) {
+    body = messageCard(
+      s.resultTitle ?? "Cancelled",
+      (s.items > 0 && s.resultMessage) || "Nothing was saved.",
+      theme.muted,
+    );
   } else if (s.status === "cancelled") {
     body = messageCard("Stopped", "The download was stopped before it finished.", theme.muted);
+  } else if (s.status === "running" && s.live?.phase === "waiting") {
+    const at = s.meta?.startsAt;
+    body = messageCard(
+      "Waiting for the stream to start",
+      `${at !== undefined ? `It is scheduled for ${formatScheduled(at, now)}. ` : ""}Recording begins by itself once the stream is live. Closing this view doesn't stop the wait.`,
+      theme.muted,
+    );
+  } else if (s.status === "running" && s.live?.phase === "finishing") {
+    body = messageCard(
+      "Saving the recording…",
+      "What was recorded is being made into the file you chose. A long recording takes a while.",
+      theme.muted,
+    );
   } else if (s.status === "done" && (noun ? s.itemSamples : s.speedSamples).length < 2) {
     // Finished before there was enough to chart.
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else if (noun) {
     body = sparkline(s.itemSamples, accent, `${noun[0].toUpperCase()}${noun.slice(1)}s over time`, (v) =>
       plural(Math.round(v), noun),
     );
+  } else if (s.live) {
+    // The samples are in bytes per second, as every download's; a stream's rate is said in bits.
+    body = sparkline(s.speedSamples, accent, "Bitrate", (v) => formatBitrate(v * 8));
   } else if (s.kind === "video" || s.kind === "audio") {
     body = sparkline(s.speedSamples, accent, "Download speed", formatSpeed);
   } else if (s.status === "done") {
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else {
-    body = messageCard("Working", DETAILS[s.kind] ?? "Working…", theme.muted);
+    body = messageCard("Working", workingDetail(s), theme.muted);
   }
 
   return `<g transform="translate(0,${CHART_Y})">
@@ -350,6 +505,10 @@ function stageValue(s: DownloadSnapshot, stage: Stage, state: "done" | "active" 
       if (bytes !== undefined) return formatBytes(bytes);
       return state === "active" ? "working…" : "done";
     }
+    case "wait":
+      return state === "active" ? "waiting…" : "started";
+    case "record":
+      return s.live?.seconds !== undefined ? clockTime(s.live.seconds) : state === "active" ? "working…" : "done";
     case "process":
       return state === "active" ? "working…" : "done";
     case "done":
@@ -358,7 +517,7 @@ function stageValue(s: DownloadSnapshot, stage: Stage, state: "done" | "active" 
 }
 
 function strip(s: DownloadSnapshot, accent: string): string {
-  const stages = stagesFor(s.kind, s.streams);
+  const stages = stagesFor(s.kind, s.streams, s.live);
   const found = stages.findIndex((st) => st.key === s.stage);
   const current = s.status === "done" ? stages.length : found === -1 ? 1 : found;
   const pillW = (HERO_W - GAP * (stages.length - 1)) / stages.length;
@@ -384,25 +543,36 @@ function strip(s: DownloadSnapshot, accent: string): string {
 
 export function downloadHeroSvg(s: DownloadSnapshot, now: number): string {
   const accent = accentFor(s.kind);
-  return svg(HERO_W, HERO_H, `${ring(s, now, accent)}${tileGrid(s, now)}${chartCard(s, accent)}${strip(s, accent)}`);
+  return svg(
+    HERO_W,
+    HERO_H,
+    `${ring(s, now, accent)}${tileGrid(s, now)}${chartCard(s, accent, now)}${strip(s, accent)}`,
+  );
 }
 
 /** Changes whenever the picture does; used as the image alt text so Raycast never shows a cached frame. */
 export function heroFrameKey(s: DownloadSnapshot, now: number): string {
-  return [
+  const key = [
     s.status,
     s.stage,
     s.streamIndex,
+    s.listIndex ?? 0,
     s.percent === undefined ? "-" : s.percent.toFixed(1),
     s.speedSamples.length,
     s.items,
     Math.floor(elapsedSeconds(s, now)),
   ].join("-");
+  // A recording's picture changes with its phase and the content recorded; a download's key stays as it was, unless it
+  // waits in the queue or is paused.
+  const queued = s.queue
+    ? `${key}-${s.queue.state}-${s.queue.state === "queued" ? s.queue.ahead : s.queue.reason}`
+    : key;
+  return s.live ? `${queued}-${s.live.phase}-${Math.floor(s.live.seconds ?? -1)}` : queued;
 }
 
 // ---------------------------------------------------------------------------
 // History card: stands in for a thumbnail on entries that don't have one
-// (galleries, Spotify, webpages, transcripts).
+// (galleries, webpages, transcripts).
 // ---------------------------------------------------------------------------
 
 export const CARD_W = 520;

@@ -1,3 +1,11 @@
+export function padTwoDigits(value: number): string {
+  return value.toString().padStart(2, "0");
+}
+
+export function formatDigitalTime(parts: { hours: number; minutes: number; seconds: number }): string {
+  return `${padTwoDigits(parts.hours)}:${padTwoDigits(parts.minutes)}:${padTwoDigits(parts.seconds)}`;
+}
+
 export function formatDriftMs(offsetMs: number | undefined): string {
   if (offsetMs === undefined) return "unsynced";
   const driftMs = Math.round(-offsetMs);

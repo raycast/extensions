@@ -1,20 +1,17 @@
 import {
   Action,
   ActionPanel,
-  Clipboard,
   closeMainWindow,
   Color,
   Icon,
   List,
   popToRoot,
-  showHUD,
   showToast,
   Toast,
-  Keyboard,
 } from "@raycast/api";
 import { useCallback, useState } from "react";
 import { NotInstalledList, useLoadOnMount } from "./lib/not-installed-view";
-import { CopyFileAction, RevealInFinderAction } from "./lib/pdf-file-actions";
+import { PdfFileActions } from "./lib/pdf-file-actions";
 import {
   getRecentDocuments,
   isInstalled,
@@ -102,28 +99,9 @@ export default function RecentDocuments() {
                         }
                       }}
                     />
-                    <RevealInFinderAction path={doc.path} />
-                    <CopyFileAction path={doc.path} />
                   </>
                 ) : null}
-                <Action
-                  title="Copy File Path"
-                  icon={Icon.Clipboard}
-                  shortcut={Keyboard.Shortcut.Common.Copy}
-                  onAction={async () => {
-                    await Clipboard.copy(doc.path);
-                    await showHUD("Path copied");
-                  }}
-                />
-                <Action
-                  title="Copy File Name"
-                  icon={Icon.Clipboard}
-                  shortcut={{ modifiers: ["cmd"], key: "c" }}
-                  onAction={async () => {
-                    await Clipboard.copy(doc.fullName);
-                    await showHUD("Name copied");
-                  }}
-                />
+                <PdfFileActions file={doc} />
               </ActionPanel>
             }
           />

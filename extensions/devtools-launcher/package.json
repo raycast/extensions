@@ -85,7 +85,10 @@
         "match",
         "replace",
         "capture group",
-        "regex generator"
+        "regex generator",
+        "cheatsheet",
+        "lookbehind",
+        "named group"
       ]
     },
     {
@@ -164,6 +167,40 @@
       ]
     },
     {
+      "name": "tool-meta-tags",
+      "title": "Meta Tag Generator",
+      "subtitle": "DevTools",
+      "description": "Open Meta Tag Generator in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "meta tags",
+        "open graph",
+        "og:image",
+        "twitter card",
+        "seo",
+        "head",
+        "social preview",
+        "canonical"
+      ]
+    },
+    {
+      "name": "tool-keycode-info",
+      "title": "Keycode Info",
+      "subtitle": "DevTools",
+      "description": "Open Keycode Info in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "keycode",
+        "key code",
+        "keyboard event",
+        "event.key",
+        "event.code",
+        "which",
+        "keydown",
+        "javascript key"
+      ]
+    },
+    {
       "name": "tool-html-preview",
       "title": "HTML Preview",
       "subtitle": "DevTools",
@@ -230,7 +267,11 @@
         "sha512",
         "hmac",
         "checksum",
-        "keccak"
+        "keccak",
+        "hash identifier",
+        "identify hash",
+        "hashid",
+        "what hash"
       ]
     },
     {
@@ -256,7 +297,11 @@
       "keywords": [
         "password",
         "passphrase",
-        "secure"
+        "secure",
+        "password strength",
+        "zxcvbn",
+        "crack time",
+        "entropy"
       ]
     },
     {
@@ -272,7 +317,11 @@
         "fake data",
         "name",
         "email",
-        "url"
+        "url",
+        "placeholder image",
+        "svg placeholder",
+        "dummy image",
+        "image placeholder"
       ]
     },
     {
@@ -312,7 +361,11 @@
         "nano id",
         "token",
         "random",
-        "id"
+        "id",
+        "mac address",
+        "mac generator",
+        "hardware address",
+        "ethernet"
       ]
     },
     {
@@ -337,6 +390,26 @@
       ]
     },
     {
+      "name": "tool-otp-generator",
+      "title": "OTP Generator",
+      "subtitle": "DevTools",
+      "description": "Open OTP Generator in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "otp",
+        "totp",
+        "hotp",
+        "2fa",
+        "two-factor",
+        "mfa",
+        "authenticator",
+        "google authenticator",
+        "otpauth",
+        "rfc 6238",
+        "rfc 4226"
+      ]
+    },
+    {
       "name": "tool-base64",
       "title": "Base64",
       "subtitle": "DevTools",
@@ -348,7 +421,13 @@
         "decode",
         "data uri",
         "base32",
-        "totp"
+        "totp",
+        "basic auth",
+        "authorization header",
+        "http auth",
+        "rfc 7617",
+        "curl -u",
+        "base58"
       ]
     },
     {
@@ -421,7 +500,13 @@
         "percent",
         "encode",
         "decode",
-        "query string"
+        "query string",
+        "safelinks",
+        "safe links",
+        "unwrap",
+        "redirect",
+        "proofpoint",
+        "urldefense"
       ]
     },
     {
@@ -549,7 +634,10 @@
         "compress",
         "decompress",
         "helm",
-        "gz"
+        "gz",
+        "brotli",
+        "br",
+        "zstd"
       ]
     },
     {
@@ -567,6 +655,65 @@
         "reqwest",
         "httpie",
         "http request"
+      ]
+    },
+    {
+      "name": "tool-binary-decoder",
+      "title": "Binary Format Decoder",
+      "subtitle": "DevTools",
+      "description": "Open Binary Format Decoder in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "protobuf",
+        "protocol buffers",
+        "grpc",
+        "messagepack",
+        "msgpack",
+        "cbor",
+        "bson",
+        "mongodb",
+        "binary json",
+        "decode protobuf",
+        "varint"
+      ]
+    },
+    {
+      "name": "tool-charset-converter",
+      "title": "Charset Converter",
+      "subtitle": "DevTools",
+      "description": "Open Charset Converter in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "charset",
+        "encoding",
+        "code page",
+        "windows-1252",
+        "latin-1",
+        "iso-8859-1",
+        "shift_jis",
+        "gbk",
+        "big5",
+        "utf-16",
+        "bom",
+        "mojibake"
+      ]
+    },
+    {
+      "name": "tool-docker-compose",
+      "title": "Docker Run to Compose",
+      "subtitle": "DevTools",
+      "description": "Open Docker Run to Compose in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "docker",
+        "docker run",
+        "compose",
+        "docker compose",
+        "compose.yaml",
+        "docker-compose.yml",
+        "podman",
+        "container",
+        "composerize"
       ]
     },
     {
@@ -650,6 +797,57 @@
       ]
     },
     {
+      "name": "tool-http-status",
+      "title": "HTTP Status Codes",
+      "subtitle": "DevTools",
+      "description": "Open HTTP Status Codes in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "http status",
+        "status code",
+        "404",
+        "500",
+        "502",
+        "response code",
+        "rest",
+        "error code",
+        "rfc 9110"
+      ]
+    },
+    {
+      "name": "tool-mime-types",
+      "title": "MIME Types",
+      "subtitle": "DevTools",
+      "description": "Open MIME Types in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "mime",
+        "content-type",
+        "media type",
+        "file extension",
+        "mimetype",
+        "content type header",
+        "magic bytes"
+      ]
+    },
+    {
+      "name": "tool-user-agent",
+      "title": "User-Agent Parser",
+      "subtitle": "DevTools",
+      "description": "Open User-Agent Parser in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "user agent",
+        "ua",
+        "browser",
+        "os",
+        "device",
+        "bot",
+        "crawler",
+        "user-agent string"
+      ]
+    },
+    {
       "name": "tool-timestamp",
       "title": "Timestamp",
       "subtitle": "DevTools",
@@ -663,7 +861,11 @@
         "milliseconds",
         "iso 8601",
         "time zone",
-        "utc"
+        "utc",
+        "filetime",
+        "ldap",
+        "active directory",
+        "webkit time"
       ]
     },
     {
@@ -870,6 +1072,45 @@
       ]
     },
     {
+      "name": "tool-text-extractor",
+      "title": "Extractor",
+      "subtitle": "DevTools",
+      "description": "Open Extractor in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "extract",
+        "extractor",
+        "ioc",
+        "indicators",
+        "ip addresses",
+        "emails",
+        "urls",
+        "domains",
+        "defang",
+        "refang",
+        "hxxp",
+        "grep"
+      ]
+    },
+    {
+      "name": "tool-ascii-art",
+      "title": "ASCII Art",
+      "subtitle": "DevTools",
+      "description": "Open ASCII Art in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "ascii art",
+        "figlet",
+        "banner",
+        "text art",
+        "big text",
+        "cli banner",
+        "readme banner",
+        "toilet",
+        "code comment banner"
+      ]
+    },
+    {
       "name": "tool-unit-converter",
       "title": "Unit Converter",
       "subtitle": "DevTools",
@@ -880,7 +1121,14 @@
         "length",
         "weight",
         "temperature",
-        "currency"
+        "currency",
+        "coordinates",
+        "latitude",
+        "longitude",
+        "lat long",
+        "dms",
+        "geohash",
+        "gps"
       ]
     },
     {
@@ -1025,7 +1273,114 @@
         "crc16",
         "modbus",
         "luhn",
-        "check digit"
+        "check digit",
+        "iban",
+        "bank account",
+        "mod 97",
+        "iso 13616",
+        "bban"
+      ]
+    },
+    {
+      "name": "tool-pgp-tools",
+      "title": "PGP Tools",
+      "subtitle": "DevTools",
+      "description": "Open PGP Tools in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "pgp",
+        "gpg",
+        "gnupg",
+        "openpgp",
+        "encrypt",
+        "decrypt",
+        "sign",
+        "verify",
+        "signature",
+        "public key",
+        "private key",
+        "keypair"
+      ]
+    },
+    {
+      "name": "tool-text-encryption",
+      "title": "Text Encryption",
+      "subtitle": "DevTools",
+      "description": "Open Text Encryption in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "aes",
+        "encrypt",
+        "decrypt",
+        "cipher",
+        "aes-gcm",
+        "aes-256",
+        "openssl enc",
+        "password",
+        "pbkdf2",
+        "symmetric",
+        "aes-cbc",
+        "aes-ctr"
+      ]
+    },
+    {
+      "name": "tool-file-inspector",
+      "title": "File Inspector",
+      "subtitle": "DevTools",
+      "description": "Open File Inspector in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "file type",
+        "magic bytes",
+        "file signature",
+        "strings",
+        "binwalk",
+        "embedded file",
+        "forensics",
+        "entropy",
+        "what file is this",
+        "file command",
+        "mime",
+        "extension"
+      ]
+    },
+    {
+      "name": "tool-hex-viewer",
+      "title": "Hex Viewer",
+      "subtitle": "DevTools",
+      "description": "Open Hex Viewer in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "hex",
+        "hexdump",
+        "xxd",
+        "hex editor",
+        "hex viewer",
+        "bytes",
+        "offset",
+        "od",
+        "binary file"
+      ]
+    },
+    {
+      "name": "tool-classic-ciphers",
+      "title": "Classic Ciphers",
+      "subtitle": "DevTools",
+      "description": "Open Classic Ciphers in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "rot13",
+        "rot47",
+        "caesar",
+        "vigenere",
+        "atbash",
+        "affine",
+        "rail fence",
+        "xor",
+        "xor brute force",
+        "ctf",
+        "cipher",
+        "decode puzzle"
       ]
     },
     {
@@ -1116,6 +1471,26 @@
         "ddl",
         "create table",
         "postgres"
+      ]
+    },
+    {
+      "name": "tool-recipe",
+      "title": "Recipe",
+      "subtitle": "DevTools",
+      "description": "Open Recipe in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "recipe",
+        "chain",
+        "pipeline",
+        "magic",
+        "auto decode",
+        "decode anything",
+        "cyberchef",
+        "multiple steps",
+        "transform",
+        "workflow",
+        "base64 gzip"
       ]
     }
   ],

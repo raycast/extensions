@@ -21,6 +21,8 @@ export function useWindowSearch(enabled = true) {
 
   return {
     ...data,
+    searchPreview: search.searchPreview,
+    isFromCache: search.isFromCache?.() ?? false,
     isLoading: isLoading && !cancelled,
     error: isLoading || cancelled || error === undefined ? undefined : getErrorMessage(error),
     refreshWindows: revalidate,

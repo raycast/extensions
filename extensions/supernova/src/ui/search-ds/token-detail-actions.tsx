@@ -12,6 +12,7 @@ import { ActionPanel, Action, getPreferenceValues } from "@raycast/api"
 import { ColorToken, TokenProperty, TokenTransform } from "@supernovaio/supernova-sdk"
 import { TokenCopyCustomPropertyActionsProps, TokenCopyValueActionsProps, TokenDetailActionsProps } from "../../definitions/props"
 import { Preferences } from "../../definitions/types"
+import { JSX } from "react/jsx-runtime"
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Definitions
@@ -39,7 +40,7 @@ const TokenCopyValueActions = (props: TokenCopyValueActionsProps): JSX.Element =
     <Action.CopyToClipboard key="action-copy-css" title={`Copy CSS`} content={new TokenTransform().tokenToCSS(props.token as any)} />,
     <Action.CopyToClipboard
       key="action-copy-css-variable"
-      title={`Copy CSS variable`}
+      title="Copy CSS Variable"
       content={new TokenTransform().tokenToCSSVariableDeclaration(props.token as any, processTokenName(props.token.name))}
     />,
     <Action.CopyToClipboard key="action-copy-name" title={`Copy Name`} content={props.token.name} />

@@ -118,6 +118,8 @@ export default function ChromeDino() {
   });
   let isTicking = useRef(false);
   let activeCacti = useRef([]);
+  // Cacti are removed once they scroll off screen, so the list can be empty at high speed.
+  let lastCactusTime = useRef(0);
   let activeClouds = useRef([]);
   let score = useRef(0);
   function getRandomNumber(min, max) {
@@ -138,30 +140,26 @@ export default function ChromeDino() {
       }
       score.current += 1;
     }
+    const spawnCactus = () => {
+      activeCacti.current.push({
+        x: boardWidth,
+        shape: cactiShapes[Math.floor(Math.random() * cactiShapes.length)],
+        time: time.current,
+      });
+      lastCactusTime.current = time.current;
+    };
     if (status.current === Status.PLAYING) {
       dinoStatus.current.y = Math.round(Math.max(dinoStatus.current.y + dinoStatus.current.gravity, 0));
       if (time.current === 60) {
-        activeCacti.current.push({
-          x: boardWidth,
-          shape: cactiShapes[Math.floor(Math.random() * cactiShapes.length)],
-          time: time.current,
-        });
+        spawnCactus();
       }
-      if (time.current > 60 && time.current - activeCacti.current.at(-1).time > 40) {
+      if (time.current > 60 && time.current - lastCactusTime.current > 40) {
         if (Math.random() < 0.02) {
-          activeCacti.current.push({
-            x: boardWidth,
-            shape: cactiShapes[Math.floor(Math.random() * cactiShapes.length)],
-            time: time.current,
-          });
+          spawnCactus();
         }
       }
-      if (time.current > 60 && time.current - activeCacti.current.at(-1).time > 100) {
-        activeCacti.current.push({
-          x: boardWidth,
-          shape: cactiShapes[Math.floor(Math.random() * cactiShapes.length)],
-          time: time.current,
-        });
+      if (time.current > 60 && time.current - lastCactusTime.current > 100) {
+        spawnCactus();
       }
 
       if (time.current % 70 === 0) {
@@ -296,6 +294,7 @@ export default function ChromeDino() {
         gravity: 0,
       };
       activeCacti.current = [];
+      lastCactusTime.current = 0;
       activeClouds.current = [];
       score.current = 0;
       status.current = Status.PLAYING;

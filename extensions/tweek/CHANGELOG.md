@@ -1,5 +1,15 @@
 # Tweek Task Manager Changelog
 
+## [Task Actions] - {PR_MERGE_DATE}
+
+- Open the full Markdown view with `⌘ + Shift + P` to avoid a conflict with Raycast’s search bar dropdown.
+- Clarified which occurrences are deleted when removing a recurring task.
+
+## [Root Search Widgets] - 2026-12-16
+
+- **Root Search Widgets**: Added 4 interactive Raycast widgets (`Today & Upcoming Tasks`, `Task Progress & Stats`, `Someday Tasks`, and `Activity Trend`) with background refresh intervals, per-widget calendar overrides, and direct task completion/scheduling actions.
+- **Dashboard Deep-Linking**: Clicking a widget item or stat opens `Tweek Dashboard` directly on the corresponding view, preset, or task.
+
 ## [Monthly Calendar] - 2026-10-09
 
 - **Monthly Calendar View**: New month grid in the Dashboard (`⌘ + ⌥ + M`) with color-coded task dots per day, month navigation, calendar switcher, and per-day task management.

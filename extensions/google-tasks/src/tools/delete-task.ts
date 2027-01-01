@@ -1,5 +1,5 @@
 import { Action, Tool } from "@raycast/api";
-import { deleteTask } from "../api/endpoints";
+import { assertTaskCanBeDeleted, deleteTask } from "../api/endpoints";
 import { requireTask } from "./shared";
 
 type Input = {
@@ -15,6 +15,7 @@ type Input = {
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const task = await requireTask(input.listId, input.taskId);
+  assertTaskCanBeDeleted(task);
   return {
     style: Action.Style.Destructive,
     message: 'Delete "' + task.title + '"? This cannot be undone from the extension.',
@@ -22,10 +23,10 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Permanently delete a Google task.
+ * Permanently delete a personal Google task. Tasks assigned from Docs or Chat cannot be deleted here.
  */
 export default async function (input: Input) {
   const task = await requireTask(input.listId, input.taskId);
-  await deleteTask(task.listId, task.id);
+  await deleteTask(task.listId, task);
   return { id: task.id, listId: task.listId, title: task.title, deleted: true };
 }

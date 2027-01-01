@@ -10,6 +10,7 @@
 - **All Subscriptions** — Browse, filter by category, and sort by name, amount, billing day, or category.
 - **Subscription Detail** — View full details, edit, pause/resume, or delete. Navigate between subscriptions with `←` / `→`.
 - **Add Subscription** — Quickly add a new subscription with preset services (Netflix, Spotify, Claude, etc.), auto-filled icons and categories.
+- **Custom Services** — Reuse services from your existing subscriptions. A custom service disappears from the dropdown when its last subscription is deleted or changed to another service; paused subscriptions still keep it available.
 - **Analytics** — Monthly spend breakdown by category, billing cycle, or list. Top expenses, month-over-month comparison, and yearly forecast.
 - **Export** — Back up your subscriptions as JSON or CSV, or export the analytics report as Markdown. Save to Downloads or copy to the clipboard (`⌘⇧E`).
 - **Menubar** — Monthly total and upcoming bills at a glance. Shows due today, next 7 days, or full month view.

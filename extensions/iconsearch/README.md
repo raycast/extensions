@@ -16,7 +16,7 @@ Search the live IconSearch catalog from Raycast, then copy or paste production-r
 - View the exact upstream author, source, license, and usage requirements for every icon.
 - Preserve the upstream license notice in copied snippets and exported SVG files.
 - Keep redistribution-restricted sets searchable while disabling copy and export actions for those sets.
-- Uses the authenticated production endpoint at `https://iconsearch.info/api/extension/icon-search`.
+- Uses the authenticated production endpoint at `https://www.iconsearch.info/api/extension/icon-search`.
 
 ## Local Development
 

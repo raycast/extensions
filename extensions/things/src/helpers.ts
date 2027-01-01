@@ -64,17 +64,17 @@ export function getDeadlineColor(dueDate: string): Color | undefined {
 }
 
 export function organizeLists(projects: Project[] = [], areas: Area[] = []): List[] {
-  const projectsWithoutAreas = projects
-    .filter((project) => !project.area)
-    .map((project) => ({ ...project, type: 'project' as const }));
+  const toProjectList = (project: Project): List => ({ id: project.id, name: project.name, type: 'project' });
+
+  const projectsWithoutAreas = projects.filter((project) => !project.area).map(toProjectList);
 
   const organizedAreasAndProjects: List[] = [];
   areas.forEach((area) => {
-    organizedAreasAndProjects.push({ ...area, type: 'area' as const });
+    organizedAreasAndProjects.push({ id: area.id, name: area.name, type: 'area' });
 
     const associatedProjects = projects
       .filter((project) => project.area && project.area.id === area.id)
-      .map((project) => ({ ...project, type: 'project' as const }));
+      .map(toProjectList);
     organizedAreasAndProjects.push(...associatedProjects);
   });
 

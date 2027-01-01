@@ -7,7 +7,7 @@
 
 Access your Bitwarden vault directly from Raycast
 
-🔎 &nbsp; Search your vault &nbsp; 📋 &nbsp; Copy and paste any field &nbsp; 🔑 &nbsp; Generate passwords and TOTP codes &nbsp; ⭐ &nbsp; Mark items as favorites
+🔎 &nbsp; Search your vault &nbsp; 📋 &nbsp; Copy and paste any field &nbsp; 🔑 &nbsp; Generate passwords and TOTP codes &nbsp; ✏️ &nbsp; Edit items &nbsp; ⭐ &nbsp; Mark items as favorites
 
 </div>
 

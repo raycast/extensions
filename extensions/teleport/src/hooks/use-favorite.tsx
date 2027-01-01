@@ -9,7 +9,7 @@ export function useFavorite<T>(key: string) {
       let set = new Set<T>();
       try {
         set = new Set<T>(JSON.parse(result || "[]"));
-      } catch (e) {
+      } catch {
         //
       }
 
@@ -38,7 +38,11 @@ export function useFavorite<T>(key: string) {
   }
 
   async function toggleFavorite(item: T) {
-    list.has(item) ? await unfavorite(item) : await favorite(item);
+    if (list.has(item)) {
+      await unfavorite(item);
+    } else {
+      await favorite(item);
+    }
   }
 
   return {

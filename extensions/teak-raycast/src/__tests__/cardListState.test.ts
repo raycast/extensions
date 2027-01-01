@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { RaycastCard } from "../lib/api";
-import { removeCardById, toTagQuery, upsertCard } from "../lib/cardListState";
+import { removeCardById, upsertCard } from "../lib/cardListState";
 
 const makeCard = (id: string, isFavorited = false): RaycastCard => ({
   appUrl: null,
@@ -20,6 +20,7 @@ const makeCard = (id: string, isFavorited = false): RaycastCard => ({
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: null,
+  title: "Untitled",
   metadataDescription: null,
 });
 
@@ -64,10 +65,6 @@ describe("card list state helpers", () => {
 
     const restored = upsertCard(removal.cards, removal.removedCard!);
     expect(restored.map((card) => card.id)).toEqual(["2", "1"]);
-  });
-
-  test("updates query from tag interaction using trimmed tag text", () => {
-    expect(toTagQuery("  cinematic  ")).toBe("cinematic");
   });
 
   test("places a card that comes back by when it was last saved", () => {

@@ -17,9 +17,9 @@ import TimeAgo from "javascript-time-ago";
 import en from "javascript-time-ago/locale/en.json";
 import { NodeHtmlMarkdown } from "node-html-markdown";
 import React from "react";
-import { type Feed, getFeeds } from "./feeds";
 import AddFeedForm from "./subscription-form";
-import { getStoryGuid, getStoryLastRead, getStoryPubDate, storyParser, type StoryItem } from "./utils";
+import { getFeeds, getStoryReadHistory, loadFeedArticles, markStoryAsRead, type Feed } from "./utils/feed-data";
+import { getStoryGuid, getStoryLastRead, getStoryPubDate, type StoryItem } from "./utils/rss";
 
 const preference = getPreferenceValues();
 const storiesCache = new Cache({ namespace: "stories" });
@@ -44,9 +44,6 @@ interface Story {
   lastRead?: number;
 }
 
-type StoryLastRead = {
-  [key: string]: number;
-};
 type FeedLastViewed = {
   [key: string]: number;
 };
@@ -120,13 +117,6 @@ function StoryListItem(props: { item: Story; refresh: () => void; onRead: (item:
   );
 }
 
-async function updateLastRead(guid: string, lastRead: number) {
-  const storyLastViewedString = await LocalStorage.getItem<string>("storyLastRead");
-  const storyLastRead: StoryLastRead = await JSON.parse(storyLastViewedString ?? "{}");
-  storyLastRead[guid] = lastRead;
-  await LocalStorage.setItem("storyLastRead", JSON.stringify(storyLastRead));
-}
-
 function ReadStory(props: { item: Story; onRead: (item: Story) => void }) {
   return props.item.content ? (
     <Action.Push
@@ -166,7 +156,7 @@ function ItemToStory(item: StoryItem, feed: Feed, lastViewed: number) {
   } as Story;
 }
 
-async function getStories(feeds: Feed[]) {
+async function getStories(feeds: Feed[], refresh: boolean) {
   const feedLastViewedString = await LocalStorage.getItem<string>("feedLastViewed");
   const feedLastViewed: FeedLastViewed = JSON.parse(feedLastViewedString ?? "{}");
 
@@ -175,7 +165,7 @@ async function getStories(feeds: Feed[]) {
   for (const feedItem of feeds) {
     const lastViewed = feedLastViewed[feedItem.url] || 0;
     try {
-      const feed = await storyParser.parseURL(feedItem.url);
+      const feed = await loadFeedArticles(feedItem.url, { refresh });
       const stories: Story[] = [];
       feed.items.forEach((item) => {
         stories.push(ItemToStory(item, feedItem, lastViewed));
@@ -195,8 +185,7 @@ async function getStories(feeds: Feed[]) {
   await LocalStorage.setItem("feedLastViewed", JSON.stringify(feedLastViewed));
 
   // Read this once the feeds have loaded, so stories marked as read while they were loading keep their mark.
-  const storyLastViewedString = await LocalStorage.getItem<string>("storyLastRead");
-  const storyLastRead: StoryLastRead = JSON.parse(storyLastViewedString ?? "{}");
+  const storyLastRead = await getStoryReadHistory();
   return storyItems.map((story) => ({
     ...story,
     lastRead: getStoryLastRead(storyLastRead, story.guid, story.link),
@@ -204,21 +193,29 @@ async function getStories(feeds: Feed[]) {
 }
 
 export function StoriesList(props: { feeds?: Feed[] }) {
+  const refreshRequested = React.useRef(false);
   async function fetchStories(feeds?: Feed[]) {
+    const refresh = refreshRequested.current;
+    refreshRequested.current = false;
     if (typeof feeds === "undefined") {
       feeds = await getFeeds();
     }
 
-    return { feeds, stories: await getStories(feeds) };
+    return { feeds, stories: await getStories(feeds, refresh) };
   }
   const { data, isLoading, revalidate, mutate } = useCachedPromise(fetchStories, [props.feeds]);
   const [filter, setFilter] = React.useState(() => getCachedFilter() ?? "all");
+
+  function refreshStories() {
+    refreshRequested.current = true;
+    return revalidate();
+  }
 
   // Update the loaded stories in place: refetching every feed would also clear the "new" dots.
   const markAsRead = React.useCallback(
     (item: Story) => {
       const lastRead = Date.now();
-      mutate(updateLastRead(item.guid, lastRead), {
+      mutate(markStoryAsRead(item.guid, lastRead), {
         optimisticUpdate: (data) =>
           data && {
             ...data,
@@ -291,7 +288,7 @@ export function StoriesList(props: { feeds?: Feed[] }) {
           <StoryListItem
             key={`${story.fromFeed}:${story.guid}`}
             item={story}
-            refresh={revalidate}
+            refresh={refreshStories}
             onRead={markAsRead}
           />
         ))}

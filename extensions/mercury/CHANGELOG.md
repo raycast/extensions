@@ -1,5 +1,18 @@
 # Mercury Changelog
 
+## [Widgets and More Accurate Cash Flow] - 2026-12-21
+
+- Added three widgets: Mercury Balance shows your total or one account, Mercury Accounts lists your balances, and Mercury Balance Trend charts the last 30 days. Hide any balance from its widget or from Manage Accounts, or every balance at once from Mercury Accounts
+- Manage Accounts can now include or exclude an account from the menu bar total and the widgets
+- The menu bar no longer shows an organization's subtotal until its Treasury balance has loaded, and says when Treasury is missing
+- Menu bar rows no longer start with "Mercury", and its items no longer have keyboard shortcuts
+- `@mercury` no longer counts failed payments or transfers between your own accounts as cash flow, so a payment that failed and was retried counts once
+- `@mercury` now says so when you ask for something it can't do, such as budgeting or tax planning
+- After a statement download, the message now offers Copy Path instead of Open, and both of its actions have shortcuts
+- Strict Redaction now also hides email addresses, and what you searched for, in debug logs
+- `@mercury` now covers the whole period when you ask about the last month on the 31st, instead of starting on the 3rd
+- Updated dependencies
+
 ## [Add Account and Transaction Action Shortcuts] - 2026-11-04
 
 - Added the standard Raycast Open shortcut to Open in Browser for bank accounts

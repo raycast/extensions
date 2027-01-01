@@ -23,17 +23,17 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.103.6",
-    "@raycast/utils": "^2.2.2",
-    "date-fns": "^4.1.0"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "^24.10.0",
-    "@types/react": "^19.2.2",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",

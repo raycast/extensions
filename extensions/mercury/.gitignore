@@ -15,3 +15,6 @@ compiled_raycast_rust
 
 # Claude Code
 .claude/
+
+# tests stay in the repo, out of the Store payload
+test/

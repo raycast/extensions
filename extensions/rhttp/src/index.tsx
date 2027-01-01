@@ -78,7 +78,7 @@ function CommonActions({ currentCollection }: { currentCollection: Collection | 
             title="Edit Collection"
             shortcut={{
               macOS: { modifiers: ["cmd", "shift"], key: "e" },
-              windows: { modifiers: ["ctrl", "shift"], key: "e" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "e" },
             }}
             target={<CollectionForm collectionId={currentCollection.id} />}
             icon={Icon.Pencil}
@@ -90,7 +90,7 @@ function CommonActions({ currentCollection }: { currentCollection: Collection | 
         title="Create Collection"
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "n" },
-          windows: { modifiers: ["ctrl", "shift"], key: "n" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "n" },
         }}
         target={<CollectionForm />}
         icon={Icon.PlusTopRightSquare}
@@ -287,7 +287,7 @@ function RequestListItem({ request, currentCollection, collections }: RequestLis
           <ActionPanel.Submenu
             title="Move Request to Another Collection"
             icon={Icon.Switch}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "m" }, windows: { modifiers: ["ctrl"], key: "m" } }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "m" }, Windows: { modifiers: ["ctrl"], key: "m" } }}
           >
             {collections.map((c) => (
               <Action

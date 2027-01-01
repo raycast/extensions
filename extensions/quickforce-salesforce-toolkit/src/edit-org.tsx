@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { SalesforceOrg } from "./lib/sfdx";
 import { ORG_COLOR_PRESETS } from "./lib/utils";
@@ -53,8 +54,9 @@ export function EditOrgForm({ org, onSave }: { org: SalesforceOrg; onSave: () =>
       const stored = await LocalStorage.getItem<string>(ORG_METADATA_KEY);
       const allMetadata = stored ? JSON.parse(stored) : {};
 
-      // Update metadata for this org
+      // Merge into the existing entry so fields not on this form are kept
       allMetadata[org.username] = {
+        ...allMetadata[org.username],
         label: values.label,
         color: values.color,
         openTo: values.openTo,
@@ -68,11 +70,7 @@ export function EditOrgForm({ org, onSave }: { org: SalesforceOrg; onSave: () =>
       onSave();
       pop();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to save",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to save" });
     }
   };
 

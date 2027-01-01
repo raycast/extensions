@@ -8,6 +8,7 @@
 import { ParseError } from "../errors";
 import { actionsLogger, fetchLogger } from "../logger";
 import { execBrew } from "./commands";
+import { changingHomebrew } from "./widget-invalidation";
 
 /**
  * A brew service status as reported by `brew services list`.
@@ -46,10 +47,12 @@ export const ALL_SERVICES = "--all";
  * Fetch the list of brew services.
  *
  * Uses the JSON output for robust parsing.
+ *
+ * @param env - Extra environment for the run, such as `HOMEBREW_NO_ANALYTICS`.
  */
-export async function brewFetchServices(cancel?: AbortSignal): Promise<Service[]> {
+export async function brewFetchServices(cancel?: AbortSignal, env?: NodeJS.ProcessEnv): Promise<Service[]> {
   fetchLogger.log("Fetching brew services");
-  const result = await execBrew("services list --json", cancel ? { signal: cancel } : undefined);
+  const result = await execBrew("services list --json", cancel || env ? { signal: cancel, env } : undefined);
 
   const stdout = result.stdout.trim();
   if (stdout.length === 0) {
@@ -124,7 +127,7 @@ const SERVICE_ACTION_RUNNERS: Record<ServiceAction, (name: string, cancel?: Abor
  * `mutate`) rather than paying for a second `brew services list` here.
  */
 export async function runServiceCommand(action: ServiceAction, name: string): Promise<void> {
-  await SERVICE_ACTION_RUNNERS[action](name);
+  await changingHomebrew(() => SERVICE_ACTION_RUNNERS[action](name));
 }
 
 /**

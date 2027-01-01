@@ -1,5 +1,13 @@
 # superwhisper Changelog
 
+## [Meetings] - 2026-12-11
+
+- Added Search Meetings, which searches your meetings and shows each one's summary, private notes, date and people. Copy or paste a summary, or copy the full transcript.
+- Added the Recent Meetings widget for Root Search, with your latest meetings and a shortcut to open Superwhisper to start a new one.
+- Added AI tools so Raycast AI can list, search and read your meetings.
+- Meetings are read with the Superwhisper CLI. Set its location in preferences if it isn't found automatically.
+- Renamed the extension to Superwhisper, so Raycast AI shows it as Ask Superwhisper.
+
 ## [Recording Directory: copy/paste and single extension preference] - 2026-06-09
 
 - Copy Last History and Paste Last History now read the Recording Directory from preferences when set, matching Search History behaviour; they fall back to `~/Documents/superwhisper/recordings` when not configured.

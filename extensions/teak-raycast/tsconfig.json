@@ -7,8 +7,14 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "@raycast/api"]
+    "types": ["node", "bun", "@raycast/api"]
   },
   "include": ["raycast-env.d.ts", "src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["node_modules", "src/__tests__"]
+  // Tests whose doubles no longer match the code. Take one off once it does;
+  // never add one (scripts/repo/typed-tests.test.ts).
+  "exclude": [
+    "node_modules",
+    "src/__tests__/apiResponses.test.ts",
+    "src/__tests__/request.test.ts"
+  ]
 }

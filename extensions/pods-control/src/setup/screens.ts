@@ -34,12 +34,10 @@ export interface SetupScreen {
   isLoading: boolean;
 }
 
-/** `update` and `source-cli` each split into an update screen and a shared up-to-date screen. */
 type SetupScreenKind = Exclude<CliSetupState, "source-cli"> | "source-update" | "up-to-date";
 
 interface ScreenContent {
   title: string;
-  /** Paragraphs in reading order; `undefined` entries are omitted. */
   body: Array<string | undefined>;
   actions: SetupAction[][];
   isLoading?: boolean;
@@ -49,8 +47,6 @@ interface NoteRule {
   when: (setup: CliSetup) => boolean;
   text: string;
 }
-
-// Actions
 
 const INSTALL_DOCS: SetupAction = {
   type: "open",
@@ -84,26 +80,19 @@ const PREFERENCES: SetupAction = { type: "preferences", title: "Open Extension P
 
 const REFRESH: SetupAction = { type: "refresh", title: "Refresh" };
 
-// Version notes
-
-/** Notes that apply to any installed CLI. At most one shows; the first matching rule wins. */
 const STATUS_NOTES: readonly NoteRule[] = [
   { when: isNewerThanKnownRelease, text: "This install is newer than the known release." },
   { when: (setup) => setup.liveCheckFailed, text: "Could not confirm the latest release." },
   { when: (setup) => Boolean(setup.configuredCliPath), text: "Using the saved **CLI Path**." },
 ];
 
-/** Update screens additionally explain an unreadable version, which is itself a reason to update. */
 const UPDATE_NOTES: readonly NoteRule[] = [
   { when: (setup) => setup.versionStatus === "unknown", text: "Could not determine the CLI version." },
   ...STATUS_NOTES,
 ];
 
-// Homebrew link guidance
-
 type LinkState = "linked" | "unlinked" | "unknown";
 
-/** Homebrew's own link status decides the likely cause and whether a plain link can succeed. */
 const LINK_GUIDANCE: Record<LinkState, { cause: string; command: string }> = {
   linked: {
     cause: "Homebrew reports the formula as already linked, so the link is broken or something else owns that path.",
@@ -120,8 +109,6 @@ const LINK_GUIDANCE: Record<LinkState, { cause: string; command: string }> = {
 };
 
 const SEARCHED_PATHS = CLI_SEARCH_PATHS.map((path) => `\`${path}\``).join(" or ");
-
-// Screens
 
 const SETUP_SCREENS: Record<SetupScreenKind, (setup: CliSetup) => SetupScreen> = {
   installing: () =>
@@ -293,8 +280,6 @@ function screen({ title, body, actions, isLoading = false }: ScreenContent): Set
   return { title, body: paragraphs(body), actions, isLoading };
 }
 
-// Body fragments
-
 const METHOD_LABEL: Record<NonNullable<CliSetup["installationMethod"]>, string> = {
   homebrew: "Homebrew",
   source: "Source",
@@ -349,8 +334,6 @@ function linkState(setup: CliSetup): LinkState {
 function kegCliLabel(setup: CliSetup): string {
   return setup.brewCliPrefix ? `\`${brewPrefixCliPath(setup.brewCliPrefix)}\`` : "its Homebrew prefix";
 }
-
-// Formatting
 
 function paragraphs(items: Array<string | undefined>): string {
   return items.filter((item): item is string => item !== undefined).join("\n\n");

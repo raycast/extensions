@@ -2,6 +2,8 @@ import {
   Action,
   ActionPanel,
   Alert,
+  BrowserExtension,
+  Color,
   confirmAlert,
   Detail,
   environment,
@@ -16,16 +18,22 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AI_SERVICES, openPromptUrlRequests } from "./lib/prompt-urls.js";
+import { AI_SERVICES, CHATGPT_MODELS } from "./lib/prompt-urls.js";
+import { openPrompt } from "./lib/open-prompt.js";
+import { getFocusedTabUrl } from "./lib/browser-url.js";
 import { preparePresetExecution } from "./lib/preset-execution.js";
 import { deletePreset, loadPreset, loadPresets } from "./lib/preset-storage.js";
 import {
+  BROWSERS,
   buildPresetDeeplink,
   canRunPresetImmediately,
+  CHATGPT_REASONING_EFFORTS,
   extractTemplateArguments,
   getTemplateArgumentValue,
   type PromptPreset,
+  usesBrowserUrl,
 } from "./lib/presets.js";
 import { PresetConfigForm } from "./preset-config-form.js";
 
@@ -132,7 +140,11 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search saved prompts…">
+    <List
+      isLoading={isLoading}
+      isShowingDetail={presets.length > 0 && !requestedPresetId}
+      searchBarPlaceholder="Search saved prompts…"
+    >
       <List.EmptyView
         icon={Icon.Stars}
         title={
@@ -161,12 +173,13 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
               key={preset.id}
               icon={Icon.Stars}
               title={preset.name}
-              subtitle={describePreset(preset)}
-              accessories={[
-                {
-                  text: `${Object.values(preset.serviceCounts).reduce((sum, count) => sum + count, 0)} tabs`,
-                },
-              ]}
+              keywords={presetServices(preset).map(({ name }) => name)}
+              accessories={
+                preset.hotkey
+                  ? [{ tag: preset.hotkey, tooltip: "Quicklink hotkey" }]
+                  : undefined
+              }
+              detail={<PresetDetail preset={preset} />}
               actions={
                 <ActionPanel>
                   <RunPresetAction
@@ -179,6 +192,18 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
                     shortcut={Keyboard.Shortcut.Common.Edit}
                     target={
                       <PresetConfigForm preset={preset} onSave={updatePreset} />
+                    }
+                  />
+                  <Action.Push
+                    title="Duplicate Saved Prompt"
+                    icon={Icon.Duplicate}
+                    shortcut={Keyboard.Shortcut.Common.Duplicate}
+                    target={
+                      <PresetConfigForm
+                        preset={preset}
+                        duplicate
+                        onSave={updatePreset}
+                      />
                     }
                   />
                   <Action.CreateQuicklink
@@ -215,17 +240,95 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   );
 }
 
-function describePreset(preset: PromptPreset): string {
-  const argumentCount = extractTemplateArguments(preset.template).length;
-  const destinations = AI_SERVICES.filter(
-    (service) => preset.serviceCounts[service.id] > 0,
-  )
-    .map((service) => {
-      const count = preset.serviceCounts[service.id];
-      return count === 1 ? service.name : `${service.name} ×${count}`;
-    })
-    .join(", ");
-  return `${argumentCount} argument${argumentCount === 1 ? "" : "s"} · ${destinations}`;
+function presetServices(preset: PromptPreset) {
+  return AI_SERVICES.filter((service) => preset.serviceCounts[service.id] > 0);
+}
+
+function PresetDetail({ preset }: { preset: PromptPreset }) {
+  const argumentNames = extractTemplateArguments(preset.template);
+  const hasChatGPT = (preset.serviceCounts.chatgpt ?? 0) > 0;
+  const model = preset.chatgpt?.model;
+  return (
+    <List.Item.Detail
+      markdown={`## ${preset.name}\n\n${preset.template.replaceAll(/\{[^{}\s]+\}/g, "`$&`")}`}
+      metadata={
+        <List.Item.Detail.Metadata>
+          <List.Item.Detail.Metadata.TagList title="Opens">
+            {presetServices(preset).map((service) => {
+              const count = preset.serviceCounts[service.id] ?? 0;
+              return (
+                <List.Item.Detail.Metadata.TagList.Item
+                  key={service.id}
+                  text={`${service.name} · ${count} tab${count === 1 ? "" : "s"}`}
+                  icon={getFavicon(service.url)}
+                />
+              );
+            })}
+          </List.Item.Detail.Metadata.TagList>
+          {preset.browser ? (
+            <List.Item.Detail.Metadata.Label
+              title="Browser"
+              text={
+                BROWSERS.find(({ value }) => value === preset.browser)?.title
+              }
+            />
+          ) : null}
+          {preset.hotkey ? (
+            <List.Item.Detail.Metadata.Label
+              title="Hotkey"
+              text={preset.hotkey}
+              icon={Icon.Keyboard}
+            />
+          ) : null}
+          <List.Item.Detail.Metadata.TagList title="Input">
+            {usesBrowserUrl(preset.template) ? (
+              <List.Item.Detail.Metadata.TagList.Item
+                text="Current tab URL"
+                icon={Icon.Globe}
+                color={Color.Blue}
+              />
+            ) : null}
+            {argumentNames.map((name) => (
+              <List.Item.Detail.Metadata.TagList.Item key={name} text={name} />
+            ))}
+            {argumentNames.length === 0 && !usesBrowserUrl(preset.template) ? (
+              <List.Item.Detail.Metadata.TagList.Item text="None" />
+            ) : null}
+          </List.Item.Detail.Metadata.TagList>
+          {hasChatGPT ? (
+            <>
+              <List.Item.Detail.Metadata.Label
+                title="ChatGPT model"
+                text={
+                  CHATGPT_MODELS.find(({ value }) => value === model)?.title ??
+                  model ??
+                  "Default"
+                }
+              />
+              <List.Item.Detail.Metadata.Label
+                title="ChatGPT reasoning"
+                text={
+                  CHATGPT_REASONING_EFFORTS.find(
+                    ({ value }) => value === preset.chatgpt?.reasoningEffort,
+                  )?.title ?? "Default"
+                }
+              />
+              <List.Item.Detail.Metadata.Label
+                title="Temporary chat"
+                text={preset.chatgpt?.temporaryChat ? "On" : "Off"}
+              />
+            </>
+          ) : null}
+          {(preset.serviceCounts.gemini ?? 0) > 0 ? (
+            <List.Item.Detail.Metadata.Label
+              title="Gemini Deep research"
+              text={preset.gemini?.deepResearch ? "On" : "Off"}
+            />
+          ) : null}
+        </List.Item.Detail.Metadata>
+      }
+    />
+  );
 }
 
 export function RunPresetForm({
@@ -490,12 +593,23 @@ async function executePreset(
 
   try {
     let syncError: Error | undefined;
-    const prepared = await preparePresetExecution(preset, values, (id) =>
-      loadPreset(id, undefined, {
-        onSyncError: (error) => {
-          syncError = error;
-        },
-      }),
+    const prepared = await preparePresetExecution(
+      preset,
+      values,
+      (id) =>
+        loadPreset(id, undefined, {
+          onSyncError: (error) => {
+            syncError = error;
+          },
+        }),
+      async () => {
+        if (!environment.canAccess(BrowserExtension)) {
+          throw new Error(
+            "Install the Raycast browser extension to use {browser-url}",
+          );
+        }
+        return getFocusedTabUrl(BrowserExtension);
+      },
     );
     if (prepared.status === "missing") {
       await showToast({
@@ -533,13 +647,22 @@ async function executePreset(
       return;
     }
 
-    const result = await openPromptUrlRequests(requests, browser, open);
+    const preferences = getPreferenceValues<Preferences.RunPresets>();
+    const result = await openPrompt(
+      requests,
+      prepared.prompt,
+      preset,
+      { ...preferences, browser },
+      open,
+    );
+    const { automationWarning } = result;
     if (result.failed > 0) {
       await showToast({
         style: Toast.Style.Failure,
         title: `${result.succeeded}/${result.total} tabs opened`,
         message: [
           ...result.errors.slice(0, 3),
+          ...(automationWarning ? [automationWarning] : []),
           ...(syncError
             ? [`iCloud sync unavailable: ${syncError.message}`]
             : []),
@@ -547,11 +670,20 @@ async function executePreset(
       });
     } else {
       await showToast({
-        style: syncError ? Toast.Style.Failure : Toast.Style.Success,
+        style:
+          syncError || automationWarning
+            ? Toast.Style.Failure
+            : Toast.Style.Success,
         title: `Opened ${result.succeeded} tab${result.succeeded === 1 ? "" : "s"}`,
-        message: syncError
-          ? `Used the local saved prompt. iCloud sync unavailable: ${syncError.message}`
-          : undefined,
+        message:
+          [
+            automationWarning,
+            syncError
+              ? `Used the local saved prompt. iCloud sync unavailable: ${syncError.message}`
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join("; ") || undefined,
       });
       await popToRoot();
     }

@@ -1,4 +1,13 @@
-import type { ShortLinkMoveStatus, Upload } from "../api/types";
+import type { Destination, ShortLinkMoveStatus, Upload } from "../api/types";
+
+/**
+ * Whether to offer making short links for the destination's uploads: not
+ * when Aktar says it has no link shortener. An unknown destination, or an
+ * older Aktar that doesn't say, still gets the offer.
+ */
+export function canMakeShortLink(destination: Pick<Destination, "hasShortener"> | undefined) {
+  return destination?.hasShortener !== false;
+}
 
 /** The link to share: the upload's short link when it has one, as Aktar's QR codes and copy formats do. */
 export function shareLink(upload: Pick<Upload, "url" | "shortUrl">) {

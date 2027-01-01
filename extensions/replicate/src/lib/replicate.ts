@@ -55,9 +55,14 @@ export const replicateFetch = async <T>(path: string, init: RequestInit = {}): P
 };
 
 export const downloadFile = async (url: string, destination: string) => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new ReplicateError(response.status, `Download failed with ${response.status} ${response.statusText}`);
+  // A data: output holds the file itself, so reading it makes no network request.
+  const response = new URL(url).protocol === "data:" ? await fetch(url) : await fetchPublic(url);
+  if (!response?.ok) {
+    const status = response?.status ?? 0;
+    throw new ReplicateError(
+      status,
+      response ? `Download failed with ${status} ${response.statusText}` : "Download failed.",
+    );
   }
   // Some output URLs have no extension, which leaves the saved file unopenable.
   const extension = extname(destination) ? undefined : extensionFor(response.headers.get("content-type"));
@@ -163,22 +168,50 @@ export const uploadFile = async (path: string) => uploadBytes(await readFile(pat
 const DOWNLOAD_TIMEOUT_MS = 20_000;
 const MAX_REDIRECTS = 5;
 
+const isPrivateIPv4 = (ip: string) => {
+  const [a, b] = ip.split(".").map(Number);
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+};
+
+const ipv6Groups = (ip: string) => {
+  // The URL parser rewrites every IPv6 spelling, dotted tails included, into one hex form.
+  const [head, tail] = new URL(`http://[${ip.split("%")[0]}]`).hostname.slice(1, -1).split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? [] : Array(8 - left.length - right.length).fill("0");
+  return [...left, ...zeros, ...right].map((group) => parseInt(group, 16));
+};
+
+const ipv4From = (high: number, low: number) => [high >> 8, high & 255, low >> 8, low & 255].join(".");
+
+// Mapped, compatible, NAT64 and 6to4 addresses can carry a private IPv4 address.
+const embeddedIPv4 = (groups: number[]) => {
+  const zeros = (from: number, to: number) => groups.slice(from, to).every((group) => group === 0);
+  if (zeros(0, 5) && (groups[5] === 0 || groups[5] === 0xffff)) return ipv4From(groups[6], groups[7]);
+  if (groups[0] === 0x64 && groups[1] === 0xff9b && zeros(2, 6)) return ipv4From(groups[6], groups[7]);
+  if (groups[0] === 0x2002) return ipv4From(groups[1], groups[2]);
+  return undefined;
+};
+
 const isPublicAddress = (address: string) => {
-  const ip = address.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1] ?? address;
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split(".").map(Number);
-    return !(
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    );
+  if (isIP(address) === 4) return !isPrivateIPv4(address);
+  try {
+    const groups = ipv6Groups(address);
+    const ipv4 = embeddedIPv4(groups);
+    if (ipv4) return !isPrivateIPv4(ipv4);
+    // fc00::/7 is private; fe80::/10 and up are link-local, site-local and multicast.
+    return (groups[0] & 0xfe00) !== 0xfc00 && groups[0] < 0xfe80;
+  } catch {
+    return false;
   }
-  const lower = ip.toLowerCase();
-  return !(lower === "::" || lower === "::1" || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower));
 };
 
 const isPublicHost = async (url: URL) => {
@@ -189,18 +222,16 @@ const isPublicHost = async (url: URL) => {
   return addresses.length > 0 && addresses.every(isPublicAddress);
 };
 
-// Blocks links to this computer or its network, whose replies would otherwise be uploaded to Replicate.
-const fetchPublic = async (link: string) => {
+// Without this, a model's link or output could read this computer or its network.
+const fetchPublic = async (link: string, signal?: AbortSignal) => {
   let url = new URL(link);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!/^https?:$/.test(url.protocol) || !(await isPublicHost(url))) {
-      throw new Error("That link points to this computer or a private network, so nothing ran.");
+      throw new Error("That link points to this computer or a private network, so it wasn't opened.");
     }
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      redirect: "manual",
-      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-    }).catch(() => undefined);
+    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT }, redirect: "manual", signal }).catch(
+      () => undefined,
+    );
     const location = response?.headers.get("location");
     if (!response || response.status < 300 || response.status >= 400 || !location) return response;
     url = new URL(location, url);
@@ -221,7 +252,7 @@ export const imageForModel = async (url: string) => {
     return url;
   }
 
-  const response = await fetchPublic(url);
+  const response = await fetchPublic(url, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS));
   const type = response?.headers.get("content-type") ?? undefined;
   if (!response?.ok || type?.startsWith("text/html")) {
     const status = response && !response.ok ? ` (${response.status})` : "";

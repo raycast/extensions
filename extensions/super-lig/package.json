@@ -1,0 +1,281 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "super-lig",
+  "title": "Süper Lig",
+  "description": "Follow the Turkish Süper Lig with standings, live scores, fixtures, squads, and widgets for your club and the title race.",
+  "icon": "icon.png",
+  "author": "cnkbekir",
+  "license": "MIT",
+  "categories": [
+    "Data",
+    "Fun"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "football",
+    "soccer",
+    "turkey",
+    "süper lig",
+    "super lig",
+    "galatasaray",
+    "fenerbahçe",
+    "beşiktaş",
+    "trabzonspor"
+  ],
+  "commands": [
+    {
+      "name": "standings",
+      "title": "Standings",
+      "subtitle": "Süper Lig",
+      "description": "View the Süper Lig table, this season's or a past one, with each club's record.",
+      "mode": "view"
+    },
+    {
+      "name": "fixtures",
+      "title": "Fixtures & Results",
+      "subtitle": "Süper Lig",
+      "description": "Browse the season's matches round by round, with live scores, goals and cards.",
+      "mode": "view"
+    },
+    {
+      "name": "clubs",
+      "title": "Clubs",
+      "subtitle": "Süper Lig",
+      "description": "Browse the Süper Lig clubs and their squads.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "next-match",
+      "title": "Next Match",
+      "description": "Count down to the next Süper Lig match, of every club or the one you choose, and follow its score live.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "club",
+          "title": "Club",
+          "description": "The club whose next match the widget shows, or All Clubs for the league's next match.",
+          "required": false,
+          "type": "dropdown",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Clubs",
+              "value": "all"
+            },
+            {
+              "title": "Alanyaspor",
+              "value": "9078"
+            },
+            {
+              "title": "Amed SFK",
+              "value": "132335"
+            },
+            {
+              "title": "Beşiktaş",
+              "value": "1895"
+            },
+            {
+              "title": "Çaykur Rizespor",
+              "value": "7656"
+            },
+            {
+              "title": "Çorum FK",
+              "value": "132334"
+            },
+            {
+              "title": "Erzurumspor FK",
+              "value": "19267"
+            },
+            {
+              "title": "Eyüpspor",
+              "value": "20729"
+            },
+            {
+              "title": "Fenerbahçe",
+              "value": "436"
+            },
+            {
+              "title": "Galatasaray",
+              "value": "432"
+            },
+            {
+              "title": "Gaziantep FK",
+              "value": "20070"
+            },
+            {
+              "title": "Gençlerbirliği",
+              "value": "996"
+            },
+            {
+              "title": "Göztepe",
+              "value": "789"
+            },
+            {
+              "title": "İstanbul Başakşehir",
+              "value": "7914"
+            },
+            {
+              "title": "Kasımpaşa",
+              "value": "6870"
+            },
+            {
+              "title": "Kocaelispor",
+              "value": "995"
+            },
+            {
+              "title": "Konyaspor",
+              "value": "7648"
+            },
+            {
+              "title": "Samsunspor",
+              "value": "11429"
+            },
+            {
+              "title": "Trabzonspor",
+              "value": "997"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "matchday",
+      "title": "Matchday",
+      "description": "Follow every match of the current Süper Lig round, with live scores, the minute and kick-off times.",
+      "interval": "15m"
+    },
+    {
+      "name": "league-table",
+      "title": "League Table",
+      "description": "Keep the Süper Lig table in sight, with your favorite club highlighted.",
+      "interval": "1h"
+    },
+    {
+      "name": "my-club",
+      "title": "My Club",
+      "description": "See your favorite club's position, points, next match and recent form at a glance.",
+      "interval": "1h"
+    },
+    {
+      "name": "title-race",
+      "title": "Title Race",
+      "description": "Watch the points of the top four clubs climb through the season.",
+      "interval": "1h"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "club",
+      "title": "Favorite Club",
+      "description": "The club the Standings command, and the League Table and My Club widgets, highlight and follow.",
+      "required": false,
+      "type": "dropdown",
+      "default": "all",
+      "data": [
+        {
+          "title": "All Clubs",
+          "value": "all"
+        },
+        {
+          "title": "Alanyaspor",
+          "value": "9078"
+        },
+        {
+          "title": "Amed SFK",
+          "value": "132335"
+        },
+        {
+          "title": "Beşiktaş",
+          "value": "1895"
+        },
+        {
+          "title": "Çaykur Rizespor",
+          "value": "7656"
+        },
+        {
+          "title": "Çorum FK",
+          "value": "132334"
+        },
+        {
+          "title": "Erzurumspor FK",
+          "value": "19267"
+        },
+        {
+          "title": "Eyüpspor",
+          "value": "20729"
+        },
+        {
+          "title": "Fenerbahçe",
+          "value": "436"
+        },
+        {
+          "title": "Galatasaray",
+          "value": "432"
+        },
+        {
+          "title": "Gaziantep FK",
+          "value": "20070"
+        },
+        {
+          "title": "Gençlerbirliği",
+          "value": "996"
+        },
+        {
+          "title": "Göztepe",
+          "value": "789"
+        },
+        {
+          "title": "İstanbul Başakşehir",
+          "value": "7914"
+        },
+        {
+          "title": "Kasımpaşa",
+          "value": "6870"
+        },
+        {
+          "title": "Kocaelispor",
+          "value": "995"
+        },
+        {
+          "title": "Konyaspor",
+          "value": "7648"
+        },
+        {
+          "title": "Samsunspor",
+          "value": "11429"
+        },
+        {
+          "title": "Trabzonspor",
+          "value": "997"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
+    "date-fns": "^4.4.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

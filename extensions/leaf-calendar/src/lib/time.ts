@@ -194,6 +194,40 @@ function formatShortDate(date: Date, locale?: string): string {
   return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
+/** Items that haven't ended by `now`, soonest first. */
+export function upcoming<T extends { start: string; end: string }>(items: T[], now: Date): T[] {
+  return items
+    .filter((item) => parseLeafTime(item.end) > now)
+    .sort((a, b) => parseLeafTime(a.start).getTime() - parseLeafTime(b.start).getTime());
+}
+
+/**
+ * When an event happens, short enough for a widget: "Now, until 10:00 AM", "9:00 AM", "Tomorrow, 9:00 AM",
+ * "Fri, 9:00 AM" within a week, "Dec 20, 9:00 AM" after; all-day events say "All day" with the day.
+ */
+export function formatWhen(item: { start: string; end: string; allDay: boolean }, now: Date, locale?: string): string {
+  const { start, end } = spanFromApi(item);
+  const diff = Math.round((startOfDay(start).getTime() - startOfDay(now).getTime()) / 86_400_000);
+  const day =
+    diff === 1
+      ? "Tomorrow"
+      : diff < 7
+        ? start.toLocaleDateString(locale, { weekday: "short" })
+        : formatShortDate(start, locale);
+
+  if (item.allDay) {
+    return diff <= 0 ? "All day" : `${day}, all day`;
+  }
+
+  // Going On Now: Just The End, With Its Date When It Ends Another Day
+  if (start <= now) {
+    const endsToday = startOfDay(end).getTime() === startOfDay(now).getTime();
+    return `Now, until ${endsToday ? "" : `${formatShortDate(end, locale)} `}${formatTime(end, locale)}`;
+  }
+
+  return diff === 0 ? formatTime(start, locale) : `${day}, ${formatTime(start, locale)}`;
+}
+
 /**
  * When an event happens, as seen from `day`: "All day", "9:00 AM – 10:00 AM", or with dates when it spans days.
  */

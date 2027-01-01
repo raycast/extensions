@@ -8,7 +8,7 @@
     "release_url": "https://github.com/cli/cli/releases/tag/v2.101.0",
     "source": {
       "type": "mise.toml",
-      "path": "/Users/lachlan/.config/mise/config.local.toml"
+      "path": "/Users/me/.config/mise/config.local.toml"
     }
   },
   "npm:wrangler": {
@@ -19,7 +19,7 @@
     "latest": "4.131.2",
     "source": {
       "type": "mise.toml",
-      "path": "/Users/lachlan/.config/mise/config.local.toml"
+      "path": "/Users/me/.config/mise/config.local.toml"
     }
   },
   "opencode": {
@@ -31,7 +31,7 @@
     "release_url": "https://github.com/anomalyco/opencode/releases/tag/v1.18.31",
     "source": {
       "type": "mise.toml",
-      "path": "/Users/lachlan/.config/mise/config.local.toml"
+      "path": "/Users/me/.config/mise/config.local.toml"
     }
   },
   "usage": {
@@ -43,7 +43,7 @@
     "release_url": "https://github.com/jdx/usage/releases/tag/v6.9.1",
     "source": {
       "type": "mise.toml",
-      "path": "/Users/lachlan/.config/mise/config.local.toml"
+      "path": "/Users/me/.config/mise/config.local.toml"
     }
   }
 }

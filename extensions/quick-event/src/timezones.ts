@@ -103,17 +103,23 @@ export function extractTimezone(query: string): { query: string; timezone: Timez
   return { query, timezone: null };
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 function getIanaOffset(ianaTimezone: string, date: Date): number {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone: ianaTimezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+  let dtf = formatters.get(ianaTimezone);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTimezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    formatters.set(ianaTimezone, dtf);
+  }
 
   const parts = dtf.formatToParts(date);
   const map: Record<string, string> = {};
@@ -123,45 +129,40 @@ function getIanaOffset(ianaTimezone: string, date: Date): number {
     }
   }
 
-  const hour = map.hour === '24' ? 0 : parseInt(map.hour, 10);
   const asUTC = Date.UTC(
     parseInt(map.year, 10),
     parseInt(map.month, 10) - 1,
     parseInt(map.day, 10),
-    hour,
+    parseInt(map.hour, 10),
     parseInt(map.minute, 10),
     parseInt(map.second, 10),
+    date.getMilliseconds(),
   );
 
   return (asUTC - date.getTime()) / 60000;
 }
 
-export function getLocalOffset(date: Date): number {
-  return -date.getTimezoneOffset();
-}
-
-export function getOffsetForTimezone(timezone: TimezoneInfo, date: Date): number {
-  if (timezone.offsetMinutes !== undefined) {
-    return timezone.offsetMinutes;
-  }
-  if (timezone.ianaTimezone) {
-    return getIanaOffset(timezone.ianaTimezone, date);
-  }
-  return 0;
-}
-
 export function adjustDateForTimezone(date: Date, timezone: TimezoneInfo): Date {
-  const localOffset = getLocalOffset(date);
-  const targetOffset = getOffsetForTimezone(timezone, date);
-  const adjustmentMinutes = localOffset - targetOffset;
-  return new Date(date.getTime() + adjustmentMinutes * 60000);
+  const wallTime = date.getTime() - date.getTimezoneOffset() * 60000;
+  const zone = timezone.ianaTimezone;
+  if (!zone) return new Date(wallTime - (timezone.offsetMinutes ?? 0) * 60000);
+
+  // Start with the previous day's offset to choose the earlier occurrence of a repeated hour.
+  const before = getIanaOffset(zone, new Date(wallTime - 86400000));
+  const candidate = new Date(wallTime - before * 60000);
+  const actual = getIanaOffset(zone, candidate);
+  if (actual === before) return candidate;
+
+  const corrected = new Date(wallTime - actual * 60000);
+  // A skipped hour has no exact match. Move it forward by the gap, as Date does.
+  return getIanaOffset(zone, corrected) === actual ? corrected : candidate;
 }
 
-export function unadjustDateForTimezone(date: Date, timezone: TimezoneInfo): Date {
-  const localOffset = getLocalOffset(date);
-  const targetOffset = getOffsetForTimezone(timezone, date);
-  const adjustmentMinutes = targetOffset - localOffset;
-  return new Date(date.getTime() + adjustmentMinutes * 60000);
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' });
+
+export function formatTimeInZone(date: Date, timezone: TimezoneInfo): string {
+  const offset = timezone.ianaTimezone ? getIanaOffset(timezone.ianaTimezone, date) : (timezone.offsetMinutes ?? 0);
+  return clock.format(date.getTime() + offset * 60000);
 }
 
 export function formatOffsetLabel(timezone: TimezoneInfo): string {

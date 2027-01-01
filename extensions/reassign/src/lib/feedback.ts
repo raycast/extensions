@@ -1,12 +1,28 @@
 import { showToast, Toast } from "@raycast/api";
 import { ApiError, ApiResult, undo } from "./api";
-import { batchFailure, BatchResultRow, receiptNotice, ROW_REJECTED_MESSAGE, rowError } from "./envelope";
+import {
+  batchFailure,
+  BatchResultRow,
+  receiptGroupNote,
+  receiptNotice,
+  ROW_REJECTED_MESSAGE,
+  rowError,
+} from "./envelope";
+import { crossShortcut } from "./shortcuts";
 
 // Toast and error helpers shared by the mutating commands.
 
 export const SUBSCRIPTION_REQUIRED_TITLE = "Active subscription required";
 export const SUBSCRIPTION_REQUIRED_MESSAGE =
   "Your Reassign account needs an active subscription to use this extension. Open Reassign to manage your plan.";
+
+/** "45 seconds", "3 minutes" or "1 hour": a `Retry-After` wait, rounded up. */
+export function waitText(seconds: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (seconds < 60) return unit(seconds, "second");
+  if (seconds < 3600) return unit(Math.ceil(seconds / 60), "minute");
+  return unit(Math.ceil(seconds / 3600), "hour");
+}
 
 /** A short, human title for a refusal code. */
 export function describeError(error: ApiError): { title: string; message?: string } {
@@ -28,18 +44,18 @@ export function describeError(error: ApiError): { title: string; message?: strin
       return hasReason(error)
         ? { title: "Reassign refused the change", message: error.message }
         : {
-            title: "This block is read-only",
+            title: "This activity is read-only",
             message: "It comes from a calendar you do not own. Change it in that calendar.",
           };
     case "not_found":
-      return { title: "Could not find that block", message: error.message };
+      return { title: "Could not find that activity", message: error.message };
     case "validation":
       return { title: "Check the details", message: error.message };
     case "conflict":
       return { title: "That time is already taken", message: error.message };
     case "stale":
       // Only an undo refuses with `stale`: a newer change touched the same block.
-      return { title: "The block changed since then", message: error.message };
+      return { title: "The activity changed since then", message: error.message };
     case "batch_rejected":
       return { title: "The changes were not applied", message: error.message };
     case "rate_limited":
@@ -47,7 +63,14 @@ export function describeError(error: ApiError): { title: string; message?: strin
       // A bare 429 has only the generic "Request failed (429)." text.
       return {
         title: "Too many requests",
-        message: hasReason(error) ? error.message : "Wait a moment, then try again.",
+        // A server reason names the wait in the account language, so keep it alone. Only the
+        // token limit has no wait: it says "Too many requests.", the same as this title.
+        message:
+          hasReason(error) && error.message !== "Too many requests."
+            ? error.message
+            : error.retryAfterSeconds !== undefined
+              ? `Try again in ${waitText(error.retryAfterSeconds)}.`
+              : "Wait a moment, then try again.",
       };
     case "network":
       return { title: "Could not reach Reassign", message: error.message };
@@ -95,7 +118,7 @@ export function applyUndoToast(
   let final = false;
   const action: Toast.ActionOptions = {
     title: "Undo",
-    shortcut: { modifiers: ["cmd"], key: "z" },
+    shortcut: crossShortcut({ modifiers: ["cmd"], key: "z" }),
     onAction: async (t) => {
       if (inFlight || completed || final) return;
       inFlight = true;
@@ -182,7 +205,9 @@ export async function runMutation<T>(
   toast.style = Toast.Style.Success;
   toast.title = success.title;
   // The server notice says what happened to the calendar event, so it wins over the caller text.
-  const message = receiptNotice(receipt) ?? success.message;
+  // A group note adds to the caller text, so the toast keeps both.
+  const message =
+    receiptNotice(receipt) ?? ([success.message, receiptGroupNote(receipt)].filter(Boolean).join(" ") || undefined);
   if (message) toast.message = message;
   if (failed) toast.message = "Refresh to see the change.";
   if (token) applyUndoToast(toast, token, opts);

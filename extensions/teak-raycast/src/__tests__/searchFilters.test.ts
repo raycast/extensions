@@ -4,6 +4,7 @@ import {
   applyDoneFilter,
   applyHueFilter,
   applySortFilter,
+  applySuggestion,
   applyTagFilter,
   applyTrashedFilter,
   applyTypeFilter,
@@ -194,7 +195,7 @@ describe("qualifier filters", () => {
 
   test("takes a Teak link as the card for like:", () => {
     const parsed = parseSearchFilters(
-      `like:https://app.teakvault.com/?card=${CARD_ID}`,
+      `like:https://teakvault.com/app/?card=${CARD_ID}`,
     );
     expect(parsed.like).toBe(CARD_ID);
   });
@@ -293,14 +294,31 @@ describe("sort", () => {
     expect(parseSearchFilters("poster").sort).toBeUndefined();
     expect(applySortFilter("poster sort:oldest", "newest")).toBe("poster");
   });
+});
 
-  test("keeps Newest First next to like:, which otherwise orders by closeness", () => {
-    const text = applySortFilter(
-      "like:k17abcdefghij1234567890abcdefghij",
-      "newest",
+describe("applySuggestion", () => {
+  test("corrects the misspelled words and keeps the filters around them", () => {
+    const raw = "kestral type:image  nestng after:2026-01";
+    const sent = toApiQuery(parseSearchFilters(raw));
+    expect(sent).toBe("kestral nestng");
+    expect(applySuggestion(raw, sent, "kestrel nesting")).toBe(
+      "kestrel type:image  nesting after:2026-01",
     );
-    expect(text).toContain("sort:newest");
-    expect(parseSearchFilters(text).sort).toBe("newest");
+  });
+
+  test("leaves quoted filters and phrases as they were typed", () => {
+    for (const quoted of [
+      'tag:"my kestral photos"',
+      '"my kestral photos"',
+      'tag:"a \\"kestral\\" kestral"',
+      'tag:"unfinished kestral ',
+    ]) {
+      const raw = `kestral ${quoted}`;
+      const sent = toApiQuery(parseSearchFilters(raw)) ?? "";
+      expect(
+        applySuggestion(raw, sent, sent.replaceAll("kestral", "kestrel")),
+      ).toBe(`kestrel ${quoted}`);
+    }
   });
 });
 

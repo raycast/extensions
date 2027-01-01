@@ -8,11 +8,21 @@ import {
   openExtensionPreferences,
   showHUD,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { PRESETS, disable, durationLabel, enable, enforce, getStatus } from "./lib/session";
+import { useCachedState, usePromise } from "@raycast/utils";
+import { PRESETS, Status, disable, durationLabel, enable, enforce, getStatus } from "./lib/session";
 import { getRecentDurations } from "./lib/recent";
 import { autoOffMessage, batteryTitle, menuBarTitles, turnOnMessage } from "./lib/labels";
 import { showCommandFailure } from "./lib/feedback";
+
+// Clicking a menu item closes the menu, and Raycast unloads this command then, so revalidate() after the action never
+// reaches the icon. Raycast also rejects a command launching itself. So after the action, ask the Status command to
+// relaunch the menu bar in the background, which redraws the icon. Doorstopper Status is enabled by default. If the
+// user disabled it, the launch is rejected and the icon updates at the next 1-minute check or menu opening, as before.
+async function redrawFromOutside() {
+  await launchCommand({ name: "status", type: LaunchType.Background, context: { refreshMenuBar: true } }).catch(
+    () => undefined,
+  );
+}
 
 // Runs every minute: disables Doorstopper when a timer ends, the battery is low, or the Mac restarted, then reads the status.
 async function loadState() {
@@ -32,7 +42,13 @@ const TIMED_PRESETS = PRESETS.filter((minutes): minutes is number => minutes !==
 
 export default function Command() {
   const preferences = getPreferenceValues<Preferences.Statusmenu>();
-  const { data: status, isLoading, revalidate } = usePromise(loadState);
+  // Raycast loads this command from scratch each time the menu opens or the command is relaunched. Until the status is
+  // read, it is undefined, so an enabled Doorstopper was drawn as closed for a moment and the icon flickered. The last
+  // status read is kept in the cache and drawn first. isLoading still waits for the new read, so Raycast does not
+  // unload the command while it only shows the cached status.
+  const [cachedStatus, setCachedStatus] = useCachedState<Status | undefined>("status", undefined);
+  const { data: freshStatus, isLoading, revalidate } = usePromise(loadState, [], { onData: setCachedStatus });
+  const status = freshStatus ?? cachedStatus;
   const { data: recent } = usePromise(getRecentDurations);
 
   const on = status?.on ?? false;
@@ -46,6 +62,7 @@ export default function Command() {
       await showCommandFailure(error, "Failed to enable Doorstopper");
     }
     revalidate();
+    await redrawFromOutside();
   }
 
   async function turnOff() {
@@ -58,6 +75,7 @@ export default function Command() {
       await showCommandFailure(error, "Failed to disable Doorstopper");
     }
     revalidate();
+    await redrawFromOutside();
   }
 
   // While hidden, the command still runs its timer and battery checks; it only renders nothing once they finish.

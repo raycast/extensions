@@ -147,6 +147,7 @@ function cliPaths(): Record<string, string> {
         "code",
       ),
       Cursor: macApplicationPath("Cursor.app", "Contents", "Resources", "app", "bin", "cursor"), // it also has code, which is an alias
+      "Grok Build": macApplicationPath("Grok Build.app", "Contents", "Resources", "app", "bin", "grok-build"),
       "IBM Bob": macApplicationPath("IBM Bob.app", "Contents", "Resources", "app", "bin", "bobide"),
       Kiro: macApplicationPath("Kiro.app", "Contents", "Resources", "app", "bin", "kiro"),
       Positron: macApplicationPath("Positron.app", "Contents", "Resources", "app", "bin", "code"),
@@ -168,10 +169,23 @@ function cliPaths(): Record<string, string> {
     };
   }
 
+  if (!isWin && !isMac) {
+    // Linux (e.g. when run through a Raycast-compatible launcher): rely on the `code` binary in PATH.
+    cliPaths = { Code: "code" };
+  }
+
   return cliPaths;
 }
 
+export function assertBuildSupported() {
+  const buildName = getBuildNamePreference();
+  if (!isWin && !isMac && !cliPaths()[buildName]) {
+    throw new Error(`${buildName} is not supported on Linux. Select Code in the extension preferences.`);
+  }
+}
+
 function getVSCodeCLIFilename(): string {
+  assertBuildSupported();
   const availableCliPaths = cliPaths();
   const name = availableCliPaths[getBuildNamePreference()];
   if (!name || name.length <= 0) {
@@ -210,6 +224,7 @@ function programPaths(): Record<string, string> {
       Code: macApplicationPath("Visual Studio Code.app", "Contents", "Resources", "app"),
       "Code - Insiders": macApplicationPath("Visual Studio Code - Insiders.app", "Contents", "Resources", "app"),
       Cursor: macApplicationPath("Cursor.app", "Contents", "Resources", "app"),
+      "Grok Build": macApplicationPath("Grok Build.app", "Contents", "Resources", "app"),
       "IBM Bob": macApplicationPath("IBM Bob.app", "Contents", "Resources", "app"),
       Kiro: macApplicationPath("Kiro.app", "Contents", "Resources", "app"),
       Positron: macApplicationPath("Positron.app", "Contents", "Resources", "app"),
@@ -222,6 +237,11 @@ function programPaths(): Record<string, string> {
       Windsurf: macApplicationPath("Windsurf.app", "Contents", "Resources", "app"),
       Lingma: macApplicationPath("Lingma.app", "Contents", "Resources", "app"),
     };
+  }
+
+  if (!isWin && !isMac) {
+    // Linux: default install location of the official VS Code packages.
+    programPaths = { Code: path.join("/usr", "share", "code", "resources", "app") };
   }
 
   return programPaths;
@@ -261,9 +281,14 @@ function resolveWindowsProductJSONPath(installDir: string): string {
   }
 }
 
-export function getProductJSONPath(): string {
+export function getProductJSONPath(): string | undefined {
   const programPathsForPlatform = programPaths();
-  const programPath = programPathsForPlatform[getBuildNamePreference()] || programPathsForPlatform.Code;
+  const fallbackProgramPath = isWin || isMac ? programPathsForPlatform.Code : undefined;
+  const programPath = programPathsForPlatform[getBuildNamePreference()] || fallbackProgramPath;
+
+  if (!programPath) {
+    return undefined;
+  }
 
   if (isWin) {
     return resolveWindowsProductJSONPath(programPath);
@@ -401,6 +426,15 @@ export function getBuildNamePreference(): string {
   return build;
 }
 
+/**
+ * Name of the app's user data folder (in Application Support / AppData).
+ * Grok Build is a Cursor rebrand and still stores its data in "Cursor".
+ */
+export function getDataFolderName(): string {
+  const build = getBuildNamePreference();
+  return build === "Grok Build" ? "Cursor" : build;
+}
+
 function getExtensionsGallery(): { serviceUrl?: string; itemUrl?: string } {
   try {
     const productJSONPath = getProductJSONPath();
@@ -477,6 +511,7 @@ const buildSchemes: Record<string, string> = {
   Code: "vscode",
   "Code - Insiders": "vscode-insiders",
   Cursor: "cursor",
+  "Grok Build": "cursor",
   "IBM Bob": "bobide",
   Kiro: "kiro",
   VSCodium: "vscode-oss",

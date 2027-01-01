@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "ricoberger",
   "contributors": [
-    "xmok"
+    "xmok",
+    "0xdhrv"
   ],
   "categories": [
     "Security"
@@ -60,7 +61,5 @@
       "description": "The API URL of your Yopass instance"
     }
   ],
-  "platforms": [
-    "macOS"
-  ]
+  "platforms": ["macOS", "Windows"]
 }

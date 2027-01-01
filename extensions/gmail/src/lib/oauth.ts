@@ -5,10 +5,24 @@ import fetch from "cross-fetch";
 // As application type choose "iOS" (required for PKCE)
 // As Bundle ID enter: com.raycast
 
-export function OAuthClientId() {
-  const prefs = getPreferenceValues();
-  const clientid = prefs.clientid as string | undefined;
-  return clientid || "";
+export class MissingOAuthClientIdError extends Error {
+  constructor() {
+    super("OAuth Client ID is required. Please configure your Google OAuth Client ID in extension preferences.");
+    this.name = "MissingOAuthClientIdError";
+  }
+}
+
+export function OAuthClientId(): string {
+  const prefs = getPreferenceValues<Preferences>();
+  return typeof prefs.clientid === "string" ? prefs.clientid.trim() : "";
+}
+
+export function requireOAuthClientId(): string {
+  const clientId = OAuthClientId();
+  if (!clientId) {
+    throw new MissingOAuthClientIdError();
+  }
+  return clientId;
 }
 
 export const client = new OAuth.PKCEClient({
@@ -20,13 +34,17 @@ export const client = new OAuth.PKCEClient({
 });
 
 export async function authorize(): Promise<void> {
+  const clientId = requireOAuthClientId();
   const tokenSet = await client.getTokens();
   if (tokenSet?.accessToken) {
     if (tokenSet.refreshToken && tokenSet.isExpired()) {
       try {
-        const newTokens = await refreshTokens(tokenSet.refreshToken);
+        const newTokens = await refreshTokens(tokenSet.refreshToken, clientId);
         await client.setTokens(newTokens);
-      } catch {
+      } catch (error) {
+        if (error instanceof MissingOAuthClientIdError) {
+          throw error;
+        }
         // refresh failed, remove tokens to force re-login from user
         await client.removeTokens();
       }
@@ -36,17 +54,21 @@ export async function authorize(): Promise<void> {
 
   const authRequest = await client.authorizationRequest({
     endpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-    clientId: OAuthClientId(),
+    clientId,
     scope:
       "https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.labels https://www.googleapis.com/auth/gmail.modify",
   });
   const { authorizationCode } = await client.authorize(authRequest);
-  await client.setTokens(await fetchTokens(authRequest, authorizationCode));
+  await client.setTokens(await fetchTokens(authRequest, authorizationCode, clientId));
 }
 
-async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: string): Promise<OAuth.TokenResponse> {
+async function fetchTokens(
+  authRequest: OAuth.AuthorizationRequest,
+  authCode: string,
+  clientId = requireOAuthClientId(),
+): Promise<OAuth.TokenResponse> {
   const params = new URLSearchParams();
-  params.append("client_id", OAuthClientId());
+  params.append("client_id", clientId);
   params.append("code", authCode);
   params.append("code_verifier", authRequest.codeVerifier);
   params.append("grant_type", "authorization_code");
@@ -60,9 +82,9 @@ async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: st
   return (await response.json()) as OAuth.TokenResponse;
 }
 
-async function refreshTokens(refreshToken: string): Promise<OAuth.TokenResponse> {
+async function refreshTokens(refreshToken: string, clientId = requireOAuthClientId()): Promise<OAuth.TokenResponse> {
   const params = new URLSearchParams();
-  params.append("client_id", OAuthClientId());
+  params.append("client_id", clientId);
   params.append("refresh_token", refreshToken);
   params.append("grant_type", "refresh_token");
 

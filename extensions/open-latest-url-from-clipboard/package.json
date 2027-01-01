@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "pernielsentikaer",
   "contributors": [
-    "nthnchng"
+    "nthnchng",
+    "0xdhrv"
   ],
   "categories": [
     "Productivity"
@@ -17,6 +18,71 @@
       "name": "open-latest-url-from-clipboard",
       "title": "Open Latest URL from Clipboard",
       "description": "Opens the latest URL from your clipboard history",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "allowHttp",
+          "type": "checkbox",
+          "required": false,
+          "title": "Protocols to open",
+          "label": "HTTP",
+          "description": "Allow opening HTTP URLs",
+          "default": true
+        },
+        {
+          "name": "allowHttps",
+          "type": "checkbox",
+          "required": false,
+          "label": "HTTPS",
+          "description": "Allow opening HTTPS URLs",
+          "default": true
+        },
+        {
+          "name": "allowFtp",
+          "type": "checkbox",
+          "required": false,
+          "label": "FTP",
+          "description": "Allow opening FTP URLs",
+          "default": true
+        },
+        {
+          "name": "allowFile",
+          "type": "checkbox",
+          "required": false,
+          "label": "File",
+          "description": "Allow opening File URLs",
+          "default": true
+        },
+        {
+          "name": "allowMailto",
+          "type": "checkbox",
+          "required": false,
+          "label": "Mailto",
+          "description": "Allow opening Mailto URLs",
+          "default": true
+        },
+        {
+          "name": "allowTel",
+          "type": "checkbox",
+          "required": false,
+          "label": "Tel",
+          "description": "Allow opening Tel URLs",
+          "default": true
+        },
+        {
+          "name": "customSchemes",
+          "type": "textfield",
+          "required": false,
+          "title": "Custom URL Schemes",
+          "description": "Comma-separated app deep-link schemes to also allow, e.g. obsidian, slack, vscode",
+          "placeholder": "obsidian, slack, vscode"
+        }
+      ]
+    },
+    {
+      "name": "open-selected-url",
+      "title": "Open Selected URL",
+      "description": "Open the URL selected in the frontmost app",
       "mode": "no-view",
       "preferences": [
         {

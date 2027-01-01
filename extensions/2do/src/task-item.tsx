@@ -21,10 +21,13 @@ import {
   cancelTask,
   clearCancelMark,
   completeParent,
+  daysLabel,
   inCancelList,
   isCancelled,
   isRepeating,
   List as TwoDoList,
+  paceSummary,
+  projectPace,
   reopenTask,
   repeatRule,
   Task,
@@ -83,6 +86,24 @@ function dateAccessories(task: Task) {
   ];
 }
 
+// The project or checklist an item is in. Rows outside Show Items don't know it, so it's fetched
+// (and cached per parent); `parent` is already known inside Show Items.
+function useContainer(task: Task, parent?: Task) {
+  return useCachedPromise(
+    (id: string) => twoDo<{ task: Task }>("get_task", { task_id: id }).then((r) => r.task),
+    [task.parent_task_id ?? ""],
+    { execute: !!task.parent_task_id && !parent },
+  );
+}
+
+// Edit form for an item opened outside Show Items. It waits for the parent: saving with the field
+// wrongly on None would move the item out of its project or checklist.
+function EditTask({ task, parent, onSaved }: { task: Task; parent?: Task; onSaved: () => void }) {
+  const container = useContainer(task, parent);
+  if (!container.data && container.isLoading) return <Form isLoading />;
+  return <TaskForm task={task} parent={parent ?? container.data} onSaved={onSaved} />;
+}
+
 // The ⌘L action for each 2Do action type.
 const RUN_ACTION: Record<string, { title: string; icon: Icon }> = {
   url: { title: "Open Link", icon: Icon.Link },
@@ -115,7 +136,12 @@ export function TaskItem({
     [t.task_id],
     { execute: isParent && !t.completed },
   );
+  // Outside Show Items, an item shows its project or checklist after its list.
+  const container = useContainer(t, parent);
   const itemsDone = items.data?.filter((i) => i.completed).length ?? 0;
+  const pace = items.data && !t.completed ? projectPace(t, items.data) : undefined;
+  // Ring: green on pace (or no due date), orange off pace, gray before any item is done.
+  const ringColor = !pace || pace.onPace ? Color.Green : pace.finishBy ? Color.Orange : Color.SecondaryText;
   const onChange = () => {
     reloadList();
     if (isParent) items.revalidate();
@@ -238,7 +264,7 @@ export function TaskItem({
   return (
     <List.Item
       title={t.title}
-      subtitle={t.list_title}
+      subtitle={container.data ? `${t.list_title} > ${container.data.title}` : t.list_title}
       keywords={[t.notes, ...t.tags.map((tag) => tag.title), ...links, ...(t.action.value ? [t.action.value] : [])]}
       icon={
         isCancelled(t, prefs)
@@ -250,14 +276,33 @@ export function TaskItem({
               : Icon.Circle
       }
       accessories={[
+        ...(container.data && container.data.task_type !== "normal"
+          ? [
+              {
+                icon: PARENT_ICONS[container.data.task_type],
+                tooltip: `In ${container.data.task_type === "project" ? "project" : "checklist"}: ${container.data.title}`,
+              },
+            ]
+          : []),
         ...(isParent && !t.completed && items.data?.length
           ? [
               {
-                icon: getProgressIcon(itemsDone / items.data.length, Color.Green),
+                icon: getProgressIcon(itemsDone / items.data.length, ringColor),
                 text: `${itemsDone}/${items.data.length}`,
-                tooltip: `${itemsDone} of ${items.data.length} items done`,
+                tooltip: `${itemsDone} of ${items.data.length} items done${pace ? ` · ${paceSummary(pace)}` : ""}`,
               },
             ]
+          : []),
+        ...(pace && pace.aheadDays > 0
+          ? [
+              {
+                tag: { value: `ahead by ${daysLabel(pace.aheadDays)}`, color: Color.Green },
+                tooltip: paceSummary(pace),
+              },
+            ]
+          : []),
+        ...(pace && !pace.onPace && pace.neededToday > 0
+          ? [{ tag: { value: `${pace.neededToday} today`, color: Color.Orange }, tooltip: paceSummary(pace) }]
           : []),
         ...(t.priority !== "none" ? [{ tag: PRIORITY_TAGS[t.priority] }] : []),
         ...dateAccessories(t),
@@ -270,7 +315,7 @@ export function TaskItem({
           <Action.Push
             title="Edit Task"
             icon={Icon.Pencil}
-            target={<TaskForm task={t} parent={parent} onSaved={onChange} />}
+            target={<EditTask task={t} parent={parent} onSaved={onChange} />}
           />
           {isParent && !t.completed ? (
             <ActionPanel.Submenu

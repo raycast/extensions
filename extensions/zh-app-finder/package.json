@@ -1,0 +1,155 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "zh-app-finder",
+  "title": "Chinese App Finder",
+  "description": "Find and launch Mac apps by Chinese descriptions, pinyin, initials, or your own keywords.",
+  "icon": "icon.png",
+  "author": "a7411580828",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "find-apps",
+      "title": "Search Apps in Chinese",
+      "description": "Find apps by function, category, or custom keyword and press Return to launch.",
+      "keywords": [
+        "找应用",
+        "应用搜索",
+        "软件",
+        "启动",
+        "中文",
+        "zhapp",
+        "zhaoyingyong",
+        "app finder",
+        "中文找应用",
+        "pinyin"
+      ],
+      "mode": "view",
+      "subtitle": "Chinese App Finder"
+    },
+    {
+      "name": "sync-apps",
+      "title": "Update App Index",
+      "description": "Refresh app metadata locally and preview optional AI classification.",
+      "mode": "no-view",
+      "interval": "1m",
+      "keywords": [
+        "zhup",
+        "新装软件",
+        "新增应用",
+        "更新索引",
+        "刷新应用",
+        "sync apps",
+        "refresh apps",
+        "更新应用索引"
+      ],
+      "subtitle": "Chinese App Finder"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
+    "pinyin-pro": "^3.29.5",
+    "proper-lockfile": "^4.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/react": "^19.3.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "eslint": "^9.39.0",
+    "@raycast/eslint-config": "^2.2.0"
+  },
+  "preferences": [
+    {
+      "name": "recognition",
+      "type": "dropdown",
+      "title": "识别服务",
+      "default": "raycast",
+      "description": "手动识别前会提示确认。选择本地词库可停用 AI。",
+      "required": false,
+      "data": [
+        {
+          "title": "Raycast AI",
+          "value": "raycast"
+        },
+        {
+          "title": "本地词库（离线）",
+          "value": "offline"
+        },
+        {
+          "title": "本机 Ollama",
+          "value": "ollama"
+        },
+        {
+          "title": "自定义 AI",
+          "value": "custom"
+        }
+      ]
+    },
+    {
+      "name": "endpoint",
+      "type": "textfield",
+      "title": "接口地址（自定义 AI）",
+      "description": "完整的 Chat Completions 地址，仅 HTTPS；本机地址可用 HTTP。选 Raycast AI 或本地词库时忽略。",
+      "required": false,
+      "placeholder": "https://api.deepseek.com/chat/completions"
+    },
+    {
+      "name": "apiKey",
+      "type": "password",
+      "title": "API Key（自定义 AI）",
+      "description": "仅用于自定义 AI。更换服务地址时请同时更换或清空密钥。",
+      "required": false,
+      "placeholder": "Enter API Key"
+    },
+    {
+      "name": "model",
+      "type": "textfield",
+      "title": "模型名称（自定义 AI / Ollama）",
+      "description": "自定义 AI 或本机 Ollama 使用。留空时 Ollama 默认 qwen2.5:7b。",
+      "required": false,
+      "placeholder": "deepseek-flash"
+    },
+    {
+      "name": "automaticUpdates",
+      "type": "checkbox",
+      "title": "自动更新",
+      "label": "定期更新应用索引",
+      "description": "启用 Update App Index 的 Background Refresh 后生效。",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "updateMinutes",
+      "type": "textfield",
+      "title": "更新间隔（分钟）",
+      "description": "输入 1 至 1440 的整数。留空或无效时每 10 分钟更新一次。",
+      "required": false,
+      "default": "10",
+      "placeholder": "10"
+    },
+    {
+      "name": "recognizeNew",
+      "type": "checkbox",
+      "title": "后台识别",
+      "label": "将新增且未分类的应用名交给所选 AI",
+      "description": "自动更新时识别所有符合条件的新应用，可能消耗额度。关闭后手动 zhup 仍会预览确认。本地词库不调用 AI。",
+      "required": false,
+      "default": false
+    }
+  ]
+}

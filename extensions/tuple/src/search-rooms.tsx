@@ -1,8 +1,9 @@
-import { Action, ActionPanel, Color, Icon, List, showHUD, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
+import { joinRoomWithFeedback } from "./lib/call-actions";
 import { TupleErrorEmptyView } from "./lib/empty-state";
 import { useTupleJson } from "./lib/hooks";
-import { joinRoom, setRoomFavorite } from "./lib/tuple";
+import { setRoomFavorite } from "./lib/tuple";
 import { primaryPersonalRoom, Room } from "./lib/types";
 
 export default function SearchRooms() {
@@ -32,6 +33,8 @@ export default function SearchRooms() {
       </List.Section>
       {error ? (
         <TupleErrorEmptyView error={error} onRetry={revalidate} />
+      ) : personal.length + team.length > 0 ? (
+        <List.EmptyView icon={Icon.MagnifyingGlass} title="No Matching Rooms" description="Try another room name." />
       ) : (
         <List.EmptyView
           icon={Icon.Window}
@@ -87,15 +90,6 @@ function RoomItem({ room, primary = false, onChange }: { room: Room; primary?: b
       }
     />
   );
-}
-
-async function joinRoomWithFeedback(slug: string, label: string) {
-  try {
-    if (!(await joinRoom(slug))) return;
-    await showHUD(`Joining ${label}`);
-  } catch (error) {
-    await showFailureToast(error, { title: "Could Not Join Room" });
-  }
 }
 
 async function toggleFavorite(room: Room, label: string, onChange: () => void) {

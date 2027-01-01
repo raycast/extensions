@@ -28,6 +28,12 @@
       "mode": "no-view"
     },
     {
+      "name": "stop",
+      "title": "Stop Playback",
+      "description": "Stops playback",
+      "mode": "no-view"
+    },
+    {
       "name": "next-track",
       "title": "Next Track",
       "description": "Skips to the next track",
@@ -94,6 +100,14 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "current-track",
+      "title": "Now Playing",
+      "description": "Shows the currently playing track",
+      "interval": "10s"
+    }
+  ],
   "preferences": [
     {
       "name": "wiim_device_ip",
@@ -112,17 +126,17 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.10.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.6.6",
-    "@types/react": "19.3.0",
-    "eslint": "^10.14.0",
-    "prettier": "^3.9.10",
+    "@types/node": "^26.6.11",
+    "@types/react": "19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "build": "ray build",

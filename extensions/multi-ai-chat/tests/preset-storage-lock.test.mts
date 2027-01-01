@@ -34,7 +34,7 @@ const preset: PromptPreset = {
   id: "preset-id",
   name: "Original",
   template: "Explain {topic}",
-  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0 },
+  serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
 };
 
 const worker = `
@@ -100,7 +100,7 @@ if (mode === 'hold') {
   if (mode === 'sync') await options.synchronize(storage);
   else await upsertPreset({
     id: 'preset-id', name: 'Acknowledged edit', template: 'Explain {topic}',
-    serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0 },
+    serviceCounts: { chatgpt: 1, claude: 0, grok: 0, perplexity: 0, gemini: 0 },
   }, storage, options);
   process.send({ type: 'done' });
   process.disconnect();

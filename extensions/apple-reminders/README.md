@@ -10,7 +10,7 @@ Manage Apple Reminders from within Raycast:
 
 ## Search reminders
 
-In My Reminders, choose a list or smart view, then search by title, notes, tags, or priority. In All, you can also search by list name. Search words can match across these fields and ignore case and accents.
+In My Reminders, choose a list or smart view, then search by title, notes, tags, or priority. In All — or from any view when **Search Scope** is set to **Always Search All Reminders** — you can search across every reminder regardless of the selected view, including matching by list name, while the selected view still controls what is shown when the search bar is empty. Search words can match across these fields and ignore case and accents.
 
 The extension searches the full collection before returning up to 1,000 matching incomplete reminders and 1,000 matching completed reminders. If you reach that limit, narrow the search or select a list. Today includes overdue reminders and reminders due today across all lists.
 

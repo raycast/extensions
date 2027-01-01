@@ -24,7 +24,7 @@ describe("slugify", () => {
 
 describe("slugCandidates", () => {
   it("returns a single candidate for a one-word query", () => {
-    expect(slugCandidates("Benfica")).toEqual(["benfica"]);
+    expect(slugCandidates("Cinema")).toEqual(["cinema"]);
   });
 
   it("returns the full slug for a multi-word entity", () => {

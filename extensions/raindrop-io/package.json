@@ -10,7 +10,6 @@
     "shubham",
     "pernielsentikaer",
     "tdkn",
-    "j3lte",
     "rien7",
     "teziovsky",
     "pewpeo",
@@ -20,10 +19,13 @@
     "xmok",
     "luiscarlospando",
     "janrokita",
-    "lemikeone"
+    "lemikeone",
+    "twio142",
+    "0xdhrv"
   ],
   "pastContributors": [
-    "sh-cho"
+    "sh-cho",
+    "j3lte"
   ],
   "license": "MIT",
   "commands": [
@@ -69,6 +71,13 @@
           "placeholder": "URL"
         }
       ]
+    },
+    {
+      "name": "random-bookmark",
+      "title": "Open Random Bookmark",
+      "subtitle": "Raindrop.io",
+      "description": "Open a random web bookmark from across your library.",
+      "mode": "no-view"
     }
   ],
   "tools": [
@@ -171,9 +180,9 @@
       "type": "checkbox",
       "required": false,
       "title": "Collections",
-      "description": "Always use the last selected collection instead of All Bookmarks.",
+      "description": "Remember the last browsing filter and the last collection used to save bookmarks separately.",
       "default": false,
-      "label": "Use always the last selected collection"
+      "label": "Use the last selected collection"
     },
     {
       "name": "additionalItemToDisplayInList",

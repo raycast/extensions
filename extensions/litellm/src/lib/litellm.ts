@@ -1,4 +1,5 @@
-import { getPreferenceValues } from "@raycast/api";
+import { setTimeout as delay } from "node:timers/promises";
+import { environment, getPreferenceValues } from "@raycast/api";
 
 export interface DailyMetrics {
   spend: number;
@@ -63,37 +64,70 @@ export interface UsageTotals {
   apiRequests: number;
 }
 
-function getConfig(): { baseUrl: string; apiKey: string } {
+export interface Config {
+  baseUrl: string;
+  apiKey: string;
+}
+
+export function getConfig(): Config {
   const { baseUrl, apiKey } = getPreferenceValues<Preferences>();
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey };
+  return { baseUrl: baseUrl.trim().replace(/\/+$/, ""), apiKey: apiKey.trim() };
 }
 
 // Retry transient failures (network blips, timeouts, 5xx) a couple of times with
 // short linear backoff. Auth/config errors (401/403/4xx) are never retried.
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 300;
+const REQUEST_TIMEOUT_MS = 15000;
+const WIDGET_REFRESH_TIMEOUT_MS = 24000;
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// Activity and budget refresh in parallel. Each gets a single deadline, leaving
+// time for the widget to render cached data or an error before Raycast stops it.
+function widgetRefreshDeadline(): AbortSignal | undefined {
+  return environment?.entryPointType === "widget" ? AbortSignal.timeout(WIDGET_REFRESH_TIMEOUT_MS) : undefined;
 }
 
-async function request<T>(path: string): Promise<T> {
-  const { baseUrl, apiKey } = getConfig();
+function checkWidgetDeadline(deadline?: AbortSignal) {
+  if (deadline?.aborted) throw new Error("LiteLLM widget refresh timed out.");
+}
+
+async function retryDelay(attempt: number, deadline?: AbortSignal) {
+  try {
+    await delay(RETRY_DELAY_MS * (attempt + 1), undefined, { signal: deadline });
+  } catch (error) {
+    checkWidgetDeadline(deadline);
+    throw error;
+  }
+}
+
+// Widget runs time out after 30s, so they get a tighter request budget.
+function requestBudget() {
+  return environment?.entryPointType === "widget"
+    ? { maxRetries: 1, timeoutMs: 8000 }
+    : { maxRetries: MAX_RETRIES, timeoutMs: REQUEST_TIMEOUT_MS };
+}
+
+async function request<T>(path: string, { baseUrl, apiKey }: Config, deadline?: AbortSignal): Promise<T> {
   const url = `${baseUrl}${path}`;
+  const { maxRetries, timeoutMs } = requestBudget();
 
   for (let attempt = 0; ; attempt++) {
+    checkWidgetDeadline(deadline);
+    const requestTimeout = AbortSignal.timeout(timeoutMs);
+    const signal = deadline ? AbortSignal.any([deadline, requestTimeout]) : requestTimeout;
     let response: Response;
     try {
-      // Bail out after 15s so an unreachable/slow proxy can't hang the command.
+      // Bail out so an unreachable/slow proxy can't hang the command.
       response = await fetch(url, {
         headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(15000),
+        signal,
       });
     } catch (error) {
+      checkWidgetDeadline(deadline);
       // Network error or timeout — retry, then give up with a friendly message.
-      if (attempt < MAX_RETRIES) {
+      if (attempt < maxRetries) {
         console.error(`Request to ${url} failed (attempt ${attempt + 1}), retrying:`, error);
-        await delay(RETRY_DELAY_MS * (attempt + 1));
+        await retryDelay(attempt, deadline);
         continue;
       }
       console.error(`Request to ${url} failed after ${attempt + 1} attempts:`, error);
@@ -104,15 +138,22 @@ async function request<T>(path: string): Promise<T> {
       throw new Error("Unauthorized. Check your Virtual Key and Base URL in preferences.");
     }
     // Server errors are usually transient — retry before surfacing them.
-    if (response.status >= 500 && attempt < MAX_RETRIES) {
+    if (response.status >= 500 && attempt < maxRetries) {
       console.error(`${url} returned ${response.status} (attempt ${attempt + 1}), retrying`);
-      await delay(RETRY_DELAY_MS * (attempt + 1));
+      await retryDelay(attempt, deadline);
       continue;
     }
     if (!response.ok) {
       throw new Error(`LiteLLM returned ${response.status} ${response.statusText}`);
     }
-    return (await response.json()) as T;
+    try {
+      const data = (await response.json()) as T;
+      checkWidgetDeadline(deadline);
+      return data;
+    } catch (error) {
+      checkWidgetDeadline(deadline);
+      throw error;
+    }
   }
 }
 
@@ -142,12 +183,40 @@ export function startOfWeek(): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
 }
 
-/** Parse the optional monthly budget preference. Empty or invalid → undefined (no % shown). */
-export function getMonthlyBudget(): number | undefined {
-  const { monthlyBudget } = getPreferenceValues<Preferences>();
-  if (!monthlyBudget) return undefined;
-  const n = Number(monthlyBudget.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+export interface UserBudget {
+  maxBudget: number | null;
+  spend: number | null;
+  duration: string | null;
+  resetAt: string | null;
+}
+
+/** Keep only budget fields: /user/info also returns keys and other user information. */
+export async function fetchUserBudget(config: Config): Promise<UserBudget> {
+  const response = await request<{
+    user_info?: {
+      max_budget?: unknown;
+      spend?: unknown;
+      budget_duration?: unknown;
+      budget_reset_at?: unknown;
+    } | null;
+  }>("/user/info", config, widgetRefreshDeadline());
+  const user = response.user_info;
+  if (!user) throw new Error("LiteLLM did not return user budget information.");
+
+  function amount(value: unknown): number | null {
+    if (value == null) return null;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw new Error("LiteLLM returned an invalid user budget amount.");
+    }
+    return value;
+  }
+
+  return {
+    maxBudget: amount(user.max_budget),
+    spend: amount(user.spend),
+    duration: typeof user.budget_duration === "string" ? user.budget_duration : null,
+    resetAt: typeof user.budget_reset_at === "string" ? user.budget_reset_at : null,
+  };
 }
 
 /**
@@ -158,7 +227,12 @@ export function getMonthlyBudget(): number | undefined {
  * totals. We page through every page and concatenate the rows — duplicate dates
  * across page boundaries are fine since all downstream aggregation sums them.
  */
-export async function fetchDailyActivity(startDate: string, endDate: string): Promise<DailyActivityResponse> {
+export async function fetchDailyActivity(
+  startDate: string,
+  endDate: string,
+  config: Config,
+): Promise<DailyActivityResponse> {
+  const deadline = widgetRefreshDeadline();
   const pageSize = 1000;
   const maxPages = 100; // safety valve against a misbehaving `has_more`
   const results: DailyActivityResult[] = [];
@@ -166,7 +240,7 @@ export async function fetchDailyActivity(startDate: string, endDate: string): Pr
 
   for (let page = 1; page <= maxPages; page++) {
     const query = `start_date=${startDate}&end_date=${endDate}&page=${page}&page_size=${pageSize}`;
-    const response = await request<DailyActivityResponse>(`/user/daily/activity?${query}`);
+    const response = await request<DailyActivityResponse>(`/user/daily/activity?${query}`, config, deadline);
     results.push(...(response.results ?? []));
     metadata = response.metadata;
 
@@ -202,6 +276,14 @@ export function sumResults(results: DailyActivityResult[]): UsageTotals {
 }
 
 /** Merge per-model breakdowns across result rows, sorted by spend descending. */
+/** Today's and month-to-date totals from a month-to-date daily activity response. */
+export function summarizeMonth(results: DailyActivityResult[], todayStr: string) {
+  return {
+    today: sumResults(results.filter((r) => r.date === todayStr)),
+    month: sumResults(results),
+  };
+}
+
 export function mergeModelBreakdown(results: DailyActivityResult[]): Array<{ model: string } & UsageTotals> {
   const merged = new Map<string, UsageTotals>();
   for (const r of results) {

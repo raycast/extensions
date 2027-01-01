@@ -1,13 +1,13 @@
-import { MenuBarExtra, Toast, showToast, open, showHUD, Icon, LaunchType, getPreferenceValues } from "@raycast/api";
+import { MenuBarExtra, open, showHUD, Icon, LaunchType, getPreferenceValues } from "@raycast/api";
 import { getAvatarIcon, useCachedPromise } from "@raycast/utils";
 import {
-  generateQuery,
   getGMailCurrentProfile,
   getGMailMessageHeaderValue,
   getGMailMessages,
   markMessageAsRead,
   messageThreadUrl,
 } from "./lib/gmail";
+import { unreadQuery, unreadSearchUrl } from "./lib/unread";
 import { gmail_v1 } from "@googleapis/gmail";
 import { getAddressParts, getMessageInternalDate } from "./components/message/utils";
 import { ensureShortText, getErrorMessage, getFirstValidLetter } from "./lib/utils";
@@ -37,20 +37,30 @@ function MessageMenubarItem(props: { message: gmail_v1.Schema$Message; onAction?
 }
 
 function UnreadMenuCommand() {
-  const query = generateQuery({ baseQuery: ["is:unread", "label:inbox"] });
   const { gmail } = getGMailClient();
   const { isLoading, data, error, mutate } = useCachedPromise(
     async (q: string) => {
       return await getGMailMessages(gmail, q);
     },
-    [query],
+    [unreadQuery],
     { keepPreviousData: true },
   );
+
+  async function openUnreadInBrowser() {
+    try {
+      const profile = await getGMailCurrentProfile(gmail);
+      if (!profile?.emailAddress) throw new Error("Could not identify the Gmail account");
+      await open(unreadSearchUrl(profile.emailAddress));
+    } catch (error) {
+      await showHUD(`Could not open unread mail: ${getErrorMessage(error)}`);
+    }
+  }
+
   async function openMailAndMarkAsRead(message: gmail_v1.Schema$Message) {
     const profile = await getGMailCurrentProfile(gmail);
     const threadUrlWeb = messageThreadUrl(profile, message);
     if (threadUrlWeb && threadUrlWeb.length > 0) {
-      open(threadUrlWeb);
+      await open(threadUrlWeb);
       await markMessageAsRead(message);
       showHUD("Open Mail in Browser");
     } else {
@@ -66,7 +76,7 @@ function UnreadMenuCommand() {
         },
       });
     } catch (error) {
-      showToast({ style: Toast.Style.Failure, title: getErrorMessage(error) });
+      await showHUD(getErrorMessage(error));
     }
   };
   const unreadCount = data?.length || 0;
@@ -84,6 +94,7 @@ function UnreadMenuCommand() {
           name="unread"
           type={LaunchType.UserInitiated}
         />
+        <MenuBarExtra.Item title="Open Unread in Browser" icon={Icon.Globe} onAction={openUnreadInBrowser} />
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         {!error && unreadCount <= 0 && <MenuBarExtra.Item title="No Unread Mails" icon={Icon.Envelope} />}

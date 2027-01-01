@@ -1,5 +1,9 @@
 # Connect to VPN Changelog
 
+## [New Additions] - 2026-12-11
+
+- Add a VPN Services widget for Root Search that shows each service's status and connects or disconnects it with a click
+
 ## [Fixes and Improvements] - 2026-10-13
 
 - Keep VPN discovery and toggling independent of favorites storage; repair favorites in memory and save only user edits.

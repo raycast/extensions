@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Downloads View] - 2026-12-30
+
+### Added
+
+- New **Downloads** command showing books that are downloading (with progress), completed and failed, with actions to cancel, open the file, or show it in Finder
+- **Show Downloads** action (⌘J) in Search Books and Download Queue
+- Download toasts show the percentage
+- Each result shows the language of the edition
+- **Edition Language** dropdown beside the search bar to show only books in one language
+
+### Changed
+
+- A download keeps being tracked if you close the command that started it, and a book that finishes that way is marked Downloaded in the queue
+
+## [File Format Filter] - 2026-12-06
+
+### Added
+
+- **File Formats** preference: set it to `epub` (or a list such as `epub, pdf`) and Search Books only shows books in those formats. Leave it blank to show all formats
+- The search bar shows which formats are active, and the "Search on the Z-Library website" row applies the same formats
+
 ## [Install Docs Update] - 2026-11-25
 
 ### Changed

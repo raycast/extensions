@@ -287,7 +287,7 @@ export async function launchGame(game: Game) {
         }
         await LocalStorage.setItem("playStats", JSON.stringify(freshStats));
       }
-    } catch (e) {
+    } catch {
       /* ignore */
     }
   });

@@ -1,6 +1,17 @@
 import { mock } from "bun:test";
 import { createElement, type ReactNode } from "react";
 import { createRaycastApiMock } from "./raycastApiMock";
+import { mockSignedInTeak } from "./signedInMock";
+
+/** A field's `onChange`, by its id, for typing into it. */
+export const fields = new Map<string, (value: string) => void>();
+
+type Submit = (values: Record<string, unknown>) => void;
+
+/** The Undo button on a toast. */
+export interface Undo {
+  onAction: (toast: unknown) => Promise<void>;
+}
 
 const component = (name: string): unknown =>
   new Proxy(
@@ -10,8 +21,11 @@ const component = (name: string): unknown =>
           props.pagination as { onLoadMore?: () => void } | undefined
         )?.onLoadMore;
       }
+      if (name.startsWith("Form.") && typeof props.onChange === "function") {
+        fields.set(String(props.id), props.onChange as (value: string) => void);
+      }
       const accessories =
-        (props.accessories as Array<{ tooltip?: string }> | undefined) ?? [];
+        (props.accessories as { tooltip?: string }[] | undefined) ?? [];
       const words = [
         props.title,
         props.subtitle,
@@ -21,9 +35,7 @@ const component = (name: string): unknown =>
         ...accessories.map((accessory) => accessory.tooltip),
       ].filter((word): word is string => typeof word === "string");
       const children = [props.actions, props.children] as ReactNode[];
-      const onSubmit = props.onSubmit as
-        | ((values: Record<string, string>) => void)
-        | undefined;
+      const onSubmit = props.onSubmit as Submit | undefined;
       const onClick =
         (props.onAction as (() => void) | undefined) ??
         (onSubmit
@@ -55,33 +67,40 @@ const component = (name: string): unknown =>
     },
   );
 let clipboard: { file?: string; text: string } = { text: "" };
+export const copiedText = () => clipboard.text;
 export const setClipboard = (next: { file?: string; text: string }) => {
   clipboard = next;
 };
 
-let formValues: Record<string, string> = {};
-export const setFormValues = (next: Record<string, string>) => {
+let formValues: Record<string, unknown> = {};
+export const setFormValues = (next: Record<string, unknown>) => {
   formValues = next;
 };
 
 export const listPagination: { onLoadMore?: () => void } = {};
 
-export const navigation = { pops: 0 };
+/** What a question to the person is answered with. */
+export const confirmation = { answer: () => Promise.resolve(true) };
+
+export const navigation: { onPop?: () => void; pops: number } = { pops: 0 };
 
 export const shownToasts: Record<string, unknown>[] = [];
 
 const constants = (): unknown =>
   new Proxy({}, { get: (_target, key) => String(key) });
 
-export const mockRaycastUi = () =>
+export const mockRaycastUi = () => {
+  mockSignedInTeak();
   mock.module("@raycast/api", () => ({
-    ...createRaycastApiMock(false, {
-      getPreferenceValues: () => ({ apiKey: "test-key" }),
-    }),
+    ...createRaycastApiMock(false),
     Action: component("Action"),
     ActionPanel: component("ActionPanel"),
     Alert: { ActionStyle: { Destructive: "destructive" } },
     Clipboard: {
+      copy: (text: string) => {
+        clipboard = { text };
+        return Promise.resolve();
+      },
       read: () => Promise.resolve(clipboard),
       readText: () => Promise.resolve(clipboard.text || undefined),
     },
@@ -95,7 +114,7 @@ export const mockRaycastUi = () =>
     Toast: {
       Style: { Animated: "animated", Failure: "failure", Success: "success" },
     },
-    confirmAlert: () => Promise.resolve(true),
+    confirmAlert: () => confirmation.answer(),
     open: () => Promise.resolve(),
     openExtensionPreferences: () => undefined,
     showToast: (options: Record<string, unknown>) => {
@@ -106,7 +125,9 @@ export const mockRaycastUi = () =>
     useNavigation: () => ({
       pop: () => {
         navigation.pops += 1;
+        navigation.onPop?.();
       },
       push: () => undefined,
     }),
   }));
+};

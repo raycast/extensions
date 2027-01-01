@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { join } from "node:path";
 import { useRef, useState } from "react";
 import { listNames, readText } from "../lib/loaders";
@@ -9,17 +10,22 @@ import { errorText, PATTERNS_ROOT, shownPath, shownText } from "./deliver";
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
 import { saveFailed } from "./editors";
+import { draftNote, restoreDraftAction } from "./draft-offer";
+import { useDraft } from "./use-draft";
 
 const read = (p: string) => readText(p) ?? "";
 
 /** Edit (or create, with no `name`) one of the user's own patterns. */
 export function EditPattern({
   name,
+  startName = "",
   copiedFrom,
   keepPins,
   onSaved,
 }: {
   name?: string;
+  /** What a new pattern's Name opens with. */
+  startName?: string;
   copiedFrom?: string;
   /** A rename leaves the old name's pin, run count and model pin: a built-in of that name still has them. */
   keepPins?: boolean;
@@ -28,9 +34,20 @@ export function EditPattern({
   const p = prefs();
   const { push, pop } = useNavigation();
   const dir = name ? join(p.myPatternsFolder, name) : undefined;
-  const [newName, setNewName] = useState(name ?? "");
-  const [system, setSystem] = useState(() => (dir ? read(join(dir, "system.md")) : ""));
-  const [user, setUser] = useState(() => (dir ? read(join(dir, "user.md")) : ""));
+  const [newName, setNewName] = useState(name ?? startName);
+  const [opened] = useState<{ name?: string; system: string; user: string }>(() => ({
+    name: newName,
+    system: dir ? read(join(dir, "system.md")) : "",
+    user: dir ? read(join(dir, "user.md")) : "",
+  }));
+  const [system, setSystem] = useState(opened.system);
+  const [user, setUser] = useState(opened.user);
+  // ISC-124: typing is kept as a draft; an earlier visit's draft is offered, never restored by itself.
+  const { draft, dismiss, clear } = useDraft(
+    name ? `draft.pattern.${name}` : "draft.new-pattern",
+    { name: newName, system, user },
+    opened,
+  );
   const [nameError, setNameError] = useState<string>();
   const nameRef = useRef<Form.TextField>(null);
   const vars = patternVariables(system);
@@ -44,6 +61,8 @@ export function EditPattern({
       await saveFailed(e);
       return;
     }
+    // Saved: the draft has done its job. A failed save returned above with the draft kept.
+    await clear();
     if (!keepPins) await movePin("pattern", name, newName.trim());
     onSaved?.(newName.trim());
     let names: string[];
@@ -51,8 +70,7 @@ export function EditPattern({
       names = await listNames(p.fabricPath, "--listpatterns");
     } catch (e) {
       // fabric itself failed, so "it can't see your folder" would be the wrong advice.
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(e, {
         title: "Saved, but fabric didn't answer",
         message: errorText(e),
       });
@@ -73,10 +91,18 @@ export function EditPattern({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save" icon={Icon.SaveDocument} onSubmit={save} />
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              if (d.name !== undefined) setNewName(d.name); // drafts from before 2026-12-25 have no name
+              setSystem(d.system);
+              setUser(d.user);
+              dismiss();
+            })}
           {dir && <OpenInEditor target={join(dir, "system.md")} shortcut={Keyboard.Shortcut.Common.Open} />}
         </ActionPanel>
       }
     >
+      {draft && draftNote(draft)}
       <Form.TextField
         id="name"
         ref={nameRef}

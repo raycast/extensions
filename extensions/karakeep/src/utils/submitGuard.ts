@@ -1,12 +1,14 @@
 import { Clipboard, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { logger } from "@chrismessina/raycast-logger";
+import { getCustomHeadersError } from "./config";
 import { getPortFromUrl, isLocalHost, probeApi } from "./connection";
+import { sanitizeUrlForDisplay } from "./url";
 import { findContainerByPort, findDockerPath, isDockerRunning, startContainer, waitForApi } from "./docker";
 import { getTranslator } from "../i18n/standalone";
 
 const log = logger.child("[SubmitGuard]");
 
-export type ReachabilityResult = "ok" | "unauthorized" | "unreachable";
+export type ReachabilityResult = "ok" | "unauthorized" | "unreachable" | "invalid-headers";
 
 /**
  * Whether a stopped local container exists that starting could actually fix.
@@ -73,9 +75,29 @@ export async function ensureReachable(
   // better by attempting it, and stopping first is what keeps a multi-step save
   // from committing half of itself. Docker recovery is skipped entirely; there
   // is nothing to start.
+  if (probe === "invalid-headers") {
+    const detail = getCustomHeadersError() ?? t("connection.invalidHeadersFallback");
+    log.info("Invalid custom headers before submit", { detail });
+    const toast = await presentToast(existingToast, {
+      style: Toast.Style.Failure,
+      title: t("connection.invalidHeaders"),
+      message: detail,
+    });
+    const openSettings = { title: t("connection.openSettings"), onAction: openExtensionPreferences };
+    if (recoverableInput) {
+      await Clipboard.copy(recoverableInput);
+      toast.primaryAction = { title: t("connection.copyAgain"), onAction: () => Clipboard.copy(recoverableInput) };
+      toast.secondaryAction = openSettings;
+    } else {
+      toast.primaryAction = openSettings;
+      toast.secondaryAction = { title: t("connection.copyError"), onAction: () => Clipboard.copy(detail) };
+    }
+    return "invalid-headers";
+  }
+
   if (probe === "unauthorized") {
-    log.info("API key rejected before submit", { apiUrl });
-    const detail = `${apiUrl} rejected the configured API key (HTTP 401).`;
+    log.info("API key rejected before submit", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
+    const detail = `${sanitizeUrlForDisplay(apiUrl)} rejected the configured API key (HTTP 401).`;
     const toast = await presentToast(existingToast, {
       style: Toast.Style.Failure,
       title: t("connection.unauthorized"),
@@ -100,7 +122,7 @@ export async function ensureReachable(
     return "unauthorized";
   }
 
-  log.info("API unreachable before submit", { apiUrl });
+  log.info("API unreachable before submit", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
 
   const canTryDocker = isLocalHost(apiUrl) && Boolean(findDockerPath());
   const port = getPortFromUrl(apiUrl);
@@ -131,7 +153,11 @@ export async function ensureReachable(
         toast.style = Toast.Style.Failure;
         toast.title = t("connection.startedNoResponse");
         toast.message = undefined;
-        await attachRecovery(toast, recoverableInput, `${apiUrl} did not respond after starting ${container.name}.`);
+        await attachRecovery(
+          toast,
+          recoverableInput,
+          `${sanitizeUrlForDisplay(apiUrl)} did not respond after starting ${container.name}.`,
+        );
         return "unreachable";
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -145,7 +171,7 @@ export async function ensureReachable(
     }
   }
 
-  const detail = `Could not connect to ${apiUrl}.`;
+  const detail = `Could not connect to ${sanitizeUrlForDisplay(apiUrl)}.`;
   const toast = await presentToast(existingToast, {
     style: Toast.Style.Failure,
     title: t("connection.unreachable"),

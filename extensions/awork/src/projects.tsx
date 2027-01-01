@@ -1,3 +1,4 @@
+import { recordActivity } from "./composables/ActivityHistory";
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, List, LocalStorage } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
@@ -9,7 +10,10 @@ const Actions = (props: { projectID: string; projectKey: string | undefined; isB
 
   return (
     <ActionPanel>
-      <Action.OpenInBrowser url={`${BaseUrl}/projects/${props.projectKey ?? props.projectID}`} />
+      <Action.OpenInBrowser
+        onOpen={() => recordActivity({ kind: "project", id: props.projectID })}
+        url={`${BaseUrl}/projects/${props.projectKey ?? props.projectID}`}
+      />
       <Action.CopyToClipboard
         title={"Copy URL to Clipboard"}
         content={`${BaseUrl}/projects/${props.projectKey ?? props.projectID}`}

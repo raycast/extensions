@@ -1,6 +1,11 @@
 import { Icon, List } from "@raycast/api";
 import { UseCalendarsData } from "../hooks/useCalendars";
-import { BIRTHDAYS_VIEW_CALENDAR_ID, isContactsBirthdaysCalendar, resolvePickerCalendarId } from "../lib/event-types";
+import {
+  ALL_CALENDARS_VIEW_ID,
+  BIRTHDAYS_VIEW_CALENDAR_ID,
+  isContactsBirthdaysCalendar,
+  resolvePickerCalendarId,
+} from "../lib/event-types";
 
 const CalendarSelector = ({
   calendars,
@@ -32,6 +37,7 @@ const CalendarSelector = ({
             title={calendar.summaryOverride ?? calendar.summary ?? "(Untitled Calendar)"}
           />
         ))}
+        <List.Dropdown.Item value={ALL_CALENDARS_VIEW_ID} title="All Calendars" icon={Icon.Calendar} />
         <List.Dropdown.Item value={BIRTHDAYS_VIEW_CALENDAR_ID} title="Birthdays" icon={Icon.Gift} />
       </List.Dropdown.Section>
       {hiddenCalendars.length > 0 && (

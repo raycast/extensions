@@ -12,15 +12,20 @@ import { Interval, IntervalType } from "../types";
 import { clearStatus, endSnooze, setSnooze, setStatus } from "./slackAPI";
 import { IntervalTitles } from "../constants";
 
-export async function slackCreateInterval(intervalType: IntervalType, slackToken: string, isFreshStart = true) {
-  const intervalMinutes = intervalDurations[intervalType] / 60;
+export async function slackCreateInterval(
+  intervalType: IntervalType,
+  slackToken: string,
+  isFreshStart = true,
+  duration = intervalDurations[intervalType],
+) {
+  const intervalMinutes = duration / 60;
   const slackStatus = slackStatuses[intervalType];
   const slackStatusEmoji = slackStatusEmojis[intervalType];
 
   await setSnooze(slackToken, intervalMinutes);
   await setStatus(slackToken, slackStatus, slackStatusEmoji, intervalMinutes);
 
-  return createInterval(intervalType, isFreshStart);
+  return createInterval(intervalType, isFreshStart, duration);
 }
 
 export async function slackPauseInterval(slackToken: string) {
@@ -57,7 +62,7 @@ export async function slackRestartInterval(slackToken: string) {
   const currentInterval = getCurrentInterval();
   if (currentInterval) {
     const intervalType = currentInterval.type;
-    await slackCreateInterval(intervalType, slackToken, false);
+    await slackCreateInterval(intervalType, slackToken, false, currentInterval.length);
   }
 }
 

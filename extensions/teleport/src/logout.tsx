@@ -11,7 +11,7 @@ export default async function Command() {
     logout();
     toast.style = Toast.Style.Success;
     toast.title = "Logged out !";
-  } catch (err) {
+  } catch {
     toast.style = Toast.Style.Failure;
     toast.title = "Failed to logout !";
   }

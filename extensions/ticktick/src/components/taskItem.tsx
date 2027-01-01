@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
 import { useMemo, useRef, useState } from "react";
 import { getProjectNameById } from "../service/project";
-import { Task } from "../service/task";
+import { getPriorityColor, getTaskUrl, Task } from "../service/task";
 import { addSpaceBetweenEmojiAndText } from "../utils/text";
 import { toggleTask } from "../service/osScript";
 import { formatPrettyDateTime } from "../utils/date";
@@ -46,20 +46,7 @@ const TaskItem: React.FC<{
   const togglingRef = useRef(false);
   const [isChecked, setIsChecked] = useState(false);
 
-  const checkboxColor = useMemo(() => {
-    switch (priority) {
-      case 0:
-        return Color.PrimaryText;
-      case 1:
-        return Color.Blue;
-      case 3:
-        return Color.Yellow;
-      case 5:
-        return Color.Red;
-      default:
-        return Color.PrimaryText;
-    }
-  }, [priority]);
+  const checkboxColor = getPriorityColor(priority);
 
   const priorityText = useMemo(() => {
     switch (priority) {
@@ -75,12 +62,7 @@ const TaskItem: React.FC<{
     }
   }, [priority]);
 
-  const target = useMemo(() => {
-    if (actionType === "project") {
-      return `ticktick://widget.view.task.in.project/${projectId}/${id}`;
-    }
-    return `ticktick://widget.view.task.in.smartproject/${actionType}/${id}`;
-  }, [actionType, id, projectId]);
+  const target = getTaskUrl(actionType, { id, projectId });
 
   const dateSections = useMemo(() => {
     if (!startDate) {

@@ -1,96 +1,62 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
 import json2md from "json2md";
-import { getClub } from "../api";
+import { Team } from "../types";
+import { mediaUrl, teamUrl } from "../utils";
 import ClubSquad from "./squad";
 
-export default function ClubDetails(props: {
-  url: string;
-  season: string;
-  team_name: string;
-}) {
-  const { data: club, isLoading } = usePromise(
-    (url) => getClub(url.replace("/team/", "")),
-    [props.url],
-  );
+export default function ClubDetails(props: { club: Team }) {
+  const { club } = props;
+  const { stadium } = club;
 
-  return club ? (
+  return (
     <Detail
-      navigationTitle={`${club.name} | Club`}
-      isLoading={isLoading}
+      navigationTitle={`${club.shortName} | Club`}
       markdown={json2md([
-        { h1: club.business_name },
-        { p: club.address || "" },
+        { h1: club.mediaName },
         {
           img: {
-            source: `${club.image_url}/${club.logo}`,
-            title: club.name,
+            source: mediaUrl(club.imagery.teamLogo) ?? "",
+            title: club.shortName,
           },
         },
       ])}
       metadata={
-        <Detail.Metadata>
-          <Detail.Metadata.Link
-            title="Official Website"
-            text={club.website.trim()}
-            target={club.website.trim()}
-          />
-          <Detail.Metadata.Label
-            title="Phone"
-            icon={Icon.Phone}
-            text={club.phone_number}
-          />
-          <Detail.Metadata.Label
-            title="Fax"
-            icon={Icon.Print}
-            text={club.fax}
-          />
-          <Detail.Metadata.Separator />
-          {club.twitter_url && (
-            <Detail.Metadata.Link
-              title="Twitter"
-              text={club.twitter_url.trim()}
-              target={`https://twitter.com/${club.twitter_url.trim()}`}
+        stadium && (
+          <Detail.Metadata>
+            <Detail.Metadata.Label title="Stadium" text={stadium.name} />
+            <Detail.Metadata.Label
+              title="City"
+              icon={Icon.Pin}
+              text={stadium.cityName}
             />
-          )}
-          {club.facebook_url && (
-            <Detail.Metadata.Link
-              title="Facebook"
-              text={club.facebook_url.trim()}
-              target={club.facebook_url.trim()}
-            />
-          )}
-          {club.instagram_url && (
-            <Detail.Metadata.Link
-              title="Instagram"
-              text={club.instagram_url.trim()}
-              target={club.instagram_url.trim()}
-            />
-          )}
-        </Detail.Metadata>
+            {stadium.address && (
+              <Detail.Metadata.Label title="Address" text={stadium.address} />
+            )}
+            {stadium.capacity && (
+              <Detail.Metadata.Label
+                title="Capacity"
+                text={stadium.capacity.toLocaleString()}
+              />
+            )}
+            {stadium.yearOfConstruction && (
+              <Detail.Metadata.Label
+                title="Opened"
+                text={String(stadium.yearOfConstruction)}
+              />
+            )}
+          </Detail.Metadata>
+        )
       }
       actions={
         <ActionPanel>
           <Action.Push
             title="Squad"
             icon={Icon.TwoPeople}
-            target={<ClubSquad {...props} netco_id={club.netco_id} />}
+            target={<ClubSquad club={club} />}
           />
-          <Action.OpenInBrowser title="Website" url={club.website} />
-          <Action.OpenInBrowser
-            title="Ticket"
-            icon={Icon.Wallet}
-            url={club.ticket_url}
-          />
-          <Action.OpenInBrowser
-            title="Shop"
-            icon={Icon.Store}
-            url={club.shop_url}
-          />
+          <Action.OpenInBrowser url={teamUrl(club)} />
         </ActionPanel>
       }
     />
-  ) : (
-    <Detail navigationTitle={`${props.team_name} | Club`} />
   );
 }

@@ -1,34 +1,16 @@
-import fetch from "node-fetch";
-
-import { ApiBaseUrl, ApiHeaders, ApiUrls } from "@/api/helpers";
-import { ClientObject, CreateClientPayload, UpdateClientPayload } from "@/types/client";
-import { ApiErrorResponse } from "@/types/utils";
+import { ApiPaths } from "@/api/helpers";
+import { apiRequest } from "@/api/request";
+import type { ClientObject, ClientPayload } from "@/types/client";
 
 export const ApiClient = {
-  async create(values: CreateClientPayload) {
-    const response = await fetch(ApiUrls.clients, {
-      method: "POST",
-      headers: ApiHeaders,
-      body: JSON.stringify(values),
-    });
-
-    if (response.ok) {
-      return [(await response.json()) as ClientObject, null] as const;
-    } else {
-      return [null, ((await response.json()) as ApiErrorResponse).error] as const;
-    }
+  create(values: ClientPayload) {
+    return apiRequest<ClientObject>(ApiPaths.clients, { method: "POST", body: values });
   },
-  update(clientId: number, values: UpdateClientPayload) {
-    return fetch(`${ApiBaseUrl}/clients/${clientId}.json`, {
-      method: "PUT",
-      headers: ApiHeaders,
-      body: JSON.stringify(values),
-    });
+  /** Changes only the given fields. */
+  update(id: ClientObject["id"], values: ClientPayload) {
+    return apiRequest<ClientObject>(`/clients/${id}.json`, { method: "PUT", body: values });
   },
-  delete(clientId: number) {
-    return fetch(`${ApiBaseUrl}/clients/${clientId}.json`, {
-      method: "DELETE",
-      headers: ApiHeaders,
-    });
+  delete(id: ClientObject["id"]) {
+    return apiRequest<void>(`/clients/${id}.json`, { method: "DELETE" });
   },
 };

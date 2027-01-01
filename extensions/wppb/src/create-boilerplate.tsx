@@ -1,18 +1,6 @@
 import { Form, ActionPanel, Action, showToast, Toast, popToRoot, open, Icon } from "@raycast/api";
 import { useForm, FormValidation } from "@raycast/utils";
-import { repoURL } from "./constants";
-import {
-  cleanSupportPath,
-  downloadZip,
-  extractZip,
-  findFilesReplace,
-  findPluginNameDirectory,
-  moveDirectory,
-  renameDirectory,
-  directoryExists,
-  validateUrl,
-  validateEmail,
-} from "./utils";
+import { createPlugin, directoryExists, validateEmail, validateUrl } from "./utils";
 import { FormValues } from "./types";
 import { useEffect } from "react";
 
@@ -33,28 +21,7 @@ export default function Command() {
       });
 
       try {
-        const path = await downloadZip(repoURL);
-        const extractPath = await extractZip(path);
-        const dirPath = await findPluginNameDirectory(extractPath);
-
-        if (dirPath) {
-          const renamePath = await renameDirectory(dirPath, values.pluginSlug);
-          if (renamePath) {
-            await findFilesReplace(renamePath, values);
-
-            // Check if outputDirectory is defined and has at least one element
-            if (values.outputDirectory && values.outputDirectory.length > 0) {
-              await moveDirectory(renamePath, values.outputDirectory[0]);
-            } else {
-              throw new Error("Output directory is not defined.");
-            }
-          } else {
-            throw new Error("Failed to rename directory.");
-          }
-        } else {
-          throw new Error("Plugin name directory not found.");
-        }
-
+        await createPlugin(values);
         await popToRoot();
         await open(values.outputDirectory[0]);
         toast.style = Toast.Style.Success;
@@ -64,8 +31,6 @@ export default function Command() {
         toast.style = Toast.Style.Failure;
         toast.title = "Error";
         toast.message = error instanceof Error ? error.message : "An error occurred during the process.";
-      } finally {
-        await cleanSupportPath();
       }
     },
     validation: {

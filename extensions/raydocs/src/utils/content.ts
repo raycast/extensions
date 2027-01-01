@@ -1,44 +1,58 @@
-import { docsUrl, markdownUrl } from "@/utils/constants";
-import { resolveRelativePath } from "@/utils/url";
+import { fetchText } from "@/utils/fetch-text";
+import { getLinks } from "@/utils/links";
+import { resolveRelativePath, toDocsUrl, toPageName } from "@/utils/url";
+import { logger } from "@chrismessina/raycast-logger";
+
+const log = logger.child("[Convert]");
 
 export async function getLinkMarkdown(url: string) {
-  const res = await fetch(url);
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${url} (${res.status} ${res.statusText})`);
-  }
-
-  let resText = await res.text();
-
+  const source = await fetchText(url);
+  let resText = replacePictures(source);
   resText = replaceRelativeImageLinks(resText, url);
+  // HTML anchors first, so the relative links they contain are resolved too.
+  resText = replaceHtmlAnchors(resText);
   resText = replaceRelativeMarkdownLinks(resText, url);
   resText = replaceDetailsSummary(resText);
-  resText = replaceLinks(resText);
   resText = replaceMarkedText(resText);
   resText = replaceHints(resText);
   resText = replaceTabs(resText);
   resText = replaceCodeTags(resText);
   resText = frontmatterToLead(resText);
   resText = replaceTableFromJSDocComponent(resText, toDocsUrl(url));
+  resText = await addChildPages(resText, url);
+
+  logConversion(url, source, resText);
   return resText;
 }
 
-/** Maps a raw GitHub markdown URL back to its published documentation page. */
-function toDocsUrl(url: string): string {
-  return url
-    .replace(markdownUrl, docsUrl)
-    .replace(/\/README\.md$/, "")
-    .replace(/\.md$/, "");
+/** Some section pages are only a title. The docs site lists the pages underneath, so do the same. */
+async function addChildPages(content: string, url: string): Promise<string> {
+  const isTitleOnly = /^\s*# .*\s*$/.test(content);
+  if (!isTitleOnly || !url.endsWith("/README.md")) return content;
+
+  const folder = url.slice(0, -"README.md".length);
+  const children = (await getLinks()).filter(
+    (link) => link.url.markdown.startsWith(folder) && link.url.markdown !== url,
+  );
+  return [content.trim(), "", ...children.map((link) => `- [${link.title}](${link.url.path})`)].join("\n");
+}
+
+/**
+ * The icon table links image files, which Raycast already has as built-in icons. Naming those
+ * instead draws them without 455 downloads, in the right color for light and dark mode.
+ * For display only: copied Markdown keeps the image URLs, which work in other apps.
+ */
+export function withBuiltInIcons(markdown: string): string {
+  return markdown.replaceAll(/!\[\]\([^)]*\/icon-([a-z0-9-]+-16)@light\.svg\)/g, "![]($1?raycast-width=20)");
 }
 
 const CODE_FENCE = /^\s*```/;
 
 /**
  * Walks `content` line by line, applying `transform` only to lines outside a fenced code
- * block. Fence-delimiter lines and everything between them pass through unchanged. Shares
- * the fence-tracking shape used by `replaceTableFromJSDocComponent`.
+ * block. Fence-delimiter lines and everything between them pass through unchanged.
  */
-function mapLinesOutsideCodeFences(content: string, transform: (line: string) => string): string {
+export function mapLinesOutsideCodeFences(content: string, transform: (line: string) => string): string {
   let inCodeFence = false;
   return content
     .split("\n")
@@ -61,12 +75,19 @@ function mapSegmentsOutsideInlineCode(line: string, transform: (segment: string)
     .join("");
 }
 
+/** Raycast ignores a `<source>` theme query, so only the fallback image is kept. */
+function replacePictures(content: string): string {
+  return mapLinesOutsideCodeFences(content, (line) =>
+    line.replaceAll(/<picture>.*?<img src="([^"]+)"[^>]*><\/picture>/g, "![]($1)"),
+  );
+}
+
 function replaceRelativeImageLinks(content: string, currentDocUrl: string): string {
   return mapLinesOutsideCodeFences(content, (line) =>
     mapSegmentsOutsideInlineCode(line, (segment) =>
       segment.replace(/!\[(.*?)\]\(((\.\.\/)*)([^)]+)\)/g, (match, altText, dots, _, path) => {
         if (path.startsWith("http")) return match;
-        const fullPath = dots ? dots + path : path;
+        const fullPath = dots + path;
         return `![${altText}](${resolveRelativePath(fullPath, currentDocUrl)})`;
       }),
     ),
@@ -74,33 +95,35 @@ function replaceRelativeImageLinks(content: string, currentDocUrl: string): stri
 }
 
 function replaceRelativeMarkdownLinks(content: string, currentDocUrl: string): string {
-  return content.replace(/(!)?\[(.*?)\]\(((\.\.\/)*)([^)]+)\)/g, (match, bang, altText, dots, _, path) => {
-    // Skip image markdown links (captured leading `!`) — real now: the regex captures the
-    // bang instead of relying on `match` (which always starts at `[`, never `!`).
-    if (bang) {
-      return match;
-    }
+  return mapLinesOutsideCodeFences(content, (line) =>
+    line.replace(/(!)?\[(.*?)\]\(((\.\.\/)*)([^)]+)\)/g, (match, bang, altText, dots, _, path) => {
+      // Skip images.
+      if (bang) {
+        return match;
+      }
 
-    if (path.startsWith("http")) return match;
+      if (path.startsWith("http")) return match;
 
-    const fullPath = dots ? dots + path : path;
-    let resolvedUrl = resolveRelativePath(fullPath, currentDocUrl);
-    resolvedUrl = resolvedUrl.replace(markdownUrl, docsUrl).replace(".md", "");
+      const fullPath = dots + path;
+      const [page, anchor] = resolveRelativePath(fullPath, currentDocUrl).split("#");
 
-    return `[${altText}](${resolvedUrl})`;
-  });
+      return `[${altText}](${toDocsUrl(page)}${anchor ? `#${anchor}` : ""})`;
+    }),
+  );
 }
 
 function replaceDetailsSummary(content: string): string {
   return content.replaceAll(/<details>\s*<summary>(.*?)<\/summary>/g, "\n---\n**$1**\n").replaceAll(/<\/details>/g, "");
 }
 
-function replaceLinks(content: string): string {
+function replaceHtmlAnchors(content: string): string {
   // Matches `href` in any attribute position (`<a title="…" href="…">`, `<a href="…" target="_blank">`, …).
   // An anchor whose body is an `<img>` (e.g. a "Store install" badge) is left as-is inside the
   // brackets — `[<img .../>](url)` — rather than converting it to a nested `![alt](src)` markdown
   // image, since nothing in this pipeline depends on that badge rendering as an image.
-  return content.replaceAll(/<a\s[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g, "[$2]($1)");
+  return mapLinesOutsideCodeFences(content, (line) =>
+    line.replaceAll(/<a\s[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g, "[$2]($1)"),
+  );
 }
 
 function replaceMarkedText(content: string): string {
@@ -111,8 +134,34 @@ function replaceHints(content: string): string {
   return content.replaceAll(/\{% hint .* %\}\s+/g, "> ").replaceAll("{% endhint %}", "");
 }
 
+/** Link text may hold one level of brackets, as in `[get(keys: string[])](#get)`. */
+const LINK = /(\[(?:[^[\]]|\[[^\]]*\])*\]\([^)]+\))/;
+
+/**
+ * Markdown does not parse links inside inline code, so `<code>[A](a) | [B](b)</code>` cannot
+ * become one code span: each link is kept outside and its text is styled instead.
+ */
 function replaceCodeTags(content: string): string {
-  return content.replaceAll(/<\/?code>/g, "`");
+  return mapLinesOutsideCodeFences(content, (line) =>
+    line.replaceAll(/<code>(.*?)<\/code>/g, (_, body: string) =>
+      body
+        .split(LINK)
+        .map((part) => {
+          const link = part.match(/^\[(.*)\](\([^)]+\))$/);
+          return link ? `[${toInlineCode(link[1])}]${link[2]}` : toInlineCode(part);
+        })
+        .join(""),
+    ),
+  );
+}
+
+/** Inline code shows entities literally, so they are decoded. Outer spaces stay outside the code. */
+function toInlineCode(text: string): string {
+  const code = text.trim();
+  if (!code) return text;
+
+  const decoded = code.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  return text.replace(code, () => `\`${decoded}\``);
 }
 
 function replaceTabs(content: string): string {
@@ -190,4 +239,34 @@ function replaceTableFromJSDocComponent(content: string, pageUrl: string): strin
       return `*[\`${name}\` reference table \u2197](${anchor ? `${pageUrl}#${anchor}` : pageUrl})*`;
     });
   });
+}
+
+/** Source syntax that should be gone after conversion. A match means a page uses syntax that is not converted yet. */
+const LEFTOVERS = {
+  linkInsideCode: /`\[[^`\]]*\]\([^`)]*\)/g,
+  relativeLink: /\]\(\.{1,2}\//g,
+  gitbookTag: /\{% \w+/g,
+  htmlTag: /<(?:picture|mark|code|details|a\s)/g,
+};
+
+function logConversion(url: string, source: string, result: string) {
+  const page = toPageName(url);
+  const prose: string[] = [];
+  mapLinesOutsideCodeFences(result, (line) => {
+    prose.push(line);
+    return line;
+  });
+  const text = prose.join("\n");
+
+  log.log(page, {
+    charactersIn: source.length,
+    charactersOut: result.length,
+    links: text.match(/\]\(/g)?.length ?? 0,
+    tables: text.match(/^\|[\s:|-]+\|$/gm)?.length ?? 0,
+  });
+
+  for (const [kind, pattern] of Object.entries(LEFTOVERS)) {
+    const matches = text.match(pattern);
+    if (matches) log.warn(`${page} still has unconverted ${kind}`, { count: matches.length, first: matches[0] });
+  }
 }

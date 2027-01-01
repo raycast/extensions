@@ -9,6 +9,7 @@ Control the Petal macOS app from Raycast.
 - Search History
 - Switch Model
 - Copy Last Transcription
+- Paste Last Transcription
 
 ## Requirements
 

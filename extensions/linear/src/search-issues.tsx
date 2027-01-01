@@ -1,8 +1,9 @@
-import { List } from "@raycast/api";
+import { LaunchProps, List } from "@raycast/api";
 import { useState } from "react";
 
 import IssueListItem from "./components/IssueListItem";
 import View from "./components/View";
+import WidgetIssueDetail from "./components/WidgetIssueDetail";
 import useMe from "./hooks/useMe";
 import usePriorities from "./hooks/usePriorities";
 import useSearchIssues from "./hooks/useSearchIssues";
@@ -34,10 +35,10 @@ function SearchIssues() {
   );
 }
 
-export default function Command() {
+export default function Command({ launchContext }: LaunchProps<{ launchContext: { widgetIssueId?: string } }>) {
   return (
     <View>
-      <SearchIssues />
+      {launchContext?.widgetIssueId ? <WidgetIssueDetail issueId={launchContext.widgetIssueId} /> : <SearchIssues />}
     </View>
   );
 }

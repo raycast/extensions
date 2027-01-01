@@ -1,61 +1,50 @@
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { HttpError, request } from "./osaurus";
 
-const execFileAsync = promisify(execFile);
+// Osaurus serves its chat history at GET /sessions and GET /sessions/{id}: 1.0 keeps chats in an
+// encrypted store, so its database can't be read directly, and Classic (0.25) serves the same API.
+// Both are owner-only: free on this Mac, and covered by the access key when Osaurus wants one.
 
-// Osaurus's own store; its schema is undocumented, so read only the columns we need.
-const DB_PATH = join(homedir(), ".osaurus", "chat-history", "history.sqlite");
-
-// ponytail: shells out to the system sqlite3 (always present on macOS) instead of bundling a driver.
-async function query<T>(sql: string): Promise<T[]> {
-  // No file yet means Osaurus has never saved a chat.
-  if (!existsSync(DB_PATH)) return [];
-  // .timeout waits out a write lock held by Osaurus instead of failing immediately.
-  const args = ["-readonly", "-json", "-cmd", ".timeout 2000", DB_PATH, sql];
-  const { stdout } = await execFileAsync("/usr/bin/sqlite3", args, {
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  return stdout.trim() ? (JSON.parse(stdout) as T[]) : [];
-}
-
-// Single-quoted SQL literal, with LIKE wildcards escaped so they match literally.
-function likeLiteral(text: string): string {
-  const escaped = text.replace(/[\\%_]/g, "\\$&").replace(/'/g, "''");
-  return `'%${escaped}%'`;
+// Owner-only means this Mac, or an access key with full access. A key made for one agent gets 403.
+async function ownerRequest(path: string): Promise<Response> {
+  try {
+    return await request(path, { signal: AbortSignal.timeout(15_000) });
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 403)
+      throw new HttpError(403, "Chat history needs an access key with full access, not one made for a single agent.");
+    throw error;
+  }
 }
 
 export interface Session {
   id: string;
   title: string;
-  created_at: number;
-  updated_at: number;
+  created_at: string;
+  updated_at: string;
   selected_model: string | null;
   source: string;
-  turn_count: number;
-  pinned: number;
+  pinned: boolean;
 }
 
 export async function searchSessions(text: string): Promise<Session[]> {
-  const q = text.trim();
-  const where = q
-    ? `AND (s.title LIKE ${likeLiteral(q)} ESCAPE '\\' OR EXISTS (
-         SELECT 1 FROM turns t WHERE t.session_id = s.id AND t.content LIKE ${likeLiteral(q)} ESCAPE '\\'))`
-    : "";
-  // archived and pinned arrived in a later Osaurus schema; an older database may not have them.
-  const columns = new Set(
-    (await query<{ name: string }>("SELECT name FROM pragma_table_info('sessions')")).map((c) => c.name),
-  );
-  const pinned = columns.has("pinned") ? "s.pinned" : "0";
-  const notArchived = columns.has("archived") ? "s.archived = 0" : "1";
-  return query<Session>(
-    `SELECT s.id, s.title, s.created_at, s.updated_at, s.selected_model, s.source, s.turn_count, ${pinned} AS pinned
-     FROM sessions s WHERE ${notArchived} ${where}
-     ORDER BY ${pinned} DESC, s.updated_at DESC LIMIT 200`,
+  // q matches the title or any message, as the History search in Osaurus does. Archived chats are
+  // left out unless asked for, as there. Osaurus applies the limit to its newest chats before we
+  // sort, so pinned chats are asked for on their own: an old pinned chat would otherwise drop out.
+  const params = (extra: Record<string, string>) => {
+    const p = new URLSearchParams({ limit: "200", ...extra });
+    if (text.trim()) p.set("q", text.trim());
+    return p;
+  };
+  const [recent, pinned] = await Promise.all([
+    ownerRequest(`/sessions?${params({})}`).then(sessionsOf),
+    ownerRequest(`/sessions?${params({ pinned: "true" })}`).then(sessionsOf),
+  ]);
+  const byId = new Map([...pinned, ...recent].map((s) => [s.id, s]));
+  return [...byId.values()].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || Date.parse(b.updated_at) - Date.parse(a.updated_at),
   );
 }
+
+const sessionsOf = async (res: Response) => ((await res.json()) as { sessions: Session[] }).sessions;
 
 export interface Turn {
   role: string;
@@ -63,17 +52,17 @@ export interface Turn {
 }
 
 export async function getTurns(sessionId: string): Promise<Turn[]> {
-  const id = sessionId.replace(/'/g, "''");
-  return query(`SELECT role, content FROM turns WHERE session_id = '${id}' ORDER BY seq`);
+  const res = await ownerRequest(`/sessions/${encodeURIComponent(sessionId)}`);
+  return ((await res.json()) as { turns?: Turn[] }).turns ?? [];
 }
 
-// The same Markdown as Osaurus's own Export Conversation (ChatSessionExporter.markdown), minus
-// the attachments, tool calls, and capabilities lines, which chats from Raycast don't have.
+// The same Markdown as Osaurus's own Export Conversation (ChatSessionExporter.markdown), for the
+// text only: the attachments, tool calls, and capabilities lines it adds are left out.
 export function exportMarkdown(s: Session, turns: Turn[]): string {
   // Apple's medium date + short time: "Sep 26, 2026 at 10:42 PM".
-  // ponytail: "at" is English; Apple localizes it, add Intl parts if non-English exports matter.
-  const date = (t: number) => {
-    const d = new Date(t * 1000);
+  // "at" is English; Apple localizes it, add Intl parts if non-English exports matter.
+  const date = (t: string) => {
+    const d = new Date(t);
     return `${d.toLocaleDateString(undefined, { dateStyle: "medium" })} at ${d.toLocaleTimeString(undefined, { timeStyle: "short" })}`;
   };
   const meta = [
@@ -98,7 +87,7 @@ export function exportMarkdown(s: Session, turns: Turn[]): string {
 // "2026-09-26 do you prefer super artificial intelligence": the chat's start date sorts the files,
 // then the title's first words, with anything a filesystem or shell treats specially dropped.
 export function exportName(s: Session): string {
-  const d = new Date(s.created_at * 1000);
+  const d = new Date(s.created_at);
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const words = s.title
     .replace(/[^\p{L}\p{N} _'-]+/gu, " ")

@@ -19,6 +19,7 @@ import { SESSION_LABELS, formatChange, formatDelay, formatNumber, formatPrice, f
 import { loadIndex, updateCatalog } from "./lib/load-index";
 import { refreshMenuBar } from "./lib/menu-bar";
 import { Quote, fetchQuote, fetchRows } from "./lib/quotes";
+import { changeColor, redForGains } from "./lib/colors";
 import { readerLanguage, typedInstrument } from "./lib/search";
 import {
   INDICES,
@@ -42,20 +43,6 @@ const FAVORITE_ACCESSORY: List.Item.Accessory = {
 };
 const FAVORITE_ICON = { value: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Favorite" };
 
-// Most of Asia shows gains in red; crypto exchanges show them in green everywhere.
-function redForGains(instrument: Instrument): boolean {
-  const { priceColors } = getPreferenceValues<Preferences.SearchSymbol>();
-  if (priceColors === "red-up") return true;
-  if (priceColors === "red-up-stocks") return instrument.kind !== "crypto";
-  return false;
-}
-
-const changeColor = (value: number | null | undefined, instrument: Instrument) => {
-  if (value === null || value === undefined) return Color.SecondaryText;
-  const gain = value >= 0;
-  return gain !== redForGains(instrument) ? Color.Green : Color.Red;
-};
-
 function icon(instrument: Instrument): Image.ImageLike {
   switch (instrument.kind) {
     case "crypto":
@@ -64,6 +51,10 @@ function icon(instrument: Instrument): Image.ImageLike {
       return { source: Icon.LineChart, tintColor: Color.Blue };
     case "etf":
       return { source: Icon.Layers, tintColor: Color.Purple };
+    case "metal":
+      return { source: Icon.Crown, tintColor: Color.Yellow };
+    case "fx":
+      return { source: Icon.BankNote, tintColor: Color.Green };
     default:
       return { source: Icon.Building, tintColor: Color.SecondaryText };
   }
@@ -72,6 +63,7 @@ function icon(instrument: Instrument): Image.ImageLike {
 function marketTag(instrument: Instrument): string {
   if (instrument.kind === "crypto") return "Binance";
   if (instrument.kind === "index") return "Index";
+  if (instrument.kind === "fx") return "Forex";
   return instrument.exchange ?? MARKET_LABELS[instrument.market];
 }
 

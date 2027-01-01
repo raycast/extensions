@@ -120,6 +120,26 @@ function average(values: Array<number | null | undefined>): number | null {
   return numbers.length > 0 ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : null;
 }
 
+export function powerFlowOhmpilots(data: PowerFlowRealtimeDataResponse["Body"]["Data"]): OhmpilotSnapshot[] {
+  const legacyOhmpilotEntries = Object.entries(data.Ohmpilots ?? {});
+  const smartloadOhmpilotEntries = Object.entries(data.Smartloads?.Ohmpilots ?? {});
+  return smartloadOhmpilotEntries.length > 0
+    ? smartloadOhmpilotEntries.map(([id, ohmpilot]) => ({
+        energyWattHours: null,
+        id,
+        powerWatts: finiteOrNull(ohmpilot.P_AC_Total),
+        state: ohmpilot.State ?? null,
+        temperatureCelsius: finiteOrNull(ohmpilot.Temperature),
+      }))
+    : legacyOhmpilotEntries.map(([id, ohmpilot]) => ({
+        energyWattHours: finiteOrNull(ohmpilot.EnergyReal_WAC_Sum_Consumed),
+        id,
+        powerWatts: finiteOrNull(ohmpilot.PowerReal_PAC_Sum),
+        state: finiteOrNull(ohmpilot.CodeOfState),
+        temperatureCelsius: finiteOrNull(ohmpilot.Temperature_Channel_1),
+      }));
+}
+
 export function createSnapshot({
   apiVersion,
   inverterRealtime,
@@ -156,24 +176,8 @@ export function createSnapshot({
       voltageVolts: finiteOrNull(controller?.Voltage_DC),
     };
   });
+  const ohmpilots = powerFlowOhmpilots(powerResponse.Body.Data);
   const legacyOhmpilotEntries = Object.entries(powerResponse.Body.Data.Ohmpilots ?? {});
-  const smartloadOhmpilotEntries = Object.entries(powerResponse.Body.Data.Smartloads?.Ohmpilots ?? {});
-  const ohmpilots: OhmpilotSnapshot[] =
-    smartloadOhmpilotEntries.length > 0
-      ? smartloadOhmpilotEntries.map(([id, ohmpilot]) => ({
-          energyWattHours: null,
-          id,
-          powerWatts: finiteOrNull(ohmpilot.P_AC_Total),
-          state: ohmpilot.State ?? null,
-          temperatureCelsius: finiteOrNull(ohmpilot.Temperature),
-        }))
-      : legacyOhmpilotEntries.map(([id, ohmpilot]) => ({
-          energyWattHours: finiteOrNull(ohmpilot.EnergyReal_WAC_Sum_Consumed),
-          id,
-          powerWatts: finiteOrNull(ohmpilot.PowerReal_PAC_Sum),
-          state: finiteOrNull(ohmpilot.CodeOfState),
-          temperatureCelsius: finiteOrNull(ohmpilot.Temperature_Channel_1),
-        }));
   const legacyOhmpilotEnergies = legacyOhmpilotEntries.map(([, ohmpilot]) =>
     finiteOrNull(ohmpilot.EnergyReal_WAC_Sum_Consumed),
   );

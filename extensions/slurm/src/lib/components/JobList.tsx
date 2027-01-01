@@ -4,7 +4,6 @@ import {
   ActionPanel,
   Alert,
   Color,
-  Detail,
   Icon,
   Keyboard,
   List,
@@ -13,53 +12,76 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { cancelJob, showJob, tailFile, type Job, type JobDetail } from "../slurm";
-import { consumeStreamChunk } from "../logstream";
+import { cancelJob, type Job } from "../slurm";
 import { matchesQuery } from "../search";
 import { type ClusterResult } from "../multi";
 import { showSshErrorToast } from "../errors";
-import { fitSubtitleToRow, gpuLabelFromTres, memFromTres, stateColor } from "../format";
+import { fitSubtitleToRow, stateColor } from "../format";
 import { jobHaystack } from "../jobs";
+import { jobRowAccessories } from "../row-ui";
+import { type JobUsage } from "../job-usage";
+import { type QueueSnapshot, dependencyTargets, queueStanding, userStanding } from "../queue";
+import { estStartOf } from "../use-queues";
+import { type SitePolicy } from "../site";
+import { hiddenJobsNote } from "../explain";
 import { ClusterAuthRow } from "./ClusterAuthRow";
 import { JobDetailView } from "./JobDetailView";
 import { ClusterFilterDropdown, FILTER_ALL, applyClusterFilter, partitionsByCluster } from "./ClusterFilter";
 
 // A cluster-wide queue can hold many thousands of jobs. Instantiating a
-// heavyweight <List.Item> for every one at once exhausts the Raycast worker heap.
+// heavyweight <List.Item> for every one at once exhausts the Raycast worker heap,
+// so rows are rendered in bounded pages and Raycast loads more on scroll.
 const PAGE_SIZE = 100;
+
+type OkCluster = Extract<ClusterResult<Job[]>, { ok: true }>;
 
 type JobListProps = {
   results: ClusterResult<Job[]>[] | undefined;
-  users?: Record<string, string>;
+  /** Current Slurm user per cluster. */
+  users: Record<string, string>;
+  /** Live GPU util / VRAM per cluster and job (job-usage.ts). */
+  usage: Record<string, Record<string, JobUsage>>;
+  /** Queue snapshots for clusters with pending jobs (queue.ts). */
+  queues: Record<string, QueueSnapshot | undefined>;
+  /** Cluster settings, to explain data a cluster hides (site.ts). */
+  policies?: Record<string, SitePolicy | null>;
   isLoading: boolean;
   revalidate: () => void;
+  /** Changes when the dataset changes, to reset pagination. */
   resetKey: string;
   navigationTitle: string;
   emptyDescription: string;
-  includeUserTag?: boolean;
+  /**
+   * "mine": your own jobs — queue chip on pending rows, fairshare in the section
+   * header. "all": everyone's jobs — owner chip on every row.
+   */
+  mode: "mine" | "all";
 };
 
 export function JobList({
   results,
-  users = {},
+  users,
+  usage,
+  queues,
+  policies = {},
   isLoading,
   revalidate,
   resetKey,
   navigationTitle,
   emptyDescription,
-  includeUserTag = false,
+  mode,
 }: JobListProps) {
   const [filter, setFilter] = useState<string>(FILTER_ALL);
   const [searchText, setSearchText] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const partitionsPerCluster = useMemo(
-    () => partitionsByCluster<Job>((results ?? []) as ClusterResult<Job[]>[], (job) => job.partition),
+    () => partitionsByCluster<Job>(results ?? [], (job) => job.partition),
     [results],
   );
 
   const filtered = useMemo(
-    () => applyClusterFilter<Job>((results ?? []) as ClusterResult<Job[]>[], filter, (job) => job.partition),
+    () => applyClusterFilter<Job>(results ?? [], filter, (job) => job.partition),
     [results, filter],
   );
 
@@ -69,7 +91,7 @@ export function JobList({
   }, [resetKey, filter, searchText]);
 
   const allFailures = (results ?? []).filter((result) => !result.ok);
-  const okClusters = filtered.filter((result): result is Extract<ClusterResult<Job[]>, { ok: true }> => result.ok);
+  const okClusters = filtered.filter((result): result is OkCluster => result.ok);
   const { matchesPerHost, shownByHost, totalJobs } = paginateJobs(okClusters, searchText, visibleCount);
 
   return (
@@ -101,16 +123,26 @@ export function JobList({
       {okClusters.map((result) => {
         const jobs = shownByHost.get(result.host);
         if (!jobs || jobs.length === 0) return null;
+        const host = result.host;
+        const queue = queues[host];
+        const me = users[host];
+        const subtitle = [
+          `${matchesPerHost.get(host) ?? 0} jobs`,
+          mode === "mine" ? fairshareSummary(queue, me ?? "") : (hiddenJobsNote(policies[host]) ?? ""),
+        ]
+          .filter(Boolean)
+          .join(" · ");
         return (
-          <List.Section key={result.host} title={result.host} subtitle={`${matchesPerHost.get(result.host) ?? 0} jobs`}>
+          <List.Section key={host} title={host} subtitle={subtitle}>
             {jobs.map((job) => (
               <JobItem
-                key={`${result.host}:${job.jobId}`}
+                key={`${host}:${job.jobId}`}
                 job={job}
-                host={result.host}
-                owned={isOwnedJob(result.host, job, users, includeUserTag)}
-                includeUserTag={includeUserTag}
-                keywords={jobKeywords(result.host, job, includeUserTag)}
+                host={host}
+                mode={mode}
+                owned={mode === "mine" || (!!job.user && !!me && job.user === me)}
+                queue={queue}
+                usage={usage[host]?.[job.jobId] ?? null}
                 onCancelled={revalidate}
               />
             ))}
@@ -121,25 +153,20 @@ export function JobList({
   );
 }
 
-function paginateJobs(
-  clusters: Array<Extract<ClusterResult<Job[]>, { ok: true }>>,
-  searchText: string,
-  visibleCount: number,
-): {
-  matchesPerHost: Map<string, number>;
-  shownByHost: Map<string, Job[]>;
-  totalJobs: number;
-} {
+// We filter the full in-memory dataset ourselves (List filtering disabled) so
+// search spans every job, not just the currently-paginated rows. Flatten the
+// matches in cluster order, then slice to the visible page and regroup into
+// sections — this bounds how many List.Items exist in the tree at once.
+function paginateJobs(clusters: OkCluster[], searchText: string, visibleCount: number) {
   const flat: { host: string; job: Job }[] = [];
   const matchesPerHost = new Map<string, number>();
-  for (const result of clusters) {
-    for (const job of result.data) {
-      if (!matchesQuery(jobHaystack(result.host, job), searchText)) continue;
-      flat.push({ host: result.host, job });
-      matchesPerHost.set(result.host, (matchesPerHost.get(result.host) ?? 0) + 1);
+  for (const cluster of clusters) {
+    for (const job of cluster.data) {
+      if (!matchesQuery(jobHaystack(cluster.host, job), searchText)) continue;
+      flat.push({ host: cluster.host, job });
+      matchesPerHost.set(cluster.host, (matchesPerHost.get(cluster.host) ?? 0) + 1);
     }
   }
-
   const shownByHost = new Map<string, Job[]>();
   for (const { host, job } of flat.slice(0, visibleCount)) {
     const jobs = shownByHost.get(host);
@@ -149,63 +176,77 @@ function paginateJobs(
   return { matchesPerHost, shownByHost, totalJobs: flat.length };
 }
 
-function isOwnedJob(host: string, job: Job, users: Record<string, string>, includeUserTag: boolean): boolean {
-  if (!includeUserTag) return true;
-  return !!job.user && !!users[host] && job.user === users[host];
+// "fairshare 0.020 · 4/4" — your fairshare and its rank among the users who
+// currently have competing pending jobs on this cluster.
+function fairshareSummary(queue: QueueSnapshot | undefined, user: string): string {
+  if (!queue || !user) return "";
+  const s = userStanding(queue, user);
+  // Only the rank: the raw 0–1 value would be a second fairshare metric next
+  // to the priority points the job detail shows.
+  if (s.fairshare == null || s.rank == null || s.rivals < 2) return "";
+  return `fairshare rank ${s.rank}/${s.rivals}`;
 }
 
-function jobKeywords(host: string, job: Job, includeUserTag: boolean): string[] {
-  return includeUserTag
-    ? [host, job.partition, job.state, job.name, job.user ?? "", job.reasonOrNodeList]
-    : [host, job.partition, job.state, job.name, job.reasonOrNodeList];
+// The queue chip on a pending row, replacing the reason chip: "#4/10" when it
+// competes on priority, "after 61933" when it waits on a dependency. Priority
+// goes to the tooltip; the estimated start is the row's time chip.
+function queueTag(queue: QueueSnapshot | undefined, job: Job): { value: string; tooltip: string } | null {
+  if (!queue || !job.state.toUpperCase().startsWith("PENDING")) return null;
+  const st = queueStanding(queue, job.jobId);
+  if (!st) return null;
+  const deps = dependencyTargets(queue, st.job.dependency);
+  if (deps.length) {
+    return {
+      value: `after ${deps.map((d) => d.jobId).join(", ")}`,
+      tooltip: `Waiting for ${deps.map((d) => `${d.jobId} (${d.status})`).join(", ")}`,
+    };
+  }
+  if (st.position == null) return null;
+  const prio = st.job.priority != null ? st.job.priority.toLocaleString("en-US") : "?";
+  return {
+    value: `#${st.position}/${st.of}`,
+    tooltip: `Position ${st.position} of ${st.of} in ${st.job.partition} · priority ${prio}`,
+  };
 }
 
 function JobItem({
   job,
   host,
+  mode,
   owned,
-  includeUserTag,
-  keywords,
+  queue,
+  usage,
   onCancelled,
 }: {
   job: Job;
   host: string;
+  mode: "mine" | "all";
   owned: boolean;
-  includeUserTag: boolean;
-  keywords: string[];
+  queue: QueueSnapshot | undefined;
+  usage: JobUsage | null;
   onCancelled: () => void;
 }) {
   const { push } = useNavigation();
-  const rowTexts = [job.jobId, job.partition, `${job.elapsed} / ${job.timeLimit}`, `${job.cpus} CPU`];
-  const accessories: List.Item.Accessory[] = [
-    { tag: { value: job.partition, color: Color.SecondaryText } },
-    { text: `${job.elapsed} / ${job.timeLimit}` },
-  ];
 
-  if (includeUserTag && job.user) {
-    accessories.unshift({ tag: { value: job.user, color: Color.Blue } });
-    rowTexts.push(job.user);
-  }
-  accessories.push({ text: `${job.cpus} CPU` });
-
-  const mem = memFromTres(job.tres);
-  if (mem) {
-    accessories.push({ text: mem });
-    rowTexts.push(mem);
-  }
-  const gpu = gpuLabelFromTres(job.tres);
-  if (gpu) {
-    accessories.push({ text: gpu });
-    rowTexts.push(gpu);
-  }
+  const { accessories, texts } = jobRowAccessories({
+    ...job,
+    // The owner chip only makes sense when the list mixes users. Your own jobs
+    // carry yellow, matching the node drill-down's "you" colour.
+    user: mode === "all" ? job.user : undefined,
+    userColor: owned ? Color.Yellow : Color.Blue,
+    reason: job.reasonOrNodeList,
+    queueTag: mode === "mine" ? queueTag(queue, job) : null,
+    estStart: estStartOf(queue, job.jobId),
+    usage,
+  });
 
   return (
     <List.Item
       title={job.jobId}
       // The job name is the only element Raycast lets overflow, so truncate it
-      // against the row's character budget. This keeps GPU tags visible.
-      subtitle={fitSubtitleToRow(job.name, rowTexts)}
-      keywords={keywords}
+      // against the row's character budget (title + accessories). This keeps the
+      // accessories (e.g. the GPU chip) visible and shortens the name instead.
+      subtitle={fitSubtitleToRow(job.name, [job.jobId, ...texts])}
       icon={{ source: Icon.Hammer, tintColor: stateColor(job.state) }}
       accessories={accessories}
       actions={
@@ -215,39 +256,8 @@ function JobItem({
             icon={Icon.Eye}
             onAction={() => push(<JobDetailView host={host} jobId={job.jobId} owned={owned} />)}
           />
-          <Action
-            title="Tail StdOut"
-            icon={Icon.Terminal}
-            shortcut={{ modifiers: ["cmd"], key: "t" }}
-            onAction={async () => {
-              const detail = await safeShowJob(host, job.jobId);
-              const out = detail?.fields.StdOut;
-              if (!out) {
-                await showToast({ style: Toast.Style.Failure, title: "No StdOut path" });
-                return;
-              }
-              push(<TailView host={host} path={out} title={`StdOut — ${job.jobId}`} />);
-            }}
-          />
-          <Action
-            title="Tail StdErr"
-            icon={Icon.ExclamationMark}
-            onAction={async () => {
-              const detail = await safeShowJob(host, job.jobId);
-              const errPath = detail?.fields.StdErr;
-              if (!errPath) {
-                await showToast({ style: Toast.Style.Failure, title: "No StdErr path" });
-                return;
-              }
-              push(<TailView host={host} path={errPath} title={`StdErr — ${job.jobId}`} />);
-            }}
-          />
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy Job ID"
-              content={job.jobId}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
-            />
+            <Action.CopyToClipboard title="Copy Job ID" content={job.jobId} shortcut={Keyboard.Shortcut.Common.Copy} />
             <Action
               title="Cancel Job"
               icon={Icon.Stop}
@@ -271,57 +281,6 @@ function JobItem({
               }}
             />
           </ActionPanel.Section>
-        </ActionPanel>
-      }
-    />
-  );
-}
-
-async function safeShowJob(host: string, jobId: string): Promise<JobDetail | null> {
-  try {
-    return await showJob(host, jobId);
-  } catch (err) {
-    await showSshErrorToast(err, host, `Job ${jobId}`);
-    return null;
-  }
-}
-
-function TailView({ host, path, title }: { host: string; path: string; title: string }) {
-  const [lines, setLines] = useState<string[]>([]);
-  const [stopped, setStopped] = useState(false);
-
-  useEffect(() => {
-    const proc = tailFile(host, path);
-    let buffer = "";
-    proc.stdout?.on("data", (chunk: Buffer) => {
-      const { lines: parts, buffer: rest } = consumeStreamChunk(buffer, chunk.toString());
-      buffer = rest;
-      if (parts.length) setLines((prev) => [...prev, ...parts].slice(-500));
-    });
-    proc.stderr?.on("data", (chunk: Buffer) => {
-      const text = chunk.toString().trim();
-      if (text) setLines((prev) => [...prev, `[stderr] ${text}`].slice(-500));
-    });
-    proc.on("exit", () => setStopped(true));
-    return () => {
-      try {
-        proc.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-    };
-  }, [host, path]);
-
-  const md = `# ${title}\n\n\`${path}\` on \`${host}\`\n\n\`\`\`\n${lines.join("\n") || "(waiting for output…)"}\n\`\`\``;
-  return (
-    <Detail
-      isLoading={!stopped && lines.length === 0}
-      markdown={md}
-      navigationTitle={title}
-      actions={
-        <ActionPanel>
-          <Action.CopyToClipboard title="Copy Path" content={path} />
-          <Action.CopyToClipboard title="Copy Buffered Output" content={lines.join("\n")} />
         </ActionPanel>
       }
     />

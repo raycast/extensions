@@ -1,51 +1,79 @@
 import { Detail, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { getSessions, saveSessions } from "./storage";
-import { closeSessionAt, formatTime, getActiveSession, getWorkAndBreak, isoNow, msToClock } from "./utils";
-import { Session } from "./types";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
+import { getBalance } from "./balance";
+import { clockOut } from "./tracking";
+import { getAccount, getWorkCalendar, getSessions } from "./storage";
+import {
+  getDaySummary,
+  getDayTarget,
+  formatDelta,
+  formatTime,
+  getActiveSession,
+  getWorkAndBreak,
+  msToClock,
+} from "./utils";
 
 export default function Command() {
-  const [active, setActive] = useState<Session | null>(null);
-  const [summary, setSummary] = useState<{ work: number; breaks: number; net: number } | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      const sessions = await getSessions();
-      setActive(getActiveSession(sessions) ?? null);
-    })();
-  }, []);
+  const { data: sessions, isLoading, error, revalidate } = usePromise(getSessions);
+  const [summary, setSummary] = useState<string>();
+  const active = !summary && sessions ? getActiveSession(sessions) : undefined;
 
   const endSession = async () => {
-    const sessions = await getSessions();
-    const activeSession = getActiveSession(sessions);
-    if (!activeSession) {
-      await showToast(Toast.Style.Failure, "No active session to clock out");
+    if (!active) return;
+    let result: Awaited<ReturnType<typeof clockOut>>;
+    try {
+      result = await clockOut(active.id);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not clock out" });
+      await revalidate();
       return;
     }
-    const endIso = isoNow();
-    closeSessionAt(activeSession, endIso);
-    await saveSessions(sessions);
+    const { sessions, activeSession, now } = result;
+    const endIso = now.toISOString();
     const totals = getWorkAndBreak(activeSession, endIso);
-    setSummary({ work: totals.totalWork, breaks: totals.breaks, net: totals.net });
-    setActive(null);
+    const sessionSummary = `## Session\n\nElapsed ${msToClock(totals.totalWork)} · Breaks ${msToClock(totals.breaks)} · Net ${msToClock(totals.net)}`;
+    try {
+      const [calendar, account] = await Promise.all([getWorkCalendar(), getAccount()]);
+      const { net } = getDaySummary(sessions, now, endIso).totals;
+      const { targetMs } = getDayTarget(now, calendar);
+      const overtime = account && getBalance(sessions, calendar, account, now);
+      setSummary(
+        [
+          sessionSummary,
+          "## Today",
+          `Net ${msToClock(net)} · Target ${msToClock(targetMs)} · Delta ${formatDelta(net - targetMs)}`,
+          ...(overtime ? [`Overtime if done today **${formatDelta(overtime.ifDoneToday)}**`] : []),
+        ].join("\n\n"),
+      );
+    } catch {
+      setSummary(sessionSummary + "\n\nClocked out. Could not load the daily target or overtime balance.");
+    }
     await showToast(Toast.Style.Success, "Clocked out");
   };
 
-  const summaryMarkdown = summary
-    ? `## Summary\n\nWork: ${msToClock(summary.work)}\nBreaks: ${msToClock(summary.breaks)}\nNet: ${msToClock(summary.net)}`
-    : active
-      ? `## Active Session\n\nStarted: ${formatTime(active.start)}`
-      : "No active session.";
+  const summaryMarkdown =
+    summary ??
+    (isLoading
+      ? "Loading…"
+      : error
+        ? "Could not load sessions"
+        : active
+          ? `## Active Session\n\nStarted: ${formatTime(active.start)}`
+          : "No active session.");
 
   return (
     <Detail
+      isLoading={isLoading}
       markdown={`# Clock Out
 
 End the active work session and show a summary.\n\n${summaryMarkdown}`}
       actions={
-        <ActionPanel>
-          <Action title="End Session" onAction={endSession} />
-        </ActionPanel>
+        active ? (
+          <ActionPanel>
+            <Action title="End Session" onAction={endSession} />
+          </ActionPanel>
+        ) : undefined
       }
     />
   );

@@ -74,7 +74,7 @@ export function stateFor(id: StateId, detail: { fabricPath?: string; pattern?: s
     },
     "youtube-background": {
       title: "Running in the background",
-      description: "Videos take a while. A notification says when it's done; see Show Background Runs.",
+      description: "Videos take a while. A notification says when it's done; see Fabric History.",
       action: "none",
     },
     "bad-key": {

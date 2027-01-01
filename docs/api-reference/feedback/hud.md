@@ -15,7 +15,12 @@ A HUD will automatically hide the main window and show a compact message at the 
 ```typescript
 async function showHUD(
   title: string,
-  options?: { clearRootSearch?: boolean; popToRootType?: PopToRootType }
+  options?: {
+    clearRootSearch?: boolean;
+    popToRootType?: PopToRootType;
+    primaryAction?: HUDAction;
+    secondaryAction?: HUDAction;
+  }
 ): Promise<void>;
 ```
 
@@ -39,6 +44,21 @@ export default async function Command() {
 }
 ```
 
+A single action appears as a button. With two actions, the HUD shows a menu instead. Selecting an action dismisses the HUD. The promise returned by `showHUD` resolves when the HUD appears, without waiting for a selection.
+
+Tools and no-view commands launched in the background can show a plain HUD, but passing an action rejects the promise because the worker exits when the entry point returns.
+
+```typescript
+import { Clipboard, showHUD } from "@raycast/api";
+
+export default async function Command() {
+  await showHUD("Link ready", {
+    primaryAction: { title: "Copy Link", onAction: () => Clipboard.copy("https://raycast.com") },
+    secondaryAction: { title: "Copy Title", onAction: () => Clipboard.copy("Raycast") },
+  });
+}
+```
+
 #### Parameters
 
 <FunctionParametersTableFromJSDoc name="showHUD" />
@@ -46,3 +66,13 @@ export default async function Command() {
 #### Return
 
 A Promise that resolves when the HUD is shown.
+
+## Types
+
+### HUDAction
+
+An action the user can select on a [HUD](#showhud).
+
+#### Properties
+
+<InterfaceTableFromJSDoc name="HUDAction" />

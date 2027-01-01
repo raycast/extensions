@@ -1,5 +1,9 @@
 # Prism Launcher Changelog
 
+## [Fix] - 2026-12-01
+
+- Fix the Join Server command crashing with "Something went wrong" by reading servers.dat with `nbtify` instead of `prismarine-nbt`
+
 ## [New Addition] - 2026-09-18
 
 - Add command: Minecraft Screenshots – browse an instance's screenshots in a gallery, with actions to copy, save, open, show in Finder or delete

@@ -1,12 +1,13 @@
 import { Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
-import type { SupportedLanguage } from "../types";
-import { formatRaycastError } from "../utils";
+import type { SupportedLanguage, SupportedNativeLanguage } from "../types";
+import { formatRaycastError, getLanguageDisplayName } from "../utils";
 
 export interface CurrentLanguageActionsProps {
   languages: SupportedLanguage[];
   currentLanguage?: SupportedLanguage;
-  nativeLanguage?: SupportedLanguage;
+  nativeLanguage?: SupportedNativeLanguage;
   supportedLanguages?: SupportedLanguage[];
+  supportedNativeLanguages?: SupportedNativeLanguage[];
   isLoadingSupportedLanguages?: boolean;
   setCurrentLanguage: (language: SupportedLanguage) => Promise<void>;
   addLanguage?: (languageCode: string) => Promise<void>;
@@ -21,6 +22,7 @@ export function CurrentLanguageActions({
   currentLanguage,
   nativeLanguage,
   supportedLanguages = [],
+  supportedNativeLanguages = [],
   isLoadingSupportedLanguages = false,
   setCurrentLanguage,
   addLanguage,
@@ -51,7 +53,7 @@ export function CurrentLanguageActions({
       showToast({
         style: Toast.Style.Success,
         title: "Study language changed",
-        message: language.languageName,
+        message: getLanguageDisplayName(language),
       });
     } catch (error) {
       showToast({
@@ -73,7 +75,7 @@ export function CurrentLanguageActions({
       showToast({
         style: Toast.Style.Success,
         title: "Study language added",
-        message: language.languageName,
+        message: getLanguageDisplayName(language),
       });
     } catch (error) {
       showToast({
@@ -103,7 +105,7 @@ export function CurrentLanguageActions({
       showToast({
         style: Toast.Style.Success,
         title: "Study language removed",
-        message: language.languageName,
+        message: getLanguageDisplayName(language),
       });
     } catch (error) {
       showToast({
@@ -114,7 +116,7 @@ export function CurrentLanguageActions({
     }
   }
 
-  async function handleNativeLanguageChange(language: SupportedLanguage) {
+  async function handleNativeLanguageChange(language: SupportedNativeLanguage) {
     if (!setNativeLanguage) {
       return;
     }
@@ -129,7 +131,7 @@ export function CurrentLanguageActions({
       showToast({
         style: Toast.Style.Success,
         title: "Native language changed",
-        message: language.languageName,
+        message: getLanguageDisplayName(language),
       });
     } catch (error) {
       showToast({
@@ -167,15 +169,18 @@ export function CurrentLanguageActions({
 
   return (
     <>
-      <ActionPanel.Submenu icon={Icon.Globe} title={`Study Language: ${selectedLanguage.languageName}`}>
-        {languages.map((language) => (
-          <Action
-            key={language.languageCode}
-            icon={language.languageCode === selectedLanguage.languageCode ? Icon.CheckCircle : Icon.Circle}
-            title={language.languageName}
-            onAction={() => handleLanguageChange(language)}
-          />
-        ))}
+      <ActionPanel.Submenu icon={Icon.Globe} title={`Study Language: ${getLanguageDisplayName(selectedLanguage)}`}>
+        {languages.map((language) => {
+          const label = getLanguageDisplayName(language);
+          return (
+            <Action
+              key={language.languageCode}
+              icon={language.languageCode === selectedLanguage.languageCode ? Icon.CheckCircle : Icon.Circle}
+              title={label}
+              onAction={() => handleLanguageChange(language)}
+            />
+          );
+        })}
         {!hasAlternativeLanguage && (
           <Action
             icon={Icon.Info}
@@ -198,7 +203,7 @@ export function CurrentLanguageActions({
             availableLanguagesToAdd.map((language) => (
               <Action
                 key={language.languageCode}
-                title={language.languageName}
+                title={getLanguageDisplayName(language)}
                 onAction={() => handleAddLanguage(language)}
               />
             ))}
@@ -216,8 +221,8 @@ export function CurrentLanguageActions({
               icon={Icon.Trash}
               title={
                 language.languageCode === selectedLanguage.languageCode
-                  ? `${language.languageName} (Current)`
-                  : language.languageName
+                  ? `${getLanguageDisplayName(language)} (Current)`
+                  : getLanguageDisplayName(language)
               }
               style={Action.Style.Destructive}
               onAction={() => handleRemoveLanguage(language)}
@@ -227,19 +232,22 @@ export function CurrentLanguageActions({
       )}
 
       {setNativeLanguage && removeNativeLanguage && (
-        <ActionPanel.Submenu icon={Icon.Pin} title={`Native Language: ${nativeLanguage?.languageName ?? "Not Set"}`}>
+        <ActionPanel.Submenu
+          icon={Icon.Pin}
+          title={`Native Language: ${nativeLanguage ? getLanguageDisplayName(nativeLanguage) : "Not Set"}`}
+        >
           <Action
             icon={nativeLanguage ? Icon.Circle : Icon.CheckCircle}
             title="Not Set"
             onAction={handleNativeLanguageRemoval}
           />
-          {isLoadingSupportedLanguages && <Action icon={Icon.Clock} title="Loading Supported Languages…" />}
+          {isLoadingSupportedLanguages && <Action icon={Icon.Clock} title="Loading Native Languages…" />}
           {!isLoadingSupportedLanguages &&
-            supportedLanguages.map((language) => (
+            supportedNativeLanguages.map((language) => (
               <Action
                 key={language.languageCode}
                 icon={language.languageCode === nativeLanguage?.languageCode ? Icon.CheckCircle : Icon.Circle}
-                title={language.languageName}
+                title={getLanguageDisplayName(language)}
                 onAction={() => handleNativeLanguageChange(language)}
               />
             ))}

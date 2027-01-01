@@ -8,8 +8,10 @@
   "author": "pernielsentikaer",
   "contributors": [
     "yusifaliyevpro",
-    "j3lte",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "platforms": [
     "Windows",

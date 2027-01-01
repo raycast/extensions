@@ -4,8 +4,7 @@ import { join } from "path";
 import { environment } from "@raycast/api";
 
 const LOCK_FILE_NAME = "cli-install.lock";
-// The lock file is passed as the 4th stdio entry, which the child sees as fd 3. Keep this in
-// step with `acquireBrewLock` and `runProcessWithLifetime`.
+// The supervisor expects the lock in the fourth stdio slot (fd 3).
 const LOCK_FILE_DESCRIPTOR = 3;
 const LOCKF_PATH = "/usr/bin/lockf";
 const BASH_PATH = "/bin/bash";

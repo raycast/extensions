@@ -24,7 +24,7 @@ import {
 } from "./lib/hyperliquid";
 import { getHyperliquidTradeUrl } from "./lib/navigation";
 import { getStoredFavorites, getStoredWallets, setStoredFavorites } from "./lib/raycast-storage";
-import { toggleFavoriteCoin } from "./lib/storage";
+import { favoriteKey, toggleFavoriteCoin } from "./lib/storage";
 import type { CandleInterval, MarketRow, PositionRow } from "./lib/types";
 import { useLiveMids } from "./lib/use-live-mids";
 
@@ -77,7 +77,9 @@ function raycastColor(color: ReturnType<typeof getSignedColor>): Color {
 function applyView(markets: MarketRow[], view: MarketView, favorites: string[], favoriteSet: Set<string>): MarketRow[] {
   switch (view) {
     case "favorites":
-      return prioritizeFavoriteMarkets(markets, favorites).filter((market) => favoriteSet.has(market.coin));
+      return prioritizeFavoriteMarkets(markets, favorites).filter((market) =>
+        favoriteSet.has(favoriteKey(market.coin)),
+      );
     case "gainers":
       return sortMarkets(markets, "gainers");
     case "losers":
@@ -138,7 +140,7 @@ export default function Command() {
           subtitle={`OI ${formatCompactUsd(overview.totalOpenInterestUsd)}`}
         >
           {visibleMarkets.map((market) => {
-            const isFavorite = favoriteSet.has(market.coin);
+            const isFavorite = favoriteSet.has(favoriteKey(market.coin));
             const changeColor = raycastColor(getSignedColor(market.dayChange));
             return (
               <List.Item

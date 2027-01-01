@@ -45,6 +45,7 @@ import {
   Attachment,
   AttachmentResponse,
 } from "../types";
+import { parseFreeAgentErrorMessage } from "../utils/invoice";
 
 const BASE_URL = "https://api.FreeAgent.com/v2";
 const USER_AGENT = "Raycast FreeAgent Extension";
@@ -73,7 +74,8 @@ async function makeRequest<T>(endpoint: string, accessToken: string, options?: R
   });
 
   if (!response.ok) {
-    throw new FreeAgentError(`HTTP error! status: ${response.status}`, response.status);
+    const errorText = await response.text().catch(() => "");
+    throw new FreeAgentError(parseFreeAgentErrorMessage(errorText, response.status), response.status);
   }
 
   // Some endpoints return an empty body (e.g. 204 No Content, or DELETE).
@@ -121,9 +123,16 @@ export async function fetchInvoices(accessToken: string): Promise<Invoice[]> {
   return data.invoices || [];
 }
 
+export async function fetchOpenInvoices(accessToken: string): Promise<Invoice[]> {
+  return fetchAllPages<Invoice, InvoicesResponse>(
+    "/invoices?view=open_or_overdue",
+    accessToken,
+    (data) => data.invoices,
+  );
+}
+
 export async function fetchContacts(accessToken: string, view: "active" | "all" = "active"): Promise<Contact[]> {
-  const data = await makeRequest<ContactsResponse>(`/contacts?view=${view}`, accessToken);
-  return data.contacts || [];
+  return fetchAllPages<Contact, ContactsResponse>(`/contacts?view=${view}`, accessToken, (data) => data.contacts);
 }
 
 export async function fetchTimelineItems(accessToken: string): Promise<TimelineItem[]> {
@@ -224,6 +233,16 @@ export async function updateTimeslip(
 
 export async function deleteTimeslip(accessToken: string, timeslipId: string): Promise<void> {
   await makeRequest<void>(`/timeslips/${timeslipId}`, accessToken, { method: "DELETE" });
+}
+
+export async function startTimer(accessToken: string, timeslipId: string): Promise<Timeslip> {
+  const data = await makeRequest<TimeslipResponse>(`/timeslips/${timeslipId}/timer`, accessToken, { method: "POST" });
+  return data.timeslip;
+}
+
+export async function stopTimer(accessToken: string, timeslipId: string): Promise<Timeslip> {
+  const data = await makeRequest<TimeslipResponse>(`/timeslips/${timeslipId}/timer`, accessToken, { method: "DELETE" });
+  return data.timeslip;
 }
 
 export async function fetchProjects(accessToken: string, view: "active" | "all" = "active"): Promise<Project[]> {

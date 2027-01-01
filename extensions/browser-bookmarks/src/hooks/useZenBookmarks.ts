@@ -3,12 +3,11 @@ import { readFile } from "fs";
 import path from "path";
 import { promisify } from "util";
 
-import { environment } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import ini from "ini";
 import { useMemo, useEffect } from "react";
-import initSqlJs, { Database } from "sql.js";
 
+import { type Folder, readZenBookmarks } from "../utils/zenBookmarks";
 import { BROWSERS_BUNDLE_ID, getBrowserDataPath } from "./useAvailableBrowsers";
 
 const read = promisify(readFile);
@@ -61,69 +60,6 @@ async function getZenProfiles() {
   });
 
   return { profiles, defaultProfile };
-}
-
-type Folder = {
-  id: number;
-  parentId: number;
-  title: string;
-  guid: string;
-};
-
-function getZenFolders(db: Database) {
-  const folders = [];
-  const statement = db.prepare(
-    `
-      SELECT moz_bookmarks.id AS id,
-        moz_bookmarks.parent AS parentId,
-        moz_bookmarks.title AS title,
-        moz_bookmarks.guid AS guid
-      FROM moz_bookmarks
-      WHERE moz_bookmarks.type = 2
-        AND moz_bookmarks.title IS NOT NULL
-        AND moz_bookmarks.title <> ''
-        AND moz_bookmarks.fk IS NULL;
-    `,
-  );
-
-  while (statement.step()) {
-    const row = statement.getAsObject() as Folder;
-    folders.push(row);
-  }
-
-  statement.free();
-  return folders;
-}
-
-type Bookmark = {
-  id: number;
-  parentId: number;
-  title: string;
-  urlString: string;
-};
-
-function getZenBookmarks(db: Database) {
-  const bookmarks = [];
-  const statement = db.prepare(
-    `
-      SELECT moz_places.id AS id,
-        moz_bookmarks.parent AS parentId,
-        moz_bookmarks.title AS title,
-        moz_places.url AS urlString
-      FROM moz_bookmarks LEFT JOIN moz_places ON moz_bookmarks.fk = moz_places.id
-      WHERE moz_bookmarks.type = 1
-        AND moz_bookmarks.title IS NOT NULL
-        AND moz_places.url IS NOT NULL;
-    `,
-  );
-
-  while (statement.step()) {
-    const row = statement.getAsObject() as Bookmark;
-    bookmarks.push(row);
-  }
-
-  statement.free();
-  return bookmarks;
 }
 
 function processFolderHierarchy(folders: Folder[]): Folder[] {
@@ -208,20 +144,8 @@ export default function useZenBookmarks(enabled: boolean) {
         return null;
       }
 
-      const buffer = new Uint8Array(await read(dbPath));
-      const wasmBinaryBuffer = await read(path.join(environment.assetsPath, "sql-wasm.wasm"));
-      const wasmBinary =
-        wasmBinaryBuffer instanceof Uint8Array
-          ? (wasmBinaryBuffer.buffer as ArrayBuffer)
-          : (new Uint8Array(wasmBinaryBuffer).buffer as ArrayBuffer);
-      const SQL = await initSqlJs({ wasmBinary });
-      const db = new SQL.Database(buffer);
-
-      const rawFolders = getZenFolders(db);
-      const folders = processFolderHierarchy(rawFolders);
-      const bookmarks = getZenBookmarks(db);
-
-      return { folders, bookmarks };
+      const { folders, bookmarks } = await readZenBookmarks(dbPath);
+      return { folders: processFolderHierarchy(folders), bookmarks };
     },
     [currentProfile, enabled],
   );

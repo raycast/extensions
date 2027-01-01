@@ -1,6 +1,6 @@
 import { Color, Icon, Image, List } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
-import { Account, AccountOrJar, AccountType, CurrencyRate, Jar } from "../types";
+import { Account, AccountOrJar, AccountType, Currency, CurrencyRate, Jar } from "../types";
 import { SEND_BASE_URL, accountTypeColors, accountTypeOrder, accountTypeTitles } from "../data/constants";
 import { formatCurrency } from "./currency";
 import { satisfiesTexts } from "./common";
@@ -107,6 +107,18 @@ export function compareJarsByGoal(a: Jar, b: Jar) {
   return getJarGoalGroup(a) - getJarGoalGroup(b);
 }
 
+/**
+ * Jars with a goal not reached yet first, then the ones with a reached goal, then jars without a goal.
+ * Within each group, pinned jars come first, in their pinned order, then the rest in monobank's order.
+ */
+export function sortJars(jars: Jar[], pinnedIds: string[]) {
+  const rank = (jar: Jar) => {
+    const index = pinnedIds.indexOf(jar.id);
+    return index === -1 ? pinnedIds.length : index;
+  };
+  return [...jars].sort((a, b) => compareJarsByGoal(a, b) || rank(a) - rank(b));
+}
+
 // Hex colors, not `Color.Green`: the progress ring is an SVG, and the menu bar draws a Raycast color name in it as black.
 export const progressColors = {
   green: { light: "#34C759", dark: "#30D158" },
@@ -170,21 +182,24 @@ export function getMenuBarJar(jars: Jar[], selectedId: string, pinnedIds: string
   );
 }
 
-/** An amount for the menu bar: without decimals when it's whole, e.g. "50 000 ₴", else with them, e.g. "0.01 ₴". */
-function formatShortAmount(amount: number, jar: Jar) {
-  return formatCurrency(amount, jar.currency.code, Number.isInteger(amount) ? 0 : 2);
+/**
+ * An amount where space is short, like the menu bar or a widget: without decimals when it's whole, e.g. "50 000 ₴",
+ * else with them, e.g. "0.01 ₴".
+ */
+export function formatShortAmount(amount: number, currency: Currency) {
+  return formatCurrency(amount, currency.code, Number.isInteger(amount) ? 0 : 2);
 }
 
 /** A jar's balance and goal, e.g. "12 300 ₴ / 50 000 ₴", or just the balance without a goal. */
 export function formatJarBalanceAndGoal(jar: Jar) {
-  const balance = formatShortAmount(jar.balance, jar);
-  return jar.goal ? `${balance} / ${formatShortAmount(jar.goal, jar)}` : balance;
+  const balance = formatShortAmount(jar.balance, jar.currency);
+  return jar.goal ? `${balance} / ${formatShortAmount(jar.goal, jar.currency)}` : balance;
 }
 
 /** The menu bar title for `jar`, or undefined to show only the icon. Jars without a goal show their balance. */
 export function getJarMenuBarTitle(jar: Jar, mode: JarMenuBarTitle) {
   if (mode === "none") return undefined;
-  if (!jar.goal || mode === "balance") return formatShortAmount(jar.balance, jar);
+  if (!jar.goal || mode === "balance") return formatShortAmount(jar.balance, jar.currency);
   if (mode === "balanceAndGoal") return formatJarBalanceAndGoal(jar);
   return formatJarPercentage(jar);
 }

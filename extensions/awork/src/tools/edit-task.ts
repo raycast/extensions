@@ -1,3 +1,5 @@
+import { notifyWidgets } from "../composables/WidgetChanges";
+import { recordActivity } from "../composables/ActivityHistory";
 import { LocalStorage, Tool } from "@raycast/api";
 import { requireAworkUuid } from "../composables/CreateTaskTool";
 import {
@@ -155,6 +157,8 @@ export default async (input: Input) => {
   }
 
   await updateTask(accessToken, task, values);
+  await recordActivity({ kind: "task", id: task.id });
+  await notifyWidgets("tasks");
   const workspaceUrl = await LocalStorage.getItem<string>("URL");
   return {
     id: task.id,

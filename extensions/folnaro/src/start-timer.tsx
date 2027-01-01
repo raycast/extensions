@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { BRAND_ACCENT } from "./lib/brand";
 import type { FolnaroApi } from "./lib/folnaro";
 import { elapsedSeconds, formatDuration, formatTime, isoDay } from "./lib/format";
+import { LoadErrorView, LockedView } from "./lib/load-error";
 import { t } from "./lib/text";
 import { openFolnaro, showError, useFolnaro } from "./lib/raycast";
 import {
@@ -93,8 +94,9 @@ async function start(
 export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const api = useFolnaro();
   const [searchText, setSearchText] = useState("");
-  const { data, isLoading, revalidate } = usePromise(() => load(api), [], {
-    onError: (error) => void showError(error),
+  const { data, error, isLoading, revalidate } = usePromise(() => load(api), [], {
+    // The list itself says what went wrong (LoadErrorView), so there is no toast.
+    onError: () => undefined,
   });
   const launchedFor = props.launchContext?.projectId;
   const startedFromContext = useRef(false);
@@ -114,26 +116,36 @@ export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchCo
     }
   };
 
-  // "Start Timer for Project" in Search Folnaro launches this command with the project.
+  // "Start Timer for Project" in Search Folnaro launches this command with the project. While time tracking is
+  // off the launch stays open, so Try Again starts it. A start that fails is not repeated by the reload after it.
   useEffect(() => {
-    if (!launchedFor || !data || startedFromContext.current) return;
+    if (!launchedFor || !data?.canStart || startedFromContext.current) return;
     startedFromContext.current = true;
-    if (data.canStart && known.projects.has(launchedFor)) void run({ projectId: launchedFor });
+    if (known.projects.has(launchedFor)) void run({ projectId: launchedFor });
   }, [launchedFor, data]);
+
+  if (error) {
+    return (
+      <List
+        isLoading={isLoading}
+        searchBarPlaceholder={t("timer.placeholder")}
+        onSearchTextChange={setSearchText}
+        filtering={false}
+      >
+        <LoadErrorView api={api} error={error} onRetry={revalidate} />
+      </List>
+    );
+  }
 
   if (data && !data.canStart) {
     return (
-      <List>
-        <List.EmptyView
-          icon={Icon.Lock}
-          title={t("timer.locked.title")}
-          description={t("timer.locked.description")}
-          actions={
-            <ActionPanel>
-              <Action title={t("action.openFolnaro")} icon={Icon.AppWindow} onAction={() => openFolnaro()} />
-            </ActionPanel>
-          }
-        />
+      <List
+        isLoading={isLoading}
+        searchBarPlaceholder={t("timer.placeholder")}
+        onSearchTextChange={setSearchText}
+        filtering={false}
+      >
+        <LockedView title={t("timer.locked.title")} description={t("timer.locked.description")} onRetry={revalidate} />
       </List>
     );
   }

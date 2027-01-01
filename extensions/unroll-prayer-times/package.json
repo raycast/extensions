@@ -1,0 +1,285 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "unroll-prayer-times",
+  "title": "Unroll Prayer Times",
+  "description": "See Islamic prayer times with a live countdown widget in Root Search, the next prayer in the menu bar, a monthly timetable and the Qibla direction.",
+  "icon": "extension-icon.png",
+  "author": "Unroll",
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "prayer",
+    "salah",
+    "namaz",
+    "adhan",
+    "azan",
+    "islam",
+    "muslim",
+    "qibla",
+    "ramadan",
+    "iftar"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "prayer-times",
+      "title": "Show Prayer Times",
+      "description": "Today's and tomorrow's prayer times, with how long until the next one.",
+      "mode": "view"
+    },
+    {
+      "name": "next-prayer",
+      "title": "Next Prayer",
+      "description": "Tells you which prayer is next and how long until it starts.",
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Show Next Prayer in Menu Bar",
+      "description": "Keeps the next prayer and a countdown to it in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "menuBarStyle",
+          "title": "Menu Bar Shows",
+          "description": "What sits beside the icon in the menu bar.",
+          "type": "dropdown",
+          "required": false,
+          "default": "countdown",
+          "data": [
+            {
+              "title": "Prayer and Countdown (Asr 1h 12m)",
+              "value": "countdown"
+            },
+            {
+              "title": "Prayer and Time (Asr 14:32)",
+              "value": "time"
+            },
+            {
+              "title": "Countdown Only (1h 12m)",
+              "value": "short"
+            },
+            {
+              "title": "Icon Only",
+              "value": "icon"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "monthly-timetable",
+      "title": "Show Monthly Timetable",
+      "description": "Every prayer time for the month, day by day, ready to copy.",
+      "mode": "view"
+    },
+    {
+      "name": "qibla",
+      "title": "Find Qibla",
+      "description": "The direction of the Kaaba in Makkah from where you are, as a compass bearing.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "next-prayer",
+      "title": "Next Prayer",
+      "description": "A live countdown to the next prayer in its own color.",
+      "interval": "5m"
+    },
+    {
+      "name": "prayer-times",
+      "title": "Prayer Times",
+      "description": "Today's five prayers and sunrise, starting with the one that is on now.",
+      "interval": "15m"
+    },
+    {
+      "name": "ramadan",
+      "title": "Ramadan Countdown",
+      "description": "Days until Ramadan, and in Ramadan a countdown to iftar and to the end of suhoor.",
+      "interval": "15m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "city",
+      "title": "City",
+      "description": "Where to show prayer times for. Leave it empty to use your approximate location from your internet connection.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Copenhagen, Denmark"
+    },
+    {
+      "name": "method",
+      "title": "Calculation Method",
+      "description": "How Fajr and Isha are worked out. Automatic uses your country's own method, or the Muslim World League where there is none.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Automatic (Your Country's Own)",
+          "value": "auto"
+        },
+        {
+          "title": "Muslim World League",
+          "value": "3"
+        },
+        {
+          "title": "Diyanet İşleri Başkanlığı, Turkey",
+          "value": "13"
+        },
+        {
+          "title": "Islamic Society of North America",
+          "value": "2"
+        },
+        {
+          "title": "Umm Al-Qura University, Makkah",
+          "value": "4"
+        },
+        {
+          "title": "Egyptian General Authority of Survey",
+          "value": "5"
+        },
+        {
+          "title": "University of Islamic Sciences, Karachi",
+          "value": "1"
+        },
+        {
+          "title": "Moonsighting Committee Worldwide",
+          "value": "15"
+        },
+        {
+          "title": "Union des Organisations Islamiques de France",
+          "value": "12"
+        },
+        {
+          "title": "Gulf Region",
+          "value": "8"
+        },
+        {
+          "title": "Kuwait",
+          "value": "9"
+        },
+        {
+          "title": "Qatar",
+          "value": "10"
+        },
+        {
+          "title": "Dubai",
+          "value": "16"
+        },
+        {
+          "title": "Majlis Ugama Islam Singapura",
+          "value": "11"
+        },
+        {
+          "title": "JAKIM, Malaysia",
+          "value": "17"
+        },
+        {
+          "title": "Kementerian Agama Republik Indonesia",
+          "value": "20"
+        },
+        {
+          "title": "Spiritual Administration of Muslims of Russia",
+          "value": "14"
+        },
+        {
+          "title": "Tunisia",
+          "value": "18"
+        },
+        {
+          "title": "Algeria",
+          "value": "19"
+        },
+        {
+          "title": "Morocco",
+          "value": "21"
+        },
+        {
+          "title": "Comunidade Islâmica de Lisboa",
+          "value": "22"
+        },
+        {
+          "title": "Ministry of Awqaf, Jordan",
+          "value": "23"
+        },
+        {
+          "title": "Institute of Geophysics, University of Tehran",
+          "value": "7"
+        },
+        {
+          "title": "Jafari, Shia Ithna-Ashari",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "school",
+      "title": "Asr",
+      "description": "Hanafi Asr starts when a shadow is twice its object's length, the standard Asr when it is the same length.",
+      "type": "dropdown",
+      "required": false,
+      "default": "0",
+      "data": [
+        {
+          "title": "Standard (Shafi'i, Maliki, Hanbali)",
+          "value": "0"
+        },
+        {
+          "title": "Hanafi",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "timeFormat",
+      "title": "Time Format",
+      "description": "How times are written.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Like My System",
+          "value": "auto"
+        },
+        {
+          "title": "24-Hour (14:32)",
+          "value": "24"
+        },
+        {
+          "title": "12-Hour (2:32 PM)",
+          "value": "12"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

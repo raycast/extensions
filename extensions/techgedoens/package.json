@@ -393,6 +393,14 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "article-overview",
+      "title": "Techgedöns Articles",
+      "description": "Shows unread status and the latest Techgedöns articles",
+      "interval": "1h"
+    }
+  ],
   "tools": [
     {
       "name": "search-articles",
@@ -421,15 +429,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.4.1",
-    "@raycast/utils": "^2.3.1",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "rss-parser": "^3.13.0",
     "turndown": "^7.2.4"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "@types/turndown": "5.0.6",
     "eslint": "^10.0.0",
     "prettier": "^3.0.0",

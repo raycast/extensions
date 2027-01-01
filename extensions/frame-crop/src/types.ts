@@ -1,7 +1,7 @@
 export interface Artwork {
   id: number;
   image_id: string;
-  profile_link: string;
+  profile_link: string | null;
   profile_image: string;
   username: string;
   full_url: string;

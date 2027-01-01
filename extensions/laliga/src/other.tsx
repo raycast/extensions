@@ -1,16 +1,12 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
-import { getMatches, getSubscriptionRounds } from "./api";
+import { currentSeasonYear, getMatches, getSubscriptionRounds } from "./api";
 import Matchday from "./components/matchday";
 import { Match, Round } from "./types";
 
-const date = new Date();
-const currentYear = date.getFullYear();
-const currentMonth = date.getMonth();
-
-const year = currentMonth >= 6 ? currentYear : currentYear - 1;
+const year = currentSeasonYear();
 
 const competitions = [
   {
@@ -54,7 +50,15 @@ export default function OtherCompetitions() {
   const { data: fixtures, isLoading } = usePromise(
     async (round: Round | undefined) => {
       const gameweeks =
-        round?.gameweeks.sort((a, b) => a.week - b.week).map((gw) => getMatches(competition, gw.week)) ?? [];
+        round?.gameweeks
+          .sort((a, b) => a.week - b.week)
+          // A gameweek that fails to load leaves out only its own matches.
+          .map((gw) =>
+            getMatches(competition, gw.week).catch((e) => {
+              showFailureToast(e);
+              return [];
+            }),
+          ) ?? [];
       const data = await Promise.all(gameweeks);
 
       let matches: Match[] = [];

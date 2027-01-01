@@ -4,16 +4,17 @@ import { basename } from "node:path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUDIT_SINCE, listVulnerabilities } from "./mise/audit";
 import type { MiseLocation } from "./mise/locate";
-import { upgrade } from "./mise/operations";
+import { upgrade, upgradeAll, upgradeVulnerable, type MiseOperation } from "./mise/operations";
 import { currentOutdated, listOutdated, outdatedSubtitle, outdatedVersions, type OutdatedTool } from "./mise/outdated";
 import { atLeast } from "./mise/version";
-import { miseCommandLine } from "./terminal/script";
+import { miseCommandLine, upgradeInTerminal } from "./terminal/script";
+import { DeprecatedItem } from "./ui/Deprecated";
 import { LoadError, loadErrorInView } from "./ui/LoadError";
 import { MiseUpdateListItem } from "./ui/MiseUpdate";
 import { MissingMise } from "./ui/MissingMise";
-import { outdatedOptions, readPreferences, upgradeOptions, type MisePreferences } from "./ui/preferences";
+import { auditOptions, outdatedOptions, readPreferences, upgradeOptions, type MisePreferences } from "./ui/preferences";
 import { RunInTerminalAction } from "./ui/runInTerminal";
-import { runOperation } from "./ui/runOperation";
+import { reviewAndRetry, runOperation } from "./ui/runOperation";
 import { useCommandSubtitle } from "./ui/useCommandSubtitle";
 import { useMise } from "./ui/useMise";
 import { VulnerableItem } from "./ui/Vulnerable";
@@ -34,7 +35,7 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
   const data = currentOutdated(outdated.data);
   const auditSupported = atLeast(location.version, AUDIT_SINCE);
   // The audit only adds a section, so a failure to run it leaves the section off.
-  const audit = useCachedPromise(listVulnerabilities, [location], {
+  const audit = useCachedPromise(listVulnerabilities, [location, auditOptions(prefs, location)], {
     execute: auditSupported,
     onError: () => undefined,
   });
@@ -50,17 +51,27 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
     launchCommand({ name: "outdated-tools", type: LaunchType.Background }).catch(() => undefined);
   }, [revalidate]);
 
+  const tools = data?.tools ?? [];
+  const all = upgradeAll(upgradeOptions(prefs, location), data);
   useEffect(() => {
     if (!upgradeOnLaunch || launchHandled.current) return;
+    if (prefs.includeInactive && !data) return;
     launchHandled.current = true;
-    const op = upgrade(upgradeOnLaunch === "all" ? undefined : upgradeOnLaunch, upgradeOptions(prefs, location));
+    const op =
+      upgradeOnLaunch === "all"
+        ? all
+        : upgrade(
+            upgradeOnLaunch,
+            upgradeOptions(prefs, location, tools.find((tool) => tool.name === upgradeOnLaunch)?.inactive),
+          );
     runOperation(location, op, refresh);
-  }, [location, upgradeOnLaunch, refresh, prefs]);
+  }, [location, upgradeOnLaunch, refresh, prefs, tools, all, data]);
 
-  const tools = data?.tools ?? [];
   const unchecked = data?.unchecked ?? [];
+  const deprecated = data?.deprecated ?? [];
   const vulnerable = auditSupported ? (audit.data ?? []) : [];
   const auditLoading = auditSupported && audit.isLoading;
+  const upgradeAllVulnerable = upgradeVulnerable(upgradeOptions(prefs, location), vulnerable);
 
   return (
     <List
@@ -74,6 +85,7 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
         !outdated.isLoading &&
         !auditLoading &&
         unchecked.length === 0 &&
+        deprecated.length === 0 &&
         vulnerable.length === 0 && (
           <List.EmptyView icon={Icon.CheckCircle} title="All tools up to date" description="Nothing to upgrade" />
         )
@@ -86,8 +98,8 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
             <VulnerableItem
               key={`${item.tool}@${item.version}`}
               vulnerable={item}
+              upgradeAll={upgradeAllVulnerable}
               location={location}
-              prefs={prefs}
               refresh={refresh}
               revalidate={revalidate}
             />
@@ -100,11 +112,19 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
             <ToolItem
               key={tool.name}
               tool={tool}
+              upgradeAll={all}
               location={location}
               prefs={prefs}
               refresh={refresh}
               revalidate={revalidate}
             />
+          ))}
+        </List.Section>
+      )}
+      {deprecated.length > 0 && (
+        <List.Section title="Deprecated" subtitle={String(deprecated.length)}>
+          {deprecated.map((tool) => (
+            <DeprecatedItem key={tool.name} tool={tool} revalidate={revalidate} />
           ))}
         </List.Section>
       )}
@@ -136,21 +156,23 @@ function OutdatedTools({ location, upgradeOnLaunch }: { location: MiseLocation; 
 
 function ToolItem({
   tool,
+  upgradeAll,
   location,
   prefs,
   refresh,
   revalidate,
 }: {
   tool: OutdatedTool;
+  upgradeAll: MiseOperation;
   location: MiseLocation;
   prefs: MisePreferences;
   refresh: () => void;
   revalidate: () => void;
 }) {
-  const upgradeOne = upgrade(tool.name, upgradeOptions(prefs, location));
-  const upgradeAll = upgrade(undefined, upgradeOptions(prefs, location));
+  const upgradeOne = upgrade(tool.name, upgradeOptions(prefs, location, tool.inactive));
   const version = "malformed" in tool ? undefined : tool;
   const accessories: List.Item.Accessory[] = [];
+  if (tool.inactive) accessories.push({ tag: "Inactive" });
   if (version?.sourcePath) {
     if (version.requested !== "latest") accessories.push({ text: version.requested, tooltip: "Requested version" });
     accessories.push({ tag: basename(version.sourcePath) });
@@ -170,12 +192,21 @@ function ToolItem({
             shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
             onAction={() => runOperation(location, upgradeAll, refresh)}
           />
-          <RunInTerminalAction command={miseCommandLine(location, upgradeOne)} />
+          <RunInTerminalAction command={upgradeInTerminal(location, upgradeOne)} />
           <RunInTerminalAction
             title="Upgrade All in Terminal"
             shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-            command={miseCommandLine(location, upgradeAll)}
+            command={upgradeInTerminal(location, upgradeAll)}
           />
+          {version?.sourcePath && (
+            <Action
+              title="Review Upgrade Repair"
+              icon={Icon.Hammer}
+              onAction={() =>
+                reviewAndRetry(location, { name: version.name, version: version.latest }, upgradeOne, refresh)
+              }
+            />
+          )}
           {version?.releaseUrl && <Action.OpenInBrowser title="Open Release Notes" url={version.releaseUrl} />}
           <Action.CopyToClipboard
             title="Copy Upgrade Command"

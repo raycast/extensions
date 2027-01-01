@@ -1,15 +1,13 @@
 /**
  * Dashboard command: the panels chosen in the extension preferences, drawn as
- * cards two per row, with warning pills above them when something is wrong.
+ * cards two per row, with warning pills above them when something is wrong
  */
 
 import { ActionPanel, Detail, getPreferenceValues } from "@raycast/api";
 import { OpenMonitorAction } from "./components/Actions";
-import { ErrorNotice } from "./components/ErrorNotice";
-import { InactiveNotice } from "./components/InactiveNotice";
-import { UpdateNotice } from "./components/UpdateNotice";
-import { metricValue, SortMetric } from "./data/queries";
-import { AppGroup, SystemHistoryPoint, SystemSnapshot } from "./data/types";
+import { statusNotice } from "./components/Notices";
+import { topApps } from "./data/apps";
+import { AppGroup, SortMetric, SystemHistoryPoint, SystemSnapshot } from "./data/types";
 import { useLiveStats } from "./hooks/useLiveStats";
 import {
   generateAreaChart,
@@ -21,10 +19,10 @@ import {
   renderCardRow,
   WarningPill,
 } from "./utils/charts";
-import { formatBytes, formatPercent, formatRate, formatTemp } from "./utils/formatting";
+import { formatMetric, formatPercent, formatTemp } from "./utils/formatting";
 import { memorySlices, memorySubtitle, pressureColor } from "./utils/memory";
 
-// Card geometry: two cards of CARD_WIDTH plus a gap make one ROW_WIDTH row.
+// Card geometry: two cards of CARD_WIDTH plus a gap make one ROW_WIDTH row
 const CARD_WIDTH = 374;
 const CARD_HEIGHT = 180;
 const ROW_WIDTH = 760;
@@ -32,7 +30,7 @@ const ROW_WIDTH = 760;
 /**
  * Builds the warning pills shown above the cards. Thresholds follow the app's
  * own bands: memory pressure 34 / 67 (or the kernel's warning / critical level),
- * thermal state serious or critical, CPU 85%.
+ * thermal state serious or critical, CPU 85%
  */
 function buildWarnings(snapshot: SystemSnapshot): WarningPill[] {
   const warnings: WarningPill[] = [];
@@ -69,45 +67,23 @@ function buildWarnings(snapshot: SystemSnapshot): WarningPill[] {
   return warnings;
 }
 
-/** Formats one app's value for a leaderboard card. */
-function formatMetric(app: AppGroup, metric: SortMetric): string {
-  switch (metric) {
-    case "memory":
-      return formatBytes(app.memoryBytes);
-    case "cpu":
-      return formatPercent(app.cpuPercent);
-    case "gpu":
-      return formatPercent(app.gpuPercent);
-    case "disk":
-      return formatRate(app.diskReadBytes + app.diskWrittenBytes);
-    case "energy":
-      return app.energyImpact.toFixed(1);
-  }
-}
-
-/** The top five apps by a metric, skipping apps whose value is zero. */
-function topApps(apps: AppGroup[], metric: SortMetric): LeaderboardItem[] {
-  const sorted = apps.slice();
-  sorted.sort((a, b) => metricValue(b, metric) - metricValue(a, metric));
-
+/** The top five apps by a metric, as rows of a leaderboard card */
+function leaderboard(apps: AppGroup[], metric: SortMetric): LeaderboardItem[] {
   const items: LeaderboardItem[] = [];
-  for (const app of sorted) {
-    if (items.length === 5 || metricValue(app, metric) <= 0) {
-      break;
-    }
+  for (const app of topApps(apps, metric, 5)) {
     items.push({ name: app.appName, value: formatMetric(app, metric) });
   }
   return items;
 }
 
-/** Everything a card might need to draw itself. */
+/** Everything a card might need to draw itself */
 interface CardData {
   snapshot: SystemSnapshot;
   history: SystemHistoryPoint[];
   apps: AppGroup[];
 }
 
-/** Draws one half-width card for a panel id, or null when the panel has nothing to show. */
+/** Draws one half-width card for a panel id, or null when the panel has nothing to show */
 function renderCard(panelId: string, data: CardData): string | null {
   const history = data.history;
 
@@ -207,33 +183,39 @@ function renderCard(panelId: string, data: CardData): string | null {
     case "top_memory":
       return generateMiniLeaderboardCard(
         "Top Memory",
-        topApps(data.apps, "memory"),
+        leaderboard(data.apps, "memory"),
         "#0A84FF",
         CARD_WIDTH,
         CARD_HEIGHT,
       );
     case "top_cpu":
-      return generateMiniLeaderboardCard("Top CPU", topApps(data.apps, "cpu"), "#BF5AF2", CARD_WIDTH, CARD_HEIGHT);
+      return generateMiniLeaderboardCard("Top CPU", leaderboard(data.apps, "cpu"), "#BF5AF2", CARD_WIDTH, CARD_HEIGHT);
     case "top_gpu":
-      return generateMiniLeaderboardCard("Top GPU", topApps(data.apps, "gpu"), "#30D158", CARD_WIDTH, CARD_HEIGHT);
+      return generateMiniLeaderboardCard("Top GPU", leaderboard(data.apps, "gpu"), "#30D158", CARD_WIDTH, CARD_HEIGHT);
     case "top_disk":
-      return generateMiniLeaderboardCard("Top Disk", topApps(data.apps, "disk"), "#64D2FF", CARD_WIDTH, CARD_HEIGHT);
+      return generateMiniLeaderboardCard(
+        "Top Disk",
+        leaderboard(data.apps, "disk"),
+        "#64D2FF",
+        CARD_WIDTH,
+        CARD_HEIGHT,
+      );
     case "top_energy":
       return generateMiniLeaderboardCard(
         "Top Energy",
-        topApps(data.apps, "energy"),
+        leaderboard(data.apps, "energy"),
         "#FFD60A",
         CARD_WIDTH,
         CARD_HEIGHT,
       );
 
     default:
-      // "none" or an unknown id: leave the slot empty.
+      // "none" or an unknown id: leave the slot empty
       return null;
   }
 }
 
-/** Reads the 12 slot preferences in order. Raycast fills in the defaults from package.json. */
+/** Reads the 12 slot preferences in order. Raycast fills in the defaults from package.json */
 function readSlots(prefs: Preferences.Dashboard): string[] {
   return [
     prefs.slot1,
@@ -253,20 +235,16 @@ function readSlots(prefs: Preferences.Dashboard): string[] {
 
 export default function Command() {
   const prefs = getPreferenceValues<Preferences.Dashboard>();
-  const stats = useLiveStats({ sortMetric: "cpu" });
+  const stats = useLiveStats("cpu");
   const snapshot = stats.snapshot;
 
   if (stats.isLoading) {
     return <Detail isLoading />;
   }
-  if (stats.error !== undefined) {
-    return <ErrorNotice error={stats.error} onRetry={stats.refresh} />;
-  }
-  if (stats.outdatedVersion !== null) {
-    return <UpdateNotice installedVersion={stats.outdatedVersion} />;
-  }
-  if (!stats.isAppRunning || snapshot === null) {
-    return <InactiveNotice />;
+  // statusNotice also covers a missing snapshot
+  const notice = statusNotice(stats);
+  if (notice !== null || snapshot === null) {
+    return notice;
   }
 
   const data: CardData = {
@@ -282,7 +260,7 @@ export default function Command() {
     sections.push("![Warnings - " + tick + "](" + pills + "?raycast-width=" + ROW_WIDTH + ")");
   }
 
-  // Walk the slots two at a time; each pair becomes one row image.
+  // Walk the slots two at a time; each pair becomes one row image
   const slots = readSlots(prefs);
   let rowCount = 0;
   for (let i = 0; i < slots.length; i += 2) {
@@ -292,7 +270,7 @@ export default function Command() {
       continue;
     }
     rowCount += 1;
-    const row = renderCardRow(leftCard === null ? "" : leftCard, rightCard, ROW_WIDTH, CARD_HEIGHT);
+    const row = renderCardRow(leftCard, rightCard, ROW_WIDTH, CARD_HEIGHT);
     sections.push("![Row " + rowCount + " - " + tick + "](" + row + "?raycast-width=" + ROW_WIDTH + ")");
   }
 

@@ -12,3 +12,7 @@ compiled_raycast_rust
 
 # misc
 .DS_Store
+
+# local fixture checks (sh test/run.sh), never published
+/test
+/.test-build

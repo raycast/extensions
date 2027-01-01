@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.test-dist/
+raycast-env.d.ts

@@ -20,6 +20,8 @@ export interface Movie {
   qualityProfileId: number;
   rootFolderPath: string;
   folder?: string;
+  path?: string;
+  tags: number[];
   images: MovieImage[];
   ratings?: {
     imdb?: { value: number; votes: number };
@@ -145,4 +147,9 @@ export interface AddMovieOptions {
   addOptions: {
     searchForMovie: boolean;
   };
+}
+
+export interface Tag {
+  id: number;
+  label: string;
 }

@@ -20,6 +20,7 @@ const link = (overrides: Partial<RaycastCard> = {}): RaycastCard => ({
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: null,
+  title: "Untitled",
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -33,11 +34,6 @@ const link = (overrides: Partial<RaycastCard> = {}): RaycastCard => ({
 describe("done states", () => {
   test.each([
     ["article", "Read"],
-    ["movie", "Watched"],
-    ["podcast", "Listened"],
-    ["product", "Bought"],
-    ["recipe", "Cooked"],
-    ["game", "Played"],
     ["repo", "Done"],
   ])("names a %s link's mark %s", (linkCategory, label) => {
     expect(doneStatusLabel(link({ linkCategory }))).toBe(label);

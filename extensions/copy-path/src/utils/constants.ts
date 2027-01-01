@@ -11,4 +11,8 @@ export const firefoxBrowsers = ["firefox", "zen"];
 
 export const arcBundleId = "company.thebrowser.Browser";
 
+export const crestBundleId = "com.pauldavis.crest";
+
 export const notionBundleId = "notion.id";
+
+export const radianBundleId = "studio.lustral.browser";

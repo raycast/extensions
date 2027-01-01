@@ -1,0 +1,443 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "screen-magnifier",
+  "title": "Screen Magnifier",
+  "description": "Magnify the screen around your cursor with a live zoom lens, and copy the color under it as HEX, RGB, HSL, OKLCH or a custom format.",
+  "icon": "extension-icon.png",
+  "author": "deswolf",
+  "categories": [
+    "Design Tools",
+    "Productivity",
+    "System"
+  ],
+  "keywords": [
+    "zoom",
+    "magnify",
+    "magnifying glass",
+    "loupe",
+    "enlarge",
+    "color picker",
+    "colour",
+    "colour picker",
+    "eyedropper",
+    "pixel",
+    "accessibility",
+    "low vision"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "toggle-magnifier",
+      "title": "Toggle Magnifier",
+      "subtitle": "Screen Magnifier",
+      "description": "Show or hide a magnifying lens that follows the mouse cursor.",
+      "icon": "command-icon.png",
+      "mode": "no-view",
+      "keywords": [
+        "zoom",
+        "magnify",
+        "magnifier",
+        "loupe",
+        "lens",
+        "color",
+        "colour",
+        "picker",
+        "eyedropper",
+        "pixel"
+      ]
+    },
+    {
+      "name": "recent-colors",
+      "title": "Recent Colors",
+      "subtitle": "Screen Magnifier",
+      "description": "Browse the colors you copied with the lens, and copy or paste them in any format.",
+      "mode": "view",
+      "keywords": [
+        "color",
+        "colour",
+        "history",
+        "picker",
+        "palette",
+        "hex"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "closeKey",
+      "title": "Close Shortcut",
+      "description": "Closes the lens. Only active while the lens is on.",
+      "type": "dropdown",
+      "required": false,
+      "default": "escape",
+      "data": [
+        {
+          "title": "Escape",
+          "value": "escape"
+        },
+        {
+          "title": "⌥ Escape",
+          "value": "opt-escape"
+        },
+        {
+          "title": "Off",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "zoomKeys",
+      "title": "Zoom Shortcuts",
+      "description": "Zoom in and out. Only active while the lens is on.",
+      "type": "dropdown",
+      "required": false,
+      "default": "ctrl",
+      "data": [
+        {
+          "title": "⌃ = / ⌃ −",
+          "value": "ctrl"
+        },
+        {
+          "title": "⌥ = / ⌥ −",
+          "value": "opt"
+        },
+        {
+          "title": "⌃⌥ = / ⌃⌥ −",
+          "value": "ctrl-opt"
+        },
+        {
+          "title": "⌘ = / ⌘ −",
+          "value": "cmd"
+        },
+        {
+          "title": "Off",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "copyKey",
+      "title": "Copy Color Shortcut",
+      "description": "Turns Copy Color on or off while the lens is on.",
+      "type": "dropdown",
+      "required": false,
+      "default": "ctrl-opt",
+      "data": [
+        {
+          "title": "⌃⌥ C",
+          "value": "ctrl-opt"
+        },
+        {
+          "title": "⌃ C",
+          "value": "ctrl"
+        },
+        {
+          "title": "⇧⌘ C",
+          "value": "shift-cmd"
+        },
+        {
+          "title": "Off",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "copyColor",
+      "title": "Copy Color",
+      "label": "Start with Copy Color on",
+      "description": "While Copy Color is on, clicking copies the color under the cursor instead of clicking the app underneath.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "colorFormat",
+      "title": "Color Format",
+      "description": "Format of copied colors and the live readout.",
+      "type": "dropdown",
+      "required": false,
+      "default": "hex",
+      "data": [
+        {
+          "title": "HEX · #1E90FF",
+          "value": "hex"
+        },
+        {
+          "title": "HEX · 1E90FF",
+          "value": "hex-bare"
+        },
+        {
+          "title": "RGB · rgb(30, 144, 255)",
+          "value": "rgb"
+        },
+        {
+          "title": "RGB · rgb(30 144 255)",
+          "value": "rgb-space"
+        },
+        {
+          "title": "RGB · 30, 144, 255",
+          "value": "rgb-commas"
+        },
+        {
+          "title": "RGB · 30 144 255",
+          "value": "rgb-bare"
+        },
+        {
+          "title": "HSL · hsl(210, 100%, 56%)",
+          "value": "hsl"
+        },
+        {
+          "title": "HSL · hsl(210 100% 56%)",
+          "value": "hsl-space"
+        },
+        {
+          "title": "HSL · 210 100% 56%",
+          "value": "hsl-bare"
+        },
+        {
+          "title": "OKLCH · oklch(65.2% 0.19 253)",
+          "value": "oklch"
+        },
+        {
+          "title": "OKLCH · oklch(0.652 0.19 253)",
+          "value": "oklch-number"
+        },
+        {
+          "title": "OKLAB · oklab(65.2% -0.055 -0.182)",
+          "value": "oklab"
+        },
+        {
+          "title": "HSB · 210° 88% 100%",
+          "value": "hsb"
+        },
+        {
+          "title": "P3 · color(display-p3 0.272 0.556 0.969)",
+          "value": "p3"
+        }
+      ]
+    },
+    {
+      "name": "customColorFormat",
+      "title": "Custom Color Format",
+      "description": "Overrides Color Format when filled in; leave empty to use Color Format. Placeholders: {HEX} {hex} {r} {g} {b} {rf} {gf} {bf} {h} {s} {l} {hb} {sb} {bb} {L} {L%} {C} {H} {okA} {okB} {p3r} {p3g} {p3b}",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Color(red: {rf}, green: {gf}, blue: {bf})"
+    },
+    {
+      "name": "readout",
+      "title": "Readout",
+      "label": "Live color readout",
+      "description": "Show the color under the cursor at the bottom of the lens. Always shown while Copy Color is on.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "zoom",
+      "title": "Starting Zoom",
+      "description": "Magnification used when the magnifier turns on.",
+      "type": "dropdown",
+      "required": false,
+      "default": "2",
+      "data": [
+        {
+          "title": "1.5×",
+          "value": "1.5"
+        },
+        {
+          "title": "2×",
+          "value": "2"
+        },
+        {
+          "title": "3×",
+          "value": "3"
+        },
+        {
+          "title": "4×",
+          "value": "4"
+        },
+        {
+          "title": "6×",
+          "value": "6"
+        },
+        {
+          "title": "8×",
+          "value": "8"
+        }
+      ]
+    },
+    {
+      "name": "size",
+      "title": "Lens Size",
+      "description": "Diameter of the lens in points.",
+      "type": "dropdown",
+      "required": false,
+      "default": "240",
+      "data": [
+        {
+          "title": "Small (160)",
+          "value": "160"
+        },
+        {
+          "title": "Medium (240)",
+          "value": "240"
+        },
+        {
+          "title": "Large (360)",
+          "value": "360"
+        },
+        {
+          "title": "Extra Large (480)",
+          "value": "480"
+        }
+      ]
+    },
+    {
+      "name": "shape",
+      "title": "Lens Shape",
+      "description": "Shape of the lens.",
+      "type": "dropdown",
+      "required": false,
+      "default": "circle",
+      "data": [
+        {
+          "title": "Circle",
+          "value": "circle"
+        },
+        {
+          "title": "Square",
+          "value": "square"
+        },
+        {
+          "title": "Rounded Square",
+          "value": "rounded"
+        },
+        {
+          "title": "Squircle",
+          "value": "squircle"
+        }
+      ]
+    },
+    {
+      "name": "border",
+      "title": "Border",
+      "description": "Color and thickness of the lens outline.",
+      "type": "dropdown",
+      "required": false,
+      "default": "none",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "White · Thin",
+          "value": "white-1"
+        },
+        {
+          "title": "White · Medium",
+          "value": "white-2"
+        },
+        {
+          "title": "White · Thick",
+          "value": "white-4"
+        },
+        {
+          "title": "Black · Thin",
+          "value": "black-1"
+        },
+        {
+          "title": "Black · Medium",
+          "value": "black-2"
+        },
+        {
+          "title": "Black · Thick",
+          "value": "black-4"
+        },
+        {
+          "title": "Accent · Thin",
+          "value": "accent-1"
+        },
+        {
+          "title": "Accent · Medium",
+          "value": "accent-2"
+        },
+        {
+          "title": "Accent · Thick",
+          "value": "accent-4"
+        }
+      ]
+    },
+    {
+      "name": "marker",
+      "title": "Center Marker",
+      "description": "Marks the exact point under the cursor.",
+      "type": "dropdown",
+      "required": false,
+      "default": "none",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "Dot",
+          "value": "dot"
+        },
+        {
+          "title": "Crosshair",
+          "value": "crosshair"
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "title": "Appearance",
+      "label": "Drop shadow",
+      "description": "Draw a shadow under the lens.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "rememberZoom",
+      "title": "Zoom",
+      "label": "Remember zoom between sessions",
+      "description": "Start at the last zoom level used instead of Starting Zoom.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "smooth",
+      "title": "Rendering",
+      "label": "Smooth magnified pixels",
+      "description": "Interpolate pixels instead of showing them as crisp blocks.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

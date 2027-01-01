@@ -23,7 +23,9 @@
     "gumadeiras",
     "adrenalin",
     "jsonMartin",
-    "Berenger"
+    "Berenger",
+    "marckohlbrugge",
+    "0xdhrv"
   ],
   "pastContributors": [
     "axsuul",
@@ -137,6 +139,13 @@
       "mode": "no-view"
     },
     {
+      "name": "add-clipboard-to-reading-list",
+      "title": "Add Clipboard URL to Reading List",
+      "subtitle": "Safari",
+      "description": "Add a web address from the clipboard to your Reading List",
+      "mode": "no-view"
+    },
+    {
       "name": "search-history",
       "title": "Search History",
       "subtitle": "Safari",
@@ -174,6 +183,20 @@
           "description": "Cleans up the title with AI to make it more readable (Pro only)"
         }
       ]
+    },
+    {
+      "name": "copy-all-tab-urls",
+      "title": "Copy All Tab URLs to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy the URLs of all tabs in the current Safari window to your clipboard, one per line",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-all-tabs-as-links",
+      "title": "Copy All Tabs as Links to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy all tabs in the current Safari window as a Markdown list of links ([title](url)) to your clipboard",
+      "mode": "no-view"
     },
     {
       "name": "close-other-tabs",

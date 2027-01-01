@@ -1,0 +1,45 @@
+instructions: |
+  Use the list-installed-extensions tool to answer questions about the user's installed Raycast extensions.
+  Use the returned command counts and update dates when comparing extensions.
+  If the tool returns an empty list, say that no installed extensions were found.
+evals:
+  - input: "@installed-extensions List my installed extensions and their command counts."
+    mocks:
+      list-installed-extensions:
+        - title: Focus Timer
+          developer: example
+          type: local
+          commandCount: 2
+          updatedAt: "2026-08-25T10:00:00.000Z"
+        - title: Notes Search
+          developer: example
+          type: store
+          commandCount: 5
+          updatedAt: "2026-08-24T10:00:00.000Z"
+    expected:
+      - callsTool: list-installed-extensions
+      - meetsCriteria: Lists Focus Timer with 2 commands and Notes Search with 5 commands.
+  - input: "@installed-extensions Which extension was updated most recently?"
+    mocks:
+      list-installed-extensions:
+        - title: Focus Timer
+          developer: example
+          type: local
+          commandCount: 2
+          updatedAt: "2026-08-25T10:00:00.000Z"
+        - title: Notes Search
+          developer: example
+          type: store
+          commandCount: 5
+          updatedAt: "2026-08-26T10:00:00.000Z"
+    expected:
+      - callsTool: list-installed-extensions
+      - includes: Notes Search
+      - meetsCriteria: Identifies Notes Search as the most recently updated extension.
+  - input: "@installed-extensions What extensions do I have installed?"
+    usedAsExample: false
+    mocks:
+      list-installed-extensions: []
+    expected:
+      - callsTool: list-installed-extensions
+      - meetsCriteria: Says that no installed extensions were found.

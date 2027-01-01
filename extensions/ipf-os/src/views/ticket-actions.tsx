@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 
 import type { DirectoryLookup } from "../lib/api/directory";
-import { addComment, reviewTicket, setAssignee, transitionTicket } from "../lib/api/tickets";
+import { reviewTicket, setAssignee, transitionTicket } from "../lib/api/tickets";
 import { ticketWebUrl } from "../lib/config";
 import { describeError } from "../lib/api/errors";
 import type { TicketPermissions } from "../lib/domain/permissions";
@@ -29,6 +29,9 @@ interface TicketActionsProps {
   permissions: TicketPermissions;
   lookup: DirectoryLookup;
   onMutate: () => void;
+  onPostComment: (body: string) => boolean;
+  postingComment: boolean;
+  retryComment?: string;
 }
 
 async function runMutation<T>(
@@ -62,7 +65,15 @@ async function runMutation<T>(
   }
 }
 
-export function TicketActions({ ticket, permissions, lookup, onMutate }: TicketActionsProps) {
+export function TicketActions({
+  ticket,
+  permissions,
+  lookup,
+  onMutate,
+  onPostComment,
+  postingComment,
+  retryComment,
+}: TicketActionsProps) {
   const { push } = useNavigation();
 
   return (
@@ -90,14 +101,12 @@ export function TicketActions({ ticket, permissions, lookup, onMutate }: TicketA
         />
       ) : null}
 
-      {permissions.canComment ? (
+      {permissions.canComment && !postingComment ? (
         <Action
-          title="Add Comment"
+          title={retryComment ? "Edit and Retry Comment" : "Add Comment"}
           icon={Icon.Bubble}
           shortcut={actionShortcut("m")}
-          onAction={() =>
-            push(<CommentForm ticket={ticket} allowInternal={permissions.canUseInternalNotes} onMutate={onMutate} />)
-          }
+          onAction={() => push(<CommentForm ticket={ticket} draft={retryComment} onPost={onPostComment} />)}
         />
       ) : null}
 
@@ -141,30 +150,18 @@ export function TicketActions({ ticket, permissions, lookup, onMutate }: TicketA
   );
 }
 
-function CommentForm({
-  ticket,
-  allowInternal,
-  onMutate,
-}: {
-  ticket: Ticket;
-  allowInternal: boolean;
-  onMutate: () => void;
-}) {
+function CommentForm({ ticket, draft, onPost }: { ticket: Ticket; draft?: string; onPost: (body: string) => boolean }) {
   const { pop } = useNavigation();
   const [bodyError, setBodyError] = useState<string | undefined>();
 
-  const submit = async (values: { body: string; isInternal: boolean }) => {
-    if (!values.body.trim()) {
+  const submit = (values: { body: string }) => {
+    const body = values.body.trim();
+    if (!body) {
       setBodyError("Comment cannot be empty");
       return;
     }
 
-    const ok = await runMutation(
-      { pending: "Posting…", success: "Comment added" },
-      () => addComment(ticket.id, values.body.trim(), values.isInternal),
-      onMutate,
-    );
-    if (ok) pop();
+    if (onPost(body)) pop();
   };
 
   return (
@@ -180,18 +177,12 @@ function CommentForm({
         id="body"
         title="Comment"
         placeholder="Write a comment"
+        defaultValue={draft}
+        info="Everyone who can read this ticket can read new comments."
         error={bodyError}
         onChange={() => setBodyError(undefined)}
         enableMarkdown
       />
-      {allowInternal ? (
-        <Form.Checkbox
-          id="isInternal"
-          label="Internal note"
-          title="Visibility"
-          info="Internal notes are visible only to the handling side: assignee, manager, PMO, PM, and admins."
-        />
-      ) : null}
       {ticket.status === "OPEN" ? (
         <Form.Description
           title="Note"

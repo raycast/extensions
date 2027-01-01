@@ -1,0 +1,22 @@
+{
+  "include": [
+    "src/**/*",
+    "raycast-env.d.ts"
+  ],
+  "compilerOptions": {
+    "lib": [
+      "ES2023"
+    ],
+    "module": "ESNext",
+    "target": "ES2023",
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "moduleResolution": "Bundler"
+  }
+}

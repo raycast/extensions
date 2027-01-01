@@ -1,6 +1,8 @@
 export interface GeminiModelQuota {
   percentLeft: number;
   resetsIn: string;
+  /** Absolute reset time, so consumers can count down from cached data. Absent in older caches. */
+  resetAt?: string | null;
   modelId: string;
 }
 

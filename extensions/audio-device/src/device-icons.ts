@@ -1,5 +1,5 @@
 import { Color } from "@raycast/api";
-import { type AudioDevice, TransportType } from "./audio-device";
+import { type AudioDevice, type IOType, TransportType } from "./audio-device";
 
 function getDeviceIcon(device: AudioDevice): string | null {
   const name = device.name.toLowerCase();
@@ -26,7 +26,8 @@ function getDeviceIcon(device: AudioDevice): string | null {
   return null;
 }
 
-export function getIcon(device: AudioDevice, isCurrent: boolean) {
+// Pass `ioType` when the device is shown for one direction: a USB headset is both input and output.
+export function getIcon(device: AudioDevice, isCurrent: boolean, ioType?: IOType) {
   const deviceIcon = getDeviceIcon(device);
 
   if (deviceIcon) {
@@ -37,7 +38,7 @@ export function getIcon(device: AudioDevice, isCurrent: boolean) {
   }
 
   return {
-    source: device.isInput ? "mic.png" : "speaker.png",
+    source: (ioType ? ioType === "input" : device.isInput) ? "mic.png" : "speaker.png",
     tintColor: isCurrent ? Color.Green : Color.SecondaryText,
   };
 }

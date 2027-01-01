@@ -1,9 +1,9 @@
+import { HIDDEN_TAG_KEYS } from "teak-sdk";
 import type { ParsedSearchFilters } from "./searchFilters";
 
 // Cards tagged `secret` or `hidden` stay out of lists and searches until a
-// search names one of those tags. Raycast can't import the workspace at
-// publish time, so a test checks this list against Teak's own.
-export const HIDDEN_TAGS = ["secret", "hidden"] as const;
+// search names one of those tags.
+export const HIDDEN_TAGS = HIDDEN_TAG_KEYS;
 
 export const HIDDEN_CARDS_HINT =
   "Some cards are hidden. Search #secret or #hidden to see them.";

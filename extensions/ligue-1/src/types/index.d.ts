@@ -44,7 +44,7 @@ export interface SeasonResult {
   resultLetter: string;
   side: string;
   opponentClubId: string;
-  score: string;
+  score: { home: number; away: number };
 }
 
 export interface Match {

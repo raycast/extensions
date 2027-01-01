@@ -1,6 +1,18 @@
 import { useState, useEffect } from "react";
 import TurndownService from "turndown";
-import { Action, ActionPanel, Clipboard, Color, Detail, Icon, Image, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Color,
+  Detail,
+  Icon,
+  Image,
+  List,
+  showToast,
+  Toast,
+  Keyboard,
+} from "@raycast/api";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -24,11 +36,22 @@ export type Task = {
   due_date: string | null;
   start_date: string | null;
   created_at: string;
+  completed_at?: string | null;
   status: Status | null;
   assignees: Assignee[];
   labels?: Label[];
 };
 export type Workspace = { id: number; name: string; slug: string };
+export type TaskList = { id: number; name: string; folder_id?: number | string | null };
+export type Folder = { id: number; name: string };
+export type Me = { id: number; name: string };
+export type ArcaData = {
+  me: Me;
+  workspaces: Workspace[];
+  slugMap: Map<number, string>;
+  tasks: Task[];
+  failedWorkspaces?: string[];
+};
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -61,7 +84,54 @@ export const STATUS_CATEGORY_COLOR: Record<string, Color> = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const turndown = new TurndownService({ headingStyle: "atx", bulletListMarker: "-" });
+// Arca resource embeds (ID-only)
+const WEB_APP_URL = "https://web.getarca.app";
+
+const ARCA_EMBEDS: Record<string, { idAttr: string; label: string; editorPath: string }> = {
+  "document-embed": { idAttr: "data-document-id", label: "Document", editorPath: "/documents/editor" },
+  "mindmap-embed": { idAttr: "data-mindmap-id", label: "Mindmap", editorPath: "/mindmaps/editor" },
+  "project-embed": { idAttr: "data-project-id", label: "Project", editorPath: "/project-tracking/editor" },
+};
+
+function getArcaEmbed(dataType: string | null) {
+  return dataType && Object.prototype.hasOwnProperty.call(ARCA_EMBEDS, dataType) ? ARCA_EMBEDS[dataType] : undefined;
+}
+
+function renderArcaEmbed(node: Element, dataType: string): string {
+  const embed = getArcaEmbed(dataType);
+  if (!embed) return "";
+  const id = node.getAttribute(embed.idAttr) ?? "";
+  if (!id) return "";
+  const url = `${WEB_APP_URL}${embed.editorPath}?id=${encodeURIComponent(id)}`;
+  return `[${embed.label}](${url})\n\n`;
+}
+
+// Mermaid diagram: <div data-type="mermaid" data-code="...">
+function renderMermaid(node: Element): string {
+  const encoded = node.getAttribute("data-code") ?? "";
+  let code = encoded;
+  try {
+    code = decodeURIComponent(encoded);
+  } catch {
+    // use raw value as-is
+  }
+  return `\`\`\`mermaid\n${code}\n\`\`\`\n\n`;
+}
+
+const turndown = new TurndownService({
+  headingStyle: "atx",
+  bulletListMarker: "-",
+  // ID-only embeds and Mermaid blocks are empty divs, so the default blank-node
+  // rule would drop them before custom rules run. Render them here instead.
+  blankReplacement: (_content, node) => {
+    if (node.nodeName === "DIV") {
+      const dataType = node.getAttribute("data-type");
+      if (dataType === "mermaid") return renderMermaid(node);
+      if (dataType && getArcaEmbed(dataType)) return renderArcaEmbed(node, dataType);
+    }
+    return (node as HTMLElement & { isBlock?: boolean }).isBlock ? "\n\n" : "";
+  },
+});
 
 // Task list items: `- [ ] text` or `- [x] text`
 turndown.addRule("taskItem", {
@@ -151,6 +221,20 @@ turndown.addRule("taskMention", {
   },
 });
 
+function arcaEmbedRule(dataType: string) {
+  turndown.addRule(dataType, {
+    filter: (node) => node.nodeName === "DIV" && (node as Element).getAttribute("data-type") === dataType,
+    replacement: (_, node) => renderArcaEmbed(node as Element, dataType),
+  });
+}
+
+for (const dataType of Object.keys(ARCA_EMBEDS)) arcaEmbedRule(dataType);
+
+turndown.addRule("mermaid", {
+  filter: (node) => node.nodeName === "DIV" && (node as Element).getAttribute("data-type") === "mermaid",
+  replacement: (_, node) => renderMermaid(node as Element),
+});
+
 export function htmlToMarkdown(html: string): string {
   return turndown.turndown(html).trim();
 }
@@ -167,6 +251,199 @@ export async function fetchTaskDescription(taskId: number, apiKey: string): Prom
 export function taskRef(task: Task, slugMap: Map<number, string>): string {
   const slug = slugMap.get(task.workspace_id);
   return slug ? `${slug.toUpperCase()}-${task.identifier}` : `#${task.identifier}`;
+}
+
+export function isDone(task: Task): boolean {
+  return DONE_CATEGORIES.has(task.status?.category ?? "");
+}
+
+export function toDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function toLocalDateStr(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return null;
+  return toDateStr(date);
+}
+
+export function taskDueDateStr(task: Task): string | null {
+  return toLocalDateStr(task.due_date);
+}
+
+export function taskStartDateStr(task: Task): string | null {
+  return toLocalDateStr(task.start_date);
+}
+
+export function taskCompletedDateStr(task: Task): string | null {
+  return toLocalDateStr(task.completed_at);
+}
+
+/** Primary planning date: the deadline when there is one, otherwise the start date. */
+export function taskDateStr(task: Task): string | null {
+  return taskDueDateStr(task) ?? taskStartDateStr(task);
+}
+
+export function addDaysToDateStr(dateStr: string, days: number): string {
+  const date = new Date(dateStr + "T00:00:00");
+  date.setDate(date.getDate() + days);
+  return toDateStr(date);
+}
+
+export function getTaskBucket(task: Task, todayStr: string, tomorrowStr: string): string {
+  const dueStr = taskDueDateStr(task);
+  const startStr = taskStartDateStr(task);
+
+  // Overdue is strictly about a missed deadline, never a past start date.
+  if (dueStr && dueStr < todayStr) return "overdue";
+  if (dueStr && dueStr === todayStr) return "today";
+  // A task that has started and is not due yet is active today.
+  if (startStr && startStr <= todayStr && (!dueStr || dueStr > todayStr)) return "today";
+
+  const futureDates = [dueStr, startStr].filter((dateStr): dateStr is string => !!dateStr && dateStr > todayStr).sort();
+  if (futureDates.length === 0) return "no_due_date";
+
+  const nextDate = futureDates[0];
+  if (nextDate === tomorrowStr) return "tomorrow";
+  return nextDate;
+}
+
+export function dateValueTimestamp(raw: string | null | undefined, boundary: "start" | "end" = "end"): number | null {
+  if (!raw) return null;
+  // Date-only due dates run to the end of the day; start dates begin at midnight.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const time = boundary === "start" ? "T00:00:00.000" : "T23:59:59.999";
+    const timestamp = new Date(`${raw}${time}`).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
+  }
+  const timestamp = new Date(raw).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+export function taskDueTimestamp(task: Task): number | null {
+  return dateValueTimestamp(task.due_date, "end");
+}
+
+export function taskStartTimestamp(task: Task): number | null {
+  return dateValueTimestamp(task.start_date, "start");
+}
+
+export function taskDeadlineTimestamp(task: Task): number | null {
+  if (task.due_date) return taskDueTimestamp(task);
+  return taskStartTimestamp(task);
+}
+
+export function formatBucketDate(dateStr: string): string {
+  return new Date(dateStr + "T00:00:00").toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function bucketLabel(bucket: string): string {
+  if (bucket === "overdue") return "Overdue";
+  if (bucket === "today") return "Today";
+  if (bucket === "tomorrow") return "Tomorrow";
+  if (bucket === "no_due_date") return "No Due Date";
+  return formatBucketDate(bucket);
+}
+
+export async function fetchWorkspaceLists(apiKey: string, workspaceId: number): Promise<TaskList[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/lists`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch lists (${res.status})`);
+  const data = await res.json();
+  return Array.isArray(data) ? (data as TaskList[]) : [];
+}
+
+export async function fetchWorkspaceFolders(apiKey: string, workspaceId: number): Promise<Folder[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/folders`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Folder[]) : [];
+}
+
+export async function fetchWorkspaceStatuses(apiKey: string, workspaceId: number): Promise<Status[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/statuses`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch statuses (${res.status})`);
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Status[]) : [];
+}
+
+export async function fetchWorkspaceLabels(apiKey: string, workspaceId: number): Promise<Label[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/labels`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch labels (${res.status})`);
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Label[]) : [];
+}
+
+export async function fetchWorkspaces(apiKey: string): Promise<Workspace[]> {
+  const res = await fetch(`${BASE_URL}/workspaces`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) throw new Error("Failed to fetch workspaces");
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Workspace[]) : [];
+}
+
+export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
+  const headers = { Authorization: `Bearer ${apiKey}` };
+
+  // 1. Current user
+  const meRes = await fetch(`${BASE_URL}/me`, { headers });
+  if (!meRes.ok) throw new Error("Failed to fetch current user");
+  const me: Me = await meRes.json();
+
+  // 2. All workspaces
+  const workspaces = await fetchWorkspaces(apiKey);
+
+  // 3. All assigned tasks across every workspace (all pages)
+  const tasks: Task[] = [];
+  const failedWorkspaces: string[] = [];
+  await Promise.all(
+    workspaces.map(async (ws) => {
+      const workspaceTasks: Task[] = [];
+      try {
+        let page = 1;
+        while (true) {
+          const res = await fetch(`${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`, {
+            headers,
+          });
+          if (!res.ok) throw new Error(`Failed to fetch tasks for ${ws.name} (${res.status})`);
+          const data = await res.json();
+          const items: Task[] = data.data || [];
+          workspaceTasks.push(...items);
+          if (page >= (data.total_pages ?? 1)) break;
+          page++;
+        }
+        tasks.push(...workspaceTasks);
+      } catch {
+        tasks.push(...workspaceTasks);
+        failedWorkspaces.push(ws.name);
+      }
+    }),
+  );
+
+  return {
+    me,
+    workspaces,
+    slugMap: new Map(workspaces.map((ws) => [ws.id, ws.slug])),
+    tasks,
+    failedWorkspaces,
+  };
 }
 
 export function formatDate(iso: string | null, withTime = false): string {
@@ -285,7 +562,7 @@ export function TaskDetail({
             <Action.CopyToClipboard
               title="Copy as Prompt"
               content={`Start implementation of the following Arca task:\n\nTask ID: ${taskRef(task, slugMap)}\nTask Title: ${task.title}\n\nDescription:\n${task.description ? htmlToMarkdown(task.description) : "N/A"}`}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
             />
           </ActionPanel.Section>
         </ActionPanel>
@@ -377,7 +654,7 @@ export function TaskItem({
             <Action
               title="Copy as Prompt"
               icon={Icon.Clipboard}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
               onAction={async () => {
                 const toast = await showToast({ style: Toast.Style.Animated, title: "Fetching description…" });
                 const html = await fetchTaskDescription(task.id, apiKey);

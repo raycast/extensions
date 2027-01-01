@@ -7,7 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { insertEntries, setMeta } from "./db.ts";
 
 export const OEWN_URL =
-  "https://en-word.net/static/english-wordnet-2024.xml.gz";
+  "https://github.com/globalwordnet/english-wordnet/releases/download/2024-edition/english-wordnet-2024.xml.gz";
 export const OEWN_BYTES = 12_912_118;
 /** A stalled socket would otherwise leave the download spinning with no way out. */
 const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;

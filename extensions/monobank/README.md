@@ -26,7 +26,7 @@ View currency rates, all your accounts and their transactions in monobank, set m
 
 ## Setup
 
-The access token is required for the "Show Accounts", "Show Statement", "Show Budgets", "Show Subscriptions", "Show Statistics", "Sync Statements", "Jar Progress Menu Bar" and "Subscriptions Menu Bar" commands and for AI questions about your accounts, transactions, budgets and subscriptions. "Show Currency Rates" and currency questions work without it. To create an access token:
+The access token is required for the "Show Accounts", "Show Statement", "Show Budgets", "Show Subscriptions", "Show Statistics", "Sync Statements", "Jar Progress Menu Bar" and "Subscriptions Menu Bar" commands, every widget except "Currency Rates" and for AI questions about your accounts, transactions, budgets and subscriptions. "Show Currency Rates", the "Currency Rates" widget and currency questions work without it. To create an access token:
 
 1. Visit https://api.monobank.ua/
 2. Authenticate with your account
@@ -66,6 +66,8 @@ Use "Convert Currency" (`⌘ O`) on a rate and type an amount to see it converte
 - Pairs with only a cross rate use it in both directions.
 
 ![Converting 425 between UAH and USD](media/rates-convert.png)
+
+Rates are shown and copied rounded to 2 decimals everywhere in the extension, e.g. 42.6126 as `42.61` and 42.615 as `42.62`; conversions still use monobank's exact rates. A rate too small for 2 decimals keeps its own, e.g. `0.0026`.
 
 Next to each rate, an arrow shows how much it changed since the previous day, e.g. `↑ 0.12` (the sell rate, or the cross rate). Hover over it to see the old and new rates. monobank has no rate history, so the extension saves the last rates it loads each day. The first change appears the day after you first open the rates or run the menu bar.
 
@@ -112,6 +114,24 @@ Keeps your next subscription charge in the macOS menu bar, e.g. `Netflix · tomo
 The "Menu Bar Title" preference sets what's shown next to the icon: the next charge (default), the next charge with its price (e.g. `Netflix · 349 ₴ · tomorrow`), the monthly total in UAH, how many charges are due in the next 7 days, or nothing. When several are due the same day, the title names the most expensive one and counts the others, e.g. `YouTube (+1) · 780 ₴ · tomorrow`, with their total price; in different currencies, the total is in UAH at monobank's rates, e.g. `≈ 780 ₴`. It reads the history "Sync Statements" stores, so it makes no statement requests, and renaming or hiding a subscription updates it right away.
 
 The menu bar commands are macOS only. The rate refreshes every 2 hours, and when you open its menu if the rates are older than 30 minutes. The jar refreshes every 10 minutes, and the subscriptions every hour. When monobank can't be reached, they keep showing the last loaded data and say when it was loaded.
+
+## Widgets
+
+Seven widgets show your monobank data in the row at the top of Raycast's Root Search, without running a command. Add them with "Manage Widgets".
+
+![Balances, Currency Rates, Jars and Upcoming Subscriptions widgets in Root Search](media/widgets.png)
+
+- **Balances**: your total balance in UAH and the balances of your cards and FOP accounts, pinned ones first.
+- **Jars**: each jar's progress to its goal, or its balance when it has none.
+- **Currency Rates**: the rates you pinned in "Show Currency Rates" (USD and EUR until you pin some), with the change since the previous day and a chart of the last 30 days. Works without an access token.
+- **Upcoming Subscriptions**: your next subscription charges, with their amount and expected date.
+- **Budgets**: how much of each budget is spent this month.
+- **Spending**: what you spent, received and saved this month, counted like "Show Statistics".
+- **Recent Transactions**: the latest transactions of the account "Show Statement" opens by default.
+
+Click an item, or press `⌘ K` on a card, to copy a value or open it in its command. Resize a card with `⌘ +` and `⌘ −`: a wider one shows more items, and `⌘ ⇧ ↑` and `⌘ ⇧ ↓` page through the rest.
+
+The widgets refresh in the background and when Raycast opens. Budgets, Spending and Recent Transactions read the statements stored on your device without requesting any, so they are as fresh as the last sync of those accounts: hover over a value to see when that was, or use Sync Statements in a card's actions.
 
 ## Show Statement
 

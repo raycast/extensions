@@ -1,14 +1,77 @@
-import { Clipboard, getPreferenceValues, showHUD, Toast } from "@raycast/api";
+import {
+  Clipboard,
+  LaunchType,
+  getPreferenceValues,
+  launchCommand,
+  open,
+  showHUD,
+  showInFinder,
+  Toast,
+} from "@raycast/api";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { formatDuration, intervalToDuration } from "date-fns";
-import validator from "validator";
 import { Format, Video } from "./types.js";
 import { existsSync } from "fs";
 import { execSync } from "child_process";
 import { homedir } from "os";
+import { stripVTControlCharacters } from "util";
 import { delimiter, dirname } from "path";
+import { isOutdatedYtdlpError } from "./lib/doctor.js";
+import { isVideoLink } from "./lib/tool-url.js";
+import { AUDIO_EXTENSIONS } from "./lib/thumbnail-files.js";
+import { configArgs } from "./lib/ytdlp-config.js";
+import { codecName } from "./lib/codec-names.js";
+import {
+  fetchPageHtml,
+  isNoVideoOnPage,
+  MAX_PAGE_BYTES,
+  parseDumpedPage,
+  type VideoInfoSources,
+} from "./lib/embedded-video.js";
+import { execa } from "execa";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
+
+export async function launchVideoDownloaderCommand(
+  name: "index" | "download-batch" | "downloads",
+  context?: { url: string } | { batchId: string },
+): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could Not Open Command",
+      primaryAction: copyToClipboardAction("Copy Error", error instanceof Error ? error.message : String(error)),
+    });
+  }
+}
+
+const NS_EVENT_MODIFIER_FLAG_OPTION = 1 << 19;
+
+// A widget isn't told how it was clicked, so this asks macOS whether Option is
+// down. It answers in well under the time a key is held for a click.
+async function isOptionKeyDown(): Promise<boolean> {
+  if (!isMac) return false;
+  try {
+    const flags = await runAppleScript('ObjC.import("AppKit"); Number($.NSEvent.modifierFlags)', {
+      language: "JavaScript",
+      timeout: 1000,
+    });
+    return (Number(flags) & NS_EVENT_MODIFIER_FLAG_OPTION) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+// Opens a finished download's file from a widget, or shows it in Finder on an
+// Option-click. The card can be older than a move or a delete; Download History
+// then says what happened to the file.
+export async function openDownloadedFile(file: string): Promise<void> {
+  if (!existsSync(file)) await launchVideoDownloaderCommand("downloads");
+  else if (await isOptionKeyDown()) await showInFinder(file);
+  else await open(file);
+}
 
 // A downloaded file path is reported by yt-dlp's `--print after_move:filepath`
 // on stdout. Detect it cross-platform: an absolute POSIX path on macOS/Linux,
@@ -18,9 +81,8 @@ export function looksLikeFilePath(line: string): boolean {
 }
 
 // Whether a URL points at (or into) a playlist. YouTube and most sites carry a
-// `list=` query param on playlist/“watch in playlist” URLs. Used to offer an
-// opt-in "download entire playlist" choice; without it we pass --no-playlist so
-// a single shared link doesn't pull down the whole list.
+// `list=` query param on playlist/“watch in playlist” URLs. Download Video then
+// offers Choose Videos….
 export function hasPlaylist(url: string): boolean {
   try {
     return new URL(url).searchParams.has("list");
@@ -29,6 +91,18 @@ export function hasPlaylist(url: string): boolean {
     // back to a substring check on the query portion.
     return /[?&]list=/.test(url);
   }
+}
+
+// A playlist's own page, with no video picked in it, so Download Video has no
+// single video to look up. Only the singular /playlist: a channel's tabs, such as
+// /@name/playlists, list whole playlists. A link may be typed without its https://.
+export function isPlaylistPage(link: string): boolean {
+  if (!isValidUrl(link)) return false;
+  const text = URL.canParse(link) ? link : `https://${link}`;
+  if (!URL.canParse(text)) return false;
+  const url = new URL(text);
+  // v= is YouTube's: a video picked inside the playlist.
+  return /\/playlist(?:\/|$)/i.test(url.pathname) && !url.searchParams.has("v");
 }
 
 // Pull the raw yt-dlp output from an error. execa puts the command line in
@@ -48,11 +122,38 @@ export type FriendlyError = {
   // (rate limits, network) are retryable; "unsupported site" / "unavailable"
   // are not, so the UI can hide a misleading "Try Again".
   retryable: boolean;
+  // A newer yt-dlp is the likely fix, so the UI should lead with Update Libraries.
+  needsUpdate?: boolean;
 };
+
+// Display names for the "Use Cookies from Browser" values, as the preference lists them.
+const BROWSER_NAMES: Record<string, string> = {
+  safari: "Safari",
+  chrome: "Chrome",
+  brave: "Brave",
+  edge: "Microsoft Edge",
+  firefox: "Firefox",
+  opera: "Opera",
+  vivaldi: "Vivaldi",
+};
+
+function signInMessage(cookieBrowser: string | undefined): string {
+  const browser =
+    cookieBrowser && cookieBrowser !== "none" ? (BROWSER_NAMES[cookieBrowser] ?? cookieBrowser) : undefined;
+  // The cookies already went out, so "sign in" would be wrong advice for
+  // someone who is signed in; a site change yt-dlp hasn't caught up with is
+  // the likelier cause.
+  return browser
+    ? `${browser}’s cookies were sent and the download still failed. Try Update Libraries.`
+    : "Sign in to this site in your browser, then choose that browser in the “Use Cookies from Browser” preference.";
+}
 
 // Turn a raw yt-dlp/execa failure into a human-readable title + message and a
 // retryable flag, instead of dumping the full `execa` command line at the user.
-export function describeYtdlpError(error: unknown): FriendlyError {
+export function describeYtdlpError(
+  error: unknown,
+  cookieBrowser: string | undefined = cookiesFromBrowser,
+): FriendlyError {
   const stderr = getYtdlpStderr(error);
   // yt-dlp prints the real cause on a line starting with "ERROR:"; surface that
   // rather than the "Command failed with exit code 1: /opt/homebrew/bin/…" line.
@@ -67,10 +168,48 @@ export function describeYtdlpError(error: unknown): FriendlyError {
 
   const lower = errorLine.toLowerCase();
 
+  // When YouTube changes its player, an outdated yt-dlp (or one with no
+  // JavaScript runtime) drops every format, and the ERROR line ("Requested
+  // format is not available") reads like a problem with the video. The WARNING
+  // lines before it name the cause. Only a no-formats ERROR qualifies, so this
+  // never hides the categories below.
+  if (isOutdatedYtdlpError(stderr)) {
+    return {
+      title: "yt-dlp Needs an Update",
+      message:
+        "yt-dlp couldn't read this video's formats. Updating it usually fixes this, and Update Libraries also checks the rest of your setup.",
+      retryable: true,
+      needsUpdate: true,
+    };
+  }
+
+  // yt-dlp ends a failed connection (DNS, refused, timed out, certificate, cut
+  // off) with the error's type. An answer from the site, such as a 403, ends in
+  // "<HTTPError 403: …>".
+  // This comes before the word checks below, which a host name or a memory
+  // address in the message can match.
+  if (/\(caused by (?:(?:Transport|Proxy|SSL|CertificateVerify)Error\(|<IncompleteRead:)/.test(errorLine)) {
+    return {
+      title: "Couldn't Reach the Site",
+      message: "The connection failed. Check your network, or try again later.",
+      retryable: true,
+    };
+  }
   if (lower.includes("is not a valid url")) {
     return {
       title: "Not a Video Link",
       message: "Paste the link to a video page, starting with https://.",
+      retryable: false,
+    };
+  }
+  // yt-dlp read the page with its generic extractor and found no video, and
+  // none of the streams embedded in the page worked either (see loadVideoInfo).
+  // yt-dlp says "Unsupported URL" for most such pages, which reads as a
+  // problem with the site rather than with the page.
+  if (isNoVideoOnPage(stderr)) {
+    return {
+      title: "No Video Found",
+      message: "Video Downloader couldn't find a video it can download on this page.",
       retryable: false,
     };
   }
@@ -84,6 +223,16 @@ export function describeYtdlpError(error: unknown): FriendlyError {
   if (lower.includes("unable to download") && lower.includes("404")) {
     return { title: "Video Not Found", message: "This video doesn't exist or has been removed.", retryable: false };
   }
+  // YouTube's bot check reads "Sign in to confirm you're not a bot" and yt-dlp
+  // adds its cookie advice, but this is a block on requests, not a sign-in
+  // wall: signing in doesn't lift it. It comes before the sign-in words below.
+  if (/confirm you['’]?re not a bot/.test(lower)) {
+    return {
+      title: "YouTube Is Blocking Downloads",
+      message: "YouTube is refusing downloads from this Mac for now. Try again later.",
+      retryable: true,
+    };
+  }
   // yt-dlp emits "members only" (with a space, e.g. "Premium members only",
   // "Channel members only"), not "members-only"; also covers private videos,
   // login prompts, and channel-membership gates.
@@ -92,20 +241,38 @@ export function describeYtdlpError(error: unknown): FriendlyError {
     lower.includes("members only") ||
     lower.includes("sign in") ||
     lower.includes("login required") ||
+    // Vimeo: "The web client only works when logged-in."
+    lower.includes("logged-in") ||
+    // Instagram stories: "You need to log in to access this content."
+    lower.includes("log in") ||
+    // yt-dlp's raise_login_required ends every message it builds with a
+    // pointer to its cookies FAQ, whatever the site calls the restriction.
+    lower.includes("how-do-i-pass-cookies") ||
     lower.includes("join this channel")
   ) {
-    return {
-      title: "Video Requires Sign-In",
-      message: "This video is private or restricted. Try the “Use Cookies from Browser” preference.",
-      retryable: false,
-    };
+    // yt-dlp 2026.12.12 reports every failed Instagram story lookup as a
+    // missing sign-in, even with a live session (yt-dlp issue #17755).
+    if (/^ERROR:\s*\[instagram:story\]/m.test(stderr)) {
+      return {
+        title: "Can't Download Instagram Stories",
+        message: "yt-dlp can't read Instagram stories right now.",
+        retryable: false,
+      };
+    }
+    return { title: "Video Requires Sign-In", message: signInMessage(cookieBrowser), retryable: false };
   }
   if (lower.includes("unavailable") || lower.includes("removed") || lower.includes("deleted")) {
     return { title: "Video Unavailable", message: "This video is no longer available.", retryable: false };
   }
   // Match real rate-limiting messages with a word boundary so "bitrate",
   // "framerate", "sample rate", etc. don't get misclassified as transient.
-  if (lower.includes("bad guest token") || /\brate[ -]?limit/.test(lower) || lower.includes("429")) {
+  // YouTube's rate limit reads "This content isn't available, try again later".
+  if (
+    lower.includes("bad guest token") ||
+    /\brate[ -]?limit/.test(lower) ||
+    /http error 429|\b429 too many requests/.test(lower) ||
+    /isn['’]?t available, try again later/.test(lower)
+  ) {
     return {
       title: "Temporary Rate Limit",
       message: "The site is rate-limiting requests. Try again, or set the “Use Cookies from Browser” preference.",
@@ -114,7 +281,44 @@ export function describeYtdlpError(error: unknown): FriendlyError {
   }
 
   // Unknown failure: show the cleaned error line and allow a retry.
-  return { title: "Couldn't Load Video", message: errorLine || "yt-dlp could not read this URL.", retryable: true };
+  return { title: UNKNOWN_FAILURE, message: errorLine || "yt-dlp could not read this URL.", retryable: true };
+}
+
+export const UNKNOWN_FAILURE = "Couldn't Load Video";
+
+// yt-dlp's last ERROR line when it reports the site: an extractor's
+// "[site] id: ..." or the downloader's HTTP status. Any other ERROR line, a
+// local file error among them, can carry the output file name, whose words
+// would otherwise read as a cause.
+function siteErrorLine(logs: string): string | undefined {
+  const last = logs.match(/^ERROR:.*$/gm)?.at(-1);
+  const isSite =
+    last &&
+    (/^ERROR: \[[^\]\s]+\] /.test(last) || /^ERROR: unable to download video data: HTTP Error \d{3}\b/i.test(last));
+  return isSite ? last : undefined;
+}
+
+// A failed download's toast: the plain message for a cause yt-dlp reported for
+// the site, else the runner's own text. A stall or a cancel is the runner's
+// call, whatever the logs say.
+export function downloadFailure(
+  logs: string,
+  runnerMessage: string,
+  code: string | undefined,
+  cookieBrowser: string | undefined = cookiesFromBrowser,
+): { title: string; message: string; needsUpdate?: boolean } {
+  const fallback = { title: "Download Failed", message: runnerMessage };
+  if (code === "stalled" || code === "cancelled") return fallback;
+  // A yt-dlp config can turn color on; the escape codes come before "ERROR:".
+  const plain = stripVTControlCharacters(logs);
+  const line = siteErrorLine(plain);
+  if (!line) return fallback;
+  // The update check also reads yt-dlp's warnings, such as a failed YouTube
+  // challenge before the error.
+  const update = describeYtdlpError({ stderr: plain }, cookieBrowser);
+  if (update.needsUpdate) return { title: update.title, message: update.message, needsUpdate: true };
+  const friendly = describeYtdlpError({ stderr: line }, cookieBrowser);
+  return friendly.title === UNKNOWN_FAILURE ? fallback : { title: friendly.title, message: friendly.message };
 }
 
 // Standard "copy to clipboard" toast action, shared so the shortcut, HUD, and
@@ -130,6 +334,13 @@ export function copyToClipboardAction(title: string, text: string, hud = "Copied
   };
 }
 
+// Ends a progress toast in place. A new toast can be covered by the old one's last
+// progress update, on Raycast versions that apply it late.
+export function failToast(toast: Toast, options: Omit<Toast.Options, "style">): void {
+  const { title, message, primaryAction, secondaryAction } = options;
+  Object.assign(toast, { style: Toast.Style.Failure, title, message, primaryAction, secondaryAction });
+}
+
 function sanitizeWindowsPath(path: string): string {
   return path.replace(/\r/g, "").replace(/\n/g, "").trim();
 }
@@ -141,7 +352,9 @@ export const {
   autoLoadUrlFromSelectedText,
   enableBrowserExtensionSupport,
   forceIpv4,
+  useYtdlpConfig,
   cookiesFromBrowser,
+  firefoxContainer,
   ytdlPath: ytdlPathPreference,
   ffmpegPath: ffmpegPathPreference,
   ffprobePath: ffprobePathPreference,
@@ -230,7 +443,6 @@ export type DownloadOptions = {
   copyToClipboard: boolean;
   startTime?: string;
   endTime?: string;
-  downloadPlaylist?: boolean;
 };
 
 // Shared yt-dlp arguments applied to every invocation (metadata, download,
@@ -250,12 +462,18 @@ export type DownloadOptions = {
 //   would sleep before every media segment (e.g. +1s × hundreds of HLS
 //   segments). Use `throttle: true` only for extractor/metadata calls, where
 //   the retries and throttling actually help.
+// - `--ignore-config`, plus the user's own config file if they opt in: the extension depends on its own
+//   file names, folders, subtitle and progress options, and a config file can
+//   change any of them without the user seeing why.
 export function getCommonArgs({ throttle = false }: { throttle?: boolean } = {}): string[] {
   const args: string[] = [];
 
+  args.push(...configArgs(useYtdlpConfig));
+
   if (forceIpv4) args.push("--force-ipv4");
   if (cookiesFromBrowser && cookiesFromBrowser !== "none") {
-    args.push("--cookies-from-browser", cookiesFromBrowser);
+    const container = cookiesFromBrowser === "firefox" ? firefoxContainer?.trim() : undefined;
+    args.push("--cookies-from-browser", container ? `firefox::${container}` : cookiesFromBrowser);
   }
   if (throttle) {
     args.push("--extractor-retries", "3");
@@ -322,7 +540,7 @@ export function isNoisyWarning(line: string): boolean {
 }
 
 export function isValidUrl(url: string) {
-  return validator.isURL(url, { require_protocol: false });
+  return isVideoLink(url);
 }
 
 export function formatTbr(tbr: number | null) {
@@ -346,11 +564,54 @@ export function formatFilesize(filesize?: number, filesizeApprox?: number) {
   return `${(size / 1024 ** 3).toFixed(2)} GiB`;
 }
 
+// Whether each stream's codec is named. Unnamed covers both "none" (no such
+// stream) and unknown (yt-dlp couldn't tell); see codecState for the difference.
 const hasCodec = ({ vcodec, acodec }: Format) => {
   return {
-    hasVcodec: Boolean(vcodec) && vcodec !== "none",
-    hasAcodec: Boolean(acodec) && acodec !== "none",
+    hasVcodec: codecState(vcodec) === "named",
+    hasAcodec: codecState(acodec) === "named",
   };
+};
+
+// yt-dlp writes "none" for a stream a format lacks and leaves the codec unset
+// when it can't name it, so unset means unknown, not absent.
+const codecState = (codec?: string | null) => (codec === "none" ? "none" : codec ? "named" : "unknown");
+
+// Whether a format is video or audio, or undefined for one with neither
+// (storyboards). With both codecs unknown, yt-dlp's DASH parser still notes the
+// stream type; failing that, an audio file extension decides.
+export const formatKind = (format: Format): "video" | "audio" | undefined => {
+  const video = codecState(format.vcodec);
+  const audio = codecState(format.acodec);
+  if (video === "named") return "video";
+  if (video === "none") return audio === "none" ? undefined : "audio";
+  if (audio === "named") return "audio";
+  if (audio === "none") return "video";
+  const dashType = /\bDASH (audio|video)\b/.exec(format.format_note ?? "")?.[1];
+  if (dashType === "audio" || dashType === "video") return dashType;
+  return AUDIO_EXTENSIONS.has(format.ext) ? "audio" : "video";
+};
+
+// Whether the source has audio of its own, apart from any video format.
+// Cached per format list: the dropdown asks once for every format it lists.
+const audioTrackCache = new WeakMap<Format[], boolean>();
+// A plain MP4 download whose codecs yt-dlp leaves unnamed: not an HLS or DASH
+// stream, so it isn't a video-only piece waiting for its audio. Instagram lists
+// its ready-made H.264 + AAC files this way, beside VP9 DASH video.
+const isCodecLessFile = (format: Format) =>
+  codecState(format.vcodec) === "unknown" &&
+  codecState(format.acodec) === "unknown" &&
+  format.ext === "mp4" &&
+  (format.protocol === "http" || format.protocol === "https") &&
+  !/\bDASH\b/.test(format.format_note ?? "");
+
+const hasAudioTrack = (formats: Format[]) => {
+  let hasAudio = audioTrackCache.get(formats);
+  if (hasAudio === undefined) {
+    hasAudio = formats.some((format) => formatKind(format) === "audio");
+    audioTrackCache.set(formats, hasAudio);
+  }
+  return hasAudio;
 };
 
 export const MP3_FORMAT_ID = "bestaudio#mp3";
@@ -388,15 +649,41 @@ export const getFormats = (video?: Video) => {
   const isOtherLanguageCopy = (format: Format) =>
     familiesWithOriginal.has(trackFamily(format)) && format.language !== original;
 
+  // yt-dlp counts an unknown audio codec as audio, so it won't merge a separate
+  // track into such a video and the download comes out silent. With no codecs
+  // known at all, a video is offered only when it's the source's only sound.
+  const hasAudio = hasAudioTrack(video.formats);
+  // A format whose audio codec is unknown duplicates one that names it (YouTube
+  // lists its HLS audio that way), so it's offered only when none does.
+  const hasNamedAudio = video.formats.some((format) => formatKind(format) === "audio" && hasCodec(format).hasAcodec);
+
+  // Instagram lists the same codec-less file several times, as "<id>-0",
+  // "<id>-1" and so on, at one size.
+  const codecLessFilesSeen = new Set<string>();
+
   for (const format of video.formats.slice().reverse()) {
     if (isOtherLanguageCopy(format)) continue;
-    const { hasAcodec, hasVcodec } = hasCodec(format);
-    if (hasVcodec) videoWithAudio.push(format);
-    else if (hasAcodec && !hasVcodec) audioOnly.push(format);
-    else continue;
+    const kind = formatKind(format);
+    const audioCodec = codecState(format.acodec);
+    if (kind === "video") {
+      if (isCodecLessFile(format)) {
+        const key = `${format.format_id.replace(/-\d+$/, "")}|${format.resolution}|${format.tbr}`;
+        if (codecLessFilesSeen.has(key)) continue;
+        codecLessFilesSeen.add(key);
+      } else if (hasAudio && codecState(format.vcodec) === "unknown" && audioCodec === "unknown") continue;
+      videoWithAudio.push(format);
+    } else if (kind === "audio") {
+      if (hasNamedAudio && audioCodec === "unknown") continue;
+      audioOnly.push(format);
+    }
   }
 
-  return { [videoKey]: videoWithAudio, [audioOnlyKey]: audioOnly };
+  // Beside video that has to be merged with separate audio, a complete file
+  // comes first, so it's the default pick: Instagram's is H.264, which
+  // QuickTime plays, while its DASH video is VP9, which it can't.
+  const completeFiles = hasAudio ? videoWithAudio.filter(isCodecLessFile) : [];
+  const videoRows = [...completeFiles, ...videoWithAudio.filter((format) => !completeFiles.includes(format))];
+  return { [videoKey]: videoRows, [audioOnlyKey]: audioOnly };
 };
 
 // Auto-dubbed YouTube videos list each audio-carrying format once per language
@@ -443,7 +730,7 @@ export function getLanguageFormatSelector(format: Format, video: Video, language
         trackFamily(other) === family && other.language === language && isDrcTrack(other) === isDrcTrack(format),
     )?.format_id;
   }
-  if (hasAcodec && getFormatValue(format) !== MP3_FORMAT_ID) return undefined;
+  if (hasAcodec && getFormatValue(format, video.formats) !== MP3_FORMAT_ID) return undefined;
   const hasAudio = video.formats.some((other) => !hasCodec(other).hasVcodec && other.language === language);
   if (!hasAudio) return undefined;
   if (!hasVcodec) return `ba[language=${language}]`;
@@ -452,11 +739,15 @@ export function getLanguageFormatSelector(format: Format, video: Video, language
     : `${format.format_id}+ba[language=${language}]`;
 }
 
-export const getFormatValue = (format: Format) => {
+// The dropdown value for a format: its --format selector, then "#" and the
+// target extension. `formats` is the video's full list from yt-dlp. A video
+// without named audio asks for the best audio track too, unless the source has
+// none, where `+bestaudio` would select nothing and fail the download.
+export const getFormatValue = (format: Format, formats: Format[]) => {
   const { hasAcodec } = hasCodec(format);
   const id = format.format_id;
   const targetExt = `#${format.ext}`;
-  if (hasAcodec) {
+  if (hasAcodec || formatKind(format) === "audio" || isCodecLessFile(format) || !hasAudioTrack(formats)) {
     return `${id}${targetExt}`;
   }
 
@@ -468,23 +759,9 @@ export const getFormatValue = (format: Format) => {
   return `${downloadFormat}${targetExt}`;
 };
 
-const codecNames: Record<string, string> = {
-  avc1: "H.264",
-  hev1: "HEVC",
-  hvc1: "HEVC",
-  vp09: "VP9",
-  vp9: "VP9",
-  av01: "AV1",
-  mp4a: "AAC",
-  opus: "Opus",
-  vorbis: "Vorbis",
-};
-
 function formatCodec(format: Format) {
   const { hasVcodec } = hasCodec(format);
-  const codec = (hasVcodec ? format.vcodec : format.acodec)?.split(".")[0];
-  if (!codec || codec === "none" || codec === format.ext) return "";
-  return codecNames[codec] ?? codec;
+  return codecName(hasVcodec ? format.vcodec : format.acodec, format.ext) ?? "";
 }
 
 function formatDynamicRange(format: Format) {
@@ -533,18 +810,21 @@ const isDrcTrack = (format: Format) => format.format_id.endsWith("-drc");
 // those rows would otherwise be indistinguishable. Everything else goes in
 // parentheses to keep the row short enough for the dropdown.
 export const getFormatTitle = (format: Format, { showVideoLanguage = true } = {}) => {
-  const { hasVcodec, hasAcodec } = hasCodec(format);
+  const kind = formatKind(format);
+  const isVideo = kind === "video";
+  const hasAcodec = hasCodec(format).hasAcodec || kind === "audio";
   const language = hasAcodec ? formatLanguage(format.language, { base: true }) : "";
-  const lead = hasVcodec ? format.resolution : language || format.resolution;
+  // yt-dlp leaves the resolution unset when the source doesn't give one.
+  const lead = isVideo ? format.resolution || "unknown resolution" : language || format.resolution;
   const traits = [
     // Video rows name a built-in soundtrack only when it isn't the original.
-    hasVcodec && showVideoLanguage && !isOriginalTrack(format) ? language : "",
-    hasVcodec ? formatFps(format.fps) : "",
-    hasVcodec ? formatDynamicRange(format) : "",
-    !hasVcodec && language && isOriginalTrack(format) ? "original" : "",
-    !hasVcodec && isDrcTrack(format) ? "DRC" : "",
+    isVideo && showVideoLanguage && !isOriginalTrack(format) ? language : "",
+    isVideo ? formatFps(format.fps) : "",
+    isVideo ? formatDynamicRange(format) : "",
+    !isVideo && language && isOriginalTrack(format) ? "original" : "",
+    !isVideo && isDrcTrack(format) ? "DRC" : "",
     format.ext,
-    hasVcodec || impliedAudioCodecs[format.ext] !== formatCodec(format) ? formatCodec(format) : "",
+    isVideo || impliedAudioCodecs[format.ext] !== formatCodec(format) ? formatCodec(format) : "",
     formatTbr(format.tbr),
     formatShortFilesize(format.filesize),
   ].filter(Boolean);
@@ -605,4 +885,81 @@ export function sanitizeVideoTitle(name: string): string {
   }
 
   return safe.trim() || "untitled";
+}
+
+// One video: the numbered one of a post with several, or the one a link names.
+// Never both flags: for an X link ending in /video/N, --no-playlist wins over the item number.
+export function singleVideoArgs(playlistItem?: number): string[] {
+  return playlistItem ? ["--playlist-items", String(playlistItem)] : ["--no-playlist"];
+}
+
+type YtdlpReadOptions = {
+  log?: (message: string, ...data: unknown[]) => void;
+  // Stops the yt-dlp run when the read is canceled.
+  signal?: AbortSignal;
+};
+
+// Runs yt-dlp --dump-json for loadVideoInfo, logging each run when given a log.
+export function ytdlpDumpJson(
+  ytdlPath: string,
+  { log, signal, playlistItem }: YtdlpReadOptions & { playlistItem?: number } = {},
+): VideoInfoSources["dumpJson"] {
+  return async (target, referer) => {
+    const args = [
+      ...getCommonArgs({ throttle: true }),
+      ...singleVideoArgs(playlistItem),
+      // Overrides a --no-simulate in the user's yt-dlp config.
+      "--simulate",
+      "--dump-json",
+      "--format-sort=res,ext,tbr",
+      ...(referer ? ["--referer", referer] : []),
+      "--",
+      target,
+    ];
+    log?.("Fetching video info", { ytdlPath, args });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), cancelSignal: signal });
+    if (result.stderr) log?.(result.stderr);
+    return result.stdout;
+  };
+}
+
+// Reads a page for the embedded-video search through yt-dlp, so it goes out
+// with the same cookies, IPv4 and network settings as the video lookup.
+// --no-quiet keeps a yt-dlp config with -q, -j or --print from hiding the dump,
+// and a config with -o - moves it to stderr. Without a whole dump, the page is
+// fetched directly, logged out.
+export function ytdlpFetchPage(
+  ytdlPath: string,
+  { log, signal }: YtdlpReadOptions = {},
+): VideoInfoSources["fetchHtml"] {
+  return async (url) => {
+    const args = [
+      ...getCommonArgs(),
+      "--no-quiet",
+      "--use-extractors",
+      "generic",
+      "--dump-pages",
+      "--skip-download",
+      "--no-playlist",
+      "--no-warnings",
+      "--",
+      url,
+    ];
+    log?.("No video found by yt-dlp; reading the page for an embedded one", { url });
+    // A page is dumped as base64, 4/3 of its size, and may be dumped again after
+    // a consent gate, so this allows a few pages at the size limit.
+    const result = await execa(ytdlPath, args, {
+      env: getYtdlpEnv(ytdlPath),
+      reject: false,
+      timeout: 60_000,
+      maxBuffer: 4 * MAX_PAGE_BYTES,
+      cancelSignal: signal,
+    });
+    signal?.throwIfAborted();
+    const page =
+      result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
+    if (page) return page;
+    log?.("yt-dlp returned no page; fetching it directly", { exitCode: result.exitCode, timedOut: result.timedOut });
+    return fetchPageHtml(url);
+  };
 }

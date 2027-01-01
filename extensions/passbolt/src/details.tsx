@@ -20,12 +20,7 @@ export default function ResourceDetail({ resource, client }: ResourceDetailProps
     setIsLoading(true);
     async function fetchPassword() {
       try {
-        const secretRes = await client.getSecret(resource.id, controller.signal);
-
-        if (!secretRes || !secretRes.data) {
-          throw new Error("No secret data found");
-        }
-        const decrypted = await client.decryptPasswordData(secretRes.data, resource.resource_type_id);
+        const decrypted = await client.readPassword(resource, controller.signal);
         if (controller.signal.aborted) return;
         setPassword(decrypted.password);
         setSecureNotes(decrypted.description);

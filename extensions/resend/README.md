@@ -60,6 +60,16 @@ This extension provides the following commands:
 - Received Emails
   - Read inbound email
   - Open received attachments
+- Inboxes
+  - Browse inboxes and their unread counts
+  - Filter threads by folder and search them
+  - Read a thread, mark it read or unread, archive it, or move it to trash
+  - Reply or reply all from Raycast
+
+## 🧩 Widgets
+
+- Unread Emails: the newest unread email across your inboxes. Set the Inboxes preference to a comma-separated list of inbox addresses or IDs to show only those, or leave it empty for all of them. Click an email to open its thread, or mark it as read from the card.
+- Email Metrics: emails sent plus delivery, open, click, bounce, and complaint rates for the last 24 hours, 7 days, or 30 days.
 
 ## ✨ AI Tools
 
@@ -69,10 +79,14 @@ Mention `@resend` to work with Resend using natural language. In addition to sen
 - Discover domains and DNS records, then verify a domain with confirmation
 - Inspect templates, broadcasts, segments, topics, and webhooks
 - Browse jobs with `list-positions`, inspect application questions with `retrieve-position`, and apply with `apply-to-position` using your own answers and a local resume, with confirmation
+- Read, search, and reply to inbox threads, with confirmation before every reply
+- Report account usage against plan limits
+- Inspect, add, and remove suppressions, with confirmation
+- Inspect automations and their runs, and cancel a running run with confirmation
 - Debug failed API calls with request logs
 - Create and manage contacts and API keys, with confirmation before sensitive or destructive actions
 
-The tool coverage follows the resource model in Resend's [official MCP server](https://resend.com/docs/mcp-server#mcp-server-tools). Read-only tools discover IDs before actions, and the extension never sends, reschedules, cancels, deletes, creates credentials, or verifies a domain without showing a confirmation.
+The tool coverage follows the resource model in Resend's [official MCP server](https://resend.com/docs/mcp-server#mcp-server-tools). Read-only tools discover IDs before actions, and the extension never sends, replies, reschedules, cancels, deletes, creates credentials, changes suppressions, or verifies a domain without showing a confirmation.
 
 ---
 

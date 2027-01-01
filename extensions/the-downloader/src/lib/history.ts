@@ -18,19 +18,28 @@ export type HistoryEntry = {
   folder: string;
   filePath?: string;
   bytes?: number;
-  /** Files or tracks saved (galleries, Spotify). */
+  /** Files saved (galleries), or the videos a playlist saved. */
   items?: number;
   error?: string;
   startedAt: number;
   finishedAt: number;
 };
 
-export type HistoryFilter = "all" | "video" | "audio" | "images" | "spotify" | "website" | "transcript" | "failed";
+export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "file" | "failed";
 
 const STORAGE_KEY = "download-history-v1";
 export const HISTORY_LIMIT = 300;
 
-const KINDS: DownloadKind[] = ["video", "audio", "gallery", "spotify", "website", "transcript", "thumbnail"];
+const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail", "file"];
+
+/**
+ * Spotify downloads were removed in December 2026. What an earlier version
+ * saved are audio files, and their entries stay in the list as Audio.
+ */
+function withoutRemovedKind(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return (value as { kind?: unknown }).kind === "spotify" ? { ...value, kind: "audio" } : value;
+}
 
 function isEntry(value: unknown): value is HistoryEntry {
   if (!value || typeof value !== "object") return false;
@@ -51,14 +60,14 @@ export function parseHistory(raw: string | undefined): HistoryEntry[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isEntry) : [];
+    return Array.isArray(parsed) ? parsed.map(withoutRemovedKind).filter(isEntry) : [];
   } catch {
     return [];
   }
 }
 
 /** Build a history entry from a finished session. Cancelled downloads are not recorded. */
-export function entryFromSnapshot(s: DownloadSnapshot, id = randomUUID()): HistoryEntry | undefined {
+export function entryFromSnapshot(s: DownloadSnapshot, id: string = randomUUID()): HistoryEntry | undefined {
   if (s.status !== "done" && s.status !== "failed") return undefined;
   return {
     id,
@@ -69,7 +78,8 @@ export function entryFromSnapshot(s: DownloadSnapshot, id = randomUUID()): Histo
     uploader: s.meta?.uploader,
     thumbnail: s.meta?.thumbnail,
     source: s.meta?.source,
-    duration: s.meta?.duration,
+    // A recording has no duration of its own until it is saved: what it recorded is its length.
+    duration: s.meta?.duration ?? (s.live?.seconds !== undefined ? Math.floor(s.live.seconds) : undefined),
     format: s.format,
     folder: s.folder,
     filePath: s.filePath,
@@ -90,7 +100,7 @@ export function removeEntry(list: HistoryEntry[], id: string): HistoryEntry[] {
   return list.filter((e) => e.id !== id);
 }
 
-export function matchesFilter(entry: HistoryEntry, filter: HistoryFilter): boolean {
+export function matchesFilter(entry: Pick<HistoryEntry, "kind" | "status">, filter: HistoryFilter): boolean {
   switch (filter) {
     case "all":
       return true;
@@ -101,6 +111,73 @@ export function matchesFilter(entry: HistoryEntry, filter: HistoryFilter): boole
     default:
       return entry.kind === filter;
   }
+}
+
+/**
+ * True when every word of `search` is somewhere in `fields` (case doesn't
+ * matter). The History list and its export both go by this.
+ */
+export function matchesSearch(search: string, fields: (string | undefined)[]): boolean {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = fields.filter(Boolean).join(" ").toLowerCase();
+  return words.every((word) => text.includes(word));
+}
+
+/** Bytes of everything in `entries` whose size is known; `undefined` when none is. */
+export function totalBytes(entries: HistoryEntry[]): number | undefined {
+  const sizes = entries.map((e) => e.bytes).filter((b): b is number => typeof b === "number");
+  return sizes.length > 0 ? sizes.reduce((a, b) => a + b, 0) : undefined;
+}
+
+const CSV_COLUMNS = [
+  "finished",
+  "status",
+  "type",
+  "title",
+  "channel",
+  "source",
+  "format",
+  "bytes",
+  "items",
+  "url",
+  "file",
+  "error",
+] as const;
+
+/**
+ * One CSV cell. Quoted when it holds a comma, quote or line break; a text that
+ * starts like a formula (`=`, `+`, `-`, `@`) gets a leading apostrophe, so a
+ * video title can't run as one when the file is opened in a spreadsheet.
+ */
+function csvCell(value: string | number | undefined): string {
+  if (value === undefined) return "";
+  let text = String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** The history as CSV, newest first, with a header row. */
+export function historyCsv(entries: HistoryEntry[]): string {
+  const rows = entries.map((e) =>
+    [
+      new Date(e.finishedAt).toISOString(),
+      e.status,
+      e.kind,
+      e.title,
+      e.uploader,
+      e.source,
+      e.format,
+      e.bytes,
+      e.items,
+      e.url,
+      e.filePath,
+      e.error,
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return [CSV_COLUMNS.join(","), ...rows].join("\r\n") + "\r\n";
 }
 
 function startOfDay(t: number): number {
@@ -247,9 +324,12 @@ export async function loadHistory(): Promise<HistoryEntry[]> {
   return parseHistory(await LocalStorage.getItem<string>(STORAGE_KEY));
 }
 
-/** Record a finished download. Never throws: history is a convenience, not part of the download. */
-export async function recordDownload(entry: HistoryEntry | undefined): Promise<void> {
-  if (!entry) return;
+/**
+ * Record a finished download. Never throws: history is a convenience, not part of the download. False when the entry
+ * could not be saved: its job then stays unsettled, so that a later start records it.
+ */
+export async function recordDownload(entry: HistoryEntry | undefined): Promise<boolean> {
+  if (!entry) return true;
   try {
     if (entry.bytes === undefined && entry.filePath) {
       const stat = fs.statSync(entry.filePath, { throwIfNoEntry: false });
@@ -266,8 +346,10 @@ export async function recordDownload(entry: HistoryEntry | undefined): Promise<v
     await written;
     // Wait for the check too: a no-view command (Fast Download) may end as soon as this returns.
     await verified;
+    return true;
   } catch (error) {
     console.error("Could not record download history", error);
+    return false;
   }
 }
 
@@ -282,6 +364,20 @@ export function removeFromHistory(id: string): Promise<HistoryEntry[]> {
     (list) => !list.some((e) => e.id === id),
     VERIFY_ATTEMPTS,
     () => saveDeletion((d) => ({ ...d, removed: [...d.removed.filter((r) => r !== id), id] })),
+  ).written;
+}
+
+/**
+ * Remove several entries at once (the ones whose files are gone). Rejects,
+ * leaving them in place, when the deletion can't be saved.
+ */
+export function removeManyFromHistory(ids: string[]): Promise<HistoryEntry[]> {
+  const gone = new Set(ids);
+  return mutate(
+    (list) => list.filter((e) => !gone.has(e.id)),
+    (list) => !list.some((e) => gone.has(e.id)),
+    VERIFY_ATTEMPTS,
+    () => saveDeletion((d) => ({ ...d, removed: [...d.removed.filter((id) => !gone.has(id)), ...ids] })),
   ).written;
 }
 

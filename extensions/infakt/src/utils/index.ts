@@ -1,3 +1,51 @@
+export const clientKinds = [
+  {
+    name: "Company",
+    value: "other_business",
+  },
+  {
+    name: "Sole Proprietor (JDG)",
+    value: "self_employed",
+  },
+  {
+    name: "Private Person",
+    value: "private_person",
+  },
+] as const;
+
+export const invoiceKinds = [
+  {
+    name: "VAT Invoice",
+    value: "vat",
+  },
+  {
+    name: "Proforma",
+    value: "proforma",
+  },
+] as const;
+
+export const saleTypes = [
+  {
+    name: "Service",
+    value: "service",
+  },
+  {
+    name: "Goods",
+    value: "merchandise",
+  },
+] as const;
+
+export const vatExchangeDateKinds = [
+  {
+    name: "Rate for the VAT tax point",
+    value: "vat",
+  },
+  {
+    name: "Same rate as for income tax (PIT)",
+    value: "pit",
+  },
+] as const;
+
 export const paymentMethods = [
   {
     name: "Transfer",

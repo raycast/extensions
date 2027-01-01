@@ -1,0 +1,101 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "zerometro",
+  "title": "Zerômetro",
+  "description": "Time Zerômetro play sessions from the menu bar, add games, browse your library and forecast your backlog; requires access to a self-hosted instance.",
+  "icon": "extension-icon.png",
+  "author": "arthurresendec",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Fun",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "serverUrl",
+      "title": "Server URL",
+      "description": "The URL of your Zerômetro instance, without /api at the end.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://zerometro.example.com"
+    },
+    {
+      "name": "token",
+      "title": "Admin Token",
+      "description": "Optional: the instance's ZEROMETRO_TOKEN, to sign in as the admin without logging in. Without it, the extension asks for your @handle and password in the browser.",
+      "type": "password",
+      "required": false,
+      "placeholder": "ZEROMETRO_TOKEN"
+    }
+  ],
+  "commands": [
+    {
+      "name": "start-session",
+      "title": "Start Session",
+      "subtitle": "Zerômetro",
+      "description": "Pick a game from your library and start the session timer.",
+      "mode": "view"
+    },
+    {
+      "name": "stop-session",
+      "title": "Stop Session",
+      "subtitle": "Zerômetro",
+      "description": "Stop the running timer and log the session.",
+      "mode": "no-view"
+    },
+    {
+      "name": "add-game",
+      "title": "Add Game",
+      "subtitle": "Zerômetro",
+      "description": "Search IGDB and add a game to your library with the status of your choice.",
+      "mode": "view"
+    },
+    {
+      "name": "search-library",
+      "title": "Search Library",
+      "subtitle": "Zerômetro",
+      "description": "Browse your games by status, see their details, change their status and mark them as completed.",
+      "mode": "view"
+    },
+    {
+      "name": "forecast-backlog",
+      "title": "Forecast Backlog",
+      "subtitle": "Zerômetro",
+      "description": "See when you will finish the games you are playing and your up next queue, at your recent pace.",
+      "mode": "view"
+    },
+    {
+      "name": "current-session",
+      "title": "Current Session",
+      "subtitle": "Zerômetro",
+      "description": "Show the running game and its elapsed time in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.2.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "ray build -e dist && tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

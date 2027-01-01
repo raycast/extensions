@@ -1,5 +1,19 @@
 # Compresto Changelog
 
+## [New commands and compression options] - 2026-12-06
+
+- Add Quick Compress Files, which compresses the Finder selection with the options you last used
+- Add Compress Clipboard, which compresses copied files or a copied image and, with the latest Compresto, puts the result back on the clipboard
+- Add presets, resizing for videos, images and GIFs, target file sizes, GIF frame rate when converting videos, keeping transparency and AI renaming (these need the latest Compresto)
+- Add moving originals to the Trash, a file name format, and a file name when compressing a single file
+- Add Highest quality, MOV, GIF and MP3 video output, AVIF image output and removing audio
+- Add PDF and EPUB quality, subfolder processing for folders, and a custom output folder
+- Show only the options that apply to the selected files, and skip files Compresto can't compress
+- Detect the Setapp version of Compresto
+- Fix files whose names contain characters such as &, # or % not being sent to Compresto correctly
+- Show a message instead of loading forever when nothing is selected in Finder
+- Update to the latest Raycast API
+
 ## [Rename product] - 2025-06-22
 
 - Rename to Compresto. Visit us at https://compresto.app

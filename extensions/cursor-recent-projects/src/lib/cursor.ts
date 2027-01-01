@@ -1,4 +1,5 @@
-import { fileExists } from "../utils";
+import { fileExists, resolveCursorAppName } from "../utils";
+import { existsSync } from "fs";
 import * as afs from "fs/promises";
 import * as os from "os";
 import path from "path";
@@ -67,7 +68,18 @@ function getNLSVariable(text: string | undefined): string | undefined {
 }
 
 export function getCursorCLIFilename(): string {
-  return "/Applications/Cursor.app/Contents/Resources/app/bin/cursor";
+  const appName = resolveCursorAppName();
+  const systemPath = `/Applications/${appName}.app/Contents/Resources/app/bin/cursor`;
+  if (existsSync(systemPath)) {
+    return systemPath;
+  }
+  const userPath = process.env.HOME
+    ? `${process.env.HOME}/Applications/${appName}.app/Contents/Resources/app/bin/cursor`
+    : undefined;
+  if (userPath && existsSync(userPath)) {
+    return userPath;
+  }
+  return systemPath;
 }
 
 export class CursorCLI {

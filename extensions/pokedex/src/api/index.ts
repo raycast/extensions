@@ -515,6 +515,7 @@ export const fetchMove = async (move_id: number): Promise<Move | undefined> => {
       }
       moveflavortexts(where: {language_id: {_eq: $language_id}}) {
         flavor_text
+        version_group_id
         versiongroup {
           name
           generation {
@@ -622,6 +623,9 @@ export const fetchAbilities = async (): Promise<Ability[] | undefined> => {
       abilityeffecttexts(where: {language_id: {_eq: $language_id}}) {
         short_effect
         effect
+      }
+      abilityflavortexts(where: {language_id: {_eq: $language_id}}, order_by: {version_group_id: desc}, limit: 1) {
+        flavor_text
       }
       generation {
         name

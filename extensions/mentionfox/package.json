@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mentionfox",
+  "title": "MentionFox",
+  "description": "Get MentionFox briefs on people and companies and search recent research; requires a MentionFox account and credits for new snapshots.",
+  "icon": "extension-icon.png",
+  "author": "saul_fleischman",
+  "categories": [
+    "Productivity",
+    "Data"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "snapshot",
+      "title": "Snapshot of a Person or Company",
+      "subtitle": "MentionFox",
+      "description": "A short brief on one person or company before you meet them: who they are, what the record shows, what stands out.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-research",
+      "title": "Search Recent Research",
+      "subtitle": "MentionFox",
+      "description": "What this MentionFox account has already looked up. Free.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "accessKey",
+      "type": "password",
+      "required": true,
+      "title": "MentionFox Access Key",
+      "description": "Make one at mentionfox.com/dashboard/mcp-token. It starts with mf_pat_ and is sent only to mentionfox.com.",
+      "placeholder": "mf_pat_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

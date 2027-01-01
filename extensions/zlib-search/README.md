@@ -8,6 +8,9 @@ Search Z-Library and download books directly from Raycast.
 - **Quick Download** - Press Enter to download any book to your preferred folder
 - **Bulk Download** - Select multiple books in the search results and download them all at once
 - **Download Queue** - Save books for later with Add to Queue, then review and bulk-download them whenever you're ready, even across Raycast restarts
+- **Downloads** - See what is downloading (with progress) and what has finished, and open the files
+- **Edition Language** - Every result shows its language; pick one from the dropdown beside the search bar to see only those editions
+- **Format Filter** - Only show the file formats you want (for example EPUB only) with the File Formats preference
 - **Book Details** - View authors, year, format, size, and rating for each result
 - **Browse Online** - Open books in your browser to read previews or get more info
 - **Copy Book ID** - Quickly copy book IDs for command-line use
@@ -38,6 +41,7 @@ brew install heartleo/tap/zlib-cli
 2. Configure preferences (optional):
    - **zlib Binary Path** - Path to zlib executable (default: auto-detected — `/opt/homebrew/bin/zlib` on macOS, `zlib.exe` on PATH on Windows)
    - **Download Directory** - Where to save books (default: `~/Downloads`)
+   - **File Formats** - Only show books in these formats, separated by commas, for example `epub` or `epub, pdf` (default: blank, all formats)
    - **Z-Library Domain Override** - Set this only if your session uses a blocked domain (see `zlib doctor --eapi`)
 
 ## Usage
@@ -67,6 +71,15 @@ The search runs through the `zlib` CLI, and its results can differ from the Z-Li
 2. Open the **Download Queue** command any time - even after restarting Raycast - to see everything you've saved
 3. Download individual books, or run **Download All Queued** (⌘⇧D) to download everything at once
 4. Downloaded books stay in the queue marked **Downloaded** until you remove them or clear them with **Clear All Downloaded**
+
+### Downloads (ongoing and completed)
+
+Run the **Downloads** command, or press ⌘J (Ctrl+J on Windows) in Search Books or Download Queue.
+
+- **In Progress** shows the percentage for the current book and any books waiting in a bulk download. Cancel one with Raycast's Remove shortcut (⌃X on macOS, Ctrl+D on Windows)
+- **Completed** lets you open the file, show it in Finder or copy its path
+- **Failed** shows why a download did not finish
+- **Clear Finished** empties the list. It does not delete any files
 
 ## "Access denied" when searching?
 

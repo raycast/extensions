@@ -1,216 +1,152 @@
 import { Icon, List } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { useAtom } from "jotai";
-import { compareDesc, format } from "date-fns";
-import { notesAtom, Note, tagsAtom, Tag, Sort, sortOptions } from "../services/atoms";
-import Actions from "./actions";
-import { countWords, getIcon, getTintColor, isMacOS } from "../utils/utils";
 import { useCachedState } from "@raycast/utils";
-import slugify from "slugify";
-import { includes, pull } from "lodash";
+import { format } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
+import { useStore } from "../hooks/useStore";
+import { DATE_FORMAT, detailMarkdown, filterNotes, groupNotes, sortNotes, sortTitles } from "../lib/listing";
+import type { Sort } from "../lib/listing";
+import type { Note } from "../lib/types";
+import { wordCountOf } from "../lib/words";
+import { getIcon, getTintColor, isMacOS } from "../utils/utils";
+import Actions from "./actions";
+import type { ViewControls } from "./actions";
 
-const ListItem = ({
+const NoteItem = ({
+  id,
   note,
-  tags = [],
-  filterByTags,
-  onApplyTag,
-  showMenu = false,
+  tagColors,
+  showInfo,
+  controls,
+  filteredTag,
+  onFilterTag,
 }: {
+  id: string;
   note: Note;
-  tags?: Tag[];
-  filterByTags: (str: string) => void;
-  onApplyTag: (tag: string, noteBody?: string) => void;
-  showMenu?: boolean;
-}) => {
-  const generateBody = (note: Note) => {
-    if (note.summary) {
-      return `
-### AI Summary
-
-${note.summary ?? "No summary available."}
-
----
-
-${note.body}
-`;
-    } else {
-      return note.body;
+  /** The tags of the tag list with their colors. */
+  tagColors: Map<string, string>;
+  showInfo: boolean;
+  controls: ViewControls;
+  /** The tag the list is narrowed to, or "" for all notes. */
+  filteredTag: string;
+  onFilterTag: (tag: string) => void;
+}) => (
+  <List.Item
+    id={id}
+    title={note.title}
+    icon={getIcon(note.icon)}
+    detail={
+      <List.Item.Detail
+        markdown={detailMarkdown(note)}
+        metadata={
+          showInfo ? (
+            <List.Item.Detail.Metadata>
+              {note.tags.length > 0 && (
+                <List.Item.Detail.Metadata.TagList title="Tags">
+                  {note.tags.map((tag, index) => (
+                    <List.Item.Detail.Metadata.TagList.Item
+                      key={`${index}:${tag}`}
+                      text={tag}
+                      color={getTintColor(tagColors.get(tag))}
+                      // A click narrows the list to the tag, a click on that tag again widens it.
+                      // Only for tags of the tag list: the filter in the search bar holds no others.
+                      onAction={tagColors.has(tag) ? () => onFilterTag(tag === filteredTag ? "" : tag) : undefined}
+                    />
+                  ))}
+                </List.Item.Detail.Metadata.TagList>
+              )}
+              <List.Item.Detail.Metadata.Label title="Word Count" text={`${wordCountOf(note)}`} />
+              <List.Item.Detail.Metadata.Label
+                title="Created At"
+                text={format(new Date(note.createdAt), DATE_FORMAT)}
+              />
+              <List.Item.Detail.Metadata.Label
+                title="Updated At"
+                text={format(new Date(note.updatedAt), DATE_FORMAT)}
+              />
+            </List.Item.Detail.Metadata>
+          ) : undefined
+        }
+      />
     }
-  };
+    actions={<Actions note={note} {...controls} />}
+    accessories={[
+      {
+        date: new Date(note.updatedAt),
+        tooltip: `Last updated ${format(new Date(note.updatedAt), DATE_FORMAT)}`,
+      },
+    ]}
+  />
+);
 
-  return (
-    <List.Item
-      title={note.title}
-      icon={getIcon(note.icon)}
-      detail={
-        <List.Item.Detail
-          markdown={generateBody(note)}
-          metadata={
-            showMenu ? (
-              <List.Item.Detail.Metadata>
-                {note.tags.length > 0 && (
-                  <List.Item.Detail.Metadata.TagList title="Tags">
-                    {note.tags.map((tag, index) => (
-                      <List.Item.Detail.Metadata.TagList.Item
-                        key={index}
-                        text={tag}
-                        color={getTintColor(tags.find((t) => t.name === tag)?.color)}
-                      />
-                    ))}
-                  </List.Item.Detail.Metadata.TagList>
-                )}
-                <List.Item.Detail.Metadata.Label title="Word Count" text={`${countWords(note.body) ?? 0}`} />
-                <List.Item.Detail.Metadata.Label
-                  title="Created At"
-                  text={format(note.createdAt, "MMMM d, yyyy '@' HH:mm")}
-                />
-                <List.Item.Detail.Metadata.Label
-                  title="Updated At"
-                  text={format(note.updatedAt, "MMMM d, yyyy '@' HH:mm")}
-                />
-              </List.Item.Detail.Metadata>
-            ) : undefined
-          }
-        />
-      }
-      actions={
-        <Actions
-          noNotes={false}
-          isDraft={note.is_draft}
-          title={note.title}
-          icon={note.icon}
-          note={note.body}
-          tags={note.tags}
-          createdAt={note.createdAt}
-          onTagFilter={filterByTags}
-          onApplyTag={onApplyTag}
-        />
-      }
-      accessories={[
-        {
-          date: new Date(note.updatedAt),
-          tooltip: `Last updated ${format(note.updatedAt, "MMMM d, yyyy '@' HH:mm")}`,
-        },
-      ]}
-    />
-  );
-};
-
-const sortNotes = (notes: Note[], sort: Sort) => {
-  return [...notes].sort((a, b) => {
-    if (sort === "created") {
-      return compareDesc(new Date(a.createdAt), new Date(b.createdAt));
-    } else if (sort === "alphabetical") {
-      return slugify(a.title).localeCompare(slugify(b.title));
-    } else if (sort === "updated") {
-      return compareDesc(new Date(a.updatedAt), new Date(b.updatedAt));
-    } else {
-      return 0;
-    }
-  });
-};
-
-export default function NotesList({ sText, sTag }: { sText?: string; sTag?: string }) {
-  const [notes, setNotes] = useAtom(notesAtom);
-  const [tags] = useAtom(tagsAtom);
-  const [menu] = useCachedState("menu", false);
-  const [sort] = useCachedState<Sort>("sort", "updated");
+export default function NotesList({
+  sText,
+  sTag,
+  selectedNoteId,
+}: {
+  sText?: string;
+  sTag?: string;
+  /** The note to select when the list opens, as a quicklink to a note asks for. */
+  selectedNoteId?: string;
+}) {
+  const { notes, tags } = useStore();
+  const [menu, setMenu] = useCachedState("menu", false);
+  const [storedSort, setSort] = useCachedState<Sort>("sort", "updated");
+  const sort: Sort = storedSort in sortTitles ? storedSort : "updated";
 
   const [searchText, setSearchText] = useState(sText ?? "");
   const [searchTag, setSearchTag] = useState(sTag ?? "");
-  const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
-
-  // Update notes on sort
+  // A quicklink asks for a note to be selected. The list is asked for it only if the note is
+  // there, and only until it is selected or a moment has passed: from then on the selection
+  // is the user's, whatever redraws the list.
+  const [selecting, setSelecting] = useState(() =>
+    notes.some((note) => note.id === selectedNoteId) ? selectedNoteId : undefined,
+  );
   useEffect(() => {
-    const sortedNotes = sortNotes(notes, sort);
-    setFilteredNotes(sortedNotes);
-    if (searchTag) {
-      filterByTags(searchTag);
-    }
-  }, [sort, notes, searchTag]);
-
-  const drafts = filteredNotes.filter((n) => n.is_draft);
-  const published = filteredNotes.filter((n) => !n.is_draft);
-
-  // Sort by tag if user preference is set
-  const isCategories = sort === "tags";
-  const noTagNotes = published.filter((n) => n.tags.length === 0);
-  const sectionTitle = sort === "alphabetical" ? "Sorting Alphabetically" : `Sorting by ${sortOptions[sort].title}`;
-
-  // Custom search
-  const filterList = (searchText: string) => {
-    setSearchText(searchText);
-    const normalizedSearchString = searchText.trim().toLowerCase();
-    const notesWithTags = searchTag ? notes.filter((obj) => obj.tags.includes(searchTag)) : notes;
-    if (!searchText || !normalizedSearchString) {
-      setFilteredNotes(sortNotes(notesWithTags, sort));
+    if (!selecting) {
       return;
     }
-    const filtered = sortNotes(notesWithTags, sort).filter((obj) =>
-      Object.values(obj).some((value) =>
-        typeof value === "string"
-          ? value.trim().toLowerCase().includes(normalizedSearchString)
-          : Array.isArray(value) && value.some((item) => item.trim().toLowerCase().includes(normalizedSearchString)),
-      ),
-    );
-    setFilteredNotes(filtered);
-  };
+    const timer = setTimeout(() => setSelecting(undefined), 2000);
+    return () => clearTimeout(timer);
+  }, [selecting]);
 
-  const filterByTags = (tag: string) => {
-    const sortedNotes = sortNotes(notes, sort);
-    if (tag === "") {
-      setSearchTag("");
-      setFilteredNotes(sortedNotes);
-      return;
-    }
-    setSearchTag(tag);
-    const filtered = sortedNotes.filter((obj) => obj.tags.includes(tag));
-    setFilteredNotes(filtered);
-  };
+  const sections = useMemo(() => {
+    const listed = new Set<string>();
+    return groupNotes(sortNotes(filterNotes(notes, searchText, searchTag), sort), tags, sort).map((section) => ({
+      ...section,
+      // A note is listed once per tag when sorting by tags; every row still needs an id of its own
+      rows: section.notes.map((note) => {
+        const id = listed.has(note.id) ? `${section.key}:${note.id}` : note.id;
+        listed.add(note.id);
+        return { id, note };
+      }),
+    }));
+  }, [notes, tags, searchText, searchTag, sort]);
 
-  const onApplyTag = (tag: string, noteBody: string | undefined) => {
-    if (!noteBody) {
-      return;
-    }
-    const note = notes.find((n) => n.body.includes(noteBody));
-    if (!note) {
-      return;
-    }
+  const tagColors = useMemo(() => new Map(tags.map((tag) => [tag.name, tag.color])), [tags]);
 
-    const newTags = [...note.tags];
-
-    if (includes(newTags, tag)) {
-      pull(newTags, tag);
-    } else {
-      newTags.push(tag);
-    }
-
-    const newNote = { ...note, tags: newTags };
-    const updatedNotes = notes.map((n) => (n.createdAt === note.createdAt ? newNote : n));
-    setNotes(updatedNotes);
+  const controls: ViewControls = {
+    tags,
+    sort,
+    onSort: setSort,
+    onToggleInfo: () => setMenu((shown) => !shown),
   };
 
   return (
     <List
-      isLoading={filteredNotes.length === 0 && notes.length !== 0 && searchText === "" && searchTag === ""}
       searchBarPlaceholder="Search for a Note"
       filtering={false}
       isShowingDetail={notes.length > 0}
-      onSearchTextChange={filterList}
+      onSearchTextChange={setSearchText}
       searchText={searchText}
+      selectedItemId={selecting}
+      onSelectionChange={selecting ? (id) => id === selecting && setSelecting(undefined) : undefined}
       searchBarAccessory={
         tags.length > 0 ? (
-          <List.Dropdown
-            onChange={(value) => filterByTags(value)}
-            storeValue={false}
-            value={searchTag}
-            placeholder="Tags"
-            tooltip="Tags"
-          >
+          <List.Dropdown onChange={setSearchTag} storeValue={false} value={searchTag} placeholder="Tags" tooltip="Tags">
             <List.Dropdown.Item title="All Notes" value="" icon={Icon.BulletPoints} />
             {tags.map((tag, index) => (
               <List.Dropdown.Item
-                key={index}
+                key={`${index}:${tag.name}`}
                 title={tag.name}
                 value={tag.name}
                 icon={{ source: "dot.png", tintColor: getTintColor(tag.color) }}
@@ -220,76 +156,36 @@ export default function NotesList({ sText, sTag }: { sText?: string; sTag?: stri
         ) : undefined
       }
     >
-      {published.length === 0 && drafts.length === 0 ? (
-        <List.EmptyView
-          title={`${isMacOS ? "⌘ + N" : "Ctrl + N"} to create a new note`}
-          actions={<Actions noNotes onTagFilter={filterByTags} onApplyTag={onApplyTag} />}
-        />
+      {sections.length === 0 ? (
+        notes.length === 0 ? (
+          <List.EmptyView
+            title={`${isMacOS ? "⌘ + N" : "Ctrl + N"} to create a new note`}
+            actions={<Actions {...controls} />}
+          />
+        ) : (
+          <List.EmptyView
+            title="No Matching Notes"
+            description="Try another search or another tag"
+            actions={<Actions {...controls} />}
+          />
+        )
       ) : (
-        <>
-          {drafts.length > 0 && (
-            <List.Section title="Drafts" subtitle={`${drafts.length} note${drafts.length === 1 ? "" : "s"}`}>
-              {drafts.map((note, index) => (
-                <ListItem
-                  key={index}
-                  note={note}
-                  showMenu={menu}
-                  filterByTags={filterByTags}
-                  onApplyTag={onApplyTag}
-                  tags={tags}
-                />
-              ))}
-            </List.Section>
-          )}
-          {isCategories ? (
-            <>
-              {tags.map((tag, index) => {
-                const tagNotes = published.filter((note) => note.tags.includes(tag.name));
-                return (
-                  <List.Section key={index} title={tag.name} subtitle={`${tagNotes.length}`}>
-                    {tagNotes.map((note, index) => (
-                      <ListItem
-                        key={index}
-                        note={note}
-                        showMenu={menu}
-                        filterByTags={filterByTags}
-                        onApplyTag={onApplyTag}
-                        tags={tags}
-                      />
-                    ))}
-                  </List.Section>
-                );
-              })}
-              {noTagNotes.length > 0 && (
-                <List.Section title="No Tags" subtitle={`${noTagNotes.length}`}>
-                  {noTagNotes.map((note, index) => (
-                    <ListItem
-                      key={index}
-                      note={note}
-                      showMenu={menu}
-                      filterByTags={filterByTags}
-                      onApplyTag={onApplyTag}
-                      tags={tags}
-                    />
-                  ))}
-                </List.Section>
-              )}
-            </>
-          ) : (
-            <List.Section title={sectionTitle} subtitle={`${published.length}`}>
-              {published.map((note, index) => (
-                <ListItem
-                  key={index}
-                  note={note}
-                  showMenu={menu}
-                  filterByTags={filterByTags}
-                  tags={tags}
-                  onApplyTag={onApplyTag}
-                />
-              ))}
-            </List.Section>
-          )}
-        </>
+        sections.map((section) => (
+          <List.Section key={section.key} title={section.title} subtitle={section.subtitle}>
+            {section.rows.map(({ id, note }) => (
+              <NoteItem
+                key={id}
+                id={id}
+                note={note}
+                tagColors={tagColors}
+                showInfo={menu}
+                controls={controls}
+                filteredTag={searchTag}
+                onFilterTag={setSearchTag}
+              />
+            ))}
+          </List.Section>
+        ))
       )}
     </List>
   );

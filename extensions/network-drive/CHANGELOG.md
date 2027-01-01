@@ -1,5 +1,11 @@
 # Network Drive Changelog
 
+## [Add Network Drives widget] - 2026-12-17
+
+- Add a Network Drives widget that lists the shares mounted from your server and where each is mounted. It reads the local mount table and does not contact the server.
+- Card actions: open a share in Finder, unmount it (without force), or open List Network Drive.
+- Update to Raycast API 2.16.
+
 ## [Remove Uncompulsory Dependency] - 2024-06-13
 
 Change usage of `smbclient` to OSX system built-in `smbutil`, as a result user won't have to install `samba` via `brew` in order to use the extension

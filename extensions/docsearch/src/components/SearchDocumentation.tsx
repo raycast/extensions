@@ -13,7 +13,8 @@ export function SearchDocumentation(props: { id: DocID; quickSearch?: string }) 
   const [searchText, setSearchText] = useState(props.quickSearch || "");
   const [searchTag, setSearchTag] = useState<string>(tags[0]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const currentAPI = currentDocs[searchTag] as Readonly<API>;
+  // A stored dropdown value can name a tag that this doc does not have.
+  const currentAPI = (currentDocs[searchTag] ?? currentDocs[tags[0]]) as Readonly<API>;
 
   let isLoading = false;
   let searchResults: Array<any> = [];

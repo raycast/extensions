@@ -1,5 +1,23 @@
 # Copy Path Changelog
 
+## [Copying links in Radian] - 2026-12-30
+
+- Improved safety when copying Radian links with tab titles or custom URL formats, including titles with quotes and line breaks.
+
+## [Support Radian and improve copy tips] - 2026-12-30
+
+- Copy the active URL in Radian, including the focused pane in a split view.
+- Shorten long paths and URLs in the middle of copy tips, leaving room for the additional item count on the right.
+
+## [Support Crest Browser] - 2026-12-18
+
+- Add support for copying the active tab URL in Crest Browser via the macOS Accessibility API.
+
+## [Copy faster] - 2026-12-04
+
+- Read everything the command needs from the frontmost app at the same time instead of one script after another. In a browser the URL is now read about three times sooner, so switching tab right after the shortcut no longer copies the URL of the tab switched to. Other apps are faster in the same way.
+- Notion: find the Copy Link menu item about three times faster.
+
 ## [Fix browsers with more than one running instance] - 2026-11-23
 
 - Fix Chromium browsers: copy the URL of the tab in use, not the window title or the URL of a hidden page, while a second instance of the browser is running, such as the headless one that Playwright, Puppeteer or Selenium starts.

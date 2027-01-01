@@ -9,7 +9,12 @@ import {
 } from '@raycast/api';
 import { FormValidation, useForm } from '@raycast/utils';
 import { useState } from 'react';
-import { CreateDNSRecord, Domain } from '../../utils/interfaces';
+import { Domain } from '../../utils/interfaces';
+import {
+  DNSFormValues,
+  integerError,
+  toCreateDNSRecord,
+} from '../../utils/dns';
 import api from '../../utils/api';
 import { handleNetworkError } from '../../utils/helpers';
 import { DNS_RECORD_TYPES } from '../../utils/constants';
@@ -22,45 +27,15 @@ export default function CreateDNSRecordComponent({
   domain,
   onDNSRecordCreated,
 }: CreateDNSRecordComponentProps) {
-  interface FormValues {
-    type: string;
-    hostname: string;
-    flag: string;
-    tag: string;
-    value: string;
-    ttl: string;
-    priority: string;
-    weight: string;
-    port: string;
-    service?: string;
-    protocol?: string;
-  }
-
   const { pop } = useNavigation();
   const [isLoading, setIsLoading] = useState(false);
 
-  const { handleSubmit, itemProps, values } = useForm<FormValues>({
+  const { handleSubmit, itemProps, values } = useForm<DNSFormValues>({
     async onSubmit(values) {
       setIsLoading(true);
 
       const { type } = values;
-
-      const srvHostname =
-        type === 'SRV' ? `_${values.service}._${values.protocol}` : '';
-      const endHostname = values.hostname === '@' ? '' : values.hostname;
-      const hostname = srvHostname + (endHostname ? `.${endHostname}` : '');
-
-      const body: CreateDNSRecord = {
-        type,
-        hostname,
-        value: values.value,
-        ttl: !values.ttl ? null : Number(values.ttl),
-        priority: values.priority ? Number(values.priority) : null,
-        weight: values.weight ? Number(values.weight) : null,
-        port: values.port ? Number(values.port) : null,
-        flag: values.flag ? Number(values.flag) : null,
-        tag: values.flag || null,
-      };
+      const body = toCreateDNSRecord(values);
       try {
         await showToast({
           title: `Creating ${values.type} record`,
@@ -89,12 +64,7 @@ export default function CreateDNSRecordComponent({
           return 'Different hostname is required';
       },
       flag(value) {
-        if (values.type === 'CAA') {
-          if (!value) return 'The item is required';
-          else if (!Number(value)) return 'The item must be a number';
-          else if (Number(value) < 0 || Number(value) > 255)
-            return 'The item must be between 0 and 255';
-        }
+        if (values.type === 'CAA') return integerError(value, 0, 255);
       },
       tag(value) {
         if (values.type === 'CAA') {
@@ -103,19 +73,14 @@ export default function CreateDNSRecordComponent({
       },
       value: FormValidation.Required,
       ttl(value) {
-        if (value) if (!Number(value)) return 'The item must be a number';
+        if (value) return integerError(value, 1);
       },
       priority(value) {
-        if (values.type === 'MX' || values.type === 'SRV') {
-          if (!value) return 'The item is required';
-          else if (!Number(value)) return 'The item must be a number';
-        }
+        if (values.type === 'MX' || values.type === 'SRV')
+          return integerError(value, 0, 65535);
       },
       port(value) {
-        if (values.type === 'SRV') {
-          if (!value) return 'The item is required';
-          else if (!Number(value)) return 'The item must be a number';
-        }
+        if (values.type === 'SRV') return integerError(value, 0, 65535);
       },
       service(value) {
         if (values.type === 'SRV') {
@@ -128,17 +93,14 @@ export default function CreateDNSRecordComponent({
         }
       },
       weight(value) {
-        if (values.type === 'SRV') {
-          if (!value) return 'The item is required';
-          else if (!Number(value)) return 'The item must be a number';
-        }
+        if (values.type === 'SRV') return integerError(value, 0, 65535);
       },
     },
   });
 
   return (
     <Form
-      navigationTitle={`Domains / ${domain.name} / Create DNS Record`}
+      navigationTitle="New DNS Record"
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -188,7 +150,7 @@ export default function CreateDNSRecordComponent({
               <Form.TextField
                 title="Tag"
                 placeholder="issue, issuewild, issuemail, iodef"
-                info="The identifier of the property represented by the record. Options: issue, issuewild or iodef"
+                info="The identifier of the property represented by the record. Options: issue, issuewild, issuemail or iodef"
                 {...itemProps.tag}
               />
             </>

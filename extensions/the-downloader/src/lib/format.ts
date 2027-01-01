@@ -27,6 +27,33 @@ export function formatClock(seconds: number | undefined): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/** `1:02:03`, or `0:00:41`: a recording's length, which always shows its hours. */
+export function clockTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${Math.floor(total / 3600)}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
+}
+
+/** A stream's bitrate, in bits per second as streams are measured: `105 kbit/s`, `4.3 Mbit/s`. */
+export function formatBitrate(bitsPerSecond: number | undefined): string {
+  if (bitsPerSecond === undefined || !Number.isFinite(bitsPerSecond) || bitsPerSecond < 0) return "—";
+  if (bitsPerSecond >= 1_000_000) return `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbit/s`;
+  return `${Math.round(bitsPerSecond / 1000)} kbit/s`;
+}
+
+/** When a stream is scheduled to start, in local time: `14:30`, with the day when it is not today (`Dec 21, 14:30`). */
+export function formatScheduled(at: number, now: number = Date.now()): string {
+  const when = new Date(at);
+  const time = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (when.toDateString() === new Date(now).toDateString()) return time;
+  const day = when.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(when.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}),
+  });
+  return `${day}, ${time}`;
+}
+
 export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
@@ -55,9 +82,19 @@ export function wrapText(text: string, maxChars: number, maxLines: number): stri
   return lines;
 }
 
-/** One-line progress for a toast: `42% · 5.20 MB/s · 0:12 left`, skipping whatever yt-dlp didn't report. */
-export function progressMessage(p: { percent?: number; speed?: number; eta?: number }): string {
+/**
+ * One-line progress for a toast: `42% · 5.20 MB/s · 0:12 left`, skipping
+ * whatever yt-dlp didn't report. A playlist leads with the video it is on: `2 of 5 · 42%`.
+ */
+export function progressMessage(p: {
+  percent?: number;
+  speed?: number;
+  eta?: number;
+  listIndex?: number;
+  listTotal?: number;
+}): string {
   const parts: string[] = [];
+  if (p.listIndex && p.listTotal && p.listTotal > 1) parts.push(`${p.listIndex} of ${p.listTotal}`);
   if (p.percent !== undefined) parts.push(`${Math.floor(p.percent)}%`);
   if (p.speed !== undefined) parts.push(formatSpeed(p.speed));
   if (p.eta !== undefined) parts.push(`${formatClock(p.eta)} left`);

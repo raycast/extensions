@@ -48,6 +48,7 @@ The extension automatically detects and searches selected text from any applicat
 - **Create a hotkey**: Assign a global shortcut for instant access, e.g., `Ctrl+Option+Cmd+B`
 - **Select and search**: Highlight text anywhere and launch the extension using your hotkey
 - **Quick paste**: Use `Cmd+Shift+Enter` to paste the passage directly into your current application
+- **Large type**: Use `Cmd+L` to show the passage in large type across your screen, great for sharing a verse with the room (macOS only). Press any key or click to close it
 
 ## 🎯 **Perfect for Every Use Case**
 

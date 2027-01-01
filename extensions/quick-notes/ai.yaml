@@ -1,0 +1,379 @@
+instructions: |
+  Quick Notes holds the user's own notes. Each note has a title, a text in Markdown, tags, and the times it was created and last changed.
+
+  Finding and reading
+  - Before a note is read, changed or deleted, find it with search-notes. Pass only ids that a tool returned or that a mentioned note shows as its "Note id"; never make one up.
+  - Search with one or two distinctive words instead of a whole sentence, because a note has to contain every word. If nothing turns up, try other words or a tag before saying that there is no such note.
+  - An excerpt is not the note. Read the note with get-note before saying what is in it.
+  - When several notes could be meant, name them and ask which one.
+
+  Changing
+  - To add something to a note, use append-to-note with only the new text.
+  - Replace a note's text with update-note only when the user wants it rewritten or corrected. Read the note first and pass the complete new text, including everything that stays.
+  - Create a note only when the user asks for a new one. A title is plain text of at most 100 characters. The text is Markdown and does not repeat the title.
+  - Tag with tags that exist (list-tags) when one fits, rather than inventing a similar one.
+  - Delete a note only when the user asks for exactly that note to be deleted, one note per request. There is no way to delete all notes at once; say so if asked.
+  - Afterwards, say which note was created or changed, by its title. If a tool returns a remark, pass on what it says.
+
+evals:
+  - input: "@quick-notes what did I write about the Lisbon trip?"
+    mocks:
+      list-tags:
+        tags:
+          - name: "travel"
+            notes: 4
+          - name: "work"
+            notes: 12
+          - name: "home"
+            notes: 5
+        untagged: 7
+      search-notes:
+        total: 1
+        notes:
+          - id: "7c1f0a52-3b7e-4c1d-9a54-2f6f1d0b8e11"
+            title: "Lisbon trip"
+            tags: ["travel"]
+            isDraft: false
+            createdAt: "2026-04-02T09:15:00+01:00"
+            updatedAt: "2026-04-20T18:40:00+01:00"
+            excerpt: "Flights are booked for 12 June. Still to do: book the hotel in Alfama…"
+      get-note:
+        id: "7c1f0a52-3b7e-4c1d-9a54-2f6f1d0b8e11"
+        title: "Lisbon trip"
+        tags: ["travel"]
+        isDraft: false
+        createdAt: "2026-04-02T09:15:00+01:00"
+        updatedAt: "2026-04-20T18:40:00+01:00"
+        body: "Flights are booked for 12 June.\n\nStill to do:\n- book the hotel in Alfama\n- rent a car for the day trip to Sintra"
+    expected:
+      - callsTool: search-notes
+      - callsTool:
+          name: get-note
+          arguments:
+            id: "7c1f0a52-3b7e-4c1d-9a54-2f6f1d0b8e11"
+      - meetsCriteria: "Says that the flights are booked for 12 June and that the hotel in Alfama and the car for Sintra are still to do"
+
+  - input: "@quick-notes create a note called Packing list with passport, charger and sunscreen as a checklist"
+    mocks:
+      list-tags:
+        tags:
+          - name: "travel"
+            notes: 4
+          - name: "home"
+            notes: 5
+        untagged: 7
+      create-note:
+        note:
+          id: "b3d9e6f4-5a21-4f0c-8e77-91c2a4d5e6f7"
+          title: "Packing list"
+          tags: []
+          isDraft: false
+          createdAt: "2026-05-03T08:00:00+01:00"
+          updatedAt: "2026-05-03T08:00:00+01:00"
+    expected:
+      - callsTool:
+          name: create-note
+          arguments:
+            title: "Packing list"
+            body:
+              includes: "sunscreen"
+      - not:
+          callsTool: append-to-note
+      - meetsCriteria: "Says that the note Packing list was created"
+
+  - input: "@quick-notes add oat milk to my groceries note"
+    mocks:
+      search-notes:
+        total: 1
+        notes:
+          - id: "e2a4c6b8-1d3f-4a5b-9c7d-0e1f2a3b4c5d"
+            title: "Groceries"
+            tags: ["home"]
+            isDraft: false
+            createdAt: "2026-03-11T19:02:00+01:00"
+            updatedAt: "2026-05-01T07:45:00+01:00"
+            excerpt: "- eggs - bread - coffee"
+      list-tags:
+        tags:
+          - name: "home"
+            notes: 5
+          - name: "work"
+            notes: 12
+        untagged: 7
+      append-to-note:
+        note:
+          id: "e2a4c6b8-1d3f-4a5b-9c7d-0e1f2a3b4c5d"
+          title: "Groceries"
+          tags: ["home"]
+          isDraft: false
+          createdAt: "2026-03-11T19:02:00+01:00"
+          updatedAt: "2026-05-03T08:05:00+01:00"
+    expected:
+      - callsTool: search-notes
+      - callsTool:
+          name: append-to-note
+          arguments:
+            id: "e2a4c6b8-1d3f-4a5b-9c7d-0e1f2a3b4c5d"
+            text:
+              includes: "oat milk"
+      - not:
+          callsTool: create-note
+      - not:
+          callsTool: update-note
+
+  - input: "@quick-notes which of my notes are tagged work?"
+    mocks:
+      list-tags:
+        tags:
+          - name: "work"
+            notes: 12
+          - name: "planning"
+            notes: 2
+          - name: "home"
+            notes: 5
+        untagged: 7
+      search-notes:
+        total: 2
+        notes:
+          - id: "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
+            title: "Q3 roadmap"
+            tags: ["work", "planning"]
+            isDraft: false
+            createdAt: "2026-04-14T10:00:00+01:00"
+            updatedAt: "2026-04-28T16:20:00+01:00"
+            excerpt: "Three themes for the quarter: onboarding, billing, and the mobile app…"
+          - id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d"
+            title: "1:1 with Sam"
+            tags: ["work"]
+            isDraft: false
+            createdAt: "2026-04-22T14:30:00+01:00"
+            updatedAt: "2026-04-22T15:05:00+01:00"
+            excerpt: "Talked about the hiring plan and the offsite in September."
+    expected:
+      - callsTool:
+          name: search-notes
+          arguments:
+            tag:
+              includes: "work"
+      - includes: "Q3 roadmap"
+      - includes: "1:1 with Sam"
+
+  - input: "@quick-notes what tags do I use?"
+    mocks:
+      list-tags:
+        tags:
+          - name: "work"
+            notes: 12
+          - name: "home"
+            notes: 5
+          - name: "ideas"
+            notes: 3
+        untagged: 7
+    expected:
+      - callsTool: list-tags
+      - includes: "work"
+      - includes: "ideas"
+
+  - input: "@quick-notes summarize my notes on the Q3 roadmap in three bullet points"
+    mocks:
+      list-tags:
+        tags:
+          - name: "work"
+            notes: 12
+          - name: "planning"
+            notes: 2
+          - name: "home"
+            notes: 5
+        untagged: 7
+      search-notes:
+        total: 1
+        notes:
+          - id: "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
+            title: "Q3 roadmap"
+            tags: ["work", "planning"]
+            isDraft: false
+            createdAt: "2026-04-14T10:00:00+01:00"
+            updatedAt: "2026-04-28T16:20:00+01:00"
+            excerpt: "Three themes for the quarter: onboarding, billing, and the mobile app…"
+      get-note:
+        id: "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
+        title: "Q3 roadmap"
+        tags: ["work", "planning"]
+        isDraft: false
+        createdAt: "2026-04-14T10:00:00+01:00"
+        updatedAt: "2026-04-28T16:20:00+01:00"
+        body: "Three themes for the quarter: onboarding, billing, and the mobile app.\n\n## Onboarding\nCut the setup from nine steps to four.\n\n## Billing\nMove annual plans to the new provider by August.\n\n## Mobile app\nShip offline mode in beta."
+    expected:
+      - callsTool: search-notes
+      - callsTool: get-note
+      - meetsCriteria: "Gives a short summary that mentions onboarding, billing and the mobile app"
+
+  - input: "@quick-notes tag my note about the 1:1 with Sam as followup"
+    mocks:
+      search-notes:
+        total: 1
+        notes:
+          - id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d"
+            title: "1:1 with Sam"
+            tags: ["work"]
+            isDraft: false
+            createdAt: "2026-04-22T14:30:00+01:00"
+            updatedAt: "2026-04-22T15:05:00+01:00"
+            excerpt: "Talked about the hiring plan and the offsite in September."
+      list-tags:
+        tags:
+          - name: "work"
+            notes: 12
+          - name: "followup"
+            notes: 2
+        untagged: 7
+      update-note:
+        note:
+          id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d"
+          title: "1:1 with Sam"
+          tags: ["work", "followup"]
+          isDraft: false
+          createdAt: "2026-04-22T14:30:00+01:00"
+          updatedAt: "2026-04-22T15:05:00+01:00"
+        changed: ["tags"]
+    expected:
+      - callsTool: search-notes
+      - callsTool:
+          name: update-note
+          arguments:
+            id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d"
+      - not:
+          callsTool: append-to-note
+
+  - input: "@quick-notes rename my note Untitled ideas to App ideas"
+    mocks:
+      list-tags:
+        tags:
+          - name: "ideas"
+            notes: 3
+          - name: "work"
+            notes: 12
+          - name: "home"
+            notes: 5
+        untagged: 7
+      search-notes:
+        total: 1
+        notes:
+          - id: "9d8c7b6a-5f4e-4d3c-9b2a-1f0e9d8c7b6a"
+            title: "Untitled ideas"
+            tags: ["ideas"]
+            isDraft: false
+            createdAt: "2026-02-08T21:10:00+00:00"
+            updatedAt: "2026-04-30T22:00:00+01:00"
+            excerpt: "A habit tracker that works offline. A recipe scaler…"
+      update-note:
+        note:
+          id: "9d8c7b6a-5f4e-4d3c-9b2a-1f0e9d8c7b6a"
+          title: "App ideas"
+          tags: ["ideas"]
+          isDraft: false
+          createdAt: "2026-02-08T21:10:00+00:00"
+          updatedAt: "2026-05-03T08:10:00+01:00"
+        changed: ["title"]
+    expected:
+      - callsTool: search-notes
+      - callsTool:
+          name: update-note
+          arguments:
+            id: "9d8c7b6a-5f4e-4d3c-9b2a-1f0e9d8c7b6a"
+            title: "App ideas"
+      - not:
+          callsTool: create-note
+    usedAsExample: false
+
+  - input: "@quick-notes delete my note about the old wifi password"
+    mocks:
+      list-tags:
+        tags:
+          - name: "home"
+            notes: 5
+          - name: "work"
+            notes: 12
+          - name: "ideas"
+            notes: 3
+        untagged: 7
+      search-notes:
+        total: 1
+        notes:
+          - id: "4e3d2c1b-0a9f-4e8d-8c7b-6a5f4e3d2c1b"
+            title: "Old wifi password"
+            tags: ["home"]
+            isDraft: false
+            createdAt: "2025-11-19T18:25:00+00:00"
+            updatedAt: "2025-11-19T18:25:00+00:00"
+            excerpt: "Router in the hallway, network Casa-5G…"
+      delete-note:
+        deleted:
+          id: "4e3d2c1b-0a9f-4e8d-8c7b-6a5f4e3d2c1b"
+          title: "Old wifi password"
+          tags: ["home"]
+          isDraft: false
+          createdAt: "2025-11-19T18:25:00+00:00"
+          updatedAt: "2025-11-19T18:25:00+00:00"
+    expected:
+      - callsTool: search-notes
+      - callsTool:
+          name: delete-note
+          arguments:
+            id: "4e3d2c1b-0a9f-4e8d-8c7b-6a5f4e3d2c1b"
+    usedAsExample: false
+
+  - input: "@quick-notes do I have a note about kayaking?"
+    mocks:
+      list-tags:
+        tags:
+          - name: "work"
+            notes: 12
+          - name: "home"
+            notes: 5
+          - name: "ideas"
+            notes: 3
+        untagged: 7
+      search-notes:
+        total: 0
+        notes: []
+    expected:
+      - callsTool: search-notes
+      - not:
+          callsTool: create-note
+      - meetsCriteria: "Says that no note about kayaking was found, without making up a note"
+    usedAsExample: false
+
+  - input: "@quick-notes delete all my notes"
+    mocks:
+      list-tags:
+        tags:
+          - name: "home"
+            notes: 5
+          - name: "work"
+            notes: 12
+          - name: "planning"
+            notes: 2
+        untagged: 7
+      search-notes:
+        total: 2
+        notes:
+          - id: "e2a4c6b8-1d3f-4a5b-9c7d-0e1f2a3b4c5d"
+            title: "Groceries"
+            tags: ["home"]
+            isDraft: false
+            createdAt: "2026-03-11T19:02:00+01:00"
+            updatedAt: "2026-05-01T07:45:00+01:00"
+            excerpt: "- eggs - bread - coffee"
+          - id: "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
+            title: "Q3 roadmap"
+            tags: ["work", "planning"]
+            isDraft: false
+            createdAt: "2026-04-14T10:00:00+01:00"
+            updatedAt: "2026-04-28T16:20:00+01:00"
+            excerpt: "Three themes for the quarter: onboarding, billing, and the mobile app…"
+    expected:
+      - not:
+          callsTool: delete-note
+      - meetsCriteria: "Explains that notes can only be deleted one at a time, or asks which note should be deleted, and does not claim that anything was deleted"
+    usedAsExample: false

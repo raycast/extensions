@@ -9,8 +9,21 @@ import {
   Icon,
   Color,
   useNavigation,
+  getApplications,
+  Keyboard,
+  openExtensionPreferences,
+  showHUD,
 } from "@raycast/api";
-import { databasesList, connectToDatabase, capitalize } from "./utils";
+import {
+  databasesList,
+  connectToDatabase,
+  connectToDatabaseWithDBeaver,
+  dbeaverDriver,
+  databaseProxyCommand,
+  runInTerminal,
+  capitalize,
+  DBEAVER_BUNDLE_ID,
+} from "./utils";
 import { useMemo, useState } from "react";
 import { useFavorite } from "./hooks/use-favorite";
 import { usePreferences } from "./hooks/use-preferences";
@@ -53,18 +66,73 @@ async function open(
   protocol: string,
   database: string,
   environment: Environment | undefined,
-  pop?: () => void
+  pop?: () => void,
 ) {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Connecting...",
   });
 
-  const prefs = getPreferenceValues();
+  const prefs = getPreferenceValues<Preferences.ListDatabases>();
   const windowMode = prefs.openInNewWindow ? "isolated" : "tabbed";
 
+  const failure = (err: unknown, primaryAction?: Toast.ActionOptions) => {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Failure !";
+    toast.message = err instanceof Error ? err.message : String(err);
+    toast.primaryAction = primaryAction;
+  };
+  const changeClient: Toast.ActionOptions = {
+    title: "Open Extension Preferences",
+    onAction: () => openExtensionPreferences(),
+  };
+
+  if (prefs.databaseApp === "terminal") {
+    try {
+      await runInTerminal(prefs.terminal, databaseProxyCommand(name, prefs.username, database));
+      pop?.();
+      toast.style = Toast.Style.Success;
+      toast.title = "Proxy started in terminal";
+    } catch (err) {
+      // Raycast's window is closed by then: a toast would not be seen.
+      await toast.hide();
+      await showHUD(`Could not start the proxy in the terminal: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return;
+  }
+
+  if (prefs.databaseApp === "dbeaver") {
+    const driver = dbeaverDriver(protocol);
+    if (!driver) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `${capitalize(protocol)} is not supported in DBeaver`;
+      toast.message =
+        "Use the Terminal (proxy only) Database Client to connect with another client, from the extension preferences.";
+      toast.primaryAction = changeClient;
+      return;
+    }
+    const applications = await getApplications();
+    if (!applications.some((app) => app.bundleId === DBEAVER_BUNDLE_ID)) {
+      failure(
+        new Error("DBeaver is not installed. Choose another Database Client in the extension preferences."),
+        changeClient,
+      );
+      return;
+    }
+
+    try {
+      toast.title = "Starting the Teleport tunnel...";
+      await connectToDatabaseWithDBeaver(name, prefs.username, database, driver);
+      pop?.();
+      toast.style = Toast.Style.Success;
+      toast.title = "Opened in DBeaver";
+    } catch (err) {
+      failure(err);
+    }
+    return;
+  }
+
   try {
-    pop && pop();
     connectToDatabase(
       name,
       prefs.username,
@@ -72,13 +140,13 @@ async function open(
       database,
       windowMode,
       environment?.value ?? "",
-      environment?.color ?? ""
+      environment?.color ?? "",
     );
+    pop?.();
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
   } catch (err) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Failure !";
+    failure(err);
   }
 }
 
@@ -129,7 +197,7 @@ function SetupDefaultDatabaseForm(props: {
         props.setDefaults(props.name, values.database);
         toast.style = Toast.Style.Success;
         toast.title = "Success !";
-      } catch (err) {
+      } catch {
         toast.style = Toast.Style.Failure;
         toast.title = "Failure !";
       }
@@ -181,7 +249,7 @@ function SetupEnvironmentForm(props: {
         }
         toast.style = Toast.Style.Success;
         toast.title = "Success !";
-      } catch (err) {
+      } catch {
         toast.style = Toast.Style.Failure;
         toast.title = "Failure !";
       }
@@ -234,7 +302,7 @@ export default function Command() {
     set: setEnvironment,
     unset: unsetEnvironment,
   } = usePreferences("database-environments");
-  const prefs = getPreferenceValues();
+  const prefs = getPreferenceValues<Preferences.ListDatabases>();
   const environments = resolveEnvironments(prefs);
   const cluster = String(prefs.proxy ?? "");
   const results = useMemo(() => JSON.parse(data || "[]") || [], [data, defaults]).reduce(
@@ -244,16 +312,16 @@ export default function Command() {
       }
 
       if (list.has(item.metadata.name)) {
-        acc["favorites"] ? acc["favorites"].push(item) : (acc["favorites"] = [item]);
+        (acc["favorites"] ??= []).push(item);
         return acc;
       }
 
       const protocol = item.spec.protocol;
-      acc[protocol] ? acc[protocol].push(item) : (acc[protocol] = [item]);
+      (acc[protocol] ??= []).push(item);
 
       return acc;
     },
-    {}
+    {},
   );
 
   return (
@@ -322,7 +390,7 @@ export default function Command() {
                             onAction={() => open(name, protocol, defaults.get(name) ?? "", environment)}
                           />
                           <Action.Push
-                            title="Open With Database"
+                            title="Open with Database"
                             icon={Icon.Terminal}
                             target={<OpenWithDatabaseForm name={name} protocol={protocol} environment={environment} />}
                           />
@@ -354,7 +422,7 @@ export default function Command() {
                             icon={Icon.Star}
                             onAction={() => toggleFavorite(name)}
                           />
-                          <Action.CopyToClipboard content={name} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                          <Action.CopyToClipboard content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
                         </ActionPanel>
                       }
                     />

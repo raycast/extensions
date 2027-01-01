@@ -1,15 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
 const ITEM = join(ROOT, "src", "components", "ArticleListItem.tsx");
 const source = () => readFileSync(ITEM, "utf8");
 
-// Actions removed 2026-08-06 because the API never returns article text and
-// the public article page is WAF-challenged. See context.md backlog item 3
-// before reinstating any of them.
-const REMOVED = ["Read Article", "View Summary", "Summarize", "Copy Summary"];
+// Actions removed 2026-08-06 because they could not do what they promised.
+// See context.md backlog item 4 before reinstating any of them. Read Article
+// came back on 2026-12-12, when article pages could be read again.
+const REMOVED = ["View Summary", "Summarize", "Copy Summary"];
 
 describe("action panel", () => {
   it("ships no action that cannot do what it promises", () => {
@@ -23,6 +23,7 @@ describe("action panel", () => {
     const text = source();
     for (const title of [
       "Open in Browser",
+      "Read Article",
       "Copy URL",
       "Copy Title",
       "Refresh",
@@ -31,21 +32,20 @@ describe("action panel", () => {
     }
   });
 
-  it("opens the browser on Enter", () => {
-    // The first action in the panel is what Enter triggers. Read Article used
-    // to hold that slot and could not render an article.
-    const text = source();
-    const first = text.indexOf("<Action", text.indexOf("<ActionPanel>"));
-    expect(text.slice(first, first + 220)).toContain("OpenInBrowser");
-  });
-
-  it("has no orphaned reader component", () => {
-    expect(existsSync(join(ROOT, "src", "components", "ArticleView.tsx"))).toBe(
-      false,
-    );
-  });
-
   it("drops the unreachable savedSummary prop", () => {
     expect(source()).not.toContain("savedSummary");
+  });
+});
+
+describe("shortcuts", () => {
+  it("names the keys for macOS and Windows in every component", () => {
+    // Raycast can't tell what a bare "cmd" means on Windows.
+    const folder = join(ROOT, "src", "components");
+    const bare = readdirSync(folder).filter((file) =>
+      /shortcut=\{\{\s*modifiers/.test(
+        readFileSync(join(folder, file), "utf8"),
+      ),
+    );
+    expect(bare).toEqual([]);
   });
 });

@@ -83,7 +83,7 @@ function OpenUrlAction(project: Project, key: string, value: string, props: Acti
             await openUrl(value)
             await markProjectOpened(project)
             await showSuccessToast(`Opening ${key} URL`)
-        } catch (error) {
+        } catch {
             await showErrorToast(`Failed to open ${key} URL`)
         }
     }

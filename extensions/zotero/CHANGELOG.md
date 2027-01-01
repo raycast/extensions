@@ -1,5 +1,9 @@
 # Zotero Changelog
 
+## [Skip RSS Feeds] - 2026-12-07
+
+- Leave items from subscribed RSS feeds out of the search index. They were listed as My Library items and, with enough feed entries, made Search Zotero hit the 100 MB memory limit on every launch ([#34222](https://github.com/raycast/extensions/issues/34222))
+
 ## [Custom CSL Styles and Note Output] - 2026-11-06
 
 - Added an optional custom CSL file source and an explicit Note output option for note-based styles. Existing installations continue to use the selected installed style and bibliography output.

@@ -489,8 +489,13 @@ const SITE_CONFIG_LIST: Array<[RegExp, SiteConfig]> = [
     /^(.*\.)?wsj\.com$/i,
     {
       name: "WSJ",
-      articleSelector: ".article-container",
-      removeSelectors: [".e1jdulti0"],
+      // WSJ puts the body after the opening paragraphs in `div.paywall`, even for a signed-in
+      // reader. The cleaner strips `[class*="paywall"]` as gate markup, and the cleaner's
+      // text-ratio guard doesn't save it, because the page's inline JSON outweighs the article.
+      // Naming it here protects it, but only when it holds WSJ's body paragraphs: a signed-out
+      // page uses the same class for the subscribe gate, which must still be stripped.
+      articleSelector: '.article-container, .article-container .paywall:has(p[data-type="paragraph"])',
+      removeSelectors: [".e1jdulti0", '[data-testid="author-module-wrapper"]'],
     },
   ],
 

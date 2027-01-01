@@ -1,203 +1,130 @@
-import { getPreferenceValues } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
-import {
-  Club,
-  DataV3,
-  Match,
-  Matchday,
-  SerieA,
-  SquadGroup,
-  Standing,
-  Team,
-} from "../types";
-import { Championship, CoppaRounds, Round } from "../types/coppa";
+import { withCache } from "@raycast/utils";
+import axios from "axios";
+import { Match, Matchday, Player, Season, Standing, Team } from "../types";
 
-const { apikey, language } = getPreferenceValues();
+// The Lega Serie A data platform behind en.legaseriea.it.
+const endpoint = "https://api-sdp.legaseriea.it/v1/serie-a/football";
+const headers = { Accept: "text/plain; x-api-version=1.0" };
 
-const endpoint = "https://www.legaseriea.it/api";
+const get = async <T>(path: string, params?: Record<string, string>) => {
+  const { data } = await axios.get<T>(`${endpoint}/${path}`, {
+    headers,
+    params,
+  });
 
-export const getMatchday = async (season: string): Promise<Matchday[]> => {
-  const [, season_id] = season.split("_");
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `${endpoint}/season/${season_id}/championship/A/matchday?lang=${language}`,
-  };
-
-  try {
-    const { data }: AxiosResponse<SerieA<Matchday[]>> = await axios(config);
-
-    return data.data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data;
 };
 
-export const getStandings = async (season: string): Promise<Standing[]> => {
-  const [title] = season.split("_");
-
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `${endpoint}/stats/Classificacompleta?CAMPIONATO=A&STAGIONE=${title}&TURNO=UNICO&GIRONE=UNI`,
-  };
-
-  try {
-    const { data }: AxiosResponse<SerieA<Standing[]>> = await axios(config);
-
-    return data.data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+export const competitionIds = {
+  serieA: "serie-a::Football_Competition::ec93b94f74294dc98ab5bcfd67fc0d88",
+  coppaItalia:
+    "serie-a::Football_Competition::fdee67a5d41741d7a0eafd5edca2d8ff",
 };
 
-export const getStandingsV3 = async (season: string): Promise<Standing[]> => {
-  const [, , season_id] = season.split("_");
+// Newest first.
+export const getSeasons = async (competitionId: string): Promise<Season[]> =>
+  (await get<{ seasons: Season[] }>(`competitions/${competitionId}/seasons`))
+    .seasons;
 
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `${endpoint}/stats/v3/live/overall?season_id=serie-a::Football_Season::${season_id}`,
-  };
+// Empty for seasons before 2023/24, which the platform has no table for.
+export const getStandings = async (seasonId: string): Promise<Standing[]> =>
+  (await get<{ teams: Standing[] | null }>(`seasons/${seasonId}/standings`))
+    .teams ?? [];
 
-  try {
-    const { data }: AxiosResponse<SerieA<DataV3>> = await axios(config);
-
-    return data.data.standings[0].teams;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
-};
+export const getMatchdays = async (seasonId: string): Promise<Matchday[]> =>
+  (await get<{ matchdays: Matchday[] }>(`seasons/${seasonId}/matchdays`))
+    .matchdays;
 
 export const getMatches = async (
-  season: string,
-  params: object,
-): Promise<Match[]> => {
-  const [, season_id] = season.split("_");
+  seasonId: string,
+  matchdayId: string,
+): Promise<Match[]> =>
+  (
+    await get<{ matches: Match[] }>(`seasons/${seasonId}/matches`, {
+      matchdayId,
+    })
+  ).matches;
 
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `${endpoint}/stats/live/match`,
-    params: {
-      extra_link: "",
-      order: "oldest",
-      lang: "en",
-      season_id,
-      ...params,
-    },
+// The season's id is a random token, not derivable from the date, so the current one comes from the platform: cached,
+// since it changes once a year.
+export const getCurrentSeasonId = withCache(
+  async (): Promise<string> => {
+    const [season] = await getSeasons(competitionIds.serieA);
+    if (!season) throw new Error("No Serie A season found");
+
+    return season.seasonId;
+  },
+  { maxAge: 12 * 60 * 60 * 1000 },
+);
+
+// The matchday under way or next to be played, and the one after it. Once every matchday is played, the last one.
+export const getUpcomingMatchdays = async (seasonId: string) => {
+  const matchdays = await getMatchdays(seasonId);
+  const index = matchdays.findIndex((m) => m.matchdayStatus !== "Played");
+  const current = index < 0 ? matchdays.length - 1 : index;
+
+  return {
+    current: matchdays[current] as Matchday | undefined,
+    next: index < 0 ? undefined : matchdays[current + 1],
   };
-
-  try {
-    const { data }: AxiosResponse<SerieA<Match[]>> = await axios(config);
-
-    return data.data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
 };
 
-export const getSquad = async (
-  teamCode: string,
-): Promise<SquadGroup | undefined> => {
-  try {
-    const config: AxiosRequestConfig = {
-      method: "GET",
-      url: `${endpoint}/team/${teamCode.toString()}/players`,
-    };
+// The matches of the matchday the widgets show.
+export const getUpcomingMatches = async (): Promise<Match[]> => {
+  const seasonId = await getCurrentSeasonId();
+  const { current } = await getUpcomingMatchdays(seasonId);
 
-    const { data }: AxiosResponse<SerieA<SquadGroup>> = await axios(config);
-
-    return data.data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return undefined;
-  }
+  return current ? getMatches(seasonId, current.matchSetId) : [];
 };
 
-export const getTeams = async (): Promise<Team[]> => {
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `https://www.legaseriea.it/_next/data/${apikey}/en/serie-a/squadre.json?slug=serie-a&slug=squadre`,
-  };
+export const getTeams = async (seasonId: string): Promise<Team[]> =>
+  (await get<{ teams: Team[] }>(`seasons/${seasonId}/teams`)).teams;
 
-  try {
-    const { data } = await axios(config);
+// The site's paths use the club's short name: "inter", "hellas-verona".
+export const teamSlug = (team: Pick<Team, "shortName">) =>
+  team.shortName
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
-    const body = data?.pageProps?.page?.body;
-    if (Array.isArray(body)) {
-      const teams = body.find((o) => o.name === "NavbarTeam");
+// The platform has no public squad endpoint, so this reads the player list the club's squad page embeds in its
+// React Server Components payload.
+export const getSquad = async (team: Team): Promise<Player[]> => {
+  const { data: html } = await axios.get<string>(
+    `https://en.legaseriea.it/team/${teamSlug(team)}/squad`,
+    { responseType: "text" },
+  );
 
-      return teams ? teams.body : [];
-    }
+  const payload = [
+    ...html.matchAll(/self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g),
+  ]
+    .map(([, chunk]) => JSON.parse(`"${chunk}"`) as string)
+    .join("");
 
-    return [];
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
+  const start = payload.indexOf('"players":[{"seasonId"');
+  if (start < 0) {
+    throw new Error(`No squad on the ${team.shortName} page`);
   }
-};
 
-export const getClub = async (slug: string): Promise<Club | undefined> => {
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `https://www.legaseriea.it/_next/data/${apikey}/en/team/${slug}/club.json?slug=team&slug=${slug}&slug=club`,
-  };
-
-  try {
-    const { data } = await axios(config);
-
-    return data?.pageProps?.page?.context;
-  } catch (e) {
-    showFailureToast(e);
-
-    return undefined;
+  // Find the array's closing bracket, skipping brackets inside strings such as names.
+  const open = payload.indexOf("[", start);
+  let depth = 0;
+  let inString = false;
+  let end = open;
+  for (; end < payload.length; end++) {
+    const char = payload[end];
+    if (inString) {
+      if (char === "\\") end++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "[") depth++;
+    else if (char === "]" && --depth === 0) break;
   }
-};
 
-export const getCoppaRounds = async (season: string): Promise<Round[]> => {
-  const [, seasonId] = season.split("_");
+  const players: Player[] = JSON.parse(payload.slice(open, end + 1));
 
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `https://www.legaseriea.it/api/season/${seasonId}/championship/CPITA/rounds?lang=en`,
-  };
-
-  try {
-    const { data }: AxiosResponse<CoppaRounds> = await axios(config);
-
-    return data.data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
-};
-
-export const getChampionships = async (
-  season: string,
-): Promise<Championship[]> => {
-  const [, seasonId] = season.split("_");
-
-  const config: AxiosRequestConfig = {
-    method: "GET",
-    url: `https://www.legaseriea.it/api/widget/international-championships?season_id=${seasonId}`,
-  };
-
-  try {
-    const { data } = await axios(config);
-
-    return data.data?.body || [];
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  // The site answers any team slug with a page, so make sure the squad is this club's.
+  return players.filter((p) => p.teamId === team.teamId);
 };

@@ -1,5 +1,34 @@
 # Visual Studio Code Changelog
 
+## [Fix crash on Linux] - 2027-01-01
+
+- Open local and remote projects through the editor CLI when not running on Windows or macOS, instead of failing silently.
+- Show an error when a local project does not open, and when the selected build is not `Code` on Linux.
+- Read recent projects from `$XDG_CONFIG_HOME` or `~/.config` when not running on Windows or macOS.
+- Fall back to the `code` CLI and `/usr/share/code` when not running on Windows or macOS, instead of throwing `The "path" argument must be of type string`.
+- Label the "Close Other" action as "Reuse Window" on Linux, because the editor CLI does not close other windows.
+- Write `storage.json` atomically when removing recent projects, and show an error if the write fails.
+
+## [Show cached Git branches immediately] - 2026-12-21
+
+- Skip the startup delay for recent projects with a cached branch. Keep new Git lookups staggered.
+
+## [Add Ask AI Support] - 2026-12-08
+
+- Find recent and pinned projects, open recent projects, and check Git branches for local projects.
+- List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
+- Install and uninstall extensions after confirming the exact extension ID.
+- Search Command Palette entries with the Raycast for VS Code companion extension.
+
+## [Recent Projects Widget] - 2026-12-28
+
+- Added a **Recent Projects** widget that lists your pinned projects, followed by your recent projects, for the build selected in the extension preferences.
+- Clicking a project opens it in the selected build. Local projects can also be revealed in Finder or Explorer, and their path can be copied.
+
+## [Add Grok Build] - 2026-12-07
+
+- Add `Grok Build` as a build option (macOS). It shares Cursor's bundle ID and data folder, so both are handled.
+
 ## [Fix: Git error toasts for unavailable projects] - 2026-11-06
 
 - Stop showing a "Git Error" toast when the Git branch of a recent project can't be resolved, e.g. when the folder was deleted, is on an unreachable SSH mount, or is a worktree whose main repository was removed. The branch is now hidden instead.

@@ -13,10 +13,11 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
 
 import { getGitHubClient } from "./api/githubClient";
+import { getBoundedPreferenceNumber } from "./components/Menu";
 import {
   getGitHubIcon,
   getGitHubURL,
@@ -29,6 +30,17 @@ import { withGitHubClient } from "./helpers/withGithubClient";
 import { useViewer } from "./hooks/useViewer";
 
 const preferences = getPreferenceValues<Preferences.UnreadNotifications>();
+
+type NotificationWithIcon = Notification & { icon?: { value: Image; tooltip: string } };
+
+// launchCommand rejects when the Notifications command is disabled, so say so instead of failing silently.
+async function openNotificationsCommand() {
+  try {
+    await launchCommand({ name: "notifications", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open Notifications" });
+  }
+}
 
 function UnreadNotifications() {
   const { octokit } = getGitHubClient();
@@ -43,7 +55,10 @@ function UnreadNotifications() {
       .filter((repo) => repo.length > 0);
   }, [preferences.repositoryList]);
 
-  const { data, isLoading, mutate } = useCachedPromise(async () => {
+  // The preference is free text, so a value like 1.5 is possible; a whole number keeps the list and "more" count aligned.
+  const maxItems = Math.floor(getBoundedPreferenceNumber({ name: "maxitems" }));
+
+  const { data, isLoading, mutate } = useCachedPromise(async (): Promise<NotificationWithIcon[]> => {
     const notificationsPage = await octokit.paginate(octokit.activity.listNotificationsForAuthenticatedUser, {
       per_page: 50,
     });
@@ -62,12 +77,14 @@ function UnreadNotifications() {
       }
     }
 
-    return Promise.all(
-      notifications.map(async (notification: Notification) => {
+    // Each status icon costs a GitHub request, so resolve them only for the notifications the menu shows.
+    const shown = await Promise.all(
+      notifications.slice(0, maxItems).map(async (notification: Notification) => {
         const icon = await getNotificationIcon(notification);
         return { ...notification, icon };
       }),
     );
+    return [...shown, ...notifications.slice(maxItems)];
   });
 
   const hasUnread = data && data.length > 0;
@@ -137,21 +154,27 @@ function UnreadNotifications() {
 
       <MenuBarExtra.Section>
         {hasUnread ? (
-          data.map((notification: Notification & { icon: { value: Image; tooltip: string } }) => {
+          data.slice(0, maxItems).map((notification: NotificationWithIcon) => {
             const title = notification.subject.title;
             const updatedAt = new Date(notification.updated_at);
             const tooltip = getNotificationTooltip(updatedAt);
+            // The status colors match the Notifications command; icons without one keep the text color so they
+            // stay visible in light mode. A notification that moved up after one was marked as read has no icon
+            // until the refetch.
+            const icon = notification.icon
+              ? { ...notification.icon.value, tintColor: notification.icon.value.tintColor ?? Color.PrimaryText }
+              : { source: Icon.Bell, tintColor: Color.PrimaryText };
             return (
               <MenuBarExtra.Item
                 key={notification.id}
-                icon={{ source: notification.icon.value["source"], tintColor: Color.PrimaryText }}
+                icon={icon}
                 title={title}
                 subtitle={getNotificationSubtitle(notification)}
                 tooltip={tooltip}
                 onAction={() => openNotification(notification)}
                 alternate={
                   <MenuBarExtra.Item
-                    icon={{ source: notification.icon.value["source"], tintColor: Color.PrimaryText }}
+                    icon={icon}
                     title={title}
                     subtitle="Mark as Read"
                     tooltip={tooltip}
@@ -164,6 +187,9 @@ function UnreadNotifications() {
         ) : (
           <MenuBarExtra.Item title="No Unread Notifications" />
         )}
+        {hasUnread && data.length > maxItems ? (
+          <MenuBarExtra.Item title={`... ${data.length - maxItems} more`} onAction={openNotificationsCommand} />
+        ) : null}
       </MenuBarExtra.Section>
 
       <MenuBarExtra.Section>
@@ -182,7 +208,7 @@ function UnreadNotifications() {
           title="View All Notifications"
           icon={Icon.Eye}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
-          onAction={() => launchCommand({ name: "notifications", type: LaunchType.UserInitiated })}
+          onAction={openNotificationsCommand}
         />
 
         <MenuBarExtra.Item
