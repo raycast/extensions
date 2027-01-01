@@ -81,7 +81,7 @@ export default function Command() {
             <MenuBarExtra.Item
               key={v}
               title={percent(v)}
-              icon={v === state.volume ? Icon.Checkmark : undefined}
+              icon={v === state.volume ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
               onAction={() => act(() => setVolume(v))}
             />
           ))}

@@ -177,7 +177,7 @@ export default function Command() {
           <Action
             key={v}
             title={percent(v)}
-            icon={v === volume ? Icon.Checkmark : undefined}
+            icon={v === volume ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
             onAction={() => run(`Volume ${percent(v)}`, () => setVolume(v))}
           />
         ))}
