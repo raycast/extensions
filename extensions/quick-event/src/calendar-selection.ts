@@ -1,7 +1,7 @@
 export function extractCalendar(query: string) {
-  const match = query.match(/\s+in\s+(['"‘“])(.+?)(['"’”])\s+calendar\s*$/i);
-  if (!match || !["''", '""', '‘’', '“”'].includes(match[1] + match[3])) return { query };
-  return { query: query.slice(0, match.index).trim(), calendarName: match[2].trim() };
+  const match = query.match(/^(.*)\s+in\s+(['"‘“])(.+?)(['"’”])\s+calendar\s*$/i);
+  if (!match || !["''", '""', '‘’', '“”'].includes(match[2] + match[4])) return { query };
+  return { query: match[1].trim(), calendarName: match[3].trim() };
 }
 
 export function calendarChoices(names: string[], requested?: string) {

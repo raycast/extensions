@@ -6,25 +6,7 @@ import { getEndDate, getStartDate, preprocessQuery } from './dates';
 import { adjustDateForTimezone, extractTimezone } from './timezones';
 import { extractCalendar } from './calendar-selection';
 import { extractReminders } from './reminders';
-import osascript from 'osascript-tag';
 import Sherlock from 'sherlockjs';
-
-export const executeJxa = async (script: string) => {
-  try {
-    const result = await osascript.jxa({ parse: true })`${script}`;
-    return result;
-  } catch (err: unknown) {
-    if (typeof err === 'string') {
-      const message = err.replace('execution error: Error: ', '');
-      console.log(err);
-      showToast({
-        style: Toast.Style.Failure,
-        title: 'Something went wrong',
-        message: message,
-      });
-    }
-  }
-};
 
 export function useCalendar() {
   const [isLoading, setIsLoading] = useState(false);
