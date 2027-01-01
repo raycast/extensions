@@ -11,3 +11,12 @@ export async function launchSafely(options: Parameters<typeof launchCommand>[0])
 }
 
 export const launchByName = (name: string) => launchSafely({ name, type: LaunchType.UserInitiated });
+
+/** Asks the menu bar to reload, so a change made in a list shows there now. Quiet when it isn't enabled. */
+export async function refreshMenuBar(): Promise<void> {
+  try {
+    await launchCommand({ name: "tasksMenuBar", type: LaunchType.Background });
+  } catch {
+    // The menu bar command is disabled or not yet activated.
+  }
+}

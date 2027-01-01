@@ -131,6 +131,9 @@ function LookupWordContent({
   const items: React.JSX.Element[] = [];
   const resultItem = lookupResult?.item;
   const isExisting = lookupResult?.source === "existing";
+  // The result can be another word that differs from the query by its accents.
+  const isQueryExisting =
+    isExisting && normalizeText(resultItem?.text ?? "").toLowerCase() === normalizeText(searchText).toLowerCase();
 
   if (resultItem && isExisting) {
     const hasDefinitions = resultItem.definitions.length > 0;
@@ -340,7 +343,7 @@ function LookupWordContent({
     );
   }
 
-  if (searchText.length >= 2 && !isExisting) {
+  if (searchText.length >= 2 && !isQueryExisting) {
     items.push(
       <List.Item
         key="add-new"

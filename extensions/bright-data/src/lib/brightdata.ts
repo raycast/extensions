@@ -1,6 +1,8 @@
 import { LocalStorage, getPreferenceValues } from "@raycast/api";
 
 const API_URL = "https://api.brightdata.com";
+// SERP API and Web Unlocker requests have their own host.
+const REQUEST_API_URL = "https://ub.api.brightdata.com";
 const SCRAPER_CATALOG_URL = "https://docs.brightdata.com/scrapers.json";
 const USER_AGENT = "raycast-bright-data/1.0.0";
 
@@ -111,7 +113,7 @@ async function request(path: string, init: RequestInit & { timeoutMs?: number } 
   const { timeoutMs = 60000, ...rest } = init;
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${path === "/request" ? REQUEST_API_URL : API_URL}${path}`, {
       ...rest,
       headers: { ...headers(), ...(rest.headers as Record<string, string> | undefined) },
       signal: AbortSignal.timeout(timeoutMs),

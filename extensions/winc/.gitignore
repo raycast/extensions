@@ -1,0 +1,19 @@
+# Dependencies and Raycast build output
+node_modules/
+dist/
+*.rayext
+raycast-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# Local settings and test data
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+.npmrc
+*.log
+*.pem
+*.key
+state.json

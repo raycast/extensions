@@ -3,6 +3,10 @@ import { BASE_COLOURS, stateSummary, attemptSummary, colourLabel } from "./luxaf
 import { useController } from "./use-controller";
 
 export default function LuxaforStatus() {
+  return process.platform === "darwin" ? <MenuBar /> : null;
+}
+
+function MenuBar() {
   const { state, loading, notice, refresh, send } = useController();
   const { menubarMode } = getPreferenceValues<Preferences>();
   const colours = menubarMode === "full" ? Object.keys(BASE_COLOURS) : ["red", "green"];

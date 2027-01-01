@@ -2,7 +2,7 @@ MIT License
 
 Copyright (c) 2024 ewgenius and contributors
 
-Copyright (c) 2026 Justin24506
+Copyright (c) 2026 justsrc
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

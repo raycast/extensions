@@ -3,6 +3,7 @@ import { SessionData, ModelUsage } from "../types/usage-types";
 
 type SessionUsageResult = {
   recentSessions: SessionData[];
+  sessionCount: number;
   topModels: ModelUsage[];
   isLoading: boolean;
   error: Error | undefined;
@@ -14,6 +15,7 @@ export const useSessionUsage = (): SessionUsageResult => {
 
   return {
     recentSessions: rawData?.recentSessions ?? [],
+    sessionCount: rawData?.sessionCount ?? 0,
     topModels: rawData?.topModels ?? [],
     isLoading,
     error,

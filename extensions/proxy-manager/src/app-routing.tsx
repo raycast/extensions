@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Form, Icon, List, showHUD, useNavigation } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { useCachedPromise, useForm } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { AppModePrimary, AppModeSection } from "./components/app-mode-actions";
 import { ConnectionError } from "./components/connection-error";
@@ -15,7 +15,8 @@ import type { AppContext } from "./lib/context";
 
 const MODES: AppRoutingMode[] = ["TUNNEL", "TARGETS", "DIRECT"];
 
-type RuleValues = { key: string; keyKind: AppRuleKeyKind; mode: AppRoutingMode };
+// The dropdowns hand back plain strings, so the unions are restored on submit.
+type RuleValues = { key: string; keyKind: string; mode: string };
 
 interface Loaded {
   apps: AppsSnapshot;
@@ -360,63 +361,41 @@ function DefaultModeSubmenu({
 }
 
 function AppRuleForm({ onSaved }: { onSaved: () => void | Promise<void> }) {
-  const [key, setKey] = useState("");
-  const [keyKind, setKeyKind] = useState<AppRuleKeyKind>("BUNDLE");
-  const [mode, setMode] = useState<AppRoutingMode>("TUNNEL");
-  const [error, setError] = useState<string | undefined>(undefined);
+  const { handleSubmit, itemProps } = useForm<RuleValues>({
+    initialValues: { key: "", keyKind: "BUNDLE", mode: "TUNNEL" },
+    validation: {
+      // Not FormValidation.Required: that accepts a value of only spaces.
+      key: (value) => (value?.trim() ? undefined : "Enter a bundle ID, a path or an executable name"),
+    },
+    onSubmit: async (values) => {
+      const key = values.key.trim();
+      const mode = values.mode as AppRoutingMode;
+      try {
+        await api.setAppRule({ key, keyKind: values.keyKind as AppRuleKeyKind, mode });
+        await showHUD(`${key}: ${modeLabel(mode)}`);
+        await onSaved();
+      } catch (submitError) {
+        await reportFailure(submitError, "Couldn't save the rule");
+      }
+    },
+  });
 
   return (
     <Form
       navigationTitle="Add App Rule"
       actions={
         <ActionPanel>
-          <Action.SubmitForm<RuleValues>
-            title="Add Rule"
-            icon={Icon.Plus}
-            onSubmit={async (values) => {
-              const trimmed = values.key.trim();
-              if (!trimmed) {
-                setError("Enter a bundle ID, a path or an executable name");
-                return;
-              }
-              try {
-                await api.setAppRule({
-                  key: trimmed,
-                  keyKind: values.keyKind,
-                  mode: values.mode,
-                });
-                await showHUD(`${trimmed}: ${modeLabel(values.mode)}`);
-                await onSaved();
-              } catch (submitError) {
-                await reportFailure(submitError, "Couldn't save the rule");
-              }
-            }}
-          />
+          <Action.SubmitForm<RuleValues> title="Add Rule" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="key"
-        title="App"
-        placeholder="com.tinyspeck.slackmacgap"
-        value={key}
-        error={error}
-        onChange={(next) => {
-          setKey(next);
-          setError(undefined);
-        }}
-      />
-      <Form.Dropdown
-        id="keyKind"
-        title="Match By"
-        value={keyKind}
-        onChange={(next) => setKeyKind(next as AppRuleKeyKind)}
-      >
+      <Form.TextField title="App" placeholder="com.tinyspeck.slackmacgap" {...itemProps.key} />
+      <Form.Dropdown title="Match By" {...itemProps.keyKind}>
         <Form.Dropdown.Item value="BUNDLE" title="Bundle ID" />
         <Form.Dropdown.Item value="EXECUTABLE" title="Executable path" />
         <Form.Dropdown.Item value="EXECUTABLE_NAME" title="Executable name" />
       </Form.Dropdown>
-      <Form.Dropdown id="mode" title="Mode" value={mode} onChange={(next) => setMode(next as AppRoutingMode)}>
+      <Form.Dropdown title="Mode" {...itemProps.mode}>
         {MODES.map((candidate) => (
           <Form.Dropdown.Item key={candidate} value={candidate} title={modeLabel(candidate)} />
         ))}

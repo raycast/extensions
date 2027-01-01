@@ -1,4 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
+import { AUDIT_INACTIVE_SINCE, type AuditOptions } from "../mise/audit";
 import type { MiseLocation } from "../mise/locate";
 import type { UpgradeOptions } from "../mise/operations";
 import { GLOBAL_FLAG_SINCE, type OutdatedOptions } from "../mise/outdated";
@@ -31,4 +32,8 @@ export function outdatedOptions(prefs: MisePreferences, location: MiseLocation):
     bump: prefs.upgradeBump,
     inactive: prefs.includeInactive,
   };
+}
+
+export function auditOptions(prefs: MisePreferences, location: MiseLocation): AuditOptions {
+  return { inactive: prefs.includeInactive && atLeast(location.version, AUDIT_INACTIVE_SINCE) };
 }

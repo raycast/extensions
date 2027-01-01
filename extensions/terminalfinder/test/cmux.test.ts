@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { formatCmuxError } from "../src/cmux-error";
-import { extractCmuxWorkingDirectory } from "../src/cmux";
+import { extractCmuxWorkingDirectory, parseCmuxWorkingDirectory } from "../src/cmux";
 
 test("returns the cwd for the focused workspace", () => {
   const sidebarState = {
@@ -45,9 +45,7 @@ test("supports explicit focused working directory fields", () => {
   const sidebarState = {
     window: {
       focused_cwd: "/tmp/explicit",
-      workspaces: [
-        { focused: false, cwd: "/tmp/other" },
-      ],
+      workspaces: [{ focused: false, cwd: "/tmp/other" }],
     },
   };
 
@@ -84,4 +82,14 @@ test("formats cmux broken pipe socket errors", () => {
     formatCmuxError("Error: Failed to write to socket (Broken pipe, errno 32)"),
     /Unable to reach cmux over its automation socket/,
   );
+});
+
+test("prefers the focused pane in plain output and keeps spaces and equals signs", () => {
+  assert.equal(parseCmuxWorkingDirectory("tab=1\r\ncwd=/other\r\nfocused_cwd=/a b/c=d"), "/a b/c=d");
+  assert.equal(parseCmuxWorkingDirectory("cwd=/project\nfocused_cwd="), "/project");
+  assert.throws(() => parseCmuxWorkingDirectory("tab=1"));
+});
+
+test("still accepts structured sidebar output", () => {
+  assert.equal(parseCmuxWorkingDirectory('{"focused_cwd":"/project"}'), "/project");
 });

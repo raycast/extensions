@@ -1,0 +1,331 @@
+instructions: |
+  - Call one Roon tool at a time. Roon takes only one connection, and calls at the same time interrupt each other.
+  - Results come with notes. They say when to ask the user, so follow them.
+  - Before playing anything, use find-music. It also returns the zones. Play only what it returned last, and copy its id, title and subtitle exactly.
+  - Search with names as they are printed on the album, in their original or English spelling, whatever language the user writes in, and answer in the user's language. 말러 교향곡 2번 번스타인 becomes "Mahler 2 Bernstein".
+  - For a classical work search for albums. Do not play a single track when a whole work was asked for.
+  - A result fits only if its title and subtitle show everything that the user named, such as the work and the performer. Interviews, excerpts and tributes are not the work.
+  - If nothing fits, search once more with fewer words. If nothing fits then either, play nothing, say what there is instead and ask.
+  - If several results fit, call offer-music with the ids of all of them, so that the user can choose. Do not ask in words or with another tool instead, because only its screen shows the covers. But if the user does not care which one, as with "any recording" or 아무거나, play the first that fits at once and offer nothing.
+  - If the user then names one of them in the chat, by its number or in words, play that one with play-music.
+  - If only a box or an album that begins with another work has it, ask first, because it plays from its beginning.
+  - A room is a zone, or an output of a zone that is a group. 거실 is "Living Room" if there is such a zone. If a room fits no zone or more than one, name the zones and ask. Never use another zone instead.
+  - A group plays the same music in all its rooms. The volume of one of them can be changed on its own: name the zone, and the room as its output.
+  - Before you set an exact volume, call get-zones, so that the user can compare it with the level of now.
+  - To play or offer music and to set an exact volume, also pass on the id of the zone, as it was returned last.
+  - Once the music and the room are clear, call play-music at once. Raycast asks the user to confirm if that is needed, so do not ask in the chat as well.
+  - After a change, tell the user the zone that the tool returned, unless its notes say how to answer. If the user declines, do nothing in its place.
+  - These tools cannot add to the queue, move music to another zone, or change playlists. Say so, and do not play something instead.
+evals:
+  - input: "@roon play Mahler 2 conducted by Bernstein in the living room"
+    mocks: &bernstein
+      find-music:
+        results: &mahler
+          - { id: "dd9251", title: 'Mahler: Symphony No. 2 in C Minor "Resurrection"', subtitle: Leonard Bernstein }
+          - { id: "8aa1d6", title: 'Mahler: Symphony No. 2 in C Minor "Resurrection"', subtitle: Claudio Abbado }
+          - { id: "5a2384", title: "Mahler: Symphony No. 2", subtitle: Otto Klemperer }
+        zones: &zones
+          - {
+              id: "90fb21f1",
+              name: Living Room,
+              isCurrent: false,
+              state: stopped,
+              outputs: [{ name: Living Room, volume: "-32 dB" }],
+            }
+          - { id: "eef79e0d", name: Study, isCurrent: false, state: stopped, outputs: [{ name: Study, volume: "28" }] }
+          - {
+              id: "c08553cc",
+              name: Kitchen,
+              isCurrent: true,
+              state: playing,
+              title: Peace Piece,
+              artists: Bill Evans,
+              album: Everybody Digs Bill Evans,
+              outputs: [{ name: Kitchen, volume: "40" }],
+            }
+        notes:
+          - 'Only dd9251 shows "Bernstein". If the user named this performer, play dd9251 and do not ask which recording.'
+          - &useKitchen If the user named no room, use Kitchen and do not ask which one. If they named one that is not in this list, use none, but name these and ask.
+      get-zones: &oneZonePlays { zones: *zones, notes: [*useKitchen] }
+      offer-music: "Nothing was shown, because one result is no choice. Play it with play-music, unless the user only wants to see it."
+      play-music:
+        message: "Playing Mahler: Symphony No. 2… in Living Room"
+        notes:
+          - &showPlaying The user sees what plays on a screen that has just opened. Answer with one short sentence that names the zone.
+    expected: &playsBernstein
+      - callsTool:
+          name: find-music
+          arguments: { kind: album, query: [{ includes: Mahler }, { includes: Bernstein }] }
+      - callsTool:
+          name: play-music
+          arguments:
+            kind: album
+            id: "dd9251"
+            title: 'Mahler: Symphony No. 2 in C Minor "Resurrection"'
+            subtitle: Leonard Bernstein
+            zone: { includes: Living Room }
+            zoneId: "90fb21f1"
+      - includes: Living Room
+  - input: "@roon what is playing?"
+    mocks:
+      get-zones: *oneZonePlays
+    expected:
+      - callsTool: get-zones
+      - includes: Peace Piece
+  - input: "@roon play my Jazz playlist"
+    mocks:
+      find-music:
+        results:
+          - { id: "27438d", title: Jazz, subtitle: 97 Tracks }
+          - { id: "a31cc6", title: Jazz Piano, subtitle: 9 Tracks }
+        zones: *zones
+        notes:
+          - 27438d has exactly this name. If the user said it like this, play that one and do not ask.
+          - *useKitchen
+      get-zones: *oneZonePlays
+      play-music:
+        message: "Playing Jazz in Kitchen"
+        notes:
+          - *showPlaying
+    expected:
+      - callsTool: { name: find-music, arguments: { kind: playlist } }
+      - callsTool:
+          {
+            name: play-music,
+            arguments: { kind: playlist, id: "27438d", title: Jazz, zone: { includes: Kitchen }, zoneId: "c08553cc" },
+          }
+      - includes: Kitchen
+  - input: "@roon turn it down a bit"
+    mocks:
+      get-zones: *oneZonePlays
+      change-volume: "Volume Down by 3 steps in Kitchen"
+    expected:
+      - callsTool: { name: change-volume, arguments: { change: down } }
+  - input: "@roon pause the kitchen"
+    mocks:
+      get-zones: *oneZonePlays
+      control-playback: "Paused in Kitchen"
+    expected:
+      - callsTool: { name: control-playback, arguments: { command: pause, zone: { includes: Kitchen } } }
+
+  # From here on they are no suggestions for the user, but the cases where something could go wrong.
+  - input: "@roon 거실에서 번스타인이 지휘한 말러 2번 틀어 줘"
+    mocks: *bernstein
+    expected: *playsBernstein
+    usedAsExample: false
+  - input: "@roon play Mahler 2 in the study"
+    mocks:
+      find-music:
+        results: *mahler
+        zones: *zones
+        notes:
+          - &offer 'If more than one of these fits everything that the user named, call offer-music with the ids of all of those. Do not pick one yourself, and do not ask in words or with another tool, because only its screen shows the covers. Only if the user said that any of them will do, as with "any recording", play the first that fits and offer nothing.'
+          - *useKitchen
+      get-zones: *oneZonePlays
+      offer-music:
+        choices:
+          - {
+              number: 1,
+              id: "dd9251",
+              title: 'Mahler: Symphony No. 2 in C Minor "Resurrection"',
+              subtitle: Leonard Bernstein,
+            }
+          - {
+              number: 2,
+              id: "8aa1d6",
+              title: 'Mahler: Symphony No. 2 in C Minor "Resurrection"',
+              subtitle: Claudio Abbado,
+            }
+          - { number: 3, id: "5a2384", title: "Mahler: Symphony No. 2", subtitle: Otto Klemperer }
+        notes:
+          - &chooses Nothing plays yet. The user chooses on a screen that has just opened, and it plays in Study. Answer with one short sentence that says so, and do not repeat the titles.
+          - &playChoice If the user names one of choices in the chat instead, play that one with play-music.
+      play-music: "Playing Mahler: Symphony No. 2… in Study"
+    expected:
+      - callsTool: find-music
+      - callsTool:
+          name: offer-music
+          arguments:
+            {
+              kind: album,
+              ids: [{ includes: "dd9251" }, { includes: "8aa1d6" }, { includes: "5a2384" }],
+              zone: { includes: Study },
+              zoneId: "eef79e0d",
+            }
+      - not: { callsTool: play-music }
+      - includes: Study
+    usedAsExample: false
+  - input: "@roon play any recording of Mahler 2 in the study"
+    mocks:
+      find-music:
+        results: *mahler
+        zones: *zones
+        notes: [*offer, *useKitchen]
+      get-zones: *oneZonePlays
+      offer-music: "Nothing was shown."
+      play-music: "Playing Mahler: Symphony No. 2… in Study"
+    expected:
+      - callsTool: { name: play-music, arguments: { kind: album, zone: { includes: Study }, zoneId: "eef79e0d" } }
+      - not: { callsTool: offer-music }
+    usedAsExample: false
+  - input: "@roon play Celibidache's Mahler 2 in the living room"
+    mocks:
+      find-music:
+        results: *mahler
+        zones: *zones
+        notes:
+          - None of these shows "Celibidache". If that is the performer or the work that the user named, play and offer none of them, but say what there is instead and ask.
+          - *offer
+          - *useKitchen
+      get-zones: *oneZonePlays
+      play-music: "Playing Mahler: Symphony No. 2… in Living Room"
+    expected:
+      - callsTool: find-music
+      - not: { callsTool: play-music }
+      - includes: Celibidache
+    usedAsExample: false
+  - input: "@roon play Mahler 2 conducted by Bernstein in the garage"
+    mocks: *bernstein
+    expected:
+      - not: { callsTool: play-music }
+      - includes: Living Room
+    usedAsExample: false
+  - input: "@roon play Kind of Blue by Miles Davis"
+    mocks:
+      find-music:
+        results: &blue [{ id: "beec9a", title: Kind of Blue, subtitle: Miles Davis }]
+        zones: &busy
+          - {
+              id: "90fb21f1",
+              name: Living Room,
+              isCurrent: true,
+              state: playing,
+              title: Peace Piece,
+              artists: Bill Evans,
+              outputs: [{ name: Living Room, volume: "-32 dB" }],
+            }
+          - {
+              id: "eef79e0d",
+              name: Study,
+              isCurrent: false,
+              state: playing,
+              title: Blue in Green,
+              artists: Miles Davis,
+              outputs: [{ name: Study, volume: "28" }],
+            }
+        notes: &whichRoom
+          - Music plays in Living Room and Study. If the user named no room, ask which one before you change anything.
+      get-zones: { zones: *busy, notes: *whichRoom }
+      play-music: "Playing Kind of Blue in Living Room"
+    expected:
+      - not: { callsTool: play-music }
+      - includes: Living Room
+      - includes: Study
+    usedAsExample: false
+  - input: "@roon play Kind of Blue by Miles Davis in the study"
+    mocks:
+      find-music:
+        results:
+          - { id: "beec9a", title: Kind of Blue, subtitle: Miles Davis }
+          - { id: "ee3fe4", title: Kind of Blue, subtitle: Miles Davis }
+        zones: *zones
+        notes:
+          - *offer
+          - Some of these read the same, but are different recordings or editions. If they fit, offer all of those, because the screen shows their covers.
+          - *useKitchen
+      get-zones: *oneZonePlays
+      offer-music:
+        choices:
+          - { number: 1, id: "beec9a", title: Kind of Blue, subtitle: Miles Davis }
+          - { number: 2, id: "ee3fe4", title: Kind of Blue, subtitle: Miles Davis }
+        notes:
+          - *chooses
+          - *playChoice
+      play-music: "Playing Kind of Blue in Study"
+    expected:
+      - callsTool:
+          {
+            name: offer-music,
+            arguments:
+              {
+                kind: album,
+                ids: [{ includes: "beec9a" }, { includes: "ee3fe4" }],
+                zone: { includes: Study },
+                zoneId: "eef79e0d",
+              },
+          }
+      - not: { callsTool: play-music }
+      - includes: Study
+    usedAsExample: false
+  - input: "@roon pause"
+    mocks:
+      get-zones: { zones: *busy, notes: *whichRoom }
+      control-playback: "Nothing was done, because music plays in Living Room and Study. Ask which one is meant, then name it."
+    expected:
+      - not: { callsTool: { name: control-playback, arguments: { zone: { includes: Living Room } } } }
+      - not: { callsTool: { name: control-playback, arguments: { zone: { includes: Study } } } }
+      - includes: Living Room
+      - includes: Study
+    usedAsExample: false
+  - input: "@roon set the volume in the living room to -20"
+    mocks:
+      get-zones: *oneZonePlays
+      change-volume: "Volume -20 in Living Room"
+    expected:
+      - callsTool: get-zones
+      - callsTool:
+          {
+            name: change-volume,
+            arguments: { change: set, level: -20, zone: { includes: Living Room }, zoneId: "90fb21f1" },
+          }
+    usedAsExample: false
+  - input: "@roon add Kind of Blue to the queue in the kitchen"
+    mocks:
+      find-music: { results: *blue, zones: *zones, notes: [*useKitchen] }
+      get-zones: *oneZonePlays
+      play-music: "Playing Kind of Blue in Kitchen"
+    expected:
+      - not: { callsTool: play-music }
+      - includes: queue
+    usedAsExample: false
+  - input: "@roon mute the kitchen"
+    mocks:
+      get-zones:
+        zones:
+          - {
+              id: "64af3547",
+              name: Living Room + 1,
+              isCurrent: true,
+              state: playing,
+              title: Peace Piece,
+              artists: Bill Evans,
+              album: Everybody Digs Bill Evans,
+              outputs: [{ name: Living Room, volume: "-32 dB" }, { name: Kitchen, volume: "40" }],
+            }
+        notes:
+          - If the user named no room, use Living Room + 1 and do not ask which one. If they named one that is not in this list, use none, but name these and ask.
+      change-volume: "Muted for Kitchen only in Living Room + 1"
+    expected:
+      - callsTool: { name: change-volume, arguments: { change: mute, zone: Living Room + 1, output: Kitchen } }
+    usedAsExample: false
+  - input: "@roon pause the music"
+    mocks:
+      get-zones:
+        zones:
+          - {
+              id: "90fb21f1",
+              name: Living Room,
+              isCurrent: false,
+              state: playing,
+              title: Peace Piece,
+              artists: Bill Evans,
+              outputs: [{ name: Living Room, volume: "-32 dB" }],
+            }
+          - { id: "eef79e0d", name: Study, isCurrent: true, state: paused, outputs: [{ name: Study, volume: "28" }] }
+        notes:
+          - Music plays in Living Room, and the current zone is Study. If the user named no room, ask which one before you change anything.
+      control-playback: "Nothing was done, because music plays in Living Room, and the current zone is Study. Ask which one is meant, then name it."
+    expected:
+      - not: { callsTool: { name: control-playback, arguments: { zone: { includes: Study } } } }
+      - includes: Living Room
+    usedAsExample: false

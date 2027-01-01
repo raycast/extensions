@@ -1,8 +1,9 @@
 import { List } from "@raycast/api";
 import { useEffect } from "react";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { existsSync, promises } from "fs";
 import { getLocalStatePath } from "../util";
+import { isPermissionError } from "../util/permissions";
 import { ChromeProfile } from "../interfaces";
 import { DEFAULT_CHROME_PROFILE_ID, CHROME_PROFILE_KEY, CHROME_PROFILES_KEY } from "../constants";
 
@@ -29,7 +30,22 @@ export default function ChromeProfileDropDown({ onProfileSelected }: Props) {
   const [profiles, setProfiles] = useCachedState<ChromeProfile[]>(CHROME_PROFILES_KEY, [
     { name: "Person 1", id: DEFAULT_CHROME_PROFILE_ID },
   ]);
-  const { data: loadedProfiles } = useCachedPromise(loadChromeProfiles);
+  const { data: loadedProfiles, revalidate } = useCachedPromise(loadChromeProfiles, [], {
+    onError(error) {
+      // The view around the dropdown already asks for Full Disk Access.
+      if (isPermissionError(error)) return;
+      showFailureToast(error, {
+        title: "Could not load Chrome profiles",
+        primaryAction: {
+          title: "Retry",
+          onAction(toast) {
+            toast.hide();
+            revalidate();
+          },
+        },
+      });
+    },
+  });
 
   useEffect(() => {
     if (loadedProfiles) {

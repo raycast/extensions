@@ -30,11 +30,13 @@ import {
   usableModel,
   worth,
 } from "../src/space-value-model.ts";
-import { ORDER_LABELS, PRICING_PAGE_URL, feedModel, modelValue, purchaseURL, unlockRows } from "../src/mint-plan.ts";
+import { ORDER_LABELS, feedModel, modelValue, purchaseURL, unlockRows } from "../src/mint-plan.ts";
 
 /** What a picture says, its text in order, tags dropped. */
+/** A drawn text's words: a figure's sign, digits and unit are spans of one text. */
+const spoken = (inner: string) => inner.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
 const words = (svg: string) =>
-  [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1].replace(/&amp;/g, "&")).join(" ");
+  [...svg.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((match) => spoken(match[1])).join(" ");
 
 /** A chart in the page's own frame (PlanPageRoomChart: 320 × 124, axis at 108). */
 function chart(fall = 60) {
@@ -127,61 +129,70 @@ test("each failure counts what its own item asked; an item Mint does not name co
   assert.deepEqual(keptSizes(undefined, items, names, size), []);
 });
 
-test("prices are the feed's, else the app's bundled ones, never $0", () => {
-  const live = pricesFromFeed({
-    currency: "usd",
-    one_time: { price: 39.99 },
-    rent_to_own: { monthly: 9.99, payments_to_own: 4 },
-  });
-  assert.deepEqual(live, {
+/** The website's feed on 2026-12-22: One-Time is the one plan listed; `rent` stays for installed apps only. */
+const LIVE_FEED = {
+  currency: "usd",
+  one_time: { price: 39.99 },
+  rent: { monthly: 4.99 },
+  rent_to_own: { monthly: 9.99, payments_to_own: 4 },
+  plans: [{ id: "one_time", price: 39.99, featured: true }],
+};
+
+test("prices are the feed's, else the app's bundled one, never $0", () => {
+  assert.deepEqual(pricesFromFeed(LIVE_FEED), {
     currency: "USD",
     oneTime: "$39.99",
-    monthly: "$9.99",
-    paymentsToOwn: 4,
-    monthlyTotal: "$39.96",
-    rent: "$4.99",
+    plans: [{ id: "one_time", price: "$39.99" }],
   });
-  // The live feed's Monthly plan (`rent`, DZG-954) is the website's; a feed without it keeps the bundled $4.99.
-  assert.equal(pricesFromFeed({ rent: { monthly: 5.49 } }).rent, "$5.49");
-  const broken = pricesFromFeed({ one_time: { price: 0 }, rent_to_own: { monthly: "9.99", payments_to_own: 0 } });
-  assert.equal(broken.oneTime, money(BUNDLED_PRICES.oneTime));
-  assert.equal(broken.monthly, money(BUNDLED_PRICES.monthly));
-  assert.equal(broken.paymentsToOwn, BUNDLED_PRICES.paymentsToOwn);
-  assert.equal(broken.rent, money(BUNDLED_PRICES.rent));
+  const broken = pricesFromFeed({
+    one_time: { price: 0 },
+    plans: [{ id: "one_time", price: 0 }, { price: 5 }, null, "monthly", { id: "monthly", price: "4.99" }],
+  });
+  assert.deepEqual(broken, { currency: "USD", oneTime: money(BUNDLED_PRICES.oneTime), plans: [] });
   assert.equal(pricesFromFeed(undefined).oneTime, "$39.99");
   assert.equal(money(40), "$40");
 });
 
-test("two tiles in the page's order: One-Time on ↵, Rent to Own on ⌘↵ with its terms (a Mint that still sells it)", () => {
-  // Mint 1.2.1–1.2.4 answer plan.value without `rent`: their own checkout still sells Rent to Own.
-  const tiles = planTiles({ ...pricesFromFeed(undefined), rent: undefined });
-  assert.deepEqual(
-    tiles.map((tile) => [tile.mode, tile.price, tile.suffix, tile.line, tile.key]),
-    [
-      ["one_time", "$39.99", undefined, "Pay once", "↵"],
-      ["rent_to_own", "$9.99", "×4", "Monthly, then yours", "⌘ ↵"],
-    ],
-  );
-  assert.equal(tiles[0].terms, "Every 1.x update · 30-day refund · plus tax");
-  assert.equal(tiles[1].terms, "4 payments, $39.96 total · then billing stops · plus tax");
+const tileFacts = (tiles: ReturnType<typeof planTiles>) =>
+  tiles.map((tile) => [tile.mode, tile.price, tile.suffix, tile.line, tile.key]);
+const ONE_TIME_ONLY = [["one_time", "$39.99", undefined, "Pay once", "↵"]];
+
+test("the wall sells One-Time alone while the website lists no other plan (Monthly retired 2026-12-19, DZG-1186)", () => {
+  // The website's feed, with its old `rent` still in it, and no feed at all.
+  assert.deepEqual(tileFacts(planTiles(pricesFromFeed(LIVE_FEED))), ONE_TIME_ONLY);
+  assert.deepEqual(tileFacts(planTiles(pricesFromFeed(undefined))), ONE_TIME_ONLY);
+  // What each installed Mint answers (RaycastPlanSurface.prices): 1.2.1–1.2.4, 1.2.5–1.2.10, 1.2.11.
+  const rentToOwn = { currency: "USD", oneTime: "$39.99", monthly: "$9.99", paymentsToOwn: 4, monthlyTotal: "$39.96" };
+  const rent = { ...rentToOwn, rent: "$4.99" };
+  const listed = { ...rent, plans: [{ id: "one_time", price: "$39.99", monthly: false, featured: true }] };
+  for (const prices of [rentToOwn, rent, listed]) assert.deepEqual(tileFacts(planTiles(prices)), ONE_TIME_ONLY);
+  assert.equal(planTiles(rent)[0].terms, "Every 1.x update · 30-day refund · plus tax");
+});
+
+test("the wall follows the website's list: its plans and prices, One-Time always on ↵, never a plan it cannot sell", () => {
+  const plans = [
+    { id: "monthly", price: "$5.49" },
+    { id: "one_time", price: "$29.99" },
+    { id: "one_time", price: "$1" },
+    { id: "family", price: "$59.99" },
+    { id: "toString", price: "$2" },
+  ];
+  const tiles = planTiles({ oneTime: "$39.99", plans });
+  assert.deepEqual(tileFacts(tiles), [
+    ["one_time", "$29.99", undefined, "Pay once", "↵"],
+    ["monthly", "$5.49", "/mo", "Monthly", "⌘ ↵"],
+  ]);
+  // The keys are the same whichever plan the website lists first.
+  assert.deepEqual(planTiles({ oneTime: "$39.99", plans: [plans[1], plans[0]] }), tiles);
+  // Monthly alone is the page's one plan, so it takes ↵.
+  assert.deepEqual(tileFacts(planTiles({ oneTime: "$39.99", plans: [plans[0]] })), [
+    ["monthly", "$5.49", "/mo", "Monthly", "↵"],
+  ]);
+  assert.equal(tiles[1].terms, "Renews monthly · Cancel anytime · Plus tax");
   // Terms break only at their own separators, never inside a phrase.
   for (const line of wrapTerms(tiles[1].terms, 138, 10.5)) assert.ok(tiles[1].terms.includes(line), line);
-});
-
-test("the website's feed alone (Mint 1.2.0's wall) never offers Rent to Own: Monthly at $4.99", () => {
-  const [, monthly] = planTiles(pricesFromFeed(undefined));
-  assert.equal(monthly.mode, "monthly");
-  assert.equal(monthly.price, "$4.99");
-  assert.ok(!monthly.terms.includes("payments"));
-});
-
-test("the Stripe-capable app shows the Monthly plan without installments", () => {
-  const [, rent] = planTiles({ ...pricesFromFeed(undefined), rent: "$4.99" });
-  assert.equal(rent.mode, "monthly");
-  assert.equal(rent.line, "Monthly");
-  assert.equal(rent.price, "$4.99");
-  assert.equal(rent.suffix, "/mo");
-  assert.equal(rent.terms, "Renews monthly · Cancel anytime · Plus tax");
+  // Only plans this version does not know: One-Time, never an empty wall.
+  assert.deepEqual(tileFacts(planTiles({ oneTime: "$39.99", plans: [plans[3]] })), ONE_TIME_ONLY);
 });
 
 test("ready now: Mint's figure and split when it sent them, else the saved groups'", () => {
@@ -261,7 +272,7 @@ const input = (withValue: boolean, appearance: "dark" | "light" = "dark") => ({
     label: WORDS.readyNow,
     parts: readyParts(readyNow(undefined, { optimizableBytes: 4.2e9, safeToCleanBytes: 1.8e9 })),
   },
-  plans: planTiles(pricesFromFeed(undefined)),
+  plans: planTiles(pricesFromFeed(LIVE_FEED)),
 });
 
 test("the wall says what Mint did, what is waiting and the plans, in that order", () => {
@@ -274,22 +285,19 @@ test("the wall says what Mint did, what is waiting and the plans, in that order"
 
     "Today",
     "3 yrs",
-    "190 GB back",
-    "Mint gives the space back",
-    "3.53 GB",
-    "so far",
-    "5 GB",
-    "a month",
+    // Each figure's unit is a smaller span of the same text; its caption is under it.
+    "190GB back",
+    "3.53GB so far",
+    "5GB a month",
+    "Mint gives the space back when the work is done.",
     "Go unlimited",
     "Weekly limit reached · Resets next Monday",
-    "ready now",
+    "6GB ready now",
     "Optimizable",
     "Safe to clean",
     "$39.99",
     "Pay once",
-    "$4.99",
-    "/mo",
-    "Monthly",
+    "Every 1.x update 30-day refund plus tax",
   ];
   let at = -1;
   for (const phrase of order) {
@@ -299,10 +307,14 @@ test("the wall says what Mint did, what is waiting and the plans, in that order"
   }
   assert.equal(width, 680);
   assert.ok(height <= 330, "fits Raycast's detail without scrolling");
-  // The gap is the accent's fill; the never line dotted, as the page draws it.
-  assert.match(svg, /<polygon points="[^"]+" fill="#BDFE3A" fill-opacity="0\.16"\/>/);
-  assert.match(svg, /stroke-dasharray="0 4\.2"/);
-  assert.match(planWallSVG(input(true, "light")).svg, /fill="#336E00" fill-opacity="0\.16"/);
+  // The room is dots of the accent under the ink line, at one pitch; no fill, gradient or glow (inkdot, 2026-12-22).
+  const light = planWallSVG(input(true, "light")).svg;
+  assert.match(svg, /<path d="M[^"]+" fill="none" stroke="#BDFE3A" stroke-width="2\.8"/);
+  assert.match(light, /<path d="M[^"]+" fill="none" stroke="#336E00" stroke-width="2\.8"/);
+  assert.doesNotMatch(svg + light, /<polygon|Gradient|<filter/);
+  // One plan: one tile, the opposite of the page (paper on ink, ink on paper).
+  assert.equal(svg.match(/<rect [^>]*rx="18" fill="#F2F2EF"\/>/g)?.length, 1);
+  assert.equal(light.match(/<rect [^>]*rx="18" fill="#161616"\/>/g)?.length, 1);
 });
 
 test("without Mint's value (Mint 1.2.0): no left side, the rest the same", () => {
@@ -310,10 +322,9 @@ test("without Mint's value (Mint 1.2.0): no left side, the rest the same", () =>
   const said = words(svg);
   assert.ok(width < 680);
   assert.ok(!said.includes("Over 3 years") && !said.includes("$117") && !said.includes("so far"));
-  for (const phrase of ["Go unlimited", "ready now", "Pay once", "Monthly", "$4.99"])
-    assert.ok(said.includes(phrase), phrase);
-  // The website sells no Rent to Own: the wall never promises "then yours" or "billing stops".
-  assert.ok(!said.includes("Monthly, then yours") && !said.includes("billing stops"));
+  for (const phrase of ["Go unlimited", "ready now", "Pay once", "$39.99"]) assert.ok(said.includes(phrase), phrase);
+  // Neither plan the website retired: no Monthly, no Rent to Own.
+  assert.ok(!said.includes("Monthly") && !said.includes("/mo") && !said.includes("billing stops"));
   // Nothing known to be ready: no "0 B ready now".
   const empty = planWallSVG({ ...input(false), ready: { bytes: 0, label: WORDS.readyNow, parts: [] } });
   assert.ok(!words(empty.svg).includes("ready now"));
@@ -394,22 +405,17 @@ test("when Mint cannot open its own checkout, a press opens the Stripe handoff M
     new URL(purchaseURL("one_time")).searchParams.get("a"),
     new URL(purchaseURL("one_time")).searchParams.get("a"),
   );
-  // Rent to Own is no longer sold on the website: the plans page, still labelled Raycast.
-  assert.equal(purchaseURL("rent_to_own"), PRICING_PAGE_URL);
-  assert.equal(new URL(PRICING_PAGE_URL).searchParams.get("utm_source"), "Raycast");
 });
 
 // --- After the VM's real captures (2026-11-10): no hole when nothing is ready ---
 
 /** Every <text>'s x and its anchor, to keep the words inside the card. */
 const textBoxes = (svg: string) =>
-  [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*?(?: font-size="([\d.]+)")?[^>]*>([^<]*)<\/text>/g)].map(
-    (m) => ({
-      x: Number(m[1]),
-      y: Number(m[2]),
-      words: m[4],
-    }),
-  );
+  [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*?(?: font-size="([\d.]+)")?[^>]*>(.*?)<\/text>/g)].map((m) => ({
+    x: Number(m[1]),
+    y: Number(m[2]),
+    words: spoken(m[4]),
+  }));
 
 test("nothing ready: the page's comparison rows take ready now's place, never a hole", () => {
   for (const withValue of [true, false]) {

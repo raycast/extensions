@@ -1,5 +1,13 @@
 # Raycast ElevenLabs TTS Changelog
 
+## [Replace Expiring Voices] - 2026-12-29
+
+### Changed
+
+- From December 31, 2026, the 18 voices that ElevenLabs is retiring, including the default, Brian, switch to their replacements automatically. Until then they keep working as before
+- The replacement voices need a paid ElevenLabs plan
+- Aria and Charlotte are now listed as Zoe and Helen, the voices ElevenLabs plays for them
+
 ## [Stop Speaking] - 2026-09-25
 
 ### Added
