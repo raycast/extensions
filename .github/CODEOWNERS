@@ -557,7 +557,7 @@
 /extensions/cloud-cli-login-statuses                                @AdamVyborny
 /extensions/cloudflare                                              @Destiner @niklaswa @teziovsky @xmok @TakenMC @nbbaier @maximilianzuern @0xdhrv
 /extensions/cloudflare-ai                                           @dharminnagar @dharminnagar
-/extensions/cloudflare-email-routing                                @erayack @xmok @parterburn
+/extensions/cloudflare-email-routing                                @erayack @xmok @parterburn @0xdhrv
 /extensions/cloudflare-images                                       @mcdays94
 /extensions/cloudflare-warp                                         @anandubajith @ezzylan
 /extensions/cloudinary                                              @colbyfayock @xmok @0xdhrv
@@ -1348,7 +1348,7 @@
 /extensions/google-maven-repository                                 @koinzhang
 /extensions/google-meet                                             @vitoorgomes @hughlaw @iwex @nexxai @artisticmedic @0xdhrv @pernielsentikaer @SMRehan
 /extensions/google-scholar                                          @llfmaia
-/extensions/google-search                                           @mblode @VBenny42 @ridemountainpig @jlokos @YourMCGeek @alexi-build @tofrankie @chrismessina @YashDoesCode
+/extensions/google-search                                           @mblode @VBenny42 @ridemountainpig @jlokos @YourMCGeek @alexi-build @tofrankie @chrismessina @YashDoesCode @0xdhrv
 /extensions/google-tasks                                            @elliotdes @pernielsentikaer @erikvdp @ridemountainpig @AviralSaxena
 /extensions/google-translate                                        @gebeto @FezVrasta @ickas @metakirby5 @tangerine1202 @nirtamir2 @pernielsentikaer @rasitayaz @Popalay @LitoMore @channingkuo @likid1412 @xmok @brucemakes012 @alexi-build @ridemountainpig @Anoninz @hadihassan04 @tofrankie
 /extensions/google-trends                                           @kkange
@@ -2717,7 +2717,7 @@
 /extensions/quick-access-infomaniak                                 @apiaget
 /extensions/quick-airdrop                                           @ridemountainpig @05bmckay
 /extensions/quick-call                                              @karbassi @pernielsentikaer
-/extensions/quick-event                                             @mblode @bascomb @whitespacecode @ridemountainpig @madeyexz
+/extensions/quick-event                                             @mblode @bascomb @whitespacecode @ridemountainpig @madeyexz @0xdhrv
 /extensions/quick-git                                               @joshdales
 /extensions/quick-groups                                            @neilbartlett
 /extensions/quick-jump                                              @akadir
@@ -3148,7 +3148,7 @@
 /extensions/simple-youdao                                           @xeric
 /extensions/simplebackups                                           @zOxta
 /extensions/simplebanking                                           @klotzbrocken
-/extensions/simplelogin                                             @adrian-schnell @marcelruhf
+/extensions/simplelogin                                             @adrian-schnell @marcelruhf @0xdhrv
 /extensions/simpletexocr                                            @zhuozhiyongde @yiran-frank-mao @Xel-naga7
 /extensions/simpread                                                @Kenshin
 /extensions/simready-assets                                         @0xdhrv
@@ -3733,8 +3733,8 @@
 /extensions/vietnamese-calendar                                     @hoandesign @dangkhoipro
 /extensions/vietqr-transfer                                         @phucannguyen-dev
 /extensions/vikunja                                                 @flexorflex @strikerlulu
-/extensions/vim-bro                                                 @ajaypremshankar @pernielsentikaer @d3chapma @zayadur @xmok
-/extensions/vim-leader-key                                          @devaxai
+/extensions/vim-bro                                                 @ajaypremshankar @pernielsentikaer @d3chapma @zayadur @xmok @0xdhrv
+/extensions/vim-leader-key                                          @devaxai @0xdhrv
 /extensions/virtfusion                                              @xmok
 /extensions/virtual-desktop-manager                                 @sameedmajgaonkar
 /extensions/virtual-pet                                             @timoransky
