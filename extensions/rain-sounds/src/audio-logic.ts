@@ -290,10 +290,17 @@ ROOT_PID=$$
 VOL="$1"
 FILE="$2"
 (
+  MISSES=0
   while kill -0 "$ROOT_PID" 2>/dev/null; do
-    if ! /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 && ! /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1; then
-      kill -TERM 0 2>/dev/null
-      exit 0
+    if /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 || /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1 || /bin/ps -axo comm= 2>/dev/null | /usr/bin/grep -qE 'Raycast( Beta)?\\.app/Contents/MacOS/Raycast$'; then
+      MISSES=0
+    else
+      MISSES=$((MISSES + 1))
+      if [ "$MISSES" -ge 2 ]; then
+        kill -TERM "$ROOT_PID" 2>/dev/null
+        kill -TERM 0 2>/dev/null
+        exit 0
+      fi
     fi
     sleep 3
   done
@@ -313,10 +320,17 @@ shift 4
 EFFECTS=("$@")
 
 (
+  MISSES=0
   while kill -0 "$ROOT_PID" 2>/dev/null; do
-    if ! /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 && ! /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1; then
-      kill -TERM 0 2>/dev/null
-      exit 0
+    if /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 || /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1 || /bin/ps -axo comm= 2>/dev/null | /usr/bin/grep -qE 'Raycast( Beta)?\\.app/Contents/MacOS/Raycast$'; then
+      MISSES=0
+    else
+      MISSES=$((MISSES + 1))
+      if [ "$MISSES" -ge 2 ]; then
+        kill -TERM "$ROOT_PID" 2>/dev/null
+        kill -TERM 0 2>/dev/null
+        exit 0
+      fi
     fi
     sleep 3
   done
