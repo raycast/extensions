@@ -74,6 +74,7 @@
     {
       "name": "play-rain",
       "title": "Rain Sounds",
+      "subtitle": "Rain Sounds",
       "description": "Toggle the built-in rain soundscape",
       "mode": "no-view"
     },
@@ -101,6 +102,7 @@
     {
       "name": "menu-bar",
       "title": "Rain Sounds Status",
+      "subtitle": "Rain Sounds",
       "description": "Menu bar controls while a sound is playing",
       "mode": "menu-bar",
       "icon": "menubar-icon.png",
