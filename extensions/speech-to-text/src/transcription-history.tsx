@@ -406,7 +406,13 @@ function TranscriptionSettingsForm({
 
     pop();
 
-    await onTranscribe(file, modifiedTranscription);
+    try {
+      await onTranscribe(file, modifiedTranscription);
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Transcription Failed",
+      });
+    }
   };
 
   return (

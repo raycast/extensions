@@ -42,6 +42,7 @@ import {
   getParentPath,
   getSearchSelectionPath,
   getVisibleSearchText,
+  resolveSequence,
   isClearingGroupNavigationGuard,
 } from "./leader-navigation";
 import { getFaviconUrl, normalizeCustomIconValue } from "./url-icons";
@@ -517,31 +518,30 @@ function LeaderKeyMenu({
         return;
       }
 
-      if (visibleText.length === 1) {
-        const matchingItem = currentGroup.actions.find(
-          (item) => item.key === visibleText,
-        );
-
-        if (matchingItem) {
-          if (isGroup(matchingItem)) {
-            navigateToPath(getChildPath(currentPath, matchingItem.id));
-          } else {
-            const browser = resolveBrowser(config!, [
-              ...currentPath,
-              matchingItem.id,
-            ]);
-            executeAction(matchingItem, resetToRootMenu, browser);
-          }
-        } else {
-          setSearchText(getIdleSearchText(currentPath));
+      const match = resolveSequence(
+        currentGroup.actions,
+        currentPath,
+        visibleText,
+      );
+      if (!match) {
+        setSearchText(getIdleSearchText(currentPath));
+        if (visibleText.length === 1) {
           showToast({
             style: Toast.Style.Failure,
             title: "No action assigned",
             message: `Key "${visibleText}" is not bound to any action`,
           });
         }
+        return;
+      }
+      if (isGroup(match.item)) {
+        navigateToPath(match.path);
       } else {
-        setSearchText(getIdleSearchText(currentPath));
+        executeAction(
+          match.item,
+          resetToRootMenu,
+          resolveBrowser(config!, match.path),
+        );
       }
     },
     [

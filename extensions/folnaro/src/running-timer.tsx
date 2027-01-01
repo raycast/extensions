@@ -2,7 +2,7 @@ import { Icon, LaunchType, MenuBarExtra, getPreferenceValues, launchCommand, sho
 import { useCachedPromise } from "@raycast/utils";
 import { BRAND_ACCENT } from "./lib/brand";
 import { elapsedSeconds, formatClock, formatDuration, formatTime } from "./lib/format";
-import { openFolnaro, showError, withFolnaro } from "./lib/raycast";
+import { openFolnaro, showErrorHud, withFolnaro } from "./lib/raycast";
 import { menuState } from "./lib/menu-state";
 import { byId, describeEntry } from "./lib/timer";
 import type { TimeEntry } from "./lib/types";
@@ -38,9 +38,9 @@ export default function RunningTimer() {
     onError: () => undefined,
   });
 
-  // After an error the cached timer is dropped: the menu says Folnaro is unreachable and the clock stops.
-  const { entry, name, unavailable, unavailableKey } = menuState(data, error);
-  if (!entry && hideWhenIdle && !isLoading && !unavailable) return null;
+  // After an error the cached timer is dropped: the menu says what is wrong and the clock stops.
+  const { entry, name, problem } = menuState(data, error);
+  if (!entry && hideWhenIdle && !isLoading && !problem) return null;
 
   const elapsed = entry ? elapsedSeconds(entry) : 0;
   const title = entry ? formatClock(elapsed) : undefined;
@@ -52,7 +52,7 @@ export default function RunningTimer() {
       await mutate(Promise.resolve({ entry: null }), { optimisticUpdate: () => ({ entry: null }) });
       await showHUD(t("timer.stopped", { duration: formatDuration(stopped.duration_seconds) }));
     } catch (failure) {
-      await showError(failure);
+      await showErrorHud(failure);
     }
   };
 
@@ -60,7 +60,7 @@ export default function RunningTimer() {
     <MenuBarExtra
       icon={icon}
       title={title}
-      tooltip={entry ? (name ?? t("timer.startedPlain")) : unavailable ? t(unavailableKey) : t("menu.noTimer")}
+      tooltip={entry ? (name ?? t("timer.startedPlain")) : (problem ?? t("menu.noTimer"))}
       isLoading={isLoading}
     >
       {entry ? (
@@ -69,7 +69,7 @@ export default function RunningTimer() {
             title={name ?? t("timer.withoutProject")}
             subtitle={entry.note || entry.activity || undefined}
             icon={Icon.Stopwatch}
-            onAction={() => openFolnaro(`folnaro://time/${encodeURIComponent(entry.id)}`)}
+            onAction={() => openFolnaro(`folnaro://time/${encodeURIComponent(entry.id)}`).catch(showErrorHud)}
           />
           <MenuBarExtra.Item
             title={
@@ -81,13 +81,13 @@ export default function RunningTimer() {
           <MenuBarExtra.Item
             title={t("menu.stop")}
             icon={Icon.Stop}
-            shortcut={Keyboard.Shortcut.Common.Pin}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
             onAction={stop}
           />
         </MenuBarExtra.Section>
       ) : (
         <MenuBarExtra.Section>
-          <MenuBarExtra.Item title={unavailable ? t(unavailableKey) : t("menu.noTimer")} />
+          <MenuBarExtra.Item title={problem ?? t("menu.noTimer")} />
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
@@ -95,17 +95,13 @@ export default function RunningTimer() {
           title={t("menu.start")}
           icon={Icon.Play}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() =>
-            launchCommand({ name: "start-timer", type: LaunchType.UserInitiated }).catch((failure) =>
-              showError(failure),
-            )
-          }
+          onAction={() => launchCommand({ name: "start-timer", type: LaunchType.UserInitiated }).catch(showErrorHud)}
         />
         <MenuBarExtra.Item
           title={t("menu.openFolnaro")}
           icon={Icon.AppWindow}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => openFolnaro()}
+          onAction={() => openFolnaro().catch(showErrorHud)}
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

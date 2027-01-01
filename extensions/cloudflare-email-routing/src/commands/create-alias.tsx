@@ -288,7 +288,7 @@ export default function CreateAlias({ alias }: CreateAliasProps = {}) {
             <Action
               title="Use Random Unused Alias"
               onAction={handleUseRandomUnused}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "r" }, Windows: { modifiers: ["ctrl"], key: "r" } }}
             />
           )}
         </ActionPanel>

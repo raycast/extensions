@@ -1,5 +1,5 @@
 import { Cache } from "@raycast/api";
-import { cachedJson, HOUR, MINUTE } from "./http";
+import { cachedJson, HOUR, MINUTE, readCachedJson } from "./http";
 
 // https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices
 const PRICES_API = "https://prices.runescape.wiki/api/v1/osrs";
@@ -52,6 +52,10 @@ export async function getLatestPrices(force = false): Promise<Record<string, Lat
   return response.data;
 }
 
+export function cachedLatestPrices(): Record<string, LatestPrice> | undefined {
+  return readCachedJson<{ data: Record<string, LatestPrice> }>("prices:latest")?.data;
+}
+
 export async function get24hPrices(force = false): Promise<Record<string, AveragePrice>> {
   const response = await cachedJson<{ data: Record<string, AveragePrice> }>("prices:24h", `${PRICES_API}/24h`, {
     ttl: 10 * MINUTE,
@@ -60,13 +64,25 @@ export async function get24hPrices(force = false): Promise<Record<string, Averag
   return response.data;
 }
 
-export async function getTimeseries(id: number, timestep: Timestep): Promise<TimeseriesPoint[]> {
+export function cached24hPrices(): Record<string, AveragePrice> | undefined {
+  return readCachedJson<{ data: Record<string, AveragePrice> }>("prices:24h")?.data;
+}
+
+function timeseriesKey(id: number, timestep: Timestep) {
+  return `timeseries:${id}:${timestep}`;
+}
+
+export async function getTimeseries(id: number, timestep: Timestep, force = false): Promise<TimeseriesPoint[]> {
   const response = await cachedJson<{ data: TimeseriesPoint[] }>(
-    `timeseries:${id}:${timestep}`,
+    timeseriesKey(id, timestep),
     `${PRICES_API}/timeseries?timestep=${timestep}&id=${id}`,
-    { ttl: TIMESERIES_TTL[timestep], cache: timeseriesCache },
+    { ttl: TIMESERIES_TTL[timestep], cache: timeseriesCache, force },
   );
   return response.data;
+}
+
+export function cachedTimeseries(id: number, timestep: Timestep): TimeseriesPoint[] | undefined {
+  return readCachedJson<{ data: TimeseriesPoint[] }>(timeseriesKey(id, timestep), timeseriesCache)?.data;
 }
 
 export function itemIconUrl(item: Item): string {
@@ -102,15 +118,18 @@ export function getTaxExemptNames(): Promise<string[]> {
     format: "json",
     formatversion: "2",
   });
-  type Response = { query?: { categorymembers?: { title: string }[] } };
+  type Response = { error?: { info: string }; query?: { categorymembers?: { title: string }[] } };
   return cachedJson("prices:tax-exempt", `https://oldschool.runescape.wiki/api.php?${params}`, {
     ttl: 24 * HOUR,
     // Page titles sometimes have a disambiguation suffix the item name lacks, e.g. "... teleport (tablet)".
-    transform: (raw) =>
-      ((raw as Response).query?.categorymembers ?? []).flatMap(({ title }) => [
+    transform: (raw) => {
+      const response = raw as Response;
+      if (response.error) throw new Error(response.error.info);
+      return (response.query?.categorymembers ?? []).flatMap(({ title }) => [
         title.toLowerCase(),
         title.replace(/ \(.*\)$/, "").toLowerCase(),
-      ]),
+      ]);
+    },
   });
 }
 

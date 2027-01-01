@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.quiz-factory.tw/mcp",
   },
   {
+    name: "seltz",
+    title: "Seltz",
+    description:
+      "Search the web and read page content from your AI assistant. Two read-only tools: `search` returns source URLs, publication dates when known, and snippets, with domain, date, and source filters; `fetch` reads up to five requested URLs as Markdown. Seltz says its web index is built from public pages by SeltzBot, which respects robots.txt. Company and professional profiles are supplied by third-party data providers; see https://docs.seltz.ai/data/people and https://seltz.ai/privacy-policy for sourcing and removal requests. Queries and results may be retained for up to 30 days and used for evaluation and model training unless your organization opts out. Official server run by Seltz. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Seltz account is required; the selected organization is billed for calls. Includes $25 in free monthly credit; paid usage is pay-as-you-go (https://docs.seltz.ai/pricing).",
+    icon: "seltz.png",
+    homepage: "https://docs.seltz.ai/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.seltz.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.seltz.ai/mcp",
+  },
+  {
     name: "overchat",
     title: "Overchat",
     description:
@@ -11064,6 +11077,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
     },
     remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
+  },
+  {
+    name: "videofy",
+    title: "Videofy",
+    description:
+      "Make short motion-graphics marketing videos from one sentence and your product's web address in Videofy, and read your apps, plans and finished videos. The connection starts read-only; you switch on making videos on the sign-in page. Making a video uses credits; the free plan includes 600 a month. Official server run by Devino Solutions. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+    icon: "https://raw.githubusercontent.com/DevinoSolutions/mcp-servers/main/videofy/assets/logo.png",
+    homepage: "https://videofy.now/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.videofy.now/api/mcp"],
+    },
+    remoteUrl: "https://app.videofy.now/api/mcp",
+  },
+  {
+    name: "gituas",
+    title: "Gituas",
+    description:
+      "Manage connected Facebook Pages, Instagram, TikTok, YouTube, WhatsApp and Telegram accounts using the platforms' official APIs. Read comments, conversations and insights; publish or schedule content where supported, prepare TikTok posts for manual completion, reply to comments, send messages, manage posts and moderation, and configure standing automatic reply rules. Choose read, post, comment-reply and messaging permissions. Gituas instructs the AI client to obtain approval for public posts and customer messages and a second confirmation for published-post edits and deletions; scheduled posts and automatic rules can act later. Official server run by Gituas. Hosted Streamable HTTP server at https://gituas.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Gituas account is required. MCP Free allows 30 posts, 100 comment replies and 100 messages per month, with 300 platform reads per day. MCP Unlimited costs $10 per month and is included in Pro and Max (https://gituas.com/en/pricing).",
+    icon: "https://gituas.com/icon.png",
+    homepage: "https://gituas.com/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gituas.com/mcp"],
+    },
+    remoteUrl: "https://gituas.com/mcp",
+  },
+  {
+    name: "raisekit",
+    title: "RaiseKit: Find Investors",
+    description:
+      "Fundraising CRM for founders: find and match investors, read and update fundraising pipelines, log meetings and emails, and draft follow-ups for approval. The directory is compiled from public fund websites, published writing and announced investments, according to RaiseKit (https://raisekit.co/privacy); profile removals can be requested at https://raisekit.co/remove. Connected assistants can read and update permitted workspace data, including investor contacts, threads and pitch materials. VC agents can also update investment criteria and set pass, track or talk decisions visible to founders. Official server run by RaiseKit. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A RaiseKit account is required. Limited free usage; term-sheet review requires a paid plan ($79/month or $199/year, https://raisekit.co/pricing).",
+    icon: "https://raw.githubusercontent.com/pareen/raisekit-claude-plugin/main/icon.png",
+    homepage: "https://raisekit.co/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://raisekit.co/api/mcp"],
+    },
+    remoteUrl: "https://raisekit.co/api/mcp",
   },
 ];
 
