@@ -1,6 +1,6 @@
 # Changelog
 
-## [Spelling suggestions and lost pages in search] - {PR_MERGE_DATE}
+## [Spelling suggestions and lost pages in search] - 2027-01-01
 
 - A search with no results suggests a spelling, and one action searches for it
 - Search understands `is:gone`, which finds saved links whose pages have left the web
