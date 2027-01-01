@@ -11,7 +11,7 @@ import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import fsSync from "fs";
 import { useEffect, useMemo, useRef } from "react";
 import { AppItem, Folder } from "../types";
-import { getInstalledBrowsers } from "../utils/apps";
+import { findMatchingBrowser, getInstalledBrowsers } from "../utils/apps";
 import {
   parseKeywordList,
   pasteClipboardIcon,
@@ -25,17 +25,11 @@ import {
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
 import {
-  getCanonicalPath,
   getItemType,
   isUrlString,
   normalizeUrlInput,
 } from "../utils/itemHelpers";
-import {
-  getCachedLnkTargetSync,
-  IS_WINDOWS,
-  isLocalAbsolutePath,
-  normalizePathKey,
-} from "../utils/platform";
+import { isLocalAbsolutePath } from "../utils/platform";
 import { SHORTCUTS } from "../utils/shortcuts";
 import { updateItemInFolder } from "../utils/storage";
 import { BrowserDropdown } from "./BrowserDropdown";
@@ -66,39 +60,10 @@ export function EditItemForm({ folder, item, onUpdated }: EditItemFormProps) {
     [],
   );
 
-  const matchedBrowser = useMemo(() => {
-    if (!item.openWithApp) return undefined;
-    const savedKey = normalizePathKey(item.openWithApp);
-    const savedLnkTarget =
-      IS_WINDOWS && /\.lnk$/i.test(item.openWithApp)
-        ? getCachedLnkTargetSync(item.openWithApp)?.targetPath
-        : undefined;
-    const savedTargetKey = savedLnkTarget
-      ? normalizePathKey(savedLnkTarget)
-      : undefined;
-    return browsers.find((b) => {
-      const bKey = normalizePathKey(b.path);
-      if (bKey === savedKey) return true;
-      if (
-        !IS_WINDOWS &&
-        getCanonicalPath(b.path) === getCanonicalPath(item.openWithApp!)
-      ) {
-        return true;
-      }
-      if (savedTargetKey && bKey === savedTargetKey) return true;
-      if (IS_WINDOWS && /\.lnk$/i.test(b.path)) {
-        const bTarget = getCachedLnkTargetSync(b.path)?.targetPath;
-        if (
-          bTarget &&
-          (normalizePathKey(bTarget) === savedKey ||
-            (savedTargetKey && normalizePathKey(bTarget) === savedTargetKey))
-        ) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }, [browsers, item.openWithApp]);
+  const matchedBrowser = useMemo(
+    () => findMatchingBrowser(item.openWithApp, browsers),
+    [browsers, item.openWithApp],
+  );
 
   const existingCustomIcon =
     item.customIcon &&

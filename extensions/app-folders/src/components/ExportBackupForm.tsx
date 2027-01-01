@@ -19,6 +19,7 @@ import { Folder } from "../types";
 import { sanitizeBackupFileName, useSubmitLock } from "../utils/formHelpers";
 import { t } from "../utils/i18n";
 import { writeFileAtomic } from "../utils/platform";
+import { serializeFoldersBackup } from "../utils/storage";
 
 interface ExportBackupFormProps {
   folders: Folder[];
@@ -76,6 +77,8 @@ export function ExportBackupForm({ folders }: ExportBackupFormProps) {
             return;
           }
 
+          const payload = serializeFoldersBackup(folders);
+
           const fullPath = path.join(dir, safeName);
           if (fsSync.existsSync(fullPath)) {
             const confirmed = await confirmAlert({
@@ -89,7 +92,7 @@ export function ExportBackupForm({ folders }: ExportBackupFormProps) {
             if (!confirmed) return;
           }
 
-          await writeFileAtomic(fullPath, JSON.stringify(folders, null, 2));
+          await writeFileAtomic(fullPath, payload);
 
           await showToast({
             style: Toast.Style.Success,

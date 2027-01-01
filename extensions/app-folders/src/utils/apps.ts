@@ -731,33 +731,154 @@ const WINDOWS_SHELL_HOST_EXES = new Set([
   "systemsettings.exe",
 ]);
 
-/**
- * Checks whether a browser target stored in `openWithApp` can be safely used on the current OS.
- * Supports local executables/shortcuts, Windows UWP `shell:AppsFolder\...` targets, and bare app names.
- */
-export function isUsableBrowserTarget(browserTarget?: string): boolean {
-  const trimmed = browserTarget?.trim();
-  if (!trimmed || isBlockedScriptPath(trimmed)) {
-    return false;
-  }
-  if (isLocalAbsolutePath(trimmed) && fsSync.existsSync(trimmed)) {
-    return true;
-  }
-  if (IS_WINDOWS && isWindowsShellAppTarget(trimmed)) {
-    return true;
-  }
-  if (
-    !trimmed.includes("/") &&
-    !trimmed.includes("\\") &&
-    !trimmed.includes(":")
-  ) {
-    return true;
-  }
-  return false;
-}
-
 const BROWSER_PROFILE_ARG_REGEX =
   /(?:--profile-directory|--user-data-dir|--app=|(?:^|\s)-p(?:\s|$))/i;
+
+const INSTALLED_BROWSERS_CACHE_TTL_MS = 60_000;
+let cachedInstalledBrowsers: {
+  timestamp: number;
+  items: BrowserOption[];
+} | null = null;
+let pendingInstalledBrowsersPromise: Promise<BrowserOption[]> | null = null;
+
+function normalizeBrowserArgs(args?: string): string {
+  return (args ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function invalidateInstalledBrowsersCache(): void {
+  cachedInstalledBrowsers = null;
+  pendingInstalledBrowsersPromise = null;
+}
+
+export function isWindowsProfileShortcut(
+  appPath: string,
+  lnkMap?: Map<string, { targetPath: string; arguments: string }>,
+): boolean {
+  if (!IS_WINDOWS || !/\.lnk$/i.test(appPath)) {
+    return false;
+  }
+  const info =
+    lnkMap?.get(normalizePathKey(appPath)) ?? getCachedLnkTargetSync(appPath);
+  return Boolean(
+    info?.arguments && BROWSER_PROFILE_ARG_REGEX.test(info.arguments),
+  );
+}
+
+export function findMatchingBrowser(
+  browserTarget: string | undefined,
+  browsers: readonly BrowserOption[],
+): BrowserOption | undefined {
+  const trimmed = browserTarget?.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 512 ||
+    /[\r\n\0]/.test(trimmed) ||
+    isBlockedScriptPath(trimmed) ||
+    browsers.length === 0
+  ) {
+    return undefined;
+  }
+
+  const savedKey = normalizePathKey(trimmed);
+  const savedCanonical = !IS_WINDOWS ? getCanonicalPath(trimmed) : "";
+  const isBareName = !/[/\\:]/.test(trimmed);
+  const savedNameLower = trimmed.toLowerCase();
+
+  for (const b of browsers) {
+    if (normalizePathKey(b.path) === savedKey) {
+      return b;
+    }
+  }
+  if (!IS_WINDOWS) {
+    for (const b of browsers) {
+      if (getCanonicalPath(b.path) === savedCanonical) {
+        return b;
+      }
+    }
+  }
+  if (isBareName) {
+    for (const b of browsers) {
+      if (b.name.toLowerCase() === savedNameLower) {
+        return b;
+      }
+    }
+  }
+
+  if (!IS_WINDOWS) {
+    return undefined;
+  }
+
+  const savedLnkInfo = /\.lnk$/i.test(trimmed)
+    ? getCachedLnkTargetSync(trimmed)
+    : null;
+  const savedTargetKey = savedLnkInfo?.targetPath
+    ? normalizePathKey(savedLnkInfo.targetPath)
+    : isLocalAbsolutePath(trimmed) && /\.exe$/i.test(trimmed)
+      ? savedKey
+      : undefined;
+  if (!savedTargetKey) {
+    return undefined;
+  }
+
+  const savedHasProfileArgs = Boolean(
+    savedLnkInfo?.arguments &&
+    BROWSER_PROFILE_ARG_REGEX.test(savedLnkInfo.arguments),
+  );
+  if (savedHasProfileArgs) {
+    const savedNormArgs = normalizeBrowserArgs(savedLnkInfo?.arguments);
+    return browsers.find((b) => {
+      if (!/\.lnk$/i.test(b.path)) return false;
+      const bInfo = getCachedLnkTargetSync(b.path);
+      return Boolean(
+        bInfo?.targetPath &&
+        normalizePathKey(bInfo.targetPath) === savedTargetKey &&
+        normalizeBrowserArgs(bInfo.arguments) === savedNormArgs,
+      );
+    });
+  }
+
+  const exactExeMatch = browsers.find(
+    (b) => normalizePathKey(b.path) === savedTargetKey,
+  );
+  if (exactExeMatch) {
+    return exactExeMatch;
+  }
+
+  return browsers.find((b) => {
+    if (!/\.lnk$/i.test(b.path)) return false;
+    const bInfo = getCachedLnkTargetSync(b.path);
+    return Boolean(
+      bInfo?.targetPath &&
+      normalizePathKey(bInfo.targetPath) === savedTargetKey &&
+      (!bInfo.arguments || !BROWSER_PROFILE_ARG_REGEX.test(bInfo.arguments)),
+    );
+  });
+}
+
+export function isUsableBrowserTarget(
+  browserTarget?: string,
+  browsers: readonly BrowserOption[] = [],
+): boolean {
+  const matched = findMatchingBrowser(browserTarget, browsers);
+  if (!matched || isBlockedScriptPath(matched.path)) {
+    return false;
+  }
+  if (IS_WINDOWS && isWindowsShellAppTarget(matched.path)) {
+    return true;
+  }
+  return isLocalAbsolutePath(matched.path) && fsSync.existsSync(matched.path);
+}
+
+export async function resolveVerifiedBrowserTarget(
+  browserTarget?: string,
+): Promise<string | undefined> {
+  const browsers = await getInstalledBrowsers();
+  const matched = findMatchingBrowser(browserTarget, browsers);
+  if (!matched || !isUsableBrowserTarget(matched.path, [matched])) {
+    return undefined;
+  }
+  return matched.path;
+}
 
 function resolveCanonicalAppKey(
   appPath: string,
@@ -784,61 +905,89 @@ function resolveCanonicalAppKey(
   return key;
 }
 
-export async function getInstalledBrowsers(): Promise<BrowserOption[]> {
-  const byKey = new Map<string, BrowserOption>();
-  const seenCanonical = new Set<string>();
-  const [urlApps, scannedApps] = await Promise.all([
-    getApplications("https://example.com").catch(() => []),
-    scanInstalledApps().catch(() => []),
-  ]);
-  const allApps =
-    urlApps.length === 0 ? await getApplications().catch(() => []) : [];
+export async function getInstalledBrowsers(
+  forceRefresh = false,
+): Promise<BrowserOption[]> {
+  if (
+    !forceRefresh &&
+    cachedInstalledBrowsers &&
+    Date.now() - cachedInstalledBrowsers.timestamp <
+      INSTALLED_BROWSERS_CACHE_TTL_MS
+  ) {
+    return cachedInstalledBrowsers.items;
+  }
+  if (!forceRefresh && pendingInstalledBrowsersPromise) {
+    return pendingInstalledBrowsersPromise;
+  }
 
-  let lnkMap = new Map<string, { targetPath: string; arguments: string }>();
-  if (IS_WINDOWS) {
-    const lnkPaths = Array.from(
-      new Set(
-        [...urlApps, ...allApps, ...scannedApps]
-          .filter((a) =>
-            isBrowserCandidate(
-              a.name?.trim() || "",
-              "bundleId" in a ? a.bundleId : undefined,
-            ),
-          )
-          .map((a) => a.path?.trim() || "")
-          .filter((p) => /\.lnk$/i.test(p)),
-      ),
-    );
-    if (lnkPaths.length > 0) {
-      lnkMap = await resolveWindowsLnkTargets(lnkPaths);
+  pendingInstalledBrowsersPromise = (async () => {
+    const byKey = new Map<string, BrowserOption>();
+    const seenCanonical = new Set<string>();
+    const [urlApps, scannedApps] = await Promise.all([
+      getApplications("https://example.com").catch(() => []),
+      scanInstalledApps().catch(() => []),
+    ]);
+    const allApps =
+      urlApps.length === 0 ? await getApplications().catch(() => []) : [];
+
+    let lnkMap = new Map<string, { targetPath: string; arguments: string }>();
+    if (IS_WINDOWS) {
+      const lnkPaths = Array.from(
+        new Set(
+          [...urlApps, ...allApps, ...scannedApps]
+            .filter((a) =>
+              isBrowserCandidate(
+                a.name?.trim() || "",
+                "bundleId" in a ? a.bundleId : undefined,
+              ),
+            )
+            .map((a) => a.path?.trim() || "")
+            .filter((p) => /\.lnk$/i.test(p)),
+        ),
+      );
+      if (lnkPaths.length > 0) {
+        lnkMap = await resolveWindowsLnkTargets(lnkPaths);
+      }
     }
-  }
 
-  const addIfBrowser = (name?: string, appPath?: string, bundleId?: string) => {
-    const cleanName = name?.trim();
-    const cleanPath = appPath?.trim();
-    if (!cleanName || !cleanPath) return;
-    if (!isBrowserCandidate(cleanName, bundleId)) return;
-    const key = normalizePathKey(cleanPath);
-    const canonicalKey = resolveCanonicalAppKey(cleanPath, lnkMap, true);
-    if (byKey.has(key) || seenCanonical.has(canonicalKey)) return;
-    byKey.set(key, { name: cleanName, path: cleanPath });
-    seenCanonical.add(canonicalKey);
-  };
+    const addIfBrowser = (
+      name?: string,
+      appPath?: string,
+      bundleId?: string,
+    ) => {
+      const cleanName = name?.trim();
+      const cleanPath = appPath?.trim();
+      if (!cleanName || !cleanPath) return;
+      if (!isBrowserCandidate(cleanName, bundleId)) return;
+      const key = normalizePathKey(cleanPath);
+      const canonicalKey = resolveCanonicalAppKey(cleanPath, lnkMap, true);
+      if (byKey.has(key) || seenCanonical.has(canonicalKey)) return;
+      byKey.set(key, { name: cleanName, path: cleanPath });
+      seenCanonical.add(canonicalKey);
+    };
 
-  for (const app of urlApps) {
-    addIfBrowser(app.name, app.path, app.bundleId);
-  }
-  for (const app of allApps) {
-    addIfBrowser(app.name, app.path, app.bundleId);
-  }
-  for (const app of scannedApps) {
-    addIfBrowser(app.name, app.path);
-  }
+    for (const app of urlApps) {
+      addIfBrowser(app.name, app.path, app.bundleId);
+    }
+    for (const app of allApps) {
+      addIfBrowser(app.name, app.path, app.bundleId);
+    }
+    for (const app of scannedApps) {
+      addIfBrowser(app.name, app.path);
+    }
 
-  return Array.from(byKey.values()).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+    const items = Array.from(byKey.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    cachedInstalledBrowsers = { timestamp: Date.now(), items };
+    return items;
+  })();
+
+  try {
+    return await pendingInstalledBrowsersPromise;
+  } finally {
+    pendingInstalledBrowsersPromise = null;
+  }
 }
 
 export async function getRunningAppItems(): Promise<AppItem[]> {
@@ -861,7 +1010,18 @@ export async function getRunningAppItems(): Promise<AppItem[]> {
   const byKey = new Map<string, AppItem>();
   const seenCanonical = new Set<string>();
 
-  for (const app of installedApps) {
+  const orderedInstalledApps = IS_WINDOWS
+    ? [
+        ...installedApps.filter(
+          (app) => !isWindowsProfileShortcut(app.path, lnkMap),
+        ),
+        ...installedApps.filter((app) =>
+          isWindowsProfileShortcut(app.path, lnkMap),
+        ),
+      ]
+    : installedApps;
+
+  for (const app of orderedInstalledApps) {
     if (isProtectedApp(app.path) || !isAppItemRunning(app, runningPaths)) {
       continue;
     }
@@ -1022,13 +1182,15 @@ async function openSingleItem(item: AppItem): Promise<void> {
       throw new Error(t.invalidUrlError);
     }
     const browserTarget = item.openWithApp?.trim();
-    if (
-      browserTarget &&
-      isUsableBrowserTarget(browserTarget) &&
-      /^https?:\/\//i.test(safeUrl)
-    ) {
-      const handled = await openUrlWithCustomBrowser(safeUrl, browserTarget);
-      if (handled) return;
+    if (browserTarget && /^https?:\/\//i.test(safeUrl)) {
+      const verifiedBrowser = await resolveVerifiedBrowserTarget(browserTarget);
+      if (verifiedBrowser) {
+        const handled = await openUrlWithCustomBrowser(
+          safeUrl,
+          verifiedBrowser,
+        );
+        if (handled) return;
+      }
     }
     if (IS_WINDOWS) {
       // &paneType=tab 같은 쿼리 파라미터가 cmd.exe에서 잘리지 않도록 PowerShell Start-Process로 실행

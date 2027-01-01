@@ -11,9 +11,7 @@ import { showFailureToast, useForm } from "@raycast/utils";
 import fs from "fs/promises";
 import { useSubmitLock } from "../utils/formHelpers";
 import { t } from "../utils/i18n";
-import { importFoldersJSON } from "../utils/storage";
-
-const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+import { importFoldersJSON, MAX_BACKUP_FILE_BYTES } from "../utils/storage";
 
 interface ImportBackupFormProps {
   onImported: () => unknown | Promise<unknown>;

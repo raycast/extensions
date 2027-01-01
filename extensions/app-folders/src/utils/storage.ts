@@ -27,7 +27,20 @@ import {
 } from "./platform";
 
 const STORAGE_KEY = "user_dynamic_app_folders_v3";
-export const MAX_SHORTCUT_SLOTS = 5; // Maximum number of dedicated shortcut slots
+export const MAX_SHORTCUT_SLOTS = 5;
+export const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+
+export function serializeFoldersBackup(folders: Folder[]): string {
+  const pretty = JSON.stringify(folders, null, 2);
+  if (Buffer.byteLength(pretty, "utf8") <= MAX_BACKUP_FILE_BYTES) {
+    return pretty;
+  }
+  const compact = JSON.stringify(folders);
+  if (Buffer.byteLength(compact, "utf8") <= MAX_BACKUP_FILE_BYTES) {
+    return compact;
+  }
+  throw new Error(t.importErrorFileTooLarge);
+}
 
 // Serialized mutex queue so concurrent read-modify-write operations never overwrite each other
 let storageQueue: Promise<void> = Promise.resolve();
@@ -672,8 +685,8 @@ export async function importFoldersJSON(
   jsonString: string,
   mode: "merge" | "replace" = "merge",
 ): Promise<number> {
-  if (jsonString.length > 5 * 1024 * 1024) {
-    throw new Error(t.importErrorInvalidJson);
+  if (Buffer.byteLength(jsonString, "utf8") > MAX_BACKUP_FILE_BYTES) {
+    throw new Error(t.importErrorFileTooLarge);
   }
 
   let parsed: unknown;
@@ -686,6 +699,23 @@ export async function importFoldersJSON(
   if (!Array.isArray(parsed)) {
     throw new Error("Invalid format: Expected an array of folders.");
   }
+
+  const hasOpenWithApp = parsed.some(
+    (item) =>
+      item &&
+      Array.isArray(item.apps) &&
+      item.apps.some(
+        (a: unknown) =>
+          a &&
+          typeof a === "object" &&
+          typeof (a as { openWithApp?: unknown }).openWithApp === "string" &&
+          (a as { openWithApp: string }).openWithApp.trim().length > 0,
+      ),
+  );
+  const browserValidator = hasOpenWithApp ? await import("./apps") : null;
+  const installedBrowsers = browserValidator
+    ? await browserValidator.getInstalledBrowsers()
+    : [];
 
   const seenBackupIds = new Set<string>();
   const seenBackupSlots = new Set<number>();
@@ -775,11 +805,11 @@ export async function importFoldersJSON(
           resolvedType === "url" &&
           /^https?:\/\//i.test(safePath) &&
           typeof a.openWithApp === "string" &&
-          a.openWithApp.trim().length > 0 &&
-          a.openWithApp.trim().length <= 512 &&
-          !/[\r\n\0]/.test(a.openWithApp) &&
-          !isBlockedScriptPath(a.openWithApp.trim())
-            ? a.openWithApp.trim()
+          browserValidator
+            ? browserValidator.findMatchingBrowser(
+                a.openWithApp,
+                installedBrowsers,
+              )?.path
             : undefined;
 
         validApps.push({

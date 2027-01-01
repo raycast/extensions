@@ -10,7 +10,7 @@ import {
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useMemo, useRef } from "react";
 import { AppItem } from "../types";
-import { getRunningAppItems } from "../utils/apps";
+import { getRunningAppItems, isWindowsProfileShortcut } from "../utils/apps";
 import {
   buildSlotOptions,
   useSubmitLock,
@@ -112,7 +112,9 @@ export function CreateFromRunningForm({
           hasInitializedApps.current = true;
           setValue(
             "selectedPaths",
-            apps.map((a) => a.path),
+            apps
+              .filter((a) => !isWindowsProfileShortcut(a.path))
+              .map((a) => a.path),
           );
         }
       },
