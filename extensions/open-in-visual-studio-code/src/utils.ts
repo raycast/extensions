@@ -23,17 +23,55 @@ export const getSelectedFinderWindow = async (): Promise<string> => {
   }
 };
 
-// Shell.Application lists File Explorer tabs in the order they were opened, so UI Automation is used to find the
-// window in front, and its title to find the visible tab. Without UTF-8 output, non-ASCII paths come back garbled.
+// Tabs share the Explorer window's HWND. IShellBrowser inherits IOleWindow, whose GetWindow returns the tab's own HWND.
+const explorerTabType = `
+using System;
+using System.Runtime.InteropServices;
+
+public static class ExplorerTab {
+    [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IServiceProvider {
+        [return: MarshalAs(UnmanagedType.Interface)]
+        IShellBrowser QueryService(ref Guid service, ref Guid iid);
+    }
+
+    [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellBrowser {
+        IntPtr GetWindow();
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+
+    public static IntPtr GetActiveHandle(IntPtr window) {
+        // Explorer keeps the active tab first in child window Z order, even when several tabs report Visible.
+        return FindWindowEx(window, IntPtr.Zero, "ShellTabWindowClass", null);
+    }
+
+    public static IntPtr GetHandle(object tab) {
+        var topLevelBrowser = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837");
+        var iid = typeof(IShellBrowser).GUID;
+        return ((IServiceProvider)tab).QueryService(ref topLevelBrowser, ref iid).GetWindow();
+    }
+}
+`;
+
 const frontExplorerTabScript = `
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$tabs = @((New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.Document.Folder })
 $isExplorer = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'CabinetWClass')
 $front = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', $isExplorer)
-if ($front) { $tabs = @($tabs | Where-Object { $_.HWND -eq $front.Current.NativeWindowHandle }) }
-$tab = $tabs | Where-Object { $front -and ($front.Current.Name.StartsWith($_.LocationName) -or $front.Current.Name.StartsWith($_.Document.Folder.Self.Path)) } | Select-Object -First 1
-if (-not $tab) { $tab = $tabs | Select-Object -First 1 }
+if ($front) {
+  $hwnd = $front.Current.NativeWindowHandle
+  $tabs = @((New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.HWND -eq $hwnd })
+  if ($tabs.Count -gt 1) {
+    Add-Type -TypeDefinition '${explorerTabType}'
+    $active = [ExplorerTab]::GetActiveHandle([IntPtr]$hwnd)
+    $tabs = @($tabs | Where-Object { $active -ne [IntPtr]::Zero -and [ExplorerTab]::GetHandle($_) -eq $active })
+  }
+  if ($tabs.Count -eq 1) { $tab = $tabs[0] }
+}
+
 `;
 
 export const getSelectedFileExplorerItems = async () => {
