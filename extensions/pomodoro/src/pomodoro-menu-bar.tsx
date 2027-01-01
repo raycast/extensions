@@ -122,8 +122,7 @@ export default function TogglePomodoroTimer() {
           {focusMinutes.map((minutes) => (
             <MenuBarExtra.Item
               key={minutes}
-              title={FocusText}
-              subtitle={`${minutes}:00`}
+              title={`${FocusText} for ${minutes} ${minutes === 1 ? "Minute" : "Minutes"}`}
               icon={`🎯`}
               onAction={async () => await onStart("focus", minutes)}
               shortcut={minutes === focusMinutes[0] ? { modifiers: ["cmd"], key: "f" } : undefined}
