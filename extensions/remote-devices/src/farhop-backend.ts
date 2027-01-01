@@ -1,4 +1,5 @@
-import { LocalStorage, showToast, Toast } from "@raycast/api";
+import { LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { pingFarhopCli, readFarhopJson } from "./farhop-cli";
 
 type ImportState = "pending" | "ready" | "failed";
@@ -22,20 +23,22 @@ async function importLocalStorage(): Promise<boolean> {
     return true;
   } catch (error) {
     importState = "failed";
-    const message = error instanceof Error ? error.message : "Keep using local Raycast storage for now.";
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error instanceof Error ? error : new Error("Keep using local Raycast storage for now."), {
       title: "Could Not Import Into Farhop",
-      message,
     });
     return false;
   }
 }
 
 export async function farhopBackendReady(): Promise<boolean> {
-  if (!(await pingFarhopCli())) return false;
-  if (importState === "ready") return true;
+  if (importState === "ready") {
+    if (!(await pingFarhopCli())) {
+      throw new Error("Farhop CLI is unavailable.");
+    }
+    return true;
+  }
   if (importState === "failed") return false;
+  if (!(await pingFarhopCli())) return false;
   importInFlight ??= importLocalStorage().finally(() => {
     importInFlight = undefined;
   });

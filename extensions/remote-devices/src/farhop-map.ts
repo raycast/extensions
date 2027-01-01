@@ -57,6 +57,15 @@ function asString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
+function distinctRustdeskId(
+  protocol: RemoteProtocol,
+  host: string | undefined,
+  rustdeskId: string | undefined,
+): string | undefined {
+  if (protocol === "rustdesk" && rustdeskId && host && rustdeskId === host) return undefined;
+  return rustdeskId;
+}
+
 function asBoolean(value: unknown, fallback = false): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
@@ -111,7 +120,11 @@ export function mapFarhopDevice(device: FarhopDevice): SavedDevice | undefined {
   );
   const username = normalizeUsername(asString(primary?.username) ?? firstField(endpoints, "username"));
   const rdpFile = normalizeRdpFilePath(asString(primary?.rdp_file_path) ?? firstField(endpoints, "rdp_file_path"));
-  const rustdeskId = normalizeRustDeskTarget(asString(primary?.rustdesk_id) ?? firstField(endpoints, "rustdesk_id"));
+  const rustdeskId = distinctRustdeskId(
+    protocol,
+    host,
+    normalizeRustDeskTarget(asString(primary?.rustdesk_id) ?? firstField(endpoints, "rustdesk_id")),
+  );
   const anydeskId = normalizeAnyDeskTarget(asString(primary?.anydesk_id) ?? firstField(endpoints, "anydesk_id"));
   const customUrl = normalizeCustomUrl(asString(primary?.custom_url) ?? firstField(endpoints, "custom_url"));
   const tags = Array.isArray(device.tags) ? device.tags : [];
@@ -191,7 +204,7 @@ export function mapFarhopRecent(recent: FarhopRecent): RecentConnection | undefi
   );
   const username = normalizeUsername(asString(payload.username));
   const rdpFile = normalizeRdpFilePath(asString(payload.rdp_file) ?? asString(payload.rdp_file_path));
-  const rustdeskId = normalizeRustDeskTarget(asString(payload.rustdesk_id));
+  const rustdeskId = distinctRustdeskId(protocol, host, normalizeRustDeskTarget(asString(payload.rustdesk_id)));
   const anydeskId = normalizeAnyDeskTarget(asString(payload.anydesk_id));
   const customUrl = normalizeCustomUrl(asString(payload.custom_url));
 
@@ -242,7 +255,7 @@ export function toFarhopDeviceInput(nickname: string, record: SavedDeviceRecord,
         port: record.port ?? null,
         username: record.username ?? null,
         rdp_file_path: record.rdpFile ?? null,
-        rustdesk_id: record.rustdeskId ?? (record.protocol === "rustdesk" ? (record.host ?? null) : null),
+        rustdesk_id: record.rustdeskId ?? null,
         anydesk_id: record.anydeskId ?? null,
         custom_url: record.customUrl ?? null,
         ssh_alias: sshAlias ?? null,

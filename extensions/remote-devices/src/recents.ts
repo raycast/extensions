@@ -29,11 +29,7 @@ async function readLocalRecents(): Promise<RecentConnection[]> {
 
 export async function readRecents(): Promise<RecentConnection[]> {
   if (await farhopBackendReady()) {
-    try {
-      return mapFarhopRecents(await readFarhopJson("list-recents"));
-    } catch {
-      // Keep the current LocalStorage recents if Farhop is installed but unreadable.
-    }
+    return mapFarhopRecents(await readFarhopJson("list-recents"));
   }
   return readLocalRecents();
 }

@@ -105,7 +105,7 @@ All standard actions use Raycast's built-in cross-platform `Common` shortcuts so
 
 ## Privacy & Security
 
-- Saved nicknames, targets, tags, pins, and recent history stay strictly in local Raycast storage.
+- Saved nicknames, targets, tags, pins, and recent history stay on this computer. Without the Farhop CLI they stay in local Raycast storage. If `farhop-cli` is installed, the extension imports those saved shortcuts and recents into Farhop and then reads and writes them there. Local Raycast storage is kept as a backup and is used again only if that import fails.
 - Generated `.rdp` files are written only inside the extension's local Raycast support directory (`rdp-cache/`) with `prompt for credentials:i:1`.
 - `~/.ssh/config` and **.rdp Files Folder** are strictly read-only.
 - The extension does not request credentials, make network requests, or include analytics. Custom URLs are saved locally with their parameters. Use links without embedded passwords or tokens.

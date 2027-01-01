@@ -166,7 +166,7 @@ export default function Command() {
   async function confirmRemoveDevice(device: SavedDevice) {
     const confirmed = await confirmAlert({
       title: `Remove ${device.nickname}?`,
-      message: "This removes the saved shortcut from local Raycast storage.",
+      message: "This removes the saved shortcut from this computer.",
       primaryAction: {
         title: "Remove Device",
         style: Alert.ActionStyle.Destructive,

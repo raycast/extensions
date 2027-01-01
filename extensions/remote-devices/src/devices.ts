@@ -82,11 +82,7 @@ async function readLocalDevices(): Promise<SavedDevice[]> {
 
 export async function readDevices(): Promise<SavedDevice[]> {
   if (await farhopBackendReady()) {
-    try {
-      return mapFarhopDevices(await readFarhopJson("list-devices"));
-    } catch {
-      // Keep the current LocalStorage list if Farhop is installed but unreadable.
-    }
+    return mapFarhopDevices(await readFarhopJson("list-devices"));
   }
   return readLocalDevices();
 }
