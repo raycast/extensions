@@ -207,7 +207,7 @@ function cleanText(raw: string, mode: "auto" | "text" | "code"): { cleaned: stri
 
 // With only files on the clipboard, Raycast returns the name of one of them as the text.
 function isCopiedFileName(text: string, file: string): boolean {
-  if (text !== basename(text)) return false;
+  if (text.length > 255 || text !== basename(text)) return false;
 
   try {
     const path = file.startsWith("file:") ? fileURLToPath(file) : file;
