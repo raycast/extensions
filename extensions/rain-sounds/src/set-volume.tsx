@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { getState, percent, setVolume, stepVolume, VOLUMES } from "./audio-logic";
+import { adjustVolume, getState, percent, setVolume, VOLUME_STEP_DELTA, VOLUMES } from "./audio-logic";
 import { getSoundIcon, volumeBar } from "./sound-theme";
 import { findSound } from "./sounds";
 
@@ -31,6 +31,15 @@ function parseTypedVolume(raw: string): { kind: "empty" } | { kind: "valid"; val
   return { kind: "valid", value: num };
 }
 
+function validateVolumeField(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Volume is required";
+  if (!/^\d{1,3}$/.test(trimmed)) return "Enter a whole number from 5 to 100";
+  const level = Number(trimmed);
+  if (!Number.isFinite(level) || level < 5 || level > 100) return "Enter a number from 5 to 100";
+  return undefined;
+}
+
 function CustomVolumeForm({
   initialValue,
   onSave,
@@ -39,16 +48,15 @@ function CustomVolumeForm({
   onSave: (volume: number) => Promise<void>;
 }) {
   const { pop } = useNavigation();
+  const [volumeError, setVolumeError] = useState<string | undefined>();
 
   async function handleSubmit(values: { volumeLevel: string }) {
-    const level = parseInt(values.volumeLevel, 10);
-    if (isNaN(level) || level < 5 || level > 100) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter a number from 5 to 100",
-      });
+    const validationError = validateVolumeField(values.volumeLevel);
+    if (validationError) {
+      setVolumeError(validationError);
       return;
     }
+    const level = Number(values.volumeLevel.trim());
     try {
       await onSave(level / 100);
       await showToast({ style: Toast.Style.Success, title: `Volume set to ${level}%` });
@@ -72,6 +80,11 @@ function CustomVolumeForm({
         title="Volume (5–100%)"
         defaultValue={String(Math.round(initialValue * 100))}
         placeholder="e.g. 60"
+        error={volumeError}
+        onChange={() => {
+          if (volumeError) setVolumeError(undefined);
+        }}
+        onBlur={(event) => setVolumeError(validateVolumeField(event.target.value ?? ""))}
         autoFocus
       />
     </Form>
@@ -128,19 +141,23 @@ export default function Command() {
             title="Increase Volume (+5%)"
             icon={Icon.SpeakerUp}
             shortcut={increaseShortcut}
-            onAction={() => {
-              const next = stepVolume(volume, 1);
-              if (next !== volume) apply(`Volume ${percent(next)}`, () => setVolume(next));
-            }}
+            onAction={() =>
+              apply("Adjusting volume", async () => {
+                const { volume: next } = await adjustVolume(VOLUME_STEP_DELTA);
+                await showToast({ style: Toast.Style.Success, title: `Volume ${percent(next)}` });
+              })
+            }
           />
           <Action
             title="Decrease Volume (-5%)"
             icon={Icon.SpeakerDown}
             shortcut={decreaseShortcut}
-            onAction={() => {
-              const next = stepVolume(volume, -1);
-              if (next !== volume) apply(`Volume ${percent(next)}`, () => setVolume(next));
-            }}
+            onAction={() =>
+              apply("Adjusting volume", async () => {
+                const { volume: next } = await adjustVolume(-VOLUME_STEP_DELTA);
+                await showToast({ style: Toast.Style.Success, title: `Volume ${percent(next)}` });
+              })
+            }
           />
           <Action
             title="Set Custom Volume…"

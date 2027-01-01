@@ -3,14 +3,15 @@ import { showFailureToast, useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import {
   accentLayersEnabled,
+  adjustVolume,
   getState,
   percent,
   play,
   PlayerState,
   refreshMenuBar,
   setVolume,
-  stepVolume,
   stopSound,
+  VOLUME_STEP_DELTA,
   VOLUMES,
 } from "./audio-logic";
 import { getFavorites, toggleFavorite } from "./favorites";
@@ -153,19 +154,23 @@ export default function Command() {
         title="Decrease Volume (-5%)"
         icon={Icon.SpeakerDown}
         shortcut={decreaseVolumeShortcut}
-        onAction={() => {
-          const next = stepVolume(volume, -1);
-          if (next !== volume) run(`Volume ${percent(next)}`, () => setVolume(next));
-        }}
+        onAction={() =>
+          run("Adjusting volume", async () => {
+            const { volume: next } = await adjustVolume(-VOLUME_STEP_DELTA);
+            await showToast({ style: Toast.Style.Success, title: `Volume ${percent(next)}` });
+          })
+        }
       />
       <Action
         title="Increase Volume (+5%)"
         icon={Icon.SpeakerUp}
         shortcut={increaseVolumeShortcut}
-        onAction={() => {
-          const next = stepVolume(volume, 1);
-          if (next !== volume) run(`Volume ${percent(next)}`, () => setVolume(next));
-        }}
+        onAction={() =>
+          run("Adjusting volume", async () => {
+            const { volume: next } = await adjustVolume(VOLUME_STEP_DELTA);
+            await showToast({ style: Toast.Style.Success, title: `Volume ${percent(next)}` });
+          })
+        }
       />
       <ActionPanel.Submenu title="Set Volume" icon={Icon.SpeakerOn} shortcut={setVolumeShortcut}>
         {VOLUMES.map((v) => (

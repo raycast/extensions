@@ -51,6 +51,8 @@ export function stepVolume(current: number, direction: 1 | -1, step = VOLUME_STE
   return current <= MIN_VOLUME ? MIN_VOLUME : Math.max(MIN_VOLUME, Math.round((current - step) * 100) / 100);
 }
 
+export const VOLUME_STEP_DELTA = VOLUME_STEP;
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -284,8 +286,18 @@ export function refreshMenuBar() {
 
 const SIMPLE_LOOP_SCRIPT = `
 trap 'trap - EXIT INT TERM; kill 0 2>/dev/null || true' EXIT INT TERM
+ROOT_PID=$$
 VOL="$1"
 FILE="$2"
+(
+  while kill -0 "$ROOT_PID" 2>/dev/null; do
+    if ! /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 && ! /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1; then
+      kill -TERM 0 2>/dev/null
+      exit 0
+    fi
+    sleep 3
+  done
+) &
 while :; do
   /usr/bin/afplay -v "$VOL" "$FILE" || exit 1
 done
@@ -293,11 +305,22 @@ done
 
 const LAYERED_LOOP_SCRIPT = `
 trap 'trap - EXIT INT TERM; kill 0 2>/dev/null || true' EXIT INT TERM
+ROOT_PID=$$
 BASE_VOL="$1"
 EFFECT_VOL="$2"
 BASE_FILE="$3"
 shift 4
 EFFECTS=("$@")
+
+(
+  while kill -0 "$ROOT_PID" 2>/dev/null; do
+    if ! /usr/bin/pgrep -x "Raycast" >/dev/null 2>&1 && ! /usr/bin/pgrep -x "Raycast Beta" >/dev/null 2>&1; then
+      kill -TERM 0 2>/dev/null
+      exit 0
+    fi
+    sleep 3
+  done
+) &
 
 (
   while :; do
@@ -402,9 +425,26 @@ export async function setVolume(volume: number) {
 }
 
 export async function adjustVolume(delta: number): Promise<{ volume: number; changed: boolean }> {
-  const current = getState().volume;
-  const next = clampVolume(current + delta);
-  if (next === current) return { volume: current, changed: false };
-  await setVolume(next);
-  return { volume: next, changed: true };
+  let result = { volume: DEFAULT_VOLUME, changed: false };
+  withStateLock(() => {
+    const state = readStateFromDisk();
+    clearDeadPlayback(state);
+    const next = clampVolume(state.volume + delta);
+    if (next === state.volume) {
+      result = { volume: state.volume, changed: false };
+      return;
+    }
+    state.volume = next;
+    if (state.playingId && state.pid) {
+      const sound = findSound(state.playingId);
+      if (sound) {
+        stopProcessGroup(state.pid);
+        state.pid = spawnSoundLoop(sound, next);
+      }
+    }
+    writeStateToDisk(state);
+    result = { volume: next, changed: true };
+  });
+  if (result.changed) refreshMenuBar();
+  return result;
 }
