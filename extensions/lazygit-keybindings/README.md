@@ -2,8 +2,6 @@
 
 Search Lazygit keybindings by action or shortcut, with language selection. The extension fetches the official Lazygit docs at runtime, caches them locally, and lets you filter by the locale you prefer.
 
-A Git branch on a blue keycap identifies Lazygit Keybindings in Raycast.
-
 ## Features
 - Search Lazygit actions (e.g., “cherry pick”) or shortcuts (e.g., `cmd+c`).
 - Locale dropdown preference (default `en`) with all upstream locales included.
