@@ -223,13 +223,16 @@ export default function MenuBarccusage() {
     showTimeRemaining ||
     iconStyle === "pie" ||
     ["fiveHour", "sevenDay", "utilization"].includes(menuBarTitlePref);
+  const limitsProblem = limitsRateLimited
+    ? "Rate limited by Anthropic"
+    : limitsError && `Unable to fetch limits: ${limitsError.message}`;
 
   return (
     // Raycast unloads the command once isLoading is false, which would cut off a limits request still in flight
     <MenuBarExtra
       icon={{ source: menuBarIcon }}
       title={menuBarTitle}
-      tooltip={getTooltip()}
+      tooltip={showsLimits && limitsProblem ? `${getTooltip()} • ${limitsProblem}` : getTooltip()}
       isLoading={showsLimits && limitsLoading}
     >
       {hasError && (
