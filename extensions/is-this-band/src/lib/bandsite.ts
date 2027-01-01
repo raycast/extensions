@@ -33,9 +33,19 @@ const VERDICT_PATTERN = /<div class="results col-xs-12">\s*<h2>([\s\S]*?)<\/h2>/
 const COMMENTARY_PATTERN = /<div class="col-xs-8 center">\s*<h4>([\s\S]*?)<\/h4>/i;
 const RELATED_PATTERN = /<div class="col-xs-12 comment">[\s\S]*?<h5>([\s\S]*?)<\/h5>/i;
 const LINK_PATTERN = /<a\b[^>]*href=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/i;
-const TWEET_LINK_PATTERN = /<a\b[^>]*href=['"]([^'"]*(?:twitter\.com|x\.com)[^'"]*)['"][^>]*>\s*Tweet\s*<\/a>/i;
+const TWEET_LINK_PATTERN =
+  /<a\b[^>]*href=['"]((?:https?:\/\/)(?:www\.)?(?:twitter\.com|x\.com)[^'"]*)['"][^>]*>\s*Tweet\s*<\/a>/i;
 const YOUTUBE_EMBED_PATTERN =
   /<iframe\b[^>]*src=['"][^'"]*youtube(?:-nocookie)?\.com\/embed\/([^?'"&/]+)[^'"]*['"][^>]*>/i;
+
+const ALLOWED_RELATED_HOSTS = new Set([
+  "isthisbandemo.com",
+  "isthisbandpunk.com",
+  "isthisbandmetal.com",
+  "isthisbandhardcore.com",
+  "isthisbandindie.com",
+]);
+const ALLOWED_TWEET_HOSTS = new Set(["twitter.com", "www.twitter.com", "x.com", "www.x.com"]);
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -129,10 +139,15 @@ function parseRelated(html: string): RelatedVerdict | undefined {
     return undefined;
   }
 
+  const url = normalizeRelatedUrl(decodeEntities(link[1]));
+  if (!url) {
+    return undefined;
+  }
+
   return {
     line,
     genre: toText(link[2]),
-    url: link[1].replace(/^http:\/\//i, "https://"),
+    url,
   };
 }
 
@@ -146,19 +161,52 @@ function parseTweetUrl(html: string): string | undefined {
   return rawUrl ? normalizeTweetUrl(decodeEntities(rawUrl)) : undefined;
 }
 
-function normalizeTweetUrl(rawUrl: string): string {
+function normalizeTweetUrl(rawUrl: string): string | undefined {
+  let url: URL;
   try {
-    const url = new URL(rawUrl);
-    const status = url.searchParams.get("status");
-
-    if (url.pathname === "/home" && status) {
-      return `https://x.com/intent/post?text=${encodeURIComponent(status.trim())}`;
-    }
+    url = new URL(rawUrl);
   } catch {
-    // Keep the original URL if it can't be parsed.
+    return undefined;
   }
 
-  return rawUrl;
+  const host = url.hostname.toLowerCase();
+  if (!ALLOWED_TWEET_HOSTS.has(host)) {
+    return undefined;
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return undefined;
+  }
+
+  const status = url.searchParams.get("status");
+
+  if (url.pathname === "/home" && status) {
+    return "https://x.com/intent/post?text=" + encodeURIComponent(status.trim());
+  }
+
+  url.protocol = "https:";
+  return url.toString();
+}
+
+function normalizeRelatedUrl(rawUrl: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return undefined;
+  }
+
+  const host = url.hostname.toLowerCase();
+  if (!ALLOWED_RELATED_HOSTS.has(host)) {
+    return undefined;
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return undefined;
+  }
+
+  url.protocol = "https:";
+  return url.toString();
 }
 
 function toText(html: string): string {
@@ -177,6 +225,24 @@ function decodeEntities(text: string): string {
 
     return NAMED_ENTITIES[code.toLowerCase()] ?? entity;
   });
+}
+
+export function isSafeTweetUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && ALLOWED_TWEET_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeRelatedUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && ALLOWED_RELATED_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 function escapeRegExp(value: string): string {
