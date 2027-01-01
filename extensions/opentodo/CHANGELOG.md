@@ -1,6 +1,6 @@
 # OpenTodo Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2027-01-01
 
 - Initial release of this unofficial Raycast client for self-hosted OpenTodo on macOS and Windows. Menu bar features require macOS.
 - Requires the [OpenTodo task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). Saved lists, live filters, task placement and availability come from the server. Older servers show an update prompt.
