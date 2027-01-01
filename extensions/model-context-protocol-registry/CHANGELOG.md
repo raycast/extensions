@@ -4,6 +4,10 @@
 
 - Add Donezo Inbox to the official registry. Connect Gmail, Google Workspace, Outlook.com, and Microsoft 365 via hosted OAuth. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default.
 
+## [Add SuperMailOS MCP Server] - 2027-01-01
+
+- Add SuperMailOS to the official registry: business email for people with several domains, with every domain in one inbox and AI agent inboxes. Search, read, file, draft and send mail, manage agent inboxes and the emails they are waiting to send, and set up domains and addresses. Hosted Streamable HTTP server at https://supermailos.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

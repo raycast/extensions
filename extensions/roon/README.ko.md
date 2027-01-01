@@ -2,132 +2,184 @@
 
 [English](README.md) | **한국어**
 
-Raycast에서 [Roon](https://roon.app)을 조작하는 확장입니다. 음악을 찾아 재생하고, 대기열과 볼륨과 존을 다루고, **지금 재생 중인 곡**을 위젯이나 메뉴 막대에서 봅니다.
+Raycast에서 [Roon](https://roon.app)을 조작하는 확장입니다. 음악을 찾아 재생하고, Quicklink와 Raycast AI를 쓰며, 대기열과 볼륨과 존을 다루고, 지금 재생 중인 곡을 위젯이나 메뉴 막대에서 봅니다.
 
 같은 네트워크에 Roon Server가 있어야 합니다. Roon은 유료 서비스이고 무료 체험 기간이 있습니다([가격](https://roon.app/en/pricing)).
 
 Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 상표입니다.
 
-## 스크린샷
+![왼쪽에 커버, 제목, 악장, 아티스트, 앨범 카드가 있고 오른쪽에 진행 막대, 존, 볼륨, 다음 곡이 보이는 Now Playing 화면](media/now-playing.png)
 
-![Raycast 검색창 아래의 Roon 위젯. 제목, 악장, 아티스트, 앨범이 모두 보인다](media/widget.png)
+- [Raycast AI](#raycast-ai)에게 말로 음악을 시키고, 맞는 녹음이 여럿이면 커버를 보며 고릅니다.
+- 라이브러리, 스트리밍 서비스, 플레이리스트, 라디오를 목록이나 큰 커버로 [찾고 재생합니다](#음악-찾고-재생하기).
+- [Quicklink](#quicklink)로 앨범, 플레이리스트, 방송을 단축키나 별칭 한 번으로 바로 틉니다.
+- 음악이 나올 [존을 고르고](#존-선택과-이동), 재생 중인 음악을 다른 방으로 옮깁니다.
+- 긴 클래식 제목을 [Now Playing, 대기열, 메뉴 막대, 위젯](#now-playing-대기열-메뉴-막대-위젯)에서 보고 조작합니다.
+- 재생, 구간 이동, 셔플, 반복, 볼륨을 단독 [명령](#명령)으로 바로 실행합니다.
 
-| Now Playing | `⌘K` 조작 메뉴 |
+## 처음 연결하기
+
+macOS, 위젯을 지원하는 Raycast(2.18.1에서 확인), 같은 네트워크에서 실행 중인 Roon Server가 필요합니다. 유료 Raycast 요금제는 [Raycast AI](#raycast-ai)에만 필요합니다.
+
+설치를 마치면 확장이 Roon Server를 조작할 수 있게 한 번 승인해야 합니다.
+
+1. Raycast에서 `Connect to Roon` 명령을 실행합니다. `Waiting for Roon` 알림이 뜨고 3분 동안 승인을 기다립니다.
+2. Roon에서 **Settings(톱니바퀴) > Extensions**를 엽니다.
+3. **Discovered Roon extensions** 아래의 `Raycast` 옆에서 **Enable**을 누릅니다.
+
+   ![Roon 설정의 Extensions 화면에서 Raycast 옆에 Enable 버튼이 보이는 모습](media/roon-enable.png)
+
+4. Raycast에 `Connected to Roon`이 뜨면 연결이 끝납니다.
+5. 필요하면 Raycast의 `Manage Widgets`에서 Roon의 `Now Playing` 위젯을 추가하고 가장 넓게 늘립니다.
+
+위젯은 Raycast가 닫히면 몇 초 뒤 멈춥니다. 그래서 Roon으로 창을 옮겨 승인하는 동안 연결을 유지하는 별도 명령 `Connect to Roon`을 둡니다. 승인 토큰은 Raycast의 LocalStorage에 저장되며, 승인을 취소하려면 같은 Roon 설정 화면의 **Authorizations > View**에서 지웁니다.
+
+### 목록에 보이지 않을 때
+
+- `No extensions discovered`라고 나오면 `Connect to Roon`이 실행 중이 아닌 것입니다. 다시 실행한 뒤 확인합니다.
+- Raycast를 실행하는 맥과 Roon Server가 같은 네트워크에 있어야 합니다.
+
+## Raycast AI
+
+이 기능에만 유료 Raycast 요금제가 필요합니다. 나머지 기능은 모두 무료 요금제로 쓸 수 있습니다. Raycast AI에서 `@roon`을 부르고 원하는 내용을 적습니다.
+
+```text
+@roon 거실에서 번스타인이 지휘한 말러 2번 틀어 줘
+@roon 재즈 플레이리스트 틀어 줘
+@roon 지금 뭐 나와?
+@roon 소리 조금 줄여 줘
+```
+
+> Raycast 설정의 `AI > Permissions`가 `Auto`이면 묻지 않고 바로 재생할 수 있습니다. 먼저 확인하고 싶으면 `Ask`를 고릅니다.
+
+### 열리는 화면
+
+![말러 교향곡 2번 녹음 세 개가 큰 커버, 번호, 제목, 아티스트와 함께 나란히 놓인 선택 화면](media/choose.png)
+
+- 재생을 시작하면 `Now Playing`이 열려 무엇이 나오는지 보여 줍니다. `Enter`로 멈추고, `⌘K`에서 모든 조작을 고릅니다.
+- 조건에 맞는 녹음이 여러 개면 바로 재생하지 않고 커버를 나란히 놓은 화면을 엽니다. 화살표 키로 고르고 `Enter`를 누르면 재생합니다. 이 화면에서 `⌘⇧N`은 다음에 재생, `⌘⇧A`는 대기열에 추가, `⌘⇧R`은 라디오 시작입니다. 어느 녹음이든 괜찮으면 "아무 녹음이나"라고 말합니다.
+- 이 두 화면은 `Now Playing`과 `Search Roon` 명령에 들어 있습니다. 둘 중 하나를 끄면 답변에서 글로 대신 알려 줍니다.
+
+### 시킬 수 있는 것과 없는 것
+
+- 음악을 찾아 틀기, 일시정지, 곡 넘기기, 지금 나오는 곡 묻기, 존 전체나 묶인 존 안의 특정 방 볼륨 조절을 시킬 수 있습니다.
+- 대기열에 추가, 다른 존으로 옮기기, 플레이리스트 편집은 AI로 할 수 없습니다.
+
+### 묻거나 재생하지 않는 경우
+
+- Roon에서 찾은 음악만, 이름이 나온 존에서만 재생합니다. 그 사이에 녹음이나 존이 사라졌으면 재생하지 않습니다.
+- 맞는 음악이 없거나 어느 방인지 분명하지 않으면 먼저 묻도록 했습니다.
+- 존이 음소거 상태이면 화면과 답변에서 모두 알립니다.
+
+## 음악 찾고 재생하기
+
+`Search Roon`은 라이브러리와 스트리밍 서비스를 검색합니다. `Browse Library`는 앨범, 아티스트, 장르, 작곡가를 둘러보고, `Play Playlist`는 내 플레이리스트를, `Play Live Radio`는 등록한 라디오 방송을 재생합니다.
+
+![Beethoven 검색 결과가 아티스트, 앨범, 작곡가, 곡, 작품으로 나뉘어 있고 검색창 오른쪽에 존 선택 목록이 보이는 화면](media/search.png)
+
+| 커버로 보는 앨범 | 아티스트의 앨범 |
 |---|---|
-| ![커버, 제목, 아티스트, 앨범, 진행 막대, 존, 다음 작품이 보이는 Now Playing 화면](media/now-playing.png) | ![Now Playing의 동작 메뉴. 일시정지, 다음 곡, 이전 곡, 15초 앞뒤 이동, 볼륨 올리기가 있다](media/now-playing-actions.png) |
+| ![한 줄에 다섯 장씩 큰 커버로 놓인 베토벤 앨범 목록과 오른쪽 위 존 선택 목록](media/albums.png) | ![맨 앞에 Play Artist가 있고 Alice Sara Ott의 앨범이 한 줄에 다섯 장씩 커버로 보이는 화면](media/artist.png) |
 
-| Menu Bar Player | 단독 명령 |
-|---|---|
-| ![다음 곡 목록을 펼친 메뉴 막대 플레이어](media/menu-bar.png) | ![Raycast 검색에 나온 Roon 명령 목록. Set Volume에는 볼륨 입력 칸이 있다](media/commands.png) |
-
-| Search Roon | 앨범 목록과 동작 |
-|---|---|
-| ![Miles Davis 검색 결과. 아티스트, 앨범, 작곡가, 곡, 작품으로 나뉘어 있다](media/search.png) | ![Miles Davis 앨범 목록과 재생, 대기열 추가, 라디오 시작 동작 메뉴](media/albums.png) |
-
-| Browse Library | 장르 |
-|---|---|
-| ![Library, Playlists, My Live Radio, Genres, Qobuz가 있는 라이브러리 첫 화면](media/library.png) | ![장르마다 아티스트 수와 앨범 수가 보이는 목록](media/genres.png) |
-
-| 아티스트 목록 | 아티스트 |
-|---|---|
-| ![사진과 앨범 수가 보이는 라이브러리의 아티스트 목록](media/artists.png) | ![맨 위에 Play Artist가 있는 Alice Sara Ott의 앨범 목록](media/artist.png) |
-
-| 앨범 | 플레이리스트 |
-|---|---|
-| ![맨 위에 Play Album이 있는 Kind of Blue의 곡 목록](media/album.png) | ![커버와 아티스트가 보이는 재즈 플레이리스트의 곡 목록](media/playlist.png) |
-
-| Show Queue | Select Zone |
-|---|---|
-| ![커버, 아티스트, 곡 길이가 보이는 대기열](media/queue.png) | ![존마다 현재 곡, 상태, 볼륨이 보이는 목록과, 존 선택과 음악 옮기기 동작 메뉴](media/zones.png) |
-
-## 명령
-
-| 명령 | 하는 일 |
-|---|---|
-| Now Playing | 커버, 잘리지 않은 제목, 아티스트, 앨범, 진행 시간, 다음 곡. 재생 조작은 모두 `⌘K`에 있음 |
-| Search Roon | 라이브러리와 스트리밍 서비스를 검색해서 재생 |
-| Browse Library | 앨범, 아티스트, 장르, 작곡가 등을 둘러보기 |
-| Play Playlist | 플레이리스트 재생 |
-| Play Live Radio | 등록한 라디오 방송 재생 |
-| Show Queue | 대기열을 최대 100곡까지 보고, 고른 곡부터 재생 |
-| Select Zone | 조작할 존 선택, 음악을 다른 존으로 옮기기 |
-| Menu Bar Player | 메뉴 막대에 현재 곡 표시. 메뉴에서 재생, 볼륨, 존 조작과 다음 10곡 확인. 제목은 설정에서 끌 수 있음 |
-| Toggle Play or Pause, Next Track, Previous Track | 재생 조작 |
-| Rewind, Fast Forward | 15초씩 이동 |
-| Toggle Shuffle, Toggle Repeat | 반복은 끔, 대기열, 한 곡 순서로 전환 |
-| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | 존에 속한 모든 출력의 볼륨 조절 |
-| Connect to Roon | 최초 한 번 승인 |
-
-- 목록에서 `Enter`를 누르면 아티스트와 앨범은 열리고 곡은 재생됩니다. 대기열에 추가, 라디오 시작 같은 나머지 동작은 `⌘K`에 있습니다.
+- 목록에서 `Enter`를 누르면 아티스트와 앨범은 열리고 곡은 재생됩니다. 나머지 동작은 `⌘K`에 있습니다.
+- 앨범 목록에서 `⌘⇧G`를 누르면 기본 목록과 한 줄에 다섯 장씩 놓인 큰 커버가 서로 바뀝니다. 고른 방식은 모든 앨범 목록에 그대로 남습니다.
+- 음악이 나올 존과 음소거 상태가 검색창 옆에 보입니다. 여기서 `⌘P`를 누르면 `Select Zone`처럼 모든 명령에 쓰이는 존을 바꿉니다.
 - 앨범과 곡에서는 `⌘⇧N`으로 다음에 재생, `⌘⇧A`로 대기열에 추가, `⌘⇧R`로 라디오를 시작합니다.
-- 아티스트와 작곡가에서 `Play Now`를 누르면 셔플로 재생합니다. Roon이 그 자리에서는 일반 재생을 제공하지 않습니다.
-- `Set Volume`은 0~100이나 데시벨처럼 Roon이 그 존에 표시하는 단위를 씁니다.
-- Roon은 클래식 작품을 대기열에 한 항목으로 넣습니다. 이때 Now Playing은 `After This Work`로 다음 작품을 보여줍니다. 남은 악장은 Roon이 알려주지 않습니다.
-- 볼륨이 고정된 존에서는 볼륨 명령이 동작하지 않습니다.
-- 볼륨을 올리고 내리기만 되는 출력도 있습니다. `Toggle Mute`는 그런 출력을 건너뛰고, 그런 출력이 있는 존에서는 `Set Volume`이 동작하지 않습니다.
+- 라이브러리에 앨범이 하나뿐인 아티스트에서 `Play Now`를 누르면 그 앨범을 처음부터 재생합니다. 앨범이 여러 장인 아티스트와 작곡가는 Roon이 일반 재생을 제공하지 않아 셔플로 재생합니다.
+- 앨범, 내 플레이리스트, 방송에서는 `⌘⇧L`로 [Quicklink](#quicklink)를 만듭니다.
 
-### 어느 존을 쓰나
+## Quicklink
 
-기본으로는 마지막으로 쓴 존을 계속 씁니다. 그래서 멈췄다 다시 틀어도 같은 방에서 이어집니다. 그 존이 멈춰 있을 때 다른 존에서 음악이 새로 시작되면 그 존으로 옮겨 갑니다. 이미 재생 중이던 다른 존으로는 한 시간이 지나야 넘어갑니다. 명령과 위젯이 모두 같습니다.
-쓰던 존이 사라졌거나 아직 쓴 존이 없으면 재생 중인 존을 씁니다. 재생 중인 존도 없고 어느 존인지 분명하지 않으면, 엉뚱한 방에서 음악을 틀지 않고 존을 고르라고 알립니다.
-`Select Zone`에서 존을 고르면 `Automatic`으로 되돌릴 때까지 그 존만 씁니다. 그 존이 없어도 다른 존으로 바꾸지 않으므로, 다른 방의 음악을 실수로 조작하지 않습니다. Roon에서 존을 묶거나 풀거나 이름을 바꿔도 선택은 유지됩니다.
+Quicklink를 만들어 두면 목록을 열지 않고 단축키나 별칭 한 번으로 앨범, 내 플레이리스트, 방송을 바로 재생합니다.
 
-## 위젯
+1. `Search Roon`, `Browse Library`, `Play Playlist`, `Play Live Radio`에서 음악을 고르고 `⌘⇧L`을 누르거나 `⌘K`에서 `Create Quicklink`를 고릅니다.
+2. 존이 여러 개면 `Living Room`처럼 고정할 존 하나를 고르거나, 다른 명령과 같은 존을 따르는 `Current Zone`을 고릅니다.
+3. 내용이 채워진 Raycast 입력 화면이 열립니다. 저장하면 Raycast 검색에 Quicklink가 나타납니다.
+4. 단축키와 별칭은 Raycast에서 따로 지정합니다. 검색에서 Quicklink를 고르고 `⌘K`를 누른 뒤 `Configure Command`에서 `Set Hotkey`나 `Set Alias`를 고릅니다. 별칭에는 한글을 쓸 수 없습니다.
+
+알아 둘 점:
+
+- 모든 Quicklink는 `Play Quicklink` 명령으로 실행됩니다. Raycast 설정에서 `Play Quicklink`를 끄면 Quicklink가 동작하지 않습니다.
+- 음악이 Roon에서 사라졌으면 아무것도 재생하지 않고 알립니다. 비슷한 음악을 대신 틀지 않습니다.
+- 앨범은 제목, 아티스트, 커버로 구별합니다. 커버가 다른 앨범만 있으면 다른 녹음일 수 있으므로 재생하지 않습니다. 그 앨범을 쓰려면 Quicklink를 다시 만듭니다.
+- 이름이 같은 플레이리스트나 방송이 둘이면 구별할 수 없어 재생하지 않습니다. Roon에서 이름을 다르게 바꿔야 합니다. 검색 결과에서는 앨범에만 `Create Quicklink`가 있습니다. 검색에 나온 플레이리스트는 내 것이 아닐 수 있기 때문입니다.
+- Quicklink에 고정한 존이 없으면 재생하지 않고 다른 존으로 바꾸지도 않습니다. 그 존이 묶여 있으면 묶인 존 전체에서 재생합니다.
+- 먼저 누른 Quicklink가 아직 음악을 찾는 중일 때 다른 Quicklink를 누르면 마지막에 누른 것만 재생합니다. Quicklink를 써도 `Select Zone`에서 고른 존은 바뀌지 않습니다.
+
+## 존 선택과 이동
+
+![Automatic과 네 개 존의 현재 곡, 재생 상태, 볼륨이 보이는 Select Zone 화면](media/zones.png)
+
+- 기본(`Automatic`)에서는 명령과 위젯이 모두 마지막으로 쓴 존을 계속 씁니다. 멈췄다 다시 틀어도 같은 방에서 이어집니다.
+- 쓰던 존이 멈춰 있을 때 다른 존에서 음악이 새로 시작되면 그 존으로 옮겨 갑니다. 이미 재생 중이던 다른 존으로는 한 시간이 지나야 넘어갑니다.
+- 쓰던 존이 사라졌거나 아직 쓴 존이 없으면 재생 중인 존을 씁니다. 재생 중인 존도 없고 어느 존인지 분명하지 않으면 엉뚱한 방에서 틀지 않고 존을 고르라고 알립니다.
+- `Select Zone`이나 검색창 옆 `⌘P`로 존을 고르면 `Automatic`으로 되돌릴 때까지 모든 명령이 그 존만 씁니다. 그 존이 없어도 다른 존으로 바뀌지 않아 다른 방의 음악을 실수로 조작하지 않습니다.
+- Roon에서 존을 묶거나 풀거나 이름을 바꿔도 선택은 유지됩니다. `Select Zone`에서는 재생 중인 음악을 다른 존으로 옮길 수도 있습니다.
+
+## Now Playing, 대기열, 메뉴 막대, 위젯
+
+`Now Playing`은 커버, 잘리지 않은 클래식 제목, 악장, 아티스트, 앨범과 함께 진행 막대, 존, 볼륨, 다음 곡을 보여 줍니다. 모든 재생 조작은 `⌘K`에 있습니다. Roon이 여러 악장의 클래식 작품을 대기열 한 항목으로 넣으면 `Now Playing`은 `After This Work`로 다음 작품을 보여 줍니다. 남은 악장은 Roon이 알려 주지 않습니다.
+
+| Show Queue | Menu Bar Player |
+|---|---|
+| ![현재 곡, 다음 곡들의 커버와 길이, 남은 총 시간이 보이는 Show Queue 화면](media/queue.png) | ![재생, 볼륨, 존 조작과 Up Next 하위 메뉴를 펼친 Menu Bar Player 화면](media/menu-bar.png) |
+
+- `Show Queue`는 대기열을 최대 100곡까지 보여 주고, 고른 곡부터 바로 재생합니다. 대기열 전체가 그 안에 들어가고 모든 곡에 길이 정보가 있으면 남은 총 시간도 함께 보여 줍니다.
+- `Menu Bar Player`는 메뉴 막대에 현재 곡을 보여 줍니다. 메뉴를 열어 재생, 볼륨, 존을 조작하고 다음 10곡을 봅니다. 명령 설정에서 제목을 끄고 아이콘만 둘 수 있습니다.
+
+### 위젯
 
 제목과 아티스트가 긴 클래식을 기준으로 만들었습니다. 앨범 아트와 재생바를 빼고 카드 전체 폭을 글자에 씁니다.
 
-### 표시
+![Raycast 검색창 아래에서 재생 아이콘, 작품명, 악장, 아티스트, 앨범을 모두 보여 주는 Roon 위젯](media/widget.png)
 
 | 줄 | 내용 |
 |---|---|
-| 1 | 재생/정지 아이콘, 작품명 또는 곡 제목, 회색 악장명 |
-| 2 | 아티스트 (연주자, 악단, 작곡가), 회색 |
+| 1 | 재생 또는 정지 아이콘, 작품명 또는 곡 제목, 회색 악장명 |
+| 2 | 아티스트(연주자, 악단, 작곡가), 회색 |
 | 3 | 앨범명, 회색 |
-
-- 카드 폭을 넘는 글자는 `…`로 잘립니다.
-- `작품: 작곡가: 작품: 악장`처럼 작품명이 반복되는 제목은 작품과 악장만 남겨서 악장이 덜 잘리게 합니다.
-- 재생 중인 곡이 바뀌면 카드가 따라 바뀝니다. Raycast가 닫혀 있을 때는 1분마다 갱신합니다.
-- 연결이 끊기면 마지막 곡을 최대 5분 동안 연결 끊김 아이콘과 함께 보여주고, 그 뒤에는 `Not connected to Roon`을 보여줍니다.
-- 재생 중인 곡이 없으면 `Nothing playing`을 보여줍니다.
-
-### 조작
 
 | 동작 | 방법 |
 |---|---|
-| 재생/정지 | 카드 클릭 또는 `Enter` |
+| 재생 또는 정지 | 카드 클릭 또는 `Enter` |
 | 이전 곡 | `⌥←` |
 | 다음 곡 | `⌥→` |
 
-## 필요한 것
+- 카드 폭을 넘는 글자는 `…`로 줄입니다. `작품: 작곡가: 작품: 악장`처럼 작품명이 반복되는 제목은 작품과 악장만 남겨 악장이 덜 잘리게 합니다.
+- 곡이 바뀌면 카드가 따라 바뀌고, Raycast가 닫혀 있을 때는 1분마다 갱신합니다.
+- 연결이 끊기면 마지막 곡을 최대 5분 동안 연결 끊김 아이콘과 함께 보여 준 뒤 `Not connected to Roon`으로 바뀝니다. 재생 중인 곡이 없으면 `Nothing playing`을 보여 줍니다.
 
-- macOS와 위젯을 지원하는 Raycast (2.18.1에서 확인)
-- 같은 네트워크에서 실행 중인 Roon 서버
+## 명령
 
-## 처음 한 번: Roon 승인
+![Raycast 루트 검색에 나온 Roon 명령 목록과 Set Volume 옆의 볼륨 입력 칸](media/commands.png)
 
-설치를 마쳤으면 확장이 Roon 서버를 조작할 수 있게 한 번 승인해야 합니다.
+| 명령 | 하는 일 |
+|---|---|
+| `Now Playing` | 커버, 잘리지 않은 제목, 아티스트, 앨범, 진행 시간, 다음 곡. 재생 조작은 모두 `⌘K`에 있음 |
+| `Search Roon` | 라이브러리와 스트리밍 서비스를 검색해서 재생 |
+| `Browse Library` | 앨범, 아티스트, 장르, 작곡가, 스트리밍 서비스 둘러보기 |
+| `Play Playlist` | 내 플레이리스트를 찾아 재생 |
+| `Play Live Radio` | 등록한 라이브 라디오 방송 재생 |
+| `Play Quicklink` | 저장한 [Quicklink](#quicklink)를 실행. 켜 두어야 함 |
+| `Show Queue` | 대기열을 최대 100곡까지 보고 고른 곡부터 재생 |
+| `Select Zone` | 조작할 존을 고르거나 다른 존으로 음악 옮기기 |
+| `Menu Bar Player` | 메뉴 막대에서 현재 곡을 보고 조작 |
+| `Toggle Play or Pause`, `Next Track`, `Previous Track` | 재생, 일시정지, 곡 넘기기 |
+| `Rewind`, `Fast Forward` | 15초 뒤로 또는 앞으로 이동 |
+| `Toggle Shuffle`, `Toggle Repeat` | 셔플 켜고 끄기. 반복은 끔, 대기열, 한 곡 순서로 전환 |
+| `Increase Volume`, `Decrease Volume`, `Toggle Mute`, `Set Volume` | 존에 속한 모든 출력의 볼륨 조절 |
+| `Connect to Roon` | 처음 한 번 Roon 승인 |
 
-1. Raycast에서 `Connect to Roon` 명령을 실행합니다. `Waiting for Roon` 알림이 뜨고 3분 동안 승인을 기다립니다.
-2. 그 사이에 Roon에서 왼쪽 위 **톱니바퀴(Settings) > Extensions**로 갑니다.
-3. **Discovered Roon extensions** 아래의 `Raycast` 옆 **Enable**을 누릅니다.
+볼륨 안내:
 
-   ![Roon 설정의 Extensions 화면. Raycast 옆에 Enable 버튼이 있다](media/roon-enable.png)
-
-4. Raycast에 `Connected to Roon`이 뜨면 연결이 끝난 것입니다.
-5. Raycast의 `Manage Widgets`에서 Roon의 `Now Playing` 위젯을 추가하고 가장 넓게 늘립니다.
-
-### 목록에 안 보일 때
-
-- `No extensions discovered`라고 나오면 `Connect to Roon`이 실행 중이 아닌 것입니다. 다시 실행한 뒤 확인합니다.
-- Raycast를 실행하는 맥과 Roon 서버가 같은 네트워크에 있어야 합니다.
-- 승인을 취소하려면 같은 화면의 **Authorizations > View**에서 지웁니다.
-
-위젯은 Raycast가 닫히면 몇 초 뒤 멈추기 때문에, Roon으로 화면을 옮겨 승인할 수 있도록 별도 명령을 둡니다.
-승인 토큰은 Raycast의 LocalStorage에 저장됩니다.
+- `Set Volume`은 0~100이나 데시벨처럼 Roon이 그 존에 표시하는 단위를 씁니다.
+- 볼륨이 고정된 존에서는 볼륨 명령이 동작하지 않습니다.
+- 볼륨을 올리고 내리기만 되는 출력은 `Toggle Mute`가 건너뛰고, 그런 출력이 있는 존에서는 `Set Volume`이 동작하지 않습니다.
+- 0~100과 데시벨처럼 단위가 다른 출력이 묶인 존에서는 같은 숫자가 한쪽에서는 무음이고 다른 쪽에서는 최대 볼륨이 될 수 있어 `Set Volume`이 아무것도 바꾸지 않습니다. `Increase Volume`과 `Decrease Volume`은 그대로 쓸 수 있습니다.
 
 ## 한계
 
 - Raycast 위젯은 정해진 템플릿만 쓸 수 있어 글꼴, 줄 수, 아이콘 크기를 바꿀 수 없습니다.
-- 앨범 아트를 크게 보여주는 템플릿은 글자 폭이 카드의 40%로 제한되어 쓰지 않았습니다.
-- 즐겨찾기, 별점, 플레이리스트에 곡 추가는 여기서 쓰는 Roon API에 없어서 지원하지 않습니다.
-- 위젯에 다음 곡은 표시하지 않습니다. Roon이 여러 악장의 작품을 대기열 한 항목으로 알려주는 경우가 있어 다음 악장을 알 수 없었습니다.
+- 앨범 아트를 크게 보여 주는 위젯 템플릿은 글자 폭이 카드의 40%로 제한되어 쓰지 않았습니다.
+- 즐겨찾기, 별점, 플레이리스트에 곡 추가는 여기서 쓰는 Roon API에 없어 지원하지 않습니다.
+- 위젯에는 다음 곡을 보여 주지 않습니다. Roon이 여러 악장의 작품을 대기열 한 항목으로 알려 주는 경우가 있어 다음 악장을 알 수 없습니다.
