@@ -3,7 +3,7 @@
 // The payload is gzip(JSON), AES-256-GCM encrypted when the header has `encryption`.
 import { createDecipheriv, scrypt } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { open, writeFile, chmod } from "node:fs/promises";
+import { chmod, open, rename, rm, writeFile } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
@@ -187,6 +187,15 @@ export async function writePatch(path: string, source: Header, settings: Setting
   const prefix = Buffer.alloc(PREFIX);
   MAGIC.copy(prefix);
   prefix.writeUInt32LE(header.length, MAGIC.length);
-  await writeFile(path, Buffer.concat([prefix, header, gzipSync(JSON.stringify({ settings }))]), { mode: 0o600 });
-  await chmod(path, 0o600);
+  // Written next to the target and then renamed, so a failed write leaves an existing file as it was.
+  const temporary = `${path}.tmp`;
+  try {
+    const content = Buffer.concat([prefix, header, gzipSync(JSON.stringify({ settings }))]);
+    await writeFile(temporary, content, { mode: 0o600 });
+    await chmod(temporary, 0o600);
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 }

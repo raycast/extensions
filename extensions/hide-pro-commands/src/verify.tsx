@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { useState } from "react";
 import { type Change, compareSettings } from "./compare.ts";
 import { loadCatalog } from "./installed.ts";
-import { readStates, requestBetween, type States } from "./plan.ts";
+import { readStates, requestBetween, type States, wasApplied } from "./plan.ts";
 import { readSettings } from "./rayconfig.ts";
 import { latestExports, loadRecord, PATCH_PATH } from "./storage.ts";
 
@@ -59,16 +59,12 @@ export default function Command() {
       const titles = new Map(
         catalog.flatMap((group) => group.items.map((item) => [item.id, `${group.title}: ${item.title}`] as const)),
       );
-      await rm(PATCH_PATH, { force: true });
+      const others = compareSettings(first.settings, second.settings, requested).filter((change) => !change.expected);
+      const now = readStates(catalog, second.settings);
+      // The settings file is still needed until these exports show that it was imported.
+      if (wasApplied(requested, readStates(catalog, first.settings), now)) await rm(PATCH_PATH, { force: true });
       await toast.hide();
-      push(
-        <Result
-          titles={titles}
-          others={compareSettings(first.settings, second.settings, requested).filter((change) => !change.expected)}
-          requested={requested}
-          now={readStates(catalog, second.settings)}
-        />,
-      );
+      push(<Result titles={titles} others={others} requested={requested} now={now} />);
     } catch (error) {
       await showFailureToast(error, { title: "Could not compare" });
     }

@@ -12,8 +12,10 @@ export type Saved = {
   pending: States[];
   /** Items this extension has turned off, confirmed by an export. */
   managed: string[];
+  /** Items that are off after a request that only partly matches the export, so the user may have done it by hand. */
+  unconfirmed: string[];
 };
-export const EMPTY_RECORD: Saved = { changes: {}, pending: [], managed: [] };
+export const EMPTY_RECORD: Saved = { changes: {}, pending: [], managed: [], unconfirmed: [] };
 
 export function readStates(catalog: Group[], settings: Settings): States {
   const saved = new Map<string, boolean>();
@@ -62,10 +64,34 @@ export function recordApply(record: Saved, changes: States, appliedAt: string): 
 /** Uses an export made after the last change to see which requests went through and what is still off. */
 export function reconcile(record: Saved, states: States, exportedAt: string): Saved {
   if (isStale(record, exportedAt)) return record;
-  // Raycast applies a settings file as a whole, so a request counts only if all of it is in the export.
-  const applied = record.pending.filter((changes) => Object.entries(changes).every(([id, on]) => states[id] === on));
-  const managed = new Set([...record.managed, ...applied.flatMap((changes) => Object.keys(changes))]);
-  return { ...record, pending: [], managed: [...managed].filter((id) => states[id] === false) };
+  const managed = new Set(record.managed);
+  const unconfirmed = new Set(record.unconfirmed);
+  const pending: States[] = [];
+  record.pending.forEach((changes, index) => {
+    const ids = Object.keys(changes);
+    const matching = ids.filter((id) => states[id] === changes[id]);
+    // Nothing matches yet: the newest file can still be imported, while older ones were overwritten by it.
+    if (matching.length === 0) {
+      if (index === record.pending.length - 1) pending.push(changes);
+      return;
+    }
+    // A partial match is either an import the user changed afterwards, or a cancelled one plus changes by hand.
+    const found = matching.length === ids.length ? managed : unconfirmed;
+    for (const id of matching) found.add(id);
+  });
+  const stillOff = (id: string) => states[id] === false;
+  return {
+    ...record,
+    pending,
+    managed: [...managed].filter(stillOff),
+    unconfirmed: [...unconfirmed].filter((id) => stillOff(id) && !managed.has(id)),
+  };
+}
+
+/** True when the request took effect between the two exports: all of it is in the second one, but not in the first. */
+export function wasApplied(requested: States, before: States, after: States): boolean {
+  const entries = Object.entries(requested);
+  return entries.every(([id, on]) => after[id] === on) && entries.some(([id, on]) => before[id] !== on);
 }
 
 /** The last request, if it was made between the two exports. */

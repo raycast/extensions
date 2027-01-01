@@ -7,7 +7,7 @@ export type Change = { path: string; before: string; after: string; expected: bo
 const IGNORED = new Set(["frecency", "calculatorHistory"]);
 // Raycast records each run of this extension's own commands.
 const OWN = /^(commands\[c:n:|nodeExtensions\[e:n:)[^\]]*\/hide-pro-(?:prototype|commands)(::[^\]]*)?\]/;
-const PRIVATE = /(^|\.)(meta|localStorage|storedValues|anonymousId)(\.|$)/;
+const PRIVATE = /(^|\.)(meta|localStorage|storedValues|anonymousId)(\.|\[|$)/;
 
 function flatten(value: unknown, path: string, out: Map<string, unknown>) {
   if (Array.isArray(value)) {

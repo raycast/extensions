@@ -38,14 +38,21 @@ async function confirmAge(header: Header, record: Saved): Promise<boolean> {
   });
 }
 
-/** Names the commands first, since the user may have turned some of them off again by hand. */
+/** Names the commands first, and says which of them the user may have turned off by hand. */
 async function confirmRestore({ catalog, record }: Loaded): Promise<boolean> {
-  if (record.managed.length === 0) return true;
-  const managed = new Set(record.managed);
-  const titles = catalog.flatMap((group) => group.items.filter((item) => managed.has(item.id)).map((i) => i.title));
+  const titles = (ids: string[]) =>
+    catalog.flatMap((group) => group.items.filter((item) => ids.includes(item.id)).map((item) => item.title));
+  const managed = titles(record.managed);
+  const unconfirmed = titles(record.unconfirmed);
+  const count = managed.length + unconfirmed.length;
+  if (count === 0) return true;
   return confirmAlert({
-    title: `Turn on ${titles.length} ${titles.length === 1 ? "item" : "items"}?`,
-    message: `${titles.join(", ")}\n\nTo turn on only some of them, use “Choose one by one” instead.`,
+    title: `Turn on ${count} ${count === 1 ? "item" : "items"}?`,
+    message: [
+      ...(managed.length > 0 ? [managed.join(", ")] : []),
+      ...(unconfirmed.length > 0 ? [`You may have turned these off yourself: ${unconfirmed.join(", ")}`] : []),
+      "To turn on only some of them, use “Choose one by one” instead.",
+    ].join("\n\n"),
     primaryAction: { title: "Turn On" },
   });
 }
@@ -136,7 +143,8 @@ export default function Command() {
       const loaded = { catalog, header, settings, states, record };
       if (values.mode === "choose") push(<ChooseForm {...loaded} />);
       else if (values.mode === "restore") {
-        if (await confirmRestore(loaded)) await apply(loaded, restored(states, record.managed), "Nothing to restore");
+        if (await confirmRestore(loaded))
+          await apply(loaded, restored(states, [...record.managed, ...record.unconfirmed]), "Nothing to restore");
       } else await apply(loaded, allOff(catalog, states), "All Pro commands are already off");
     } catch (error) {
       await showFailureToast(error, { title: "Could not read the export" });
