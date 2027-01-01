@@ -1,6 +1,6 @@
 # FinderGit Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2027-01-01
 
 - Repositories: search your Git repositories by name, branch or folder, with their changes, what is to push or pull and the checks on GitHub; open one in FinderGit, in your editor or terminal, or on the web
 - Waiting Repositories Menu Bar: how many have something to commit, push or pull, and which
