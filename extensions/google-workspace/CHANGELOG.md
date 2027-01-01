@@ -1,6 +1,6 @@
 # Google Workspace Changelog
 
-## [Fix Shared Drive Folders] - {PR_MERGE_DATE}
+## [Fix Shared Drive Folders] - 2027-01-01
 
 - `Go to Parent Directory` now goes up one folder inside a shared drive instead of jumping back to My Drive.
 - Show the folder path of files in shared drives instead of "My Drive" when file paths are enabled.
