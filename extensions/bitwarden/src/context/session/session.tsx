@@ -136,12 +136,16 @@ export function SessionProvider(props: SessionProviderProps) {
    * restored nor allowed to commit a stale unlock.
    */
   function verifyThroughUnlock(
-    verify: (options: { shouldCommit: () => boolean }) => Promise<{ result?: string; error?: unknown }>
+    verify: (options: {
+      shouldCommit: () => boolean;
+      canCommit: () => Promise<boolean>;
+    }) => Promise<{ result?: string; error?: unknown }>
   ): Promise<boolean> {
     return verifySessionThroughUnlock({
       bitwarden,
       getCurrentToken: () => currentTokenRef.current,
       getGeneration: () => sessionGenerationRef.current,
+      isPersistedSessionActive,
       verify,
     });
   }
@@ -192,19 +196,34 @@ export function SessionProvider(props: SessionProviderProps) {
   );
 }
 
+export async function isPersistedSessionActive(expectedToken: string): Promise<boolean> {
+  const [savedToken, , , lastStatus] = await SessionStorage.getSavedSession();
+  return savedToken === expectedToken && lastStatus !== "locked" && lastStatus !== "unauthenticated";
+}
+
 export async function verifySessionThroughUnlock(params: {
   bitwarden: { setSessionToken: (token: string) => void };
   getCurrentToken: () => string | undefined;
   getGeneration: () => number;
-  verify: (options: { shouldCommit: () => boolean }) => Promise<{ result?: string; error?: unknown }>;
+  isPersistedSessionActive?: (expectedToken: string) => Promise<boolean>;
+  verify: (options: {
+    shouldCommit: () => boolean;
+    canCommit: () => Promise<boolean>;
+  }) => Promise<{ result?: string; error?: unknown }>;
 }): Promise<boolean> {
-  const { bitwarden, getCurrentToken, getGeneration, verify } = params;
+  const { bitwarden, getCurrentToken, getGeneration, isPersistedSessionActive: checkPersisted, verify } = params;
   const startGeneration = getGeneration();
   const previousToken = getCurrentToken();
   const shouldCommit = () => getGeneration() === startGeneration;
+  const canCommit = async () => {
+    if (!shouldCommit()) return false;
+    if (!previousToken) return false;
+    if (checkPersisted && !(await checkPersisted(previousToken))) return false;
+    return shouldCommit();
+  };
   let verificationError: unknown;
   try {
-    const { result, error } = await verify({ shouldCommit });
+    const { result, error } = await verify({ shouldCommit, canCommit });
     if (!error) {
       // `handleUnlock` advances the generation and stores the rotated token, so compare
       // against the committed token rather than re-checking `shouldCommit()` (which is
@@ -220,7 +239,13 @@ export async function verifySessionThroughUnlock(params: {
     verificationError instanceof NotLoggedInError ||
     verificationError instanceof InvalidSessionTokenError ||
     verificationError instanceof VaultIsLockedError;
-  if (previousToken && !sessionInvalidated && getGeneration() === startGeneration) {
+  if (
+    previousToken &&
+    !sessionInvalidated &&
+    shouldCommit() &&
+    (!checkPersisted || (await checkPersisted(previousToken))) &&
+    shouldCommit()
+  ) {
     bitwarden.setSessionToken(previousToken);
   }
   return false;

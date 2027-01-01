@@ -171,4 +171,26 @@ describe("verifySessionThroughUnlock", () => {
     expect(ok).toBe(true);
     expect(setSessionToken).not.toHaveBeenCalled();
   });
+
+  it("denies commit and skips token restore when standalone Lock/Logout cleared shared storage", async () => {
+    let persistedActive = true;
+    let canCommitResult: boolean | undefined;
+    const setSessionToken = jest.fn();
+    const ok = await verifySessionThroughUnlock({
+      bitwarden: { setSessionToken },
+      getCurrentToken: () => "prev-token",
+      getGeneration: () => 1,
+      isPersistedSessionActive: () => Promise.resolve(persistedActive),
+      verify: async ({ canCommit }) => {
+        // Standalone Lock/Logout clears LocalStorage without touching SessionProvider's ref.
+        persistedActive = false;
+        canCommitResult = await canCommit();
+        return { error: new BiometricUnlockError("superseded") };
+      },
+    });
+
+    expect(canCommitResult).toBe(false);
+    expect(ok).toBe(false);
+    expect(setSessionToken).not.toHaveBeenCalled();
+  });
 });

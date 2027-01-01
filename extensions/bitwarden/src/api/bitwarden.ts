@@ -80,8 +80,10 @@ type LogoutOptions = {
 };
 
 type UnlockOptions = {
-  /** Checked before mutating session state so superseded verifications cannot reopen a locked/logged-out vault */
+  /** Synchronous check run right before adopting the new token so overlapping commits cannot race */
   shouldCommit?: () => boolean;
+  /** Async check (e.g. shared storage) run before persisting unlocked status or committing */
+  canCommit?: () => Promise<boolean>;
 };
 
 type ReceiveSendOptions = {
@@ -455,28 +457,34 @@ export class Bitwarden {
     }
   }
 
+  private async canCommitUnlock(options?: UnlockOptions): Promise<boolean> {
+    if (options?.canCommit && !(await options.canCommit())) return false;
+    if (options?.shouldCommit && !options.shouldCommit()) return false;
+    return true;
+  }
+
   private async commitUnlock(
     password: string | null,
     sessionToken: string,
-    shouldCommit?: () => boolean
+    options?: UnlockOptions
   ): Promise<MaybeError<string>> {
-    const canCommit = () => !shouldCommit || shouldCommit();
-    if (!canCommit()) {
+    if (!(await this.canCommitUnlock(options))) {
       return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
     }
-    this.setSessionToken(sessionToken);
     await this.saveLastVaultStatus("unlock", "unlocked");
-    if (!canCommit()) {
+    if (!(await this.canCommitUnlock(options))) {
       return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
     }
+    // No awaits between setting BW_SESSION and invoking the unlock listener, which
+    // advances sessionGenerationRef synchronously before its first await.
+    this.setSessionToken(sessionToken);
     await this.callActionListeners("unlock", password, sessionToken);
     return { result: sessionToken };
   }
 
   async unlock(password: string, options?: UnlockOptions): Promise<MaybeError<string>> {
     try {
-      const canCommit = () => !options?.shouldCommit || options.shouldCommit();
-      if (!canCommit()) {
+      if (!(await this.canCommitUnlock(options))) {
         return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
       }
       this.clearSessionToken();
@@ -488,7 +496,7 @@ export class Bitwarden {
       const sessionToken = result.stdout;
       if (!sessionToken.trim()) throw new InvalidSessionTokenError();
 
-      return await this.commitUnlock(password, sessionToken, options?.shouldCommit);
+      return await this.commitUnlock(password, sessionToken, options);
     } catch (execError) {
       captureException("Failed to unlock vault", execError);
       const { error } = await this.handleCommonErrors(execError);
@@ -507,9 +515,8 @@ export class Bitwarden {
    */
   async unlockWithBiometrics(options?: UnlockOptions): Promise<MaybeError<string>> {
     try {
-      const canCommit = () => !options?.shouldCommit || options.shouldCommit();
       await this.assertBiometricsAvailable();
-      if (!canCommit()) {
+      if (!(await this.canCommitUnlock(options))) {
         return { error: new ManuallyThrownError("Unlock superseded by a newer session state") };
       }
 
@@ -544,7 +551,7 @@ export class Bitwarden {
       const sessionToken = execResult.stdout;
       if (!sessionToken.trim()) throw new InvalidSessionTokenError();
 
-      return await this.commitUnlock(null, sessionToken, options?.shouldCommit);
+      return await this.commitUnlock(null, sessionToken, options);
     } catch (execError) {
       // Pre-check failures are already displayable; surface them through the result contract.
       if (execError instanceof BiometricUnlockError) return { error: execError };

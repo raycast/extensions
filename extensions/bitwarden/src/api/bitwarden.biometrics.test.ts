@@ -189,6 +189,47 @@ describe("unlockWithBiometrics", () => {
     expect(bitwarden.env.BW_SESSION).toBeUndefined();
     expect(onUnlock).not.toHaveBeenCalled();
   });
+
+  it("advances the unlock listener in the same turn as adopting BW_SESSION (after saveLastVaultStatus)", async () => {
+    const events: string[] = [];
+    const onUnlock = jest.fn(() => {
+      events.push("listener-entered");
+    });
+    execaMock.mockImplementation((command: string, args: string[]) => {
+      if (command === "pgrep") return { stdout: "12345" };
+      if (args[0] === "unlock") return { stdout: "ROTATED_TOKEN", stderr: "" };
+      throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
+    });
+
+    const bitwarden = buildBitwarden();
+    const origSetSessionToken = Bitwarden.prototype.setSessionToken.bind(bitwarden);
+    (bitwarden as unknown as { setSessionToken: (t: string) => void }).setSessionToken = (t: string) => {
+      events.push("setSessionToken");
+      origSetSessionToken(t);
+    };
+    const origSave = Bitwarden.prototype.saveLastVaultStatus.bind(bitwarden);
+    (bitwarden as unknown as { saveLastVaultStatus: typeof origSave }).saveLastVaultStatus = async (...args) => {
+      events.push("saveLastVaultStatus-start");
+      await Promise.resolve();
+      events.push("saveLastVaultStatus-end");
+      return origSave(...args);
+    };
+    bitwarden.actionListeners.set("unlock", new Set([onUnlock]));
+
+    const { error, result } = await bitwarden.unlockWithBiometrics({
+      canCommit: () => Promise.resolve(true),
+      shouldCommit: () => true,
+    });
+
+    expect(error).toBeUndefined();
+    expect(result).toBe("ROTATED_TOKEN");
+    expect(events).toEqual([
+      "saveLastVaultStatus-start",
+      "saveLastVaultStatus-end",
+      "setSessionToken",
+      "listener-entered",
+    ]);
+  });
 });
 
 describe("ensureBiometricsAvailable", () => {
