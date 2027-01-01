@@ -4,6 +4,10 @@
 
 - Add ZOOOP to the official registry: make AI videos and images from trend templates or a prompt, with the credit price shown on request before a run. Hosted Streamable HTTP server at https://mcp.zooop.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Setup and tool list: https://zooop.ai/api-docs#mcp
 
+## [Add Seltz MCP Server] - 2027-01-01
+
+- Add Seltz to the official registry: real-time web search and full page content as Markdown. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Videofy MCP Server] - 2027-01-01
 
 - Add Videofy to the official registry: short motion-graphics marketing videos from one sentence. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

@@ -1,6 +1,6 @@
-import { isFolnaroError } from "./errors";
+import { describeError, isKnownCause } from "./presentation";
+import { t } from "./text";
 import type { TimeEntry } from "./types";
-import type { StringKey } from "./text";
 
 export interface MenuTimerData {
   entry: TimeEntry | null;
@@ -11,9 +11,8 @@ export interface MenuState {
   /** The timer to show; always null while Folnaro is unreachable, so no stale clock keeps running. */
   entry: TimeEntry | null;
   name?: string;
-  unavailable: boolean;
-  /** Text of the single menu line that explains why nothing is shown. */
-  unavailableKey: StringKey;
+  /** Why nothing can be shown, as the single line of the menu; undefined while Folnaro answers. */
+  problem?: string;
 }
 
 /**
@@ -23,8 +22,7 @@ export interface MenuState {
  */
 export function menuState(data: MenuTimerData | undefined, error: unknown): MenuState {
   if (error) {
-    const notApproved = isFolnaroError(error) && error.kind === "notApproved";
-    return { entry: null, unavailable: true, unavailableKey: notApproved ? "menu.notApproved" : "menu.unavailable" };
+    return { entry: null, problem: isKnownCause(error) ? describeError(error).title : t("menu.unavailable") };
   }
-  return { entry: data?.entry ?? null, name: data?.name, unavailable: false, unavailableKey: "menu.unavailable" };
+  return { entry: data?.entry ?? null, name: data?.name };
 }

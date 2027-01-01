@@ -18,6 +18,7 @@ export interface JiraIssue {
       iconUrl?: string;
     };
     project: {
+      id: string;
       key: string;
       name: string;
     };
