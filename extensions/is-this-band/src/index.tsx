@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useLocalStorage, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { fetchBandResult, siteUrl } from "./lib/bandsite";
+import { fetchBandResult, siteUrl, isSafeTweetUrl, isSafeRelatedUrl } from "./lib/bandsite";
 import type { BandResult, BandStatus, RelatedVerdict } from "./lib/bandsite";
 import { DEFAULT_GENRE, GENRES, getGenre } from "./lib/genres";
 import type { Genre } from "./lib/genres";
@@ -66,10 +66,10 @@ function BandListItem({ result, genre, onReload }: { result: BandResult; genre: 
           <Action.CopyToClipboard title="Copy Verdict" content={result.verdict} />
           <Action.OpenInBrowser title={`Open on ${genre.siteName}`} url={result.url} />
           {result.videoUrl && <Action.OpenInBrowser title="Play Video" icon={Icon.Video} url={result.videoUrl} />}
-          {result.tweetUrl && (
+          {result.tweetUrl && isSafeTweetUrl(result.tweetUrl) && (
             <Action.OpenInBrowser title="Tweet to Expedite Ruling" icon={Icon.SpeechBubble} url={result.tweetUrl} />
           )}
-          {result.related && (
+          {result.related && isSafeRelatedUrl(result.related.url) && (
             <Action.OpenInBrowser title={`Open ${capitalize(result.related.genre)} Page`} url={result.related.url} />
           )}
           <Action.CopyToClipboard title="Copy Link" content={result.url} shortcut={Keyboard.Shortcut.Common.Copy} />
@@ -144,7 +144,9 @@ function RelatedListItem({ related }: { related: RelatedVerdict }) {
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title={`Open ${capitalize(related.genre)} Page`} url={related.url} />
+          {isSafeRelatedUrl(related.url) && (
+            <Action.OpenInBrowser title={`Open ${capitalize(related.genre)} Page`} url={related.url} />
+          )}
           <Action.CopyToClipboard title="Copy Line" content={related.line} />
         </ActionPanel>
       }
