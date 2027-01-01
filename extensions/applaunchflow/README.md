@@ -4,6 +4,6 @@ Find a project, press Return to see its tracked keywords, then switch between Ap
 
 Requires an [AppLaunchFlow](https://www.applaunchflow.com/) account with a paid [Pro or Growth plan](https://www.applaunchflow.com/pricing). API access also works during an active trial of either plan.
 
-Create a read-only key under Developer API with project and content read permissions. Paste the key into the extension preferences. Your key is sent only to dashboard.applaunchflow.com. Revoke it in Developer API to disconnect.
+Open Search App Projects, sign in to AppLaunchFlow in your browser and approve read access. Raycast stores the connection. If you previously created a key just for Raycast, revoke it in Developer API after signing in.
 
 [Setup and keyword tracking](https://www.applaunchflow.com/integrations/raycast) · [Support](https://www.applaunchflow.com/contact)

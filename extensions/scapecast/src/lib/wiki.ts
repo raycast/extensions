@@ -26,7 +26,13 @@ type ApiPage = {
   thumbnail?: { source: string; height: number };
 };
 
-type ApiResponse = { query?: { pages?: ApiPage[] } };
+type ApiResponse = { error?: { info: string }; query?: { pages?: ApiPage[] } };
+
+function checkResponse(raw: unknown): ApiResponse {
+  const response = raw as ApiResponse;
+  if (response.error) throw new Error(response.error.info);
+  return response;
+}
 
 export function searchWiki(query: string): Promise<WikiPage[]> {
   const q = query.trim();
@@ -57,7 +63,7 @@ export function searchWiki(query: string): Promise<WikiPage[]> {
     cache: wikiCache,
     transform: (raw) =>
       // The API returns the pages unordered, with their search ranking in `index`.
-      [...((raw as ApiResponse).query?.pages ?? [])]
+      [...(checkResponse(raw).query?.pages ?? [])]
         .sort((a, b) => a.index - b.index)
         .map((page) => ({
           title: page.title,
@@ -85,7 +91,7 @@ export async function getWikiArticle(title: string): Promise<WikiArticle | undef
     ttl: 24 * HOUR,
     cache: wikiCache,
     transform: (raw) => {
-      const page = (raw as ApiResponse).query?.pages?.[0];
+      const page = checkResponse(raw).query?.pages?.[0];
       if (!page?.extract || page.missing) return null;
       return {
         title: page.title,

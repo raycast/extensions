@@ -1,51 +1,16 @@
 import { useEffect, useState } from "react";
 import { useLocalStorage } from "@raycast/utils";
 import { List, getPreferenceValues, showToast, Toast } from "@raycast/api";
-import { BASE_URL, DONE_CATEGORIES, Task, Workspace, TaskItem } from "./shared";
-
-type Me = { id: number; name: string };
-
-// ── Bucket helpers (specific to Planned view) ─────────────────────────────────
-
-function toDateStr(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function formatBucketDate(dateStr: string): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function bucketLabel(bucket: string): string {
-  if (bucket === "overdue") return "Overdue";
-  if (bucket === "today") return "Today";
-  if (bucket === "tomorrow") return "Tomorrow";
-  if (bucket === "no_due_date") return "No Due Date";
-  return formatBucketDate(bucket);
-}
-
-function getTaskBucket(task: Task, todayStr: string, tomorrowStr: string): string {
-  let dateStr: string | null = null;
-  if (task.due_date && task.start_date) {
-    const due = String(task.due_date).substring(0, 10);
-    const start = String(task.start_date).substring(0, 10);
-    dateStr = start < due ? start : due;
-  } else {
-    const raw = task.due_date ?? task.start_date ?? null;
-    dateStr = raw ? String(raw).substring(0, 10) : null;
-  }
-  if (!dateStr) return "no_due_date";
-  if (dateStr < todayStr) return "overdue";
-  if (dateStr === todayStr) return "today";
-  if (dateStr === tomorrowStr) return "tomorrow";
-  return dateStr;
-}
+import {
+  bucketLabel,
+  DONE_CATEGORIES,
+  fetchAssignedTasks,
+  getTaskBucket,
+  Task,
+  TaskItem,
+  toDateStr,
+  Workspace,
+} from "./shared";
 
 function sortBuckets(buckets: string[]): string[] {
   const ORDER = ["overdue", "today", "tomorrow"];
@@ -76,39 +41,18 @@ export default function Command() {
   useEffect(() => {
     async function load() {
       try {
-        // 1. Get current user
-        const meRes = await fetch(`${BASE_URL}/me`, { headers: { Authorization: `Bearer ${apiKey}` } });
-        if (!meRes.ok) throw new Error("Failed to fetch current user");
-        const me: Me = await meRes.json();
-
-        // 2. Get all workspaces
-        const wsRes = await fetch(`${BASE_URL}/workspaces`, { headers: { Authorization: `Bearer ${apiKey}` } });
-        if (!wsRes.ok) throw new Error("Failed to fetch workspaces");
-        const workspaces: Workspace[] = await wsRes.json();
+        const { workspaces, slugMap, tasks: allTasks, failedWorkspaces } = await fetchAssignedTasks(apiKey);
         setWorkspaces(workspaces);
-        setSlugMap(new Map(workspaces.map((ws) => [ws.id, ws.slug])));
+        setSlugMap(slugMap);
+        if (failedWorkspaces?.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load some workspaces",
+            message: failedWorkspaces.join(", "),
+          });
+        }
 
-        // 3. Fetch all assigned tasks across every workspace (all pages)
-        const allTasks: Task[] = [];
-        await Promise.all(
-          workspaces.map(async (ws) => {
-            let page = 1;
-            while (true) {
-              const res = await fetch(
-                `${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`,
-                { headers: { Authorization: `Bearer ${apiKey}` } },
-              );
-              if (!res.ok) break;
-              const data = await res.json();
-              const items: Task[] = data.data || [];
-              allTasks.push(...items);
-              if (page >= (data.total_pages ?? 1)) break;
-              page++;
-            }
-          }),
-        );
-
-        // 4. Keep only tasks that have a due or start date, sorted chronologically
+        // Keep only tasks that have a due or start date, sorted chronologically
         const planned = allTasks
           .filter((t) => t.due_date != null || t.start_date != null)
           .sort((a, b) => {

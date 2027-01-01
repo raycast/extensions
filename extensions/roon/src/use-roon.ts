@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import { useEffect, useState } from "react";
 import { connectRoon, type Control, type Roon } from "./roon";
-import { open, withRoon } from "./run";
+import { open, showFailure, withRoon } from "./run";
 import { loadLast, loadRecent, loadZone, saveLast, saveRecent, saveZone, store, turn } from "./store";
 import {
   emptyState,
@@ -20,7 +21,20 @@ import {
 
 export const connect = () => open("connect");
 
-export function useRoon({ polite = false } = {}) {
+// While another command has the connection, what it saves is read twice a second, and most of the time nothing is new.
+// Raycast warns about a command that draws again and again without a change, so the same value stays.
+const unlessSame =
+  <T>(next: T) =>
+  (before: T) =>
+    isDeepStrictEqual(before, next) ? before : next;
+
+type Options = {
+  polite?: boolean;
+  // Stays with this zone, whichever is the current one.
+  only?: SavedZone;
+};
+
+export function useRoon({ polite = false, only }: Options = {}) {
   const [chosen, setChosen] = useState<SavedZone>();
   const [recent, setRecent] = useState<RecentZone>();
   const [roon, setRoon] = useState<Roon>();
@@ -43,7 +57,7 @@ export function useRoon({ polite = false } = {}) {
     };
     // Raycast fails a run that is still loading after 30 seconds.
     const timeout = setTimeout(async () => {
-      const saved = await loadLast();
+      const saved = await loadLast().catch(() => undefined);
       if (!seen && !unmounted) lost(saved);
     }, 8000);
     // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
@@ -51,8 +65,8 @@ export function useRoon({ polite = false } = {}) {
     const readZones = async () => {
       const [zone, used] = await Promise.all([loadZone(), loadRecent()]);
       if (unmounted) return;
-      setChosen(zone);
-      setRecent(used);
+      setChosen(unlessSame(zone));
+      setRecent(unlessSame(used));
     };
     const load = async () => {
       await readZones();
@@ -72,7 +86,7 @@ export function useRoon({ polite = false } = {}) {
       if (!saved || unmounted || changes !== before) return;
       clearTimeout(timeout);
       seen = { ...saved, at: Date.now() };
-      setLast(seen);
+      setLast(unlessSame<LastSeen | undefined>(saved));
       setIsElsewhere(true);
       setRoon(undefined);
       setIsLoading(false);
@@ -91,7 +105,14 @@ export function useRoon({ polite = false } = {}) {
       setRoon(next);
       setIsLoading(false);
     };
-    start().then((stop) => (unmounted ? stop() : (disconnect = stop)));
+    const failed = (error: unknown) => {
+      if (unmounted) return;
+      clearTimeout(timeout);
+      lost(undefined);
+      // The widget and the menu bar player start again and again in the background, where a message would only disturb.
+      if (!polite) showFailure(error);
+    };
+    start().then((stop) => (unmounted ? stop() : (disconnect = stop)), failed);
     return () => {
       unmounted = true;
       clearTimeout(timeout);
@@ -105,8 +126,8 @@ export function useRoon({ polite = false } = {}) {
     return () => clearTimeout(timer);
   }, [roon, isElsewhere, last]);
 
-  const zones = roon?.zones ?? (remaining(last, Date.now()) ? last?.zones : undefined);
-  const zone = zones && pickZone(zones, chosen, recent);
+  const zones = roon?.zones ?? (isElsewhere || remaining(last, Date.now()) ? last?.zones : undefined);
+  const zone = zones && (only ? findZone(zones, only) : pickZone(zones, chosen, recent));
   const keepRecent = (used: RecentZone) => {
     setRecent(used);
     return saveRecent(used);
@@ -129,7 +150,7 @@ export function useRoon({ polite = false } = {}) {
     if (playing && findZone(roon.zones, recent) !== playing) remember(playing);
     else if (next && next !== recent) keepRecent(next);
     // Earlier versions saved the name alone, which grouping changes.
-    if (chosen && !chosen.output && zone) choose(zone);
+    if (chosen && !chosen.output && zone && !only) choose(zone);
   }, [roon, recent, chosen]);
   // Takes the connection for one request while another command has it.
   const request = <T>(task: (roon: Roon) => Promise<T>) => (roon ? task(roon) : withRoon(task));
@@ -151,6 +172,6 @@ export function useRoon({ polite = false } = {}) {
     isLoading,
     request,
     control,
-    empty: emptyState(roon?.zones ?? (isElsewhere ? last?.zones : undefined), zone, chosen),
+    empty: emptyState(roon?.zones ?? (isElsewhere ? last?.zones : undefined), zone, only ?? chosen),
   };
 }
