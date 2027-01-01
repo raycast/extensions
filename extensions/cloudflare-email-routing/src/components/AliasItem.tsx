@@ -64,13 +64,13 @@ export function AliasItem({ alias, onEdit, onDelete }: AliasItemProps) {
           <Action.CopyToClipboard
             title="Copy Email Address"
             content={alias.email}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action
             title="Edit Alias"
             icon={Icon.Pencil}
             onAction={() => onEdit(alias)}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "e" }, Windows: { modifiers: ["ctrl"], key: "e" } }}
+            shortcut={Keyboard.Shortcut.Common.Edit}
           />
           <Action
             title="Delete Alias"
