@@ -3,6 +3,7 @@ import { Detail, launchCommand, LaunchType, closeMainWindow, popToRoot, List, Ic
 import { ActionPanel, Action } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import {
+  focusMinutes,
   continueInterval,
   createInterval,
   getCurrentInterval,
@@ -98,16 +99,22 @@ const ActionsList = () => {
         </>
       ) : (
         <>
-          <List.Item
-            title={`Focus`}
-            subtitle={`${preferences.focusIntervalDuration}:00`}
-            icon={`🎯`}
-            actions={
-              <ActionPanel>
-                <Action onAction={createAction(() => createInterval("focus"))} title={"Focus"} />
-              </ActionPanel>
-            }
-          />
+          {focusMinutes.map((minutes) => (
+            <List.Item
+              key={minutes}
+              title={`Focus`}
+              subtitle={`${minutes}:00`}
+              icon={`🎯`}
+              actions={
+                <ActionPanel>
+                  <Action
+                    onAction={createAction(() => createInterval("focus", undefined, minutes * 60))}
+                    title={"Focus"}
+                  />
+                </ActionPanel>
+              }
+            />
+          ))}
           <List.Item
             title={`Short Break`}
             subtitle={`${preferences.shortBreakIntervalDuration}:00`}
@@ -228,6 +235,13 @@ const EndOfInterval = ({ intervalType }: { intervalType?: Interval["type"] }) =>
             onAction={createAction(() => createInterval("focus"))}
             shortcut={{ modifiers: ["cmd"], key: "f" }}
           />
+          {focusMinutes.slice(1).map((minutes) => (
+            <Action
+              key={minutes}
+              title={`Focus for ${minutes} Minutes`}
+              onAction={createAction(() => createInterval("focus", undefined, minutes * 60))}
+            />
+          ))}
           <Action
             title={ShortBreakText}
             onAction={createAction(() => createInterval("short-break"))}
