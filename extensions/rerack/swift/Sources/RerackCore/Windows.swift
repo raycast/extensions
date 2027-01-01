@@ -138,17 +138,57 @@ enum Windows {
         return !minimized || setMinimized(true)
     }
 
+    enum Adjustment: Equatable {
+        case position(CGPoint)
+        case size(CGSize)
+    }
+
+    // Shrink before moving to a tighter spot. Grow only after leaving the old
+    // position, where macOS may cap the height at the bottom of the display.
+    static func adjustments(from current: CGRect, to target: CGRect) -> [Adjustment] {
+        if current.near(target) { return [] }
+        let travel = CGSize(width: min(current.width, target.width),
+                            height: min(current.height, target.height))
+        var steps = [Adjustment]()
+        if current.size != travel { steps.append(.size(travel)) }
+        if current.origin != target.origin { steps.append(.position(target.origin)) }
+        if target.size != travel { steps.append(.size(target.size)) }
+        return steps
+    }
+
     private static func resize(_ element: AXUIElement, to target: CGRect) -> Bool {
         guard let actual = frame(of: element) else { return false }
-        if actual.near(target) { return true }
-        var origin = target.origin
-        var size = target.size
-        guard let point = AXValueCreate(.cgPoint, &origin),
-              let dimensions = AXValueCreate(.cgSize, &size) else { return false }
-        // A resize can be constrained by the old screen until the move completes.
-        AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, dimensions)
-        AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, point)
-        AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, dimensions)
+        var steps = adjustments(from: actual, to: target)
+        // Moving between screens can change the size even when no growth
+        // was planned. Check it again on arrival and skip redundant writes.
+        if case .position = steps.last { steps.append(.size(target.size)) }
+        for (index, step) in steps.enumerated() {
+            guard let current = inspect(element), !current.minimized else { return false }
+            if current.frame.near(target) { return true }
+            let key: String
+            let value: AXValue?
+            switch step {
+            case .position(var point):
+                key = kAXPositionAttribute
+                value = AXValueCreate(.cgPoint, &point)
+            case .size(var size):
+                if current.frame.size == size { continue }
+                key = kAXSizeAttribute
+                value = AXValueCreate(.cgSize, &size)
+            }
+            guard let value else { return false }
+            AXUIElementSetAttributeValue(element, key as CFString, value)
+            if index == steps.count - 1 { break }
+            // AppKit can discard a second write during the first animation.
+            // Allow constrained intermediate sizes to settle before continuing.
+            _ = wait(seconds: 0.6) {
+                guard let frame = frame(of: element) else { return false }
+                switch step {
+                case .position(let point): return frame.near(CGRect(origin: point, size: frame.size))
+                case .size(let size): return frame.near(CGRect(origin: frame.origin, size: size))
+                }
+            }
+        }
         return wait(seconds: 0.6) {
             guard let updated = inspect(element) else { return false }
             return !updated.minimized && updated.frame.near(target)
