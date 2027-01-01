@@ -95,7 +95,13 @@ export async function transcribeAudio(
       return result;
     } finally {
       fileBuffer.destroy();
-      if (uploadPath !== filePath) await fs.remove(uploadPath);
+      if (uploadPath !== filePath) {
+        try {
+          await fs.remove(uploadPath);
+        } catch (error) {
+          console.error(`Error deleting ${uploadPath}:`, error);
+        }
+      }
     }
   } catch (error) {
     console.error("Transcription error:", error);

@@ -7,6 +7,7 @@ import { promisify } from "util";
 import {
   DEFAULT_TEMP_DIR,
   MAX_UNCOMPRESSED_UPLOAD_SIZE,
+  MAX_UPLOAD_SIZE,
   RECORDING_FILE_FORMAT,
   RECORDING_SAMPLE_RATE,
   SOX_CONFIG,
@@ -150,7 +151,12 @@ export async function prepareAudioForUpload(filePath: string): Promise<string> {
     return compressedPath;
   } catch (error) {
     console.error(`Error compressing ${filePath}:`, error);
-    await fs.remove(compressedPath);
+    try {
+      await fs.remove(compressedPath);
+    } catch (cleanupError) {
+      console.error(`Error deleting ${compressedPath}:`, cleanupError);
+    }
+    if (size <= MAX_UPLOAD_SIZE) return filePath;
     throw new Error(ErrorTypes.AUDIO_COMPRESSION_ERROR);
   }
 }
