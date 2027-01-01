@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { getRunningApp, launchApp, listApps, quitApp, restartApp } from "../services/apps";
 import { getApi } from "../preferences";
 import type { BusyApp } from "../types/schemas";
+import { escapeMarkdown } from "../utils/markdown";
 import { PreferencesAction, RefreshAction, runAction } from "./actions";
 import { ErrorView } from "./error-view";
 import { useCachedDevice, useDevice } from "./use-device";
@@ -35,7 +36,7 @@ export function AppList({ mode }: { mode: "launch" | "manage" }) {
   const quit = (app: BusyApp) =>
     run({
       progress: "Quitting app",
-      success: running.error ? "Quit the running app" : `Quit ${app.name}`,
+      success: `Quit ${app.name}`,
       nothingToDo: `${app.name} was not running`,
       work: () => quitApp(getApi(), app.id),
     });
@@ -43,6 +44,7 @@ export function AppList({ mode }: { mode: "launch" | "manage" }) {
     run({
       progress: `Restarting ${app.name}`,
       success: `Restarted ${app.name}`,
+      nothingToDo: `${app.name} was not running`,
       work: () => restartApp(getApi(), app),
     });
 
@@ -94,7 +96,7 @@ export function AppList({ mode }: { mode: "launch" | "manage" }) {
           const quitAction = (
             <Action
               key="quit"
-              title={running.error ? "Quit Running App" : "Quit App"}
+              title="Quit App"
               icon={Icon.Stop}
               shortcut={Keyboard.Shortcut.Common.Remove}
               onAction={() => quit(app)}
@@ -116,7 +118,6 @@ export function AppList({ mode }: { mode: "launch" | "manage" }) {
                 <ActionPanel>
                   <ActionPanel.Section title={app.name}>
                     {!isRunning && launchAction}
-                    {running.error && [restartAction, quitAction]}
                     {isRunning && (isManaging ? [quitAction, restartAction] : [restartAction, quitAction])}
                   </ActionPanel.Section>
                   <ActionPanel.Section>
@@ -147,7 +148,7 @@ function getState(app: BusyApp, running: { data?: string | null; error?: unknown
 function AppDetail({ app, state }: { app: BusyApp; state: string }) {
   return (
     <List.Item.Detail
-      markdown={app.description}
+      markdown={escapeMarkdown(app.description)}
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label title="State" text={state} />

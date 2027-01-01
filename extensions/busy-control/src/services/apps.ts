@@ -55,30 +55,24 @@ export async function launchApp(api: BusyApi, app: Pick<BusyApp, "id" | "name">)
   await prepareDisplay(api);
 }
 
-/**
- * Quits an app. Returns false when that app was not running. The API can only
- * quit the current app, so firmware that cannot name it quits any running app.
- */
+/** The quit endpoint takes no ID. Only use it after the Bar confirms the selected app is running. */
 export async function quitApp(api: BusyApi, id: string): Promise<boolean> {
-  const before = await findRunningApp(api);
-  if (before !== undefined && before !== id) return false;
+  if ((await getRunningApp(api)) !== id) return false;
   try {
     await api.quitApp();
   } catch (error) {
     // The app was not running, or it stopped on its own between the two requests.
-    if (error instanceof BusyError && error.kind === "conflict" && !(await findRunningApp(api))) return false;
+    if (error instanceof BusyError && error.kind === "conflict" && (await getRunningApp(api)) !== id) return false;
     throw error;
   }
-  const hasStopped = await waitFor(async () => {
-    const running = await findRunningApp(api);
-    return running === undefined || running !== before;
-  });
+  const hasStopped = await waitFor(async () => (await getRunningApp(api)) !== id);
   if (!hasStopped) throw new BusyError("http", "The BUSY Bar accepted the request, but the app is still running.");
   return true;
 }
 
 /** The API has no restart endpoint, so this quits and then launches. */
-export async function restartApp(api: BusyApi, app: Pick<BusyApp, "id" | "name">): Promise<void> {
-  await quitApp(api, app.id);
+export async function restartApp(api: BusyApi, app: Pick<BusyApp, "id" | "name">): Promise<boolean> {
+  if (!(await quitApp(api, app.id))) return false;
   await launchApp(api, app);
+  return true;
 }

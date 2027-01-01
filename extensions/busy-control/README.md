@@ -52,7 +52,7 @@ To replace or clear the HTTP password, edit **Password** in **Raycast Settings >
 | Firmware | HTTP API | Support |
 | --- | --- | --- |
 | 1.6.2 or later | 29.1.0 or later | All features |
-| 0.9.2 up to, but not including, 1.6.2 | 23.0.0 up to, but not including, 29.1.0 | The running app is not shown. App control can be missing on early versions. |
+| 0.9.2 up to, but not including, 1.6.2 | 23.0.0 up to, but not including, 29.1.0 | The Bar cannot identify the running app. **Quit App** and **Restart App** are not available. Some versions cannot launch apps. |
 | Earlier | Before 23.0.0 | Not supported |
 
 **Test BUSY Connection** shows the support level of your device.
@@ -65,6 +65,8 @@ To replace or clear the HTTP password, edit **Password** in **Raycast Settings >
 - **Sounds**: sounds that are part of the firmware, or a WAV, MP3, M4A, AAC, AIFF, or CAF file of 15 seconds or less.
 
 The BUSY Bar does not accept content during a BUSY or CUSTOM session. Stop the timer first.
+
+If a file upload fails, BUSY Control keeps the previous file on the Bar. It does not clear the display or stop the sound.
 
 Sent content is shown above apps. When you launch an app from BUSY Control, the content that you sent is removed.
 

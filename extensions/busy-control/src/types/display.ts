@@ -16,7 +16,7 @@ interface ElementBase {
   display?: "front" | "back";
 }
 
-type AssetSource = { path: string } | { stock_path: string };
+export type AssetSource = { path: string } | { stock_path: string };
 
 export type TextElement = ElementBase & {
   type: "text";

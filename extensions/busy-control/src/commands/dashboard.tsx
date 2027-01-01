@@ -16,6 +16,7 @@ import { ErrorView } from "../components/error-view";
 import { useDevice } from "../components/use-device";
 import { getDashboard, type Dashboard as DashboardData, type Reading } from "../services/device";
 import { timerState } from "../services/timer";
+import { escapeMarkdown } from "../utils/markdown";
 import { frameToPng } from "../utils/png";
 import { formatUptime } from "../utils/uptime";
 
@@ -83,10 +84,10 @@ function OpenCommand({ name, ...props }: { name: string; title: string; icon: Ic
 }
 
 function toMarkdown(data: DashboardData): string {
-  const title = data.name.ok ? data.name.value.replace(/([\\`*_[\]<>#])/g, "\\$1") : "BUSY Bar";
+  const title = data.name.ok ? escapeMarkdown(data.name.value) : "BUSY Bar";
   const screen = data.screen.ok
     ? `![Front display](data:image/png;base64,${frameToPng(data.screen.value).toString("base64")})`
-    : `Front display preview is not available. ${data.screen.error.message}`;
+    : `Front display preview is not available. ${escapeMarkdown(data.screen.error.message)}`;
   return `# ${title}\n\n${screen}`;
 }
 

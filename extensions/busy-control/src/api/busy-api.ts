@@ -7,12 +7,13 @@ import {
   runningAppSchema,
   snapshotSchema,
   statusSchema,
+  storageListSchema,
   versionSchema,
   volumeSchema,
   type ProfileSlot,
   type TimerSnapshot,
 } from "../types/schemas";
-import type { Brightness, DeviceMode, DrawRequest } from "../types/display";
+import type { AssetSource, Brightness, DeviceMode, DrawRequest } from "../types/display";
 import type { BusyClient } from "./client";
 
 const UPLOAD_TIMEOUT_MS = 30_000;
@@ -56,9 +57,10 @@ export class BusyApi {
       schema: resultSchema,
       timeoutMs: UPLOAD_TIMEOUT_MS,
     });
-  deleteAssets = (application: string) => this.remove("assets/upload", { application_name: application });
+  listStorage = (path: string) => this.client.request("storage/list", { query: { path }, schema: storageListSchema });
+  removeStorageFile = (path: string) => this.remove("storage/remove", { path });
 
-  playSound = (application: string, source: { path: string } | { stock_path: string }) =>
+  playSound = (application: string, source: AssetSource) =>
     this.client.request("audio/play", {
       method: "POST",
       json: { application_name: application, ...source },

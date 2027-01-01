@@ -11,6 +11,10 @@ export const versionSchema = z.object({ api_semver: z.string().regex(/^\d+\.\d+\
 
 export const resultSchema = z.object({ result: z.string() });
 
+export const storageListSchema = z.object({
+  list: z.array(z.object({ type: z.string(), name: z.string() })),
+});
+
 export const apiErrorSchema = z.object({ error: z.string(), error_code: z.string().optional() });
 
 export const statusSchema = z.object({

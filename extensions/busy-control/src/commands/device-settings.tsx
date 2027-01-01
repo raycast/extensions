@@ -69,7 +69,7 @@ function getChecks(report: ConnectionReport | undefined, error: BusyError | unde
       : !appsSupported
         ? {
             title: "Firmware Partly Supported",
-            subtitle: `${firmware}. The running app is shown from firmware ${APPS_FIRMWARE_VERSION}.`,
+            subtitle: `${firmware}. To see, quit, or restart the running app, use firmware ${APPS_FIRMWARE_VERSION} or later.`,
             state: "warning",
           }
         : { title: "Firmware Supported", subtitle: firmware, state: "passed" },

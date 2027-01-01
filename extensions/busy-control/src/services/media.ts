@@ -1,11 +1,14 @@
+import { randomBytes } from "node:crypto";
 import type { BusyApi } from "../api/busy-api";
 import { BusyError } from "../api/errors";
-import type { DisplayElement, Font } from "../types/display";
+import type { AssetSource, DisplayElement, Font } from "../types/display";
 import { prepareAnimation, prepareImage, prepareSound, type DeviceFile } from "../utils/convert";
 
 /** Owner names on the device. Sounds have their own, so a new sound does not remove an image that is shown. */
 export const APPLICATION = "raycast_busy_control";
 const SOUND_APPLICATION = `${APPLICATION}_sound`;
+// The first release used only a base-36 timestamp. The suffix keeps simultaneous uploads distinct.
+const UPLOAD_NAME = /^[a-z0-9]{8}(?:-[a-f0-9]{12})?\.(?:png|image|anim|snd)$/;
 
 const PRIORITY = 60;
 const CENTER = { x: 36, y: 8, align: "center" } as const;
@@ -79,21 +82,23 @@ export async function sendText(api: BusyApi, options: TextOptions): Promise<void
   });
 }
 
-export async function sendImage(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
-  const asset = await resolveVisual(api, source, prepareImage);
-  await draw(api, { id: "content", type: "image", timeout: duration, ...CENTER, ...asset });
+export function sendImage(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
+  return sendMedia(api, APPLICATION, source, prepareImage, (asset) =>
+    draw(api, { id: "content", type: "image", timeout: duration, ...CENTER, ...asset }),
+  );
 }
 
-export async function sendAnimation(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
-  const asset = await resolveVisual(api, source, prepareAnimation);
-  await draw(api, { id: "content", type: "animation", loop: true, timeout: duration, ...CENTER, ...asset });
+export function sendAnimation(api: BusyApi, source: MediaSource, duration: number): Promise<void> {
+  return sendMedia(api, APPLICATION, source, prepareAnimation, (asset) =>
+    draw(api, { id: "content", type: "animation", loop: true, timeout: duration, ...CENTER, ...asset }),
+  );
 }
 
-export async function playSound(api: BusyApi, source: MediaSource): Promise<void> {
-  if ("stock" in source) return void (await api.playSound(SOUND_APPLICATION, { stock_path: source.stock }));
-  const file = await prepareSound(source.file);
-  await stopSound(api);
-  await api.playSound(SOUND_APPLICATION, await upload(api, SOUND_APPLICATION, file));
+export function playSound(api: BusyApi, source: MediaSource): Promise<void> {
+  return sendMedia(api, SOUND_APPLICATION, source, prepareSound, async (asset) => {
+    if ("path" in asset) await stopSound(api);
+    await api.playSound(SOUND_APPLICATION, asset);
+  });
 }
 
 /**
@@ -127,23 +132,39 @@ export async function prepareDisplay(api: BusyApi): Promise<void> {
   await ignoring([400, 409], api.clearDrawing(APPLICATION));
 }
 
-async function resolveVisual(
+async function sendMedia(
   api: BusyApi,
+  application: string,
   source: MediaSource,
   prepare: (path: string) => Promise<DeviceFile>,
-): Promise<{ path: string } | { stock_path: string }> {
-  if ("stock" in source) return { stock_path: source.stock };
-  const file = await prepare(source.file);
-  await prepareDisplay(api);
-  return upload(api, APPLICATION, file);
+  present: (asset: AssetSource) => Promise<void>,
+): Promise<void> {
+  if ("stock" in source) return present({ stock_path: source.stock });
+  const { extension, data } = await prepare(source.file);
+  const directory = `/ext/user_assets/${application}`;
+  const previous = await previousUpload(api, directory, application === SOUND_APPLICATION);
+  const path = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}${extension}`;
+
+  const { result } = await api.uploadAsset(application, path, data);
+  if (result !== "OK") throw new BusyError("invalid-response", "The BUSY Bar did not confirm the upload.");
+  await present({ path });
+  if (previous && previous !== path) await api.removeStorageFile(`${directory}/${previous}`);
 }
 
-/** Replaces the previous upload, so the extension never fills the device storage. */
-async function upload(api: BusyApi, application: string, { extension, data }: DeviceFile): Promise<{ path: string }> {
-  await api.deleteAssets(application);
-  const path = `${Date.now().toString(36)}${extension}`;
-  await api.uploadAsset(application, path, data);
-  return { path };
+async function previousUpload(api: BusyApi, directory: string, sound: boolean): Promise<string | undefined> {
+  try {
+    const { list } = await api.listStorage(directory);
+    // Only the latest upload in this owner's directory is a candidate for replacement.
+    return list
+      .filter(({ type, name }) => type === "file" && UPLOAD_NAME.test(name) && name.endsWith(".snd") === sound)
+      .map(({ name }) => name)
+      .sort()
+      .at(-1);
+  } catch (error) {
+    // The Bar creates this directory on the first upload. Until then, listing it returns 400.
+    if (error instanceof BusyError && error.status === 400) return undefined;
+    throw error;
+  }
 }
 
 /** Returns false when the request failed with one of the given HTTP statuses. */
