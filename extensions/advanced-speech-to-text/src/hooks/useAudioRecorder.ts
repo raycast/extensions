@@ -51,7 +51,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const isMountedRef = useRef(true);
   const activeAttemptIdRef = useRef(0);
   const recordingProcessRef = useRef<ChildProcess | null>(null);
-  const recordingPathRef = useRef<string | null>(null);
+  const inFlightRecordingPathRef = useRef<string | null>(null);
   const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
@@ -62,9 +62,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       activeAttemptIdRef.current += 1;
 
       const proc = recordingProcessRef.current;
-      const orphanPath = recordingPathRef.current;
+      const orphanPath = inFlightRecordingPathRef.current;
       recordingProcessRef.current = null;
-      recordingPathRef.current = null;
+      inFlightRecordingPathRef.current = null;
 
       if (proc) {
         proc.kill("SIGINT");
@@ -73,9 +73,10 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         clearInterval(durationIntervalRef.current);
         durationIntervalRef.current = null;
       }
-      if (orphanPath) {
+      // Only unlink if an active recording was interrupted mid-capture on unmount; never delete completed WAV files
+      if (proc && orphanPath) {
         unlink(orphanPath).catch(() => {
-          // Best-effort cleanup of abandoned recording on unmount
+          // Best-effort cleanup of interrupted in-flight recording on unmount
         });
       }
     };
@@ -152,12 +153,12 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
           return;
         }
         setError(ErrorTypes.RECORDING_FAILED);
-        recordingPathRef.current = null;
+        inFlightRecordingPathRef.current = null;
         setRecordingPath(null);
         setIsRecording(false);
       });
 
-      recordingPathRef.current = outputPath;
+      inFlightRecordingPathRef.current = outputPath;
       setRecordingPath(outputPath);
       setIsRecording(true);
       startTimeRef.current = Date.now();
@@ -211,13 +212,16 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         return;
       }
 
-      const targetPath = recordingPathRef.current;
+      const targetPath = inFlightRecordingPathRef.current;
       if (targetPath) {
         const validation = await validateAudioFile(targetPath);
         if (!validation.isValid) {
           throw new Error(validation.error || ErrorTypes.AUDIO_INVALID);
         }
       }
+
+      // Mark recording as finalized so unmount cleanup preserves the completed WAV file for Recording History
+      inFlightRecordingPathRef.current = null;
 
       if (isMountedRef.current && activeAttemptIdRef.current === stopAttemptId) {
         setIsRecording(false);
@@ -227,7 +231,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         return;
       }
       const errorMessage = err instanceof Error ? err.message : "Failed to stop recording";
-      recordingPathRef.current = null;
+      inFlightRecordingPathRef.current = null;
       setRecordingPath(null);
       setIsRecording(false);
       setError(errorMessage);
@@ -240,10 +244,10 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     activeAttemptIdRef.current += 1;
 
     const proc = recordingProcessRef.current;
-    const pathToDelete = recordingPathRef.current;
+    const pathToDelete = inFlightRecordingPathRef.current;
 
     recordingProcessRef.current = null;
-    recordingPathRef.current = null;
+    inFlightRecordingPathRef.current = null;
 
     if (durationIntervalRef.current) {
       clearInterval(durationIntervalRef.current);
