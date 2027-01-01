@@ -785,7 +785,7 @@
 /extensions/deep-research                                           @EvanZhouDev
 /extensions/deepcast                                                @mooxl @peter-gy @Popalay @MonsterDeveloper @YamenSharaf @EvanZhouDev @erics118 @riadhrebei @ishassan @shashankxrm @heyFlorentin @ridemountainpig @12ian34 @lambegraham
 /extensions/deepl-api-usage                                         @DophinL @pernielsentikaer
-/extensions/deepseeker                                              @ViGeng @degouville
+/extensions/deepseeker                                              @ViGeng @degouville @kkaylie
 /extensions/deepwiki                                                @viveknair @tofrankie @alexi-build @Ernest0-Production
 /extensions/default-web-browser-manager                             @clins1994 @pernielsentikaer @ElFitaFlores
 /extensions/defbro                                                  @jfernandogt @wmorland
@@ -1564,6 +1564,7 @@
 /extensions/inspiration-image                                       @zyxingdev
 /extensions/inspire-search                                          @errepuntopenco
 /extensions/instabox-manager                                        @ridemountainpig
+/extensions/instagram-dms                                           @krxshp
 /extensions/instagram-media-downloader                              @ridemountainpig @chrismessina
 /extensions/install-fonts                                           @sharksharkco
 /extensions/installed-extensions                                    @pernielsentikaer @tonka3000 @LitoMore @ridemountainpig @xmok @gfazioli @tofrankie @alexi-build
@@ -3385,7 +3386,7 @@
 /extensions/tabstash                                                @mkhnsn
 /extensions/tagesschau                                              @Cherubeam
 /extensions/tails                                                   @iambtshft
-/extensions/tailscale                                               @samlinville @rosszurowski @samlinville @itsmingjie @erics118 @brandenwagner @itsmatteomanf @MatteoGauthier @McKeev @noidwasavailable @chrismessina
+/extensions/tailscale                                               @samlinville @rosszurowski @samlinville @itsmingjie @erics118 @brandenwagner @itsmatteomanf @MatteoGauthier @McKeev @noidwasavailable @chrismessina @rhrabun
 /extensions/tailwindcss                                             @vimtor @cy-98 @emilshr @pernielsentikaer @ridemountainpig @ridemountainpig @jarntz @garrill @olafvanmidden @Hyftar @xmok @SuperAce100
 /extensions/tallinn-transport                                       @joramser
 /extensions/tally                                                   @xmok

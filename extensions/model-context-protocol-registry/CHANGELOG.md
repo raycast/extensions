@@ -4,6 +4,14 @@
 
 - Add Lyxar to the official registry: tasks, decisions, work plans, documents and diagrams shared by teams and AI agents. Hosted Streamable HTTP server at https://www.lyxar.ai/api/mcp with OAuth sign-in and an `mcp-remote` fallback for other clients. A Lyxar account is required. The free plan includes 500 MCP requests a day per account; standalone update checks and lease renewals count on a separate counter of 288 a day. Past a limit the server answers HTTP 429; paid plans raise the limits.
 
+## [Add Chroma Audio MCP Server] - 2026-12-31
+
+- Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
+
+- Add Fine Goods Gift Catalog to the official registry: free, read-only gift catalog for gift search, curated picks, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated affiliate links; Fine Goods may earn commissions. Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

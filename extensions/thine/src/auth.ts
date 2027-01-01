@@ -11,7 +11,7 @@ export const client = new OAuth.PKCEClient({
   providerName: "Thine",
   providerIcon: "extension-icon.png",
   revocationEndpoint: oauth + "revoke",
-  description: "Search your Thine meeting notes and conversations. Requires a Thine account with MCP access.",
+  description: "Search your Thine conversation summaries and meeting notes. Free includes the last 7 days.",
 });
 
 export class SignInError extends Error {}
