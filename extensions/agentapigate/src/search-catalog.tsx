@@ -8,7 +8,7 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { buildSafeCurlSnippet, fetchCatalogEndpoints } from "./lib/api";
+import { fetchCatalogEndpoints, tryBuildSafeCurlSnippet } from "./lib/api";
 
 export default function SearchCatalogCommand() {
   const { apiKey } = getPreferenceValues<Preferences.SearchCatalog>();
@@ -79,7 +79,7 @@ export default function SearchCatalogCommand() {
         />
       ) : (
         items.map((item) => {
-          const curlSnippet = buildSafeCurlSnippet(item);
+          const curlSnippet = tryBuildSafeCurlSnippet(item);
           return (
             <List.Item
               key={item.id}
@@ -94,11 +94,13 @@ export default function SearchCatalogCommand() {
               ]}
               actions={
                 <ActionPanel>
-                  <Action.CopyToClipboard
-                    title="Copy Curl Command"
-                    icon={Icon.Terminal}
-                    content={curlSnippet}
-                  />
+                  {curlSnippet !== null ? (
+                    <Action.CopyToClipboard
+                      title="Copy Curl Command"
+                      icon={Icon.Terminal}
+                      content={curlSnippet}
+                    />
+                  ) : null}
                   <Action.CopyToClipboard
                     title="Copy Endpoint ID"
                     icon={Icon.Clipboard}

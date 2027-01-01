@@ -2,9 +2,8 @@ export const AGENTAPIGATE_BASE_URL = "https://api.agentapigate.ai";
 export const RAYCAST_CLIENT_SOURCE = "raycast";
 
 const SAFE_API_ROUTE_PATH_RE = /^\/v1\/[A-Za-z0-9/_.-]+$/;
-const SAFE_PARAM_KEY_RE = /^[A-Za-z0-9_.-]+$/;
 const POWERSHELL_SINGLE_QUOTE_RE = /['\u2018\u2019\u201A\u201B]/g;
-const MAX_SAMPLE_DEPTH = 4;
+export const MAX_SAMPLE_DEPTH = 8;
 const MAX_RESULT_TITLE_LEN = 300;
 const MAX_RESULT_SNIPPET_LEN = 600;
 
@@ -126,62 +125,95 @@ export function quotePowerShellSingle(value: string): string {
   return `'${clean.replace(POWERSHELL_SINGLE_QUOTE_RE, (ch) => ch + ch)}'`;
 }
 
-function sanitizeSampleValue(rawVal: unknown, depth = 0): unknown {
-  if (depth > MAX_SAMPLE_DEPTH || rawVal === null || rawVal === undefined) {
-    return undefined;
-  }
-  if (typeof rawVal === "string") {
-    const cleaned = rawVal.replace(/[\r\n\0]/g, " ").trim();
-    return cleaned || undefined;
-  }
-  if (typeof rawVal === "number") {
-    return Number.isFinite(rawVal) ? rawVal : undefined;
-  }
-  if (typeof rawVal === "boolean") {
-    return rawVal;
-  }
-  if (Array.isArray(rawVal)) {
-    const cleanArr: unknown[] = [];
-    for (const item of rawVal) {
-      const sanitizedItem = sanitizeSampleValue(item, depth + 1);
-      if (sanitizedItem !== undefined) {
-        cleanArr.push(sanitizedItem);
-      }
-    }
-    return cleanArr.length > 0 ? cleanArr : undefined;
-  }
-  if (Object.prototype.toString.call(rawVal) === "[object Object]") {
-    const cleanObj: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(rawVal as Record<string, unknown>)) {
-      if (!SAFE_PARAM_KEY_RE.test(k)) continue;
-      const sanitizedVal = sanitizeSampleValue(v, depth + 1);
-      if (sanitizedVal !== undefined) {
-        cleanObj[k] = sanitizedVal;
-      }
-    }
-    return Object.keys(cleanObj).length > 0 ? cleanObj : undefined;
-  }
-  return undefined;
+const SAMPLE_PARAMS_ERROR_MESSAGE =
+  "Sample parameters exceed maximum nesting depth or contain unsupported non-JSON values.";
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Object.prototype.toString.call(value) === "[object Object]";
 }
 
-function sanitizeSampleEntries(
-  sampleParams?: Record<string, unknown>,
-): Array<[string, unknown]> {
-  if (
-    !sampleParams ||
-    Object.prototype.toString.call(sampleParams) !== "[object Object]"
-  ) {
-    return [];
+function assertJsonSampleValue(
+  value: unknown,
+  depth: number,
+  maxDepth: number,
+  ancestors: WeakSet<object>,
+): void {
+  if (depth > maxDepth) {
+    throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
   }
-  const entries: Array<[string, unknown]> = [];
-  for (const [rawKey, rawVal] of Object.entries(sampleParams)) {
-    if (!SAFE_PARAM_KEY_RE.test(rawKey)) continue;
-    const sanitizedVal = sanitizeSampleValue(rawVal, 0);
-    if (sanitizedVal !== undefined) {
-      entries.push([rawKey, sanitizedVal]);
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean"
+  ) {
+    return;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
+    }
+    return;
+  }
+  const isArray = Array.isArray(value);
+  if (!isArray && !isPlainObject(value)) {
+    // undefined, bigint, function, symbol, Date, Map, Set, class instances ...
+    throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
+  }
+  const obj = value as object;
+  if (ancestors.has(obj)) {
+    throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
+  }
+  ancestors.add(obj);
+  if (isArray) {
+    const arr = value as unknown[];
+    for (let i = 0; i < arr.length; i += 1) {
+      if (!(i in arr)) {
+        // sparse hole: JSON.stringify would silently turn it into null
+        throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
+      }
+      assertJsonSampleValue(arr[i], depth + 1, maxDepth, ancestors);
+    }
+  } else {
+    for (const v of Object.values(value as Record<string, unknown>)) {
+      assertJsonSampleValue(v, depth + 1, maxDepth, ancestors);
     }
   }
-  return entries;
+  // Only ancestors count as cycles; the same object reused in two sibling
+  // branches is still valid JSON.
+  ancestors.delete(obj);
+}
+
+/**
+ * Strict, non-mutating JSON validator for catalog `sample_params`.
+ * Returns the input object unchanged (every key, element, null, "", [] and {}
+ * is kept as-is) or throws when it is not representable as plain JSON or is
+ * nested deeper than `maxDepth`. Never drops fields or shifts array items.
+ */
+export function validateSampleParamsObject(
+  sampleParams: unknown,
+  maxDepth: number = MAX_SAMPLE_DEPTH,
+): Record<string, unknown> {
+  if (!isPlainObject(sampleParams)) {
+    throw new Error(SAMPLE_PARAMS_ERROR_MESSAGE);
+  }
+  assertJsonSampleValue(sampleParams, 0, maxDepth, new WeakSet<object>());
+  return sampleParams;
+}
+
+async function parseJsonObjectResponse<T>(
+  res: { json(): Promise<unknown> },
+  context: string,
+): Promise<T> {
+  let parsed: unknown;
+  try {
+    parsed = await res.json();
+  } catch {
+    throw new Error(`${context} returned an invalid JSON response.`);
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`${context} returned an unexpected response format.`);
+  }
+  return parsed as T;
 }
 
 export function buildSafeCurlSnippet(
@@ -200,16 +232,17 @@ export function buildSafeCurlSnippet(
       : (endpointOrPath.method || "GET").toUpperCase();
   const method = rawMethod === "POST" ? "POST" : "GET";
   const safePath = isSafeApiRoutePath(routePath) ? routePath : "/v1/catalog";
-  const sampleEntries =
-    typeof endpointOrPath === "string"
-      ? []
-      : sanitizeSampleEntries(endpointOrPath.sample_params);
+  const validParams: Record<string, unknown> =
+    typeof endpointOrPath === "string" ||
+    endpointOrPath.sample_params === undefined
+      ? {}
+      : validateSampleParamsObject(endpointOrPath.sample_params);
 
   const quoteLiteral =
     platform === "win32" ? quotePowerShellSingle : quotePosixSingle;
 
   if (method === "POST") {
-    const bodyObj = Object.fromEntries(sampleEntries);
+    const bodyObj = validParams;
     const bodyJson = JSON.stringify(bodyObj);
     const targetUrl = `${AGENTAPIGATE_BASE_URL}${safePath}`;
     if (platform === "win32") {
@@ -219,14 +252,16 @@ export function buildSafeCurlSnippet(
   }
 
   const qs = new URLSearchParams();
-  for (const [k, v] of sampleEntries) {
+  for (const [k, v] of Object.entries(validParams)) {
     if (Array.isArray(v)) {
-      const allPrimitive = v.every(
-        (item) =>
-          typeof item === "string" ||
-          typeof item === "number" ||
-          typeof item === "boolean",
-      );
+      const allPrimitive =
+        v.length > 0 &&
+        v.every(
+          (item) =>
+            typeof item === "string" ||
+            typeof item === "number" ||
+            typeof item === "boolean",
+        );
       if (allPrimitive) {
         for (const item of v) {
           qs.append(k, String(item));
@@ -234,10 +269,10 @@ export function buildSafeCurlSnippet(
       } else {
         qs.set(k, JSON.stringify(v));
       }
-    } else if (v && typeof v === "object") {
+    } else if (v !== null && typeof v === "object") {
       qs.set(k, JSON.stringify(v));
     } else {
-      qs.set(k, String(v));
+      qs.set(k, v === null ? "null" : String(v));
     }
   }
   if (!qs.has("format")) {
@@ -249,6 +284,19 @@ export function buildSafeCurlSnippet(
     return `curl.exe -s -X GET ${quoteLiteral(fullUrl)} -H "Authorization: Bearer $env:AGENTAPIGATE_API_KEY" -H ${quoteLiteral("X-Client-Source: raycast")}`;
   }
   return `curl -s -X GET ${quoteLiteral(fullUrl)} \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H ${quoteLiteral("X-Client-Source: raycast")}`;
+}
+
+export function tryBuildSafeCurlSnippet(
+  endpointOrPath:
+    | string
+    | Pick<CatalogEndpointItem, "route_path" | "method" | "sample_params">,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  try {
+    return buildSafeCurlSnippet(endpointOrPath, platform);
+  } catch {
+    return null;
+  }
 }
 
 export function buildRaycastHeaders(apiKey?: string): Record<string, string> {
@@ -281,10 +329,12 @@ export async function fetchCatalogEndpoints(
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Catalog request", res.status));
   }
-  const payload = (await res.json()) as {
-    data?: { endpoints?: CatalogEndpointItem[] };
-  };
-  return payload.data?.endpoints ?? [];
+  const payload = await parseJsonObjectResponse<{
+    data?: { endpoints?: unknown };
+  }>(res, "Catalog request");
+  return Array.isArray(payload.data?.endpoints)
+    ? (payload.data.endpoints as CatalogEndpointItem[])
+    : [];
 }
 
 export async function extractWebpageToMarkdown(
@@ -304,7 +354,7 @@ export async function extractWebpageToMarkdown(
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Extraction", res.status));
   }
-  const payload = (await res.json()) as {
+  const payload = await parseJsonObjectResponse<{
     meta?: { cost_usd?: number };
     data?: {
       markdown?: unknown;
@@ -312,7 +362,7 @@ export async function extractWebpageToMarkdown(
       text?: unknown;
       title?: unknown;
     };
-  };
+  }>(res, "Extraction");
   const rawMd = [
     payload.data?.markdown,
     payload.data?.content,
@@ -351,13 +401,13 @@ export async function searchLiveWebResults(
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Web search", res.status));
   }
-  const payload = (await res.json()) as {
+  const payload = await parseJsonObjectResponse<{
     data?: {
       items?: unknown[];
       results?: unknown[];
       organic?: unknown[];
     };
-  };
+  }>(res, "Web search");
   const rawList =
     payload.data?.items ?? payload.data?.results ?? payload.data?.organic ?? [];
   if (!Array.isArray(rawList)) {
