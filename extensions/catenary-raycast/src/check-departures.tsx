@@ -488,6 +488,8 @@ function groupTrips(trips: FlatTripEntry[]) {
     }
     groups[key].trips.push(trip);
   }
+  // A group can combine several platforms, each with its own sorted trips
+  for (const group of Object.values(groups)) group.trips.sort((a, b) => a.when - b.when);
   return Object.values(groups).sort((a, b) => a.trips[0].when - b.trips[0].when);
 }
 
