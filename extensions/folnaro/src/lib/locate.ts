@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,12 @@ export const BUNDLE_ID = "app.folnaro.mac";
 
 /** Path of the helper inside the app bundle (docs/mcp/README.md, "Where the server lives"). */
 export const HELPER_IN_BUNDLE = join("Contents", "MacOS", "folnaro-mcp");
+
+/** What macOS itself requires of Folnaro's helper: signed by the Mac App Store or by Folnaro's team. */
+const HELPER_REQUIREMENT =
+  'identifier "app.folnaro.mac.mcp" and anchor apple generic and (certificate leaf[field.1.2.840.113635.100.6.1.9] ' +
+  "or certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] " +
+  'and certificate leaf[subject.OU] = "AY9VQ7X6DM")';
 
 export interface HelperCommand {
   command: string;
@@ -25,12 +32,27 @@ export interface LocateOptions {
   spotlightPaths?: () => string[];
   exists?: (path: string) => boolean;
   isExecutable?: (path: string) => boolean;
+  /** Whether a helper found through Spotlight carries Folnaro's signature. */
+  isSigned?: (path: string) => boolean;
   home?: string;
 }
 
 function defaultIsExecutable(path: string): boolean {
   try {
     accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Checks the helper's code signature; any app can claim Folnaro's bundle ID, but not its signature. */
+export function isSignedHelper(path: string): boolean {
+  try {
+    execFileSync("/usr/bin/codesign", ["--verify", `-R=${HELPER_REQUIREMENT}`, path], {
+      stdio: "ignore",
+      timeout: 5000,
+    });
     return true;
   } catch {
     return false;
@@ -45,6 +67,7 @@ export function candidateApps(home: string = homedir()): string[] {
 /**
  * Finds the helper to start. Throws `appNotInstalled` when no Folnaro.app is found, and
  * `helperMissing` when the app is there but has no executable folnaro-mcp (an old or damaged copy).
+ * Spotlight also finds apps in places like Downloads, so a helper from there must carry Folnaro's signature.
  */
 export function locateHelper(options: LocateOptions = {}): HelperCommand {
   const exists = options.exists ?? existsSync;
@@ -70,7 +93,12 @@ export function locateHelper(options: LocateOptions = {}): HelperCommand {
   const apps = candidateApps(options.home);
   let app = apps.find((path) => exists(path));
   if (!app && options.spotlightPaths) {
-    app = options.spotlightPaths().find((path) => path.endsWith(".app") && exists(path));
+    const isSigned = options.isSigned ?? isSignedHelper;
+    app = options.spotlightPaths().find((path) => {
+      if (!path.endsWith(".app") || !exists(path)) return false;
+      const helper = join(path, HELPER_IN_BUNDLE);
+      return !exists(helper) || isSigned(helper);
+    });
   }
   if (!app) {
     throw new FolnaroError("appNotInstalled", "Folnaro.app was not found.");

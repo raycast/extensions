@@ -9,7 +9,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { useEffect, useRef } from "react";
 import { FolnaroError } from "./errors";
@@ -133,13 +133,23 @@ export function showErrorHud(error: unknown): Promise<void> {
   return showHUD(errorHud(error));
 }
 
-/** Writes a document's PDF to the extension's support folder, in place of the one before, and returns its path. */
+/** How long a saved PDF is left alone: `open` and Quick Look return before the viewer has read the file. */
+const PDF_KEEP_MS = 60_000;
+
+/**
+ * Writes a document's PDF to a folder of its own in the extension's support folder and returns its path.
+ * PDFs saved more than a minute ago are removed; a newer one may belong to a preview that is still opening.
+ */
 export async function savePdf(api: FolnaroApi, documentId: string): Promise<string> {
   const { meta, bytes } = await api.documentPdf(documentId);
   const folder = join(environment.supportPath, "pdf");
-  rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
-  const path = join(folder, basename(meta.file_name || `${documentId}.pdf`));
+  for (const name of readdirSync(folder)) {
+    const entry = join(folder, name);
+    const saved = statSync(entry, { throwIfNoEntry: false })?.mtimeMs;
+    if (saved !== undefined && Date.now() - saved > PDF_KEEP_MS) rmSync(entry, { recursive: true, force: true });
+  }
+  const path = join(mkdtempSync(join(folder, "preview-")), basename(meta.file_name || `${documentId}.pdf`));
   writeFileSync(path, bytes);
   return path;
 }
