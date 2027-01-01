@@ -10932,6 +10932,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
   },
+  {
+    name: "cheapcarrent",
+    title: "CheapCarRent",
+    description:
+      "Search car rental offers on CheapCarRent. Official server run by CheapCarRent. Two free, read-only tools: list_locations lists supported cities and airports, and search_cars returns up to 8 offers for one place and dates. The server cannot book, pay, or look up a customer. Bookings are completed on cheapcarent.com, where an online booking fee of 17% applies and the rest is paid at pick-up. No account or API key required. Hosted Streamable HTTP server at https://cheapcarent.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients.",
+    icon: getFavicon("https://cheapcarent.com/"),
+    homepage: "https://cheapcarent.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cheapcarent.com/mcp"],
+    },
+    remoteUrl: "https://cheapcarent.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
