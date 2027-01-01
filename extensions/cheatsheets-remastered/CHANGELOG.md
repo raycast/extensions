@@ -1,6 +1,6 @@
 # Cheatsheets Remastered Changelog
 
-## [Add Windows Support] - {PR_MERGE_DATE}
+## [Add Windows Support] - 2027-01-01
 
 - Browse, search, and manage cheatsheets on Windows with native keyboard shortcuts.
 - Import local Markdown files from Windows paths.
