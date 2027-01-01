@@ -1,5 +1,9 @@
 # Visual Studio Code - Project Manager Changelog
 
+## [Consistent Visual Studio Code Icon] - {PR_MERGE_DATE}
+
+- The command now uses the same icon and size as Visual Studio Code in Raycast.
+
 ## [Windows Support] - 2026-12-27
 
 - Added Windows support (closes #30245)

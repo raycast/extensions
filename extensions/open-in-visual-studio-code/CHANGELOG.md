@@ -1,5 +1,9 @@
 # Open in Visual Studio Code Changelog
 
+## [Consistent Visual Studio Code Icon] - {PR_MERGE_DATE}
+
+- The command now uses the same icon and size as Visual Studio Code in Raycast.
+
 ## [Fix: Localized File Explorer Support] - 2025-12-19
 
 - Fixed compatibility with localized File Explorer names by using frontmost application detection
