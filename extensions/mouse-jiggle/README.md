@@ -2,6 +2,8 @@
 
 A Raycast extension that continuously jiggles the mouse cursor to prevent your Mac from sleeping, keep Microsoft Teams status active, or any other purpose requiring periodic mouse movement.
 
+The gray mouse identifies both Start Mouse Jiggle and Stop Mouse Jiggle in Raycast.
+
 ## Features
 
 - **Zero dependencies** — Uses macOS's built-in Swift interpreter, no Homebrew or external tools required
