@@ -209,27 +209,15 @@ function cleanText(raw: string, mode: "auto" | "text" | "code"): { cleaned: stri
 function isCopiedFileName(text: string, file: string): boolean {
   if (text !== basename(text)) return false;
 
-  let path = file;
-  if (file.startsWith("file:")) {
-    try {
-      const url = new URL(file);
-      // On macOS, fileURLToPath rejects network hosts, but the URL still contains the file name.
-      if (url.hostname && process.platform !== "win32") return text === basename(decodeURIComponent(url.pathname));
-      path = fileURLToPath(url);
-    } catch {
-      // Preserve the copied file if its URL cannot be decoded.
-      return true;
-    }
-  }
-
-  if (text === basename(path)) return true;
-
-  // With multiple files, Raycast can report the name of a sibling, including a dangling symlink.
   try {
+    const path = file.startsWith("file:") ? fileURLToPath(file) : file;
+    if (text === basename(path)) return true;
+
+    // With multiple files, Raycast can report the name of a sibling, including a dangling symlink.
     return lstatSync(join(dirname(path), text), { throwIfNoEntry: false }) !== undefined;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === "EACCES" || code === "EPERM";
+  } catch {
+    // Preserve the files if a remote URL (on macOS) or a filesystem error prevents the check.
+    return true;
   }
 }
 
