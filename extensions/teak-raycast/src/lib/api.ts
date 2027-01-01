@@ -1,45 +1,36 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import {
-  type CreateCardInput,
-  createTeakClient,
-  TeakApiError,
-  type TeakClient,
-  type TokenProvider,
-  type UpdateCardInput,
+import { Effect } from "effect";
+import type {
+  TeakClient as Client,
+  CreateCardInput,
+  UpdateCardInput,
 } from "teak-sdk";
-import {
-  RaycastApiError,
-  type RaycastApiErrorCode,
-  toErrorCode,
-} from "./apiErrors";
+import { TeakClient } from "teak-sdk/effect";
+import { RaycastApiError } from "./apiErrors";
 import {
   type CardsResponse,
+  decodeCardsPage,
+  decodeQuickSave,
+  decodeRaycastCard,
   type FolderCardsResult,
   type FoldersResponse,
-  parseCardsPageResponse,
-  parseFolder,
-  parseFolderCardsResult,
-  parseFoldersResponse,
-  parseQuickSaveResponse,
-  parseRaycastCard,
-  parseTagOperation,
-  parseTagsResponse,
+  folderCardsView,
+  folderView,
   type QuickSaveResponse,
   type RaycastCard,
   type RaycastFolder,
   type RaycastTagOperation,
   type TagsResponse,
-} from "./apiParsers";
-import { getApiBaseUrl } from "./constants";
+  tagOperationView,
+} from "./apiSchemas";
 import { HIDDEN_TAGS } from "./hiddenTags";
-import {
-  authorizeTeak,
-  getStoredTeakAccessToken,
-  reauthorizeTeak,
-  TeakDiscoveryError,
-} from "./oauth";
 import type { RaycastCardType, RaycastSort } from "./searchFilters";
+import { withRaycastErrors } from "./teak";
+
+// The Teak calls Raycast makes, each an Effect on teak-sdk/effect's
+// TeakClient that fails with a RaycastApiError. Run them with `runTeak`
+// (actions, AI tools, no-view commands) or read them through atoms (views).
 
 export {
   getRecoveryHint,
@@ -59,14 +50,16 @@ export type {
   RaycastTagOperation,
   TagSummary,
   TagsResponse,
-} from "./apiParsers";
+} from "./apiSchemas";
+export type { AuthMode } from "./oauth";
+export { runTeak } from "./teak";
 
 /**
  * The SDK's card list filters as Raycast's views set them: one type, the
  * sorts Raycast offers, and the detail fields it always asks for.
  */
 export type CardSearchInput = Omit<
-  NonNullable<Parameters<TeakClient["cards"]["list"]>[0]>,
+  NonNullable<Parameters<Client["cards"]["list"]>[0]>,
   "include" | "sort" | "type"
 > & {
   sort?: RaycastSort;
@@ -77,286 +70,112 @@ const CARD_DETAIL_INCLUDE = "content,metadata,processing";
 
 export type { CreateCardInput, UpdateCardInput } from "teak-sdk";
 
-export type AuthMode = "interactive" | "silent";
-
-const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
-
-const getRequestTimeoutMs = (): number => {
-  const parsed = Number.parseInt(
-    process.env.TEAK_API_REQUEST_TIMEOUT_MS ?? "",
-    10,
+/** One call on the client, with Raycast's errors. */
+const teak = <A>(
+  call: (
+    client: TeakClient["Service"],
+  ) => Effect.Effect<
+    A,
+    import("teak-sdk/effect").TeakApiError | RaycastApiError
+  >,
+) =>
+  withRaycastErrors(
+    Effect.gen(function* () {
+      return yield* call(yield* TeakClient);
+    }),
   );
-  return Number.isFinite(parsed) && parsed > 0
-    ? parsed
-    : DEFAULT_REQUEST_TIMEOUT_MS;
-};
 
-const logApiRequestFailure = (
-  context: Record<string, unknown>,
-  error?: unknown,
-) => {
-  console.error("[Teak Raycast] API request failed", {
-    ...context,
-    error:
-      error instanceof Error
-        ? {
-            message: error.message,
-            name: error.name,
-          }
-        : error,
-  });
-};
-
-const withLoopbackFallback = (url: string): string => {
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(url);
-  } catch {
-    return url;
-  }
-  const hostname = parsedUrl.hostname.toLowerCase();
-  if (hostname !== "localhost" && !hostname.endsWith(".localhost")) {
-    return url;
-  }
-  parsedUrl.hostname = "127.0.0.1";
-  return parsedUrl.toString();
-};
-
-// A local API on `localhost` may only answer on 127.0.0.1, so a failed
-// request is tried once more there before it counts as a network failure.
-const fetchWithLoopbackFallback = (async (
-  input: RequestInfo | URL,
-  init?: RequestInit,
-) => {
-  const url = input instanceof Request ? input.url : String(input);
-  try {
-    return await fetch(url, init);
-  } catch (requestError) {
-    const fallbackUrl = withLoopbackFallback(url);
-    if (fallbackUrl === url) {
-      logApiRequestFailure(
-        { method: init?.method ?? "GET", url },
-        requestError,
-      );
-      throw requestError;
-    }
-    try {
-      return await fetch(fallbackUrl, init);
-    } catch (fallbackError) {
-      logApiRequestFailure(
-        { fallbackUrl, method: init?.method ?? "GET", url },
-        fallbackError,
-      );
-      throw fallbackError;
-    }
-  }
-}) as typeof fetch;
-
-const tokenProviderFor = (auth: AuthMode): TokenProvider => {
-  const throwDiscoveryAsNetwork = (error: unknown): never => {
-    throw error instanceof TeakDiscoveryError
-      ? new RaycastApiError("NETWORK_ERROR")
-      : error;
-  };
-  return {
-    getAccessToken: async () => {
-      const accessToken = await (
-        auth === "silent" ? getStoredTeakAccessToken() : authorizeTeak()
-      ).catch(throwDiscoveryAsNetwork);
-      if (!accessToken) {
-        throw new RaycastApiError("SIGN_IN_REQUIRED", 401);
-      }
-      return accessToken;
-    },
-    onUnauthorized: (): Promise<string | null> | null =>
-      auth === "interactive"
-        ? reauthorizeTeak().catch(throwDiscoveryAsNetwork)
-        : null,
-  };
-};
-
-const raycastCodeFor = (error: TeakApiError): RaycastApiErrorCode => {
-  switch (error.status) {
-    case 401:
-      // A missing, expired or revoked sign-in: the browser sign-in is done again.
-      return "SIGN_IN_REQUIRED";
-    case 404:
-      return toErrorCode(error.code, "NOT_FOUND");
-    case 429:
-      return "RATE_LIMITED";
-    default:
-      return toErrorCode(error.code, "REQUEST_FAILED");
-  }
-};
-
-const toRaycastError = (error: unknown): unknown => {
-  if (!(error instanceof TeakApiError)) {
-    return error;
-  }
-  if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") {
-    return new RaycastApiError("NETWORK_ERROR");
-  }
-  if (error.code === "PARSE_ERROR" && (error.status ?? 0) < 400) {
-    return new RaycastApiError("REQUEST_FAILED", error.status);
-  }
-  const code = raycastCodeFor(error);
-  logApiRequestFailure({
-    code,
-    message: error.message,
-    requestId: error.requestId,
-    status: error.status,
-  });
-  return new RaycastApiError(code, error.status);
-};
-
-const withClient = async <T>(
-  auth: AuthMode,
-  call: (client: TeakClient) => Promise<T>,
-): Promise<T> => {
-  const tokenProvider = tokenProviderFor(auth);
-  const client = createTeakClient({
-    baseUrl: getApiBaseUrl(),
-    fetch: fetchWithLoopbackFallback,
-    timeoutMs: getRequestTimeoutMs(),
-    tokenProvider,
-    userAgent: "teak-raycast",
-  });
-  try {
-    return await call(client);
-  } catch (error) {
-    throw toRaycastError(error);
-  }
-};
-
-const requireCardId = (cardId: string): string => {
+const requireCardId = (cardId: string) => {
   const normalizedCardId = cardId.trim();
-  if (!normalizedCardId) {
-    throw new RaycastApiError("INVALID_INPUT");
-  }
-  return normalizedCardId;
+  return normalizedCardId
+    ? Effect.succeed(normalizedCardId)
+    : Effect.fail(new RaycastApiError("INVALID_INPUT"));
 };
+
+const onCard = <A>(
+  cardId: string,
+  call: (
+    client: TeakClient["Service"],
+    id: string,
+  ) => Effect.Effect<
+    A,
+    import("teak-sdk/effect").TeakApiError | RaycastApiError
+  >,
+) =>
+  Effect.flatMap(requireCardId(cardId), (id) =>
+    teak((client) => call(client, id)),
+  );
 
 export const createCard = (
   input: CreateCardInput,
-  auth: AuthMode,
-): Promise<QuickSaveResponse> =>
-  withClient(auth, async (client) =>
-    parseQuickSaveResponse(await client.cards.create(input)),
-  );
+): Effect.Effect<QuickSaveResponse, RaycastApiError, TeakClient> =>
+  teak((client) => Effect.flatMap(client.cards.create(input), decodeQuickSave));
 
-export const quickSaveCard = (
-  input: string | CreateCardInput,
-  auth: AuthMode,
-): Promise<QuickSaveResponse> =>
-  createCard(typeof input === "string" ? { content: input } : input, auth);
+export const quickSaveCard = (input: string | CreateCardInput) =>
+  createCard(typeof input === "string" ? { content: input } : input);
 
 export const searchCards = (
   input: CardSearchInput,
-  auth: AuthMode,
-): Promise<CardsResponse> =>
-  withClient(auth, async (client) =>
-    parseCardsPageResponse(
-      await client.cards.list({ ...input, include: CARD_DETAIL_INCLUDE }),
+): Effect.Effect<CardsResponse, RaycastApiError, TeakClient> =>
+  teak((client) =>
+    Effect.flatMap(
+      client.cards.list({ ...input, include: CARD_DETAIL_INCLUDE }),
+      decodeCardsPage,
     ),
   );
 
-export const hasHiddenCards = async (auth: AuthMode): Promise<boolean> => {
-  const pages = await Promise.all(
-    HIDDEN_TAGS.map((tag) => searchCards({ limit: 1, tag }, auth)),
-  );
-  return pages.some((page) => page.items.length > 0);
-};
+export const hasHiddenCards: Effect.Effect<
+  boolean,
+  RaycastApiError,
+  TeakClient
+> = Effect.map(
+  Effect.forEach(HIDDEN_TAGS, (tag) => searchCards({ limit: 1, tag }), {
+    concurrency: "unbounded",
+  }),
+  (pages) => pages.some((page) => page.items.length > 0),
+);
 
-export const getFavoriteCards = (
-  input: CardSearchInput,
-  auth: AuthMode,
-): Promise<CardsResponse> => searchCards({ ...input, favorited: true }, auth);
+export const getFavoriteCards = (input: CardSearchInput) =>
+  searchCards({ ...input, favorited: true });
 
-// The id check runs inside the client call so a blank id rejects like any
-// other request failure instead of throwing synchronously.
+const asCard = Effect.flatMap(decodeRaycastCard);
+
 export const getCardById = (
   cardId: string,
-  auth: AuthMode,
-): Promise<RaycastCard> =>
-  withClient(auth, async (client) =>
-    parseRaycastCard(await client.cards.get(requireCardId(cardId))),
+): Effect.Effect<RaycastCard, RaycastApiError, TeakClient> =>
+  onCard(cardId, (client, id) => asCard(client.cards.get(id)));
+
+export const updateCard = (cardId: string, input: UpdateCardInput) =>
+  onCard(cardId, (client, id) => asCard(client.cards.update(id, input)));
+
+export const setCardFavorite = (cardId: string, isFavorited: boolean) =>
+  onCard(cardId, (client, id) =>
+    asCard(client.cards.setFavorite(id, isFavorited)),
   );
 
-export const updateCard = (
-  cardId: string,
-  input: UpdateCardInput,
-  auth: AuthMode,
-): Promise<RaycastCard> =>
-  withClient(auth, async (client) =>
-    parseRaycastCard(await client.cards.update(requireCardId(cardId), input)),
+export const setCardArchived = (cardId: string, isArchived: boolean) =>
+  onCard(cardId, (client, id) =>
+    asCard(client.cards.setArchived(id, isArchived)),
   );
 
-export const setCardFavorite = (
-  cardId: string,
-  isFavorited: boolean,
-  auth: AuthMode,
-): Promise<RaycastCard> =>
-  withClient(auth, async (client) =>
-    parseRaycastCard(
-      await client.cards.setFavorite(requireCardId(cardId), isFavorited),
+export const setCardDone = (cardId: string, done: boolean) =>
+  onCard(cardId, (client, id) => asCard(client.cards.setDone(id, done)));
+
+export const refreshCard = (cardId: string) =>
+  Effect.asVoid(onCard(cardId, (client, id) => client.cards.refresh(id)));
+
+export const softDeleteCard = (cardId: string) =>
+  Effect.asVoid(onCard(cardId, (client, id) => client.cards.delete(id)));
+
+export const restoreCard = (cardId: string) =>
+  Effect.asVoid(onCard(cardId, (client, id) => client.cards.restore(id)));
+
+export const permanentlyDeleteCard = (cardId: string) =>
+  Effect.asVoid(
+    onCard(cardId, (client, id) =>
+      client.cards.delete(id, { permanent: true }),
     ),
   );
-
-export const setCardArchived = (
-  cardId: string,
-  isArchived: boolean,
-  auth: AuthMode,
-): Promise<RaycastCard> =>
-  withClient(auth, async (client) =>
-    parseRaycastCard(
-      await client.cards.setArchived(requireCardId(cardId), isArchived),
-    ),
-  );
-
-export const setCardDone = (
-  cardId: string,
-  done: boolean,
-  auth: AuthMode,
-): Promise<RaycastCard> =>
-  withClient(auth, async (client) =>
-    parseRaycastCard(await client.cards.setDone(requireCardId(cardId), done)),
-  );
-
-export const refreshCard = async (
-  cardId: string,
-  auth: AuthMode,
-): Promise<void> => {
-  await withClient(auth, (client) =>
-    client.cards.refresh(requireCardId(cardId)),
-  );
-};
-
-export const softDeleteCard = async (
-  cardId: string,
-  auth: AuthMode,
-): Promise<void> => {
-  await withClient(auth, (client) =>
-    client.cards.delete(requireCardId(cardId)),
-  );
-};
-
-export const restoreCard = async (
-  cardId: string,
-  auth: AuthMode,
-): Promise<void> => {
-  await withClient(auth, (client) =>
-    client.cards.restore(requireCardId(cardId)),
-  );
-};
-
-export const permanentlyDeleteCard = async (
-  cardId: string,
-  auth: AuthMode,
-): Promise<void> => {
-  await withClient(auth, (client) =>
-    client.cards.delete(requireCardId(cardId), { permanent: true }),
-  );
-};
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   avif: "image/avif",
@@ -388,118 +207,130 @@ export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-const requireWebUrl = (url: string): string => {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new RaycastApiError("REQUEST_FAILED");
-  }
-  if (
-    parsed.protocol === "https:" ||
-    (parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname))
-  ) {
-    return parsed.href;
-  }
-  throw new RaycastApiError("REQUEST_FAILED");
+const requireWebUrl = (url: string) => {
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  return parsed &&
+    (parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname)))
+    ? Effect.succeed(parsed.href)
+    : Effect.fail(new RaycastApiError("REQUEST_FAILED"));
 };
 
-export const saveFileCard = async (
+const fileSizeOf = (filePath: string) =>
+  Effect.tryPromise({
+    try: () => stat(filePath),
+    catch: () => new RaycastApiError("FILE_UNREADABLE"),
+  });
+
+const fileBytes = (filePath: string) =>
+  Effect.tryPromise({
+    try: () => readFile(filePath),
+    catch: () => new RaycastApiError("FILE_UNREADABLE"),
+  });
+
+export const saveFileCard = Effect.fn("saveFileCard")(function* (
   filePath: string,
   input: { source: string; tags?: string[] },
-  auth: AuthMode,
-): Promise<QuickSaveResponse> => {
+) {
   const fileName = basename(filePath);
-  const { size: fileSize } = await stat(filePath);
+  const { size: fileSize } = yield* fileSizeOf(filePath);
   if (fileSize > MAX_UPLOAD_BYTES) {
-    throw new RaycastApiError("INVALID_INPUT");
+    return yield* Effect.fail(new RaycastApiError("INVALID_INPUT"));
   }
   const mimeType = mimeTypeForFile(filePath);
-  return withClient(auth, async (client) => {
-    const upload = await client.uploads.create({
-      fileName,
-      fileSize,
-      mimeType,
-    });
-    const { fileEtag } = await client.uploads.putFile(
-      requireWebUrl(upload.uploadUrl),
-      await readFile(filePath),
-      mimeType,
-    );
-    return parseQuickSaveResponse(
-      await client.cards.create({
-        fileEtag,
-        fileKey: upload.fileKey,
+  return yield* teak((client) =>
+    Effect.gen(function* () {
+      const upload = yield* client.uploads.create({
         fileName,
         fileSize,
         mimeType,
-        source: input.source,
-        tags: input.tags,
-      }),
-    );
-  });
-};
-
-export const listTags = (auth: AuthMode): Promise<TagsResponse> =>
-  withClient(auth, async (client) =>
-    parseTagsResponse(await client.tags.list()),
+      });
+      const { fileEtag } = yield* client.uploads.putFile(
+        yield* requireWebUrl(upload.uploadUrl),
+        new Uint8Array(yield* fileBytes(filePath)),
+        mimeType,
+      );
+      return yield* decodeQuickSave(
+        yield* client.cards.create({
+          fileEtag,
+          fileKey: upload.fileKey,
+          fileName,
+          fileSize,
+          mimeType,
+          source: input.source,
+          tags: input.tags,
+        }),
+      );
+    }),
   );
+});
+
+export const listTags: Effect.Effect<
+  TagsResponse,
+  RaycastApiError,
+  TeakClient
+> = teak((client) =>
+  Effect.map(client.tags.list(), (tags) => ({ items: tags.items })),
+);
 
 export const startTagOperation = (
   operation:
     | { kind: "delete"; tag: string }
     | { kind: "merge"; into: string; tag: string }
     | { kind: "rename"; tag: string; to: string },
-  auth: AuthMode,
-): Promise<RaycastTagOperation> =>
-  withClient(auth, async (client) => {
+): Effect.Effect<RaycastTagOperation, RaycastApiError, TeakClient> =>
+  teak((client) => {
     switch (operation.kind) {
       case "delete":
-        return parseTagOperation(await client.tags.delete(operation.tag));
+        return Effect.map(client.tags.delete(operation.tag), tagOperationView);
       case "merge":
-        return parseTagOperation(
-          await client.tags.merge(operation.tag, operation.into),
+        return Effect.map(
+          client.tags.merge(operation.tag, operation.into),
+          tagOperationView,
         );
       default:
-        return parseTagOperation(
-          await client.tags.rename(operation.tag, operation.to),
+        return Effect.map(
+          client.tags.rename(operation.tag, operation.to),
+          tagOperationView,
         );
     }
   });
 
-export const getTagOperation = (
-  operationId: string,
-  auth: AuthMode,
-): Promise<RaycastTagOperation> =>
-  withClient(auth, async (client) =>
-    parseTagOperation(await client.tags.operation(operationId)),
+export const getTagOperation = (operationId: string) =>
+  teak((client) =>
+    Effect.map(client.tags.operation(operationId), tagOperationView),
   );
 
-export const listFolders = (auth: AuthMode): Promise<FoldersResponse> =>
-  withClient(auth, async (client) =>
-    parseFoldersResponse(await client.folders.list()),
-  );
+export const listFolders: Effect.Effect<
+  FoldersResponse,
+  RaycastApiError,
+  TeakClient
+> = teak((client) =>
+  Effect.map(client.folders.list(), (folders) => ({
+    items: folders.items.map(folderView),
+  })),
+);
 
-export const createSmartFolder = (
-  input: { name: string; query: string },
-  auth: AuthMode,
-): Promise<RaycastFolder> =>
-  withClient(auth, async (client) =>
-    parseFolder(await client.folders.create({ ...input, kind: "smart" })),
-  ).catch((error: unknown) => {
-    // Creating a folder conflicts only with a folder of the same name.
-    throw error instanceof RaycastApiError && error.code === "CONFLICT"
-      ? new RaycastApiError("FOLDER_EXISTS", 409)
-      : error;
-  });
+export const createSmartFolder = (input: {
+  name: string;
+  query: string;
+}): Effect.Effect<RaycastFolder, RaycastApiError, TeakClient> =>
+  teak((client) =>
+    Effect.map(client.folders.create({ ...input, kind: "smart" }), folderView),
+  ).pipe(
+    Effect.mapError((error) =>
+      error.code === "CONFLICT"
+        ? new RaycastApiError("FOLDER_EXISTS", 409)
+        : error,
+    ),
+  );
 
 export const addCardToFolder = (
   folderId: string,
   cardId: string,
-  auth: AuthMode,
-): Promise<FolderCardsResult> =>
-  withClient(auth, async (client) =>
-    parseFolderCardsResult(
-      await client.folders.addCards(folderId, [requireCardId(cardId)]),
+): Effect.Effect<FolderCardsResult, RaycastApiError, TeakClient> =>
+  Effect.flatMap(requireCardId(cardId), (id) =>
+    teak((client) =>
+      Effect.map(client.folders.addCards(folderId, [id]), folderCardsView),
     ),
   );

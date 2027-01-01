@@ -1,5 +1,9 @@
 # Mozilla Firefox Changelog
 
+## [Add LibreWolf support] - 2027-01-01
+
+- Select LibreWolf in Firefox Application to search its bookmarks and history and open results in LibreWolf on macOS and Windows.
+
 ## [Missing Profile Database Fix] - 2026-11-22
 
 - New Tab, Search History and Search Bookmarks no longer crash with "The database does not exist" when no Firefox `places.sqlite` is found. They show the Firefox not installed screen again (`@raycast/utils` 2.3.3 no longer throws while rendering)

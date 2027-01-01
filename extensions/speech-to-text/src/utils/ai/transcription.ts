@@ -1,8 +1,9 @@
 import Groq from "groq-sdk";
 import fs from "fs-extra";
 import { getPreferenceValues } from "@raycast/api";
-import { TranscriptionModelId, TranscriptionResult } from "../../types";
+import { ErrorTypes, TranscriptionModelId, TranscriptionResult } from "../../types";
 import { buildCompletePrompt } from "../../constants";
+import { prepareAudioForUpload } from "../audio";
 import path from "path";
 
 function isTranscriptionResult(data: unknown): data is TranscriptionResult {
@@ -43,7 +44,8 @@ export async function transcribeAudio(
       apiKey: preferences.apiKey,
     });
 
-    const fileBuffer = fs.createReadStream(filePath);
+    const uploadPath = await prepareAudioForUpload(filePath);
+    const fileBuffer = fs.createReadStream(uploadPath);
 
     try {
       const model = options?.overrideModel ?? preferences.model;
@@ -93,9 +95,19 @@ export async function transcribeAudio(
       return result;
     } finally {
       fileBuffer.destroy();
+      if (uploadPath !== filePath) {
+        try {
+          await fs.remove(uploadPath);
+        } catch (error) {
+          console.error(`Error deleting ${uploadPath}:`, error);
+        }
+      }
     }
   } catch (error) {
     console.error("Transcription error:", error);
+    if (error instanceof Groq.APIError && error.status === 413) {
+      throw new Error(ErrorTypes.AUDIO_FILE_TOO_LARGE);
+    }
     throw error;
   }
 }

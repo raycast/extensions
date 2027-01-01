@@ -237,7 +237,7 @@ export async function getFileById(fileId: string): Promise<File> {
 
 async function getFilePath(fileId: string): Promise<string> {
   const getFileParents = async (fileId: string) => {
-    const getFileUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=name,parents`;
+    const getFileUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=name,parents&supportsAllDrives=true`;
     const response = await fetch(getFileUrl, {
       headers: {
         "Content-Type": "application/json",
@@ -274,7 +274,7 @@ async function getFilePath(fileId: string): Promise<string> {
 }
 
 export async function getFileParentsById(fileId: string): Promise<string[]> {
-  const getFileUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=parents`;
+  const getFileUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=parents&supportsAllDrives=true`;
   const response = await fetch(getFileUrl, {
     headers: {
       "Content-Type": "application/json",
