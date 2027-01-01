@@ -434,7 +434,8 @@
     }
   ],
   "contributors": [
-    "dargan_crowley-long"
+    "dargan_crowley-long",
+    "hinzed1127"
   ],
   "overrides": {
     "minimatch@>=9 <11": "^11.0.13"
