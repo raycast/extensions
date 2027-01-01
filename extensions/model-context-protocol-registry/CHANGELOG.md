@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SupaBird MCP Server] - {PR_MERGE_DATE}
+
+- Add SupaBird to the official registry: a social media growth agent for ideas, writing, scheduling, cross-posting and performance reports. Hosted Streamable HTTP server at https://api.supabird.io/mcp with OAuth sign-in, connected through `mcp-remote`. SupaBird is a paid app with a free trial.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
