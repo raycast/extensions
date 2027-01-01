@@ -9,7 +9,9 @@ export class AbletonLiveProjectService {
   static async abletonLiveProjects(): Promise<AbletonLiveProject[]> {
     // Find all files with .als extension sorted by modifiedDate
     const output = await execAsync(
-      `mdfind "kMDItemDisplayName == *.als" -0 | xargs -0 stat -f "%m %N" | sort -rn | cut -d ' ' -f 2-`
+      `mdfind "kMDItemDisplayName == *.als" -0 | xargs -0 stat -f "%m %N" | sort -rn | cut -d ' ' -f 2-`,
+      // Large libraries exceed the default limit of 1 MB
+      { maxBuffer: Infinity }
     );
 
     // Excluded directories list
