@@ -25,29 +25,54 @@ export default function Save() {
   const keyFor = useRef(keyKeeper(randomUUID)).current;
   const { data: tags } = useCachedPromise(() => everyTag(api), [], { onError: () => {} });
 
+  // Counts what the person does to the form. Anything read slowly is dropped if they did something while it was read.
+  const turn = useRef(0);
+
   useEffect(() => {
     (async () => {
       const [page, words, picked] = await Promise.all([currentPage(), selectedWords(), selectedFiles()]);
-      setHere({ page, words, files: picked });
-      await choose(picked.length ? "files" : page ? "page" : words ? "words" : "clipboard", {
-        page,
-        words,
-        files: picked,
-      });
+      const found = { page, words, files: picked };
+      setHere(found);
+      if (turn.current) return;
+      await fill(picked.length ? "files" : page ? "page" : words ? "words" : "clipboard", found);
     })();
   }, []);
 
-  async function choose(next: From, found = here) {
-    if (!found) return;
+  async function fill(next: From, found = here) {
+    const mine = turn.current;
     setFrom(next);
     if (next === "clipboard") {
-      const copied = await clipboard();
-      setContent(copied.text);
-      setFiles(copied.files);
+      try {
+        const copied = await clipboard();
+        if (turn.current !== mine) return;
+        setContent(copied.text);
+        setFiles(copied.files);
+      } catch (error) {
+        if (turn.current === mine) await sayWhyNot("Couldn't read the clipboard", error, "Paste it here instead.");
+      }
       return;
     }
-    setContent(next === "page" ? (found.page?.url ?? "") : next === "words" ? (found.words ?? "") : "");
-    setFiles(next === "files" ? found.files : []);
+    setContent(next === "page" ? (found?.page?.url ?? "") : next === "words" ? (found?.words ?? "") : "");
+    setFiles(next === "files" ? (found?.files ?? []) : []);
+  }
+
+  // Raycast also calls these for what the form was just given, which isn't the person changing it.
+  function choose(next: From) {
+    if (next === from) return;
+    turn.current++;
+    void fill(next);
+  }
+
+  function write(next: string) {
+    if (next === content) return;
+    turn.current++;
+    setContent(next);
+  }
+
+  function pick(next: string[]) {
+    if (next.length === files.length && next.every((file, i) => file === files[i])) return;
+    turn.current++;
+    setFiles(next);
   }
 
   async function submit(values: Values) {
@@ -100,6 +125,9 @@ export default function Save() {
     await popToRoot();
   }
 
+  // The page goes with selected words, so it is named before they are sent.
+  const wordsFrom = here?.page ? `Selected text on ${here.page.title || here.page.url}` : "Selected text";
+
   return (
     <Form
       isLoading={!here || saving}
@@ -109,9 +137,9 @@ export default function Save() {
         </ActionPanel>
       }
     >
-      <Form.Dropdown id="from" title="From" value={from} onChange={(value) => void choose(value as From)}>
+      <Form.Dropdown id="from" title="From" value={from} onChange={(value) => choose(value as From)}>
         {here?.page && <Form.Dropdown.Item value="page" title={here.page.title || "The page you're on"} />}
-        {here?.words && <Form.Dropdown.Item value="words" title="Selected text" />}
+        {here?.words && <Form.Dropdown.Item value="words" title={wordsFrom} />}
         {here && here.files.length > 0 && <Form.Dropdown.Item value="files" title="Files selected in Finder" />}
         <Form.Dropdown.Item value="clipboard" title="Clipboard" />
         <Form.Dropdown.Item value="other" title="Something else" />
@@ -121,9 +149,9 @@ export default function Save() {
         title="Page or Words"
         placeholder="An address, or anything you want to keep"
         value={content}
-        onChange={setContent}
+        onChange={write}
       />
-      <Form.FilePicker id="files" title="Files" value={files} onChange={setFiles} />
+      <Form.FilePicker id="files" title="Files" value={files} onChange={pick} />
       <Form.Separator />
       <Form.TagPicker id="tags" title="Tags" info="These wait in Caute as suggestions until you accept them.">
         {(tags ?? []).map((tag) => (

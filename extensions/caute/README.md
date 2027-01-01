@@ -21,9 +21,9 @@ To disconnect it, open **Settings**, **Apps and tokens** in Caute.
 
 ## Good to know
 
-- **Which page.** With the [Raycast browser extension](https://www.raycast.com/browser-extension) the page is read from
-  there. Without it, or with several windows open, macOS asks once whether Raycast may ask Safari, Chrome, Edge, Brave,
-  Vivaldi or Arc.
+- **Which page.** Only the page in the browser in front, never one open behind another app. macOS asks once whether
+  Raycast may ask Safari, Chrome, Edge, Brave, Vivaldi or Arc. Firefox, Zen, Opera and Dia need the
+  [Raycast browser extension](https://www.raycast.com/browser-extension).
 - **Tags** arrive in Caute as suggestions, and count once you accept them there.
 - **What is sent.** Only what you save, and the words you search for, and only to Caute. The clipboard is read only when
   it is chosen, or when there is nothing else to offer, and is shown to you before anything is sent.

@@ -7,12 +7,12 @@
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { environment, OAuth } from "@raycast/api";
-import { API, caute, CauteError, type TokenSource } from "./http";
+import { endpoints, exchange, LOCK_STALE_MS } from "./endpoints";
+import { caute, CauteError, type TokenSource } from "./http";
 import { shared } from "./shared";
 
 const CLIENT_ID = "caute-raycast";
 const SCOPES = "items:write items:read search notes:write";
-const LOCK_STALE_MS = 30_000;
 
 const client = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
@@ -21,29 +21,6 @@ const client = new OAuth.PKCEClient({
   providerId: "caute",
   description: "Connect your Caute account to save things and find them again.",
 });
-
-async function json(url: string): Promise<Record<string, unknown>> {
-  const response = await fetch(url).catch(() => null);
-  if (!response?.ok) throw new CauteError("Can't reach Caute to sign in. Check your connection and try again.");
-  return (await response.json()) as Record<string, unknown>;
-}
-
-async function endpoints() {
-  const resource = await json(`${API}/.well-known/oauth-protected-resource`);
-  const issuer = String((resource.authorization_servers as string[])[0]).replace(/\/+$/, "");
-  const server = await json(`${issuer}/.well-known/oauth-authorization-server`);
-  return {
-    resource: String(resource.resource),
-    authorize: String(server.authorization_endpoint),
-    token: String(server.token_endpoint),
-  };
-}
-
-async function exchange(endpoint: string, form: Record<string, string>) {
-  const response = await fetch(endpoint, { method: "POST", body: new URLSearchParams(form) }).catch(() => null);
-  if (!response) throw new CauteError("Can't reach Caute to sign in. Check your connection and try again.");
-  return { status: response.status, body: (await response.json().catch(() => ({}))) as Record<string, unknown> };
-}
 
 async function signIn(): Promise<string> {
   const at = await endpoints();

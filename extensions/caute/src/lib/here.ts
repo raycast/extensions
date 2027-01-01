@@ -14,20 +14,9 @@ import {
 import { runAppleScript } from "@raycast/utils";
 import { stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { isAddress } from "./save";
+import { type Page, pageIn } from "./browsers";
 
-export interface Page {
-  url: string;
-  title?: string;
-}
-
-const CHROMIUM = new Set([
-  "com.google.Chrome",
-  "com.brave.Browser",
-  "com.microsoft.edgemac",
-  "com.vivaldi.Vivaldi",
-  "company.thebrowser.Browser",
-]);
+export type { Page };
 
 const frontmost = () =>
   getFrontmostApplication().then(
@@ -35,29 +24,12 @@ const frontmost = () =>
     () => "",
   );
 
-/** The page in the window in front, asked of the browser itself, which macOS asks the person to allow once. */
-async function askTheBrowser(app: string): Promise<Page | null> {
-  const tab =
-    app === "com.apple.Safari"
-      ? "set t to current tab of front window\nreturn (URL of t) & linefeed & (name of t)"
-      : CHROMIUM.has(app)
-        ? "set t to active tab of front window\nreturn (URL of t) & linefeed & (title of t)"
-        : null;
-  if (!tab) return null;
-  const said = await runAppleScript(`tell application id "${app}"\n${tab}\nend tell`).catch(() => "");
-  const [url, ...title] = said.split("\n");
-  return isAddress(url.trim()) ? { url: url.trim(), title: title.join(" ").trim() || undefined } : null;
-}
-
-/** The page being looked at. With several windows open, the one in front, or null rather than a guess. */
+/** The page being looked at, or null when the app in front isn't a browser or can't say. */
 export async function currentPage(): Promise<Page | null> {
-  const app = await frontmost();
-  if (environment.canAccess(BrowserExtension)) {
-    const open = await BrowserExtension.getTabs().catch(() => []);
-    const active = open.filter((t) => t.active && isAddress(t.url));
-    if (active.length === 1) return { url: active[0].url, title: active[0].title };
-  }
-  return askTheBrowser(app);
+  return pageIn(await frontmost(), {
+    ask: runAppleScript,
+    tabs: async () => (environment.canAccess(BrowserExtension) ? BrowserExtension.getTabs() : []),
+  });
 }
 
 export async function selectedWords(): Promise<string | null> {

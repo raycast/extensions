@@ -60,6 +60,8 @@ export function caute(options: Options): Caute {
           method: request.method ?? "GET",
           headers,
           body: request.form ? request.form() : request.json === undefined ? undefined : JSON.stringify(request.json),
+          // What is being saved goes to Caute and nowhere it might be sent on to.
+          redirect: "error",
           signal: request.signal,
         });
       } catch (error) {

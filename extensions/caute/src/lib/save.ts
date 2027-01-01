@@ -11,6 +11,9 @@ import { CauteError, type Caute } from "./http";
 /** The most that goes in the request itself. A larger file is uploaded first. */
 export const INLINE_LIMIT = 10 * 1024 * 1024;
 
+/** Caute's own storage, the only place a larger file is sent. */
+export const STORAGE = "https://bb2553b05ad223cc97bc594c41f117d0.r2.cloudflarestorage.com";
+
 export interface Saved {
   id: string;
   duplicate: boolean;
@@ -90,8 +93,11 @@ export async function save(api: Caute, thing: Thing, extras: Extras, key: string
 
 /** To the address Caute gave for these bytes alone. It carries its own permission, so no token goes with it. */
 async function put(url: string, headers: Record<string, string>, body: Uint8Array<ArrayBuffer>, filename: string) {
+  if (!URL.canParse(url) || new URL(url).origin !== STORAGE) {
+    throw new CauteError(`${filename} wasn't sent: the address to upload it to isn't Caute's storage.`);
+  }
   for (let attempt = 0; ; attempt++) {
-    const sent = await fetch(url, { method: "PUT", headers, body }).catch(() => null);
+    const sent = await fetch(url, { method: "PUT", headers, body, redirect: "error" }).catch(() => null);
     if (sent?.ok) return;
     if (attempt >= 2) throw new CauteError(`${filename} didn't finish uploading. Try again.`, sent?.status);
     await new Promise((done) => setTimeout(done, 1000 * 2 ** attempt));
