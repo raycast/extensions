@@ -1,6 +1,6 @@
 # Browser History Changelog
 
-## [Add Open Site command and Windows support] - {PR_MERGE_DATE}
+## [Add Open Site command and Windows support] - 2027-01-01
 
 - Added the Open Site command, which works like a browser address bar: it ranks visited sites by match, frequency and recency, opens typed addresses directly and searches the web for anything else. It uses the Chromium browser and profile you used last, including Yandex Browser, Opera GX, Cốc Cốc, 360 Speed, QQ Browser and Sogou Explorer.
 - Added Windows support for Chrome, Edge, Brave, Vivaldi, Opera, Comet, Helium, Firefox and Zen in Search Browser History.
