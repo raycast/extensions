@@ -6,9 +6,9 @@ type Input = {
 };
 
 export default async function tool({ siteUuid }: Input) {
-  const { items, pagination } = await api.vulnerabilities(siteUuid);
+  const items = await api.vulnerabilities(siteUuid);
   return {
-    total: pagination.total,
+    total: items.length,
     vulnerabilities: items.map((item) => ({
       title: item.title,
       slug: item.slug,

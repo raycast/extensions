@@ -5,8 +5,8 @@ export type PollOptions = { intervalMs?: number; timeoutMs?: number };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Reads until `isDone`, or returns undefined when time runs out. A dropped connection, a server
- * error or a rate limit does not stop the work on xCloud, so only a refusal (4xx) ends it early.
+ * Reads until `isDone`. Returns undefined when the result stays unknown: time ran out, or xCloud
+ * refuses the read (4xx). The work goes on there either way, so that is never a failure.
  */
 export async function poll<T>(
   read: () => Promise<T>,
@@ -20,9 +20,9 @@ export async function poll<T>(
       const value = await read();
       if (isDone(value)) return value;
     } catch (error) {
-      const temporary =
-        error instanceof ApiError && (error.status === 0 || error.status === 429 || error.status >= 500);
-      if (!temporary) throw error;
+      if (!(error instanceof ApiError)) throw error;
+      const refused = error.status >= 400 && error.status < 500 && error.status !== 429;
+      if (refused) return undefined;
     }
   }
   return undefined;

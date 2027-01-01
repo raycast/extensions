@@ -19,6 +19,18 @@ Manage your [xCloud](https://xcloud.host) servers and sites from Raycast.
 
 If you sign in to xCloud at your hosting provider's own address, enter that address as **Dashboard URL** in the extension preferences.
 
+## Plans
+
+The extension is free, but it needs an xCloud account, and some features need a paid [xCloud plan](https://xcloud.host/pricing/):
+
+- Backups
+- Server monitoring, which server health and resource alerts use
+- The WordPress Updates Manager
+- Vulnerability scanning
+- One-click WordPress login, on some plans
+
+On the free plan these may show no data, or xCloud may answer that you need to upgrade.
+
 ## Commands
 
 | Command | What it does |

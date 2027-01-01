@@ -22,6 +22,8 @@ import type {
 const DEFAULT_URL = "https://app.xcloud.host";
 const TIMEOUT_MS = 60_000;
 export const PAGE_SIZE = 50;
+/** The most to-dos xCloud sends. This list has no pages. */
+export const MAX_TODOS = 50;
 
 export class ApiError extends Error {
   constructor(
@@ -103,6 +105,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   const team = options.allTeams ? undefined : await getSelectedTeam();
   let response: Response;
+  let text: string;
   try {
     response = await fetch(url, {
       method: options.method ?? "GET",
@@ -115,12 +118,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // The connection can also drop while the body arrives
+    text = await response.text();
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     throw new ApiError(timedOut ? "xCloud took too long to answer" : `Could not reach ${url.host}`, 0, "network");
   }
 
-  const text = await response.text();
   let payload: { success?: boolean; message?: string; data?: T; errors?: Record<string, unknown> };
   try {
     payload = JSON.parse(text);
@@ -143,6 +147,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 const id = encodeURIComponent;
 
+/** Reads every page of a list that is shown as a whole. */
+async function allPages<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const result = await request<Page<T>>(path, { query: { per_page: 100, page } });
+    items.push(...result.items);
+    if (result.items.length === 0 || page >= result.pagination.last_page) return items;
+  }
+}
+
 export const api = {
   teams: () => request<Team[]>("/teams", { allTeams: true }),
   overview: () => request<Overview>("/overview"),
@@ -154,8 +168,7 @@ export const api = {
   services: async (uuid: string) => (await request<{ items: Service[] }>(`/servers/${id(uuid)}/services`)).items,
   restartService: (uuid: string, service: string, version?: string) =>
     request<null>(`/servers/${id(uuid)}/services/restart`, { method: "POST", body: { service, version } }),
-  sudoUsers: async (uuid: string) =>
-    (await request<Page<SudoUser>>(`/servers/${id(uuid)}/sudo-users`, { query: { per_page: 100 } })).items,
+  sudoUsers: (uuid: string) => allPages<SudoUser>(`/servers/${id(uuid)}/sudo-users`),
   reboot: (uuid: string) => request<RebootOperation>(`/servers/${id(uuid)}/reboots`, { method: "POST" }),
   rebootStatus: (uuid: string, operation: string) =>
     request<RebootOperation>(`/servers/${id(uuid)}/reboots/${id(operation)}`),
@@ -176,8 +189,7 @@ export const api = {
   events: (uuid: string, page = 1) =>
     request<Page<SiteEvent>>(`/sites/${id(uuid)}/events`, { query: { per_page: 25, page } }),
   event: (uuid: string, task: string) => request<SiteEvent>(`/sites/${id(uuid)}/events/${id(task)}`),
-  vulnerabilities: (uuid: string) =>
-    request<Page<Vulnerability>>(`/sites/${id(uuid)}/vulnerabilities`, { query: { per_page: 100 } }),
+  vulnerabilities: (uuid: string) => allPages<Vulnerability>(`/sites/${id(uuid)}/vulnerabilities`),
   wordpressUpdates: (uuid: string) => request<WordPressUpdates>(`/sites/${id(uuid)}/wordpress/updates`),
   updateWordPress: (uuid: string, type: "plugin" | "theme" | "core", slugs?: string[]) =>
     request<{ operation: UpdateOperation }>(`/sites/${id(uuid)}/wordpress/update`, {

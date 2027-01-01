@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast } from "@raycast/api";
 import { useState } from "react";
 import { ListEmpty } from "./components/list-empty";
-import { api, dashboardLink } from "./lib/api";
+import { MAX_TODOS, api, dashboardLink } from "./lib/api";
 import { confirm, withToast } from "./lib/feedback";
 import { severityColor } from "./lib/format";
 import { useScoped } from "./lib/hooks";
@@ -37,12 +37,11 @@ export default function ViewTodos() {
       await api.todoAction(todo.key, action, target ? { target: target.ref } : undefined);
       toast.message = todo.title;
       revalidate();
-      // The fix goes on without us, so a refused read here does not mean that it failed
       const result = await poll(
         () => api.todoStatus(todo.key, target?.ref),
         (value) => value.is_terminal,
         { timeoutMs: 10 * 60_000 },
-      ).catch(() => undefined);
+      );
       revalidate();
       if (!result) return { title: "Fix started", message: "See To-Dos in xCloud for the result" };
       const { failed = 0, fixed = 0 } = result.target_counts;
@@ -140,6 +139,7 @@ export default function ViewTodos() {
   };
 
   const items = data?.items ?? [];
+  const more = items.length >= MAX_TODOS ? `First ${MAX_TODOS}, see the rest in xCloud` : undefined;
   return (
     <List
       isLoading={isLoading}
@@ -153,7 +153,7 @@ export default function ViewTodos() {
       }
     >
       <ListEmpty error={error} isLoading={isLoading} title="Nothing to Do" icon={Icon.CheckCircle} />
-      <List.Section title="Needs Attention" subtitle={team?.name}>
+      <List.Section title="Needs Attention" subtitle={[team?.name, more].filter(Boolean).join(" · ")}>
         {items.filter((todo) => todo.needs_attention).map(row)}
       </List.Section>
       <List.Section title="News">{items.filter((todo) => !todo.needs_attention).map(row)}</List.Section>

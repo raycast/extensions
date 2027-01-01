@@ -12,9 +12,7 @@ export default async function tool({ siteUuid }: Input) {
     name: event.name,
     status: event.status,
     startedAt: event.created_at,
-    // Enough to see why something failed
-    output: isFailure(event.status) ? event.output : undefined,
+    // The output itself stays out: deploy logs can hold tokens and environment variables
+    exitCode: event.exit_code ?? undefined,
   }));
 }
-
-const isFailure = (status: string) => ["failed", "timeout", "killed"].includes(status);

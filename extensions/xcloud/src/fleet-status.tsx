@@ -34,9 +34,12 @@ async function loadFleet(_scope: string) {
     optional(api.alerts({ unread: true, per_page: 1 })),
   ]);
   const count = (counts: Record<string, number>) => Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const servers = count(overview.counts.servers);
   return {
     team: team?.name,
-    servers: count(overview.counts.servers),
+    servers,
+    // xCloud sends the details of a limited number of servers
+    checked: overview.servers.length < servers ? overview.servers.length : undefined,
     sites: count(overview.counts.sites),
     problems: overview.servers.flatMap((server) => {
       const problems = serverProblems(server);
@@ -83,7 +86,15 @@ export default function FleetStatus() {
       )}
       {data && (
         <MenuBarExtra.Section title={data.team ?? "xCloud"}>
-          {problems.length === 0 && <MenuBarExtra.Item icon={Icon.CheckCircle} title="All servers are healthy" />}
+          {problems.length === 0 && !data.checked && (
+            <MenuBarExtra.Item icon={Icon.CheckCircle} title="All servers are healthy" />
+          )}
+          {data.checked && (
+            <MenuBarExtra.Item
+              icon={Icon.Info}
+              title={`Checked the first ${data.checked} of ${data.servers} servers`}
+            />
+          )}
           {problems.map((server) => (
             <MenuBarExtra.Item
               key={server.uuid}

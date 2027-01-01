@@ -44,8 +44,9 @@ export function ServerActions({ server, onRefresh }: { server: Server; onRefresh
     try {
       const users = (await api.sudoUsers(server.uuid)).filter((user) => user.status !== "deleting");
       if (users.length === 0) throw new Error("Add a sudo user to this server in xCloud first");
-      if (users.length === 1) await openSsh(users[0].username, serverAddress(server));
-      else push(<SshUsers server={server} users={users} />);
+      const sshAddress = serverAddress(server);
+      if (users.length === 1) await openSsh(users[0].username, sshAddress);
+      else push(<SshUsers server={server} address={sshAddress} users={users} />);
     } catch (error) {
       await showError("Could not connect via SSH", error);
     }

@@ -7,7 +7,7 @@ import { ListEmpty } from "./list-empty";
 import { WordPressUpdates } from "./wordpress-updates";
 
 export function Vulnerabilities({ site }: { site: Site }) {
-  const { data, isLoading, error, revalidate } = useScoped(`vulnerabilities:${site.uuid}`, () =>
+  const { data, isLoading, error, revalidate } = useScoped(`all-vulnerabilities:${site.uuid}`, () =>
     api.vulnerabilities(site.uuid),
   );
   return (
@@ -17,7 +17,7 @@ export function Vulnerabilities({ site }: { site: Site }) {
       searchBarPlaceholder="Filter vulnerabilities"
     >
       <ListEmpty error={error} isLoading={isLoading} title="No Known Vulnerabilities" icon={Icon.Shield} />
-      {data?.items.map((item) => {
+      {data?.map((item) => {
         const advisory = dashboardLink(item.advisory_url);
         return (
           <List.Item

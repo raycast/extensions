@@ -1,9 +1,9 @@
-import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Color, Detail, Icon, Keyboard, List, showHUD } from "@raycast/api";
 import { api } from "../lib/api";
-import { confirm, withToast } from "../lib/feedback";
+import { confirm, showError, withToast } from "../lib/feedback";
 import { serverColor, serverStatus, toNumber, usageOf } from "../lib/format";
 import { useScoped } from "../lib/hooks";
-import { openSsh, serverAddress, sshCommand } from "../lib/ssh";
+import { openSsh, sshCommand } from "../lib/ssh";
 import type { Server, Service, SudoUser } from "../lib/types";
 import { ListEmpty } from "./list-empty";
 
@@ -129,8 +129,26 @@ export function Services({ server }: { server: Server }) {
   );
 }
 
-export function SshUsers({ server, users }: { server: Server; users: SudoUser[] }) {
-  const address = serverAddress(server);
+type SshUsersProps = { server: Server; address: string; users: SudoUser[] };
+
+export function SshUsers({ server, address, users }: SshUsersProps) {
+  const connect = async (user: string) => {
+    try {
+      await openSsh(user, address);
+    } catch (error) {
+      await showError("Could not connect via SSH", error);
+    }
+  };
+
+  const copyCommand = async (user: string) => {
+    try {
+      await Clipboard.copy(sshCommand(user, address));
+      await showHUD("Copied SSH command");
+    } catch (error) {
+      await showError("Could not copy the SSH command", error);
+    }
+  };
+
   return (
     <List navigationTitle={`SSH: ${server.name}`} searchBarPlaceholder="Choose a sudo user">
       {users.map((user) => (
@@ -142,8 +160,8 @@ export function SshUsers({ server, users }: { server: Server; users: SudoUser[] 
           accessories={user.is_temporary ? [{ tag: "Temporary" }] : []}
           actions={
             <ActionPanel>
-              <Action title="Connect via SSH" icon={Icon.Terminal} onAction={() => openSsh(user.username, address)} />
-              <Action.CopyToClipboard title="Copy SSH Command" content={sshCommand(user.username, address)} />
+              <Action title="Connect via SSH" icon={Icon.Terminal} onAction={() => connect(user.username)} />
+              <Action title="Copy SSH Command" icon={Icon.Clipboard} onAction={() => copyCommand(user.username)} />
             </ActionPanel>
           }
         />
