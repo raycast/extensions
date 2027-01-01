@@ -1,6 +1,6 @@
 # Ardia Changelog
 
-## [Filter Search Tabs] - {PR_MERGE_DATE}
+## [Filter Search Tabs] - 2027-01-01
 
 - Search Tabs: filter by top apps, pinned or unpinned tabs, with a total for each across all profiles; your last choice is remembered
 - Search Tabs: hide the blank tab Ardia keeps in an empty space
