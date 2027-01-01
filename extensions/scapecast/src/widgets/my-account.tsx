@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { formatNumber, formatShort } from "../lib/format";
 import { toError } from "../lib/refresh-toast";
 import { showResult } from "../lib/show-result";
+import { useSingleFlight } from "../lib/single-flight";
 import { skillName } from "../lib/skills";
 import { getPlayer, getWeeklyGains, playerProfileUrl, weeklySummary } from "../lib/wom";
 
@@ -38,7 +39,8 @@ export default function MyAccountWidget() {
   }, [username, player.revalidate, gains.revalidate]);
 
   const [reloadError, setReloadError] = useState<Error>();
-  const reload = async () => {
+  // A second Reload while one is running is ignored, so an older response can't replace a newer one.
+  const reload = useSingleFlight(async () => {
     // Until the player has loaded, gains are left to their hook, which loads them once the player shows.
     const loadGains = player.data != null;
     const [playerResult, gainsResult] = await Promise.allSettled([
@@ -52,7 +54,7 @@ export default function MyAccountWidget() {
     }
     const failed = [playerResult, gainsResult].find((result) => result.status === "rejected");
     setReloadError(failed ? toError(failed.reason) : undefined);
-  };
+  });
 
   const actions = (
     <ActionPanel>

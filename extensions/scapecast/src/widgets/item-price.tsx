@@ -15,6 +15,7 @@ import {
   Timestep,
 } from "../lib/prices";
 import { showResult } from "../lib/show-result";
+import { useSingleFlight } from "../lib/single-flight";
 import { getSprite } from "../lib/sprites";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -110,7 +111,8 @@ export default function ItemPriceWidget() {
   }, [revalidate]);
 
   const [reloadError, setReloadError] = useState<Error>();
-  const reload = async () => {
+  // A second Reload while one is running is ignored, so an older response can't replace a newer one.
+  const reload = useSingleFlight(async () => {
     // Show what the reload fetched rather than fetching again, and keep the current data if it failed.
     try {
       const fresh = await loadEntries(settings.items, range, true);
@@ -119,7 +121,7 @@ export default function ItemPriceWidget() {
     } catch (error) {
       setReloadError(toError(error));
     }
-  };
+  });
   const reloadNote = reloadError ? ` Last reload failed: ${reloadError.message}.` : "";
 
   const entries = data?.entries ?? [];
