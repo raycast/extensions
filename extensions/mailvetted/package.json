@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mailvetted",
   "title": "Mailvetted",
-  "description": "Verify email addresses with Mailvetted: deliverability, score, catch-all, disposable and role checks, typo fixes and bulk clipboard checks.",
+  "description": "Verify email addresses with your Mailvetted account: deliverability, score, catch-all, disposable and role checks, and bulk clipboard checks.",
   "icon": "icon.png",
   "author": "Mailvetted",
   "platforms": [
@@ -37,7 +37,7 @@
         {
           "name": "email",
           "type": "text",
-          "placeholder": "Email address",
+          "placeholder": "Email Address",
           "required": false
         }
       ],

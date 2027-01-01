@@ -4,9 +4,13 @@ Verify email addresses with [Mailvetted](https://mailvetted.com) without leaving
 
 ## Setup
 
-1. Create a free account at [mailvetted.com](https://mailvetted.com/register). New accounts get free credits.
+This extension needs a Mailvetted account and an API key.
+
+1. Create a free account at [mailvetted.com](https://mailvetted.com/register). New accounts get free starter credits, so you can try the extension without paying.
 2. Open **My account > API keys** and create a key.
 3. Paste it into the extension preferences. Raycast stores it as a password preference.
+
+Each verification uses one credit (unknown results are free). When the starter credits run out, buy a credit pack or a monthly plan at [mailvetted.com/pricing](https://mailvetted.com/pricing). Reading your balance is always free.
 
 Want to try the extension first? Use a **test key** (`ev_test_…`). It never spends credits and returns fixed sample results chosen by the part before the `@`: `deliverable@`, `undeliverable@`, `risky@`, `catchall@`, `disposable@`, `role@` and `unknown@` (anything else is deliverable).
 

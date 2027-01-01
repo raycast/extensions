@@ -123,7 +123,8 @@ export function ResultDetail({ email, onVerified }: { email: string; onVerified?
             {needsKey ? (
               <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             ) : (
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              // Hidden while a request is running, so a second press can't start (and pay for) another check.
+              !isLoading && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             )}
             <Action.CopyToClipboard title="Copy Email" content={email} />
           </ActionPanel>
@@ -147,7 +148,7 @@ export function ResultDetail({ email, onVerified }: { email: string; onVerified?
       isLoading={isLoading}
       markdown={markdown(data)}
       metadata={<Metadata result={data} credits={spentFor(data)} />}
-      actions={<ResultActions result={data} onVerified={onVerified} onRefresh={revalidate} />}
+      actions={<ResultActions result={data} onVerified={onVerified} onRefresh={isLoading ? undefined : revalidate} />}
     />
   );
 }

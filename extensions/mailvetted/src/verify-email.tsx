@@ -17,7 +17,7 @@ import { useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { ResultDetail, SavedDetail } from "./components/result-detail";
 import { fetchAccount, hasApiKey, usingTestKey } from "./lib/api";
-import type { Account, State, VerifyResult } from "./lib/client";
+import { MailvettedError, type Account, type State, type VerifyResult } from "./lib/client";
 import { extractEmail } from "./lib/email";
 import { formatWhen, useHistory } from "./lib/history";
 import { STATES, reasonText, stateOf } from "./lib/labels";
@@ -79,21 +79,22 @@ function SearchView({ history, initialText }: { history: ReturnType<typeof useHi
     },
   );
 
-  const [accountFailed, setAccountFailed] = useState(false);
+  const [accountError, setAccountError] = useState<Error | undefined>(undefined);
   const { data: cachedAccount, revalidate: refreshAccount } = useCachedPromise(fetchAccount, [], {
     execute: keySet,
     keepPreviousData: true,
     onData: (account) => {
-      setAccountFailed(false);
+      setAccountError(undefined);
       showCreditsInRootSearch(account);
     },
-    onError: () => {
-      setAccountFailed(true);
+    onError: (error) => {
+      // Shown in the list itself (below), so a refused key or a network problem is never mistaken for an empty history.
+      setAccountError(error);
       showCreditsInRootSearch(undefined);
     },
   });
   // A failed read must not leave the last balance on show as if it were current.
-  const account = accountFailed ? undefined : cachedAccount;
+  const account = accountError ? undefined : cachedAccount;
   const credits = creditsLabel(account);
 
   const onVerified = async (result: VerifyResult) => {
@@ -151,6 +152,30 @@ function SearchView({ history, initialText }: { history: ReturnType<typeof useHi
         </List.Dropdown>
       }
     >
+      {accountError && !target ? (
+        <List.Section title="Account">
+          <List.Item
+            id="account-error"
+            icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+            title={
+              accountError instanceof MailvettedError && accountError.needsKey
+                ? "Mailvetted did not accept the API key"
+                : "Could not reach Mailvetted"
+            }
+            subtitle={accountError.message}
+            actions={
+              <ActionPanel>
+                {accountError instanceof MailvettedError && accountError.needsKey ? (
+                  <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                ) : (
+                  <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refreshAccount} />
+                )}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+
       {target ? (
         <List.Section title="Verify">
           <List.Item
