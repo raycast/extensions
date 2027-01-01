@@ -7,7 +7,6 @@
 <p align="center">
   <a href="https://www.raycast.com/jakebrehm/scapecast"><img src="https://img.shields.io/raycast/dt/jakebrehm/scapecast?style=for-the-badge&color=1D26F8" alt="Raycast Store downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-1D26F8?style=for-the-badge" alt="Platforms: macOS and Windows">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jakebrehm/scapecast?style=for-the-badge&color=1D26F8" alt="License"></a>
 </p>
 
 Check Old School RuneScape Grand Exchange prices, look up player stats, and search the wiki from Raycast, with widgets and AI tools.
