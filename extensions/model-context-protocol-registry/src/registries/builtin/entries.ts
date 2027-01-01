@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "donezo-inbox",
+    title: "Donezo Inbox",
+    description:
+      "Search and read Gmail, Google Workspace, Outlook.com, and Microsoft 365 inboxes, organize messages, and draft replies. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default; full read/write access without approval is optional. Requires a Donezo Inbox account. Hosted Streamable HTTP server with OAuth sign-in, a direct HTTP connection in Raycast, and an mcp-remote fallback for other clients.",
+    icon: "https://donezoinbox.com/icon-512.png",
+    homepage: "https://donezoinbox.com/integrations/claude-and-codex/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://donezoinbox.com/mcp"],
+    },
+    remoteUrl: "https://donezoinbox.com/mcp",
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:
