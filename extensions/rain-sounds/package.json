@@ -1,0 +1,127 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rain-sounds",
+  "title": "Rain Sounds",
+  "description": "Play 35 offline ambient sounds including dynamic rain, fire, nature, and focus noise with a menu bar player.",
+  "icon": "menu-icon.png",
+  "author": "syed_hyder",
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "showMenuBarIcon",
+      "title": "Menu Bar Icon",
+      "description": "Show a status icon in the menu bar while a sound is playing",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Enable Menu Bar Status"
+    },
+    {
+      "name": "enableAccentLayers",
+      "title": "Layered Effects (Thunder & Crackles)",
+      "description": "Play random thunder/heavy rain swells with Rain and crackles/pops with Fire. Disable for steady loops only.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Enable random thunder and fire effects"
+    },
+    {
+      "name": "defaultVolume",
+      "title": "Default Volume",
+      "description": "Starting volume before you adjust it",
+      "type": "dropdown",
+      "required": false,
+      "default": "50",
+      "data": [
+        {
+          "title": "10%",
+          "value": "10"
+        },
+        {
+          "title": "25%",
+          "value": "25"
+        },
+        {
+          "title": "50%",
+          "value": "50"
+        },
+        {
+          "title": "75%",
+          "value": "75"
+        },
+        {
+          "title": "100%",
+          "value": "100"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "select-sound",
+      "title": "Select Sound",
+      "subtitle": "Rain Sounds",
+      "description": "Browse, pin favorites, and play 35 offline ambient sounds including rain and fire",
+      "mode": "view"
+    },
+    {
+      "name": "play-rain",
+      "title": "Rain Sounds",
+      "description": "Toggle the built-in rain soundscape",
+      "mode": "no-view"
+    },
+    {
+      "name": "play-fire",
+      "title": "Fire Sounds",
+      "subtitle": "Rain Sounds",
+      "description": "Toggle the built-in crackling fireplace soundscape",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Volume",
+      "subtitle": "Rain Sounds",
+      "description": "Adjust the playback volume with presets, shortcuts, or a custom level",
+      "mode": "view"
+    },
+    {
+      "name": "stop-sounds",
+      "title": "Stop Sounds",
+      "subtitle": "Rain Sounds",
+      "description": "Immediately stop the currently playing sound",
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Rain Sounds Status",
+      "description": "Menu bar controls while a sound is playing",
+      "mode": "menu-bar",
+      "icon": "menubar-icon.png",
+      "interval": "10s"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
