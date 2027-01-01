@@ -10,11 +10,11 @@ Search and the widget share the [CCF-DDL catalog](https://ccfddl.com/conference/
 
 Each research area has its own icon. Hover over a conference name to see its full title. The list highlights deadlines within 24 hours in red and other deadlines within seven days in orange. Later dates appear in blue. Hover over a date to see the submission stage and exact local time.
 
-The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. Select the linked conference name or press **Return** to open that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition. You can scroll from the rankings and acceptance history to the event dates and location in the same panel.
+The detail view shows the nearest upcoming abstract or paper deadline in local time across all editions and rounds. Select the linked conference name or press **Return** to open that edition’s website. If there is no upcoming deadline, the view shows the latest listed edition. Icons identify each field in the left column. The event dates and location appear above the acceptance history.
 
 ## Acceptance History
 
-The newest reported year appears first, just below the rankings. Each row shows the number of accepted papers out of all submissions. A green ring illustrates the percentage beside it. Select a paper count marked with an arrow to open the source. Some conferences and years have no reported data.
+The acceptance history appears at the bottom of the detail view, with the newest reported year first. Each row shows the number of accepted papers out of all submissions and the acceptance rate in green. Select a blue paper count to open its source. Some conferences and years have no reported data.
 
 Search loads [CCF-DDL’s acceptance statistics](https://ccfddl.com/conference/allacc.json) alongside the catalog and reuses them for 24 hours. You can browse deadlines while the statistics load. If the download fails, the detail view labels any saved statistics. Press **⌘R** to refresh both files.
 

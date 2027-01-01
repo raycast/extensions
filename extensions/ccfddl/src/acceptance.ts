@@ -37,15 +37,6 @@ async function fetchHistory(manual: boolean) {
   return data;
 }
 
-function acceptanceRing(ratio: number) {
-  const circumference = 2 * Math.PI * 8;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#10B981" stroke-width="3">
-    <circle cx="10" cy="10" r="8" opacity=".22"/>
-    <circle cx="10" cy="10" r="8" transform="rotate(-90 10 10)" stroke-dasharray="${ratio * circumference} ${circumference}"/>
-  </svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-}
-
 function formatYears(records: Year[]) {
   const years = records
     .filter(
@@ -62,7 +53,6 @@ function formatYears(records: Year[]) {
     year: String(year),
     counts: `${accepted.toLocaleString()} / ${submitted.toLocaleString()}`,
     rate: `${((100 * accepted) / submitted).toFixed(1)}%`,
-    ring: acceptanceRing(accepted / submitted),
     source: typeof source === "string" && /^https?:\/\//i.test(source) && URL.canParse(source) ? source : undefined,
   }));
 }

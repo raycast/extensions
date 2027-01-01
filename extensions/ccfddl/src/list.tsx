@@ -107,50 +107,44 @@ export function ConferenceListItem({
           metadata={
             <List.Item.Detail.Metadata>
               {website ? (
-                <Link title="Conference Website" text={title} target={website} />
+                <Link title="🌐  Conference Website" text={title} target={website} />
               ) : (
-                <Label title="Conference" text={title} icon={areaIcon} />
+                <Label title="🌐  Conference" text={title} />
               )}
               {deadline ? (
                 <Label
-                  title={`${next.stage} Deadline (Local)`}
-                  icon={{ source: Icon.Alarm, tintColor: deadline.color }}
+                  title={`⏰  ${next.stage} Deadline (Local)`}
                   text={{ value: deadline.time, color: deadline.color }}
                 />
               ) : (
-                <Label title="Deadline" icon={Icon.Clock} text="No upcoming deadline" />
+                <Label title="⏰  Deadline" text="No upcoming deadline" />
               )}
-              <TagList title="Rankings">
+              <TagList title="🏅  Rankings">
                 <TagList.Item text={`CCF ${item.rank.ccf || "N/A"}`} color={Color.Blue} />
                 <TagList.Item text={`CORE ${item.rank.core || "N/A"}`} color={Color.Purple} />
                 <TagList.Item text={`THCPL ${item.rank.thcpl || "N/A"}`} color={Color.SecondaryText} />
               </TagList>
               <Separator />
+              {announced(edition.date) && <Label title="🗓️  Dates" text={edition.date} />}
+              {announced(edition.place) && <Label title="📍  Location" text={edition.place} />}
+              <Label title="🧭  Area" text={area?.name ?? item.sub} />
+              <Label title="📖  Full Name" text={item.description} />
+              <Separator />
               <Label
-                title="Acceptance History"
-                icon={{ source: Icon.BarChart, tintColor: Color.Green }}
+                title="📊  Acceptance History"
                 text={years.length ? "Accepted / Submitted  ·  Rate" : status || "No reported data"}
               />
-              {years.length > 0 && !!status && <Label title="Statistics" text={status} icon={Icon.Info} />}
-              {years.map(({ year, source, counts, rate, ring }) => (
+              {years.length > 0 && !!status && <Label title="ℹ️  Statistics" text={status} />}
+              {years.map(({ year, source, counts, rate }) => (
                 <TagList key={year} title={year}>
                   <TagList.Item
                     text={counts}
-                    icon={source ? Icon.ArrowNe : undefined}
+                    color={source ? Color.Blue : undefined}
                     onAction={source ? () => openSource(source) : undefined}
                   />
-                  <TagList.Item text={rate} icon={ring} color={Color.Green} />
+                  <TagList.Item text={rate} color={Color.Green} />
                 </TagList>
               ))}
-              <Separator />
-              {announced(edition.date) && (
-                <Label title="Dates" text={edition.date} icon={{ source: Icon.Calendar, tintColor: Color.Purple }} />
-              )}
-              {announced(edition.place) && (
-                <Label title="Location" text={edition.place} icon={{ source: Icon.Geopin, tintColor: Color.Orange }} />
-              )}
-              <Label title="Area" text={area?.name ?? item.sub} icon={areaIcon} />
-              <Label title="Full Name" text={item.description} icon={Icon.Book} />
             </List.Item.Detail.Metadata>
           }
         />

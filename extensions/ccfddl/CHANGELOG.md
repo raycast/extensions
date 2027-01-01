@@ -4,7 +4,7 @@
 
 - Search and the widget share one download of the official conference catalog. You can keep browsing saved conferences if a refresh fails.
 - Search lists the nearest deadlines first. You can switch to alphabetical order and combine filters for research area, CCF rank and followed conferences.
-- Search loads acceptance statistics alongside the catalog. A single detail panel shows yearly acceptance rates and paper counts just below the rankings.
+- Search loads acceptance statistics alongside the catalog. The detail panel groups conference information above the acceptance history, which lists the newest year first.
 - Research area icons and colored dates help you scan the list. The detail view shows the next abstract or paper deadline in local time and links to the matching edition.
 - You can follow and unfollow conferences in Search CCF Conferences.
 - The Upcoming Deadlines widget shows the next abstract or paper deadline for each followed series in local time and opens the corresponding conference website.
