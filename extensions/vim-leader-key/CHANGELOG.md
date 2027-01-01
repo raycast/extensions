@@ -1,5 +1,9 @@
 # Changelog
 
+## [Handle fast key sequences] - {PR_MERGE_DATE}
+
+- Leader Key now follows nested shortcuts even when several keys arrive together.
+
 ## [Update] - 2026-09-30
 
 - Fixed Shell Command actions printing `setlocale` warnings on macOS when Language & Region advanced settings produce an extended locale identifier; non-POSIX `LC_*`/`LANG` values are now stripped before the command runs
