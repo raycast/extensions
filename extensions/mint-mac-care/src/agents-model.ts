@@ -613,11 +613,23 @@ const STALE_MS = 7 * 86_400_000;
 export const isStaleOffer = (offerAt: number | undefined, now: number): boolean =>
   offerAt !== undefined && now - offerAt > STALE_MS;
 
-/** What the widget says with no figure to show: still at it, no answer this time, or no AI tool here. */
-export function widgetEmpty(measured: boolean, failed: boolean): { title: string; subtitle?: string } {
-  if (measured)
-    return { title: "No AI tools here yet", subtitle: "Claude Code, Codex and Cursor show up once you use them" };
-  return failed ? { title: "Not measured yet", subtitle: "Open AI Agents to measure" } : { title: "Measuring…" };
+/** The widget measures again every ten minutes it is on screen: figures older than this are not from now. */
+const OLD_FIGURES_MS = 60 * 60_000;
+/**
+ * Whether the widget's figures are from before: its last look ended without an answer, or the disk gave none and Mint's
+ * record, days old, stands in. Not while the first look is on its way: the kept figures are about to be replaced.
+ */
+export const isOldRead = (
+  at: number | undefined,
+  state: { failed: boolean; loading: boolean },
+  now = Date.now(),
+): boolean => state.failed || (at !== undefined && !state.loading && now - at > OLD_FIGURES_MS);
+
+/** What the widget says with no figure to show: still at it, no answer for now, or no AI tool here. */
+export function widgetEmpty(measured: boolean, old: boolean): { title: string; subtitle?: string } {
+  if (old) return { title: "Not measured yet", subtitle: "Open AI Agents to measure" };
+  if (!measured) return { title: "Measuring…" };
+  return { title: "No AI tools here yet", subtitle: "Claude Code, Codex and Cursor show up once you use them" };
 }
 
 /** The widget's figures (draft words for Yukun). `windowOf` says the window as the page does ("in 7 days"). */

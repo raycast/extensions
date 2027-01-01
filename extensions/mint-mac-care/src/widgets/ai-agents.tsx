@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { agentStats, isStaleOffer, widgetEmpty } from "../agents-model";
+import { agentStats, isOldRead, isStaleOffer, widgetEmpty } from "../agents-model";
 import { agentsStamp, isFresh, keptAgents, readAgents } from "../agents-read";
 import type { AgentsRead } from "../agents-read";
 import { windowWords } from "../growth-parts";
@@ -75,10 +75,11 @@ export default function AgentsWidget() {
   const stats = read ? agentStats(read.answer, windowWords) : [];
   const offerAt = read?.answer.offerAt;
   const stale = isStaleOffer(offerAt, Date.now());
-  const tryAgain = failed ? (
+  const old = isOldRead(read?.answer.at, { failed, loading });
+  const tryAgain = old ? (
     <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => again.current()} />
   ) : null;
-  const empty = widgetEmpty(Boolean(read), failed);
+  const empty = widgetEmpty(Boolean(read), old);
   return (
     <Widget.Stats
       isLoading={loading}
@@ -96,11 +97,11 @@ export default function AgentsWidget() {
           id={stat.id}
           value={stat.signed ? formatSignedCompact(stat.bytes) : formatCompact(stat.bytes)}
           title={stat.title}
-          isStale={failed || (stat.id === "back" && stale)}
+          isStale={old || (stat.id === "back" && stale)}
           tooltip={
             stat.id === "back" && stale
               ? `Last Scan ${scannedAgo(offerAt!)}`
-              : failed
+              : old
                 ? `Measured ${scannedAgo(read!.answer.at)}`
                 : stat.tooltip
           }

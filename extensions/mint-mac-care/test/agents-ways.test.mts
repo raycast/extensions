@@ -24,6 +24,7 @@ import {
   parseClaims,
   parseOffer,
   readyLeads,
+  isOldRead,
   widgetEmpty,
 } from "../src/agents-model.ts";
 import type { Agent, LiveTool } from "../src/agents-model.ts";
@@ -1009,11 +1010,22 @@ test("the file list: one line for what is only stored smaller, each row that can
 test("a widget whose look failed says so, marks the figures before it, and offers Try Again (Raycast's review of #36375)", () => {
   assert.deepEqual(widgetEmpty(false, false), { title: "Measuring…" });
   assert.deepEqual(widgetEmpty(false, true), { title: "Not measured yet", subtitle: "Open AI Agents to measure" });
-  assert.equal(widgetEmpty(true, true).title, "No AI tools here yet");
+  assert.equal(widgetEmpty(true, false).title, "No AI tools here yet");
+  assert.equal(widgetEmpty(true, true).title, "Not measured yet", "none was found before; now nothing answered");
+  const now = Date.UTC(2027, 0, 1);
+  const hours = (count: number) => now - count * 3_600_000;
+  const quiet = { failed: false, loading: false };
+  assert.equal(isOldRead(hours(0), quiet, now), false);
+  assert.equal(isOldRead(hours(48), quiet, now), true, "the disk gave nothing and Mint's record stands in");
+  assert.equal(isOldRead(hours(48), { failed: false, loading: true }, now), false, "about to be replaced");
+  assert.equal(isOldRead(hours(0), { failed: true, loading: false }, now), true);
+  assert.equal(isOldRead(undefined, quiet, now), false);
+  assert.equal(isOldRead(undefined, { failed: true, loading: true }, now), true, "asked again: it still says so");
   const source = readFileSync(new URL("../src/widgets/ai-agents.tsx", import.meta.url), "utf8");
   assert.match(source, /setFailed\(!next\);/, "no answer and nothing of Mint's to stand in");
   assert.match(source, /catch \{[^}]*setFailed\(true\);/, "an error");
-  assert.match(source, /isStale=\{failed \|\|/);
+  assert.match(source, /isOldRead\(read\?\.answer\.at, \{ failed, loading \}\)/);
+  assert.match(source, /isStale=\{old \|\|/);
   assert.match(source, /`Measured \$\{scannedAgo\(read!\.answer\.at\)\}`/);
   assert.equal(source.match(/\{tryAgain\}/g)?.length, 2, "on the card and on each figure");
 });
