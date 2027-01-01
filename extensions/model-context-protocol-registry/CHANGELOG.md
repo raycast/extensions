@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Clink MCP Server] - {PR_MERGE_DATE}
+
+- Update the Clink entry (v1.0.7 `clinkpay` icon, `https://clink.ai` homepage, and updated copy): the Agentic Commerce Layer for AI agents. Discover products from supported merchants, check out with your Clink wallet, check orders, and pay via Visa Intelligent Commerce and Mastercard Agent Pay without exposing raw card details. Hosted Streamable HTTP server at https://api.clink.ai/mcp (direct HTTP in Raycast, `mcp-remote` fallback elsewhere). Purchases require a Clink account and supported payment method, and are checked against an active user-approved authorization (one-time or recurring, with purpose, amount, currency, and validity limits; recurring authorizations permit future purchases within those limits without re-authorizing each purchase). Users activate, change, or cancel authorizations in Clink and complete any required passkey verification themselves; payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.
+
 ## [Add Chroma Audio MCP Server] - 2026-12-31
 
 - Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
