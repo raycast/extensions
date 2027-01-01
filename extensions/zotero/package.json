@@ -293,5 +293,10 @@
   },
   "platforms": [
     "macOS"
-  ]
+  ],
+  "overrides": {
+    "node-fetch@2": {
+      "whatwg-url": "^14.2.0"
+    }
+  }
 }
