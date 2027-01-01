@@ -1,5 +1,4 @@
 import {
-  BrowserExtension,
   environment,
   getPreferenceValues,
   type LaunchProps,
@@ -18,7 +17,7 @@ import {
   requireBrowser,
   requireText,
 } from "./lib/agent-prompts.js";
-import { getFocusedTabUrl } from "./lib/browser-url.js";
+import { readBrowserUrl } from "./lib/browser-url.js";
 import { openPrompt } from "./lib/open-prompt.js";
 import { preparePresetExecution } from "./lib/preset-execution.js";
 import {
@@ -174,15 +173,6 @@ function describePrompt(prompt: PromptPreset) {
       prompt.id,
     ),
   };
-}
-
-async function readBrowserUrl(): Promise<string> {
-  if (!environment.canAccess(BrowserExtension)) {
-    throw new Error(
-      "Install the Raycast browser extension to use {browser-url}",
-    );
-  }
-  return getFocusedTabUrl(BrowserExtension);
 }
 
 async function openTabs(

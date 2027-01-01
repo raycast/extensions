@@ -1,5 +1,12 @@
 # Multi AI Chat Changelog
 
+## [Add Ardia Support and Recover Interrupted Saved Prompts] - {PR_MERGE_DATE}
+
+- Choose Ardia for all chats or individual saved prompts, including ChatGPT reasoning and auto-send, Grok typing and auto-send, and Gemini Deep research.
+- Fill `{browser-url}` directly from a focused Ardia web page.
+- Recover within seconds when Raycast stops a command while it is reading or saving prompts, instead of failing to load saved prompts until Raycast restarts.
+- Show why saved prompts could not be loaded, with a Try Again action, instead of an empty list or a missing prompt message.
+
 ## [Type Grok Prompts and Add ChatGPT Instant and Pro] - 2026-12-22
 
 - Type prompts into Grok's message box instead of putting them in its link, which Grok answered with an error page for long prompts, and send them when Grok auto-send is on. In unsupported browsers, the prompt is copied to the clipboard to paste.

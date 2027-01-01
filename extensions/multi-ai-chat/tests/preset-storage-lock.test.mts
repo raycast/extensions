@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   mkdir,
   mkdtemp,
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate, setTimeout } from "node:timers/promises";
 import test, { type TestContext } from "node:test";
+import { Worker } from "node:worker_threads";
 import {
   presetStorageKey,
   serializeStoredPreset,
@@ -174,6 +176,34 @@ async function directory(t: TestContext) {
   return base;
 }
 
+// Raycast runs commands as threads of one process, so a stopped command's
+// process ID stays alive, unlike that of a killed process.
+async function startThreadHolder(t: TestContext, base: string) {
+  const thread = new Worker(
+    `
+    const { parentPort, workerData } = require('node:worker_threads');
+    import(workerData.source).then(({ withPresetStorageLock }) =>
+      withPresetStorageLock(workerData.lockDirectory, async () => {
+        const released = new Promise((resolve) => parentPort.once('message', resolve));
+        parentPort.postMessage('locked');
+        await released;
+        parentPort.postMessage('releasing');
+      }));
+    `,
+    {
+      eval: true,
+      workerData: {
+        source: new URL("../src/lib/preset-storage-lock.ts", import.meta.url)
+          .href,
+        lockDirectory: join(base, "local.lock"),
+      },
+    },
+  );
+  t.after(() => thread.terminate());
+  await once(thread, "message");
+  return thread;
+}
+
 async function waitForContender(base: string) {
   const deadline = performance.now() + 2_000;
   while (
@@ -270,5 +300,76 @@ test(
       ),
     );
     assert.equal(completed, 12);
+  },
+);
+
+test(
+  "contenders recover a lock left by a stopped command whose process is still alive",
+  { timeout: 15_000 },
+  async (t) => {
+    const base = await directory(t);
+    const holder = await startThreadHolder(t, base);
+    await holder.terminate();
+    const [owner] = await readdir(join(base, "local.lock"));
+    assert.match(owner, new RegExp(`^owner-${process.pid}-`));
+    let active = 0;
+    let completed = 0;
+    await Promise.all(
+      Array.from({ length: 12 }, () =>
+        withPresetStorageLock(join(base, "local.lock"), async () => {
+          assert.equal(++active, 1);
+          await setImmediate();
+          active--;
+          completed++;
+        }),
+      ),
+    );
+    assert.equal(completed, 12);
+    assert.deepEqual(await readdir(base), []);
+  },
+);
+
+test(
+  "a contender never takes the lock from a slow command that is still running",
+  { timeout: 15_000 },
+  async (t) => {
+    const base = await directory(t);
+    const holder = await startThreadHolder(t, base);
+    let releasing = false;
+    holder.on("message", () => {
+      releasing = true;
+    });
+    let enteredEarly: boolean | undefined;
+    const contender = withPresetStorageLock(
+      join(base, "local.lock"),
+      async () => {
+        enteredEarly = !releasing;
+      },
+    );
+    // Longer than the time after which an untouched lock counts as abandoned.
+    await setTimeout(7_000);
+    assert.equal(enteredEarly, undefined);
+    holder.postMessage("release");
+    await contender;
+    assert.equal(enteredEarly, false);
+  },
+);
+
+test(
+  "a clock jump after sleep does not make a running command look stopped",
+  { timeout: 10_000 },
+  async (t) => {
+    const base = await directory(t);
+    await startThreadHolder(t, base);
+    const contender = assert.rejects(
+      withPresetStorageLock(join(base, "local.lock"), async () => {}),
+      /still updating saved prompts/,
+    );
+    await waitForContender(base);
+    await setTimeout(50);
+    const now = performance.now.bind(performance);
+    t.mock.method(performance, "now", () => now() + 8 * 60 * 60 * 1_000);
+    await contender;
+    assert.equal((await readdir(join(base, "local.lock"))).length, 1);
   },
 );

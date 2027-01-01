@@ -26,7 +26,7 @@ Tabs open sequentially in this order:
 
 If one tab fails to open, the extension records the failure and continues with the remaining tabs.
 
-Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok gets the prompt typed too, but sends it only when **Auto-send Grok prompts** is enabled. This requires Google Chrome, Vivaldi, Brave, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself, and the Grok prompt is copied to the clipboard for you to paste.
+Gemini can't take a prompt from its URL, so after a Gemini tab opens, the extension types the prompt and sends it. Grok gets the prompt typed too, but sends it only when **Auto-send Grok prompts** is enabled. This requires Google Chrome, Vivaldi, Brave, Ardia, or Microsoft Edge with **Allow JavaScript from Apple Events** enabled (see [Grok](#grok)). In other browsers, the Gemini tab opens and you paste the prompt yourself, and the Grok prompt is copied to the clipboard for you to paste.
 
 ### Saved Prompts
 
@@ -58,7 +58,7 @@ Summarize the latest developments in {topic} for an audience of {audience}.
 
 Each unique argument becomes a field when the saved prompt runs. Repeated arguments reuse the same value.
 
-The reserved `{browser-url}` placeholder is filled automatically with the URL of the focused browser tab, so it never asks for input. It requires the [Raycast browser extension](https://www.raycast.com/browser-extension). For example, with a Quicklink hotkey you can send the market you are viewing to several chats at once:
+The reserved `{browser-url}` placeholder is filled automatically with the URL of the focused browser tab, so it never asks for input. When Ardia is frontmost, it reads the active web page directly from a regular window. Other browsers require the [Raycast browser extension](https://www.raycast.com/browser-extension). For example, with a Quicklink hotkey you can send the market you are viewing to several chats at once:
 
 ```text
 Estimate the probability of the outcome of this market: {browser-url}
@@ -66,7 +66,7 @@ Estimate the probability of the outcome of this market: {browser-url}
 
 Saved prompts that open ChatGPT can also pick a ChatGPT model (Instant, Thinking, or Pro) and open a temporary chat that stays out of your ChatGPT history. These options use ChatGPT's undocumented `model` and `temporary-chat` URL parameters, so ChatGPT may change or ignore them.
 
-A saved prompt can also choose ChatGPT's reasoning level (Instant, Medium, High, Extra High, or Pro). After the tab opens, the extension sets the level on chatgpt.com and sends the prompt. ChatGPT's level slider also switches between Instant, Thinking, and Pro, so a level takes precedence over the model's variant: for example, the GPT-6 Pro model with the High level is sent at High, not with Pro. This works in Chrome, Vivaldi, Brave, or Edge with **Allow JavaScript from Apple Events** enabled (see Grok below). If the level can't be set, the prompt is still sent with ChatGPT's current level and Raycast shows a warning.
+A saved prompt can also choose ChatGPT's reasoning level (Instant, Medium, High, Extra High, or Pro). After the tab opens, the extension sets the level on chatgpt.com and sends the prompt. ChatGPT's level slider also switches between Instant, Thinking, and Pro, so a level takes precedence over the model's variant: for example, the GPT-6 Pro model with the High level is sent at High, not with Pro. This works in Chrome, Vivaldi, Brave, Ardia, or Edge with **Allow JavaScript from Apple Events** enabled (see Grok below). If the level can't be set, the prompt is still sent with ChatGPT's current level and Raycast shows a warning.
 
 Saved prompts that open Gemini can turn on Deep research. The extension turns it on before sending, so Gemini replies with a research plan for you to start. If Deep research can't be turned on, the prompt is typed but left unsent.
 
@@ -112,6 +112,7 @@ By default, tabs open in your system browser. You can select one of these browse
 - Safari
 - Vivaldi
 - Arc
+- Ardia
 - Brave
 - Microsoft Edge
 - Firefox
@@ -127,7 +128,7 @@ Query URLs open or prefill prompts depending on the provider. Some providers, su
 
 The complete prompt is placed in the `q` query parameter of the ChatGPT, Claude, and Perplexity URLs. For Grok and Gemini, it is typed into the page instead. As a result, prompts may be retained in browser history, synced between devices, logged by network infrastructure, or handled according to each provider's policies. Avoid sending secrets or sensitive information unless you accept those risks.
 
-Multi AI Chat does not use API keys or response inspection, uses the clipboard only when a prompt can't be typed into Grok, and uses AppleScript only when ChatGPT auto-send is enabled, a saved prompt sets a ChatGPT reasoning level, or a prompt opens Grok or Gemini. For ChatGPT, Grok, and Gemini, it records the IDs of your open browser tabs before opening new ones and acts only on tabs opened afterwards: for ChatGPT, those whose draft matches the prompt; for Grok and Gemini, those loaded from the URLs it opened, each with a unique fragment, replacing any draft the provider restored there. A successful operation means the browser accepted the request to open a tab; it does not verify that a provider started or completed a response.
+Multi AI Chat does not use API keys or response inspection, uses the clipboard only when a prompt can't be typed into Grok, and uses AppleScript only when reading a focused Ardia URL for `{browser-url}`, when ChatGPT auto-send is enabled, a saved prompt sets a ChatGPT reasoning level, or a prompt opens Grok or Gemini. For ChatGPT, Grok, and Gemini, it records the IDs of your open browser tabs before opening new ones and acts only on tabs opened afterwards: for ChatGPT, those whose draft matches the prompt; for Grok and Gemini, those loaded from the URLs it opened, each with a unique fragment, replacing any draft the provider restored there. A successful operation means the browser accepted the request to open a tab; it does not verify that a provider started or completed a response.
 
 The extension does not truncate prompts locally. Browser and provider URL-length limits may still apply.
 
@@ -135,7 +136,7 @@ The extension does not truncate prompts locally. Browser and provider URL-length
 
 Grok shows an error page instead of the chat for long links and asks you to confirm prompts opened from a link, so the extension opens Grok without the prompt and types it into Grok's message box, as written, including Markdown. With **Auto-send Grok prompts** enabled in the extension preferences, it then clicks **Send**; otherwise the prompt is left for you to send. If a tab can't be typed in within 30 seconds, or the browser isn't supported, the extension copies the prompt to the clipboard and shows a notification asking you to paste it (⌘V).
 
-Typing requires Google Chrome, Vivaldi, Brave, or Microsoft Edge as the selected browser, with **Allow JavaScript from Apple Events** enabled in that browser (Vivaldi: Settings › Privacy › Apple Events; Chrome: View › Developer). macOS also asks you to allow Raycast to control the browser. Enabling that browser setting lets any app with Automation permission run JavaScript on the sites you are signed in to.
+Typing requires Google Chrome, Vivaldi, Brave, Ardia, or Microsoft Edge as the selected browser. Ardia needs its **Command Line** plugin turned on in **Settings › Plugins**, because its Apple Events JavaScript is blocked on ChatGPT, Grok, and Gemini. The other browsers need **Allow JavaScript from Apple Events** enabled. For Chrome, go to **View › Developer**. In Vivaldi, go to **Settings › Privacy › Apple Events**. macOS also asks you to allow Raycast to control the browser. Enabling that browser setting lets any app with Automation permission run JavaScript on the sites you are signed in to.
 
 ## Supported Platforms
 

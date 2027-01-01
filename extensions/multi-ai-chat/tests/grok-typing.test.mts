@@ -166,6 +166,29 @@ test("polls once more when a poll ends after the deadline", async () => {
   assert.deepEqual(copied, []);
 });
 
+test("targets only new Ardia tabs and preserves their string IDs", async () => {
+  const requests = buildPromptUrlRequests(PROMPT, { grok: 1 });
+  const { copied, copy } = clipboard();
+  const old = "A3BCCDEC-F0C1-4EBD-8277-782CAE11DC7A";
+  const type = await startGrokTyping(
+    requests,
+    PROMPT,
+    true,
+    "com.ardia.browser",
+    async (browser, script, selection) => {
+      assert.equal(browser, "com.ardia.browser");
+      if (!script) return { tabIds: [old], statuses: {} };
+      assert.deepEqual(selection.skip, [old]);
+      return { tabIds: [], statuses: { "new-tab": "sent" } };
+    },
+    undefined,
+    undefined,
+    copy,
+  );
+  assert.equal(await type(requests), undefined);
+  assert.deepEqual(copied, []);
+});
+
 test("uses the system default browser when no browser is selected", async () => {
   const requests = buildPromptUrlRequests("hi", { grok: 1 });
   const browsers: string[] = [];

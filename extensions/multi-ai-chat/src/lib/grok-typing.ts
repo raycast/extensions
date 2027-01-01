@@ -56,7 +56,7 @@ export async function startGrokTyping(
     return (opened) =>
       fallBack(
         opened,
-        "Typing the prompt in Grok needs Chrome, Vivaldi, Brave, or Edge.",
+        "Typing the prompt in Grok needs Chrome, Vivaldi, Brave, Ardia, or Edge.",
       );
   }
 

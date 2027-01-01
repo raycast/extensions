@@ -51,7 +51,7 @@ export async function startGeminiPrompts(
       opened.some(isGemini) ? warning : undefined;
   if (!browser) {
     return warnIfOpened(
-      "Gemini needs Chrome, Vivaldi, Brave, or Edge as the browser to type the prompt; paste it manually.",
+      "Gemini needs Chrome, Vivaldi, Brave, Ardia, or Edge as the browser to type the prompt; paste it manually.",
     );
   }
 

@@ -11,9 +11,15 @@ const SUPPORTED_BROWSERS = new Set([
   "com.vivaldi.Vivaldi",
   "com.brave.Browser",
   "com.microsoft.edgemac",
+  "com.ardia.browser",
 ]);
 
 const TIMEOUT_MS = 20_000;
+
+const ARDIA = "com.ardia.browser";
+// Ardia's Command Line plugin links its CLI here (Settings › Plugins).
+const ARDIA_CLI = join(homedir(), ".local/bin/ardia");
+const ARDIA_TAB_TIMEOUT_MS = 5_000;
 
 // Lists every tab id and, given a page script, runs it in tabs on the given
 // origin that aren't skipped (tabs that existed before the run). Tabs this run
@@ -53,7 +59,7 @@ on run argv
             end if
           end if
         on error errorMessage
-          if errorMessage starts with "denied:" then error (text 8 thru -1 of errorMessage)
+          if errorMessage starts with "denied:" then error ((text 8 thru -1 of errorMessage) as text)
         end try
       end repeat
     end repeat
@@ -85,6 +91,9 @@ export async function runTabAutomation(
   pageScript: string,
   selection: TabSelection,
 ): ReturnType<AutomationRunner> {
+  if (browserBundleId === ARDIA && pageScript) {
+    return runArdiaAutomation(pageScript, selection);
+  }
   // Loaded lazily so tests can import this module without Raycast.
   const { runAppleScript } = await import("@raycast/utils");
   try {
@@ -110,6 +119,124 @@ export async function runTabAutomation(
     // Report only the script's own error, never the arguments, which hold the prompt.
     const stderr = (error as { stderr?: string }).stderr?.trim();
     throw new Error(stderr || "browser automation did not respond");
+  }
+}
+
+// Ardia's AppleScript `execute` evaluates the script as a string, which the
+// Content Security Policy of ChatGPT, Gemini and Grok blocks, so Ardia runs
+// page scripts through its DevTools via the ardia CLI. Same selection rules as
+// automationScript.
+async function runArdiaAutomation(
+  pageScript: string,
+  selection: TabSelection,
+): ReturnType<AutomationRunner> {
+  const tabs = await listArdiaTabs();
+  const statuses: Record<string, string> = {};
+  let claimsLeft = selection.claimsLeft;
+  for (const { id, url } of tabs) {
+    const isClaimed = selection.claimed.includes(id);
+    if (
+      selection.skip.includes(id) ||
+      !(isClaimed || claimsLeft > 0) ||
+      !url.startsWith(`${selection.origin}/`)
+    ) {
+      continue;
+    }
+    const status = await evaluateInArdiaTab(id, pageScript);
+    if (status) {
+      statuses[id] = status;
+      if (!isClaimed) claimsLeft -= 1;
+    }
+  }
+  return { tabIds: tabs.map(({ id }) => id), statuses };
+}
+
+async function listArdiaTabs(): Promise<{ id: string; url: string }[]> {
+  const { runAppleScript } = await import("@raycast/utils");
+  const stdout = await runAppleScript(
+    `
+    set tabLines to {}
+    tell application id "${ARDIA}"
+      repeat with aWindow in windows
+        repeat with aTab in tabs of aWindow
+          -- A tab can close mid-scan; skip it instead of failing the whole poll.
+          try
+            set end of tabLines to ((id of aTab) as text) & (character id 9) & (URL of aTab)
+          end try
+        end repeat
+      end repeat
+    end tell
+    set AppleScript's text item delimiters to linefeed
+    return tabLines as text
+    `,
+    { timeout: TIMEOUT_MS },
+  );
+  return stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [id, url = ""] = line.split("\t", 2);
+      return { id, url };
+    });
+}
+
+/** The page script's string result, or "" when the tab didn't answer in time or closed. */
+async function evaluateInArdiaTab(
+  tabId: string,
+  pageScript: string,
+): Promise<string> {
+  const call = execFileAsync(
+    ARDIA_CLI,
+    [
+      "browse",
+      "cdp",
+      "Runtime.evaluate",
+      "--target",
+      tabId,
+      "--params",
+      "-",
+      "--json",
+    ],
+    { timeout: ARDIA_TAB_TIMEOUT_MS },
+  );
+  // On stdin, so the prompt never shows up in the process list.
+  call.child.stdin?.end(
+    JSON.stringify({ expression: pageScript, returnByValue: true }),
+  );
+  let stdout: string;
+  try {
+    ({ stdout } = await call);
+  } catch (error) {
+    const failure = error as NodeJS.ErrnoException & {
+      killed?: boolean;
+      stdout?: string;
+    };
+    if (failure.code === "ENOENT") {
+      throw new Error(
+        "turn on Ardia's Command Line plugin in Ardia Settings › Plugins",
+      );
+    }
+    // A navigating tab can stall; it's polled again next time.
+    if (failure.killed) return "";
+    const reply = parseArdiaReply(failure.stdout);
+    if (reply?.code === "tab_not_found") return "";
+    throw new Error(reply?.error || "Ardia's ardia command failed");
+  }
+  const value = parseArdiaReply(stdout)?.data?.result?.result?.value;
+  return typeof value === "string" ? value : "";
+}
+
+function parseArdiaReply(stdout = ""):
+  | {
+      error?: string;
+      code?: string;
+      data?: { result?: { result?: { value?: unknown } } };
+    }
+  | undefined {
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    return undefined;
   }
 }
 

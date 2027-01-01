@@ -271,6 +271,7 @@ test("keeps a supported browser and drops unknown ones", () => {
   const stored = (browser: unknown) =>
     deserializePreset(JSON.stringify({ ...preset, browser }));
   assert.equal(stored("com.apple.Safari")?.browser, "com.apple.Safari");
+  assert.equal(stored("com.ardia.browser")?.browser, "com.ardia.browser");
   assert.equal("browser" in stored("com.example.Unknown")!, false);
 });
 
