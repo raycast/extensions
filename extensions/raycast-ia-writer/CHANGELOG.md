@@ -1,6 +1,6 @@
 # iAWriter Changelog
 
-## [Fix Missing Auth Token] - {PR_MERGE_DATE}
+## [Fix Missing Auth Token] - 2027-01-01
 
 - [Fix] Quick Note no longer opens iA Writer with an invalid auth token when none is set, and now shows where to find and add it
 
