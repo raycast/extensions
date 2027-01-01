@@ -1,6 +1,6 @@
 # Visual Studio Code Changelog
 
-## [Fix crash on Linux] - {PR_MERGE_DATE}
+## [Fix crash on Linux] - 2027-01-01
 
 - Open local and remote projects through the editor CLI when not running on Windows or macOS, instead of failing silently.
 - Show an error when a local project does not open, and when the selected build is not `Code` on Linux.
