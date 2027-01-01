@@ -1,4 +1,4 @@
-import { Cache, environment, getPreferenceValues } from "@raycast/api";
+import { Cache, getPreferenceValues } from "@raycast/api";
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -203,10 +203,16 @@ function forgetLoginShell(): void {
   storage.remove(LOGIN_SHELL_CACHE_KEY);
 }
 
-/** The menu bar is a new process twice a minute and on every click, and a login
- * shell can take seconds to start, so only that command reuses an earlier answer. */
+let reusesLoginShell = false;
+
+/** For the menu bar: it is a new process twice a minute and on every click, and a
+ * login shell can take seconds to start. Other commands always ask the shell again. */
+export function reuseLoginShell(): void {
+  reusesLoginShell = true;
+}
+
 async function loginShell(): Promise<LoginShellResult> {
-  if (environment.commandMode === "menu-bar") {
+  if (reusesLoginShell) {
     const stored = await storedLoginShell();
     if (stored) return stored;
   }

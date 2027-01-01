@@ -1,6 +1,6 @@
 import { Color, Icon, LaunchType, MenuBarExtra, environment, launchCommand, showHUD } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
-import { ClaudeScopeError, LiveSession, listLiveSessions } from "./lib/claudescope";
+import { ClaudeScopeError, LiveSession, listLiveSessions, openClaudeScope, reuseLoginShell } from "./lib/claudescope";
 import {
   LiveCounts,
   countLiveSessions,
@@ -10,9 +10,21 @@ import {
   lastCounts,
   stateLabel,
 } from "./lib/live";
-import { agentTag, clip, openWithFeedback, sessionIcon } from "./lib/ui";
+import { agentTag, clip, sessionIcon } from "./lib/ui";
 
 const TITLE_LENGTH = 60;
+
+reuseLoginShell();
+
+/** A toast needs the Raycast window, which is closed while the menu is open. */
+async function openFromMenu(sessionId?: string): Promise<void> {
+  try {
+    await openClaudeScope(sessionId);
+    await showHUD(sessionId ? "Opened session in ClaudeScope" : "Opened ClaudeScope");
+  } catch (error) {
+    await showHUD(error instanceof Error ? error.message : String(error));
+  }
+}
 
 /** Background runs stay silent: a message every 30 seconds would be noise. */
 function tellUser(message: string): void {
@@ -58,7 +70,7 @@ export default function Command() {
         subtitle={[meta.projectDisplayName, stateLabel(session, now)].filter(Boolean).join(" · ")}
         // Raycast mixes up the actions of items that are identical, so each one names its session.
         tooltip={`${agentTag(meta.connectorId).value} · ${meta.id}`}
-        onAction={() => openWithFeedback(meta.id)}
+        onAction={() => openFromMenu(meta.id)}
       />
     );
   }
@@ -88,7 +100,7 @@ export default function Command() {
             )
           }
         />
-        <MenuBarExtra.Item title="Open ClaudeScope" icon={Icon.AppWindow} onAction={() => openWithFeedback()} />
+        <MenuBarExtra.Item title="Open ClaudeScope" icon={Icon.AppWindow} onAction={() => openFromMenu()} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
