@@ -67,6 +67,7 @@
     {
       "name": "select-sound",
       "title": "Select Sound",
+      "subtitle": "Rain Sounds",
       "description": "Browse, pin favorites, and play 35 offline ambient sounds including rain and fire",
       "mode": "view"
     },
@@ -79,18 +80,21 @@
     {
       "name": "play-fire",
       "title": "Fire Sounds",
+      "subtitle": "Rain Sounds",
       "description": "Toggle the built-in crackling fireplace soundscape",
       "mode": "no-view"
     },
     {
       "name": "set-volume",
       "title": "Set Volume",
+      "subtitle": "Rain Sounds",
       "description": "Adjust the playback volume with presets, shortcuts, or a custom level",
       "mode": "view"
     },
     {
       "name": "stop-sounds",
       "title": "Stop Sounds",
+      "subtitle": "Rain Sounds",
       "description": "Immediately stop the currently playing sound",
       "mode": "no-view"
     },
@@ -104,8 +108,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.15",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

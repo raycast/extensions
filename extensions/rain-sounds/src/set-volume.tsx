@@ -67,8 +67,25 @@ function CustomVolumeForm({
 }
 
 export default function Command() {
-  const { data: state, isLoading, revalidate } = usePromise(async () => getState());
+  const { data: state, error, isLoading, revalidate } = usePromise(async () => getState());
   const { push } = useNavigation();
+
+  if (error) {
+    return (
+      <List isLoading={isLoading} searchBarPlaceholder="Could not load volume">
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load current volume"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   const volume = state?.volume ?? 0.5;
   const playingSound = state?.playingId && state.pid ? findSound(state.playingId) : undefined;
