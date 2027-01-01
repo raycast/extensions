@@ -1,9 +1,18 @@
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { Cause } from "effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { useRef, useState } from "react";
 import { getUserFacingErrorMessage } from "../lib/api";
-import { authorizeTeak } from "../lib/oauth";
+import { signInTeak } from "../lib/oauth";
 import { SignInWithBrowserAction } from "./SignInWithBrowserAction";
 import { hasSignedOutThisRun } from "./SignOutAction";
+
+// Opening the view starts sign-in once; it stays settled while the view is
+// up, so a failed sign-in waits for the person instead of opening again.
+const signInAtom = Atom.make(signInTeak);
+const notStarted = Atom.make(AsyncResult.initial<void, Error>());
 
 interface SignInDetailProps {
   error?: string | null;
@@ -11,23 +20,24 @@ interface SignInDetailProps {
 }
 
 export function SignInDetail({ onSignedIn, error }: SignInDetailProps) {
-  const [signInError, setSignInError] = useState<string | null>(null);
   const [signedOut] = useState(hasSignedOutThisRun);
-  const [isSigningIn, setIsSigningIn] = useState(!(error || signedOut));
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (error || signedOut || started.current) {
-      return;
-    }
-    started.current = true;
-    authorizeTeak()
-      .then(() => onSignedIn?.())
-      .catch((authorizeError) => {
-        setSignInError(getUserFacingErrorMessage(authorizeError));
-        setIsSigningIn(false);
-      });
-  }, [error, onSignedIn, signedOut]);
+  const attempt = error || signedOut ? notStarted : signInAtom;
+  const result = useAtomValue(attempt);
+  const reported = useRef<unknown>(null);
+  useAtomSubscribe(
+    attempt,
+    (settled) => {
+      if (AsyncResult.isSuccess(settled) && reported.current !== settled) {
+        reported.current = settled;
+        onSignedIn?.();
+      }
+    },
+    { immediate: true },
+  );
+  const signInError = AsyncResult.isFailure(result)
+    ? getUserFacingErrorMessage(Cause.squash(result.cause))
+    : null;
+  const isSigningIn = attempt === signInAtom && !signInError;
 
   if (error) {
     return (

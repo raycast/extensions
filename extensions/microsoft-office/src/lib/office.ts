@@ -54,19 +54,13 @@ export async function recentMSOfficeFiles(): Promise<Result> {
     const data = fs.readFileSync(environment.assetsPath + "/office.ps1", "utf8");
     const result = await runPowerShellScript(data);
     const j = JSON.parse(result) as OfficeResult;
-    const adalKeys = Object.keys(j).filter((key) => key.startsWith("ADAL"));
-    if (!adalKeys || adalKeys.length <= 0) {
-      throw new Error("No ADAL key found in the result");
-    }
-
     const combinedFiles: RecentPowerpointFile[] = [];
     let PPTPath: string | undefined;
     let WORDPath: string | undefined;
     let EXCELPath: string | undefined;
     let OfficeVersion = "";
 
-    for (const key of adalKeys) {
-      const item = j[key];
+    for (const item of Object.values(j)) {
       if (item.Files) {
         if (Array.isArray(item.Files)) {
           combinedFiles.push(...item.Files);
@@ -81,7 +75,7 @@ export async function recentMSOfficeFiles(): Promise<Result> {
     }
 
     return {
-      Files: combinedFiles,
+      Files: newestPerPath(combinedFiles),
       PPTPath,
       WORDPath,
       EXCELPath,
@@ -97,6 +91,19 @@ function powershellDateStringToDate(dateString: string): Date {
   const ms = parseInt(dateString.replace(/\D/g, ""), 10);
   const date = new Date(ms);
   return date;
+}
+
+// The same file can be in the signed-out list and in one or more account lists.
+function newestPerPath(files: RecentPowerpointFile[]): RecentPowerpointFile[] {
+  const newest = new Map<string, RecentPowerpointFile>();
+  for (const file of files) {
+    const key = file.FilePath.toLowerCase();
+    const seen = newest.get(key);
+    if (!seen || powershellDateStringToDate(file.TimestampUTC) > powershellDateStringToDate(seen.TimestampUTC)) {
+      newest.set(key, file);
+    }
+  }
+  return [...newest.values()];
 }
 
 export async function recentPowerPointFiles(): Promise<PowerPointFiles> {

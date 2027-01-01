@@ -1,9 +1,13 @@
 import { homedir } from "os";
+import path from "path";
 import { getApplications } from "@raycast/api";
 import { execWithCleanEnv } from "./shell";
 import { gramBuild } from "./preferences";
 import fs from "fs";
 import { runAppleScript } from "@raycast/utils";
+
+export const MISSING_CLI_NEW_WINDOW_MESSAGE =
+  "Gram CLI not found. Run 'gram: install cli' in Gram to open in a new window.";
 
 export type GramBuild = Preferences["build"];
 export type GramBundleId = "app.liten.Gram" | "app.liten.Gram-Dev";
@@ -51,12 +55,17 @@ export async function getGramApp() {
 
 /**
  * Get the path to the Gram CLI executable.
- * First checks for the installed CLI (via "gram: install cli"), then falls back to the app bundle CLI.
+ * First checks for the installed CLI (via "gram: install cli"), then checks
+ * the detected app bundle, and finally falls back to the default /Applications path.
  * Returns null if no CLI is found.
  */
-export function getGramCliPath(build: GramBuild = gramBuild): string | null {
+export function getGramCliPath(build: GramBuild = gramBuild, appPath?: string): string | null {
   const { cli, appCli } = BuildMetadata[build];
   if (fs.existsSync(cli)) return cli;
+  if (appPath) {
+    const bundledCli = path.join(appPath, "Contents", "MacOS", "cli");
+    if (fs.existsSync(bundledCli)) return bundledCli;
+  }
   if (fs.existsSync(appCli)) return appCli;
   return null;
 }

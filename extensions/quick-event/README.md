@@ -2,6 +2,10 @@
 
 Quick Event is an extension for [Raycast](https://www.raycast.com/) that provides a natural language way to add a new event to your calendars. Built using [Sherlock](https://github.com/neilgupta/Sherlock).
 
+## Choose a calendar
+
+End an event with a quoted calendar name, for example `Lunch with Steve at 12 in 'Social' calendar`. The name must match one of **Your calendars** in preferences. Press Return to use that calendar or use the usual numbered shortcuts to choose another.
+
 ## Install Locally
 
 Clone the project

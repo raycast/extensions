@@ -1,10 +1,5 @@
-import {
-  List,
-  ActionPanel,
-  Action,
-  getPreferenceValues,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { List, ActionPanel, Action } from "@raycast/api";
+import { accessToken, forgetRejectedToken } from "./oauth";
 import { requestError } from "./request-error";
 import { useRef, useState } from "react";
 import { usePromise } from "@raycast/utils";
@@ -18,12 +13,13 @@ type Row = {
 };
 const base = "https://dashboard.applaunchflow.com";
 async function api<T>(path: string, signal: AbortSignal): Promise<T> {
-  const { apiKey } = getPreferenceValues<Preferences>();
+  const token = await accessToken();
   const res = await fetch(base + "/api/v1/" + path, {
     signal,
     redirect: "error",
-    headers: { Authorization: "Bearer " + apiKey.trim() },
+    headers: { Authorization: "Bearer " + token },
   });
+  if (res.status === 401) await forgetRejectedToken(token);
   if (!res.ok) throw await requestError(res);
   return ((await res.json()) as { data: T }).data;
 }
@@ -65,10 +61,6 @@ function Failure({ message, retry }: { message: string; retry: () => void }) {
       actions={
         <ActionPanel>
           <Action title="Retry" onAction={retry} />
-          <Action
-            title="Open Extension Preferences"
-            onAction={openExtensionPreferences}
-          />
         </ActionPanel>
       }
     />

@@ -16,6 +16,7 @@ import {
 } from "../lib/prices";
 import { getSprite, spriteMarkdown } from "../lib/sprites";
 import { usePrices } from "../lib/use-prices";
+import { commandShortcut } from "../lib/shortcuts";
 
 const DAY = 24 * 60 * 60;
 const PERIODS = [
@@ -131,7 +132,7 @@ export function ItemProfile({ item }: { item: Item }) {
             title="Refresh Prices"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => prices.reload()}
+            onAction={prices.refresh}
           />
         </ActionPanel>
       }
@@ -158,7 +159,7 @@ export function ItemActionSections({ item, price, first }: { item: Item; price?:
             icon={Icon.Clipboard}
             title="Copy Buy Price"
             content={String(price.high)}
-            shortcut={{ modifiers: ["cmd"], key: "b" }}
+            shortcut={commandShortcut("b")}
           />
         )}
         {price?.low != null && (
@@ -166,7 +167,7 @@ export function ItemActionSections({ item, price, first }: { item: Item; price?:
             icon={Icon.Clipboard}
             title="Copy Sell Price"
             content={String(price.low)}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+            shortcut={commandShortcut("b", true)}
           />
         )}
         <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Item ID" content={String(item.id)} />

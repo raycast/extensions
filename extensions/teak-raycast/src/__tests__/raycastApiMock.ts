@@ -11,6 +11,24 @@ export const raycastLocalStorageMock = {
   },
   allItems: () => Promise.resolve(Object.fromEntries(localItems)),
 };
+export const seedTeakSignIn = ({
+  accessToken = "saved",
+  expired = false,
+  ownerId = "user_1",
+}: { accessToken?: string; expired?: boolean; ownerId?: string } = {}) =>
+  raycastLocalStorageMock.setItem(
+    "teak.oauth.credentials:https://teakvault.com/api",
+    JSON.stringify({
+      accessToken,
+      refreshToken: "saved-refresh",
+      expiresAt: expired ? 0 : Date.now() + 3_600_000,
+      origin: "https://teakvault.com/api",
+      issuer: "https://scholarly-hay-77.authkit.app",
+      clientId: "client_01M47GV3CYKFW0H78W0XYKGTM5",
+      ownerId,
+    }),
+  );
+
 interface RaycastApiMockOverrides {
   oauthClient?: new (...args: unknown[]) => unknown;
 }
