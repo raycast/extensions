@@ -6,18 +6,18 @@ import { cpus } from "os";
 import { join } from "path";
 import { ExecError } from "../../types/interfaces";
 import { getDownloadText } from "../../utils/messageUtils";
-import { isStableVersion } from "../../utils/appUtils";
+import { isStableVersion, isWindows } from "../../utils/appUtils";
 
-export const brewPrefix: string = (() => {
+function brewPrefix(): string {
   try {
     return execSync("brew --prefix", { encoding: "utf8" }).trim();
   } catch {
     return cpus()[0].model.includes("Apple") ? "/opt/homebrew" : "/usr/local";
   }
-})();
+}
 
 export function brewExecutable(): string {
-  return join(brewPrefix, "bin/brew");
+  return join(brewPrefix(), "bin/brew");
 }
 
 function execBrew(cask: string) {
@@ -35,7 +35,7 @@ function execBrew(cask: string) {
 }
 
 export function NotInstalledError() {
-  const [showAction, setShowAction] = useState(isStableVersion());
+  const [showAction, setShowAction] = useState(isStableVersion() && !isWindows);
 
   return (
     <Detail

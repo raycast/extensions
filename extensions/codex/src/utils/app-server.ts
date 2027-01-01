@@ -1041,28 +1041,54 @@ export async function readCodexUsage(
   }, signal);
 }
 
-export async function readWidgetUsageSnapshot(signal?: AbortSignal) {
+export async function readTokenActivity(signal?: AbortSignal) {
+  return withCodexAppServerSession(async (session) => {
+    return session.request("account/usage/read", null);
+  }, signal);
+}
+
+export async function readWidgetUsageSnapshot(
+  options: { limits: boolean; session: boolean; daily: boolean },
+  signal?: AbortSignal,
+) {
   return withCodexAppServerSession(async (session, { codexHome }) => {
-    const [rateLimits, threads] = await Promise.allSettled([
-      session.request("account/rateLimits/read", null),
-      session.request("thread/list", {
-        archived: false,
-        currentAccountOnly: true,
-        limit: 6,
-        sortKey: "updated_at",
-        sortDirection: "desc",
-        sourceKinds: ["cli", "vscode", "appServer", "exec"],
-        useStateDbOnly: true,
-      }),
+    const [rateLimits, threads, usage] = await Promise.allSettled([
+      options.limits
+        ? session.request("account/rateLimits/read", null)
+        : undefined,
+      options.session
+        ? session.request("thread/list", {
+            archived: false,
+            currentAccountOnly: true,
+            limit: 6,
+            sortKey: "updated_at",
+            sortDirection: "desc",
+            sourceKinds: ["cli", "vscode", "appServer", "exec"],
+            useStateDbOnly: true,
+          })
+        : undefined,
+      options.daily ? session.request("account/usage/read", null) : undefined,
     ]);
     signal?.throwIfAborted();
-    if (rateLimits.status === "rejected" && threads.status === "rejected")
-      throw rateLimits.reason;
+    const responses = [rateLimits, threads, usage];
+    if (!responses.some((r) => r.status === "fulfilled" && r.value)) {
+      const failure = responses.find((r) => r.status === "rejected");
+      if (failure?.status === "rejected") throw failure.reason;
+    }
 
     return {
       codexHome,
+      failed: {
+        limits: rateLimits.status === "rejected",
+        daily: usage.status === "rejected",
+        session: threads.status === "rejected",
+      },
       rateLimits:
         rateLimits.status === "fulfilled" ? rateLimits.value : undefined,
+      daily:
+        usage.status === "fulfilled"
+          ? usage.value?.dailyUsageBuckets
+          : undefined,
       threads:
         threads.status === "fulfilled" && Array.isArray(threads.value?.data)
           ? threads.value.data

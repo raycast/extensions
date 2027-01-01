@@ -26,7 +26,7 @@ export function ShieldFields(props: {
         label="On"
         value={value.on}
         onChange={(on) => onChange({ on })}
-        info="A shield names the areas and activities that belong in this group. With no picks, it accepts any block."
+        info="A shield names the areas and activity types that belong in this group. With no picks, it accepts any activity."
       />
       {value.on && (
         <>
@@ -35,7 +35,7 @@ export function ShieldFields(props: {
             title="Shield Areas"
             value={value.areaIds}
             onChange={(areaIds) => onChange({ areaIds })}
-            info="The blocks in this group should have one of these areas. Leave it empty to accept any area."
+            info="The activities in this group should have one of these areas. Leave it empty to accept any area."
           >
             {areas.map((area) => (
               <Form.TagPicker.Item
@@ -48,10 +48,10 @@ export function ShieldFields(props: {
           </Form.TagPicker>
           <Form.TagPicker
             id="shieldActivityTypeIds"
-            title="Shield Activities"
+            title="Shield Activity Types"
             value={value.activityTypeIds}
             onChange={(activityTypeIds) => onChange({ activityTypeIds })}
-            info="Leave it empty to accept any activity."
+            info="Leave it empty to accept any activity type."
           >
             {activityTypes.map((type) => (
               <Form.TagPicker.Item key={type.id} value={type.id} title={type.name} />

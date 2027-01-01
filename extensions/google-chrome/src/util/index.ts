@@ -9,6 +9,7 @@ import {
 import { getPreferenceValues } from "@raycast/api";
 import { Preferences } from "../interfaces";
 import { BookmarkDirectory, HistoryEntry, RawBookmarks } from "../interfaces";
+import { isPermissionError } from "./permissions";
 
 type ChromeFile = "History" | "Bookmarks" | "AccountBookmarks";
 const userLibraryDirectoryPath = () => {
@@ -38,6 +39,19 @@ const getChromeFilePath = (fileName: ChromeFile, profile?: string) => {
 export const getHistoryDbPath = (profile?: string) => getChromeFilePath("History", profile);
 
 export const getLocalStatePath = () => path.join(userLibraryDirectoryPath(), ...defaultChromeStatePath);
+
+/**
+ * Without Full Disk Access the profile list is unreadable, so a missing file may only mean the wrong profile.
+ * Returns the error if that's the case.
+ */
+export const getProfilesPermissionError = () => {
+  if (getPreferenceValues<Preferences>().profilePath) return;
+  try {
+    fs.accessSync(getLocalStatePath(), fs.constants.R_OK);
+  } catch (error) {
+    if (isPermissionError(error)) return error;
+  }
+};
 
 const getBookmarksFilePath = (profile?: string) => getChromeFilePath("Bookmarks", profile);
 const getAccountBookmarksFilePath = (profile?: string) => getChromeFilePath("AccountBookmarks", profile);
@@ -79,13 +93,16 @@ export const getBookmarks = async (profile?: string): Promise<HistoryEntry[]> =>
       if (bookmarks.length > 0) {
         return bookmarks;
       }
-    } catch {
+    } catch (error) {
+      if (isPermissionError(error)) throw error;
       // Fall back to the legacy Bookmarks file below.
     }
   }
 
   const bookmarksFilePath = getBookmarksFilePath(profile);
   if (!fs.existsSync(bookmarksFilePath)) {
+    const permissionError = getProfilesPermissionError();
+    if (permissionError) throw permissionError;
     throw new Error(NO_BOOKMARKS_MESSAGE);
   }
 

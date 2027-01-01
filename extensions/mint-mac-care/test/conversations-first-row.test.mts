@@ -175,26 +175,29 @@ test("W2-R2: the view draws only what the decision says, in its order, and asks 
     /\{look\.reading \? <AskingMintRow/,
     /\{look\.codexFailed \? \(/,
     /id=\{conversationRowId\.codexError\}/,
-    /\{look\.codex\.map\(\(family\) =>/,
-    /id=\{conversationRowId\.codex\(family\.id\)\}/,
+    // Codex's rows, then Claude Code's (`sections`); Claude Code's error row is drawn where its rows would be.
+    /\{sections\.map\(\(section, index\) =>/,
+    /\{section\.rows\.map\(codexRow\)\}/,
+    /\{section\.rows\.map\(claudeRow\)\}/,
     /\{look\.claudeFailed \? \(/,
     /id=\{conversationRowId\.claudeError\}/,
-    /\{look\.claude\.map\(\(transcript\) =>/,
-    /id=\{conversationRowId\.claude\(transcript\.id\)\}/,
     /\{look\.archivesFailed \? \(/,
     /id=\{conversationRowId\.archiveError\}/,
     /\{look\.archives\.map\(\(archive\) =>/,
     /id=\{conversationRowId\.archive\(archive\.id\)\}/,
   ];
-  let at = 0;
+  let at = conversationsView.indexOf("<List\n");
+  assert.notEqual(at, -1, "the list");
   for (const pattern of order) {
     const found = conversationsView.slice(at).search(pattern);
     assert.notEqual(found, -1, `${pattern} is missing, or out of the decision's order`);
     at += found + 1;
   }
   assert.match(conversationsView, /const look = conversationLook\(/);
-  // Ids in the decision are the rows' own ids.
-  assert.match(conversationsView, /drawnConversationRows|conversationRowId\.codex\(family\.id\)/);
+  // A row is known by its file: Mint gives each conversation a new id in every answer (2026-12-22).
+  assert.match(conversationsView, /id=\{conversationRowId\.codex\(familyKey\(family\)\)\}/);
+  assert.match(conversationsView, /id=\{conversationRowId\.claude\(transcriptKey\(transcript\)\)\}/);
+  assert.match(conversationsView, /\? heldSections\(listed\)\s*: \[\s*\{ tool: "codex" as const, rows: families \},/);
   // An archive re-read (after Optimize, or Retry) is a whole look, so the list goes back to its reading row too.
   assert.match(conversationsView, /async function onArchives[\s\S]*?\n {4}lookAgain\(\);\n {2}\}/);
   assert.match(

@@ -1,4 +1,6 @@
-import { searchCards } from "../lib/api";
+import { Effect, Schema } from "effect";
+import { runTeak, searchCards } from "../lib/api";
+import { decodeToolInput } from "../lib/apiSchemas";
 
 type Input = {
   /** Only include cards created after this timestamp (milliseconds since epoch). */
@@ -21,21 +23,35 @@ type Input = {
     | "video";
 };
 
-export default async function tool(input: Input = {}) {
-  const limit = Math.max(1, Math.min(input.limit ?? 10, 50));
+const InputSchema: Schema.Codec<Input> = Schema.Struct({
+  createdAfter: Schema.optionalKey(Schema.Finite),
+  createdBefore: Schema.optionalKey(Schema.Finite),
+  favorited: Schema.optionalKey(Schema.Boolean),
+  limit: Schema.optionalKey(Schema.Finite),
+  type: Schema.optionalKey(
+    Schema.Literals([
+      "audio",
+      "document",
+      "image",
+      "link",
+      "palette",
+      "quote",
+      "text",
+      "video",
+    ]),
+  ),
+});
 
-  const result = await searchCards(
-    {
-      createdAfter: input.createdAfter,
-      createdBefore: input.createdBefore,
-      favorited: input.favorited,
-      limit,
-      sort: "newest",
-      type: input.type,
-    },
-    "silent",
-  );
-
+const recent = Effect.fn("tools.getRecent")(function* (raw: unknown) {
+  const input = yield* decodeToolInput(InputSchema)(raw);
+  const result = yield* searchCards({
+    createdAfter: input.createdAfter,
+    createdBefore: input.createdBefore,
+    favorited: input.favorited,
+    limit: Math.max(1, Math.min(input.limit ?? 10, 50)),
+    sort: "newest",
+    type: input.type,
+  });
   return result.items.map((card) => ({
     aiSummary: card.aiSummary,
     appUrl: card.appUrl,
@@ -44,8 +60,12 @@ export default async function tool(input: Input = {}) {
     createdAt: card.createdAt,
     isFavorited: card.isFavorited,
     tags: card.tags,
-    title: card.metadataTitle ?? (card.content.slice(0, 80) || "Untitled"),
+    title: card.title,
     type: card.type,
     url: card.url,
   }));
+});
+
+export default function tool(input: Input = {}) {
+  return runTeak(recent(input), "silent");
 }

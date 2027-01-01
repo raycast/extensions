@@ -1,3 +1,4 @@
+import { copySheet } from "./copy-sheet";
 import { includeRepositoryFile } from "./repository-sync";
 import { SearchSections } from "./search-sections";
 import { shortcut } from "./shortcuts";
@@ -16,7 +17,6 @@ import {
   Toast,
   confirmAlert,
   Alert,
-  Clipboard,
   getPreferenceValues,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
@@ -616,38 +616,19 @@ function Command() {
                   shortcut={shortcut("h")}
                 />
                 <Action.CopyToClipboard title="Copy Title" content={item.title} icon={Icon.CopyClipboard} />
-                {item.type === "default" && (
+                {(item.type === "default" || item.type === "custom") && (
                   <Action
                     title="Copy Full Content"
                     icon={Icon.CopyClipboard}
                     shortcut={Keyboard.Shortcut.Common.Copy}
-                    onAction={async () => {
-                      const content = await Service.getSheet(item.slug);
-                      await Clipboard.copy(content);
-                      showToast({
-                        style: Toast.Style.Success,
-                        title: "Copied",
-                        message: "Full sheet copied",
-                      });
-                    }}
-                  />
-                )}
-                {item.type === "custom" && (
-                  <Action
-                    title="Copy Full Content"
-                    icon={Icon.CopyClipboard}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
-                    onAction={async () => {
-                      const sheet = customSheets.find((s) => s.id === item.id);
-                      if (sheet) {
-                        await Clipboard.copy(sheet.content);
-                        showToast({
-                          style: Toast.Style.Success,
-                          title: "Copied",
-                          message: "Full sheet copied",
-                        });
-                      }
-                    }}
+                    onAction={() =>
+                      copySheet(async () => {
+                        if (item.type === "default") return Service.getSheet(item.slug);
+                        const sheet = customSheets.find((s) => s.id === item.id);
+                        if (!sheet) throw new Error("Sheet unavailable");
+                        return sheet.content;
+                      })
+                    }
                   />
                 )}
                 {item.type === "custom" && (

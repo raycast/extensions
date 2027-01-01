@@ -22,8 +22,31 @@ function orderByLastVisited(targetId: string, container?: HistoryContainer[]): H
 }
 
 export default function Command() {
-  const [searchText, setSearchText] = useState<string>();
   const [profiles] = useCachedState<EdgeProfile[]>(ALL_PROFILES_CACHE_KEY);
+
+  const [searchText, setSearchText] = useState("");
+
+  // NewTab calls one history hook per profile, so it has to remount when the list of profiles changes. The search text
+  // is kept here to survive that.
+  return (
+    <NewTab
+      key={profiles?.map((p) => p.id).join()}
+      profiles={profiles}
+      searchText={searchText}
+      setSearchText={setSearchText}
+    />
+  );
+}
+
+function NewTab({
+  profiles,
+  searchText,
+  setSearchText,
+}: {
+  profiles?: EdgeProfile[];
+  searchText: string;
+  setSearchText: (text: string) => void;
+}) {
   const [profile] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
   const profileHistories = profiles?.map((p) => ({ ...useHistorySearch(p.id, searchText), profile: p }));
   const { data, isLoading, errorView, revalidate } = useTabSearch();
@@ -35,6 +58,7 @@ export default function Command() {
 
   return (
     <List
+      searchText={searchText}
       onSearchTextChange={setSearchText}
       isLoading={isLoading || profileHistories?.find((p) => p.isLoading)?.isLoading}
       searchBarAccessory={<EdgeProfileDropdown onProfileSelected={revalidate} />}

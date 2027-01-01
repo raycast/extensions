@@ -7,7 +7,7 @@ import type { BlocklistResponse } from "@/lib/types/blocklist";
 import type { HistoryResponse } from "@/lib/types/history";
 import type { SonarrInstance } from "@/lib/types/instance";
 import type { QueueItem } from "@/lib/types/queue";
-import type { AddSeriesOptions, QualityProfile, RootFolder, SeriesFull, SeriesLookup } from "@/lib/types/series";
+import type { AddSeriesOptions, QualityProfile, RootFolder, SeriesFull, SeriesLookup, Tag } from "@/lib/types/series";
 import type { Command, HealthCheck, SystemStatus } from "@/lib/types/system";
 import type { WantedMissingResponse } from "@/lib/types/wanted";
 import {
@@ -17,6 +17,7 @@ import {
   SeriesFullSchema,
   SeriesLookupSchema,
   SystemStatusSchema,
+  TagSchema,
 } from "@/lib/types/schemas";
 import { fetchAndValidate, fetchWithTimeout } from "@/lib/utils/api-helpers";
 
@@ -426,5 +427,29 @@ export async function testConnection(
       success: false,
       message: error instanceof Error ? error.message : "Connection failed",
     };
+  }
+}
+
+export async function getTags(instance: SonarrInstance | null): Promise<Tag[]> {
+  const { url, headers } = getApiConfig(instance);
+  const tags = await fetchAndValidate(`${url}/api/v3/tag`, z.array(TagSchema), { headers });
+  return tags.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export async function setSeriesTags(instance: SonarrInstance | null, seriesId: number, tags: number[]): Promise<void> {
+  const { url, headers } = getApiConfig(instance);
+
+  const response = await fetchWithTimeout(`${url}/api/v3/series/editor`, {
+    method: "PUT",
+    headers: {
+      ...headers,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ seriesIds: [seriesId], tags, applyTags: "replace" }),
+  });
+
+  if (!response.ok) {
+    const payload = await parseResponsePayload(response);
+    throw getApiError(response.status, payload);
   }
 }

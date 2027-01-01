@@ -307,81 +307,72 @@ export interface SearchResultRankingEntry {
 }
 
 // ---------------------------------------------------------------------------
-// nearbydeparturesfromcoordsv2
+// nearbydeparturesfromcoordsv3
 // ---------------------------------------------------------------------------
 
-export interface NearbyDeparturesFromCoordsV2Response {
-  number_of_stops_searched_through: number;
-  bus_limited_metres: number;
-  rail_and_other_limited_metres: number;
-  departures: NearbyDepartureV2[];
-  // same stop structure as v1, keyed by chateau_id then stop_id
-  stop: Record<string, Record<string, Stop>>;
-  // alerts keyed by chateau_id then alert_id
-  alerts: Record<string, Record<string, AlertV2>>;
+export interface NearbyDeparturesFromCoordsV3Response {
+  // rail and ferry departures, grouped by station
+  long_distance: NearbyStationV3[];
+  // everything else, grouped by route
+  local: NearbyLocalRouteV3[];
+  // keyed by chateau_id then route_id
+  routes: Record<string, Record<string, NearbyRouteInfoV3>>;
+  // keyed by chateau_id then stop_id
+  stops: Record<string, Record<string, NearbyStopV3>>;
 }
 
-export interface NearbyDepartureV2 {
-  chateau_id: string;
-  route_id: string;
-  color: string;
-  text_color: string;
+export interface NearbyRouteInfoV3 {
+  color: string | null;
+  text_color: string | null;
   short_name: string | null;
   long_name: string | null;
   route_type: number;
-  /**
-   * directions[direction_id][group_key] -> NearbyDirectionV2
-   * group_key is often "None" in the sample payloads.
-   */
-  directions: Record<string, Record<string, NearbyDirectionV2>>;
+}
+
+export interface NearbyLocalRouteV3 extends NearbyRouteInfoV3 {
+  chateau_id: string;
+  route_id: string;
+  headsigns: Record<string, NearbyLocalTripV3[]>;
   closest_distance: number;
 }
 
-export interface NearbyDirectionV2 {
+export interface NearbyLocalTripV3 {
+  trip_id: string;
+  departure_schedule: number | null;
+  departure_realtime: number | null;
+  arrival_realtime: number | null;
+  stop_id: string;
+  cancelled: boolean;
+  // the trip ends at this stop
+  last_stop: boolean;
+}
+
+export interface NearbyStationV3 {
+  station_name: string;
+  distance_m: number;
+  lat: number;
+  lon: number;
+  departures: NearbyStationTripV3[];
+}
+
+export interface NearbyStationTripV3 {
+  chateau_id: string;
+  route_id: string;
+  trip_id: string;
+  trip_short_name: string | null;
   headsign: string;
-  direction_id: string;
-  trips: Trip[];
+  scheduled_departure: number | null;
+  realtime_departure: number | null;
+  realtime_arrival: number | null;
+  stop_id: string;
+  cancelled: boolean;
+  // the trip ends at this stop
+  last_stop: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Alerts used by nearbydeparturesfromcoordsv2
-// ---------------------------------------------------------------------------
-
-export interface AlertV2 {
-  active_period?: Array<{
-    start: number;
-    end: number | null;
-  }>;
-  informed_entity?: AlertInformedEntityV2[];
-  cause?: number | null;
-  effect?: number | null;
-
-  url?: AlertTranslationBlockV2 | null;
-  header_text?: AlertTranslationBlockV2 | null;
-  description_text?: AlertTranslationBlockV2 | null;
-  tts_header_text?: AlertTranslationBlockV2 | null;
-  tts_description_text?: AlertTranslationBlockV2 | null;
-
-  severity_level?: number | null;
-  image?: string | null;
-  image_alternative_text?: string | null;
-
-  cause_detail?: string | null;
-  effect_detail?: string | null;
-}
-
-export interface AlertInformedEntityV2 {
-  agency_id?: string | null;
-  route_id?: string | null;
-  route_type?: number | null;
-  trip?: string | null;
-  stop_id?: string | null;
-  direction_id?: string | null;
-}
-
-export interface AlertTranslationBlockV2 {
-  translation: Array<{
-    text: string;
-    language: string | null;
-  }>;
+export interface NearbyStopV3 {
+  gtfs_id: string;
+  name: string;
+  lat: number;
+  lon: number;
 }

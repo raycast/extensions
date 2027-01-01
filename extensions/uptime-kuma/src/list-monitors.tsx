@@ -10,7 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AvgPing, Heartbeat, HeartbeatList, Monitor, MonitorStatus, Uptime, UptimeKuma } from "./modules/UptimeKuma";
 import { useCachedState } from "@raycast/utils";
 import useAppStore from "./utils/store";
@@ -22,6 +22,7 @@ export function ListMonitors() {
   const [kuma_error, setKumaError] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [kumaInstance, setKumaInstance] = useState<UptimeKuma | null>(null);
+  const pendingUpdates = useRef<Array<() => void>>([]);
   const {
     monitors,
     setMonitors,
@@ -40,6 +41,9 @@ export function ListMonitors() {
         title: "Log out",
         style: Alert.ActionStyle.Destructive,
         onAction: async () => {
+          // Stop late events from restoring this account's monitors.
+          kumaInstance?.disconnect();
+          pendingUpdates.current = [];
           setMonitors([]);
           setKumaUrl("");
           await LocalStorage.removeItem("kuma_token");
@@ -54,6 +58,18 @@ export function ListMonitors() {
     const kuma = new UptimeKuma(kuma_url, kuma_token as string);
 
     setKumaInstance(kuma);
+
+    // Uptime Kuma sends several events per monitor right after login.
+    // Apply them in batches, so the list isn't re-rendered for every event.
+    const queueUpdate = (update: () => void) => {
+      pendingUpdates.current.push(update);
+      if (pendingUpdates.current.length > 1) return; // a flush is already scheduled
+      setTimeout(() => {
+        const updates = pendingUpdates.current;
+        pendingUpdates.current = [];
+        updates.forEach((apply) => apply());
+      }, 200);
+    };
 
     kuma.on("connected", () => {
       showToast({
@@ -82,25 +98,26 @@ export function ListMonitors() {
       // Convert the received object to an array
       const updatedMonitors = Object.values(newMonitors) as Array<Monitor>;
 
-      setMonitors(updatedMonitors);
-
-      setIsLoading(false);
+      queueUpdate(() => {
+        setMonitors(updatedMonitors);
+        setIsLoading(false);
+      });
     });
 
     kuma.on("heartbeatList", (payload: HeartbeatList) => {
-      updateMonitorHeartbeatList(payload);
+      queueUpdate(() => updateMonitorHeartbeatList(payload));
     });
 
     kuma.on("heartbeat", (hearbeat: Heartbeat) => {
-      updateMonitorHeartbeat(hearbeat);
+      queueUpdate(() => updateMonitorHeartbeat(hearbeat));
     });
 
     kuma.on("avgPing", (avgPing: AvgPing) => {
-      updateMonitorAvgPing(avgPing);
+      queueUpdate(() => updateMonitorAvgPing(avgPing));
     });
 
     kuma.on("uptime", (payload: Uptime) => {
-      updateMonitorUptime(payload);
+      queueUpdate(() => updateMonitorUptime(payload));
     });
 
     kuma.connect();

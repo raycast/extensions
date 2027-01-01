@@ -37,7 +37,7 @@ function Command() {
   async function scheduleItem(id: string, start: string) {
     const result = await runMutation(
       "Scheduling…",
-      "Scheduled the block",
+      "Scheduled the activity",
       () => manageBacklog([{ op: "schedule", id, start }]),
       undefined,
       { onUndone: revalidate },
@@ -66,7 +66,7 @@ function Command() {
   if (data && !data.ok && refused.current) {
     // A failed filtered read hides the dropdown, so offer the way back to all ideas.
     const showAll = minPriority !== "0" && (
-      <Action title="Show All Ideas" icon={Icon.Filter} onAction={() => setMinPriority("0")} />
+      <Action title="Show All Activities" icon={Icon.Filter} onAction={() => setMinPriority("0")} />
     );
     return refusalView(data, revalidate, showAll || undefined);
   }
@@ -99,7 +99,7 @@ function Command() {
     return (
       <ActionPanel>
         <Action.Push
-          title="Schedule This Idea…"
+          title="Schedule This Activity…"
           icon={Icon.Calendar}
           target={
             <BacklogScheduleForm item={item} todayIso={todayIso} onSubmit={(start) => scheduleItem(item.id, start)} />
@@ -152,20 +152,20 @@ function Command() {
         ) : null}
         <Action.OpenInBrowser title="Open Reassign" url={WEB_BASE} />
         <Action
-          title="Add Idea"
+          title="Add Activity"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => openCommand("add", "Add Block")}
+          onAction={() => openCommand("add", "Add Activity")}
         />
         <Action
-          title="Remove Idea"
+          title="Remove Activity"
           icon={Icon.Trash}
           style={Action.Style.Destructive}
           shortcut={Keyboard.Shortcut.Common.Remove}
           onAction={async () => {
             const result = await runMutation(
               "Removing…",
-              "Removed the idea",
+              "Removed the activity",
               () => manageBacklog([{ op: "delete", id: item.id }]),
               undefined,
               { onUndone: revalidate },
@@ -182,7 +182,7 @@ function Command() {
     <List
       isLoading={isLoading}
       isShowingDetail={!isEmpty && showingDetail}
-      searchBarPlaceholder="Filter ideas by name, area, activity, or project"
+      searchBarPlaceholder="Filter activities by name, area, activity type, or project"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by priority" value={minPriority} onChange={setMinPriority}>
           {MIN_PRIORITY_CHOICES.map(({ value, title }) => (
@@ -216,15 +216,15 @@ function Command() {
       {isEmpty && (
         <List.EmptyView
           icon={Icon.Tray}
-          title={filterHidesAll ? "No ideas have this priority" : "Your Inbox is empty"}
+          title={filterHidesAll ? "No activities have this priority" : "Your Inbox is empty"}
           description={
             filterHidesAll
               ? "Choose a lower priority in the filter."
-              : "Save an idea here now, and give it a time later."
+              : "Save an activity here now, and give it a time later."
           }
           actions={
             <ActionPanel>
-              <Action title="Add Idea" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block")} />
+              <Action title="Add Activity" icon={Icon.Plus} onAction={() => openCommand("add", "Add Activity")} />
               <Action title="Open Agenda" icon={Icon.List} onAction={() => openCommand("agenda", "Agenda")} />
               {nav()}
             </ActionPanel>
@@ -267,7 +267,7 @@ function BacklogDetail(props: {
               <List.Item.Detail.Metadata.TagList.Item text={area.name} color={area.color} />
             </List.Item.Detail.Metadata.TagList>
           ) : null}
-          {activity ? <List.Item.Detail.Metadata.Label title="Activity" text={activity.name} /> : null}
+          {activity ? <List.Item.Detail.Metadata.Label title="Activity Type" text={activity.name} /> : null}
           {project ? <List.Item.Detail.Metadata.Label title="Project" text={project} /> : null}
           {priority ? (
             <List.Item.Detail.Metadata.Label
@@ -278,7 +278,7 @@ function BacklogDetail(props: {
           ) : null}
           {item.kind === "non_blocking" || item.kind === "reference" ? (
             <List.Item.Detail.Metadata.Label
-              title="Type"
+              title="Time Use"
               text={item.kind === "reference" ? "Reference" : "Non-blocking"}
             />
           ) : null}

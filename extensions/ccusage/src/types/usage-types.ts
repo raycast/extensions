@@ -126,6 +126,7 @@ export type SummaryUsageReport = z.infer<typeof SummaryUsageReportSchema>;
 // Full session histories can exceed Raycast's 10 MB default cache capacity.
 export const SessionUsageReportSchema = z.object({
   recentSessions: z.array(SessionResponseSchema),
+  sessionCount: z.number(),
   topModels: z.array(ModelUsageSchema),
 });
 export type SessionUsageReport = z.infer<typeof SessionUsageReportSchema>;

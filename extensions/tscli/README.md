@@ -4,21 +4,23 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Features
 
-- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices.
+- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices; approve devices awaiting access when the Admin Console's Device Approval is enabled (deny/remove stays in the Admin Console).
 - **Tailnet management** — DNS (MagicDNS, nameservers, search paths, split DNS), access keys, policy/ACL file (edit with a pre-edit archive and one-action rollback), tailnet settings, contacts, users, webhooks, OAuth apps.
 - **Multi-tailnet** — switch the tailnet every command operates on.
 - **Menu bar + widgets** — live status and device widgets with an adjustable background refresh cadence.
 - **Surge data-plane (optional, read-only)** — per-peer P2P / DERP-relay / latency badges from this machine's perspective, via Surge's embedded Tailscale runtime.
 - **Write Protection** — all write-type API calls are blocked by default (fail-closed); toggle at runtime when you intend to change something. Destructive actions always ask for confirmation.
 - **Report Issue / Feedback** — builds a privacy-safe diagnostic context you can copy into a GitHub issue or PR. Nothing is ever uploaded automatically.
+- **First-run setup guard** — if `tscli` is missing, points to a bad path, or is unauthenticated, commands open a guided checklist (copyable install/credential commands, Re-detect, links to the setup guide) instead of a raw CLI error; the tscli version baseline is verified by **Run Doctor**.
 
 ## Setup
 
-1. **Install tscli** (≥ 0.12.0): `brew install tscli` — or another method from the [tscli README](https://github.com/jaxxstorm/tscli).
-2. **Configure credentials once** so `tscli` works in a plain terminal: run `tscli config setup` (stores them in `~/.tscli.yaml`), or export `TAILSCALE_API_KEY` / `TAILSCALE_TAILNET`. The extension never reads or stores your API key — it only spawns `tscli`, so credentials stay entirely tscli's business.
+1. **Install tscli** (≥ 0.12.0) — it is not in homebrew-core, so add its tap first:
+   `brew tap jaxxstorm/tap && brew install tscli` — or another method from the [tscli README](https://github.com/jaxxstorm/tscli).
+2. **Configure credentials once** so `tscli` works in a plain terminal: run `tscli config setup` (stores them in `~/.tscli.yaml`), or export `TAILSCALE_API_KEY` / `TAILSCALE_TAILNET`. GUI apps like Raycast do not inherit shell-profile exports, so prefer `tscli config setup`. The extension never reads or stores your API key — it only spawns `tscli`, so credentials stay entirely tscli's business.
 3. **Grant OAuth scopes** for the management features you use: Admin console → Settings → OAuth clients. Scope requirements per feature are in [API-SCOPES.md](https://github.com/skyjia/tscli-raycast/blob/main/docs/API-SCOPES.md). A missing scope surfaces as a "not found" error — **Run Doctor** explains what to grant.
 4. Optional: install Surge for macOS with CLI/external control enabled if you want the local data-plane badges.
-5. **Verify:** run the **Run Doctor** command — it checks the binary, credentials, tailnet reachability and self-device resolution.
+5. **Verify:** run any device command, or the **Run Doctor** command — it checks the binary, credentials, tailnet reachability and self-device resolution. Anything wrong on a cold start opens the setup checklist. Full walkthrough: [the project README](https://github.com/skyjia/tscli-raycast#getting-started).
 
 ## Preferences
 

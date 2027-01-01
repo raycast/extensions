@@ -1,5 +1,14 @@
 # Uptime Kuma Changelog
 
+## [Fix crash and outdated status] - 2027-01-01
+
+- Fix a crash (React error #185) when loading many monitors
+- Show the latest status of each monitor on launch instead of its oldest loaded one
+
+## [Windows support] - 2026-12-29
+
+- View and filter monitors on Windows.
+
 ## [Filter Monitors By Status] - 2024-11-01
 
 - Filter Monitors by **Status** in `List Monitors`

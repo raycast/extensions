@@ -30,7 +30,7 @@ export function useWindowSearch(searchText = "") {
           if (error.message === NOT_INSTALLED_MESSAGE) {
             return <NotInstalledError />;
           }
-          return <UnknownError />;
+          return <UnknownError error={error} />;
         });
       },
     },
