@@ -10,7 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { runAppleScript, usePromise } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { basename, dirname } from "path";
 import { useEffect, useState } from "react";
 import tildify from "tildify";
@@ -63,8 +63,15 @@ export default function Command() {
   const [type, setType] = useState<EntryType | null>(null);
   const { pinnedEntries, ...pinnedMethods } = usePinnedEntries();
 
+  const errorMessage = error?.message;
+
+  useEffect(() => {
+    if (errorMessage) {
+      showFailureToast(errorMessage, { title: "Failed to load recent projects" });
+    }
+  }, [errorMessage]);
+
   if (error) {
-    showToast(Toast.Style.Failure, "Failed to load recent projects");
     return (
       <ListOrGrid
         actions={
@@ -75,7 +82,7 @@ export default function Command() {
       >
         <ListOrGridEmptyView
           title="Failed to load recent projects"
-          description="Press enter to change build"
+          description={`${error.message}\nPress enter to change build`}
         ></ListOrGridEmptyView>
       </ListOrGrid>
     );
@@ -175,6 +182,12 @@ function EntryItem(props: { entry: EntryLike; pinned?: boolean; index: number } 
   }
 }
 
+function getOpenTitle(closeOther: boolean) {
+  // On Linux the editor CLI can only reuse a window; it does not close the others.
+  const closeOtherTitle = isWin || isMac ? "and Close Other" : "and Reuse Window";
+  return `Open in ${build} ${closeOther ? closeOtherTitle : ""}`;
+}
+
 function isWindowsTerminalApp(app: Application): boolean {
   const name = app?.windowsAppId;
   if (name === "Microsoft.WindowsTerminal_8wekyb3d8bbwe") return true;
@@ -256,13 +269,18 @@ function LocalItem(
   }, [path, branchDirectory, fetchDelay]);
 
   const getTitle = (revert = false) => {
-    return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return getOpenTitle(closeOtherWindows !== revert);
   };
 
   const getAction =
     (revert = false) =>
-    () =>
-      openLocalProject(props.uri, editorApp, closeOtherWindows !== revert);
+    async () => {
+      try {
+        await openLocalProject(props.uri, editorApp, closeOtherWindows !== revert, isFileEntry(props.entry));
+      } catch (error) {
+        await showFailureToast(error, { title: `Failed to open in ${build}` });
+      }
+    };
 
   const accessories = [];
   if (showGitBranch && gitBranch) {
@@ -347,7 +365,7 @@ function RemoteItem(
   }
 
   const getTitle = (revert = false) => {
-    return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return getOpenTitle(closeOtherWindows !== revert);
   };
 
   const getUrl = (revert = false) => getRemoteProjectUrl(props.uri, closeOtherWindows !== revert);
@@ -375,7 +393,7 @@ function RemoteItem(
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {isWin ? (
+            {isWin || !isMac ? (
               <>
                 <Action title={getTitle()} icon="action-icon.png" onAction={() => openRemoteInWindows()} />
                 <Action

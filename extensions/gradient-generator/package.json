@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "name": "gradient-generator",
   "title": "Gradient Generator",
-  "description": "Create, preview and save color gradients, copy CSS, Tailwind or SwiftUI code, or export PNG and SVG files.",
+  "description": "Create, preview, and save gradients, copy CSS, Tailwind, or SwiftUI code, and export PNG or SVG files.",
   "icon": "icon.png",
   "author": "smcnab1",
   "contributors": [],
@@ -13,7 +13,8 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "commands": [
     {
@@ -44,7 +45,7 @@
       "type": "directory",
       "required": true,
       "title": "SVG Export Directory",
-      "description": "Choose the directory where SVG files will be saved",
+      "description": "Choose where to save SVG files.",
       "default": "~/Downloads"
     },
     {
@@ -52,7 +53,7 @@
       "type": "directory",
       "required": true,
       "title": "PNG Export Directory",
-      "description": "Choose the directory where PNG files will be saved",
+      "description": "Choose where to save PNG files.",
       "default": "~/Downloads"
     },
     {
@@ -60,7 +61,7 @@
       "type": "dropdown",
       "required": false,
       "title": "Tailwind Output Mode",
-      "description": "Choose default Tailwind output format",
+      "description": "Choose the default Tailwind output format.",
       "default": "utility",
       "data": [
         {
@@ -75,7 +76,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.10.1",
+    "@raycast/api": "2.18.1",
     "@raycast/utils": "2.3.3",
     "pngjs": "7.0.0"
   },
@@ -84,24 +85,16 @@
     "@types/node": "26.6.5",
     "@types/pngjs": "6.0.5",
     "@types/react": "19.3.0",
-    "@types/react-test-renderer": "19.3.0",
-    "esbuild": "0.28.2",
-    "eslint": "10.13.0",
+    "eslint": "10.15.0",
     "prettier": "3.9.10",
-    "react-test-renderer": "19.3.1",
-    "tsx": "4.23.15",
     "typescript": "6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist -o dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
-    "lint": "ray lint && eslint tests scripts && prettier --check tests scripts",
-    "publish": "ray publish",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
-    "check": "npm run build && npm run typecheck && npm test && npm run lint",
-    "test:swiftui": "tsx scripts/verify-swiftui.ts"
+    "lint": "ray lint",
+    "publish": "ray publish"
   },
   "engines": {
     "node": ">=26.12.1"

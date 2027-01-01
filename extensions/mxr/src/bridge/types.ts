@@ -1,8 +1,6 @@
-import type { components } from "../shared/api/generated";
+import type { Schemas } from "mxr-sdk";
 
-export type Schemas = components["schemas"];
-type ResponseData = Schemas["ResponseData"];
-export type Reply<K extends ResponseData["kind"]> = Extract<ResponseData, { kind: K }>;
+export type { Reply, Schemas } from "mxr-sdk";
 
 export type NowData = Schemas["NowData"];
 export type MessagesData = Schemas["MessagesData"];

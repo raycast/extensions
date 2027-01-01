@@ -1,5 +1,9 @@
 # Cloudinary Changelog
 
+## [Fix Upload Clipboard] - 2027-01-01
+
+- Fix uploading copied images, screenshots and image files in Raycast 2.
+
 ## [Copy Uploaded URLs] - 2026-12-25
 
 - Enable Copy URL After Upload to copy the original secure URL after uploading from the clipboard or a URL.

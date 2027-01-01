@@ -20,6 +20,8 @@ import { usePromise } from "@raycast/utils";
 import {
   Diagnostics,
   LinkTest,
+  OptionalTool,
+  optionalToolText,
   ToolCheck,
   diagnosticsReport,
   summary,
@@ -33,6 +35,8 @@ import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
 import { saveModeLabel } from "../lib/filetype.js";
 import { limitLines } from "../lib/limits.js";
+import { fileNameSetting, ytdlpConfigUsed } from "../lib/config.js";
+import { fileNameLine } from "../lib/file-name.js";
 import { managerSetup, packageManagerPath } from "../lib/package-manager.js";
 import { destinationIssue } from "../lib/destination.js";
 import { resetWingetPackagesCache } from "../lib/binary.js";
@@ -51,6 +55,18 @@ import Updater from "./updater.js";
 import Installer from "./installer.js";
 import { runtimeFor } from "../lib/tool-setup.js";
 import { parseSponsorCut, sponsorCutTitle } from "../lib/sponsorblock.js";
+import { resolveBinary } from "../lib/binary.js";
+import {
+  DESERTANT,
+  DESERTANT_INSTALL_COMMAND,
+  LOCAL_PREFERENCE,
+  desertantModelReady,
+  desertantVersion,
+  localTranscriptPlatform,
+  thisComputer,
+} from "../lib/local-transcript.js";
+import { whisperRoot } from "../lib/local-speech.js";
+import { hasNvidiaGpu, installedSpeech } from "../lib/whisper.js";
 
 /** A short, old, public video: reading its details shows whether yt-dlp, Deno and the network work together. */
 const TEST_LINK = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
@@ -103,6 +119,45 @@ function systemName(): string {
   return `${name} ${os.release()} (${os.arch()})`;
 }
 
+/** What transcribes videos without captions here, for its row. */
+const localToolRow = () => ({
+  id: whisperRoot() ? "Whisper" : DESERTANT,
+  purpose: `Transcribes videos without captions on ${thisComputer()} (optional)`,
+});
+
+/**
+ * The tool of Transcript: Transcribe Locally Without Captions, where one can run: found or not, its version and
+ * whether its speech model is downloaded. Whisper (Windows) downloads itself on first use; desertant (a Mac with
+ * Apple Silicon) is asked with `--version` and `info voz --json`, which read only what is on the computer.
+ */
+async function checkLocalTool(): Promise<OptionalTool | undefined> {
+  if (!localTranscriptPlatform()) return undefined;
+  const root = whisperRoot();
+  if (root) {
+    const installed = installedSpeech(root, await hasNvidiaGpu());
+    if (!installed) {
+      return {
+        ...localToolRow(),
+        path: root,
+        found: false,
+        downloadsItself: "Downloads itself the first time it's used",
+      };
+    }
+    const version = `large-v3-turbo on the ${installed.gpu ? "NVIDIA graphics card" : "processor"}`;
+    return { ...localToolRow(), path: installed.cli, found: true, version, model: "downloaded" };
+  }
+  const toolPath = resolveBinary(DESERTANT);
+  const base = { ...localToolRow(), path: toolPath };
+  if (!fs.existsSync(toolPath)) return { ...base, found: false };
+  const [version, ready] = await Promise.all([desertantVersion(toolPath), desertantModelReady(toolPath)]);
+  return {
+    ...base,
+    found: true,
+    version,
+    model: ready === true ? "downloaded" : ready === false ? "missing" : "unknown",
+  };
+}
+
 /** Settings that change how downloads run. */
 function settings(): Diagnostics["settings"] {
   const prefs = getPreferenceValues<ExtensionPreferences>();
@@ -112,8 +167,11 @@ function settings(): Diagnostics["settings"] {
     { label: "Video: Browser Cookies", value: onOff(prefs.videoCookies) },
     { label: "Video: Metadata", value: onOff(prefs.videoEmbedMetadata) },
     { label: "Video: SponsorBlock", value: sponsorCutTitle(parseSponsorCut(prefs.videoSponsorBlock)) },
+    { label: "Video: File Name", value: fileNameText() },
     { label: "Webpage: Save Mode", value: saveModeLabel(prefs.webpageSaveMode) },
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
+    { label: "yt-dlp Config", value: ytdlpConfigUsed() ? "Used" : "Ignored" },
+    ...(localTranscriptPlatform() ? [{ label: LOCAL_PREFERENCE, value: onOff(prefs.transcriptLocal) }] : []),
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
     ...limitLines().map((line) => ({
@@ -121,6 +179,14 @@ function settings(): Diagnostics["settings"] {
       value: line.unreadable ? `${line.value} (default: the preference isn't a number)` : line.value,
     })),
   ];
+}
+
+/** The file name template in force, and the typed text when it couldn't be used (as a limit's is). */
+function fileNameText(): string {
+  const line = fileNameLine(fileNameSetting());
+  return line.unusable
+    ? `${line.value} (default: “${line.unusable.typed}” can't be used: ${line.unusable.reason})`
+    : line.value;
 }
 
 const STATE_COLOR = {
@@ -178,12 +244,20 @@ export function Doctor() {
   const now = Date.now();
   const home = os.homedir();
   const folders = usePromise(checkFolders);
+  // Asked again by Check Again (its revalidate).
+  const localTool = usePromise(checkLocalTool);
+  const optional: OptionalTool[] = localTool.data
+    ? [localTool.data]
+    : localTranscriptPlatform() && localTool.isLoading
+      ? [{ ...localToolRow(), path: "", found: true, checking: true }]
+      : [];
   const folder = { path: downloadPath, writable: !!folders.data && !folders.data[0].issue };
   const diagnostics: Diagnostics = {
     system: systemName(),
     raycast: environment.raycastVersion,
     node: process.version,
     tools,
+    optional: optional.filter((tool) => !tool.checking),
     folder,
     settings: settings(),
     linkTest,
@@ -209,6 +283,8 @@ export function Doctor() {
     try {
       const video = await fetchVideoInfo(ytdlPath, TEST_LINK, !!prefs.forceIpv4, runtimeFor(TEST_LINK, denoPath), {
         timeoutMs: getIdleTimeoutMs(),
+        // As a download reads it: a config file that breaks downloads breaks this test too.
+        useConfig: ytdlpConfigUsed(),
       });
       result = { ok: true, detail: `“${video.title}”, ${video.formats?.length ?? 0} formats`, seconds: 0 };
     } catch (error) {
@@ -229,7 +305,7 @@ export function Doctor() {
   function checkAgain() {
     resetWingetPackagesCache();
     setRun((count) => count + 1);
-    return Promise.all([manager.revalidate(), folders.revalidate()]).then(() => undefined);
+    return Promise.all([manager.revalidate(), folders.revalidate(), localTool.revalidate()]).then(() => undefined);
   }
   const missing = tools.filter((tool) => !tool.found).map((tool) => tool.id);
   const shared = (
@@ -274,6 +350,8 @@ export function Doctor() {
       </ActionPanel.Section>
     </>
   );
+
+  const fileNameNow = fileNameLine(fileNameSetting());
 
   const testIcon: Image.ImageLike = testing
     ? { source: Icon.CircleProgress, tintColor: Color.Blue }
@@ -348,6 +426,68 @@ export function Doctor() {
           );
         })}
       </List.Section>
+      {optional.length > 0 && (
+        <List.Section title="Optional" subtitle="Nothing requires these">
+          {optional.map((tool) => (
+            <List.Item
+              key={tool.id}
+              title={tool.id}
+              subtitle={tool.purpose}
+              icon={
+                tool.checking
+                  ? { source: Icon.CircleProgress, tintColor: Color.Blue }
+                  : tool.found
+                    ? { source: Icon.CheckCircle, tintColor: Color.Green }
+                    : { source: Icon.Circle, tintColor: Color.SecondaryText }
+              }
+              accessories={[
+                // Only what is missing: with a third text there is no room left for the tag.
+                ...(tool.model && tool.model !== "downloaded"
+                  ? [
+                      {
+                        text: tool.model === "missing" ? "Model Not Downloaded" : "Model Unknown",
+                        tooltip: optionalToolText(tool),
+                      },
+                    ]
+                  : []),
+                ...(tool.version ? [{ text: tool.version.split(" ")[0], tooltip: tool.version }] : []),
+                {
+                  tag: {
+                    value: tool.checking
+                      ? "Checking…"
+                      : tool.found
+                        ? "Installed"
+                        : tool.downloadsItself
+                          ? "On First Use"
+                          : "Not Installed",
+                    color: tool.found && !tool.checking ? Color.Green : Color.SecondaryText,
+                  },
+                  tooltip: optionalToolText(tool),
+                },
+              ]}
+              actions={
+                <ActionPanel>
+                  {!tool.found && !tool.downloadsItself && (
+                    <Action.CopyToClipboard title="Copy Install Command" content={DESERTANT_INSTALL_COMMAND} />
+                  )}
+                  <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                  {shared}
+                  {tool.found && tool.path && (
+                    <ActionPanel.Section>
+                      <Action.CopyToClipboard
+                        title="Copy Path"
+                        content={tool.path}
+                        shortcut={Keyboard.Shortcut.Common.CopyPath}
+                      />
+                      <Action.ShowInFinder path={tool.path} />
+                    </ActionPanel.Section>
+                  )}
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      )}
       <List.Section title="Limits" subtitle="What the Limits preferences come to">
         {limitLines().map((line) => (
           <List.Item
@@ -368,6 +508,46 @@ export function Doctor() {
             }
           />
         ))}
+      </List.Section>
+      <List.Section title="Downloads" subtitle="What other preferences come to">
+        <List.Item
+          title="File Name"
+          subtitle={
+            fileNameNow.unusable
+              ? `“${fileNameNow.unusable.typed}” can't be used (${fileNameNow.unusable.reason}), so the default applies`
+              : "Video: File Name"
+          }
+          icon={
+            fileNameNow.unusable
+              ? { source: Icon.ExclamationMark, tintColor: Color.Yellow }
+              : { source: Icon.Document, tintColor: Color.SecondaryText }
+          }
+          accessories={[
+            { tag: { value: fileNameNow.value, color: fileNameNow.unusable ? Color.Yellow : Color.SecondaryText } },
+          ]}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {shared}
+            </ActionPanel>
+          }
+        />
+        <List.Item
+          title="yt-dlp Config"
+          subtitle={
+            ytdlpConfigUsed()
+              ? "yt-dlp also reads its own configuration file"
+              : "yt-dlp's own configuration file is left out"
+          }
+          icon={{ source: Icon.Gear, tintColor: Color.SecondaryText }}
+          accessories={[{ tag: { value: ytdlpConfigUsed() ? "Used" : "Ignored", color: Color.SecondaryText } }]}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {shared}
+            </ActionPanel>
+          }
+        />
       </List.Section>
       <List.Section title="This Computer">
         <List.Item

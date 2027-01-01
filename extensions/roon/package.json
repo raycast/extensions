@@ -1,0 +1,286 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "roon",
+  "title": "Roon",
+  "description": "Play music from your Roon Server by search, Quicklink or AI, control queue, volume and zones, and see the current track (requires a paid Roon plan).",
+  "icon": "extension-icon.png",
+  "author": "haminchoi",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media"
+  ],
+  "license": "MIT",
+  "widgets": [
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "description": "Shows the title, artists and album of the current track, with playback controls.",
+      "interval": "1m"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "node-roon-api": "github:RoonLabs/node-roon-api#055dae6c2ac45b6c738aa3b9e5ac1fd722ed60e8",
+    "node-roon-api-browse": "github:RoonLabs/node-roon-api-browse#98adcbaba3a30fd6ce109c1f04cd361536143222",
+    "node-roon-api-transport": "github:RoonLabs/node-roon-api-transport#2ee60008a4cdb90c34ff3de58bb4b949067f1d20"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "commands": [
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "subtitle": "Roon",
+      "description": "See the current track with its cover, full title and progress, and control it.",
+      "mode": "view",
+      "keywords": [
+        "current track",
+        "song"
+      ]
+    },
+    {
+      "name": "search",
+      "title": "Search Roon",
+      "description": "Search your library and streaming services, and play what you find.",
+      "mode": "view"
+    },
+    {
+      "name": "browse-library",
+      "title": "Browse Library",
+      "subtitle": "Roon",
+      "description": "Browse everything in Roon: albums, artists, genres, composers and more.",
+      "mode": "view"
+    },
+    {
+      "name": "playlists",
+      "title": "Play Playlist",
+      "subtitle": "Roon",
+      "description": "Find and play one of your Roon playlists.",
+      "mode": "view"
+    },
+    {
+      "name": "live-radio",
+      "title": "Play Live Radio",
+      "subtitle": "Roon",
+      "description": "Play one of your Roon live radio stations.",
+      "mode": "view",
+      "keywords": [
+        "station"
+      ]
+    },
+    {
+      "name": "play-quicklink",
+      "title": "Play Quicklink",
+      "subtitle": "Roon",
+      "description": "Run a saved Roon Quicklink. Create one with ⌘K on an album, one of your playlists or a station. While this command is turned off, your Quicklinks do not work.",
+      "mode": "no-view"
+    },
+    {
+      "name": "queue",
+      "title": "Show Queue",
+      "subtitle": "Roon",
+      "description": "See what plays next, and jump to any track in the queue.",
+      "mode": "view",
+      "keywords": [
+        "up next"
+      ]
+    },
+    {
+      "name": "select-zone",
+      "title": "Select Zone",
+      "subtitle": "Roon",
+      "description": "Choose the zone to control, or move the music to another zone.",
+      "mode": "view",
+      "keywords": [
+        "room",
+        "speaker"
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Player",
+      "subtitle": "Roon",
+      "description": "Shows the current track in the menu bar, with playback, volume, zone and queue controls.",
+      "mode": "menu-bar",
+      "interval": "30s",
+      "preferences": [
+        {
+          "name": "showTitle",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "title": "Menu Bar",
+          "label": "Show the track title",
+          "description": "Turn off to show only the icon."
+        }
+      ]
+    },
+    {
+      "name": "toggle-play-pause",
+      "title": "Toggle Play or Pause",
+      "subtitle": "Roon",
+      "description": "Play or pause the current zone.",
+      "mode": "no-view",
+      "keywords": [
+        "resume",
+        "stop"
+      ]
+    },
+    {
+      "name": "next-track",
+      "title": "Next Track",
+      "subtitle": "Roon",
+      "description": "Skip to the next track.",
+      "mode": "no-view",
+      "keywords": [
+        "skip"
+      ]
+    },
+    {
+      "name": "previous-track",
+      "title": "Previous Track",
+      "subtitle": "Roon",
+      "description": "Go back to the previous track.",
+      "mode": "no-view",
+      "keywords": [
+        "back"
+      ]
+    },
+    {
+      "name": "rewind",
+      "title": "Rewind",
+      "subtitle": "Roon",
+      "description": "Rewind the current track by 15 seconds.",
+      "mode": "no-view",
+      "keywords": [
+        "seek",
+        "skip back"
+      ]
+    },
+    {
+      "name": "fast-forward",
+      "title": "Fast Forward",
+      "subtitle": "Roon",
+      "description": "Fast forward the current track by 15 seconds.",
+      "mode": "no-view",
+      "keywords": [
+        "seek",
+        "skip ahead"
+      ]
+    },
+    {
+      "name": "toggle-shuffle",
+      "title": "Toggle Shuffle",
+      "subtitle": "Roon",
+      "description": "Turn shuffle on or off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-repeat",
+      "title": "Toggle Repeat",
+      "subtitle": "Roon",
+      "description": "Switch between repeat off, repeat queue and repeat track.",
+      "mode": "no-view"
+    },
+    {
+      "name": "volume-up",
+      "title": "Increase Volume",
+      "subtitle": "Roon",
+      "description": "Turn the volume up by one step.",
+      "mode": "no-view",
+      "keywords": [
+        "volume up"
+      ]
+    },
+    {
+      "name": "volume-down",
+      "title": "Decrease Volume",
+      "subtitle": "Roon",
+      "description": "Turn the volume down by one step.",
+      "mode": "no-view",
+      "keywords": [
+        "volume down"
+      ]
+    },
+    {
+      "name": "toggle-mute",
+      "title": "Toggle Mute",
+      "subtitle": "Roon",
+      "description": "Mute or unmute the current zone.",
+      "mode": "no-view",
+      "keywords": [
+        "unmute",
+        "silence"
+      ]
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Volume",
+      "subtitle": "Roon",
+      "description": "Set the volume to a level on the scale Roon shows for the zone, such as 40 or -20.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "level",
+          "type": "text",
+          "placeholder": "Level",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "connect",
+      "title": "Connect to Roon",
+      "description": "Authorize this extension in your Roon settings. You only need to do this once.",
+      "mode": "no-view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "find-music",
+      "title": "Find Music",
+      "description": "Find albums, artists, tracks, playlists and live radio stations in Roon, and the zones they can play in. Plays nothing."
+    },
+    {
+      "name": "offer-music",
+      "title": "Offer Music",
+      "description": "Open a screen with the covers of several results of Find Music, to choose one of them. Plays nothing itself."
+    },
+    {
+      "name": "play-music",
+      "title": "Play Music",
+      "description": "Play a result of Find Music in a zone, in place of what is playing there. Depending on the AI permissions in Raycast, it asks first."
+    },
+    {
+      "name": "get-zones",
+      "title": "Get Zones",
+      "description": "See the zones (rooms) with what is playing in each, its state and its volume, and which one is current."
+    },
+    {
+      "name": "control-playback",
+      "title": "Control Playback",
+      "description": "Resume, pause or skip what is playing in a zone. Does not start other music."
+    },
+    {
+      "name": "change-volume",
+      "title": "Change Volume",
+      "description": "Turn the volume of a zone, or of one room in a group, up or down, mute it, or set an exact level. Depending on the AI permissions in Raycast, it asks before it sets a level."
+    }
+  ]
+}

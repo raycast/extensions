@@ -20,7 +20,7 @@ currently target German content.
 ## Features
 
 - Open Bible references (example: `1Mo 1:1`, `Römer 8:28`, `1.Chr2:3,4`)
-- Open Meetings tab (`m`, `meeting`, `meetings`)
+- Open this week’s German meeting material (`m`, `meeting`, `meetings`)
 - Search specific index publications (`s keyword`)
 - Search and open JW Library bookmarks (`b` or `b keyword`)
 - Browse publication chapters by folder symbol (`it_X kingdom`)
@@ -60,7 +60,7 @@ No login or API key is required. The extension uses macOS's bundled
 | Input                                   | Result                                                           |
 | --------------------------------------- | ---------------------------------------------------------------- |
 | `1Mo 1:1`, `Römer 8:28`, `Psalm 23:1-6` | Open a German Bible reference                                    |
-| `m`, `meeting`, `meetings`              | Open today's German meetings                                     |
+| `m`, `meeting`, `meetings`              | Leben und Dienst (Mon–Fri) or Wachtturm-Studium (Sat–Sun)        |
 | `b`, `b keyword`                        | Browse or search text bookmarks                                  |
 | Part of a publication's title or symbol | Find installed publications                                      |
 | `rr_X 3`                                | Open chapter 3 of the German edition                             |
@@ -75,8 +75,13 @@ search field. On a publication, **Enter** opens it and **⌘Enter** browses chap
 ## Troubleshooting
 
 - **No publications found:** open JW Library and download a publication first.
-  Check the Container UUID preference if automatic discovery fails. Bible and
-  meeting links can still be used without a publications directory.
+  Check the Container UUID preference if automatic discovery fails. Bible links still work.
+  If the current German workbook or study issue is unavailable, the meeting
+  shortcut selects the Meetings tab in JW Library. The shortcut uses your Mac’s local date.
+- **Open Meetings Tab in JW Library** is also available from the meeting result’s
+  action menu. It uses System Events to select the English or German tab and may
+  require Accessibility and Automation permissions for Raycast. JW Library may
+  remember a previously selected week. If the tab is blank, restart JW Library.
 - **Data could not be read:** check macOS permissions for Raycast and verify that
   the selected container belongs to JW Library. Local app data formats may change
   between JW Library versions.

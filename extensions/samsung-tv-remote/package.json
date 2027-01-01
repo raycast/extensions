@@ -1,0 +1,95 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "categories": [
+    "Media"
+  ],
+  "name": "samsung-tv-remote",
+  "description": "Pair with Samsung smart TVs on your local network and control navigation, playback and volume.",
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist -o dist",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "keywords": [
+    "tizen",
+    "television",
+    "wifi"
+  ],
+  "author": "silashowe",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/ws": "^8.18.2",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "title": "Samsung TV Remote",
+  "icon": "tv.png",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "remote",
+      "title": "Control Samsung TV",
+      "description": "Navigate and control your TV",
+      "mode": "view",
+      "subtitle": "Samsung TV"
+    },
+    {
+      "name": "volume-up",
+      "title": "Increase TV Volume",
+      "description": "Send Volume Up to Samsung TV",
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
+    },
+    {
+      "name": "volume-down",
+      "title": "Decrease TV Volume",
+      "description": "Send Volume Down to Samsung TV",
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
+    },
+    {
+      "name": "mute",
+      "title": "TV Mute",
+      "description": "Send Mute to Samsung TV",
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
+    },
+    {
+      "name": "home",
+      "title": "TV Home",
+      "description": "Send Home to Samsung TV",
+      "mode": "no-view",
+      "subtitle": "Samsung TV"
+    },
+    {
+      "name": "manage",
+      "title": "Manage Samsung TVs",
+      "description": "Discover, pair, switch or forget TVs",
+      "mode": "view",
+      "subtitle": "Samsung TV"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "address",
+      "type": "textfield",
+      "required": false,
+      "title": "Manual TV Address",
+      "description": "Optional private IPv4 address to show alongside discovered TVs.",
+      "placeholder": "192.168.1.100"
+    }
+  ]
+}

@@ -6,7 +6,8 @@
   "icon": "command-icon.png",
   "author": "Aayush9029",
   "contributors": [
-    "nirtamir2"
+    "nirtamir2",
+    "docmaddog"
   ],
   "license": "MIT",
   "commands": [
@@ -39,6 +40,14 @@
       "title": "Capture Window to Clipboard",
       "subtitle": "Screenshot",
       "description": "Capture App Window To Clipboard",
+      "icon": "capture-window-to-clipboard.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-focused-window-to-clipboard",
+      "title": "Capture Focused Window to Clipboard",
+      "subtitle": "Screenshot",
+      "description": "Capture the focused app window to the clipboard without selecting it",
       "icon": "capture-window-to-clipboard.png",
       "mode": "no-view"
     },
@@ -87,7 +96,7 @@
     "Productivity"
   ],
   "dependencies": {
-    "@raycast/api": "^1.42.0",
+    "@raycast/api": "^1.91.0",
     "@raycast/utils": "^1.10.0"
   },
   "devDependencies": {
