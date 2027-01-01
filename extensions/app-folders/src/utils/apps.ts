@@ -731,6 +731,24 @@ const WINDOWS_SHELL_HOST_EXES = new Set([
   "systemsettings.exe",
 ]);
 
+const CANONICAL_BROWSER_EXE_NAMES: Record<string, string> = {
+  chrome: "Google Chrome",
+  msedge: "Microsoft Edge",
+  brave: "Brave Browser",
+  firefox: "Firefox",
+  opera: "Opera",
+  vivaldi: "Vivaldi",
+  arc: "Arc",
+  zen: "Zen",
+  waterfox: "Waterfox",
+  librewolf: "LibreWolf",
+  floorp: "Floorp",
+  thorium: "Thorium",
+  chromium: "Chromium",
+  whale: "Whale",
+  duckduckgo: "DuckDuckGo",
+};
+
 const BROWSER_PROFILE_ARG_REGEX =
   /(?:--profile-directory|--user-data-dir|--app=|(?:^|\s)-p(?:\s|$))/i;
 
@@ -802,6 +820,14 @@ export function findMatchingBrowser(
         return b;
       }
     }
+    for (const b of browsers) {
+      const baseName = stripAppExtension(
+        path.basename(b.path.replace(/\\/g, "/")),
+      ).toLowerCase();
+      if (baseName === savedNameLower) {
+        return b;
+      }
+    }
   }
 
   if (!IS_WINDOWS) {
@@ -853,6 +879,44 @@ export function findMatchingBrowser(
       (!bInfo.arguments || !BROWSER_PROFILE_ARG_REGEX.test(bInfo.arguments)),
     );
   });
+}
+
+export function resolveImportedBrowserTarget(
+  browserTarget: string | undefined,
+  browsers: readonly BrowserOption[],
+): string | undefined {
+  const trimmed = browserTarget?.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 512 ||
+    /[\r\n\0]/.test(trimmed) ||
+    isBlockedScriptPath(trimmed)
+  ) {
+    return undefined;
+  }
+
+  const matched = findMatchingBrowser(trimmed, browsers);
+  if (matched) {
+    return matched.path;
+  }
+  if (isWindowsShellAppTarget(trimmed)) {
+    return undefined;
+  }
+
+  const rawBase = stripAppExtension(
+    path.basename(trimmed.replace(/\\/g, "/")),
+  ).trim();
+  const candidate =
+    CANONICAL_BROWSER_EXE_NAMES[rawBase.toLowerCase()] ?? rawBase;
+  if (
+    candidate.length > 0 &&
+    candidate.length <= 128 &&
+    !/[/\\:]/.test(candidate) &&
+    isBrowserCandidate(candidate)
+  ) {
+    return candidate;
+  }
+  return undefined;
 }
 
 export function isUsableBrowserTarget(

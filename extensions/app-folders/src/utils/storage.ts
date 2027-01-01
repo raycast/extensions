@@ -814,10 +814,10 @@ export async function importFoldersJSON(
           a.openWithApp.trim().length > 0;
         const safeOpenWithApp =
           hasRawOpenWithApp && browserValidator
-            ? browserValidator.findMatchingBrowser(
+            ? browserValidator.resolveImportedBrowserTarget(
                 a.openWithApp,
                 installedBrowsers,
-              )?.path
+              )
             : undefined;
         if (hasRawOpenWithApp && !safeOpenWithApp) {
           resetBrowserKeys.add(`${rawId}\0${dedupeKey}`);
@@ -911,6 +911,15 @@ export async function importFoldersJSON(
         .filter((s): s is number => typeof s === "number"),
     );
     let resetBrowserCount = 0;
+    const countResetBrowsers = (folderId: string, items: AppItem[]): number =>
+      items.reduce(
+        (sum, app) =>
+          sum +
+          (resetBrowserKeys.has(`${folderId}\0${normalizePathKey(app.path)}`)
+            ? 1
+            : 0),
+        0,
+      );
 
     for (const val of validated) {
       const existing = currentByName.get(val.name.toLowerCase());
@@ -921,18 +930,7 @@ export async function importFoldersJSON(
         const newApps = val.apps.filter(
           (a) => !existingPaths.has(normalizePathKey(a.path)),
         );
-        for (const added of newApps) {
-          if (
-            resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)
-          ) {
-            resetBrowserCount += 1;
-          }
-        }
-        for (const added of newApps) {
-          if (resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)) {
-            resetBrowserCount += 1;
-          }
-        }
+        resetBrowserCount += countResetBrowsers(val.id, newApps);
         existing.apps.push(...newApps);
         if (
           existing.slot === undefined &&
@@ -943,18 +941,7 @@ export async function importFoldersJSON(
           usedSlots.add(val.slot);
         }
       } else {
-        for (const added of val.apps) {
-          if (
-            resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)
-          ) {
-            resetBrowserCount += 1;
-          }
-        }
-        for (const added of val.apps) {
-          if (resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)) {
-            resetBrowserCount += 1;
-          }
-        }
+        resetBrowserCount += countResetBrowsers(val.id, val.apps);
         // Assign a fresh ID if the imported ID collides with an existing (e.g. renamed) folder
         let reconciledId = val.id;
         while (usedIds.has(reconciledId)) {
