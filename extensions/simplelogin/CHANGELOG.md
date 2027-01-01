@@ -1,5 +1,9 @@
 # SimpleLogin Changelog
 
+## [Manage contacts and reverse aliases] - {PR_MERGE_DATE}
+
+- Use List Contacts on an alias to search contacts, copy reverse aliases, block or unblock forwarding, and delete contacts. Create Contact copies the reverse alias for a recipient. Creating new reverse aliases requires a supported paid plan.
+
 ## [Enable Alias Description Prefill Based on Active Browser Tab URL] - 2024-06-19
 * Added a new preference option: "Prefill Alias Description".
 * When enabled, the default alias description will be automatically populated using the hostname of the active browser tab.
