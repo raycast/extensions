@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Form,
   Icon,
   Toast,
@@ -135,6 +136,14 @@ function CreateTimeEntryForm({
 
   async function updateDefaults(clear: boolean) {
     if (!defaultsKey) return;
+    if (defaults?.[defaultsKey]) {
+      const confirmed = await confirmAlert({
+        title: clear ? "Clear Defaults?" : "Replace Defaults?",
+        message: "This will " + (clear ? "remove" : "replace") + " the saved time entry defaults for this workspace.",
+        primaryAction: { title: clear ? "Clear Defaults" : "Replace Defaults", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
+    }
     const next = { ...defaults };
     if (clear) delete next[defaultsKey];
     else
@@ -292,7 +301,7 @@ function CreateTimeEntryForm({
     }
   };
 
-  if (loadedKey !== defaultsKey || !defaultsKey) {
+  if (loadedKey !== defaultsKey || !defaultsKey || selectedWorkspace === undefined) {
     return (
       <Form isLoading={isLoading || !!defaultsKey}>
         {!isLoading && !defaultsKey && (
@@ -308,9 +317,19 @@ function CreateTimeEntryForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Time Entry" onSubmit={handleSubmit} />
-          <Action title="Save as Defaults" icon={Icon.SaveDocument} onAction={() => updateDefaults(false)} />
+          <Action
+            title="Save as Defaults"
+            style={defaults?.[defaultsKey] ? Action.Style.Destructive : Action.Style.Regular}
+            icon={Icon.SaveDocument}
+            onAction={() => updateDefaults(false)}
+          />
           {defaults?.[defaultsKey] && (
-            <Action title="Clear Defaults" icon={Icon.Trash} onAction={() => updateDefaults(true)} />
+            <Action
+              title="Clear Defaults"
+              style={Action.Style.Destructive}
+              icon={Icon.Trash}
+              onAction={() => updateDefaults(true)}
+            />
           )}
         </ActionPanel>
       }
