@@ -26,6 +26,8 @@ const BUILDS: Record<Player["build"], string> = {
   f2p_lvl3: "Free-to-play level 3",
 };
 
+const GAINS_FAILED = "Couldn't load from Wise Old Man";
+
 type ProfileProps = { username: string; actions: ReactNode };
 
 export function PlayerProfile({ username, actions }: ProfileProps) {
@@ -39,7 +41,9 @@ export function PlayerProfile({ username, actions }: ProfileProps) {
   const week = weeklySummary(gains);
 
   let weekSection = "_No changes recorded this week._";
-  if (week.xp > 0 || week.bossKills > 0) {
+  if (gainsData.error && !gains) {
+    weekSection = "_Couldn't load this week's gains from Wise Old Man._";
+  } else if (week.xp > 0 || week.bossKills > 0) {
     weekSection = `**+${formatNumber(week.xp)} XP** · +${week.levels} levels · +${formatNumber(week.bossKills)} boss kills`;
     if (week.topSkills.length > 0) {
       // Table rows must be on consecutive lines; a blank line ends the table.
@@ -142,9 +146,15 @@ export function SkillProfile({ username, metric, actions }: ProfileProps & { met
           <Detail.Metadata.Label title="Rank" text={rank(skill.rank)} />
           <Detail.Metadata.Label title="Efficient Hours" text={formatHours(skill.ehp)} />
           <Detail.Metadata.Separator />
-          <Detail.Metadata.Label title="XP This Week" text={gainText(gained?.experience.gained)} />
-          <Detail.Metadata.Label title="Levels This Week" text={gainText(gained?.level.gained)} />
-          <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
+          {gains.error && !gains.data ? (
+            <Detail.Metadata.Label title="This Week" text={GAINS_FAILED} />
+          ) : (
+            <>
+              <Detail.Metadata.Label title="XP This Week" text={gainText(gained?.experience.gained)} />
+              <Detail.Metadata.Label title="Levels This Week" text={gainText(gained?.level.gained)} />
+              <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
+            </>
+          )}
         </Detail.Metadata>
       }
       actions={<ActionPanel>{actions}</ActionPanel>}
@@ -181,11 +191,17 @@ export function MetricProfile({
           <Detail.Metadata.Label title="Rank" text={rank(value.rank)} />
           {isBoss && <Detail.Metadata.Label title="Efficient Hours Bossed" text={formatHours(value.ehb)} />}
           <Detail.Metadata.Separator />
-          <Detail.Metadata.Label
-            title={isBoss ? "Kills This Week" : "Gained This Week"}
-            text={gainText(amountGained)}
-          />
-          <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
+          {gainsData.error && !gains ? (
+            <Detail.Metadata.Label title="This Week" text={GAINS_FAILED} />
+          ) : (
+            <>
+              <Detail.Metadata.Label
+                title={isBoss ? "Kills This Week" : "Gained This Week"}
+                text={gainText(amountGained)}
+              />
+              <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
+            </>
+          )}
         </Detail.Metadata>
       }
       actions={<ActionPanel>{actions}</ActionPanel>}
