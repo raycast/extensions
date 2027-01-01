@@ -55,10 +55,10 @@ After installing the extension, you will need to configure the following prefere
 -   **View Aliases**: See a list of all your active email aliases.
 -   **Search**: Search aliases by email address or label.
 -   **Toggle Details**: With an alias selected, press `⌘⇧D` on macOS or `Ctrl+Shift+D` on Windows to toggle details.
--   **Copy Email**: Press `⌘C` to copy the alias's email address.
+-   **Copy Email**: Press `⌘C` on macOS or `Ctrl+C` on Windows to copy the alias's email address.
 -   **Edit Alias**: Press `⌘E` to open the edit view for the selected alias.
 -   **Delete Alias**: Press `Ctrl+X` on macOS or `Ctrl+D` on Windows to delete the selected alias (with confirmation).
--   **Copy Forwarding Address**: Press `⌘⇧C` to copy the destination email address.
+-   **Copy Forwarding Address**: Press `⌘⇧C` on macOS or `Ctrl+Shift+C` on Windows to copy the destination email address.
 
 ### Create Email Alias Command
 

@@ -175,7 +175,7 @@ export default function ListAliases() {
                   <Action.CopyToClipboard
                     title="Copy Email Address"
                     content={alias.email}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
                   />
                   <Action
                     title="Edit Alias"
@@ -202,10 +202,7 @@ export default function ListAliases() {
                   <Action.CopyToClipboard
                     title="Copy Forwarding Address"
                     content={alias.forwardsToEmail}
-                    shortcut={{
-                      macOS: { modifiers: ["cmd", "shift"], key: "c" },
-                      Windows: { modifiers: ["ctrl", "shift"], key: "c" },
-                    }}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   <Action
                     title="Refresh"
