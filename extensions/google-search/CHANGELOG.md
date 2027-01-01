@@ -1,6 +1,6 @@
 # Google Search Changelog
 
-## [Open Google Search when no text is selected] - {PR_MERGE_DATE}
+## [Open Google Search when no text is selected] - 2027-01-01
 
 - Enable Open Google Search When Empty in Google Search Selected Text to use one hotkey for both commands. If clipboard fallback is enabled, the clipboard is tried first.
 
