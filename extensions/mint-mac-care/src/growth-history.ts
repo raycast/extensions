@@ -144,7 +144,13 @@ type Line = { at?: unknown; key?: unknown; u?: unknown; gone?: unknown; unmeasur
 export async function readFolderHistory(
   file: string,
   /** `chunkBytes`: the size of each read, for tests that put every boundary in a different place (at least 64). */
-  options: { lineDays?: number; signal?: AbortSignal; chunkBytes?: number } = {},
+  options: {
+    lineDays?: number;
+    signal?: AbortSignal;
+    chunkBytes?: number;
+    /** The folders to keep, for a reader of a few (AI Agents): the rest are read past and hold no memory. */
+    only?: (path: string) => boolean;
+  } = {},
 ): Promise<HistoryRead> {
   const lineDays = options.lineDays ?? LINE_DAYS;
   const chunk = Math.max(CARRY, options.chunkBytes ?? CHUNK);
@@ -214,6 +220,7 @@ export async function readFolderHistory(
       // A key line holds every folder Mint could read; one it could not read is left out and keeps its last size.
       if (line.key === true) for (let id = 0; id < cur.length; id += 1) if (!unread[id]) cur[id] = -1;
       for (const path in units) {
+        if (options.only && !options.only(path)) continue;
         const row = units[path];
         if (Array.isArray(row) && typeof row[0] === "number" && Number.isFinite(row[0])) {
           const id = idOf(path);

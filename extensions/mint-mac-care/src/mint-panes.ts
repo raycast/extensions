@@ -253,6 +253,8 @@ export type Entry = {
   item?: DiskItem;
   /** Optimizable only: a file and its copies, or one idle file. */
   kind?: "copy" | "compression";
+  /** The copies that take less space, where the space comes back; `path` is the file they share with, which stays. */
+  copies?: Copy[];
 };
 /**
  * Whether a row starts ticked in Free Disk's review, as the Disk page's Safe to clean starts
@@ -403,8 +405,10 @@ export function bucketsOf(
       path: keeper,
       bytes: 0,
       kind: "copy" as const,
+      copies: [],
     };
     entry.ids.push(copy.id);
+    entry.copies?.push(copy);
     entry.bytes += Math.max(0, copy.estimatedSavingBytes);
     entry.detail = `${entry.ids.length + 1} copies`;
     byKeeper.set(keeper, entry);
@@ -720,54 +724,6 @@ export type SortResult = {
 
 export function templateTitle(template: Template | undefined): string {
   return TEMPLATES.find((entry) => entry.id === template)?.title ?? "By type";
-}
-
-/** Where a folder's loose files go: the count to sort, sorted against in place, then each destination. */
-export function destinationsPicture(
-  folder: Folder,
-  care: string,
-  result: SortResult | undefined,
-  toSort: number | undefined,
-  appearance: Appearance,
-  state: RunState = {},
-): string {
-  const struck = state.struck ?? new Set<string>();
-  const gone = state.gone ?? new Set<string>();
-  const template = templateTitle(folder.organizeTemplate).toLowerCase();
-  const inPlace = result?.alreadyInPlaceCount ?? 0;
-  const destinations = Object.entries(result?.categoryCounts ?? {})
-    .filter(([category, count]) => count > 0 && !gone.has(category))
-    .sort((a, b) => b[1] - a[1]);
-  const sorted = Object.entries(result?.categoryCounts ?? {})
-    .filter(([category]) => struck.has(category))
-    .reduce((sum, [, count]) => sum + count, 0);
-  const left = toSort === undefined ? undefined : Math.max(0, toSort - sorted);
-  const shown = destinations.slice(0, 10);
-  const rows: ListRow[] = shown.map(([category, count]) => ({
-    title: category,
-    detail: result?.plannedSamples?.[category]?.[0],
-    value: plural(count, "file"),
-    struck: struck.has(category),
-  }));
-  const picture = listSVG({
-    appearance,
-    value: left === undefined ? "…" : left === 0 ? "Tidy" : `${left.toLocaleString("en-US")} to sort`,
-    label:
-      state.running ??
-      state.receipt?.text ??
-      `${template} · ${care === "Off" ? "organized when you ask" : care.toLowerCase()}`,
-    color: accent(appearance),
-    rows,
-    more: destinations.length > shown.length ? `+${destinations.length - shown.length} more · ⌘↵` : undefined,
-    whole:
-      result && (left ?? 0) > 0
-        ? [
-            { bytes: left ?? 0, lit: true },
-            { bytes: inPlace, lit: false },
-          ]
-        : undefined,
-  });
-  return markdownImage(picture.svg, PANE_WIDTH, picture.height);
 }
 
 // ---------------------------------------------------------------------------

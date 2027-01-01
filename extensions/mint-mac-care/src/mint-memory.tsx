@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, Toast, confirmAlert, showToast } from "@raycast/api";
+import type { LaunchProps } from "@raycast/api";
 import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { useCachedPromise } from "@raycast/utils";
@@ -25,10 +26,13 @@ import {
 import type { MemoryReceipt, MemoryRelease } from "./memory-receipt";
 import { forgetMemoryQuit, keepMemoryQuit, readMemoryQuit } from "./recent-store";
 
-export default function Command() {
+/** Mint Insights opens it on one app (`app`, its id): that one starts chosen and nothing else. */
+type Launch = LaunchProps<{ launchContext?: { app?: string } }>;
+
+export default function Command({ launchContext }: Launch) {
   const { resolution, recheck } = useMintCLI();
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
-  return <FreeMemory cli={resolution.path} />;
+  return <FreeMemory cli={resolution.path} only={launchContext?.app} />;
 }
 
 /**
@@ -38,7 +42,7 @@ export default function Command() {
  * (↵ there, ⌘⇧X anywhere). Each app is struck as it quits. The last answer shows at once while Mint looks again;
  * nothing quits until the fresh one is in.
  */
-function FreeMemory({ cli }: { cli: string }) {
+function FreeMemory({ cli, only }: { cli: string; only?: string }) {
   const [run, setRun] = useState<{ ids: string[] } | undefined>();
   const [receipt, setReceipt] = useState<MemoryReceipt | undefined>();
   const [spent, setSpent] = useState<string | undefined>();
@@ -57,6 +61,7 @@ function FreeMemory({ cli }: { cli: string }) {
   const everyApp = piles.flatMap((pile) => pile.apps);
 
   // What is chosen: Idle, as the page ticks it, on each new answer; the person's own choices stay for apps still there.
+  // Opened for one app, only that one, and none when it has quit since.
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const touched = useRef(false);
   const session = scan.data?.sessionID;
@@ -67,10 +72,12 @@ function FreeMemory({ cli }: { cli: string }) {
       touched.current
         ? new Set([...current].filter((id) => ids.has(id)))
         : new Set(
-            piles
-              .find((pile) => pile.key === "idle")
-              ?.apps.filter((app) => app.selectable)
-              .map((app) => app.id),
+            only !== undefined
+              ? [only].filter((id) => ids.has(id))
+              : piles
+                  .find((pile) => pile.key === "idle")
+                  ?.apps.filter((app) => app.selectable)
+                  .map((app) => app.id),
           ),
     );
   }, [session]);

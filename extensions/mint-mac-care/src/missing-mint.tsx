@@ -252,7 +252,7 @@ const INTRO = `## Mint for Raycast works with the Mint app
 
 Mint does the scanning, cleaning and organizing on your Mac. These commands are its shortcuts in Raycast.`;
 
-const ALLOWANCE = "Free to start: scan and free memory anytime, plus 1 GB a week to clean and organize.";
+const ALLOWANCE = "Free to start: scan and free memory anytime, plus 1 GB a week to optimize, clean and organize.";
 
 const EDITIONS =
   "This extension works with Mint Direct. Mint from the Mac App Store or Setapp does not include its command-line tool, and those editions have their own features and access.";

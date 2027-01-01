@@ -37,6 +37,7 @@ test("F13: every command the README lists exists, and AI Conversations says it o
     "Organize a Folder",
     "Show Disk Growth",
     "Uninstall App",
+    "AI Agents",
     "AI Conversations",
     "Mint History",
   ]) {

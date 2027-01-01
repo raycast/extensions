@@ -6,18 +6,20 @@ import {
   Icon,
   Keyboard,
   LaunchProps,
+  LaunchType,
   List,
   Toast,
   confirmAlert,
   environment,
+  launchCommand,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { getProgressIcon, usePromise } from "@raycast/utils";
+import { getProgressIcon, showFailureToast, usePromise } from "@raycast/utils";
 import { join } from "node:path";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { appearanceNow } from "./appearance";
-import { MintCLIVersion, formatCompact, openMint, plural, processRuns, runMintSurface, shortPath } from "./mint-cli";
+import { MintCLIVersion, formatCompact, openMint, plural, processRuns, runMintSurface, whyAndWhere } from "./mint-cli";
 import { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan, bucketsOf, chipOf } from "./mint-panes";
 import { autoCareSupported, diskRows } from "./mint-care";
 import type { AutoCareJSON } from "./mint-model";
@@ -29,6 +31,7 @@ import { newProgressToken, useMintProgress } from "./use-progress";
 import type { Progress } from "./use-progress";
 import { useStrike } from "./use-strike";
 import { usePlanWall } from "./plan-wall";
+import { keepLookAfter, keepLookOf } from "./agents-optimize";
 import { expectedDuration } from "./use-wait";
 import {
   CLEAN_PACE_KEY,
@@ -48,6 +51,7 @@ import {
   copiesToKeep,
   looksAgain,
   mintScannedSince,
+  optimizableFigure,
   pageOptimizable,
   scanTimeOf,
 } from "./recent-answer";
@@ -60,6 +64,7 @@ import {
   keepRecent,
   keepSaved,
   lastRunEnded,
+  optimizableLeft,
   lookAnswerFile,
   raycastScanAt,
   readDiskRun,
@@ -133,6 +138,11 @@ import {
 } from "./free-disk-panes";
 import type { Fact, PageFigure, PaneAction, PaneKey, RowIcons } from "./free-disk-panes";
 import { diskProbe, iconKeyOf, knownIcons, loadIcons } from "./free-disk-icons";
+import { figureMarkdown, figureRows, nowBytes, rowActions, sourceRow } from "./free-disk-figures";
+import type { FigureCache } from "./free-disk-figures";
+import { ChooseParts } from "./free-disk-parts";
+import { readDiskSizes } from "./free-disk-read";
+import { SECTION_NOTES, SPLIT, partsOfSource, rowID, sameOwner, sourceSections } from "./free-disk-sources";
 
 type Receipt = { bytes: number; text: string };
 /** One run on one group while it goes: what it is removing, when it started, and how long one like it takes. */
@@ -146,6 +156,15 @@ type DiskSaved = Partial<DiskScan> & { available: boolean; savedAt?: string; sta
 
 /** Which of Free Disk's two looks are running: the Disk Scan (Safe to clean, Yours) and the copies look (Optimizable). */
 type Look = { disk: boolean; copies: boolean };
+/** AI Conversations, where Mint makes conversations smaller; Raycast refuses when that command is turned off. */
+async function openConversations(): Promise<void> {
+  try {
+    await launchCommand({ name: "mint-conversations", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open AI Conversations" });
+  }
+}
+
 /** Choose Items… from a bucket; with ⇧, every item of it. */
 const TICK_KEY: Keyboard.Shortcut = { modifiers: ["cmd"], key: "t" };
 const TICK_ALL_KEY: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "t" };
@@ -222,6 +241,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   // The menu bar's own figure from Mint's last Scan (hourly ones included): its age when nothing else is listed.
   const [menuBar, setMenuBar] = useState(() => lastMintScan());
   const [page, setPage] = useState(() => savedGroupsAt());
+  const [leftThere, setLeftThere] = useState(() => optimizableLeft());
   const kept = useRef(opened);
   // ↵ on one group asks only that group's look (2026-11-20): Optimizable never rescans the disk, and a Scan for Safe
   // to clean or Yours never redoes the copies. ⌘R asks both.
@@ -274,6 +294,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   const careRows = useMemo(() => diskRows(care.data), [care.data]);
   // The row pages drawn so far, by what each shows (`rowsMarkdown`).
   const pageCache = useRef(new Map<string, string>());
+  const figures = useRef<FigureCache>(new Map());
   // How long the selected bucket's pane was at the last render, for `devHeap` only (`ray develop`).
   const paneBytes = useRef(0);
   // What each row's path is, read once (`free-disk-icons.ts`).
@@ -477,6 +498,11 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     { execute: bothHalves && Boolean(copies.data?.sessionID), abortable: ends.present },
   );
   const partitioned = !bothHalves || Boolean(present.data || present.error);
+  // AI Agents and Mint Insights count this look too, each tool's part of it (`keepLookOf`).
+  useEffect(() => {
+    if (!copies.data || !partitioned || copiesSpent === copies.data.sessionID) return;
+    keepLookOf({ copies: copies.data, present: present.data, at: copiesDoneAt.current || Date.now() });
+  }, [copies.data, present.data, partitioned, copiesSpent]);
   // What the next opening lists at once (`answerToKeep`): never a Scan whose session a clean spent, nor one from
   // before the last clean's end (review 12-03 C-F2: a change of the copies after a clean wrote the pre-clean Scan back).
   useEffect(() => {
@@ -563,6 +589,16 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
       live = false;
     };
   }, [iconKeys]);
+  // What the offered files take now, and the AI conversations Mint can make smaller: read from Mint's own files, again
+  // when a look has answered. Neither is needed to list or free anything: without them the pictures say less.
+  // When that look was made only says when to read again.
+  const sizes = usePromise(
+    async (_lookedAt?: number, session?: string) =>
+      readDiskSizes(copiesAnswer?.sessionID === session ? copiesAnswer?.items : undefined),
+    [copiesAt, copiesAnswer?.sessionID],
+    { onError: () => undefined },
+  );
+  const conversations = sizes.data?.conversations;
   const rowIcons: RowIcons = useMemo(() => ({ keys: iconKeys, images: iconImages }), [iconKeys, iconImages]);
   // When the rows listed were found: this opening's Scan, Mint's last Scan (its Scan's time, not the save a clean
   // makes), or Raycast's kept one.
@@ -632,8 +668,8 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     const follow = (phase: RunPhase, seenRunning: boolean) => {
       if (shownRun.current === restored.token) return;
       shownRun.current = restored.token;
-      // The answer kept for the next opening loses what it removed (`keptAfterRun`), once: Get Back Space, which sent
-      // it, may have settled it first (`settleOnce`).
+      // The answer kept for the next opening loses what it removed (`keptAfterRun`), once: the
+      // opening that sent it may have settled it first (`settleOnce`).
       if (readDiskRun()?.token === restored.token) settleDiskRun(restored, phase);
       const outcome =
         phase.phase === "ended" ? cleanOutcome(restored.rows, phase.answer, restored.permanent) : undefined;
@@ -696,6 +732,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   useMintChanges(Boolean(run) || strike.active || scan.isLoading || saved.isLoading, ({ own, scan: rows }) => {
     // Optimizable's figure is the Disk page's until Free Disk looks at copies itself (VM walk 9: 3.1 GB stayed, 4.7 GB).
     setPage(savedGroupsAt());
+    setLeftThere(optimizableLeft());
     setCopiesAt(lastCopiesLook());
     if (!rows) return;
     const mint = lastMintScan();
@@ -774,13 +811,22 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
         // The copies kept for the next opening are spent, the look kept alone too (`optimizeCopies`); its Disk Scan
         // stays, since an Optimize removes no file.
         setCopiesSpent(copiesAnswer?.sessionID);
-        return optimizeCopies({
-          cli,
+        const look = {
           copies: copiesAnswer!,
+          present: partition,
+          at: copiesDoneAt.current || copiesKept?.at || Date.now(),
+        };
+        const outcome = await optimizeCopies({
+          cli,
+          copies: look.copies,
+          present: look.present,
           itemIDs: chosenEntries.flatMap((entry) => entry.ids),
           progressToken,
           copiesKey,
         });
+        keepLookAfter(look, outcome.done);
+        setLeftThere(optimizableLeft());
+        return outcome;
       },
       undefined,
       expectedDuration(OPTIMIZE_RUN_KEY, 30),
@@ -959,9 +1005,21 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
       (key) => looking(key) || needsLook(key),
       (entry) => Boolean(run?.ids.includes(entry.id)),
     )[0];
+  // ↵ in Choose Parts…: a pushed view keeps the props it was pushed with, so it runs what this render would.
+  const runSection = useRef<(section: Section) => void>(() => undefined);
+  useEffect(() => {
+    runSection.current = (section) => {
+      const part = partOf(section);
+      if (part) void free([part]);
+    };
+  });
+  const runIDs = useMemo(() => new Set(run?.ids), [run]);
   // The Disk total, Optimizable + Safe to clean, by the rule Mac Status shows (`diskTotal`; V-T1, 12-03): Yours and
   // Keep keep their own figures. Optimizable from the Disk page's figure while no copies look of Free Disk's is listed.
-  const pageFigure: PageFigure = { bytes: page?.groups.optimizableBytes, at: page?.at, copiesAt };
+  const pageFigure: PageFigure = {
+    ...optimizableFigure({ bytes: page?.groups.optimizableBytes, at: page?.at }, leftThere),
+    copiesAt,
+  };
   // None when it cannot be said (a part not looked at, the rest 0): then no screen claims nothing is there.
   const total = freeDiskTotal(sections, pageFigure);
   const listedBytes = total.getBack;
@@ -1032,9 +1090,19 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
         if (id) setSelected(id);
       }}
     >
-      <List.Section title="Scan">{scanItem()}</List.Section>
-      <List.Section title="Disk" subtitle={diskLine(sections, pageFigure)}>
-        {sections.map((section) => bucketItem(section))}
+      <List.Section title="Scan" subtitle={diskLine(sections, pageFigure)}>
+        {scanItem()}
+      </List.Section>
+      {/* By source (Yukun, 2026-12-30): a bucket's own row, then one row for each tool or place in it. */}
+      {sections
+        .filter((section) => SPLIT.includes(section.key))
+        .map((section) => (
+          <List.Section key={section.key} title={section.title} subtitle={SECTION_NOTES[section.key]}>
+            {[section, ...sourceSections(section)].map((row) => bucketItem(row, section))}
+          </List.Section>
+        ))}
+      <List.Section title="You decide">
+        {sections.filter((section) => !SPLIT.includes(section.key)).map((section) => bucketItem(section))}
       </List.Section>
     </List>
   );
@@ -1116,33 +1184,64 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     );
   }
 
-  /** A bucket on the left: its size and how many are chosen; its pane on the right, every row of it. */
-  function bucketItem(section: Section) {
+  /**
+   * A bucket on the left, or one source of it (`bucket`: the one it is part of): its size and how many are chosen; its
+   * pane on the right, what it can give back over every row of it.
+   */
+  function bucketItem(section: Section, bucket = section) {
     const key = section.key;
-    const receipt = receipts[key];
-    const ownRun = runLine?.key === key ? runLine : undefined;
-    const left = leftRow(section, {
-      scanning: scanning[key],
-      running: ownRun,
-      receipt,
-      counted: key === "optimizable" ? total.optimizable : undefined,
-    });
-    const part = section.state === "rows" ? partOf(section) : undefined;
-    const actions = paneActions(key, {
+    const id = rowID(section);
+    const receipt = section.source ? undefined : receipts[key];
+    // A run on one source is not another's.
+    const runsHere =
+      !section.source || section.rows.some((row) => row.entry.ids.some((rowOfRun) => runIDs.has(rowOfRun)));
+    const ownRun = runLine?.key === key && runsHere ? runLine : undefined;
+    const left = sourceRow(
       section,
-      part,
-      busy,
-      lookOn,
-      ownLook: looking(key),
-      needsLook: needsLook(key),
-    });
+      leftRow(section, {
+        scanning: scanning[key],
+        running: ownRun,
+        receipt,
+        counted: key === "optimizable" ? total.optimizable : undefined,
+      }),
+    );
+    const part = section.state === "rows" ? partOf(section) : undefined;
+    const ownConversations = section.source?.key === "agent:codex" ? conversations : undefined;
+    const actions = rowActions(
+      paneActions(key, {
+        section,
+        part,
+        busy,
+        lookOn,
+        ownLook: looking(key),
+        needsLook: needsLook(key),
+      }),
+      {
+        section,
+        part,
+        parts: section.source ? partsOfSource(section).length + sameOwner(sections, section).length : 0,
+        conversations: ownConversations,
+      },
+    );
     const banner = paneBanner(key, {
       status,
-      run: runLine,
+      run: ownRun,
       scanning,
       hasRows: section.state === "rows",
       receipt,
     });
+    // What the row can give back, drawn over its files (Yukun, 2026-12-30); Yours and Keep open on their files.
+    const drawn =
+      section.state === "rows" && SPLIT.includes(key)
+        ? figureMarkdown(figures.current, id, {
+            section,
+            bucket,
+            appearance,
+            now: key === "optimizable" ? nowBytes(figureRows(section), sizes.data?.now) : undefined,
+            conversations: ownConversations,
+            banner,
+          })
+        : undefined;
     let markdown: string;
     if (section.state === "rows") {
       // The pane opens on the items (2026-11-23): one line with the bucket's name, size and chosen count (and the
@@ -1150,22 +1249,23 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
       // up to `ROWS_DRAWN_MOST`, then a line for the rest; the others draw their first page, so switching shows rows at
       // once. What the bucket is, its kinds and its facts come after the last row. A render that changes nothing the
       // pane shows gets the same markdown back (round 15, VM walk 6 F1).
-      const selectedHere = selected === key;
-      markdown = rowsMarkdown(
+      const selectedHere = selected === id;
+      const files = rowsMarkdown(
         section,
         marksOf(section, strike.struck),
         appearance,
         pageCache.current,
         {
           icons: rowIcons,
-          head: paneHead(section, banner),
-          pages: selectedHere ? undefined : 1,
+          head: paneHead(section, drawn ? undefined : banner),
+          pages: selectedHere ? undefined : drawn ? 0 : 1,
           after: selectedHere
             ? picturesMarkdown([footerPicture(section, facts(key, section), appearance)], section.title)
             : undefined,
         },
         section.title,
       );
+      markdown = [drawn, files].filter(Boolean).join("\n\n");
       if (selectedHere) paneBytes.current = markdown.length;
     } else {
       // Where more can go, after a run took every row of this one: a part of the Disk total, else Yours (F29, 12-03).
@@ -1180,7 +1280,9 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
         gone: bucket?.entries.length,
         // Optimizable's figure from the Disk page, while Mint has not looked at copies since (`pageOptimizable`).
         pageBytes:
-          key === "optimizable" ? pageOptimizable(page?.groups.optimizableBytes, page?.at, copiesAt) : undefined,
+          key === "optimizable" && !pageFigure.left
+            ? pageOptimizable(pageFigure.bytes, pageFigure.at, copiesAt)
+            : undefined,
       });
       markdown = picturesMarkdown(
         [messagePicture(message, section.color, appearance, banner, facts(key, section))],
@@ -1189,8 +1291,8 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     }
     return (
       <List.Item
-        key={key}
-        id={key}
+        key={id}
+        id={id}
         icon={
           left.icon.kind === "ring"
             ? getProgressIcon(left.icon.share, section.color)
@@ -1245,6 +1347,35 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
                   onAction={() => free([part])}
                 />
               ) : null;
+            case "parts":
+              return section ? (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={Icon.CheckList}
+                  onAction={() =>
+                    push(
+                      <ChooseParts
+                        section={section}
+                        feed={chooseFeed.current}
+                        sizes={sizes.data?.now}
+                        conversations={section.source?.key === "agent:codex" ? conversations : undefined}
+                        onChange={setTicks}
+                        onRun={(chosen) => runSection.current(chosen)}
+                      />,
+                    )
+                  }
+                />
+              ) : null;
+            case "conversations":
+              return (
+                <Action
+                  key={action.kind}
+                  title={action.title}
+                  icon={Icon.SpeechBubble}
+                  onAction={() => openConversations()}
+                />
+              );
             case "deletePermanently": {
               if (!part) return null;
               const deletes: Part = { ...part, how: "clean" };
@@ -1391,7 +1522,7 @@ function ChooseItems({
                     }
               }
               title={entry.title}
-              subtitle={why ? `${why} · ${shortPath(entry.path)}` : shortPath(entry.path)}
+              subtitle={whyAndWhere(why, entry.path)}
               keywords={[entry.path, chipOf(section.key, entry)]}
               accessories={[
                 { tag: { value: chipOf(section.key, entry), color: section.color } },

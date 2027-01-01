@@ -13,6 +13,8 @@ import { cleanOutcome } from "./disk-run";
 import type { DiskClean, DiskRun, RunPhase } from "./disk-run";
 import type { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan } from "./mint-panes";
 import type { Recent } from "./recent-answer";
+import { sourceNow } from "./free-disk-sources";
+import type { Source } from "./free-disk-sources";
 
 export { FREE_DISK_COMMAND, KEEP_REMOVAL_PERSON } from "./mint-cli";
 
@@ -131,6 +133,8 @@ export type Section = {
   bytes: number;
   ticked: number;
   tickedBytes: number;
+  /** One source of the bucket, its other rows left out (`sourceSections`); none for the bucket itself. */
+  source?: Source;
 };
 
 /** The sections the list draws, in `LIST_ORDER`, narrowed by `filter`. */
@@ -199,9 +203,11 @@ export function createFeed<T>(initial: T): Feed<T> {
   };
 }
 
-/** Choose Items' bucket as Free Disk lists it now, its rows with the current ticks; none once it lists none. */
+/** Choose Items' bucket, or its source, as Free Disk lists it now, its rows with the current ticks; none once it lists none. */
 export function chooseSection(sections: Section[], pushed: Section): Section {
-  return sections.find((section) => section.key === pushed.key) ?? { ...pushed, rows: [], ticked: 0, tickedBytes: 0 };
+  const bucket = sections.find((section) => section.key === pushed.key);
+  const now = bucket && pushed.source ? sourceNow(bucket, pushed.source) : bucket;
+  return now ?? { ...pushed, rows: [], bytes: 0, ticked: 0, tickedBytes: 0 };
 }
 
 // ---------------------------------------------------------------------------

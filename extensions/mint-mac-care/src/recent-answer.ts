@@ -131,6 +131,20 @@ export function pageOptimizable(bytes: number | undefined, pageAt: number | unde
 }
 
 /**
+ * Optimizable's figure while no copies look is held: the Disk page's (`page`), or, when it is newer, what the last
+ * Optimize from Raycast left there (`left`, `noteOptimizableLeft`). An Optimize spends the look it ran on, so after the
+ * free week stopped one at 1.2 GB of 14.8 GB every page read "—" (the Store pictures' walk, 2027-01-01). Either stands
+ * until Mint looks at copies again (`pageOptimizable`).
+ */
+export function optimizableFigure(
+  page: { bytes?: number; at?: number } | undefined,
+  left: { bytes: number; at: number } | undefined,
+): { bytes?: number; at?: number; left?: boolean } {
+  if (left && left.at > (page?.at ?? 0)) return { bytes: left.bytes, at: left.at, left: true };
+  return { bytes: page?.bytes, at: page?.at };
+}
+
+/**
  * What Free Disk keeps for its next opening, or nothing (review 12-03 C-F2). Never a Disk answer whose session a clean
  * spent (`diskSession`, the session Mint holds for it now, is no longer its own), nor one older than the last clean's
  * end (`runEnded`): it lists rows that clean removed, and Mint has dropped its session. Before, a change of the copies

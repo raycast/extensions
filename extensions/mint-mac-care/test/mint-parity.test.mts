@@ -238,7 +238,10 @@ test("the allowance line shows only on a plan with a limit", () => {
 // Free Disk, Auto Care into Mac Status, Undo Mint Action into Mint History; Empty Trash and File Handling dropped.
 // A surviving command keeps its name, so people's hotkeys still work.
 // Yukun, 2026-12-04 ("我们要不要做两个…快捷程序？…Yes, both now"): a ninth, Get Back Space, after Free Disk.
-test("Raycast has the nine approved commands, in their order, and none of the five it gave up", () => {
+// Yukun, 2026-12-23 ("先做这两个"): a tenth, AI Agents, before AI Conversations, and the home-screen widget.
+// Since 2026-12-30 ("只拿不删的", "一起改") it takes Optimizable alone.
+// Yukun, 2026-12-30 ("开始做"): an eleventh, Mint Insights, after Get Back Space.
+test("Raycast has the eleven approved commands, in their order, and none of the five it gave up", () => {
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
     commands: Array<{ name: string; title: string }>;
   };
@@ -248,14 +251,22 @@ test("Raycast has the nine approved commands, in their order, and none of the fi
       "mint-status:Mac Status",
       "mint-scan:Free Disk",
       "mint-get-back-space:Get Back Space",
+      "mint-insights:Mint Insights",
       "mint-memory:Free Memory",
       "mint-organize:Organize a Folder",
       "mint-why:Show Disk Growth",
       "mint-uninstall:Uninstall App",
+      "mint-agents:AI Agents",
       "mint-conversations:AI Conversations",
       "mint-history:Mint History",
     ],
   );
+  const { widgets } = manifest as unknown as { widgets: Array<{ name: string; title: string }> };
+  assert.deepEqual(
+    widgets.map((widget) => `${widget.name}:${widget.title}`),
+    ["ai-agents:AI on This Mac"],
+  );
+  assert.match(readFileSync(new URL("../src/widgets/ai-agents.tsx", import.meta.url), "utf8"), /<Widget\.Stats\n/);
   for (const gone of ["mint-optimize", "mint-autocare", "mint-undo", "mint-trash", "mint-handling"]) {
     assert.throws(() => readFileSync(new URL(`../src/${gone}.tsx`, import.meta.url)), gone);
   }

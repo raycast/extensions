@@ -305,7 +305,7 @@ export function folderCards(
 // --- Optimize sources, as the app's chips name them (OptimizableOwner) ---
 
 /** Each AI tool's storage roots under the home folder (AIWorkspaceTool.relativeRoots). */
-const AGENT_ROOTS: Array<[string, string[]]> = [
+export const AGENT_ROOTS: Array<[string, string[]]> = [
   [
     "codex",
     [
@@ -376,6 +376,14 @@ const AGENT_TITLES: Record<string, string> = {
  * as the app's chips group them (filterOwner).
  */
 export function sourceOf(path: string, home: string): string {
+  const agent = agentOf(path, home);
+  if (agent) return displaySource(`agent:${agent}`);
+  if (path.startsWith("/private/tmp/") || path.startsWith("/tmp/")) return "tmp";
+  return path.startsWith(`${home}/Library/`) ? "apps" : "files";
+}
+
+/** The AI tool whose storage a path is in, by its own key (Claude Desktop is not joined to Claude Code here). */
+export function agentOf(path: string, home: string): string | undefined {
   let best: [number, string] | undefined;
   for (const [tool, roots] of AGENT_ROOTS) {
     for (const root of roots) {
@@ -383,9 +391,7 @@ export function sourceOf(path: string, home: string): string {
       if (path.startsWith(prefix) && (!best || prefix.length > best[0])) best = [prefix.length, tool];
     }
   }
-  if (best) return displaySource(`agent:${best[1]}`);
-  if (path.startsWith("/private/tmp/") || path.startsWith("/tmp/")) return "tmp";
-  return path.startsWith(`${home}/Library/`) ? "apps" : "files";
+  return best?.[1];
 }
 
 export function displaySource(key: string): string {

@@ -198,7 +198,8 @@ test("↑↓ switches bucket: the left lists the Scan row and the buckets in the
       const drawn = Math.min(section.rows.length, ROWS_DRAWN_MOST);
       assert.equal(images.length, selected ? Math.ceil(drawn / ROWS_PER_PAGE) : 1, section.key);
       // Past the bound, the rest named by count, in the words the extension already had.
-      if (selected && section.rows.length > drawn) assert.ok(markdown.includes(moreRowsLine(section.rows.length - drawn)));
+      if (selected && section.rows.length > drawn)
+        assert.ok(markdown.includes(moreRowsLine(section.rows.length - drawn)));
       const first = said(images[0].svg);
       assert.ok(first.startsWith(`${section.title} ${headCaption(section)} `), `${section.key}: ${first.slice(0, 80)}`);
       const names = drawnNames(images[0].svg);
@@ -211,18 +212,21 @@ test("↑↓ switches bucket: the left lists the Scan row and the buckets in the
       assert.match(images[0].svg, /<text x="50" y="43">/);
     }
   }
-  // The view: ↑↓ selects; the selected bucket draws its rows and ends with its facts; the others their first page;
+  // The view: ↑↓ selects; the selected row draws its files and ends with its facts, the others their first page, or, in
+  // the buckets listed by source, their picture alone (2026-12-30, Yukun's approved design: the picture, then the files);
   // no Metadata anywhere in Free Disk. The facts go in as `after`, so an unchanged pane is the same text (round 15).
   const view = readFileSync(join(import.meta.dirname, "..", "src", "mint-scan.tsx"), "utf8");
   assert.match(view, /onSelectionChange=\{\(id\) => \{\s*if \(id\) setSelected\(id\);\s*\}\}/);
-  assert.match(view, /const selectedHere = selected === key;/);
-  assert.match(view, /pages: selectedHere \? undefined : 1/);
+  assert.match(view, /const selectedHere = selected === id;/);
+  assert.match(view, /pages: selectedHere \? undefined : drawn \? 0 : 1/);
+  assert.match(view, /section\.state === "rows" && SPLIT\.includes\(key\)\s*\? figureMarkdown\(/);
+  assert.match(view, /markdown = \[drawn, files\]\.filter\(Boolean\)\.join/);
   assert.match(
     view,
     /after: selectedHere\s*\?\s*picturesMarkdown\(\[footerPicture\(section, facts\(key, section\), appearance\)\], section\.title\)\s*:\s*undefined/,
   );
   assert.doesNotMatch(view, /metadata=|Detail\.Metadata/);
-  const markdownAt = view.indexOf("markdown = rowsMarkdown(");
+  const markdownAt = view.indexOf("const files = rowsMarkdown(");
   assert.ok(markdownAt > 0 && view.indexOf("footerPicture(", markdownAt) > markdownAt, "the facts follow the rows");
 });
 

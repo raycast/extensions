@@ -213,6 +213,7 @@ function freeDisk(m: Mac, copiesAt: number | undefined, o: Opening = {}) {
     ticks: new Map(),
     page: m.page,
     copiesAt,
+    leftThere: store.optimizableLeft(),
     copiesDoneAt: { current: o.copiesDoneAt ?? 0 },
     scanDoneAt: { current: o.scanDoneAt ?? 0 },
     copiesSpent: o.copiesSpent,
@@ -268,13 +269,14 @@ function macStatus(m: Mac, copiesAt: number | undefined) {
     runEnded: store.lastRunEnded(),
     fresh: { data: undefined, isLoading: false },
     copiesAt,
+    leftThere: store.optimizableLeft(),
   };
   scope.parsedTime = viewDeclared(statusView, "parsedTime", scope);
   scope.freeDiskKey = viewDeclared(statusView, "freeDiskKey", scope);
   scope.lastMintScan = () => m.menuBar;
   scope.newerFreeDiskLook = viewDeclared(statusView, "newerFreeDiskLook", scope);
   // Round 11: Free Disk's kept answers are read once per opening (`useState`), Safe to clean by `statusSafeToClean`.
-  const head = render(statusView, MAC_STATUS_BODY, ["groups", "pageAt"], scope);
+  const head = render(statusView, MAC_STATUS_BODY, ["groups", "pageAt", "counted"], scope);
   const freeDiskLook = stateInitial<unknown>(statusView, "freeDiskLook", head, MAC_STATUS_BODY);
   const first = render(
     statusView,
@@ -441,6 +443,8 @@ test("copiesSpent: an Optimize spends the look kept alone; neither screen offers
   assert.equal(bytesOf(reopened.sections, "optimizable"), X);
   // ↵ optimizes the listed copies: the view's own Optimize, Mint answering at once.
   let spent: string | undefined;
+  // What AI Agents and Mint Insights count from here on (the walk of 12-31): the look, less what went.
+  const told: Array<{ at: number; done: string[] }> = [];
   const optimize = viewFunction<(bucket: unknown, entries: unknown[]) => Promise<unknown>>(
     scanView,
     "optimizeEntries",
@@ -455,11 +459,17 @@ test("copiesSpent: an Optimize spends the look kept alone; neither screen offers
           run: async () => ({ reclaimedBytes: X, cancelled: false, failures: [] }),
           held: async () => false,
         }),
+      partition: present,
+      copiesDoneAt: { current: 0 },
+      copiesKept: { at: landed },
+      keepLookAfter: (look: { at: number }, done: string[]) => told.push({ at: look.at, done }),
       OPTIMIZE_RUN_KEY: "disk.optimize",
       expectedDuration: () => 30,
       setCopiesSpent: (value: string | undefined) => {
         spent = value;
       },
+      optimizableLeft: () => undefined,
+      setLeftThere: () => undefined,
       cli: "/usr/local/bin/mint-cli",
     },
     FREE_DISK_BODY,
@@ -470,6 +480,7 @@ test("copiesSpent: an Optimize spends the look kept alone; neither screen offers
     optimizable.rows.map((row) => row.entry),
   );
   assert.equal(spent, "COPIES");
+  assert.deepEqual(told, [{ at: landed, done: copies.items.map((copy) => copy.id) }]);
   // The opening renders with its copies spent; its effect runs again and writes nothing back.
   keepEffect(
     freeDisk(m, landed, { copiesData: copies, presentData: present, copiesDoneAt: landed, copiesSpent: spent }),
@@ -479,6 +490,17 @@ test("copiesSpent: an Optimize spends the look kept alone; neither screen offers
   assert.equal(after.total.optimizable, undefined);
   assert.equal(macStatus(m, landed).total.optimizable, undefined);
   assert.equal(macStatus(m, landed).total.getBack, after.total.getBack);
+  // A run that left some: both say what is left, one total, until Mint looks at copies again (2027-01-01).
+  store.noteOptimizableLeft(X / 2, m.now);
+  const [list2, status2] = [freeDisk(m, landed), macStatus(m, landed)];
+  assert.equal(list2.total.optimizable, X / 2);
+  assert.equal(status2.total.optimizable, X / 2);
+  assert.equal(status2.total.getBack, list2.total.getBack);
+  assert.notEqual(optimizableOf(list2.sections)?.state, "rows", "a figure, never rows ↵ could act on");
+  assert.equal(list2.pageFigure.left, true, "said to be what the last run left, not Mint's Disk page");
+  const looked = m.now + 10 * MINUTE;
+  assert.equal(freeDisk(m, looked).total.optimizable, undefined);
+  assert.equal(macStatus(m, looked).total.optimizable, undefined);
 });
 
 test("C-F19 and the hour: past Mint's 14 minutes the kept look is listed and ↵ looks again; past the hour neither screen has it", () => {

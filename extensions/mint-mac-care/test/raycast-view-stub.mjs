@@ -71,6 +71,7 @@ export const List = Object.assign(marker("List"), {
   Section: marker("List.Section"),
   EmptyView: marker("List.EmptyView"),
 });
+export const Detail = marker("Detail");
 export const Action = Object.assign(marker("Action"), { ShowInFinder: marker("Action.ShowInFinder") });
 export const ActionPanel = Object.assign(marker("ActionPanel"), { Section: marker("ActionPanel.Section") });
 const names = new Proxy({}, { get: (_, key) => String(key) });
@@ -128,5 +129,6 @@ export const FolderCareActions = marker("FolderCareActions");
 export const MemoryCareActions = marker("MemoryCareActions");
 export const LockedCareAction = marker("LockedCareAction");
 export const PlanWall = marker("PlanWall");
+export const usePlanWall = () => ({ held: () => {}, refused: async () => false, keptBack: async () => false });
 export const useCareWrite = () => ({ write: async () => {}, busy: false });
 export const careTag = (value, on) => ({ tag: { value, color: on ? "green" : "secondary" } });

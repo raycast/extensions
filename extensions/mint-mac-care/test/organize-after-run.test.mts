@@ -61,3 +61,22 @@ test("through the run, the plan on screen stays the count", () => {
   assert.equal(model.organizeCount({ saved: 9 }).toSort, 9);
   assert.equal(model.organizeCount({ spent: before, saved: 14 }).toSort, undefined);
 });
+
+test("the walk of 12-31: a template's change clears the old folders at once, and Every File is never blank", () => {
+  const change = view.slice(
+    view.indexOf("async function setTemplate("),
+    view.indexOf("return (", view.indexOf("async function setTemplate(")),
+  );
+  const cleared = change.indexOf("setSpent(preview.data?.result");
+  assert.ok(cleared > 0 && cleared < change.indexOf("organize.configure"), "cleared before Mint is asked");
+  assert.ok(change.indexOf("setSpent(before)") > change.indexOf("catch"), "a change Mint refused brings them back");
+  // While Mint answers: neither the old folders nor the count kept from before.
+  assert.deepEqual(model.organizeCount({ preview: before, spent: before, saved: 14 }), {
+    result: undefined,
+    toSort: undefined,
+  });
+  // Every File lists the row's own preview meanwhile, and says so when there is none.
+  assert.match(view, /known=\{busy \? undefined : result\}/);
+  assert.match(view, /const result = preview\.data\?\.result \?\? known;/);
+  assert.match(view, /preview\.isLoading && !result \? <AskingMintRow/);
+});

@@ -1,5 +1,15 @@
 # Mint Changelog
 
+## [More space, nothing deleted] - {PR_MERGE_DATE}
+
+- **AI Agents** shows what Claude Code, Codex, Cursor and your other AI tools keep on your Mac, worktrees included: what comes back with nothing deleted, what's safe to clean, and what's yours to decide.
+- Press ↵ and watch the space come back. ⌘T lists the files, so you choose what goes.
+- **AI on This Mac** puts it on Raycast's home screen: how much they keep, what they added this week, and what can come back.
+- **Free Disk** lists what can come back by app and tool. Get back all of it, only Codex's, or only the parts of Codex you choose.
+- **Get Back Space** now takes only what comes back with nothing deleted. To clean caches, use Free Disk, which asks first.
+- **Mint Insights** is new: what is ready to come back with nothing deleted, what each AI tool added this week, and which idle apps hold your memory. Every row has its own button with the amount.
+- **Organize a Folder** shows where your files go as soon as you change how it sorts them.
+
 ## [What Mint found, right away] - 2026-12-28
 
 - Open Free Disk or Mac Status and what your last Scan found is already there, even when Mint is closed.

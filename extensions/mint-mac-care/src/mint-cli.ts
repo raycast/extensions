@@ -778,6 +778,11 @@ export function shortPath(path: string, home = homedir()): string {
   return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }
 
+/** A row's reason and its place, or the one there is: a row that stands for many folders has no place of its own. */
+export function whyAndWhere(why: string | undefined, path: string): string {
+  return [why, shortPath(path)].filter(Boolean).join(" · ");
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 }

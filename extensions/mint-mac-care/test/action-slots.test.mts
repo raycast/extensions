@@ -24,6 +24,11 @@ test("in each chooser and list that changes something, a read-only action comes 
     // Free Memory lists every app (2026-11-20): ↵ chooses, ⌘↵ shows it in Finder, the quit has ⌘⇧X.
     ["mint-memory.tsx", "<Action.ShowInFinder path={app.bundlePath}", "{quitAction}"],
     ["mint-conversations.tsx", "<Action.ShowInFinder path={archive.path}", "Optimize Archive…"],
+    // AI Agents (2026-12-24): ↵ takes the tool's next step; ⌘↵ shows its folder; the look has ⌘⇧R. Its files: ↵ ticks,
+    // ⌘↵ shows the file (or opens the Trash), and what deletes or moves has ⌃X.
+    ["mint-agents.tsx", "{finder}", 'title="Look Again"'],
+    ["agents-files.tsx", 'title="Open Trash"', "shortcut={Keyboard.Shortcut.Common.Remove}"],
+    ["agents-files.tsx", "            finder\n", "shortcut={Keyboard.Shortcut.Common.Remove}"],
     // Mac Status (2026-11-12): each row opens its command, then Mint, before any Auto Care switch.
     ["mint-status.tsx", '<Action title="Open Mint"', "<DiskCareToggle"],
     ["mint-status.tsx", '<Action title="Open Free Memory"', "<MemoryCareActions"],

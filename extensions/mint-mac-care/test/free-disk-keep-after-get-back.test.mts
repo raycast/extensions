@@ -52,19 +52,15 @@ const item = (id: string, path: string, bytes: number, group: string, extra: Par
 });
 
 /** A Mac with Safe to clean (two caches, one Mint blocks now), Yours, and Keep: a third-party app's data, and Mail's. */
-const scanOf = (sessionID: string, id = (one: string) => one, cleaned = false): DiskScan => ({
+const scanOf = (sessionID: string, id = (one: string) => one): DiskScan => ({
   sessionID,
   sections: [
     {
       id: "caches",
       title: "Caches",
       items: [
-        ...(cleaned
-          ? []
-          : [
-              item(id("S1"), `${HOME}/Library/Caches/com.app.one`, 3 * GB, "rebuildable"),
-              item(id("S2"), `${HOME}/Library/Developer/Xcode/DerivedData`, 6 * GB, "rebuildable"),
-            ]),
+        item(id("S1"), `${HOME}/Library/Caches/com.app.one`, 3 * GB, "rebuildable"),
+        item(id("S2"), `${HOME}/Library/Developer/Xcode/DerivedData`, 6 * GB, "rebuildable"),
         item(id("S3"), `${HOME}/Library/Caches/com.app.running`, 2 * GB, "rebuildable", {
           blockedReason: "In use by an app that is open",
         }),
@@ -106,15 +102,6 @@ const copiesOf = (sessionID: string): OptimizeScan => ({
   items: [{ id: "Z1", path: `${HOME}/Documents/old.pages`, estimatedSavingBytes: 0.5 * GB, kind: "compression" }],
 });
 const PRESENT: OptimizePresent = { offeredItemIDs: ["Z1"], supersededDiskItemIDs: [] };
-const CLEANED = {
-  cleanedCount: 2,
-  failedCount: 0,
-  movedToTrashBytes: 0,
-  permanentlyDeletedBytes: 9 * GB,
-  physicallyReclaimedBytes: 9 * GB,
-  blockedCount: 0,
-  nextSessionID: "NEXT",
-};
 
 /** One answer of the stand-in; `keep` goes with it only to a request Mint 1.2.8 lists Keep for. */
 type Reply = { data?: Record<string, unknown>; keep?: DiskKeep };
@@ -166,7 +153,6 @@ const BEFORE: Record<string, Reply> = {
   "disk.scan": { data: scanOf("SCAN") as unknown as Record<string, unknown>, keep: keepOf() },
   "disk.optimize.scan": { data: copiesOf("COPIES") as unknown as Record<string, unknown> },
   "disk.optimize.present": { data: PRESENT },
-  "disk.clean": { data: CLEANED },
   "disk.optimize": { data: { reclaimedBytes: 0.5 * GB, cancelled: false, failures: [] } },
   "access.check": { data: { allowed: true, plan: false, remainingCleanupBytes: 50 * GB } },
 };
@@ -175,8 +161,8 @@ const BEFORE: Record<string, Reply> = {
 const mintID = (one: string) => `M-${one}`;
 
 /**
- * Mint's last Scan after the press, `kept`: the press's Scan, less what its clean took, as Mint saved it (an English
- * Mint whose `last-scan.json` was written); else none (Mint's clean found no saved Scan and cleared it, round 4).
+ * Mint's last Scan after the press, `kept`: the press's Scan as Mint saved it, whole, since an Optimize removes no file
+ * (an English Mint whose `last-scan.json` was written); else none (round 4).
  */
 function after(kept: boolean, scanAt: number): Record<string, Reply> {
   return {
@@ -187,7 +173,7 @@ function after(kept: boolean, scanAt: number): Record<string, Reply> {
             available: true,
             source: "saved",
             savedAt: new Date(scanAt + 20_000).toISOString(),
-            ...(scanOf("SAVED", mintID, true) as unknown as Record<string, unknown>),
+            ...(scanOf("SAVED", mintID) as unknown as Record<string, unknown>),
           },
           keep: keepOf(mintID),
         }
@@ -201,7 +187,7 @@ function freshRaycast() {
   rmSync(join(api.environment.supportPath, "get-back-space.lock"), { force: true });
 }
 
-/** One press of Get Back Space; what it sent. Never Keep's mark, never a Keep or Yours row (`onlyTheTwoGroups`). */
+/** One press of Get Back Space; what it sent. Never Keep's mark, never a clean, only Optimizable's row. */
 async function press(standin: ReturnType<typeof standIn>) {
   cli.nameSurfaceCommand("mint-get-back-space");
   await command.getBackSpace({
@@ -213,16 +199,17 @@ async function press(standin: ReturnType<typeof standIn>) {
   for (const request of sent) {
     assert.equal(request.keepRemoval, undefined, `${request.action} carried Keep's mark`);
     assert.equal(request.command, "mint-get-back-space");
-    for (const id of request.itemIDs ?? []) assert.ok(["S1", "S2", "Z1"].includes(id), `${request.action} sent ${id}`);
+    for (const id of request.itemIDs ?? []) assert.equal(id, "Z1", `${request.action} sent ${id}`);
   }
   assert.ok(
     sent.some((request) => request.action === "disk.scan"),
     "Get Back Space ran its own Scan",
   );
   assert.ok(
-    sent.some((request) => request.action === "disk.clean"),
-    "and cleaned with it",
+    sent.some((request) => request.action === "disk.optimize"),
+    "and optimized with it",
   );
+  assert.ok(!sent.some((request) => request.action === "disk.clean"), "and deleted nothing");
   return sent;
 }
 
@@ -276,7 +263,7 @@ function macOf(answer: Record<string, unknown> | undefined, scanAt: number, now:
       at: now - 3 * 86_400_000,
     },
     places: [],
-    menuBar: { at: scanAt, reclaimableBytes: 2 * GB },
+    menuBar: { at: scanAt, reclaimableBytes: 11 * GB },
   };
 }
 
@@ -320,13 +307,13 @@ test("1.2.8: after Get Back Space's own Scan, Free Disk lists Keep's removable r
     assert.equal(fd.source, "saved");
     // ↵ on Keep sends the session Mint listed Keep with (it holds the rows a person may remove).
     assert.equal(fd.diskSession, "SAVED");
-    // What went stays gone: neither cache Get Back Space cleaned is listed.
+    // Get Back Space deleted nothing: both caches are still listed, for the person to clean here.
     const paths = fd.sections.flatMap((section) => section.rows.map((row) => row.entry.path));
-    assert.ok(!paths.includes(`${HOME}/Library/Caches/com.app.one`));
-    assert.ok(!paths.includes(`${HOME}/Library/Developer/Xcode/DerivedData`));
+    assert.ok(paths.includes(`${HOME}/Library/Caches/com.app.one`));
+    assert.ok(paths.includes(`${HOME}/Library/Developer/Xcode/DerivedData`));
     // Mac Status counts what Free Disk lists: one total.
     const ms = atTime(now, () => macStatus(m as never, keptAt));
-    assert.equal(ms.safeToClean, 2 * GB);
+    assert.equal(ms.safeToClean, 11 * GB);
     assert.equal(ms.total.getBack, fd.total.getBack);
   } finally {
     standin.done();
@@ -348,15 +335,18 @@ test("1.2.8: Free Disk opens on Get Back Space's answer at once, acted on, while
     assert.equal(fd.keptActs, true);
     assert.equal(fd.reading, false);
     assert.notEqual(fd.status.kind, "reading");
-    assert.equal(fd.diskSession, "NEXT");
+    assert.equal(fd.diskSession, "SCAN");
     assert.deepEqual(
-      fd.sections.find((section) => section.key === "safeToClean")?.rows.map((row) => row.entry.id),
-      ["S3"],
+      fd.sections
+        .find((section) => section.key === "safeToClean")
+        ?.rows.map((row) => row.entry.id)
+        .sort(),
+      ["S1", "S2", "S3"],
     );
     // Mac Status, asking Mint's last Scan beside it too, shows the same figure meanwhile, never a wait.
     const ms = atTime(now, () => macStatus(macOf(undefined, keptAt, now) as never, keptAt, { savedAsking: true }));
     assert.equal(ms.askSaved, true);
-    assert.equal(ms.safeToClean, 2 * GB);
+    assert.equal(ms.safeToClean, 11 * GB);
     assert.equal(ms.total.getBack, (fd as unknown as { total: { getBack?: number } }).total.getBack);
   } finally {
     standin.done();
@@ -397,7 +387,7 @@ test("1.2.8, Mint kept no Scan of the press (round 4: not written, or a Mint not
       total: { getBack?: number };
     };
     assert.equal(fd.source, "kept");
-    assert.equal(fd.diskSession, "NEXT");
+    assert.equal(fd.diskSession, "SCAN");
     // Keep read-only until ⌘R, as before this round: Mint listed it for no person.
     assert.deepEqual(removable(fd.sections), []);
     const ms = atTime(now, () => macStatus(m as never, keptAt));
@@ -461,7 +451,7 @@ test("R4-1: once Mint's last Scan took its place, Get Back Space's answer stays 
     })();
     assert.equal(openedNow, undefined);
     // ↵ on Mint's rows: the clean ends after Mint's last Scan was asked. Its rows stay listed with Mint's next session;
-    // Get Back Space's answer (other ids, the rows that went among them) never comes back.
+    // Get Back Space's answer (other ids for the same files) never comes back.
     const ended = (answer!.askedAt as number) + 5_000;
     const later = atTime(ended + 1_000, () =>
       freeDisk(m as never, keptAt, {
