@@ -213,7 +213,14 @@ function SearchView({ history, initialText }: { history: ReturnType<typeof useHi
                         icon={Icon.Trash}
                         style={Action.Style.Destructive}
                         shortcut={Keyboard.Shortcut.Common.Remove}
-                        onAction={() => history.remove(entry.email)}
+                        onAction={async () => {
+                          const ok = await confirmAlert({
+                            title: "Remove this result?",
+                            message: `The saved result for ${entry.email} is deleted from this device. This cannot be undone.`,
+                            primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+                          });
+                          if (ok) await history.remove(entry.email);
+                        }}
                       />
                       <Action
                         title="Clear History"

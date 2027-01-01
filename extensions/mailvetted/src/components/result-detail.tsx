@@ -12,7 +12,7 @@ function markdown(result: VerifyResult, verifiedAt?: number): string {
   const s = STATES[stateOf(result.state)];
   const lines = [`# ${s.label}`, "", `\`${result.email}\``, "", `**${reasonText(result.reason)}**`, "", s.hint];
   if (result.did_you_mean) {
-    lines.push("", `> Did you mean **${result.did_you_mean}**? Press ⌘ ↵ to verify it.`);
+    lines.push("", `> Did you mean **${result.did_you_mean}**? Press ⌘ ↵ (Ctrl ↵ on Windows) to verify it.`);
   }
   if (result.state === "unknown") {
     lines.push("", "_Unknown results are not charged._");
@@ -66,15 +66,15 @@ function ResultActions({
   return (
     <ActionPanel>
       <ActionPanel.Section>
+        <Action.CopyToClipboard title="Copy Email" content={result.email} />
+        {/* Second action: Raycast assigns ⌘↵ / Ctrl+↵ to it automatically. */}
         {result.did_you_mean ? (
           <Action.Push
             title={`Verify ${result.did_you_mean}`}
             icon={Icon.Wand}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "return" }, Windows: { modifiers: ["ctrl"], key: "return" } }}
             target={<ResultDetail email={result.did_you_mean} onVerified={onVerified} />}
           />
         ) : null}
-        <Action.CopyToClipboard title="Copy Email" content={result.email} />
         {result.did_you_mean ? (
           <Action.CopyToClipboard title="Copy Suggested Email" content={result.did_you_mean} />
         ) : null}
@@ -142,7 +142,6 @@ export function ResultDetail({ email, onVerified }: { email: string; onVerified?
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={data.email}
       markdown={markdown(data)}
       metadata={<Metadata result={data} credits={spentFor(data)} />}
       actions={<ResultActions result={data} onVerified={onVerified} onRefresh={revalidate} />}
@@ -172,18 +171,14 @@ export function SavedDetail({
             icon={Icon.ArrowClockwise}
             target={<ResultDetail email={result.email} onVerified={onVerified} />}
           />
-          <Action.CopyToClipboard title="Copy Email" content={result.email} />
           {result.did_you_mean ? (
             <Action.Push
               title={`Verify ${result.did_you_mean}`}
               icon={Icon.Wand}
-              shortcut={{
-                macOS: { modifiers: ["cmd"], key: "return" },
-                Windows: { modifiers: ["ctrl"], key: "return" },
-              }}
               target={<ResultDetail email={result.did_you_mean} onVerified={onVerified} />}
             />
           ) : null}
+          <Action.CopyToClipboard title="Copy Email" content={result.email} />
           <Action.CopyToClipboard
             title="Copy Result as JSON"
             content={JSON.stringify(result, null, 2)}

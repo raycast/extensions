@@ -25,7 +25,7 @@ const MAX_ADDRESSES = 50;
 /** Parallel requests: quick enough for 50 addresses, gentle on the account's rate limit. */
 const CONCURRENCY = 3;
 
-type Row = { email: string; result?: VerifyResult; error?: string; running?: boolean };
+type Row = { email: string; result?: VerifyResult; verifiedAt?: number; error?: string; running?: boolean };
 
 function csv(rows: Row[]): string {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -72,6 +72,20 @@ export default function VerifyClipboardCommand() {
   const update = (email: string, patch: Partial<Row>) =>
     setRows((current) => current.map((r) => (r.email === email ? { ...r, ...patch } : r)));
 
+  /**
+   * A result from a detail view. It only replaces the row for the same address: checking a
+   * "did you mean" suggestion must never mark the original (typo) address as deliverable.
+   */
+  const applyResult = (result: VerifyResult) => {
+    const key = result.email.toLowerCase();
+    setRows((current) =>
+      current.map((r) =>
+        r.email.toLowerCase() === key ? { ...r, result, verifiedAt: Date.now(), error: undefined } : r,
+      ),
+    );
+    saveResult(result).catch(() => undefined);
+  };
+
   async function verifyAll(targets: Row[]) {
     const pending = targets.filter((r) => !r.result);
     if (pending.length === 0) return;
@@ -87,6 +101,7 @@ export default function VerifyClipboardCommand() {
     setRunning(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: `Verifying 0 of ${pending.length}` });
     let done = 0;
+    let failed = 0;
     const queue = [...pending];
 
     const worker = async () => {
@@ -95,10 +110,11 @@ export default function VerifyClipboardCommand() {
         update(row.email, { running: true, error: undefined });
         try {
           const result = await verifyEmail(row.email);
-          update(row.email, { running: false, result });
+          update(row.email, { running: false, result, verifiedAt: Date.now() });
           await saveResult(result).catch(() => undefined);
         } catch (error) {
           const message = error instanceof Error ? error.message : "Verification failed";
+          failed += 1;
           update(row.email, { running: false, error: message });
           // Nothing else can succeed without a key or credits: stop instead of failing every row.
           if (error instanceof MailvettedError && (error.needsKey || error.outOfCredits)) {
@@ -117,8 +133,16 @@ export default function VerifyClipboardCommand() {
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pending.length) }, worker));
     setRunning(false);
     if (toast.style !== Toast.Style.Failure) {
-      toast.style = Toast.Style.Success;
-      toast.title = stop.current ? `Stopped after ${done}` : `Verified ${done} ${done === 1 ? "address" : "addresses"}`;
+      const ok = done - failed;
+      if (failed > 0) {
+        // Network or server errors: say so instead of reporting the batch as verified.
+        toast.style = Toast.Style.Failure;
+        toast.title = `${failed} of ${done} checks failed`;
+        toast.message = ok > 0 ? `${ok} verified. Use Verify All to retry the rest.` : "Use Verify All to retry.";
+      } else {
+        toast.style = Toast.Style.Success;
+        toast.title = stop.current ? `Stopped after ${ok}` : `Verified ${ok} ${ok === 1 ? "address" : "addresses"}`;
+      }
     }
   }
 
@@ -233,21 +257,15 @@ export default function VerifyClipboardCommand() {
                     <Action.Push
                       title="Show Result"
                       icon={Icon.Eye}
-                      target={<SavedDetail result={row.result} verifiedAt={Date.now()} />}
+                      target={
+                        <SavedDetail result={row.result} verifiedAt={row.verifiedAt ?? 0} onVerified={applyResult} />
+                      }
                     />
                   ) : (
                     <Action.Push
                       title="Verify This Address"
                       icon={Icon.MagnifyingGlass}
-                      target={
-                        <ResultDetail
-                          email={row.email}
-                          onVerified={(result) => {
-                            update(row.email, { result, error: undefined });
-                            saveResult(result).catch(() => undefined);
-                          }}
-                        />
-                      }
+                      target={<ResultDetail email={row.email} onVerified={applyResult} />}
                     />
                   )}
                   {bulkActions}
