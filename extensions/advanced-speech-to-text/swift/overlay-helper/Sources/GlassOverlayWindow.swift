@@ -190,6 +190,17 @@ struct GlassOverlayContentView: View {
             if viewModel.phase != .hidden {
                 VStack(alignment: .leading, spacing: 10) {
                     headerRow
+                    if let warning = viewModel.historyPersistenceWarning, viewModel.phase == .review {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color(red: 1.0, green: 0.75, blue: 0.34))
+                            Text(warning)
+                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                .foregroundStyle(Color(red: 1.0, green: 0.84, blue: 0.56))
+                                .lineLimit(2)
+                        }
+                    }
                     transcriptArea
                 }
                 .padding(.horizontal, 16)
@@ -321,6 +332,15 @@ struct GlassOverlayContentView: View {
 
         case .review:
             HStack(spacing: 6) {
+                if viewModel.historyPersistenceWarning != nil {
+                    GlassPillButton(
+                        label: "Retry Save",
+                        shortcut: nil,
+                        tint: Color(red: 1.0, green: 0.75, blue: 0.36)
+                    ) {
+                        viewModel.onReviewRetrySaveRequested?()
+                    }
+                }
                 GlassPillButton(
                     label: viewModel.showingRawInReview ? "Show Clean" : "Show Raw",
                     shortcut: "⇥",

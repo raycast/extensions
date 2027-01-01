@@ -201,43 +201,39 @@ final class UnixSocketServer {
         // Step 2: Prove knowledge of the shared secret via domain-separated HMAC over (clientNonce, serverNonce)
         let clientNonce = clientHello.clientNonce.lowercased()
         let serverNonce = IPCAuthenticator.generateNonceHex()
-        let helloProof = IPCAuthenticator.signServerHello(
+        guard let helloProof = IPCAuthenticator.signServerHello(
             clientNonce: clientNonce,
             serverNonce: serverNonce,
             secret: expectedSecret
-        )
+        ) else {
+            close(fd)
+            return
+        }
         let serverHello = IPCServerHello(serverNonce: serverNonce, serverProof: helloProof)
         guard Self.writeJSONLine(serverHello, to: fd) else {
             close(fd)
             return
         }
 
-        // Step 3: Receive authenticated command request signed with (clientNonce, serverNonce, payload)
+        // Step 3: Receive AES-256-GCM encrypted command envelope derived via HKDF-SHA256(secret, clientNonce || serverNonce)
         guard let reqData = reader.readLine(),
               !reqData.isEmpty,
-              let authReq = try? JSONDecoder().decode(IPCAuthenticatedRequest.self, from: reqData)
+              let encryptedReq = try? JSONDecoder().decode(IPCEncryptedEnvelope.self, from: reqData),
+              let decryptedPayload = IPCAuthenticator.openClientCommand(
+                  envelope: encryptedReq,
+                  clientNonce: clientNonce,
+                  serverNonce: serverNonce,
+                  secret: expectedSecret
+              )
         else {
+            logHelper("Rejected IPC request: AEAD decryption/authentication failed")
             close(fd)
             return
         }
 
-        guard IPCAuthenticator.verifyClientCommand(
-            payload: authReq.payload,
-            clientProof: authReq.clientProof.lowercased(),
-            clientNonce: clientNonce,
-            serverNonce: serverNonce,
-            secret: expectedSecret
-        ) else {
-            logHelper("Rejected IPC request with invalid challenge-response clientProof")
-            close(fd)
-            return
-        }
-
-        guard let payloadData = authReq.payload.data(using: .utf8),
-              let command = try? JSONDecoder().decode(IPCCommand.self, from: payloadData)
-        else {
-            _ = Self.writeSignedResult(
-                IPCResult(ok: false, action: "error", state: "unknown", error: "Malformed IPC command payload"),
+        guard let command = try? JSONDecoder().decode(IPCCommand.self, from: decryptedPayload) else {
+            _ = Self.writeEncryptedResult(
+                IPCResult(ok: false, action: "error", state: "unknown", error: "Malformed decrypted IPC command"),
                 clientNonce: clientNonce,
                 serverNonce: serverNonce,
                 secret: expectedSecret,
@@ -248,7 +244,7 @@ final class UnixSocketServer {
         }
 
         guard let handler = onCommand else {
-            _ = Self.writeSignedResult(
+            _ = Self.writeEncryptedResult(
                 IPCResult(ok: false, action: "error", state: "unknown", error: "No command handler"),
                 clientNonce: clientNonce,
                 serverNonce: serverNonce,
@@ -261,7 +257,7 @@ final class UnixSocketServer {
 
         let secret = expectedSecret
         handler(command) { result in
-            let delivered = Self.writeSignedResult(
+            let delivered = Self.writeEncryptedResult(
                 result,
                 clientNonce: clientNonce,
                 serverNonce: serverNonce,
@@ -274,7 +270,7 @@ final class UnixSocketServer {
     }
 
     @discardableResult
-    private static func writeSignedResult(
+    private static func writeEncryptedResult(
         _ result: IPCResult,
         clientNonce: String,
         serverNonce: String,
@@ -282,17 +278,15 @@ final class UnixSocketServer {
         to fd: Int32
     ) -> Bool {
         guard let payloadData = try? JSONEncoder().encode(result),
-              let payloadString = String(data: payloadData, encoding: .utf8)
+              let envelope = IPCAuthenticator.sealServerResult(
+                  payloadData: payloadData,
+                  clientNonce: clientNonce,
+                  serverNonce: serverNonce,
+                  secret: secret
+              )
         else {
             return false
         }
-        let proof = IPCAuthenticator.signServerResult(
-            payload: payloadString,
-            clientNonce: clientNonce,
-            serverNonce: serverNonce,
-            secret: secret
-        )
-        let envelope = IPCAuthenticatedResponse(payload: payloadString, serverProof: proof)
         return writeJSONLine(envelope, to: fd)
     }
 

@@ -50,6 +50,7 @@ struct IPCResult: Codable {
     var durationMs: Int?
     var finishBehavior: String?
     var keepInClipboard: Bool?
+    var historyWarning: String?
     var error: String?
     var pid: Int32?
 }
@@ -63,14 +64,10 @@ struct IPCServerHello: Codable {
     var serverProof: String
 }
 
-struct IPCAuthenticatedRequest: Codable {
-    var payload: String
-    var clientProof: String
-}
-
-struct IPCAuthenticatedResponse: Codable {
-    var payload: String
-    var serverProof: String
+struct IPCEncryptedEnvelope: Codable {
+    var iv: String
+    var ciphertext: String
+    var tag: String
 }
 
 enum HistoryStoreError: LocalizedError, CustomStringConvertible {
@@ -113,8 +110,10 @@ enum IPCAuthError: LocalizedError {
 
 enum IPCAuthenticator {
     private static let domainServerHello = "ASTT-SERVER-HELLO-V1"
-    private static let domainClientCmd = "ASTT-CLIENT-CMD-V1"
-    private static let domainServerResult = "ASTT-SERVER-RESULT-V1"
+    private static let hkdfInfoC2S = "ASTT-IPC-C2S-AES256GCM-V1"
+    private static let hkdfInfoS2C = "ASTT-IPC-S2C-AES256GCM-V1"
+    private static let aadClientCmd = "ASTT-CLIENT-CMD-AEAD-V1"
+    private static let aadServerResult = "ASTT-SERVER-RESULT-AEAD-V1"
 
     static func loadSecret(from secretURL: URL) throws -> String {
         let path = secretURL.path
@@ -143,15 +142,23 @@ enum IPCAuthenticator {
         nonce.count == 32 && nonce.allSatisfy { $0.isHexDigit }
     }
 
-    static func generateNonceHex() -> String {
-        var bytes = [UInt8](repeating: 0, count: 16)
+    static func generateRandomHex(byteCount: Int) -> String {
+        var bytes = [UInt8](repeating: 0, count: byteCount)
         if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
             var rng = SystemRandomNumberGenerator()
             for idx in bytes.indices {
                 bytes[idx] = UInt8.random(in: 0...255, using: &rng)
             }
         }
-        return bytes.map { String(format: "%02x", $0) }.joined()
+        return bytesToHex(Data(bytes))
+    }
+
+    static func generateNonceHex() -> String {
+        generateRandomHex(byteCount: 16)
+    }
+
+    private static func bytesToHex(_ data: Data) -> String {
+        data.map { String(format: "%02x", $0) }.joined()
     }
 
     private static func hexToBytes(_ hex: String) -> Data? {
@@ -169,39 +176,101 @@ enum IPCAuthenticator {
         return data
     }
 
-    private static func computeHmacHex(secret: String, message: String) -> String {
-        let key = SymmetricKey(data: Data(secret.utf8))
+    private static func deriveDirectionalKey(
+        secretHex: String,
+        clientNonceHex: String,
+        serverNonceHex: String,
+        infoLabel: String
+    ) -> SymmetricKey? {
+        guard let secretBytes = hexToBytes(secretHex),
+              secretBytes.count == 32,
+              let clientNonceBytes = hexToBytes(clientNonceHex),
+              clientNonceBytes.count == 16,
+              let serverNonceBytes = hexToBytes(serverNonceHex),
+              serverNonceBytes.count == 16
+        else {
+            return nil
+        }
+
+        var salt = Data(capacity: 32)
+        salt.append(clientNonceBytes)
+        salt.append(serverNonceBytes)
+
+        return HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: secretBytes),
+            salt: salt,
+            info: Data(infoLabel.utf8),
+            outputByteCount: 32
+        )
+    }
+
+    static func signServerHello(clientNonce: String, serverNonce: String, secret: String) -> String? {
+        guard let secretBytes = hexToBytes(secret), secretBytes.count == 32 else {
+            return nil
+        }
+        let message = [domainServerHello, clientNonce, serverNonce].joined(separator: "\n")
+        let key = SymmetricKey(data: secretBytes)
         let mac = HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: key)
         return mac.map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func verifyHmacConstantTime(actualHex: String, secret: String, message: String) -> Bool {
-        guard actualHex.count == 64, let signatureBytes = hexToBytes(actualHex) else {
-            return false
-        }
-        let key = SymmetricKey(data: Data(secret.utf8))
-        return HMAC<SHA256>.isValidAuthenticationCode(signatureBytes, authenticating: Data(message.utf8), using: key)
-    }
-
-    static func signServerHello(clientNonce: String, serverNonce: String, secret: String) -> String {
-        let message = [domainServerHello, clientNonce, serverNonce].joined(separator: "\n")
-        return computeHmacHex(secret: secret, message: message)
-    }
-
-    static func verifyClientCommand(
-        payload: String,
-        clientProof: String,
+    static func openClientCommand(
+        envelope: IPCEncryptedEnvelope,
         clientNonce: String,
         serverNonce: String,
         secret: String
-    ) -> Bool {
-        let message = [domainClientCmd, clientNonce, serverNonce, payload].joined(separator: "\n")
-        return verifyHmacConstantTime(actualHex: clientProof, secret: secret, message: message)
+    ) -> Data? {
+        guard envelope.iv.count == 24,
+              envelope.tag.count == 32,
+              envelope.ciphertext.count >= 2,
+              envelope.ciphertext.count % 2 == 0,
+              let ivData = hexToBytes(envelope.iv),
+              let ciphertextData = hexToBytes(envelope.ciphertext),
+              let tagData = hexToBytes(envelope.tag),
+              let key = deriveDirectionalKey(
+                  secretHex: secret,
+                  clientNonceHex: clientNonce,
+                  serverNonceHex: serverNonce,
+                  infoLabel: hkdfInfoC2S
+              ),
+              let gcmNonce = try? AES.GCM.Nonce(data: ivData),
+              let sealedBox = try? AES.GCM.SealedBox(nonce: gcmNonce, ciphertext: ciphertextData, tag: tagData)
+        else {
+            return nil
+        }
+
+        let aad = Data([aadClientCmd, clientNonce, serverNonce].joined(separator: "\n").utf8)
+        return try? AES.GCM.open(sealedBox, using: key, authenticating: aad)
     }
 
-    static func signServerResult(payload: String, clientNonce: String, serverNonce: String, secret: String) -> String {
-        let message = [domainServerResult, clientNonce, serverNonce, payload].joined(separator: "\n")
-        return computeHmacHex(secret: secret, message: message)
+    static func sealServerResult(
+        payloadData: Data,
+        clientNonce: String,
+        serverNonce: String,
+        secret: String
+    ) -> IPCEncryptedEnvelope? {
+        guard let key = deriveDirectionalKey(
+                  secretHex: secret,
+                  clientNonceHex: clientNonce,
+                  serverNonceHex: serverNonce,
+                  infoLabel: hkdfInfoS2C
+              ),
+              let ivData = hexToBytes(generateRandomHex(byteCount: 12)),
+              let gcmNonce = try? AES.GCM.Nonce(data: ivData)
+        else {
+            return nil
+        }
+
+        let aad = Data([aadServerResult, clientNonce, serverNonce].joined(separator: "\n").utf8)
+        guard let sealedBox = try? AES.GCM.seal(payloadData, using: key, nonce: gcmNonce, authenticating: aad) else {
+            return nil
+        }
+
+        return IPCEncryptedEnvelope(
+            iv: bytesToHex(ivData),
+            ciphertext: bytesToHex(sealedBox.ciphertext),
+            tag: bytesToHex(sealedBox.tag)
+        )
     }
 }
 
@@ -418,6 +487,7 @@ enum HistoryStore {
         }
     }
 
+    @discardableResult
     static func append(
         cleanText: String,
         rawText: String,
@@ -425,7 +495,7 @@ enum HistoryStore {
         cleanupStyle: String,
         languageCode: String,
         in baseDir: URL = AppPaths.baseDir
-    ) -> DictationHistoryItem {
+    ) throws -> DictationHistoryItem {
         let trimmedClean = cleanText.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedRaw = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = trimmedClean.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
@@ -441,37 +511,33 @@ enum HistoryStore {
             wordCount: words
         )
 
-        do {
-            try withKernelFlock(in: baseDir, exclusive: true) { historyURL in
-                var items: [DictationHistoryItem]
+        try withKernelFlock(in: baseDir, exclusive: true) { historyURL in
+            var items: [DictationHistoryItem]
+            do {
+                items = try readItemsStrict(from: historyURL)
+            } catch HistoryStoreError.corruptedJSON {
+                let stamp = ISO8601DateFormatter()
+                    .string(from: Date())
+                    .replacingOccurrences(of: ":", with: "-")
+                let suffix = UUID().uuidString.prefix(8)
+                let backupURL = baseDir.appendingPathComponent("history.corrupt.\(stamp)-\(suffix).json")
                 do {
-                    items = try readItemsStrict(from: historyURL)
-                } catch HistoryStoreError.corruptedJSON {
-                    let stamp = ISO8601DateFormatter()
-                        .string(from: Date())
-                        .replacingOccurrences(of: ":", with: "-")
-                    let suffix = UUID().uuidString.prefix(8)
-                    let backupURL = baseDir.appendingPathComponent("history.corrupt.\(stamp)-\(suffix).json")
-                    do {
-                        try FileManager.default.copyItem(at: historyURL, to: backupURL)
-                        _ = chmod(backupURL.path, 0o600)
-                    } catch {
-                        throw HistoryStoreError.backupFailed(error.localizedDescription)
-                    }
-                    guard FileManager.default.fileExists(atPath: backupURL.path) else {
-                        throw HistoryStoreError.backupFailed("Backup file was not created at \(backupURL.lastPathComponent)")
-                    }
-                    logHelper("Backed up corrupted history.json to \(backupURL.lastPathComponent)")
-                    items = []
+                    try FileManager.default.copyItem(at: historyURL, to: backupURL)
+                    _ = chmod(backupURL.path, 0o600)
+                } catch {
+                    throw HistoryStoreError.backupFailed(error.localizedDescription)
                 }
-                items.insert(entry, at: 0)
-                if items.count > maxEntries {
-                    items = Array(items.prefix(maxEntries))
+                guard FileManager.default.fileExists(atPath: backupURL.path) else {
+                    throw HistoryStoreError.backupFailed("Backup file was not created at \(backupURL.lastPathComponent)")
                 }
-                try writeItemsAtomic(items, to: historyURL)
+                logHelper("Backed up corrupted history.json to \(backupURL.lastPathComponent)")
+                items = []
             }
-        } catch {
-            logHelper("HistoryStore.append failed: \(error.localizedDescription)")
+            items.insert(entry, at: 0)
+            if items.count > maxEntries {
+                items = Array(items.prefix(maxEntries))
+            }
+            try writeItemsAtomic(items, to: historyURL)
         }
 
         return entry
@@ -548,12 +614,14 @@ final class OverlayViewModel: ObservableObject {
     @Published var elapsedSeconds: Int = 0
     @Published var streamConnected: Bool = false
     @Published var streamFallbackMode: Bool = false
+    @Published var historyPersistenceWarning: String? = nil
 
     var onFinishRequested: (() -> Void)?
     var onCancelRequested: (() -> Void)?
     var onReviewPasteRequested: (() -> Void)?
     var onReviewCopyRequested: (() -> Void)?
     var onReviewToggleRawRequested: (() -> Void)?
+    var onReviewRetrySaveRequested: (() -> Void)?
 
     func resetForListening() {
         liveTranscript = ""
@@ -563,6 +631,7 @@ final class OverlayViewModel: ObservableObject {
         elapsedSeconds = 0
         streamConnected = false
         streamFallbackMode = false
+        historyPersistenceWarning = nil
         waveformBars = Array(repeating: 0.12, count: Self.barCount)
         phase = .listening
     }

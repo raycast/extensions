@@ -34,6 +34,7 @@ export interface IPCResult {
   durationMs?: number;
   finishBehavior?: FinishBehavior;
   keepInClipboard?: boolean;
+  historyWarning?: string;
   error?: string;
   pid?: number;
 }
@@ -47,14 +48,10 @@ export interface IPCServerHello {
   serverProof: string;
 }
 
-export interface IPCAuthenticatedRequest {
-  payload: string;
-  clientProof: string;
-}
-
-export interface IPCAuthenticatedResponse {
-  payload: string;
-  serverProof: string;
+export interface IPCEncryptedEnvelope {
+  iv: string;
+  ciphertext: string;
+  tag: string;
 }
 
 export interface DictationHistoryItem {

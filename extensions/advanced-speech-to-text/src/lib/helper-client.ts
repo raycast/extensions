@@ -12,10 +12,9 @@ import { BASE_DIR, IPC_SECRET_PATH, SOCKET_DIR, SOCKET_PATH, ensurePrivateDirect
 import {
   CleanupStyle,
   FinishBehavior,
-  IPCAuthenticatedRequest,
-  IPCAuthenticatedResponse,
   IPCClientHello,
   IPCCommand,
+  IPCEncryptedEnvelope,
   IPCResult,
   IPCServerHello,
   SessionConfig,
@@ -23,10 +22,13 @@ import {
 
 // Worst-case Gemini finalization fallback chain is 27.7s (3.2s live drain + 10s transcribe-1 + 10s flash-lite + 4.5s agent polish)
 export const STOP_DICTATION_IPC_TIMEOUT_MS = 35_000;
+const MAX_IPC_BUFFER_BYTES = 512 * 1024;
 
 const DOMAIN_SERVER_HELLO = "ASTT-SERVER-HELLO-V1";
-const DOMAIN_CLIENT_CMD = "ASTT-CLIENT-CMD-V1";
-const DOMAIN_SERVER_RESULT = "ASTT-SERVER-RESULT-V1";
+const HKDF_INFO_C2S = "ASTT-IPC-C2S-AES256GCM-V1";
+const HKDF_INFO_S2C = "ASTT-IPC-S2C-AES256GCM-V1";
+const AAD_CLIENT_CMD = "ASTT-CLIENT-CMD-AEAD-V1";
+const AAD_SERVER_RESULT = "ASTT-SERVER-RESULT-AEAD-V1";
 
 const ISO_TO_BCP47: Record<string, string> = {
   auto: "auto",
@@ -42,6 +44,43 @@ const ISO_TO_BCP47: Record<string, string> = {
   ru: "ru-RU",
   bn: "bn-BD",
 };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidServerHello(value: unknown): value is IPCServerHello {
+  return (
+    isPlainObject(value) &&
+    typeof value.serverNonce === "string" &&
+    /^[0-9a-f]{32}$/.test(value.serverNonce) &&
+    typeof value.serverProof === "string" &&
+    /^[0-9a-f]{64}$/.test(value.serverProof)
+  );
+}
+
+function isValidEncryptedEnvelope(value: unknown): value is IPCEncryptedEnvelope {
+  return (
+    isPlainObject(value) &&
+    typeof value.iv === "string" &&
+    /^[0-9a-f]{24}$/.test(value.iv) &&
+    typeof value.ciphertext === "string" &&
+    value.ciphertext.length >= 2 &&
+    value.ciphertext.length % 2 === 0 &&
+    /^[0-9a-f]+$/.test(value.ciphertext) &&
+    typeof value.tag === "string" &&
+    /^[0-9a-f]{32}$/.test(value.tag)
+  );
+}
+
+function isValidIPCResult(value: unknown): value is IPCResult {
+  return (
+    isPlainObject(value) &&
+    typeof value.ok === "boolean" &&
+    typeof value.action === "string" &&
+    typeof value.state === "string"
+  );
+}
 
 export function parseVocabulary(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -89,7 +128,7 @@ function generateAndWriteIPCSecret(): string {
   return secret;
 }
 
-function readValidatedIPCSecret(): string | null {
+function readValidatedIPCSecretBytes(): Buffer | null {
   try {
     const stat = fs.lstatSync(IPC_SECRET_PATH);
     if (stat.isSymbolicLink() || !stat.isFile()) {
@@ -102,8 +141,11 @@ function readValidatedIPCSecret(): string | null {
     if ((stat.mode & 0o077) !== 0) {
       return null;
     }
-    const secret = fs.readFileSync(IPC_SECRET_PATH, "utf8").trim();
-    return /^[0-9a-f]{64}$/.test(secret) ? secret : null;
+    const secretHex = fs.readFileSync(IPC_SECRET_PATH, "utf8").trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(secretHex)) {
+      return null;
+    }
+    return Buffer.from(secretHex, "hex");
   } catch {
     return null;
   }
@@ -121,20 +163,55 @@ function validateSocketFileOwnership(): void {
   }
 }
 
-function computeHmacHex(secret: string, message: string): string {
-  return crypto.createHmac("sha256", secret).update(message, "utf8").digest("hex");
+function computeHmacHex(secretBytes: Buffer, message: string): string {
+  return crypto.createHmac("sha256", secretBytes).update(message, "utf8").digest("hex");
 }
 
-function verifyHexMacConstantTime(actualHex: unknown, expectedHex: string): boolean {
-  if (typeof actualHex !== "string" || actualHex.length !== 64 || !/^[0-9a-f]{64}$/.test(actualHex)) {
+function verifyHexMacConstantTime(actualHex: string, expectedHex: string): boolean {
+  if (actualHex.length !== 64 || expectedHex.length !== 64) {
     return false;
   }
-  const actualBuf = Buffer.from(actualHex, "utf8");
-  const expectedBuf = Buffer.from(expectedHex, "utf8");
-  if (actualBuf.length !== expectedBuf.length) {
+  const actualBuf = Buffer.from(actualHex, "hex");
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (actualBuf.length !== 32 || expectedBuf.length !== 32) {
     return false;
   }
   return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function deriveDirectionalKey(
+  secretBytes: Buffer,
+  clientNonceHex: string,
+  serverNonceHex: string,
+  infoLabel: string,
+): Buffer {
+  const salt = Buffer.concat([Buffer.from(clientNonceHex, "hex"), Buffer.from(serverNonceHex, "hex")]);
+  const derived = crypto.hkdfSync("sha256", secretBytes, salt, Buffer.from(infoLabel, "utf8"), 32);
+  return Buffer.from(derived);
+}
+
+function encryptAEADEnvelope(key: Buffer, plaintextUtf8: string, aadUtf8: string): IPCEncryptedEnvelope {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  cipher.setAAD(Buffer.from(aadUtf8, "utf8"));
+  const ciphertext = Buffer.concat([cipher.update(plaintextUtf8, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    iv: iv.toString("hex"),
+    ciphertext: ciphertext.toString("hex"),
+    tag: tag.toString("hex"),
+  };
+}
+
+function decryptAEADEnvelope(key: Buffer, envelope: IPCEncryptedEnvelope, aadUtf8: string): string {
+  const iv = Buffer.from(envelope.iv, "hex");
+  const ciphertext = Buffer.from(envelope.ciphertext, "hex");
+  const tag = Buffer.from(envelope.tag, "hex");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  decipher.setAAD(Buffer.from(aadUtf8, "utf8"));
+  decipher.setAuthTag(tag);
+  const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  return plaintext.toString("utf8");
 }
 
 async function stopExistingWorkerSafely(): Promise<void> {
@@ -151,8 +228,8 @@ async function stopExistingWorkerSafely(): Promise<void> {
 
 export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<IPCResult> {
   return new Promise((resolve, reject) => {
-    const secret = readValidatedIPCSecret();
-    if (!secret) {
+    const secretBytes = readValidatedIPCSecretBytes();
+    if (!secretBytes) {
       reject(new Error("Missing or invalid IPC authentication secret."));
       return;
     }
@@ -164,13 +241,15 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       return;
     }
 
-    // Never transmit the shared secret over the socket:
+    // Zero-secret-transmission mutual challenge-response + AES-256-GCM AEAD encryption:
     // 1) Client sends random clientNonce
-    // 2) Server proves knowledge of secret via HMAC(secret, DOMAIN_SERVER_HELLO + clientNonce + serverNonce)
-    // 3) Only after server proof passes does client send command (e.g. apiKey) signed with DOMAIN_CLIENT_CMD
-    // 4) Server signs response payload with DOMAIN_SERVER_RESULT
+    // 2) Server proves knowledge of secret via HMAC-SHA256(secret, DOMAIN_SERVER_HELLO + clientNonce + serverNonce)
+    // 3) Client derives directional AES-256-GCM keys via HKDF-SHA256(secret, salt = clientNonce || serverNonce)
+    //    and encrypts the command payload (protecting config.apiKey in transit even against a local socket relay)
+    // 4) Server decrypts/authenticates command and returns an AES-256-GCM encrypted response envelope
     const clientNonce = crypto.randomBytes(16).toString("hex");
     let serverNonce = "";
+    let s2cKey: Buffer | null = null;
     let phase: "awaiting_server_hello" | "awaiting_result" = "awaiting_server_hello";
 
     const client = net.createConnection(SOCKET_PATH);
@@ -197,72 +276,76 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       if (!line) return;
 
       if (phase === "awaiting_server_hello") {
-        let hello: IPCServerHello;
+        let parsedHello: unknown;
         try {
-          hello = JSON.parse(line) as IPCServerHello;
+          parsedHello = JSON.parse(line);
         } catch {
-          finish(new Error("Malformed IPC server challenge response."));
+          finish(new Error("Malformed IPC server challenge JSON."));
           return;
         }
 
-        if (typeof hello.serverNonce !== "string" || !/^[0-9a-f]{32}$/.test(hello.serverNonce)) {
-          finish(new Error("Invalid server nonce in IPC challenge-response."));
+        if (!isValidServerHello(parsedHello)) {
+          finish(new Error("Invalid IPC server challenge object."));
           return;
         }
 
         const expectedHelloProof = computeHmacHex(
-          secret,
-          [DOMAIN_SERVER_HELLO, clientNonce, hello.serverNonce].join("\n"),
+          secretBytes,
+          [DOMAIN_SERVER_HELLO, clientNonce, parsedHello.serverNonce].join("\n"),
         );
-        if (!verifyHexMacConstantTime(hello.serverProof, expectedHelloProof)) {
+        if (!verifyHexMacConstantTime(parsedHello.serverProof, expectedHelloProof)) {
           finish(new Error("Untrusted IPC listener (server challenge-response verification failed)."));
           return;
         }
 
-        serverNonce = hello.serverNonce;
+        serverNonce = parsedHello.serverNonce;
+        const c2sKey = deriveDirectionalKey(secretBytes, clientNonce, serverNonce, HKDF_INFO_C2S);
+        s2cKey = deriveDirectionalKey(secretBytes, clientNonce, serverNonce, HKDF_INFO_S2C);
         phase = "awaiting_result";
 
         const commandJSON = JSON.stringify(command);
-        const clientProof = computeHmacHex(
-          secret,
-          [DOMAIN_CLIENT_CMD, clientNonce, serverNonce, commandJSON].join("\n"),
-        );
-        const authReq: IPCAuthenticatedRequest = {
-          payload: commandJSON,
-          clientProof,
-        };
-        client.write(`${JSON.stringify(authReq)}\n`);
+        const aad = [AAD_CLIENT_CMD, clientNonce, serverNonce].join("\n");
+        const encryptedReq = encryptAEADEnvelope(c2sKey, commandJSON, aad);
+        client.write(`${JSON.stringify(encryptedReq)}\n`);
         return;
       }
 
-      let authResp: IPCAuthenticatedResponse;
+      let parsedEnvelope: unknown;
       try {
-        authResp = JSON.parse(line) as IPCAuthenticatedResponse;
+        parsedEnvelope = JSON.parse(line);
       } catch {
-        finish(new Error("Malformed authenticated IPC response envelope."));
+        finish(new Error("Malformed encrypted IPC response JSON."));
         return;
       }
 
-      if (typeof authResp.payload !== "string") {
-        finish(new Error("Missing IPC response payload."));
+      if (!isValidEncryptedEnvelope(parsedEnvelope) || !s2cKey) {
+        finish(new Error("Invalid encrypted IPC response envelope."));
         return;
       }
 
-      const expectedResultProof = computeHmacHex(
-        secret,
-        [DOMAIN_SERVER_RESULT, clientNonce, serverNonce, authResp.payload].join("\n"),
-      );
-      if (!verifyHexMacConstantTime(authResp.serverProof, expectedResultProof)) {
-        finish(new Error("Untrusted IPC response from helper (HMAC verification failed)."));
-        return;
-      }
-
+      let decryptedJSON: string;
       try {
-        const parsedResult = JSON.parse(authResp.payload) as IPCResult;
-        finish(undefined, parsedResult);
-      } catch (err) {
-        finish(err instanceof Error ? err : new Error(String(err)));
+        const aad = [AAD_SERVER_RESULT, clientNonce, serverNonce].join("\n");
+        decryptedJSON = decryptAEADEnvelope(s2cKey, parsedEnvelope, aad);
+      } catch {
+        finish(new Error("Untrusted IPC response from helper (AEAD decryption failed)."));
+        return;
       }
+
+      let parsedResult: unknown;
+      try {
+        parsedResult = JSON.parse(decryptedJSON);
+      } catch {
+        finish(new Error("Malformed decrypted IPC result JSON."));
+        return;
+      }
+
+      if (!isValidIPCResult(parsedResult)) {
+        finish(new Error("Invalid IPC result object structure."));
+        return;
+      }
+
+      finish(undefined, parsedResult);
     };
 
     client.on("connect", () => {
@@ -272,6 +355,11 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
 
     client.on("data", (chunk: Buffer) => {
       buffer += chunk.toString("utf8");
+      if (Buffer.byteLength(buffer, "utf8") > MAX_IPC_BUFFER_BYTES) {
+        finish(new Error("IPC response exceeded maximum frame size."));
+        return;
+      }
+
       while (!settled) {
         const newlineIdx = buffer.indexOf("\n");
         if (newlineIdx === -1) {
@@ -279,7 +367,12 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
         }
         const line = buffer.slice(0, newlineIdx).trim();
         buffer = buffer.slice(newlineIdx + 1);
-        handleLine(line);
+        try {
+          handleLine(line);
+        } catch (err) {
+          finish(err instanceof Error ? err : new Error(String(err)));
+          return;
+        }
       }
     });
 
@@ -292,7 +385,12 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
         const trimmed = buffer.trim();
         if (trimmed) {
           buffer = "";
-          handleLine(trimmed);
+          try {
+            handleLine(trimmed);
+          } catch (err) {
+            finish(err instanceof Error ? err : new Error(String(err)));
+            return;
+          }
         }
         if (!settled) {
           finish(new Error("Helper closed IPC connection without completing authenticated exchange"));

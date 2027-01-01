@@ -14,6 +14,9 @@ final class SessionController {
     private var finishingClients: Set<GeminiLiveClient> = []
     private var activeConfig: SessionConfig = .placeholder
     private var sessionStartTime = Date()
+    private var currentSessionSavedToHistory = false
+    private var currentSessionAlreadyPasted = false
+    private var lastSessionDurationMs = 0
     private var durationTimer: Timer?
     private var autoHideTimer: Timer?
     private var idleShutdownTimer: Timer?
@@ -40,6 +43,9 @@ final class SessionController {
         viewModel.onReviewToggleRawRequested = { [weak self] in
             guard let self = self else { return }
             self.viewModel.showingRawInReview.toggle()
+        }
+        viewModel.onReviewRetrySaveRequested = { [weak self] in
+            self?.retryHistorySaveFromOverlay()
         }
 
         hotKeys.onEscapePressed = { [weak self] in
@@ -89,23 +95,30 @@ final class SessionController {
                         ? self.viewModel.rawTranscript
                         : self.viewModel.cleanTranscript
                     let raw = self.viewModel.rawTranscript
+                    let warningText = self.currentSessionSavedToHistory ? nil : "Could not save dictation to local history."
                     let delivered = reply(IPCResult(
                         ok: true,
                         action: "stopped",
                         state: "completed",
                         cleanText: textToPaste,
                         rawText: raw,
-                        durationMs: 0,
+                        durationMs: self.lastSessionDurationMs,
                         finishBehavior: "auto_paste",
                         keepInClipboard: self.activeConfig.keepInClipboard,
+                        historyWarning: warningText,
                         pid: pid
                     ))
                     if delivered {
                         self.dismissOverlayImmediately()
-                    } else {
+                    } else if self.currentSessionSavedToHistory {
                         self.hotKeys.setMode(.inactive)
                         self.viewModel.phase = .completed(message: "Saved to history — use Paste Last Clean Dictation")
                         self.scheduleAutoHide(after: 2.2)
+                    } else {
+                        self.cancelReviewTimeout()
+                        self.viewModel.historyPersistenceWarning = "Could not deliver or save to history — Copy, Paste, or Retry Save"
+                        self.viewModel.phase = .review
+                        self.hotKeys.setMode(.review)
                     }
                 case .hidden, .completed, .error:
                     let cfg = command.config ?? self.activeConfig
@@ -199,6 +212,9 @@ final class SessionController {
         let pid = ProcessInfo.processInfo.processIdentifier
         self.activeConfig = config
         self.sessionStartTime = Date()
+        self.currentSessionSavedToHistory = false
+        self.currentSessionAlreadyPasted = false
+        self.lastSessionDurationMs = 0
 
         geminiClient?.cancel()
         audioRecorder.stop()
@@ -317,13 +333,9 @@ final class SessionController {
                         return
                     }
 
-                    _ = HistoryStore.append(
-                        cleanText: clean,
-                        rawText: raw,
-                        durationMs: durationMs,
-                        cleanupStyle: self.activeConfig.cleanupStyle,
-                        languageCode: self.activeConfig.languageCode
-                    )
+                    self.lastSessionDurationMs = durationMs
+                    let saveError = self.persistTranscriptToHistory(clean: clean, raw: raw, durationMs: durationMs)
+                    let warningText = saveError?.localizedDescription
 
                     self.viewModel.cleanTranscript = clean
                     self.viewModel.rawTranscript = raw.isEmpty ? clean : raw
@@ -332,7 +344,11 @@ final class SessionController {
                         self.viewModel.showingRawInReview = false
                         self.viewModel.phase = .review
                         self.hotKeys.setMode(.review)
-                        self.scheduleReviewTimeout(after: 300.0)
+                        if self.currentSessionSavedToHistory {
+                            self.scheduleReviewTimeout(after: 300.0)
+                        } else {
+                            self.cancelReviewTimeout()
+                        }
 
                         _ = completion?(IPCResult(
                             ok: true,
@@ -343,6 +359,7 @@ final class SessionController {
                             durationMs: durationMs,
                             finishBehavior: "review_first",
                             keepInClipboard: self.activeConfig.keepInClipboard,
+                            historyWarning: warningText,
                             pid: pid
                         ))
                     } else if performPasteInHelper {
@@ -353,6 +370,7 @@ final class SessionController {
                             keepInClipboard: self.activeConfig.keepInClipboard,
                             pasteDeeplink: self.activeConfig.pasteDeeplink
                         )
+                        self.currentSessionAlreadyPasted = true
                         _ = completion?(IPCResult(
                             ok: true,
                             action: "stopped",
@@ -362,10 +380,19 @@ final class SessionController {
                             durationMs: durationMs,
                             finishBehavior: "auto_paste",
                             keepInClipboard: self.activeConfig.keepInClipboard,
+                            historyWarning: warningText,
                             pid: pid
                         ))
-                        self.viewModel.phase = .completed(message: "Clean text pasted")
-                        self.scheduleAutoHide(after: 1.15)
+                        if self.currentSessionSavedToHistory {
+                            self.viewModel.phase = .completed(message: "Clean text pasted")
+                            self.scheduleAutoHide(after: 1.15)
+                        } else {
+                            self.viewModel.showingRawInReview = false
+                            self.viewModel.historyPersistenceWarning = "Pasted, but history save failed — Copy or Retry Save"
+                            self.viewModel.phase = .review
+                            self.hotKeys.setMode(.review)
+                            self.cancelReviewTimeout()
+                        }
                     } else {
                         let delivered = completion?(IPCResult(
                             ok: true,
@@ -376,15 +403,31 @@ final class SessionController {
                             durationMs: durationMs,
                             finishBehavior: "auto_paste",
                             keepInClipboard: self.activeConfig.keepInClipboard,
+                            historyWarning: warningText,
                             pid: pid
                         )) ?? false
 
                         if delivered {
-                            self.viewModel.phase = .completed(message: "Clean text pasted")
-                            self.scheduleAutoHide(after: 1.15)
-                        } else {
+                            self.currentSessionAlreadyPasted = true
+                            if self.currentSessionSavedToHistory {
+                                self.viewModel.phase = .completed(message: "Clean text pasted")
+                                self.scheduleAutoHide(after: 1.15)
+                            } else {
+                                self.viewModel.showingRawInReview = false
+                                self.viewModel.historyPersistenceWarning = "Pasted, but history save failed — Copy or Retry Save"
+                                self.viewModel.phase = .review
+                                self.hotKeys.setMode(.review)
+                                self.cancelReviewTimeout()
+                            }
+                        } else if self.currentSessionSavedToHistory {
                             self.viewModel.phase = .completed(message: "Saved to history — use Paste Last Clean Dictation")
                             self.scheduleAutoHide(after: 2.2)
+                        } else {
+                            self.viewModel.showingRawInReview = false
+                            self.viewModel.historyPersistenceWarning = "Could not deliver or save to history — Copy, Paste, or Retry Save"
+                            self.viewModel.phase = .review
+                            self.hotKeys.setMode(.review)
+                            self.cancelReviewTimeout()
                         }
                     }
 
@@ -438,6 +481,42 @@ final class SessionController {
         Self.copyToPasteboard(text)
         viewModel.phase = .completed(message: "Copied to clipboard")
         scheduleAutoHide(after: 0.75)
+    }
+
+    @discardableResult
+    private func persistTranscriptToHistory(clean: String, raw: String, durationMs: Int) -> Error? {
+        do {
+            _ = try HistoryStore.append(
+                cleanText: clean,
+                rawText: raw,
+                durationMs: durationMs,
+                cleanupStyle: activeConfig.cleanupStyle,
+                languageCode: activeConfig.languageCode
+            )
+            currentSessionSavedToHistory = true
+            viewModel.historyPersistenceWarning = nil
+            return nil
+        } catch {
+            logHelper("HistoryStore.append failed: \(error.localizedDescription)")
+            currentSessionSavedToHistory = false
+            viewModel.historyPersistenceWarning = "History save failed — Copy, Paste, or Retry Save"
+            return error
+        }
+    }
+
+    private func retryHistorySaveFromOverlay() {
+        let clean = viewModel.cleanTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = viewModel.rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        if persistTranscriptToHistory(clean: clean, raw: raw, durationMs: lastSessionDurationMs) == nil {
+            if currentSessionAlreadyPasted {
+                hotKeys.setMode(.inactive)
+                viewModel.phase = .completed(message: "Saved to history")
+                scheduleAutoHide(after: 0.9)
+            } else if viewModel.phase == .review {
+                scheduleReviewTimeout(after: 300.0)
+            }
+        }
     }
 
     private func showErrorOverlay(_ message: String) {

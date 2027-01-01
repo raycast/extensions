@@ -29,7 +29,11 @@ export function ensurePrivateDirectory(dirPath: string): void {
 
 function resolvePrivateSocketPath(): { socketDir: string; socketPath: string } {
   const home = os.homedir();
-  const candidates = [path.join(home, "Library", "Caches", "com.raycast.astt"), path.join(home, ".raycast-astt")];
+  const candidates = [
+    BASE_DIR,
+    path.join(home, "Library", "Caches", "com.raycast.astt"),
+    path.join(home, ".raycast-astt"),
+  ];
 
   // Allow macOS per-user Darwin temp dir (/private/var/folders/...) only if needed for extreme home path lengths; NEVER /tmp
   try {

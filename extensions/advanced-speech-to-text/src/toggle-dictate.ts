@@ -78,6 +78,12 @@ export default async function Command() {
         const textToPaste = (prefs.appendTrailingSpace ?? true) ? `${cleanText} ` : cleanText;
         await pasteWithSafeKeepInClipboard(textToPaste, cleanText, prefs.keepInClipboard ?? true);
       }
+
+      if (result.historyWarning) {
+        await showFailureToast(result.historyWarning, {
+          title: "Dictation completed, but could not save to history",
+        });
+      }
     }
   } catch (error) {
     await showFailureToast(error, { title: "Could not toggle dictation" });
