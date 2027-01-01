@@ -13,6 +13,8 @@ export type Format = {
   dynamic_range?: string | null;
   language?: string | null;
   format_note?: string;
+  // Where yt-dlp would download this format from.
+  url?: string;
 };
 
 export type Video = {

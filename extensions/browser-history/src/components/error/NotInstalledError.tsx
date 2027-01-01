@@ -4,13 +4,16 @@ import { execSync } from "child_process";
 import { SupportedBrowsers } from "../../interfaces";
 import { DEFAULT_ERROR_TITLE, DOWNLOAD_TEXT, INSTALL_COMMAND } from "../../constants";
 
+const hasHomebrew = process.platform === "darwin";
+const withoutHomebrewHint = (markdown: string) => markdown.replace(/^.*Homebrew.*$/m, "");
+
 export function NotInstalledError({ browser }: { browser: SupportedBrowsers }) {
   const [isLoading, setIsLoading] = useState(false);
   return (
     <Detail
       actions={
         <ActionPanel>
-          {!isLoading && INSTALL_COMMAND[browser] !== undefined && (
+          {hasHomebrew && !isLoading && INSTALL_COMMAND[browser] !== undefined && (
             <ActionPanel.Item
               title="Install with Homebrew"
               onAction={async () => {
@@ -38,7 +41,7 @@ export function NotInstalledError({ browser }: { browser: SupportedBrowsers }) {
           )}
         </ActionPanel>
       }
-      markdown={DOWNLOAD_TEXT[browser]}
+      markdown={hasHomebrew ? DOWNLOAD_TEXT[browser] : withoutHomebrewHint(DOWNLOAD_TEXT[browser])}
     />
   );
 }

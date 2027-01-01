@@ -24,6 +24,15 @@ export const defaultProfilePathChatGPTAtlas = [
 ];
 
 export const defaultProfilePathZen = ["Application Support", "zen"];
+export const defaultProfilePathRoar = ["Application Support", "Roar", "Default", "History"];
+
+export const WINDOWS_MOZILLA_BROWSERS: Partial<Record<SupportedBrowsers, { names: string[]; directory: string }>> = {
+  [SupportedBrowsers.Firefox]: {
+    names: ["Firefox", "Mozilla Firefox"],
+    directory: "AppData/Roaming/Mozilla/Firefox",
+  },
+  [SupportedBrowsers.Zen]: { names: ["Zen", "Zen Browser"], directory: "AppData/Roaming/zen" },
+};
 
 const DownloadTextChrome = `
   # 🚨Error: Google Chrome browser is not installed
@@ -164,6 +173,13 @@ const DownloadTextZen = `
   [Click here](https://zen-browser.app/download/) if you want to download manually.
 `;
 
+const DownloadTextRoar = `
+  # 🚨Error: Roar browser is not installed
+  ## This extension depends on Roar browser. You must install it to continue.
+
+  [Click here](https://github.com/roarbrowser/roar) if you want to download manually.
+`;
+
 export const DOWNLOAD_TEXT = {
   [SupportedBrowsers.Chrome]: DownloadTextChrome,
   [SupportedBrowsers.Firefox]: DownloadTextFirefox,
@@ -181,6 +197,7 @@ export const DOWNLOAD_TEXT = {
   [SupportedBrowsers.Comet]: DownloadTextComet,
   [SupportedBrowsers.ChatGPTAtlas]: DownloadTextChatGPTAtlas,
   [SupportedBrowsers.Zen]: DownloadTextZen,
+  [SupportedBrowsers.Roar]: DownloadTextRoar,
 };
 
 export const INSTALL_COMMAND = {
@@ -200,6 +217,7 @@ export const INSTALL_COMMAND = {
   [SupportedBrowsers.Comet]: undefined,
   [SupportedBrowsers.ChatGPTAtlas]: undefined,
   [SupportedBrowsers.Zen]: "brew install --cask zen",
+  [SupportedBrowsers.Roar]: undefined,
 };
 
 export const UnknownErrorText = `

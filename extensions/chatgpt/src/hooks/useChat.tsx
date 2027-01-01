@@ -8,6 +8,7 @@ import { requestCodexResponse } from "../utils/codex-responses";
 import { listCodexAppServerModels } from "../utils/codex-app-server";
 import { resolveAuthStatus } from "../utils/auth";
 import { resolveModelOption, normalizeAvailableOptions } from "../utils/model-support";
+import { resolveReasoningEffort } from "../utils/reasoning-effort";
 import { useAutoTTS } from "./useAutoTTS";
 import { getConfiguration, useChatGPT } from "./useChatGPT";
 import { appendHistory } from "./useHistory";
@@ -60,6 +61,9 @@ export function useChat<T extends Chat>(
     return getPreferenceValues<{
       useStream: boolean;
     }>().useStream;
+  });
+  const [globalReasoningEffort] = useState<Preferences["reasoningEffort"]>(() => {
+    return getPreferenceValues<Preferences>().reasoningEffort;
   });
   const [streamData, setStreamData] = useState<Chat | undefined>();
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -124,11 +128,7 @@ export function useChat<T extends Chat>(
       headers: { ...headers.apiKey },
       signal: abortSignal,
     };
-    const selectedReasoningEffort = model.enableReasoningEffortChange
-      ? model.option === "gpt-6-astra" && model.reasoningEffort === "none"
-        ? "low"
-        : model.reasoningEffort
-      : "medium";
+    const selectedReasoningEffort = resolveReasoningEffort(model, globalReasoningEffort);
     let retriedWithoutReasoningEffort = false;
     let retriedWithoutTemperature = false;
     let lastStreamRender = 0;
@@ -208,7 +208,7 @@ export function useChat<T extends Chat>(
         if (useAzure || useApiEndpoint) {
           const completionMessages = messages.filter((message) => message.role !== "developer");
           let includeTemperature = true;
-          let includeReasoningEffort = model.enableReasoningEffortChange && selectedReasoningEffort !== "none";
+          let includeReasoningEffort = selectedReasoningEffort !== undefined && selectedReasoningEffort !== "none";
           let result: ChatCompletion | Stream<ChatCompletionChunk>;
           for (;;) {
             try {
@@ -253,7 +253,10 @@ export function useChat<T extends Chat>(
             store: false,
           } as const;
           const createResponse = async (includeReasoning: boolean) => {
-            const params = includeReasoning ? { ...request, reasoning: { effort: selectedReasoningEffort } } : request;
+            const params =
+              includeReasoning && selectedReasoningEffort
+                ? { ...request, reasoning: { effort: selectedReasoningEffort } }
+                : request;
             if (useStream) {
               const stream = await chatGPT.responses.create({ ...params, stream: true }, requestOptions);
               for await (const event of stream) {
@@ -272,12 +275,12 @@ export function useChat<T extends Chat>(
             }
           };
           try {
-            await createResponse(model.enableReasoningEffortChange);
+            await createResponse(selectedReasoningEffort !== undefined);
           } catch (error) {
             if (
               abortSignal.aborted ||
               chat.answer ||
-              !model.enableReasoningEffortChange ||
+              selectedReasoningEffort === undefined ||
               !isUnsupportedSetting(error, "reasoning")
             ) {
               throw error;

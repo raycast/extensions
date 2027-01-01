@@ -1,6 +1,6 @@
 import { List, Icon, Color } from "@raycast/api";
 import type { Device } from "../lib/types";
-import CopyActions from "./CopyActions";
+import DeviceActions from "./DeviceActions";
 import { getDeviceListIcon } from "./deviceListIcon";
 
 function connectionText(device: Device): string {
@@ -20,7 +20,7 @@ export default function DeviceItem({ device, showLoginName = true }: { device: D
         ...(showLoginName && device.loginName ? [{ text: device.loginName }] : []),
         { text: connectionText(device) },
       ]}
-      actions={<CopyActions device={device} />}
+      actions={<DeviceActions device={device} />}
     />
   );
 }

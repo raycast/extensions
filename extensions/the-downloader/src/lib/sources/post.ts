@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import { getGalleryDlPath } from "../../utils.js";
-import { detectSource } from "../detect.js";
 import { LinkContext, LinkFact, LinkLoadError } from "../link-context.js";
+import { htmlToMarkdown } from "../html-markdown.js";
 import { formatCount } from "../media-info.js";
+import { PostMedia, queuedPostUrl, readPostMedia } from "../post-media.js";
 import { runWithWatchdog } from "../run.js";
-import { isValidUrl, normalizeUrl } from "../url.js";
 
 // Social posts (Instagram, Reddit, Pinterest, …): gallery-dl's metadata, read
 // with `-j` so nothing is downloaded. The caption or text becomes the body;
@@ -24,6 +24,7 @@ const SITE_NAMES: Record<string, string> = {
 };
 
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "heic"]);
+const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "webm", "m4v"]);
 const MAX_IMAGES = 20;
 const COOKIES_HINT = "Set Cookies from Browser in preferences.";
 
@@ -68,7 +69,7 @@ function paragraphs(text: string | undefined): string[] {
 
 /** A post's own title, or the caption's first line (short enough for a list). */
 function titleOf(meta: Meta, caption: string | undefined, site: string): string {
-  const own = str(meta.title);
+  const own = str(meta.title) ?? (meta.category === "tumblr" ? str(meta.summary)?.split("\n")[0] : undefined);
   if (own) return own;
   const first = caption?.split("\n")[0].trim();
   if (first) return first.length > 90 ? `${first.slice(0, 89)}…` : first;
@@ -95,8 +96,11 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
       : new LinkLoadError("Couldn't read this post: gallery-dl found nothing at this link.");
   }
 
-  const caption =
+  const written =
     str(meta.description) ?? str(meta.selftext) ?? str(meta.content) ?? str(meta.caption) ?? str(meta.body);
+  // Tumblr's text is HTML, every other site's is plain.
+  const caption =
+    meta.category === "tumblr" && written ? str(htmlToMarkdown(written, url, { images: "alt" })) : written;
   const hashtags = [...new Set(caption?.match(/#[\p{L}\p{N}_]+/gu) ?? [])];
   const images = files
     .filter(([, , fileMeta]) => {
@@ -105,6 +109,11 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
     })
     .map(([, fileUrl]) => fileUrl as string)
     .slice(0, MAX_IMAGES);
+
+  const hasVideo = files.some(([, , fileMeta]) => {
+    const m = (fileMeta ?? {}) as Meta;
+    return !!str(m.video_url) || VIDEO_EXTENSIONS.has(String(m.extension ?? "").toLowerCase());
+  });
 
   const facts: LinkFact[] = [];
   const coauthors = Array.isArray(meta.coauthors)
@@ -139,6 +148,7 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
     tags: hashtags.length ? hashtags : undefined,
     body: { type: "paragraphs", paragraphs: body },
     images: images.length ? images : undefined,
+    ...(hasVideo ? { hasVideo } : {}),
     note: body.length ? undefined : "This post has no caption or text, so answers come from its details.",
     noteReason: body.length ? undefined : "none",
     fetchedAt: now,
@@ -167,28 +177,6 @@ export function buildPostArgs(url: string, cookiesFromBrowser?: string): string[
   ];
 }
 
-/** gallery-dl's extractors for short links: each stands for exactly one post. */
-const SHORT_LINK_EXTRACTORS = new Set(["pinterest/pinit", "reddit/redirect"]);
-
-/**
- * A short link (pin.it, a Reddit share link) prints no post, only a queue
- * record naming the link it stands for. That link, when the output holds
- * nothing else, it comes from a short-link extractor, and it passes the checks
- * a pasted link gets: an http(s) link to a gallery site. A profile also prints
- * only queue records (its boards or sections), but its first board isn't the
- * profile, so it stays "found nothing". A local address or another kind of
- * site is never read.
- */
-function queuedPostUrl(json: unknown): string | undefined {
-  const records = Array.isArray(json) ? (json as unknown[][]).filter(Array.isArray) : [];
-  if (records.length !== 1 || records[0][0] !== 6) return undefined;
-  const [, target, meta] = records[0] as [number, unknown, Meta | undefined];
-  if (!SHORT_LINK_EXTRACTORS.has(`${str(meta?.category)}/${str(meta?.subcategory)}`)) return undefined;
-  if (typeof target !== "string" || !isValidUrl(target)) return undefined;
-  const url = new URL(normalizeUrl(target)).href;
-  return detectSource(url) === "gallery" ? url : undefined;
-}
-
 /** Read a post with gallery-dl. The URL must already be validated and normalized. */
 export async function loadPostLink(
   url: string,
@@ -213,4 +201,12 @@ export async function loadPostLink(
   // Follow a short link once; if what it leads to is another queue record, that is "found nothing".
   const next = queuedPostUrl(json);
   return parseGalleryJson(next ? await read(next) : json, url);
+}
+
+/** What the link holds, asked of the installed gallery-dl (see `readPostMedia`). */
+export function loadPostMedia(
+  url: string,
+  options: { signal?: AbortSignal; cookiesFromBrowser?: string } = {},
+): Promise<PostMedia | undefined> {
+  return readPostMedia(getGalleryDlPath(), url, options);
 }

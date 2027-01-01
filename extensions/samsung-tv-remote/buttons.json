@@ -1,0 +1,22 @@
+[
+["Volume Up","VOLUP","volume-2","Vol +"],
+["Back","RETURN","undo-2","Back"],
+["Up","UP","chevron-up"],
+["Home","HOME","house","Home"],
+["Channel Up","CHUP","plus","CH +"],
+["Mute","MUTE","volume-x","Mute"],
+["Left","LEFT","chevron-left"],
+["Select","ENTER","","OK"],
+["Right","RIGHT","chevron-right"],
+["Info","INFO","info","Info"],
+["Volume Down","VOLDOWN","volume-1","Vol −"],
+["Menu","MENU","sliders-horizontal","Menu"],
+["Down","DOWN","chevron-down"],
+["Source","SOURCE","monitor-up","Source"],
+["Channel Down","CHDOWN","minus","CH −"],
+["Rewind","REWIND","rewind","Rewind"],
+["Play","PLAY","play","Play"],
+["Pause","PAUSE","pause","Pause"],
+["Fast Forward","FF","fast-forward","Forward"],
+["Exit","EXIT","log-out","Exit"]
+]
