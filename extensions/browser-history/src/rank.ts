@@ -24,7 +24,6 @@ const SUBSTRING_MATCH = 10;
 
 const DAY_MS = 86_400_000;
 
-const MAX_RANKED_ROWS = 500;
 const MAX_HISTORY_SUGGESTIONS = 30;
 
 // Names like "node.js" read as addresses, but these are not top-level domains (unlike .py, .md or .sh).
@@ -102,17 +101,14 @@ function withHomePages(rows: HistoryRow[]): HistoryRow[] {
 /** Strong matches come before the web search, so they also come before all weaker ones. */
 const isStrong = ({ match }: RankedRow) => match >= WORD_PREFIX_MATCH;
 
-/** The first rows that have every word in the title or address. */
+/** The rows that have every word in the title or address. */
 function findCandidates(query: string, rows: HistoryRow[]): HistoryRow[] {
   const terms = query.toLowerCase().split(/\s+/);
-  const candidates: HistoryRow[] = [];
-  for (const row of rows) {
-    if (candidates.length === MAX_RANKED_ROWS) break;
+  return rows.filter((row) => {
     const url = row.url.toLowerCase();
     const title = row.title.toLowerCase();
-    if (terms.every((term) => url.includes(term) || title.includes(term))) candidates.push(row);
-  }
-  return candidates;
+    return terms.every((term) => url.includes(term) || title.includes(term));
+  });
 }
 
 function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
@@ -127,7 +123,7 @@ function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
     .sort((a, b) => Number(isStrong(b)) - Number(isStrong(a)) || b.score - a.score);
 }
 
-/** Best guess first, so that a single Enter does the right thing. Expects the most visited rows first. */
+/** Best guess first, so that a single Enter does the right thing. */
 export function suggest(query: string, rows: HistoryRow[], searchUrlTemplate: string, now = Date.now()): Suggestion[] {
   const trimmedQuery = query.trim();
   const ranked = rank(trimmedQuery, rows, now).slice(0, MAX_HISTORY_SUGGESTIONS);
