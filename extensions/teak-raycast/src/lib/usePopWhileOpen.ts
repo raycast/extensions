@@ -1,5 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@raycast/api";
 import { useCallback, useEffect, useRef } from "react";
+import { accountSwitchesAtom } from "./atoms";
 
 /**
  * `pop` for after Teak answers: once the person has left the view, it does
@@ -19,4 +21,20 @@ export const usePopWhileOpen = () => {
       pop();
     }
   }, [pop]);
+};
+
+/**
+ * Closes a view about something known by name, like a tag, when another
+ * account signs in: that account can have one with the same name.
+ */
+export const usePopOnAccountSwitch = () => {
+  const pop = usePopWhileOpen();
+  const account = useAtomValue(accountSwitchesAtom);
+  const openedIn = useRef(account);
+  useEffect(() => {
+    if (account !== openedIn.current) {
+      openedIn.current = account;
+      pop();
+    }
+  }, [account, pop]);
 };

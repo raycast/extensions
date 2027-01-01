@@ -67,7 +67,7 @@ const startTagOperation = viaRunTeak(api.startTagOperation);
 const updateCard = viaRunTeak(api.updateCard);
 const hasHiddenCards = (auth: Auth) => api.runTeak(api.hasHiddenCards, auth);
 const listFolders = (auth: Auth) => api.runTeak(api.listFolders, auth);
-const { signOutTeak } = await import("../lib/oauth");
+const { signOutTeak, teakAccessToken } = await import("../lib/oauth");
 
 const sampleCard = {
   appUrl: "https://teakvault.com/app/?card=card_123",
@@ -517,6 +517,7 @@ describe("raycast request handling", () => {
     test("is kept through the update", async () => {
       await seedLegacy(workosNamespace, refreshable);
       serveCards();
+      await Effect.runPromise(teakAccessToken);
       await searchCards({ limit: 1 }, "silent");
       expect(seen).toEqual(["Bearer legacy-access"]);
       expect(authorizeMock).not.toHaveBeenCalled();
@@ -575,6 +576,11 @@ describe("raycast request handling", () => {
       await expect(searchCards({ limit: 1 }, "silent")).rejects.toMatchObject({
         code: "SIGN_IN_REQUIRED",
       });
+      // A 1.0 sign-in doesn't say whose it is, so what was started in it
+      // isn't sent for the account signed in now; what is started next is.
+      await expect(
+        searchCards({ limit: 1 }, "interactive"),
+      ).rejects.toMatchObject({ code: "ACCOUNT_CHANGED" });
       await searchCards({ limit: 1 }, "interactive");
       expect(seen.at(-1)).toBe("Bearer oauth-access-token");
       expect(await storedKeys()).toEqual([CREDENTIALS_KEY]);

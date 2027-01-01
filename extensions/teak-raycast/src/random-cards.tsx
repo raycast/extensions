@@ -46,6 +46,7 @@ const NO_CHANGES: DeckChanges = {
 
 export default function RandomCardsCommand() {
   const {
+    account,
     isAuthenticated,
     error: authError,
     isLoading: isCheckingAuth,
@@ -62,7 +63,7 @@ export default function RandomCardsCommand() {
     return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
-  return <RandomDeck refreshAuth={refreshAuth} />;
+  return <RandomDeck key={account} refreshAuth={refreshAuth} />;
 }
 
 function RandomDeck({ refreshAuth }: { refreshAuth: () => void }) {

@@ -10,6 +10,7 @@ import {
 } from "./api";
 
 import { failureMessage } from "./cardActions";
+import { currentAccount } from "./oauth";
 
 const isGone = (error: unknown) =>
   error instanceof RaycastApiError && error.code === "NOT_FOUND";
@@ -22,6 +23,7 @@ export const moveCardToTrash = (
   },
 ) =>
   Effect.gen(function* () {
+    const startedIn = currentAccount();
     handlers.onRemoved(card.id);
     const toast = yield* Effect.promise(() =>
       showToast({
@@ -70,6 +72,7 @@ export const moveCardToTrash = (
             );
           }),
           "interactive",
+          startedIn,
         ),
     };
     return true;

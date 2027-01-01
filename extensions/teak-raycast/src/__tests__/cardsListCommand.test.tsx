@@ -559,3 +559,59 @@ test("another account starts with an empty search", async () => {
     await seedTeakSignIn({ accessToken: "test-access-token" });
   }
 });
+
+/** Another command signs in to another account while `work` runs. */
+const withAnotherAccount = async (work: () => Promise<void>) => {
+  await seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+  try {
+    await work();
+  } finally {
+    await seedTeakSignIn({ accessToken: "test-access-token" });
+  }
+};
+
+test("an answer for the last account adds nothing to the next one's list", async () => {
+  const other = { ...linkCard, id: "card_other", title: "Another read" };
+  let account = "first";
+  const held = serveHeldFavorite(() =>
+    account === "first" ? [linkCard] : [other],
+  );
+  await render();
+  await press("Favorite");
+  account = "second";
+  await withAnotherAccount(async () => {
+    // Refused, and the list is read again with the same empty search.
+    await press("Archive");
+    expect(container.textContent).toContain("Another read");
+    await letGo(held);
+    expect(container.textContent).not.toContain("A long read");
+  });
+});
+
+test("Undo for a card of the last account isn't sent to the next", async () => {
+  const sent: string[] = [];
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (method !== "GET") {
+      sent.push(`${method} ${new Headers(init?.headers).get("authorization")}`);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    return Promise.resolve(
+      Response.json({
+        items: [linkCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }),
+    );
+  }) as typeof fetch;
+  await render();
+  await press("Move to Trash");
+  const toast = shownToasts.at(-1);
+  await withAnotherAccount(async () => {
+    await press("Reload");
+    await act(async () =>
+      (toast?.primaryAction as Undo | undefined)?.onAction(toast),
+    );
+    expect(sent).toEqual(["DELETE Bearer test-access-token"]);
+    expect(shownToasts.at(-1)?.title).toBe("Couldn't restore");
+  });
+});

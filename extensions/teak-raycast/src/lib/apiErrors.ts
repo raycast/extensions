@@ -30,7 +30,7 @@ const getErrorMessage = (code: RaycastApiErrorCode): string => {
     case "SIGN_IN_REQUIRED":
       return "Your Teak sign-in has expired or was disconnected. Sign in again to continue.";
     case "ACCOUNT_CHANGED":
-      return "Your Teak account changed, so this stopped. Try again to use the new one.";
+      return "Your Teak account changed since you started, so this stopped.";
     case "CARD_LIMIT_REACHED":
       return "Your free plan is full. Upgrade to Pro in Teak to save more cards.";
     case "RATE_LIMITED":

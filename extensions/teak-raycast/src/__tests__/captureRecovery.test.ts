@@ -31,7 +31,7 @@ afterEach(async () => {
 test("a no-view command without a sign-in asks to sign in and stops", async () => {
   globalThis.fetch = (() => {
     throw new Error("Background capture must not contact Teak");
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
   expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(
     false,
   );
@@ -42,7 +42,7 @@ test("a no-view command with a fresh sign-in goes ahead without the network", as
   await seedTeakSignIn();
   globalThis.fetch = (() => {
     throw new Error("A fresh sign-in needs no request");
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
   expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(true);
   expect(toasts).toEqual([]);
 });
@@ -50,7 +50,7 @@ test("a no-view command with a fresh sign-in goes ahead without the network", as
 test("no-view discovery outage shows a connection failure and stops", async () => {
   await seedTeakSignIn({ expired: true });
   globalThis.fetch = (() =>
-    Promise.reject(new Error("Offline"))) as typeof fetch;
+    Promise.reject(new Error("Offline"))) as unknown as typeof fetch;
   expect(await Effect.runPromise(ensureCredentialsForNoViewCommand)).toBe(
     false,
   );

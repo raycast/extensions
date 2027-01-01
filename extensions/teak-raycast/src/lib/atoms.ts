@@ -28,17 +28,22 @@ export const accountSwitchesAtom = Atom.make((get) => {
 });
 
 /**
- * An Atom of a Teak call, read again when another account signs in. `auth` is how a missing sign-in is handled:
- * `interactive` may open sign-in, `silent` fails instead.
+ * An Atom of a Teak call. Each account has an answer of its own, so one never
+ * shows the last one's while it loads. `auth` is how a missing sign-in is
+ * handled: `interactive` may open sign-in, `silent` fails instead.
  */
 export const teakAtom = <A, E>(
   effect: Effect.Effect<A, E, TeakClient>,
   auth: AuthMode = "interactive",
-) =>
-  runtimes[auth].atom((get) => {
-    get(accountSwitchesAtom);
-    return effect;
-  });
+) => {
+  const forAccount = Atom.family((switches: number) =>
+    Atom.withLabel(runtimes[auth].atom(effect), `account ${switches}`),
+  );
+  return Atom.readable(
+    (get) => get(forAccount(get(accountSwitchesAtom))),
+    (refresh) => refresh(forAccount(accountSwitches())),
+  );
+};
 
 export const teakAtomFamily = <Arg, A, E>(
   read: (arg: Arg) => Effect.Effect<A, E, TeakClient>,

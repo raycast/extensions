@@ -6,7 +6,12 @@ import {
   toErrorCode,
 } from "./apiErrors";
 import { getApiBaseUrl } from "./constants";
-import { type AuthMode, teakTokenProvider } from "./oauth";
+import {
+  type Account,
+  type AuthMode,
+  type TeakAccountOptions,
+  teakTokenProvider,
+} from "./oauth";
 
 // Every Teak call in Raycast is an Effect on teak-sdk/effect's TeakClient.
 // `teakLayer` builds the client for a way of signing in; `runTeak` is the
@@ -113,17 +118,20 @@ const fetchWithLoopbackFallback = ((
 /** `oneAccount` is for one piece of work; views outlive a change of account. */
 export const teakLayer = (
   auth: AuthMode,
-  options: { oneAccount: boolean } = { oneAccount: true },
-) =>
-  Layer.suspend(() =>
+  options: TeakAccountOptions = { oneAccount: true },
+) => {
+  // Made now rather than with the client, to note the account at the start.
+  const tokenProvider = teakTokenProvider(auth, options);
+  return Layer.suspend(() =>
     TeakClient.layer({
       baseUrl: getApiBaseUrl(),
       fetch: fetchWithLoopbackFallback,
       timeoutMs: requestTimeoutMs(),
-      tokenProvider: teakTokenProvider(auth, options),
+      tokenProvider,
       userAgent: "teak-raycast",
     }),
   );
+};
 
 const raycastCodeFor = (error: TeakApiError): RaycastApiErrorCode => {
   switch (error.status) {
@@ -182,9 +190,14 @@ export const withRaycastErrors = <A, R>(
 /**
  * Runs a Teak call for a Promise caller: resolves with its value, or
  * rejects with the error it failed with (a `RaycastApiError` for API
- * failures), as Raycast's callbacks expect.
+ * failures), as Raycast's callbacks expect. It runs only for the account the
+ * command shows now, or the earlier one it was `startedIn`.
  */
 export const runTeak = <A, E>(
   effect: Effect.Effect<A, E, TeakClient>,
   auth: AuthMode,
-): Promise<A> => Effect.runPromise(Effect.provide(effect, teakLayer(auth)));
+  startedIn?: Account,
+): Promise<A> =>
+  Effect.runPromise(
+    Effect.provide(effect, teakLayer(auth, { oneAccount: true, startedIn })),
+  );

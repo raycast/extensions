@@ -170,9 +170,16 @@ const tokenOwners = new Map<string, string | undefined>();
 
 // Another command, or a browser sign-in, can change the account while a view
 // is open. Views hear of it here, to drop what the last account left.
-let account: { readonly ownerId: string | undefined } | undefined;
+/** Who is signed in; a 1.0 sign-in doesn't say. */
+export interface Account {
+  readonly ownerId: string | undefined;
+}
+let account: Account | undefined;
 let switches = 0;
 const switchListeners = new Set<() => void>();
+
+/** The account this command last saw, or nothing yet. */
+export const currentAccount = () => account;
 
 /** How many times the account has changed since this command opened. */
 export const accountSwitches = () => switches;
@@ -210,13 +217,13 @@ const savedToken = (rejectedToken?: string) =>
   );
 
 /**
- * The token to go on with after `firstToken`. The work was started for that
- * token's account, so another account's never gets it.
+ * The token to go on with after a refused one. The request was written for
+ * that token's account, so another account's never gets it.
  */
-const sameAccount = (firstToken: string, token: string | null) =>
+const sameAccount = (rejectedToken: string, token: string | null) =>
   token === null ||
-  (tokenOwners.has(firstToken) &&
-    tokenOwners.get(firstToken) === tokenOwners.get(token))
+  (tokenOwners.has(rejectedToken) &&
+    tokenOwners.get(rejectedToken) === tokenOwners.get(token))
     ? Effect.succeed(token)
     : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
 
@@ -291,24 +298,40 @@ const tokenOrSignIn = (mode: AuthMode, token: string | null) => {
       );
 };
 
+export interface TeakAccountOptions {
+  oneAccount: boolean;
+  startedIn?: Account;
+}
+
 /**
- * `oneAccount` ties every request to the account of the first, so work of
- * several requests, like uploading files, stops when the account changes.
+ * `oneAccount` ties every request to the account this command was showing
+ * when the work began, before any question to the person, so work they meant
+ * for one account never starts or goes on in another. `startedIn` names an
+ * earlier account, as for an Undo. A command that hasn't seen an account yet
+ * takes the first one it does.
  */
 export const teakTokenProvider = (
   mode: AuthMode,
-  { oneAccount }: { oneAccount: boolean },
+  { oneAccount, startedIn = account }: TeakAccountOptions,
 ): TokenProvider => {
-  let firstToken: string | undefined;
+  let started = startedIn;
+  const requireStarted = (token: string) =>
+    Effect.suspend(() => {
+      const ownerId = tokenOwners.get(token);
+      started ??= { ownerId };
+      return !oneAccount || started.ownerId === ownerId
+        ? Effect.succeed(token)
+        : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
+    });
   return {
     getAccessToken: () =>
       Effect.runPromise(
-        savedToken().pipe(
+        Effect.suspend(() => {
+          started ??= account;
+          return savedToken();
+        }).pipe(
           Effect.flatMap((token) => tokenOrSignIn(mode, token)),
-          Effect.flatMap((token) => {
-            firstToken ??= token;
-            return sameAccount(oneAccount ? firstToken : token, token);
-          }),
+          Effect.flatMap(requireStarted),
         ),
       ),
     onUnauthorized: (rejectedToken) =>

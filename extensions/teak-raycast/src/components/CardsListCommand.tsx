@@ -105,6 +105,7 @@ const countLabel = (count: number, hasMore: boolean): string =>
 export function CardsListCommand(props: CardsListCommandProps) {
   const [query, setQuery] = useSearchText();
   const {
+    account,
     isAuthenticated,
     error: authError,
     isLoading: isCheckingAuth,
@@ -130,6 +131,9 @@ export function CardsListCommand(props: CardsListCommandProps) {
   return (
     <CardsList
       {...props}
+      // Another account's list is a new one: what the last one's cards are
+      // still waiting for can't reach it.
+      key={account}
       query={query}
       refreshAuth={refreshAuth}
       setQuery={setQuery}

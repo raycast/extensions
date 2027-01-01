@@ -1,8 +1,22 @@
-import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
-import { mockRaycastUi, navigation, setFormValues } from "./raycastUiMock";
+import { seedTeakSignIn } from "./raycastApiMock";
+import {
+  confirmation,
+  mockRaycastUi,
+  navigation,
+  setFormValues,
+} from "./raycastUiMock";
 
 const transportGlobals = {
   Response,
@@ -18,7 +32,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import("react-dom/client");
 const originalFetch = globalThis.fetch;
 mockRaycastUi();
-const { RenameTagForm } = await import("../components/TagForms");
+const { confirmAndDeleteTag, RenameTagForm } =
+  await import("../components/TagForms");
+const { teakAccessToken } = await import("../lib/oauth");
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -147,4 +163,42 @@ test("leaving the form before Teak answers closes nothing else", async () => {
   await settle();
   expect(starts).toHaveLength(1);
   expect(navigation.pops).toBe(0);
+});
+
+describe("another account signing in", () => {
+  const signInAsAnother = () =>
+    seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+  const seeAccount = () => Effect.runPromise(teakAccessToken);
+  const tag = { count: 3, name: "design" };
+
+  beforeEach(async () => {
+    await seedTeakSignIn();
+    await seeAccount();
+  });
+  afterEach(async () => {
+    confirmation.answer = () => Promise.resolve(true);
+    await seedTeakSignIn();
+    await seeAccount();
+  });
+
+  test("while the question is open deletes no tag", async () => {
+    serve();
+    confirmation.answer = async () => {
+      await signInAsAnother();
+      return true;
+    };
+    expect(await confirmAndDeleteTag(tag, () => undefined)).toBe(false);
+    expect(starts).toEqual([]);
+  });
+
+  test("while a rename is open closes it and renames nothing", async () => {
+    serve();
+    setFormValues({ name: "Research" });
+    await render();
+    await signInAsAnother();
+    await act(async () => renameButton()?.click());
+    await settle();
+    expect(starts).toEqual([]);
+    expect(navigation.pops).toBe(1);
+  });
 });

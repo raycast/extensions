@@ -78,6 +78,9 @@ export const setFormValues = (next: Record<string, unknown>) => {
 
 export const listPagination: { onLoadMore?: () => void } = {};
 
+/** What a question to the person is answered with. */
+export const confirmation = { answer: () => Promise.resolve(true) };
+
 export const navigation = { pops: 0 };
 
 export const shownToasts: Record<string, unknown>[] = [];
@@ -106,7 +109,7 @@ export const mockRaycastUi = () => {
     Toast: {
       Style: { Animated: "animated", Failure: "failure", Success: "success" },
     },
-    confirmAlert: () => Promise.resolve(true),
+    confirmAlert: () => confirmation.answer(),
     open: () => Promise.resolve(),
     openExtensionPreferences: () => undefined,
     showToast: (options: Record<string, unknown>) => {

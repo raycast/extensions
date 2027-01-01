@@ -10,6 +10,7 @@ import {
   setCardDone,
 } from "./api";
 import { doneToastTitle } from "./doneStates";
+import { currentAccount } from "./oauth";
 
 export const failureMessage = (error: unknown): string => {
   const hint = getRecoveryHint(error);
@@ -22,8 +23,9 @@ const changeArchive = (
   card: RaycastCard,
   archived: boolean,
   onUpdated: (card: RaycastCard) => void,
-) =>
-  runTeak(
+) => {
+  const startedIn = currentAccount();
+  return runTeak(
     Effect.gen(function* () {
       const toast = yield* Effect.promise(() =>
         showToast({
@@ -71,6 +73,7 @@ const changeArchive = (
                 );
               }),
               "interactive",
+              startedIn,
             ),
         };
       }
@@ -78,6 +81,7 @@ const changeArchive = (
     }),
     "interactive",
   );
+};
 export const archiveCard = (
   card: RaycastCard,
   onUpdated: (card: RaycastCard) => void,

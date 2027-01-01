@@ -36,6 +36,7 @@ import {
 } from "../lib/cardDetailModel";
 import { formatDate, formatDateTime } from "../lib/dateFormat";
 import { doneStatusLabel, isDone } from "../lib/doneStates";
+import { currentAccount } from "../lib/oauth";
 import { cardAtom } from "../lib/reads";
 import { teakLayer } from "../lib/teak";
 import {
@@ -111,6 +112,8 @@ export function CardDetail({
 }: CardDetailProps) {
   const { pop } = useNavigation();
   const [cardState, setCardState] = useState(card);
+  // Every change is for the account the card was opened in.
+  const [openedIn] = useState(currentAccount);
   const [isDeleting, setIsDeleting] = useState(false);
   const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
@@ -201,7 +204,10 @@ export function CardDetail({
       return true;
     });
     const fiber = Effect.runFork(
-      Effect.provide(commit, teakLayer("interactive")),
+      Effect.provide(
+        commit,
+        teakLayer("interactive", { oneAccount: true, startedIn: openedIn }),
+      ),
     );
     mutationState.inFlight = fiber;
     fiber.addObserver(() => {
@@ -210,7 +216,7 @@ export function CardDetail({
       }
     });
     return Fiber.join(fiber);
-  }, [emitCardUpdate, onCardDeleted, pop]);
+  }, [emitCardUpdate, onCardDeleted, openedIn, pop]);
   const flushFavoriteCommitRef = useRef(flushFavoriteCommit);
   useEffect(() => {
     flushFavoriteCommitRef.current = flushFavoriteCommit;
@@ -279,8 +285,16 @@ export function CardDetail({
           }).pipe(Effect.ensuring(Effect.sync(() => setIsDeleting(false))));
         }),
         "interactive",
+        openedIn,
       ),
-    [isDeleting, leaveDetail, onCardDeleted, onCardRestored, settleFavorite],
+    [
+      isDeleting,
+      leaveDetail,
+      onCardDeleted,
+      onCardRestored,
+      openedIn,
+      settleFavorite,
+    ],
   );
 
   const handleRestore = useCallback(
@@ -295,8 +309,9 @@ export function CardDetail({
           }
         }),
         "interactive",
+        openedIn,
       ),
-    [leaveDetail, onCardDeleted, settleFavorite],
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
   );
 
   const handleDeleteForever = useCallback(
@@ -311,8 +326,9 @@ export function CardDetail({
           }
         }),
         "interactive",
+        openedIn,
       ),
-    [leaveDetail, onCardDeleted, settleFavorite],
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
   );
 
   const tagAction = useCallback(

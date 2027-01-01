@@ -9,14 +9,13 @@ import {
   List,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect } from "effect";
 import { useMemo, useRef } from "react";
 import type { TagSummary } from "../lib/api";
 import { runTeak } from "../lib/api";
 import { changeTagWithFeedback } from "../lib/tagOperations";
-import { usePopWhileOpen } from "../lib/usePopWhileOpen";
+import { usePopOnAccountSwitch, usePopWhileOpen } from "../lib/usePopWhileOpen";
 
 const MAX_TAG_LENGTH = 64;
 
@@ -27,6 +26,7 @@ interface TagChangeProps {
 
 export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
   const pop = usePopWhileOpen();
+  usePopOnAccountSwitch();
   const submittingRef = useRef<boolean>(false);
 
   const handleSubmit = (values: { name: string }) =>
@@ -96,7 +96,8 @@ interface MergeTagListProps extends TagChangeProps {
 }
 
 export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
-  const { pop } = useNavigation();
+  const pop = usePopWhileOpen();
+  usePopOnAccountSwitch();
   const targets = useMemo(
     () => tags.filter((other) => other.name !== tag.name),
     [tag.name, tags],
