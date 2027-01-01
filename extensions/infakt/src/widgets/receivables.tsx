@@ -5,33 +5,24 @@ import { Widget } from "@raycast/api";
 import { ActionsWidget } from "@/components/widgets/ActionsWidget";
 import { useUnpaidInvoices } from "@/hooks/useUnpaidInvoices";
 import { formatRoundPrice } from "@/utils/formatters";
-import { receivables } from "@/utils/widgets";
+import { receivableStats } from "@/utils/widgets";
 
 export default function Receivables() {
   const { unpaidInvoicesData, invoicesIsLoading, invoicesError, reloadInvoices } = useUnpaidInvoices();
 
-  const stats = receivables(unpaidInvoicesData, startOfToday()).flatMap(({ currency, total, overdue, dueSoon }) =>
-    [
-      { title: "To Be Paid", ...total },
-      { title: "Overdue", ...overdue },
-      { title: "Due in 7 Days", ...dueSoon },
-    ].map((stat) => ({ ...stat, currency })),
-  );
-
-  if (stats.length === 0 && !invoicesIsLoading) {
-    stats.push({ title: "To Be Paid", amount: 0, count: 0, currency: "PLN" });
-  }
+  const stats =
+    invoicesIsLoading && unpaidInvoicesData.length === 0 ? [] : receivableStats(unpaidInvoicesData, startOfToday());
 
   return (
     <Widget.Stats isLoading={invoicesIsLoading} actions={<ActionsWidget onReload={reloadInvoices} />}>
       {invoicesError ? <Widget.EmptyState title="Couldn't load invoices" subtitle={invoicesError.message} /> : null}
 
-      {(invoicesError ? [] : stats.slice(0, 12)).map(({ title, amount, count, currency }) => (
+      {(invoicesError ? [] : stats).map((stat) => (
         <Widget.Stats.Item
-          key={`${currency}-${title}`}
-          title={title}
-          value={formatRoundPrice(amount, currency)}
-          tooltip={count === 1 ? "1 invoice" : `${count} invoices`}
+          key={`${stat.currency}-${stat.title}`}
+          title={stat.title}
+          value={"value" in stat ? stat.value : formatRoundPrice(stat.amount, stat.currency)}
+          tooltip={stat.tooltip}
         />
       ))}
     </Widget.Stats>

@@ -3,7 +3,7 @@ import { format, subDays } from "date-fns";
 import type { Filters } from "@/api/request";
 import type { CostDetails, CostObject, CostStatus } from "@/types/cost";
 import { matchesSearch } from "@/utils/labels";
-import { type WidgetInvoice, receivables } from "@/utils/widgets";
+import { type Stat, type WidgetInvoice, currencyStats, receivables } from "@/utils/widgets";
 
 export const costFilterOptions = [
   { value: "all", title: "All" },
@@ -152,41 +152,28 @@ const payableOf = ({ uuid, currency, due_date, gross_price }: CostObject): Widge
   left_to_pay: gross_price ?? 0,
 });
 
-/** The most amounts a widget shows. */
-export const MAX_STATS = 12;
-
-const PAYABLES = [
-  ["To Pay", "total"],
-  ["Overdue", "overdue"],
-  ["Due in 7 Days", "dueSoon"],
-] as const;
+const PAYABLE_TITLES = { total: "To Pay", overdue: "Overdue", dueSoon: "Due in 7 Days" };
 
 /** What the payables widget shows about unpaid costs. Amounts that may be too high are marked as estimates. */
-export function payables(costs: CostObject[], today: Date) {
+export function payables(costs: CostObject[], today: Date): Stat[] {
   // inFakt does not say how much of such a cost was already paid.
   const partlyPaid = costs.filter((cost) => costStatus(cost, "payment")?.symbol === "partial_payment");
   const totalsOfPartlyPaid = receivables(partlyPaid.map(payableOf), today);
 
-  const currencies = receivables(costs.map(payableOf), today);
-  // With many currencies only the totals fit, which is better than leaving a currency out.
-  const shown = currencies.length * PAYABLES.length > MAX_STATS ? PAYABLES.slice(0, 1) : PAYABLES;
+  const stats = currencyStats(receivables(costs.map(payableOf), today), (totals, key) => {
+    const { currency } = totals;
+    const { amount, count } = totals[key];
+    const partlyCount = totalsOfPartlyPaid.find((other) => other.currency === currency)?.[key].count ?? 0;
+    const title = PAYABLE_TITLES[key];
+    const tooltip = [
+      count === 1 ? "1 cost" : `${count} costs`,
+      partlyCount ? `${partlyCount} partially paid and counted in full` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
 
-  const stats = currencies.flatMap(({ currency, ...totals }) => {
-    const partly = totalsOfPartlyPaid.find((other) => other.currency === currency);
-
-    return shown.map(([title, key]) => {
-      const { amount, count } = totals[key];
-      const partlyCount = partly?.[key].count ?? 0;
-      const tooltip = [
-        count === 1 ? "1 cost" : `${count} costs`,
-        partlyCount ? `${partlyCount} partially paid and counted in full` : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
-
-      return { title: partlyCount ? `${title} (est.)` : title, currency, amount, tooltip };
-    });
+    return { title: partlyCount ? `${title} (est.)` : title, currency, amount, tooltip };
   });
 
-  return stats.length ? stats : [{ title: "To Pay", currency: "PLN", amount: 0, tooltip: "0 costs" }];
+  return stats.length ? stats : [{ title: PAYABLE_TITLES.total, currency: "PLN", amount: 0, tooltip: "0 costs" }];
 }

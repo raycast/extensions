@@ -8,6 +8,7 @@
 - Added uploading invoices and receipts as costs, starting with the files selected in Finder.
 - Added widgets with unpaid costs and payables.
 - Added a message naming the permission your API key lacks. Costs need a new key with `api:costs:read` and `api:costs:write`.
+- Fixed the receivables widget leaving out currencies when there are more than four.
 
 ## [KSeF, Widgets, Clients and Reliable Prices] - 2026-12-16
 

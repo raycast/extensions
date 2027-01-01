@@ -77,6 +77,49 @@ export function receivables(unpaid: WidgetInvoice[], today: Date) {
   }));
 }
 
+type CurrencyTotals = ReturnType<typeof receivables>[number];
+type TotalKey = Exclude<keyof CurrencyTotals, "currency">;
+
+/** An amount in grosze, or a text that is shown as it is. */
+export type Stat = { title: string; currency: string; tooltip: string } & ({ amount: number } | { value: string });
+
+/** The most amounts a widget shows. */
+const MAX_STATS = 12;
+const TOTAL_KEYS: TotalKey[] = ["total", "overdue", "dueSoon"];
+
+/** Picks what fits in a widget, so that no currency is left out without a word. */
+export function currencyStats(
+  currencies: CurrencyTotals[],
+  toStat: (totals: CurrencyTotals, key: TotalKey) => Stat,
+): Stat[] {
+  // With many currencies only the totals fit, which is better than leaving a currency out.
+  const keys = currencies.length * TOTAL_KEYS.length > MAX_STATS ? TOTAL_KEYS.slice(0, 1) : TOTAL_KEYS;
+  const stats = currencies.flatMap((totals) => keys.map((key) => toStat(totals, key)));
+  if (stats.length <= MAX_STATS) return stats;
+
+  // Only totals are left here, one for each currency. The last place says which ones did not fit.
+  const left = stats.slice(MAX_STATS - 1).map(({ currency }) => currency);
+  return [
+    ...stats.slice(0, MAX_STATS - 1),
+    { title: "More Currencies", currency: "more", value: `+${left.length}`, tooltip: left.join(", ") },
+  ];
+}
+
+const RECEIVABLE_TITLES = { total: "To Be Paid", overdue: "Overdue", dueSoon: "Due in 7 Days" };
+
+/** What the receivables widget shows about unpaid invoices. */
+export function receivableStats(unpaid: WidgetInvoice[], today: Date): Stat[] {
+  const stats = currencyStats(receivables(unpaid, today), (totals, key) => {
+    const { amount, count } = totals[key];
+    const tooltip = count === 1 ? "1 invoice" : `${count} invoices`;
+    return { title: RECEIVABLE_TITLES[key], currency: totals.currency, amount, tooltip };
+  });
+
+  return stats.length
+    ? stats
+    : [{ title: RECEIVABLE_TITLES.total, currency: DEFAULT_CURRENCY, amount: 0, tooltip: "0 invoices" }];
+}
+
 export type Amounts = "net" | "gross";
 
 type SalesOptions = {

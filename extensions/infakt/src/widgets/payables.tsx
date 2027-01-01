@@ -4,7 +4,7 @@ import { Widget } from "@raycast/api";
 
 import { ActionsWidget } from "@/components/widgets/ActionsWidget";
 import { useUnpaidCosts } from "@/hooks/useUnpaidCosts";
-import { MAX_STATS, payables } from "@/utils/costs";
+import { payables } from "@/utils/costs";
 import { formatRoundPrice } from "@/utils/formatters";
 
 export default function Payables() {
@@ -16,12 +16,12 @@ export default function Payables() {
     <Widget.Stats isLoading={costsIsLoading} actions={<ActionsWidget documents="costs" onReload={reloadCosts} />}>
       {costsError ? <Widget.EmptyState title="Couldn't load costs" subtitle={costsError.message} /> : null}
 
-      {(costsError ? [] : stats.slice(0, MAX_STATS)).map(({ title, amount, currency, tooltip }) => (
+      {(costsError ? [] : stats).map((stat) => (
         <Widget.Stats.Item
-          key={`${currency}-${title}`}
-          title={title}
-          value={formatRoundPrice(amount, currency)}
-          tooltip={tooltip}
+          key={`${stat.currency}-${stat.title}`}
+          title={stat.title}
+          value={"value" in stat ? stat.value : formatRoundPrice(stat.amount, stat.currency)}
+          tooltip={stat.tooltip}
         />
       ))}
     </Widget.Stats>
