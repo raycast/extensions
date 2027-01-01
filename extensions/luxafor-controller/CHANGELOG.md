@@ -1,6 +1,6 @@
 # Luxafor Changelog
 
-## [Add Windows Support] - {PR_MERGE_DATE}
+## [Add Windows Support] - 2027-01-01
 
 - Control Luxafor from Raycast on Windows and view request history.
 - Prevent overlapping light requests on Windows. The menu bar command remains available on macOS.
