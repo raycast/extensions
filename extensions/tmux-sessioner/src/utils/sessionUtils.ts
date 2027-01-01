@@ -1,4 +1,5 @@
-import { type ChildProcess, exec, type ExecException } from "node:child_process";
+import { type ChildProcess, exec, execFile, type ExecException } from "node:child_process";
+import { promisify } from "node:util";
 import { env } from "../config";
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { openTerminal } from "./terminalUtils";
@@ -12,51 +13,51 @@ export function getAllSession(
 }
 
 export interface TmuxSession {
+  id: string;
+  serverPid: string;
+  sessionId: string;
   name: string;
   windows: number;
   attached: boolean;
   lastActivity: Date;
 }
 
-export function getAllSessionsWithInfo(
-  callback: (error: string | null, sessions: TmuxSession[]) => void,
-): ChildProcess {
-  return exec(
-    `tmux list-sessions -F "#{session_windows}|#{session_attached}|#{session_activity}|#{session_name}"`,
-    { env },
-    (error, stdout, stderr) => {
-      if (error || stderr) {
-        const message = error ? error.message : stderr;
+const sessionFormat =
+  "#{pid}|#{session_created}|#{session_id}|#{session_windows}|#{session_attached}|#{session_activity}|#{session_name}";
 
-        // No server means no sessions, not a failure
-        if (message.includes("no server running") || message.includes("error connecting")) {
-          callback(null, []);
-          return;
-        }
+export async function getAllSessionsWithInfo(): Promise<TmuxSession[]> {
+  let output;
+  try {
+    output = await promisify(execFile)("tmux", ["list-sessions", "-F", sessionFormat], { env, timeout: 5000 });
+  } catch (error) {
+    const { code, stderr } = error as NodeJS.ErrnoException & { stderr?: string };
+    if (code === "ENOENT") throw new Error("Install tmux and reload.");
+    if (/^(no server running|no sessions|error connecting to .*\(No such file or directory\))/m.test(stderr ?? "")) {
+      return [];
+    }
+    throw new Error("Check the local tmux server and reload.");
+  }
 
-        callback(message, []);
-        return;
-      }
+  if (output.stderr) throw new Error("Check the local tmux server and reload.");
 
-      const sessions = stdout
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => {
-          // The name goes last in the format string because "|" is legal inside session names
-          const [windows, attached, activity, ...nameParts] = line.split("|");
-
-          return {
-            name: nameParts.join("|"),
-            windows: Number(windows),
-            attached: Number(attached) > 0,
-            lastActivity: new Date(Number(activity) * 1000),
-          };
-        });
-
-      callback(null, sessions);
-    },
-  );
+  return output.stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      // The final field preserves pipes and spaces in session names.
+      const fields = /^(\d+)\|(\d+)\|(\$\d+)\|(\d+)\|(\d+)\|(\d+)\|(.+)$/.exec(line);
+      if (!fields) throw new Error("Check the tmux version and reload.");
+      const [, pid, created, sessionId, windows, attached, activity, name] = fields;
+      return {
+        id: `${pid}:${created}:${sessionId}`,
+        serverPid: pid,
+        sessionId,
+        name,
+        windows: Number(windows),
+        attached: Number(attached) > 0,
+        lastActivity: new Date(Number(activity) * 1000),
+      };
+    });
 }
 
 export function directoryExists(directory: string): boolean {

@@ -19,6 +19,14 @@ This is a extension for raycast to manage tmux sessions.
 - Save all sessions on demand for tmux-resurrect / continuum 💾
 - Rename sessions 📝
 
+## Recent Sessions widget
+
+Choose your terminal with **Change Default Terminal**, then add **Recent Sessions** in **Manage Widgets**. The widget lists up to 12 local sessions by last activity. Each row shows how many windows the session has and whether any client is attached. Attachment does not indicate whether a job is running.
+
+Click a row to attach in a new window of your configured terminal. If the terminal does not support opening windows through the extension, **Manage Tmux Session** opens with that session selected. You can then switch an existing client with Return. If a session has changed or closed, use **Reload** to refresh the list.
+
+The widget reads local tmux session metadata only. It never reads pane contents or creates sessions. Raycast saves the last displayed card locally, so session names can appear in Root Search.
+
 ## Saving sessions on demand
 
 The `Save Tmux Sessions` command forces a [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) save immediately — handy when you want to be sure everything is persisted before shutting down, without waiting for [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum)'s next interval. It reads the script path from resurrect's own `@resurrect-save-script-path` option, so there is nothing to configure here, and nudges continuum to back off during the save. **tmux-resurrect must be installed and configured**; if it isn't, the command says so instead of failing.

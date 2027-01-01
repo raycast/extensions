@@ -1,5 +1,9 @@
 # Tmux Sessioner Changelog
 
+## [Recent Sessions Widget] - {PR_MERGE_DATE}
+
+- The new **Recent Sessions** widget shows local tmux sessions by last activity with their attachment status and window count. Click a session to open it in a new terminal window or select it in **Manage Tmux Session** if your terminal does not support new windows.
+
 ## [Startup Command Presets] - 2026-12-17
 
 ### Added
