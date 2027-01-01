@@ -154,7 +154,6 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
   return (
     <List
       isShowingDetail
-      navigationTitle="Mint Insights"
       searchBarPlaceholder="Search what came back, AI tools and apps…"
       isLoading={running || busy || care.isLoading || ready.isLoading || agents.isLoading || memory.isLoading}
     >

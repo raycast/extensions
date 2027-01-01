@@ -158,10 +158,14 @@ export function inTrash(items: TrashItem[], files: AgentFile[]): Array<{ item: T
   return found;
 }
 
-/** What the Trash holds now, and which of it this page put there. */
-export async function lookInTrash(cli: string, files: AgentFile[], verify?: Verify) {
+/**
+ * What the Trash holds now of `wanted`, out of all this page `moved` there. All of them are told apart first: of two that
+ * had one name, the Trash renamed the second, and looked for alone it would pass for the first.
+ */
+export async function lookInTrash(cli: string, moved: AgentFile[], wanted: AgentFile[] = moved, verify?: Verify) {
   const scan = await runMintSurface<TrashScan>(cli, { action: "disk.trash.scan" }, 5 * 60_000, undefined, verify);
-  return { sessionID: scan.sessionID, complete: scan.complete, found: inTrash(scan.items ?? [], files) };
+  const found = inTrash(scan.items ?? [], moved).filter(({ file }) => wanted.includes(file));
+  return { sessionID: scan.sessionID, complete: scan.complete, found };
 }
 
 export const trashFolder = (): string => `${homedir()}/.Trash`;

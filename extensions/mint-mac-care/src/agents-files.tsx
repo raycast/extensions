@@ -29,7 +29,8 @@ export type AgentsActs = {
   optimize: (tool: string, lookOnly?: boolean) => void;
   clean: (tool: string) => void;
   trash: (tool: string) => void;
-  deleteFromTrash: (tool: string) => void;
+  /** All this page moved to the Trash of the tool's, or only the one. */
+  deleteFromTrash: (tool: string, one?: AgentFile) => void;
   tick: (changes: Array<[string, boolean]>) => void;
   /** Mint's words for the rows, and which cannot go now. */
   ask: () => void;
@@ -200,7 +201,12 @@ function FileRow(props: {
   ) : way === "optimizable" ? (
     <Action title={`Optimize ${agent.title}`} icon={Icon.Stars} onAction={() => acts.current.optimize(agent.tool)} />
   ) : trashed ? (
-    <Action title="Delete from Trash…" icon={Icon.Trash} onAction={() => acts.current.deleteFromTrash(agent.tool)} />
+    <Action
+      title="Delete from Trash…"
+      icon={Icon.Trash}
+      style={Action.Style.Destructive}
+      onAction={() => acts.current.deleteFromTrash(agent.tool, file)}
+    />
   ) : choosable ? (
     <Action
       title={toggleTitle}

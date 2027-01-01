@@ -51,7 +51,7 @@ import {
 } from "../src/mint-visuals.ts";
 
 register("./raycast-api-hook.mjs", import.meta.url);
-const { clearFiles, inTrash, saidOf } = await import("../src/agents-run.ts");
+const { clearFiles, inTrash, lookInTrash, saidOf } = await import("../src/agents-run.ts");
 const { Cache } = (await import("./raycast-api-stub.mjs")) as unknown as {
   Cache: new (options: { namespace: string }) => { clear: () => void };
 };
@@ -823,6 +823,58 @@ test("only what this page moved is taken from the Trash: by name and size, and n
   assert.deepEqual(ids([entry("1", "app 9.00.00", 2 * GB), entry("2", "app 14.32.05", 2 * GB)]), []);
   assert.deepEqual(ids([entry("1", "app", 9 * GB)]), []);
   assert.deepEqual(ids([entry("1", "application", 2 * GB)]), []);
+});
+
+test("one line's Delete from Trash takes that line alone, also of two that had one name (Raycast's review of #36375)", async () => {
+  const entry = (id: string, name: string) => ({
+    id,
+    name,
+    bytes: 2 * GB,
+    path: `${HOME}/.Trash/${name}`,
+    isDirectory: true,
+    inICloud: false,
+    needsAdministrator: false,
+  });
+  const first = file({ id: "first", path: "/code/one/app", bytes: 2 * GB });
+  const second = file({ id: "second", path: "/code/two/app", bytes: 2 * GB });
+  // The second found its name taken: macOS added the time.
+  const items = [entry("t1", "app"), entry("t2", "app 14.32.05")];
+  const mint = standIn({ "disk.trash.scan": { sessionID: "T1", complete: true, items } });
+  const ids = async (wanted?: AgentFile[]) =>
+    (await lookInTrash(mint.cli, [first, second], wanted, trust)).found.map(({ item: { id } }) => id);
+  try {
+    assert.deepEqual(await ids([first]), ["t1"]);
+    assert.deepEqual(await ids([second]), ["t2"]);
+    assert.deepEqual(await ids(), ["t1", "t2"], "the tool's own row: all this page moved");
+  } finally {
+    mint.end();
+  }
+  // The page: a line hands over its own file, and with one only that one is looked for and counted.
+  const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
+  assert.match(source("agents-files.tsx"), /deleteFromTrash\(agent\.tool, file\)/);
+  assert.match(source("mint-agents.tsx"), /const files = one \? moved\.filter\(\(file\) => file === one\) : moved;/);
+  const moved = came({ trash: [first, second] });
+  const lines = linesOf(FULL, moved).flatMap((section) => section.lines);
+  assert.ok(
+    lines.find((line) => line.key === "second")?.file === second,
+    "the line's file is the very one that was moved",
+  );
+  const after = cameAfter(moved, { way: "delete", bytes: 2 * GB, done: [second], whole: true });
+  assert.deepEqual(after.trash, [first], "the other one is still in the Trash on the page");
+});
+
+test("what deletes for good is red, and a command's first page leaves its title to Raycast (Raycast's rules)", () => {
+  const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
+  for (const name of ["mint-agents.tsx", "agents-files.tsx", "free-disk-parts.tsx", "mint-scan.tsx"]) {
+    const actions = source(name)
+      .split("<Action")
+      .filter((action) => /^\s/.test(action) && /icon=\{(Icon\.Trash|[^}]*: Icon\.Trash)\}/.test(action));
+    assert.ok(actions.length, name);
+    for (const action of actions)
+      assert.match(action, /Action\.Style\.Destructive/, `${name}: ${action.slice(0, 120)}`);
+  }
+  for (const name of ["mint-agents.tsx", "mint-insights.tsx"])
+    assert.doesNotMatch(source(name), /navigationTitle/, name);
 });
 
 test("the file list: one line for what is only stored smaller, each row that can go, then what stays", () => {

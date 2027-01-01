@@ -75,6 +75,7 @@ export function ChooseParts({
                         <Action
                           title={partsRunTitle(plan, section.source)}
                           icon={plan.how === "optimize" ? Icon.Stars : Icon.Trash}
+                          style={plan.how === "optimize" ? Action.Style.Regular : Action.Style.Destructive}
                           onAction={() => {
                             pop();
                             onRun(section);

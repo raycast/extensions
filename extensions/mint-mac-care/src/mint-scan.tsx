@@ -1344,6 +1344,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
                   key={action.kind}
                   title={action.title}
                   icon={part.how === "optimize" ? Icon.Stars : Icon.Trash}
+                  style={part.how === "optimize" ? Action.Style.Regular : Action.Style.Destructive}
                   onAction={() => free([part])}
                 />
               ) : null;

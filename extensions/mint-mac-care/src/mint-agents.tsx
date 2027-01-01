@@ -36,7 +36,6 @@ import {
   nextStep,
   runDots,
   takenBytes,
-  trashBytes,
   waysPresent,
   waysShown,
 } from "./agents-pane";
@@ -309,10 +308,14 @@ function Agents({
       }
     });
 
-  /** What this page moved to the Trash, deleted from it: Mint lists it in its own window and asks once more. */
-  const deleteFromTrash = (tool: string) =>
+  /**
+   * What this page moved to the Trash, deleted from it: all of the tool's, or only `one`, the line it was pressed on. Mint
+   * lists it in its own window and asks once more.
+   */
+  const deleteFromTrash = (tool: string, one?: AgentFile) =>
     run(tool, async (agent) => {
-      const files = cameNow(tool).trash;
+      const moved = cameNow(tool).trash;
+      const files = one ? moved.filter((file) => file === one) : moved;
       if (!files.length) return undefined;
       if (!hasCapability(version, NATIVE_APPROVAL_CAPABILITY)) {
         await open(trashFolder());
@@ -321,9 +324,9 @@ function Agents({
       const toast = await showToast({ style: Toast.Style.Animated, title: "Looking in the Trash…" });
       let look: Awaited<ReturnType<typeof lookInTrash>>;
       try {
-        look = await lookInTrash(cli!, files);
+        look = await lookInTrash(cli!, moved, files);
       } catch (error) {
-        await failed(toast, error, trashBytes(cameNow(tool)));
+        await failed(toast, error, bytesOf(files));
         return undefined;
       }
       if (!look.found.length) {
@@ -332,7 +335,10 @@ function Agents({
         toast.title = "Not found in the Trash";
         toast.message = "It may be deleted or put back already.";
         toast.primaryAction = { title: "Open the Trash", onAction: () => void open(trashFolder()) };
-        setCame((all) => ({ ...all, [tool]: { ...(all[tool] ?? NOTHING_CAME), trash: [] } }));
+        setCame((all) => {
+          const came = all[tool] ?? NOTHING_CAME;
+          return { ...all, [tool]: { ...came, trash: came.trash.filter((file) => !files.includes(file)) } };
+        });
         return undefined;
       }
       await toast.hide();
@@ -402,7 +408,7 @@ function Agents({
 
   if (!read || !answer) {
     return (
-      <List isLoading={fresh.loading} isShowingDetail={fresh.loading} navigationTitle="AI Agents">
+      <List isLoading={fresh.loading} isShowingDetail={fresh.loading}>
         {fresh.loading ? (
           <AskingMintRow title="Measuring your AI tools…" detail="Adding up what each AI tool keeps on this Mac…" />
         ) : (
@@ -438,7 +444,6 @@ function Agents({
     <List
       isLoading={fresh.loading || Boolean(busy)}
       isShowingDetail={agents.length > 0}
-      navigationTitle="AI Agents"
       searchBarPlaceholder={toolsLine(total.bytes, agents.length)}
       selectedItemId={opens && agents.some((agent) => agent.tool === opens) ? opens : undefined}
     >
@@ -660,11 +665,25 @@ function StepAction({ step, agent, cleans, onFiles, acts }: RowProps & { step: N
   if (step === "optimize")
     return <Action title={`Optimize ${title}`} icon={Icon.Stars} onAction={() => acts.current.optimize(tool)} />;
   if (step === "clean")
-    return <Action title={`${cleans}…`} icon={Icon.Trash} onAction={() => acts.current.clean(tool)} />;
+    return (
+      <Action
+        title={`${cleans}…`}
+        icon={Icon.Trash}
+        style={Action.Style.Destructive}
+        onAction={() => acts.current.clean(tool)}
+      />
+    );
   if (step === "scan")
     return <Action title="Scan Again in Free Disk" icon={Icon.ArrowClockwise} onAction={() => act.open("mint-scan")} />;
   if (step === "delete")
-    return <Action title="Delete from Trash…" icon={Icon.Trash} onAction={() => acts.current.deleteFromTrash(tool)} />;
+    return (
+      <Action
+        title="Delete from Trash…"
+        icon={Icon.Trash}
+        style={Action.Style.Destructive}
+        onAction={() => acts.current.deleteFromTrash(tool)}
+      />
+    );
   if (step === "look")
     return (
       <Action
