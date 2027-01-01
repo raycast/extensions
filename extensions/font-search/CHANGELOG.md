@@ -1,6 +1,6 @@
 # Search Installed Fonts Changelog
 
-## [Font Search on Windows] - {PR_MERGE_DATE}
+## [Font Search on Windows] - 2027-01-01
 
 - You can now search and preview fonts on Windows, filter by fonts installed just for you, and copy PostScript names.
 
