@@ -13,6 +13,7 @@ export interface CellColors {
 }
 
 export interface TimelinePalette {
+  background: string;
   cells: Record<HourType, CellColors>;
   dayStart: CellColors;
   text: string;
@@ -26,6 +27,7 @@ export interface TimelinePalette {
 }
 
 export const LIGHT_PALETTE: TimelinePalette = {
+  background: "#ffffff",
   cells: {
     sleep: { fill: "#5b6cdb", text: "#ffffff" },
     marginal: { fill: "#fbedc0", text: "#6b5200" },
@@ -43,6 +45,7 @@ export const LIGHT_PALETTE: TimelinePalette = {
 };
 
 export const DARK_PALETTE: TimelinePalette = {
+  background: "#1c1c1e",
   cells: {
     sleep: { fill: "#313b8f", text: "#d5daff" },
     marginal: { fill: "#4f4321", text: "#ebdda9" },

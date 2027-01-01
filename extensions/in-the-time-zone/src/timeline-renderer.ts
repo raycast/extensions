@@ -92,6 +92,7 @@ function text(
 function stylesheet(palette: TimelinePalette): string {
   return `<style>
     text { font-family: ${FONT}; }
+    .background { fill: ${palette.background}; }
     .title { font-size: 17px; fill: ${palette.text}; }
     .time { font-size: 15px; fill: ${palette.text}; }
     .city { font-size: 15px; fill: ${palette.text}; }
@@ -324,6 +325,8 @@ export function generateTimelineSvg(config: TimelineConfig): string {
 
   let markup = svg`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`;
   markup += stylesheet(palette);
+  // The reported appearance can differ from the window behind the image, so the text brings its own background.
+  markup += svg`<rect class="background" x="0" y="0" width="${WIDTH}" height="${height}" rx="12"/>`;
   markup += text("title", PAD_X, 20, cursor.toFormat("cccc, LLLL d, yyyy"));
   const msToX = (ms: number) => PAD_X + CURSOR_COLUMN * CELL_W + ((ms - baseHourStart.toMillis()) / 3600000) * CELL_W;
   const lineBottom = chartHeight - 2;
