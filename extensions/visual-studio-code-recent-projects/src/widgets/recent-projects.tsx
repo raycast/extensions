@@ -25,6 +25,7 @@ import {
   getErrorMessage,
   isFileEntry,
   isFolderEntry,
+  isMac,
   isRemoteEntry,
   isRemoteWorkspaceEntry,
   isWin,
@@ -88,11 +89,10 @@ function toWidgetProject(entry: EntryLike, pinned: boolean): WidgetProject | und
       pinned,
       needsEditorApp: false,
       open: () => {
-        if (isWin) {
-          openRemoteProjectInWindows(uri, isRemoteWorkspaceEntry(entry), closeOtherWindows);
-        } else {
+        if (isMac) {
           return openUrlInEditor(getRemoteProjectUrl(uri, closeOtherWindows), build);
         }
+        openRemoteProjectInWindows(uri, isRemoteWorkspaceEntry(entry), closeOtherWindows);
       },
     };
   }
@@ -117,8 +117,8 @@ function toWidgetProject(entry: EntryLike, pinned: boolean): WidgetProject | und
     icon: { fileIcon: path },
     pinned,
     path,
-    needsEditorApp: true,
-    open: (editorApp) => openLocalProject(localUri, editorApp, closeOtherWindows),
+    needsEditorApp: isWin || isMac,
+    open: (editorApp) => openLocalProject(localUri, editorApp, closeOtherWindows, isFileEntry(entry)),
   };
 }
 

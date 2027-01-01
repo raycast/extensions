@@ -1,5 +1,12 @@
 # Radarr Changelog
 
+## [Tags] - 2026-12-30
+
+### Added
+
+- Pick tags when adding a movie from Search Movies
+- Edit Tags action (⌘T / Ctrl+T) in Movie Library to change an existing movie's tags
+
 ## [AI Extension] - 2026-12-06
 
 ### Added

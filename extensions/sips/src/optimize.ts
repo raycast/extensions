@@ -8,8 +8,9 @@
  * Last modified  : 2023-07-18 18:48:32
  */
 
-import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
+import { parseQuality } from "./utilities/optimizationQuality";
 import optimize from "./operations/optimizeOperation";
 import runOperation from "./operations/runOperation";
 import { getSelectedImages } from "./utilities/utils";
@@ -17,21 +18,17 @@ import { getSelectedImages } from "./utilities/utils";
 export default async function Command(props: { arguments: { optimizationFactor: string } }) {
   const { optimizationFactor } = props.arguments;
 
-  let optimizationValue = 50;
-  if (optimizationFactor != "") {
-    optimizationValue = parseFloat(optimizationFactor);
-    if (!optimizationValue) {
-      await showToast({
-        title: "Invalid optimization factor",
-        style: Toast.Style.Failure,
-      });
-      return;
-    }
+  let quality: number | undefined;
+  try {
+    quality = parseQuality(optimizationFactor);
+  } catch (error) {
+    await showFailureToast(error, { title: "Enter a quality from 0 to 100" });
+    return;
   }
 
   const selectedImages = await getSelectedImages();
   await runOperation({
-    operation: () => optimize(selectedImages, optimizationValue),
+    operation: () => optimize(selectedImages, quality),
     selectedImages,
     inProgressMessage: "Optimization in progress...",
     successMessage: "Optimized",

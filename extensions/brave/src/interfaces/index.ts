@@ -6,6 +6,7 @@ export enum SettingsBrowserOption {
   Default = "Brave Browser",
   Beta = "Brave Browser Beta",
   Nightly = "Brave Browser Nightly",
+  OriginBeta = "Brave Origin Beta",
 }
 
 export enum SettingsProfileOpenBehaviour {

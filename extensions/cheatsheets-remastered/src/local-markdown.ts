@@ -11,8 +11,10 @@ export type LocalMarkdown = Pick<CustomCheatsheet, "title" | "content" | "tags" 
 export async function readLocalMarkdown(filePath: string, signal?: AbortSignal): Promise<LocalMarkdown> {
   signal?.throwIfAborted();
   if (!/\.md$/i.test(filePath)) throw new Error("Choose a Markdown file with a .md extension.");
-  // Nonblocking open avoids hanging on a named pipe masquerading as a .md file.
-  const file = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK).catch(() => {
+  // On POSIX, a nonblocking open avoids hanging on a named pipe before the regular-file check.
+  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+  const file = await open(filePath, flags).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "EISDIR") throw new Error("Choose a readable regular file, not a directory or special file.");
     throw new Error("Cannot read this file. Check that it is available and you have permission, then select it again.");
   });
   try {

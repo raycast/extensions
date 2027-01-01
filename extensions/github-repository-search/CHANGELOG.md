@@ -1,5 +1,9 @@
 # Changelog
 
+## [Windows support] - 2026-12-30
+
+- Search and clone repositories on Windows with Ctrl-based action shortcuts.
+
 ## [Clone in Cursor] - 2026-12-29
 
 - Choose Cursor or VS Code Insiders as your clone editor in preferences. VS Code remains the default.

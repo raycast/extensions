@@ -1,6 +1,13 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, openCommandPreferences } from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, Keyboard, openCommandPreferences } from "@raycast/api";
+import { Fragment } from "react";
 import { openNewTab } from "../actions";
 import { HistoryEntry, SupportedBrowsers } from "../interfaces";
+import { isAvailableOnPlatform } from "../util";
+
+const openInShortcut = (key: Keyboard.KeyEquivalent, ...extraModifiers: "shift"[]): Keyboard.Shortcut => ({
+  macOS: { modifiers: ["cmd", ...extraModifiers], key },
+  Windows: { modifiers: ["alt", ...extraModifiers], key },
+});
 
 export class BrowserHistoryActions {
   public static HistoryItem = HistoryItemAction;
@@ -14,7 +21,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Chrome"}
         icon={"chrome-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "c" }}
+        shortcut={openInShortcut("c")}
         onAction={() => openNewTab(SupportedBrowsers.Chrome, url)}
       />
     ),
@@ -22,7 +29,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Firefox"}
         icon={"firefox-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "f" }}
+        shortcut={openInShortcut("f")}
         onAction={() => openNewTab(SupportedBrowsers.Firefox, url)}
       />
     ),
@@ -30,7 +37,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Safari"}
         icon={"safari-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "s" }}
+        shortcut={openInShortcut("s")}
         onAction={() => openNewTab(SupportedBrowsers.Safari, url)}
       />
     ),
@@ -38,7 +45,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Edge"}
         icon={"edge-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "e" }}
+        shortcut={openInShortcut("e")}
         onAction={() => openNewTab(SupportedBrowsers.Edge, url)}
       />
     ),
@@ -46,7 +53,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Brave"}
         icon={"brave-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "b" }}
+        shortcut={openInShortcut("b")}
         onAction={() => openNewTab(SupportedBrowsers.Brave, url)}
       />
     ),
@@ -54,7 +61,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Vivaldi"}
         icon={"vivaldi-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "v" }}
+        shortcut={openInShortcut("v")}
         onAction={() => openNewTab(SupportedBrowsers.Vivaldi, url)}
       />
     ),
@@ -62,7 +69,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Arc"}
         icon={"arc-logo.svg"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+        shortcut={openInShortcut("a", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Arc, url)}
       />
     ),
@@ -70,7 +77,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Opera"}
         icon={"opera-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "o" }}
+        shortcut={openInShortcut("o")}
         onAction={() => openNewTab(SupportedBrowsers.Opera, url)}
       />
     ),
@@ -78,7 +85,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Iridium"}
         icon={"iridium-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "i" }}
+        shortcut={openInShortcut("i")}
         onAction={() => openNewTab(SupportedBrowsers.Iridium, url)}
       />
     ),
@@ -86,7 +93,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Orion"}
         icon={"orion-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
+        shortcut={openInShortcut("r")}
         onAction={() => openNewTab(SupportedBrowsers.Orion, url)}
       />
     ),
@@ -94,7 +101,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Sidekick"}
         icon={"sidekick-logo.png"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
+        shortcut={openInShortcut("s", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Sidekick, url)}
       />
     ),
@@ -102,7 +109,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Dia"}
         icon={"dia-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "d" }}
+        shortcut={openInShortcut("d")}
         onAction={() => openNewTab(SupportedBrowsers.Dia, url)}
       />
     ),
@@ -110,7 +117,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Helium"}
         icon={"helium-logo.svg"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
+        shortcut={openInShortcut("h", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Helium, url)}
       />
     ),
@@ -118,7 +125,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Comet"}
         icon={"comet-logo.png"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+        shortcut={openInShortcut("m", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Comet, url)}
       />
     ),
@@ -126,7 +133,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Chatgpt Atlas"}
         icon={"chatgpt-atlas-logo.png"}
-        shortcut={{ modifiers: ["cmd"], key: "g" }}
+        shortcut={openInShortcut("g")}
         onAction={() => openNewTab(SupportedBrowsers.ChatGPTAtlas, url)}
       />
     ),
@@ -134,7 +141,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Zen"}
         icon={"zen-logo.png"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}
+        shortcut={openInShortcut("z", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Zen, url)}
       />
     ),
@@ -142,14 +149,16 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Roar"}
         icon={"roar-logo.svg"}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+        shortcut={openInShortcut("r", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Roar, url)}
       />
     ),
   };
+  const isDefaultAvailable =
+    defaultBrowser === "Originator" || isAvailableOnPlatform(defaultBrowser as SupportedBrowsers);
   return (
     <ActionPanel>
-      {defaultBrowser && defaultBrowser !== "Default" ? (
+      {defaultBrowser && defaultBrowser !== "Default" && isDefaultAvailable ? (
         defaultBrowser == "Originator" ? (
           actions[browser]
         ) : (
@@ -160,26 +169,14 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       )}
 
       <ActionPanel.Section title={"Copy"}>
-        <Action.CopyToClipboard title="Copy URL" content={url} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+        <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
       </ActionPanel.Section>
       <ActionPanel.Section title={"Open In"}>
-        {actions[SupportedBrowsers.Chrome]}
-        {actions[SupportedBrowsers.Firefox]}
-        {actions[SupportedBrowsers.Safari]}
-        {actions[SupportedBrowsers.Edge]}
-        {actions[SupportedBrowsers.Brave]}
-        {actions[SupportedBrowsers.Vivaldi]}
-        {actions[SupportedBrowsers.Arc]}
-        {actions[SupportedBrowsers.Opera]}
-        {actions[SupportedBrowsers.Iridium]}
-        {actions[SupportedBrowsers.Orion]}
-        {actions[SupportedBrowsers.Sidekick]}
-        {actions[SupportedBrowsers.Dia]}
-        {actions[SupportedBrowsers.Helium]}
-        {actions[SupportedBrowsers.Comet]}
-        {actions[SupportedBrowsers.ChatGPTAtlas]}
-        {actions[SupportedBrowsers.Zen]}
-        {actions[SupportedBrowsers.Roar]}
+        {Object.values(SupportedBrowsers)
+          .filter(isAvailableOnPlatform)
+          .map((supportedBrowser) => (
+            <Fragment key={supportedBrowser}>{actions[supportedBrowser]}</Fragment>
+          ))}
       </ActionPanel.Section>
     </ActionPanel>
   );
@@ -191,7 +188,10 @@ function ActionOpenPreferences() {
       <Action
         icon={Icon.Gear}
         title="Open Command Preferences"
-        shortcut={{ modifiers: ["cmd"], key: "," }}
+        shortcut={{
+          macOS: { modifiers: ["cmd"], key: "," },
+          Windows: { modifiers: ["ctrl"], key: "," },
+        }}
         onAction={openCommandPreferences}
       />
     </ActionPanel.Section>

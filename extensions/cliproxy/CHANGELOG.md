@@ -1,5 +1,10 @@
 # CLIProxyAPI Changelog
 
+## [Show Cached Quotas During Refresh] - 2026-12-30
+
+- Show cached accounts and quotas while the loading bar tracks the refresh.
+- Keep the last available readings visible and label timeouts in the Provider Quota widget.
+
 ## [Provider Quota Widget] - 2026-12-11
 
 - Show remaining weekly or five-hour quota for selected providers in Raycast’s widget row.

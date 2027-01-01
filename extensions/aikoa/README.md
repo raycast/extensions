@@ -13,6 +13,13 @@ Two commands, wherever you are on your Mac: **Add Task** puts a task in Anytime,
 
 **Add Task** or **Add Task to Today** → type the task → <kbd>Tab</kbd> for a note → <kbd>Return</kbd>.
 
+The title takes the same shorthand as Aikoa itself:
+
+- `Release and training #Acme ~2h` sets the client and the time used. Times can be written as `~90m`, `~1.5h`, `~1h30` or `~1:30`.
+- `Call the dentist at 16:00` sets a reminder, in **Add Task to Today** only: a task in Anytime has no day for it. `@14` and `at 4pm` work too.
+
+These follow the **Time & clients** and **Task reminders** switches in Aikoa's settings. While one is off, its text stays in the title.
+
 "Today" is today in the timezone of your Aikoa settings. With weekends hidden in Aikoa, **Add Task to Today** on a Saturday or Sunday puts the task on Monday, and the message says so.
 
 More in the guide: [aikoa.app/guide/raycast](https://aikoa.app/guide/raycast).

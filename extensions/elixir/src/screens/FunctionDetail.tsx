@@ -8,7 +8,7 @@ const DetailActions = ({
 }: {
   module: string;
   func: Generic;
-}): JSX.Element => {
+}): React.JSX.Element => {
   const functionCall = `${module}.${func.name.replace(/\/.*/g, "()")}`;
 
   return (
