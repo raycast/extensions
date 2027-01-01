@@ -1,10 +1,7 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { runAppleScript } from '@raycast/utils';
 import { CalendarEvent } from './types';
 
-const runScript = promisify(execFile);
-
-// Only static code goes to -e. Calendar and event values arrive as one JSON argument.
+// Calendar and event values arrive as one JSON argument, separate from the script.
 const script = `
 function run(argv) {
   var input = JSON.parse(argv[0]);
@@ -42,6 +39,7 @@ export async function createEvent(item: CalendarEvent, calendarName: string, foc
     reminders: item.reminders || [],
     focus,
   });
-  const { stdout } = await runScript('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, input]);
+  // Calendar may wait for the user to grant automation access on first use.
+  const stdout = await runAppleScript(script, [input], { language: 'JavaScript', timeout: 0 });
   return stdout.trim() !== 'partial';
 }
