@@ -1,6 +1,6 @@
 import { Color, Icon, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
 import { showFailureToast, usePromise, withAccessToken } from "@raycast/utils";
-import { createBeeperOAuth } from "./api";
+import { createBeeperOAuth, signInExpiredOr } from "./api";
 import { followUpClient as client, followUpSettings } from "./follow-ups/client";
 import { loadReplyQueue, networkOf, ReplyItem } from "./follow-ups/core";
 import { ageDays, readHandled } from "./follow-ups/handled";
@@ -20,7 +20,7 @@ async function openConversation(item: ReplyItem) {
   } catch (error) {
     await showFailureToast(error, {
       title: "Could Not Open Conversation",
-      message: "Check that Beeper is running and the API is connected.",
+      message: signInExpiredOr(error, "Check that Beeper is running and the API is connected."),
     });
   }
 }
@@ -72,11 +72,17 @@ function BeeperMenuBar() {
       title={items.length ? `${items.length}${incomplete ? "+" : ""}` : undefined}
       tooltip={
         error
-          ? "Beeper: not connected"
+          ? signInExpiredOr(error, "Beeper: not connected")
           : `${items.length} conversations awaiting your reply${incomplete ? " (scan incomplete)" : ""}`
       }
     >
-      {error ? <MenuBarExtra.Item title="Couldn't reach Beeper" icon={Icon.Warning} onAction={openReviewAll} /> : null}
+      {error ? (
+        <MenuBarExtra.Item
+          title={signInExpiredOr(error, "Couldn't reach Beeper")}
+          icon={Icon.Warning}
+          onAction={openReviewAll}
+        />
+      ) : null}
       {incomplete && data ? (
         <MenuBarExtra.Item
           title="Scan incomplete"
