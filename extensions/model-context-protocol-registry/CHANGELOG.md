@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add eleMusic Create MCP Server] - {PR_MERGE_DATE}
+## [Add eleMusic Create MCP Server] - 2027-01-01
 
 - Add eleMusic Create for editable MIDI, synchronized WAV stems and song planning. Raycast connects directly over HTTP with OAuth. Other clients use the pinned `mcp-remote@0.19.1` proxy.
 
