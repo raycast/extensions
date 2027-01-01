@@ -1,4 +1,5 @@
 import { getOAuthToken } from "../components/withZoomAuth";
+import { findOccurrenceId, type MeetingOccurrence } from "./meetingOccurrences";
 import { mergeMeetingResponses, type MeetingListResponse } from "./meetingResponses";
 
 type BaseMeeting = {
@@ -14,6 +15,7 @@ type BaseMeeting = {
 export type ScheduledMeeting = BaseMeeting & {
   type: 1 | 2 | 8;
   start_time: string;
+  occurrences?: MeetingOccurrence[];
 };
 
 export type RecurringMeetingWithNoFixedTime = BaseMeeting & {
@@ -177,8 +179,27 @@ export async function updateMeeting(meetingId: string, payload: MeetingPayload) 
   });
 }
 
-export async function deleteMeeting(meetingId: string) {
-  await fetchZoomApi(`https://api.zoom.us/v2/meetings/${meetingId}`, "Delete meeting", {
+// Every session of a recurring meeting (type 8) shares the same id, so deleting
+// by id alone removes the whole series. Pass the session's start time to delete
+// only that session.
+export async function deleteMeeting(meetingId: string, sessionStartTime?: string) {
+  let query = "";
+
+  if (sessionStartTime) {
+    const meeting = await getMeeting(meetingId);
+
+    if (meeting.type === 8) {
+      const occurrenceId = findOccurrenceId(meeting.occurrences, sessionStartTime);
+
+      if (!occurrenceId) {
+        throw new Error("Could not find this session of the recurring meeting. Nothing was deleted.");
+      }
+
+      query = `?occurrence_id=${encodeURIComponent(occurrenceId)}`;
+    }
+  }
+
+  await fetchZoomApi(`https://api.zoom.us/v2/meetings/${meetingId}${query}`, "Delete meeting", {
     method: "DELETE",
   });
 }
