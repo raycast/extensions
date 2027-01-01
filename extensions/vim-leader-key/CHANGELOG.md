@@ -1,6 +1,6 @@
 # Changelog
 
-## [Handle fast key sequences] - {PR_MERGE_DATE}
+## [Handle fast key sequences] - 2027-01-01
 
 - Leader Key now follows nested shortcuts even when several keys arrive together.
 
