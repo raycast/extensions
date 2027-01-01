@@ -41,7 +41,7 @@ import {
 } from "./agents-pane";
 import type { Came, Ended, Motion, NextStep, Ticks } from "./agents-pane";
 import { agentsStamp, keptAgents, readAgents } from "./agents-read";
-import { askSaved, clearFiles, keptSaid, lookInTrash, saidOf, trashFolder } from "./agents-run";
+import { askSaved, clearFiles, endedTitle, keptSaid, lookInTrash, saidOf, trashFolder } from "./agents-run";
 import type { RowSaid } from "./agents-run";
 import type { AgentFile } from "./agents-rows";
 import { runConfirmedInMint } from "./confirm-in-mint";
@@ -238,7 +238,7 @@ function Agents({
           wall.held(outcome.heldBytes);
         } else {
           toast.style = outcome.problem ? Toast.Style.Failure : Toast.Style.Success;
-          toast.title = bytes > 0 ? `${formatCompact(bytes)} back · nothing deleted` : "Nothing more to get back";
+          toast.title = endedTitle("optimize", bytes, outcome.problem);
           toast.message = outcome.problem;
         }
         return { way: "optimize", bytes, done: [], whole };
@@ -298,7 +298,7 @@ function Agents({
           wall.held(outcome.heldBytes);
         } else {
           toast.style = outcome.problem ? Toast.Style.Failure : Toast.Style.Success;
-          toast.title = how === "clean" ? `${formatCompact(bytes)} back` : `${formatCompact(bytes)} in the Trash`;
+          toast.title = endedTitle(how, bytes, outcome.problem);
           toast.message = outcome.problem ?? (how === "clean" ? undefined : "Delete it there to get the space");
         }
         return { way: how, bytes, done, whole: done.length === sent.length };

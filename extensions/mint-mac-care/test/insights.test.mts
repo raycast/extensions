@@ -501,25 +501,31 @@ test("a part that could not be read says so in its own place, and ↵ asks for i
     agents: failed("agents", "EACCES: permission denied"),
     memory: failed("memory", "Mint said no"),
   };
-  const ready = { data: { smaller: 1.7 * GB, at: Date.now() } };
+  const ready = { data: { smaller: 1.7 * GB, at: Date.now() }, revalidate: () => asked.push("ready") };
   stub.scene.toasts.length = 0;
   const rows = rowsOf(opened({ ready, whole }));
   assert.deepEqual(
     rows.filter((row) => /-failed$/.test(row.id)).map((row) => [row.id, row.title, ...steps(row)]),
     [
       ["care-failed", "Mint could not read Auto Care", "Try Again", "Open Mint"],
-      ["agents-failed", "Your AI tools could not be measured", "Try Again", "Open Mint"],
+      ["agents-failed", "Could not measure AI tools", "Try Again", "Open Mint"],
       ["memory-failed", "Mint could not read memory", "Try Again", "Open Mint"],
     ],
   );
   // No group row that looks as if Auto Care were still being read, and what was read stays.
   assert.ok(!rows.some((row) => ["optimizable", "rebuildable", "clutter"].includes(row.id)));
   assert.deepEqual(steps(rows[0])[0], "Get Back 1.7 GB");
-  for (const row of rows.filter((one) => /-failed$/.test(one.id)))
+  for (const row of rows.filter((one) => /-failed$/.test(one.id))) {
+    // The whole title shows: about 29 letters fit beside the pane, and a tag would cut it (the VM walk of 2027-01-01).
+    assert.ok(row.title.length <= 29, row.title);
+    assert.equal(row.accessories, undefined);
+    // One press reads every part again, whichever row it was on.
+    asked.length = 0;
     flat(row.actions)
       .find((node) => node.props?.title === "Try Again")
       .props.onAction();
-  assert.deepEqual(asked, ["plans", "agents", "memory"]);
+    assert.deepEqual(asked, ["ready", "plans", "agents", "memory"]);
+  }
   assert.match(rows.find((row) => row.id === "memory-failed").detail.props.markdown, /Mint said no/);
 
   // One toast for the opening, in Mint's words and with Retry, however many reads failed.
@@ -541,6 +547,8 @@ test("a part that could not be read says so in its own place, and ↵ asks for i
   assert.ok(quiet({ ready, whole: { plans: asking, agents: asking, memory: asking } }));
   const plans = { ...failed("plans", "x"), data: { automationAllowed: true, tasks: [] } };
   assert.ok(quiet({ ready, whole: { plans } }));
+  // The AI tools' read ends without an error when the disk was too slow and nothing was kept: that is a failure here too.
+  assert.match(viewSource("mint-insights.tsx"), /const read = await readAgents\(\);[^]*?if \(!read\) throw new Error/);
 });
 
 test("↵ on what is ready runs Optimizable alone, and what apps make again opens Free Disk on that group", () => {

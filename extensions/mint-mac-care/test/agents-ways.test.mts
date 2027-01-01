@@ -51,7 +51,7 @@ import {
 } from "../src/mint-visuals.ts";
 
 register("./raycast-api-hook.mjs", import.meta.url);
-const { clearFiles, inTrash, lookInTrash, saidOf } = await import("../src/agents-run.ts");
+const { clearFiles, endedTitle, inTrash, lookInTrash, saidOf } = await import("../src/agents-run.ts");
 const { Cache } = (await import("./raycast-api-stub.mjs")) as unknown as {
   Cache: new (options: { namespace: string }) => { clear: () => void };
 };
@@ -861,6 +861,28 @@ test("one line's Delete from Trash takes that line alone, also of two that had o
   );
   const after = cameAfter(moved, { way: "delete", bytes: 2 * GB, done: [second], whole: true });
   assert.deepEqual(after.trash, [first], "the other one is still in the Trash on the page");
+});
+
+test("a run that took nothing and was told why says it did not finish, as Get Back Space does", () => {
+  const kept = "2 kept: Mint could not verify that this is still the item you reviewed, so it was kept.";
+  assert.deepEqual(
+    (["optimize", "clean", "trash"] as const).map((how) => [
+      endedTitle(how, 0, kept),
+      endedTitle(how, 5_242_880, kept),
+      endedTitle(how, 5_242_880),
+      endedTitle(how, 0),
+    ]),
+    [
+      [
+        "Mint could not finish",
+        "5 MB back · nothing deleted",
+        "5 MB back · nothing deleted",
+        "Nothing more to get back",
+      ],
+      ["Mint could not finish", "5 MB back", "5 MB back", "0 B back"],
+      ["Mint could not finish", "5 MB in the Trash", "5 MB in the Trash", "0 B in the Trash"],
+    ],
+  );
 });
 
 test("every list says what its search field is for (Raycast's rules)", () => {

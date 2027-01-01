@@ -9,7 +9,8 @@ import type { AgentFile, ScanRow } from "./agents-rows";
 import type { DiskRun, RunOutcome } from "./disk-run";
 import { runningClean, sendClean } from "./free-disk-steps";
 import type { Verify } from "./free-disk-steps";
-import { runMintSurface } from "./mint-cli";
+import { formatCompact, runMintSurface } from "./mint-cli";
+import { COULD_NOT_FINISH } from "./mint-model";
 import type { DiskScan } from "./mint-panes";
 import type { TrashItem, TrashScan } from "./mint-parity";
 import { lastScanStamp } from "./mint-saved";
@@ -126,6 +127,17 @@ export async function clearFiles(input: {
     { verify },
   );
   return { status: "ran", outcome, sent };
+}
+
+/**
+ * What a run on this page says at its end. One that took nothing and was told why did not finish, as in Get Back Space:
+ * "0 B in the Trash" stood over Mint's reason for keeping both files (the VM walk of 2027-01-01).
+ */
+export function endedTitle(how: "optimize" | "clean" | "trash", bytes: number, problem?: string): string {
+  if (bytes <= 0 && problem) return COULD_NOT_FINISH;
+  if (how === "optimize")
+    return bytes > 0 ? `${formatCompact(bytes)} back · nothing deleted` : "Nothing more to get back";
+  return how === "clean" ? `${formatCompact(bytes)} back` : `${formatCompact(bytes)} in the Trash`;
 }
 
 /** A row's size and the Trash's can differ by a file or two; another folder of the same name does not. */

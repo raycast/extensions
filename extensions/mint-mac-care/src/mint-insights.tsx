@@ -67,15 +67,18 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
   // A read that fails says so, as in Mac Status: one toast for the opening, and a row with its own ↵ where it has nothing
   // to show (Raycast's review of #36375). What was kept from before stays.
   const told = useRef(false);
+  /** One press for every part: what stopped one read mostly stopped the others too (the VM walk of 2027-01-01). */
+  const readAgain = () => {
+    told.current = false;
+    ready.revalidate();
+    plans.revalidate();
+    agents.revalidate();
+    memory.revalidate();
+  };
   const failed = (couldNot: string) => (failure: Error) => {
     if (told.current) return;
     told.current = true;
-    void sayReadFailed(failure, couldNot, () => {
-      told.current = false;
-      plans.revalidate();
-      agents.revalidate();
-      memory.revalidate();
-    });
+    void sayReadFailed(failure, couldNot, readAgain);
   };
   const plans = useCachedPromise(
     async (path: string) => runMintSurface<AutoCareJSON>(path, { action: "autocare.list" }, 60_000),
@@ -83,7 +86,16 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
     { keepPreviousData: true, onError: failed(STATUS_WORDS.care) },
   );
   const [before] = useState(() => keptAgents(true)?.answer);
-  const agents = usePromise(async () => (await readAgents())?.answer, [], { onError: failed(STATUS_WORDS.agents) });
+  const agents = usePromise(
+    async () => {
+      const read = await readAgents();
+      // The disk did not answer in time and Mint has no record of the tools: no error of its own, and nothing to list.
+      if (!read) throw new Error(STATUS_WORDS.busy);
+      return read.answer;
+    },
+    [],
+    { onError: failed(STATUS_WORDS.agents) },
+  );
   const record = usePromise(async () => readMemoryRecord());
   const memory = usePromise(
     async (path: string) => runMintSurface<MemoryScan>(path, { action: "memory.scan" }, 60_000),
@@ -167,13 +179,12 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
     />
   );
   const mint = <Action title="Open Mint" icon={Icon.AppWindow} onAction={() => openMint()} />;
-  /** In place of the rows a read did not bring: what happened, and ↵ asks for them again. */
-  const failedRow = (id: string, failure: { title: string; text: string }, retry: () => void) => (
+  /** In place of the rows a read did not bring: what happened, and ↵ asks again. No tag beside it: the title needs the width. */
+  const failedRow = (id: string, failure: { title: string; text: string }) => (
     <List.Item
       id={id}
       icon={{ source: Icon.Warning, tintColor: Color.SecondaryText }}
       title={failure.title}
-      accessories={[{ text: "—" }]}
       detail={<List.Item.Detail markdown={`## ${failure.title}\n\n${escapeMarkdown(failure.text)}`} />}
       actions={
         <ActionPanel>
@@ -181,10 +192,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
             title="Try Again"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => {
-              told.current = false;
-              retry();
-            }}
+            onAction={readAgain}
           />
           {mint}
         </ActionPanel>
@@ -257,7 +265,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
           day.bytes > 0 ? `${formatCompact(day.bytes)} in ${day.days === 1 ? "24 hours" : "7 days"}` : undefined
         }
       >
-        {careFailed ? failedRow("care-failed", careFailed, plans.revalidate) : null}
+        {careFailed ? failedRow("care-failed", careFailed) : null}
         {(careFailed ? [] : groups).map((row) => (
           <List.Item
             key={row.bucket}
@@ -304,7 +312,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
         ))}
       </List.Section>
       <List.Section title="Added this week" subtitle="AI tools">
-        {agentsFailed ? failedRow("agents-failed", agentsFailed, agents.revalidate) : null}
+        {agentsFailed ? failedRow("agents-failed", agentsFailed) : null}
         {weeks.map((week) => (
           <List.Item
             key={week.tool}
@@ -333,7 +341,7 @@ function Insights({ cli, version }: { cli: string; version: MintCLIVersion }) {
           title="Memory"
           subtitle={inMemory ? `${Math.round((inMemory.used / inMemory.total) * 100)}% in use` : undefined}
         >
-          {memoryFailed ? failedRow("memory-failed", memoryFailed, memory.revalidate) : null}
+          {memoryFailed ? failedRow("memory-failed", memoryFailed) : null}
           <List.Item
             id="memory"
             icon={{ source: Icon.MemoryChip, tintColor: PILE_COLORS.idle }}

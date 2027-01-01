@@ -266,7 +266,7 @@ export const STATUS_WORDS = {
   memory: "Mint could not read memory",
   /** Mint Insights: its Auto Care rows, and what the AI tools added. */
   care: "Mint could not read Auto Care",
-  agents: "Your AI tools could not be measured",
+  agents: "Could not measure AI tools",
   /** The detail's last line, beside its key, in place of ⌘⇧A, which needs Mint's answer. */
   tryAgain: "Try again",
 };
