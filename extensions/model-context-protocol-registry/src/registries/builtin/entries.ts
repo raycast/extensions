@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "skip-the-rest",
+    title: "Skip The Rest",
+    description:
+      "Find online software for small teams: say the need, the number of people and the budget, and get what fits, what it costs for that team and what to take instead. Compare software side by side and see changes. Skip The Rest automatically collects prices and product facts from vendor websites using its SkipTheRestReader crawler, which follows robots.txt according to its documentation (https://skiptherest.com/how-we-check). Prices are generally rechecked every 30 days, and each fact includes the source page and last-seen date. Search and compare for free without an account or API key. Two tools submit missing software or report incorrect facts; submissions are reviewed, and published submitted listings require a badge or paid Verified plan ($49/year). Official server run by Skip The Rest. Hosted Streamable HTTP server at https://skiptherest.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://skiptherest.com/static/look/icon-512.png",
+    homepage: "https://skiptherest.com/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://skiptherest.com/mcp"],
+    },
+    remoteUrl: "https://skiptherest.com/mcp",
+  },
+  {
     name: "mettle",
     title: "METTLE Reverse CAPTCHA",
     description:
