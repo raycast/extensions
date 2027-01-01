@@ -1,5 +1,9 @@
 # Browser History Changelog
 
+## [Speed up Open Site] - {PR_MERGE_DATE}
+
+- Open Site now updates its suggestions on every key press instead of waiting for a pause in typing. It reads the history once when it opens, so pages visited after that appear the next time you open it.
+
 ## [Add Open Site command and Windows support] - 2027-01-01
 
 - Added the Open Site command, which works like a browser address bar: it ranks visited sites by match, frequency and recency, opens typed addresses directly and searches the web for anything else. It uses the Chromium browser and profile you used last, including Yandex Browser, Opera GX, Cốc Cốc, 360 Speed, QQ Browser and Sogou Explorer.

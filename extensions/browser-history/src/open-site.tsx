@@ -1,12 +1,12 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List } from "@raycast/api";
 import { useSQL } from "@raycast/utils";
 import { join } from "path";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
 import { HistoryRow, suggest, Suggestion } from "./rank";
-import { candidatesQuery } from "./sql";
+import { CHROMIUM_HISTORY_QUERY } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
 
@@ -32,13 +32,15 @@ export default function Command() {
   const { searchEngine } = getPreferenceValues<Preferences.OpenSite>();
   const [searchText, setSearchText] = useState("");
   const database = detected ? join(detected.profile, "History") : "";
-  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(
-    database,
-    candidatesQuery(searchText),
-    { execute: !!detected },
-  );
+  // Read once per launch: an open browser locks its history, so every query copies the whole file.
+  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(database, CHROMIUM_HISTORY_QUERY, {
+    execute: !!detected,
+  });
 
-  const suggestions = suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE);
+  const suggestions = useMemo(
+    () => suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE),
+    [searchText, data, searchEngine],
+  );
   const historyOrigins = suggestions.filter(({ kind }) => kind === "history").map(({ url }) => originOf(url));
   const favicons = useLocalFavicons(detected?.profile, [...new Set(historyOrigins)].filter(Boolean));
 
@@ -50,7 +52,6 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       isLoading={isLoading}
       searchBarPlaceholder="Site or search query"
-      throttle
     >
       {!detected && (
         <List.EmptyView

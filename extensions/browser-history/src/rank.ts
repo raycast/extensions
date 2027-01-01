@@ -24,6 +24,7 @@ const SUBSTRING_MATCH = 10;
 
 const DAY_MS = 86_400_000;
 
+const MAX_RANKED_ROWS = 500;
 const MAX_HISTORY_SUGGESTIONS = 30;
 
 // Names like "node.js" read as addresses, but these are not top-level domains (unlike .py, .md or .sh).
@@ -101,8 +102,21 @@ function withHomePages(rows: HistoryRow[]): HistoryRow[] {
 /** Strong matches come before the web search, so they also come before all weaker ones. */
 const isStrong = ({ match }: RankedRow) => match >= WORD_PREFIX_MATCH;
 
-function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
-  return withHomePages(rows)
+/** The most visited rows that have every word in the title or address; the exact order is decided by the ranking. */
+function findCandidates(query: string, rowsByVisits: HistoryRow[]): HistoryRow[] {
+  const terms = query.toLowerCase().split(/\s+/);
+  const candidates: HistoryRow[] = [];
+  for (const row of rowsByVisits) {
+    const url = row.url.toLowerCase();
+    const title = row.title.toLowerCase();
+    if (terms.every((term) => url.includes(term) || title.includes(term))) candidates.push(row);
+    if (candidates.length === MAX_RANKED_ROWS) break;
+  }
+  return candidates;
+}
+
+function rank(query: string, rowsByVisits: HistoryRow[], now: number): RankedRow[] {
+  return withHomePages(findCandidates(query, rowsByVisits))
     .map((row) => {
       const match = query ? matchLevel(query, row) : SUBSTRING_MATCH;
       const address = withoutScheme(row.url);
@@ -113,10 +127,15 @@ function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
     .sort((a, b) => Number(isStrong(b)) - Number(isStrong(a)) || b.score - a.score);
 }
 
-/** Best guess first, so that a single Enter does the right thing. */
-export function suggest(query: string, rows: HistoryRow[], searchUrlTemplate: string, now = Date.now()): Suggestion[] {
+/** Best guess first, so that a single Enter does the right thing. Expects the most visited rows first. */
+export function suggest(
+  query: string,
+  rowsByVisits: HistoryRow[],
+  searchUrlTemplate: string,
+  now = Date.now(),
+): Suggestion[] {
   const trimmedQuery = query.trim();
-  const ranked = rank(trimmedQuery, rows, now).slice(0, MAX_HISTORY_SUGGESTIONS);
+  const ranked = rank(trimmedQuery, rowsByVisits, now).slice(0, MAX_HISTORY_SUGGESTIONS);
   const history = ranked.map(({ suggestion }) => suggestion);
   if (!trimmedQuery) return history;
 
