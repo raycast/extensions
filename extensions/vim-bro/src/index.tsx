@@ -76,6 +76,7 @@ function CommandForm({ original, refresh }: { original?: PersonalCommand; refres
       <Form.TextField
         id="text"
         title="Description"
+        placeholder="Copy the entire buffer to the clipboard"
         defaultValue={original?.text}
         onChange={() => setError(undefined)}
       />
@@ -84,7 +85,7 @@ function CommandForm({ original, refresh }: { original?: PersonalCommand; refres
 }
 
 export default function CommandSearch() {
-  const { data: personal = [], isLoading: loadingCommands, revalidate } = usePromise(readCommands);
+  const { data: personal = [], isLoading: loadingCommands, error, revalidate } = usePromise(readCommands);
   const commandGroups: CommandGroup[] = [{ key: "My commands", commands: personal }, ...commandsRaw];
 
   const [searchText, setSearchText] = useState("");
@@ -125,7 +126,6 @@ export default function CommandSearch() {
       isLoading={isLoading || loadingCommands}
       filtering={false}
       onSearchTextChange={setSearchText}
-      navigationTitle="Search Vim Commands"
       searchBarPlaceholder="Learn new command by searching it here."
       searchBarAccessory={
         <List.Dropdown tooltip="Filter" onChange={setFilter}>
@@ -134,7 +134,20 @@ export default function CommandSearch() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView title="No Commands Found" actions={<ActionPanel>{addCommand}</ActionPanel>} />
+      {error ? (
+        <List.Item
+          title="Could Not Load Personal Commands"
+          subtitle={error.message}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView title="No Commands Found" actions={<ActionPanel>{addCommand}</ActionPanel>} />
+      )}
       {filteredList.map((commandGroup: CommandGroup) => {
         const key = commandGroup.key;
         const commands = commandGroup.commands.filter(
