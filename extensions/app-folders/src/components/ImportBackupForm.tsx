@@ -52,11 +52,14 @@ export function ImportBackupForm({ onImported }: ImportBackupFormProps) {
           }
 
           const resolvedMode = values.mode === "replace" ? "replace" : "merge";
-          const importedCount = await importFoldersJSON(rawJson, resolvedMode);
+          const { importedCount, resetBrowserCount } = await importFoldersJSON(
+            rawJson,
+            resolvedMode,
+          );
           await showToast({
             style: Toast.Style.Success,
             title: t.importSuccessTitle,
-            message: t.importSuccessMessage(importedCount),
+            message: t.importSuccessMessage(importedCount, resetBrowserCount),
           });
           await onImported();
           pop();

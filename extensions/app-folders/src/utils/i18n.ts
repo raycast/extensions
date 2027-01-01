@@ -214,8 +214,11 @@ export const t = {
   importModeReplace: "Replace (Overwrite all current folders)",
   importSubmit: "Restore Folders",
   importSuccessTitle: "Backup Restored",
-  importSuccessMessage: (count: number) =>
-    `Successfully restored ${count} ${count === 1 ? "folder" : "folders"}.`,
+  importSuccessMessage: (count: number, resetBrowserCount = 0) => {
+    const base = `Successfully restored ${count} ${count === 1 ? "folder" : "folders"}.`;
+    if (resetBrowserCount <= 0) return base;
+    return `${base} ${resetBrowserCount} ${resetBrowserCount === 1 ? "link was" : "links were"} reset to the default browser because the saved browser was not found.`;
+  },
   importErrorInvalidJson: "Invalid backup JSON format. Please check your data.",
   resetFoldersAction: "Reset All Folders to Default",
   resetFoldersConfirmTitle: "Reset All Folders to Default?",

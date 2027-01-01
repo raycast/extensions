@@ -872,12 +872,27 @@ export function isUsableBrowserTarget(
 export async function resolveVerifiedBrowserTarget(
   browserTarget?: string,
 ): Promise<string | undefined> {
-  const browsers = await getInstalledBrowsers();
-  const matched = findMatchingBrowser(browserTarget, browsers);
-  if (!matched || !isUsableBrowserTarget(matched.path, [matched])) {
+  const cachedMatched = findMatchingBrowser(
+    browserTarget,
+    await getInstalledBrowsers(),
+  );
+  if (
+    cachedMatched &&
+    isUsableBrowserTarget(cachedMatched.path, [cachedMatched])
+  ) {
+    return cachedMatched.path;
+  }
+  const freshMatched = findMatchingBrowser(
+    browserTarget,
+    await getInstalledBrowsers(true),
+  );
+  if (
+    !freshMatched ||
+    !isUsableBrowserTarget(freshMatched.path, [freshMatched])
+  ) {
     return undefined;
   }
-  return matched.path;
+  return freshMatched.path;
 }
 
 function resolveCanonicalAppKey(
@@ -919,13 +934,16 @@ export async function getInstalledBrowsers(
   if (!forceRefresh && pendingInstalledBrowsersPromise) {
     return pendingInstalledBrowsersPromise;
   }
+  if (forceRefresh && pendingInstalledBrowsersPromise) {
+    await pendingInstalledBrowsersPromise.catch(() => {});
+  }
 
   pendingInstalledBrowsersPromise = (async () => {
     const byKey = new Map<string, BrowserOption>();
     const seenCanonical = new Set<string>();
     const [urlApps, scannedApps] = await Promise.all([
       getApplications("https://example.com").catch(() => []),
-      scanInstalledApps().catch(() => []),
+      scanInstalledApps(forceRefresh).catch(() => []),
     ]);
     const allApps =
       urlApps.length === 0 ? await getApplications().catch(() => []) : [];

@@ -677,6 +677,11 @@ export async function duplicateFolder(
   });
 }
 
+export interface ImportFoldersResult {
+  importedCount: number;
+  resetBrowserCount: number;
+}
+
 /**
  * Imports and restores folders from a JSON backup atomically.
  * Reconciles duplicate IDs and slot assignments within the backup and against existing folders.
@@ -684,7 +689,7 @@ export async function duplicateFolder(
 export async function importFoldersJSON(
   jsonString: string,
   mode: "merge" | "replace" = "merge",
-): Promise<number> {
+): Promise<ImportFoldersResult> {
   if (Buffer.byteLength(jsonString, "utf8") > MAX_BACKUP_FILE_BYTES) {
     throw new Error(t.importErrorFileTooLarge);
   }
@@ -714,11 +719,12 @@ export async function importFoldersJSON(
   );
   const browserValidator = hasOpenWithApp ? await import("./apps") : null;
   const installedBrowsers = browserValidator
-    ? await browserValidator.getInstalledBrowsers()
+    ? await browserValidator.getInstalledBrowsers(true)
     : [];
 
   const seenBackupIds = new Set<string>();
   const seenBackupSlots = new Set<number>();
+  const resetBrowserKeys = new Set<string>();
   const validated: Folder[] = [];
 
   for (const item of parsed) {
@@ -801,16 +807,21 @@ export async function importFoldersJSON(
               .slice(0, 30)
           : undefined;
 
-        const safeOpenWithApp =
+        const hasRawOpenWithApp =
           resolvedType === "url" &&
           /^https?:\/\//i.test(safePath) &&
           typeof a.openWithApp === "string" &&
-          browserValidator
+          a.openWithApp.trim().length > 0;
+        const safeOpenWithApp =
+          hasRawOpenWithApp && browserValidator
             ? browserValidator.findMatchingBrowser(
                 a.openWithApp,
                 installedBrowsers,
               )?.path
             : undefined;
+        if (hasRawOpenWithApp && !safeOpenWithApp) {
+          resetBrowserKeys.add(`${rawId}\0${dedupeKey}`);
+        }
 
         validApps.push({
           id: typeof a.id === "string" && a.id.trim() ? a.id : safePath,
@@ -882,7 +893,10 @@ export async function importFoldersJSON(
   return withStorageLock(async () => {
     if (mode === "replace") {
       await saveFoldersUnlocked(validated);
-      return validated.length;
+      return {
+        importedCount: validated.length,
+        resetBrowserCount: resetBrowserKeys.size,
+      };
     }
 
     // Merge mode: read existing folders and reconcile IDs and slots
@@ -896,6 +910,7 @@ export async function importFoldersJSON(
         .map((f) => f.slot)
         .filter((s): s is number => typeof s === "number"),
     );
+    let resetBrowserCount = 0;
 
     for (const val of validated) {
       const existing = currentByName.get(val.name.toLowerCase());
@@ -906,6 +921,18 @@ export async function importFoldersJSON(
         const newApps = val.apps.filter(
           (a) => !existingPaths.has(normalizePathKey(a.path)),
         );
+        for (const added of newApps) {
+          if (
+            resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)
+          ) {
+            resetBrowserCount += 1;
+          }
+        }
+        for (const added of newApps) {
+          if (resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)) {
+            resetBrowserCount += 1;
+          }
+        }
         existing.apps.push(...newApps);
         if (
           existing.slot === undefined &&
@@ -916,6 +943,18 @@ export async function importFoldersJSON(
           usedSlots.add(val.slot);
         }
       } else {
+        for (const added of val.apps) {
+          if (
+            resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)
+          ) {
+            resetBrowserCount += 1;
+          }
+        }
+        for (const added of val.apps) {
+          if (resetBrowserKeys.has(`${val.id}\0${normalizePathKey(added.path)}`)) {
+            resetBrowserCount += 1;
+          }
+        }
         // Assign a fresh ID if the imported ID collides with an existing (e.g. renamed) folder
         let reconciledId = val.id;
         while (usedIds.has(reconciledId)) {
@@ -944,7 +983,7 @@ export async function importFoldersJSON(
     }
 
     await saveFoldersUnlocked(current);
-    return validated.length;
+    return { importedCount: validated.length, resetBrowserCount };
   });
 }
 
