@@ -133,6 +133,21 @@ describe("launchFirefox on Windows (via openNewTab)", () => {
     });
   });
 
+  it("spawns the LibreWolf executable when found at its known install path", async () => {
+    setBrowserApp("LibreWolf");
+    mockExistingPaths(["C:\\Program Files\\LibreWolf\\librewolf.exe"]);
+    mockSpawnSuccess();
+
+    const result = await openNewTab(null);
+
+    expect(result).toBe("success");
+    expect(spawn).toHaveBeenCalledWith(
+      "C:\\Program Files\\LibreWolf\\librewolf.exe",
+      ["about:newtab"],
+      expect.anything(),
+    );
+  });
+
   it("spawns the Firefox Nightly executable when found at its known install path", async () => {
     setBrowserApp("Firefox Nightly");
     mockExistingPaths(["C:\\Program Files\\Firefox Nightly\\firefox.exe"]);

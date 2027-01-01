@@ -16,6 +16,15 @@ const body = (tree) => tree.navigationStack.body;
 const actions = (tree) => tree.actions?.sections.flatMap((section) => section.items) || [];
 const page = (title) => (tree) => body(tree).navigationTitle === title && !body(tree).isLoading;
 const field = (tree, id) => body(tree).items?.find((item) => item.id === id);
+const value = (tree, id) => field(tree, id)?.value?.value;
+let eventCount = 0;
+
+async function change(app, id, next) {
+  const target = field(app.tree, id);
+  assert.ok(target, `field ${id} exists`);
+  await app.callback(target.onChange, { value: next, eventCount: ++eventCount });
+  await app.waitFor((tree) => value(tree, id) === next, `field ${id}=${next}`);
+}
 
 async function action(app, title, data) {
   const item = await app.waitFor((tree) => actions(tree).find((item) => item.title === title), title);
@@ -145,6 +154,171 @@ test("Ask retries without a saved reasoning effort the Responses API rejects", n
     api.requests.map(({ body }) => body.reasoning),
     [{ effort: "high" }, undefined],
   );
+});
+
+test("global reasoning effort applies to Responses API requests without a model override", native, async (t) => {
+  const api = await provider(t);
+  const app = await launch("ask", {}, { reasoningEffort: "low" }, { openAiBaseUrl: api.prefs.apiEndpoint });
+  t.after(app.close);
+  await app.waitFor(page("Ask"));
+  await app.callback(body(app.tree).onSearchTextChange, { value: "Hello", eventCount: ++eventCount });
+  await action(app, "Get Answer");
+  await app.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+  assert.equal(api.requests.length, 1);
+  assert.equal(api.requests[0].path, "/v1/responses");
+  assert.deepEqual(api.requests[0].body.reasoning, { effort: "low" });
+});
+
+test(
+  "global reasoning effort applies to custom endpoint Chat Completions and none stays omitted",
+  native,
+  async (t) => {
+    const api = await provider(t);
+    for (const [reasoningEffort, expected] of [
+      ["minimal", "minimal"],
+      ["xhigh", "xhigh"],
+      ["none", undefined],
+    ]) {
+      const app = await launch("ask", {}, { ...api.prefs, reasoningEffort });
+      try {
+        await app.waitFor(page("Ask"));
+        await app.callback(body(app.tree).onSearchTextChange, { value: "Hello", eventCount: ++eventCount });
+        await action(app, "Get Answer");
+        await app.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+        const request = api.requests.at(-1);
+        assert.equal(request.path, "/v1/chat/completions");
+        assert.equal(request.body.reasoning_effort, expected, "reasoning_effort for global " + reasoningEffort);
+      } finally {
+        await app.close();
+      }
+    }
+  },
+);
+
+test("a model reasoning override wins over the global setting on Responses and Chat Completions", native, async (t) => {
+  const api = await provider(t);
+  const overrideModel = {
+    id: "default",
+    name: "Default",
+    option: "gpt-6-luna",
+    prompt: "Help",
+    temperature: "1",
+    enableReasoningEffortChange: true,
+    reasoningEffort: "high",
+  };
+  const storage = { models: JSON.stringify({ default: overrideModel }) };
+  const responsesApp = await launch(
+    "ask",
+    storage,
+    { reasoningEffort: "low" },
+    { openAiBaseUrl: api.prefs.apiEndpoint },
+  );
+  try {
+    await responsesApp.waitFor(page("Ask"));
+    await responsesApp.callback(body(responsesApp.tree).onSearchTextChange, {
+      value: "Hello",
+      eventCount: ++eventCount,
+    });
+    await action(responsesApp, "Get Answer");
+    await responsesApp.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+    assert.equal(api.requests[0].path, "/v1/responses");
+    assert.deepEqual(api.requests[0].body.reasoning, { effort: "high" });
+  } finally {
+    await responsesApp.close();
+  }
+  const completionsApp = await launch("ask", storage, { ...api.prefs, reasoningEffort: "low" });
+  try {
+    await completionsApp.waitFor(page("Ask"));
+    await completionsApp.callback(body(completionsApp.tree).onSearchTextChange, {
+      value: "Hello",
+      eventCount: ++eventCount,
+    });
+    await action(completionsApp, "Get Answer");
+    await completionsApp.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+    assert.equal(api.requests[1].path, "/v1/chat/completions");
+    assert.equal(api.requests[1].body.reasoning_effort, "high");
+  } finally {
+    await completionsApp.close();
+  }
+});
+
+test("global reasoning effort none leaves Responses requests without a reasoning setting", native, async (t) => {
+  const api = await provider(t);
+  const app = await launch("ask", {}, { reasoningEffort: "none" }, { openAiBaseUrl: api.prefs.apiEndpoint });
+  t.after(app.close);
+  await app.waitFor(page("Ask"));
+  await app.callback(body(app.tree).onSearchTextChange, { value: "Hello", eventCount: ++eventCount });
+  await action(app, "Get Answer");
+  await app.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+  assert.equal(api.requests.length, 1);
+  assert.equal(api.requests[0].path, "/v1/responses");
+  assert.equal("reasoning" in api.requests[0].body, false);
+});
+
+test("an explicit model override to none is not replaced by the global effort", native, async (t) => {
+  const api = await provider(t);
+  const noneModel = {
+    id: "default",
+    name: "Default",
+    option: "gpt-6-luna",
+    prompt: "Help",
+    temperature: "1",
+    enableReasoningEffortChange: true,
+    reasoningEffort: "none",
+  };
+  const storage = { models: JSON.stringify({ default: noneModel }) };
+  const responsesApp = await launch(
+    "ask",
+    storage,
+    { reasoningEffort: "high" },
+    { openAiBaseUrl: api.prefs.apiEndpoint },
+  );
+  try {
+    await responsesApp.waitFor(page("Ask"));
+    await responsesApp.callback(body(responsesApp.tree).onSearchTextChange, {
+      value: "Hello",
+      eventCount: ++eventCount,
+    });
+    await action(responsesApp, "Get Answer");
+    await responsesApp.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+    assert.equal(api.requests[0].path, "/v1/responses");
+    assert.deepEqual(api.requests[0].body.reasoning, { effort: "none" });
+  } finally {
+    await responsesApp.close();
+  }
+  const completionsApp = await launch("ask", storage, { ...api.prefs, reasoningEffort: "high" });
+  try {
+    await completionsApp.waitFor(page("Ask"));
+    await completionsApp.callback(body(completionsApp.tree).onSearchTextChange, {
+      value: "Hello",
+      eventCount: ++eventCount,
+    });
+    await action(completionsApp, "Get Answer");
+    await completionsApp.waitFor((tree) => JSON.stringify(tree).includes("Fixture answer"));
+    assert.equal(api.requests[1].path, "/v1/chat/completions");
+    assert.equal(api.requests[1].body.reasoning_effort, undefined);
+  } finally {
+    await completionsApp.close();
+  }
+});
+
+test("the model form shows the global reasoning effort fallback and offers every effort", native, async (t) => {
+  const app = await launch("model", {}, { reasoningEffort: "medium" });
+  t.after(app.close);
+  await app.waitFor(page("Models"));
+  await action(app, "Create Model");
+  await app.waitFor(page("Create Model"));
+  assert.equal(value(app.tree, "enableReasoningEffortChange"), false);
+  assert.match(field(app.tree, "enableReasoningEffortChange").info, /global Reasoning Effort setting \(medium\)/);
+  await change(app, "enableReasoningEffortChange", true);
+  assert.equal(value(app.tree, "reasoningEffort"), "medium");
+  assert.deepEqual(
+    field(app.tree, "reasoningEffort")
+      .menu.sections.flatMap((section) => section.items)
+      .map((item) => item.id),
+    ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+  );
+  assert.match(field(app.tree, "enableReasoningEffortChange").info, /Customizes reasoning effort/);
 });
 
 test("Ask keeps a remembered provider model while discovery is delayed", native, async (t) => {

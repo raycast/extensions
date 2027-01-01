@@ -1,6 +1,6 @@
 import { decodeHtml } from "../charset.js";
 import { LinkContext, LinkLoadError } from "../link-context.js";
-import { HttpError, SafeFetchOptions, SafeResponse, safeFetch } from "../safe-fetch.js";
+import { HttpError, OWN_USER_AGENT, SafeFetchOptions, SafeResponse, safeFetch } from "../safe-fetch.js";
 import { PageArticle, readArticle } from "./page.js";
 
 // The Internet Archive's saved copy of a page, for when the live page won't
@@ -9,11 +9,6 @@ import { PageArticle, readArticle } from "./page.js";
 // allow to be archived.
 
 const TIMEOUT_MS = 30_000;
-/**
- * web.archive.org answers a browser User-Agent over HTTP/1.1 with HTTP 429
- * (it looks like a bot posing as a browser), so the reader says who it is.
- */
-const USER_AGENT = "Mozilla/5.0 (compatible; TheDownloader; Raycast extension)";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export type Snapshot = {
@@ -48,10 +43,13 @@ export function parseAvailability(json: unknown, url: string): Snapshot | undefi
   };
 }
 
-/** safeFetch, with the Internet Archive's rate limits and outages in plain words. */
+/**
+ * safeFetch, with the Internet Archive's rate limits and outages in plain words. web.archive.org turns away a browser's
+ * name, so the reader says at once who it is.
+ */
 async function fromArchive(url: string, options: SafeFetchOptions): Promise<SafeResponse> {
   try {
-    return await safeFetch(url, { ...options, userAgent: USER_AGENT });
+    return await safeFetch(url, { ...options, userAgent: OWN_USER_AGENT });
   } catch (error) {
     if (error instanceof HttpError && [429, 502, 503, 504].includes(error.status)) {
       throw new LinkLoadError(`The Internet Archive is busy right now (HTTP ${error.status}). Try again in a minute.`);

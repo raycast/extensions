@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { XMLParser } from "fast-xml-parser";
 import { useAI, useFetch } from "@raycast/utils";
-import { ActionPanel, Action, List, Icon, environment, AI, Detail } from "@raycast/api";
+import { ActionPanel, Action, List, Icon, environment, AI, Detail, Keyboard } from "@raycast/api";
+
+const summaryShortcut: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+};
 
 export default function Command() {
   const [searchText, setSearchText] = useState("");
@@ -89,7 +94,7 @@ function SearchListItem({ searchResult }: { searchResult: SearchResult }) {
               <Action.Push
                 title="View Summary"
                 icon={Icon.Paragraph}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
+                shortcut={summaryShortcut}
                 target={<Summary searchResult={searchResult} />}
               />
             )}
@@ -131,15 +136,11 @@ function Summary({ searchResult }: { searchResult: SearchResult }) {
               }://extensions/raycast/raycast-ai/ai-chat?fallbackText=${encodeURIComponent(prompt)}`}
             />
             <DefaultActions searchResult={searchResult} />
-            <Action.CopyToClipboard
-              shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
-              title="Copy Summary To Clipboard"
-              content={data}
-            />
+            <Action.CopyToClipboard shortcut={summaryShortcut} title="Copy Summary to Clipboard" content={data} />
             {code?.[1] ? (
               <Action.CopyToClipboard
-                shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                title="Copy Snippet To Clipboard"
+                shortcut={Keyboard.Shortcut.Common.Copy}
+                title="Copy Snippet to Clipboard"
                 content={code[1].replace(/`{3}/g, "")}
               />
             ) : null}

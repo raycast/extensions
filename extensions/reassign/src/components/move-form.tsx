@@ -32,7 +32,7 @@ export function MoveForm(props: { event: ScheduleEvent; onMove: (op: UpdateOp) =
       await showToast({
         style: Toast.Style.Failure,
         title: "Choose a start time",
-        message: "Pick a date and time to move the block to.",
+        message: "Pick a date and time to move the activity to.",
       });
       return;
     }
@@ -66,14 +66,14 @@ export function MoveForm(props: { event: ScheduleEvent; onMove: (op: UpdateOp) =
 
   return (
     <Form
-      navigationTitle={`Move “${event.name || "block"}”`}
+      navigationTitle={`Move “${event.name || "activity"}”`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Move Block" icon={Icon.Clock} onSubmit={submit} />
+          <Action.SubmitForm title="Move Activity" icon={Icon.Clock} onSubmit={submit} />
         </ActionPanel>
       }
     >
-      <Form.Description title="Block" text={event.name || "(untitled)"} />
+      <Form.Description title="Activity" text={event.name || "(untitled)"} />
       <Form.DatePicker
         id="start"
         title="New start"

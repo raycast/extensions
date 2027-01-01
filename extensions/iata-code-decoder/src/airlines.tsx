@@ -1,48 +1,45 @@
-import { ActionPanel, Action, List, showToast, Toast } from "@raycast/api";
-import { useState, useEffect, useRef, useCallback } from "react";
-import fetch, { AbortError } from "node-fetch";
-import { AbortSignal as NodeFetchAbortSignal } from "./types";
-import { first } from "./utils";
+import { Action, ActionPanel, environment, Icon, Keyboard, List } from "@raycast/api";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { useMemo, useState } from "react";
+import { createAirlineIndex, search, type Airline } from "./search";
+import { flagEmoji, PAGE_SIZE } from "./utils";
 
-export interface Airline {
-  id: string;
-  name: string;
-  iataCode: string;
-  logoLockupUrl?: string;
-  logoSymbolUrl?: string;
-  conditionsOfCarriageUrl?: string;
-}
-
-interface AirlineSearchState {
-  results: Airline[];
-  isLoading: boolean;
-}
-
-interface AirlineSearchSuccessResponse {
-  data: Airline[];
-}
-
-interface AirlineSearchErrorResponse {
-  data: {
-    error: string;
-  };
-}
-
-type AirlineSearchResponse = AirlineSearchSuccessResponse | AirlineSearchErrorResponse;
+const data: { airlines: Airline[]; updatedAt: string } = JSON.parse(
+  readFileSync(join(environment.assetsPath, "airlines.json"), "utf8"),
+);
+const airlineIndex = createAirlineIndex(data.airlines);
 
 export default function Command() {
-  const { state, search } = useSearch();
+  const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const airlines = useMemo(() => search(airlineIndex, query), [query]);
 
   return (
     <List
-      isLoading={state.isLoading}
-      onSearchTextChange={search}
-      searchBarPlaceholder="Enter airline IATA code..."
-      throttle
+      searchBarPlaceholder="Search IATA code, airline, or country…"
+      filtering={false}
+      onSearchTextChange={(text) => {
+        setQuery(text);
+        setVisibleCount(PAGE_SIZE);
+      }}
+      pagination={{
+        pageSize: PAGE_SIZE,
+        hasMore: visibleCount < airlines.length,
+        onLoadMore: () => setVisibleCount((count) => count + PAGE_SIZE),
+      }}
     >
-      <List.Section title="Airlines" subtitle={state.results.length + ""}>
-        {state.results.map((airline) => (
-          <AirlineListItem key={airline.id} airline={airline} />
+      <List.EmptyView
+        icon={Icon.Airplane}
+        title="No airlines found"
+        description="Try a two-character code such as B6, an airline name, or a callsign."
+      />
+      <List.Section
+        title={query.trim() ? "Matching Airlines" : "All Airlines"}
+        subtitle={`${airlines.length.toLocaleString()} · Wikidata · ${data.updatedAt}`}
+      >
+        {airlines.slice(0, visibleCount).map((airline) => (
+          <AirlineListItem key={`${airline.id}-${airline.iata}`} airline={airline} />
         ))}
       </List.Section>
     </List>
@@ -50,101 +47,40 @@ export default function Command() {
 }
 
 function AirlineListItem({ airline }: { airline: Airline }) {
+  const details = [
+    `${airline.iata} — ${airline.name}`,
+    airline.country,
+    airline.icao && `ICAO: ${airline.icao}`,
+    airline.callsign && `Callsign: ${airline.callsign}`,
+    airline.defunct && "Defunct",
+  ].filter(Boolean);
+
   return (
     <List.Item
-      title={airline.iataCode}
+      id={`${airline.id}-${airline.iata}`}
+      title={airline.iata}
       subtitle={airline.name}
-      icon={airline.logoSymbolUrl}
+      accessories={[
+        ...(airline.defunct ? [{ tag: "Defunct" }] : []),
+        { text: `${airline.country} ${flagEmoji(airline.countryCode)}`.trim() },
+      ]}
       actions={
         <ActionPanel>
-          <ActionPanel.Section>
-            <Action.CopyToClipboard title="Copy Name to Clipboard" content={airline.name} />
-            {airline.conditionsOfCarriageUrl && (
-              <Action.OpenInBrowser title="Open Conditions of Carriage" url={airline.conditionsOfCarriageUrl} />
-            )}
-          </ActionPanel.Section>
+          <Action.CopyToClipboard title="Copy IATA Code" content={airline.iata} />
+          <Action.CopyToClipboard
+            title="Copy Name to Clipboard"
+            content={airline.name}
+            shortcut={{ key: "c", modifiers: ["cmd"] }}
+          />
+          <Action.CopyToClipboard
+            title="Copy Airline Details"
+            content={details.join("\n")}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+          />
+          {airline.website && <Action.OpenInBrowser title="Open Website" url={airline.website} />}
+          <Action.OpenInBrowser title="View on Wikidata" url={`https://www.wikidata.org/wiki/${airline.id}`} />
         </ActionPanel>
       }
     />
   );
-}
-
-function useSearch(): { state: AirlineSearchState; search: (text: string) => void } {
-  const [state, setState] = useState<AirlineSearchState>({ results: [], isLoading: true });
-  const cancelRef = useRef<AbortController | null>(null);
-
-  const search = useCallback(
-    async function search(searchText: string) {
-      cancelRef.current?.abort();
-      cancelRef.current = new AbortController();
-
-      if (searchText === "") {
-        return setState((oldState) => ({
-          ...oldState,
-          isLoading: false,
-          results: [],
-        }));
-      }
-
-      setState((oldState) => ({
-        ...oldState,
-        isLoading: true,
-      }));
-      try {
-        const results = await performSearch(searchText, cancelRef.current.signal);
-        setState((oldState) => ({
-          ...oldState,
-          results: first(results, 50),
-          isLoading: false,
-        }));
-      } catch (error) {
-        setState((oldState) => ({
-          ...oldState,
-          isLoading: false,
-        }));
-
-        if (error instanceof AbortError) {
-          return;
-        }
-
-        console.error("Search error", error);
-        showToast({ style: Toast.Style.Failure, title: "Oops! Something went wrong.", message: String(error) });
-      }
-    },
-    [cancelRef, setState]
-  );
-
-  useEffect(() => {
-    search("");
-    return () => {
-      cancelRef.current?.abort();
-    };
-  }, []);
-
-  return {
-    state: state,
-    search: search,
-  };
-}
-
-async function performSearch(searchText: string, signal: AbortSignal): Promise<Airline[]> {
-  const params = new URLSearchParams();
-  params.append("query", searchText);
-
-  const response = await fetch("https://iata-code-decoder-api.timrogers.co.uk/airlines" + "?" + params.toString(), {
-    method: "get",
-    // Typescript's idea of an AbortSignal and node-fetch's idea of an AbortSignal
-    // don't seem to match. This handles it.
-    signal: signal as NodeFetchAbortSignal,
-  });
-
-  const json = (await response.json()) as AirlineSearchResponse;
-
-  if (!response.ok) {
-    throw new Error(response.statusText);
-  } else if ("error" in json.data) {
-    throw new Error(json.data.error);
-  } else {
-    return json.data;
-  }
 }

@@ -55,7 +55,7 @@ const categories = {
   legal: "Legal & Compliance",
   marketing: "Marketing & Analytics",
   payments: "Payments",
-  post: "Post and Shipping",
+  postal: "Post and Shipping",
   remote: "Remote Access",
   retail: "Retail",
   security: "Security",

@@ -1,9 +1,9 @@
 import { LaunchProps, Toast, environment, getSelectedText, showToast } from "@raycast/api";
-import figlet, { Fonts } from "figlet";
+import figlet from "figlet";
 import fs from "fs";
 import path from "path";
 
-export async function renderFiglet(figletFont: Fonts, text: string) {
+export async function renderFiglet(figletFont: string, text: string) {
   try {
     figlet.parseFont(figletFont, fs.readFileSync(path.join(environment.assetsPath, `fonts/${figletFont}.flf`), "utf8"));
     return figlet.textSync(text, { font: figletFont });

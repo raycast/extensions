@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from "react";
-import { Form, ActionPanel, Action, showToast, Toast, popToRoot, LocalStorage } from "@raycast/api";
+import { Form, ActionPanel, Action, Icon, showToast, Toast, popToRoot, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
-import { addMovie, getRootFolders, getQualityProfiles } from "@/lib/hooks/useRadarrAPI";
+import { addMovie, getRootFolders, getQualityProfiles, getTags } from "@/lib/hooks/useRadarrAPI";
 import {
   LAST_ADD_MOVIE_OPTIONS_KEY,
   loadRememberedAddMovieOptions,
   type RememberedAddMovieOptions,
 } from "@/lib/utils/add-movie-options";
 import { formatMovieTitle } from "@/lib/utils/formatting";
-import type { MovieLookup } from "@/lib/types/movie";
+import type { MovieLookup, Tag } from "@/lib/types/movie";
 import type { RadarrInstance } from "@/lib/types/config";
 
 interface AddMovieFormProps {
@@ -21,11 +22,13 @@ interface FormValues {
   rootFolderPath: string;
   monitored: boolean;
   searchOnAdd: boolean;
+  tags?: string[];
 }
 
 export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
   const [rootFolders, setRootFolders] = useState<{ path: string; id: number }[]>([]);
   const [qualityProfiles, setQualityProfiles] = useState<{ name: string; id: number }[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [rememberedOptions, setRememberedOptions] = useState<RememberedAddMovieOptions | null>(null);
   const preferredQualityProfileName = rememberedOptions?.qualityProfileName?.trim().toLowerCase();
@@ -37,14 +40,19 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
   useEffect(() => {
     const loadOptions = async () => {
       try {
-        const [folders, profiles, savedOptions] = await Promise.all([
+        const [folders, profiles, availableTags, savedOptions] = await Promise.all([
           getRootFolders(instance),
           getQualityProfiles(instance),
+          getTags(instance).catch(async error => {
+            await showFailureToast(error, { title: "Could Not Load Tags" });
+            return [];
+          }),
           loadRememberedAddMovieOptions(),
         ]);
 
         setRootFolders(folders);
         setQualityProfiles(profiles);
+        setTags(availableTags);
         setRememberedOptions(savedOptions);
 
         if (folders.length === 0) {
@@ -85,6 +93,7 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
         values.rootFolderPath,
         values.monitored,
         values.searchOnAdd,
+        (values.tags ?? []).map(Number),
       );
 
       const selectedQualityProfile = qualityProfiles.find(profile => profile.id.toString() === values.qualityProfileId);
@@ -163,6 +172,14 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
         defaultValue={rememberedOptions?.searchOnAdd ?? true}
         info="If enabled, Radarr will immediately search for this movie after adding"
       />
+
+      {tags.length > 0 && (
+        <Form.TagPicker id="tags" title="Tags" defaultValue={[]}>
+          {tags.map(tag => (
+            <Form.TagPicker.Item key={tag.id} value={tag.id.toString()} title={tag.label} icon={Icon.Tag} />
+          ))}
+        </Form.TagPicker>
+      )}
     </Form>
   );
 }

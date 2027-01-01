@@ -1,0 +1,110 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dot",
+  "title": "Dot - Delegate Your Tasks to Dot",
+  "description": "Send selected text or a screenshot to your ChatGPT dot via Apple Mail. Both commands require an eligible paid ChatGPT plan with Dot email.",
+  "icon": "icon.png",
+  "author": "ViGeng",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "keywords": [
+    "selection",
+    "screenshot",
+    "chatgpt",
+    "apple mail",
+    "notes",
+    "tasks",
+    "reminders",
+    "calendar"
+  ],
+  "commands": [
+    {
+      "name": "selection-to-dot",
+      "title": "Selection to Dot",
+      "subtitle": "ChatGPT",
+      "description": "Review selected text, choose a quick action, and send both to your dot through Apple Mail.",
+      "mode": "view"
+    },
+    {
+      "name": "screenshot-to-dot",
+      "title": "Screenshot to Dot",
+      "subtitle": "ChatGPT",
+      "description": "Select a screen region, choose a quick action, and email the screenshot and request to your dot.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "dotEmail",
+      "title": "Dot Email",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "your-dot@dotmail.com",
+      "description": "Enter the full address from your dot’s profile in ChatGPT. If you don’t see an address, check that your plan and workspace allow Dot email."
+    },
+    {
+      "name": "senderEmail",
+      "title": "Send From",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "you@example.com",
+      "description": "Enter the email address you use to sign in to ChatGPT. It must already be set up in Apple Mail."
+    },
+    {
+      "name": "replyChannel",
+      "title": "Preferred Reply Channel",
+      "type": "dropdown",
+      "required": false,
+      "default": "chatgpt",
+      "description": "Choose where Dot should reply, or select Silent to request no feedback. Apple Mail still sends the task. Dot may not honor this preference.",
+      "data": [
+        {
+          "title": "ChatGPT",
+          "value": "chatgpt"
+        },
+        {
+          "title": "Email",
+          "value": "email"
+        },
+        {
+          "title": "Silent",
+          "value": "silent"
+        }
+      ]
+    },
+    {
+      "name": "reminderTime",
+      "title": "Reminder Time",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Friday at 3 PM",
+      "default": "Tomorrow at 9 AM",
+      "description": "Specify when Dot should remind you, relative to the time you captured the text or screenshot."
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.3"
+  }
+}

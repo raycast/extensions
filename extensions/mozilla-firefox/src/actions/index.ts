@@ -12,6 +12,7 @@ const RELEASE_VARIANT = "Firefox";
 
 const WINDOWS_FIREFOX_FOLDERS: Record<string, string> = {
   Firefox: "Mozilla Firefox",
+  LibreWolf: "LibreWolf",
   "Firefox Nightly": "Firefox Nightly",
   "Firefox ESR": "Mozilla Firefox ESR",
   "Firefox Developer Edition": "Firefox Developer Edition",
@@ -19,7 +20,7 @@ const WINDOWS_FIREFOX_FOLDERS: Record<string, string> = {
 
 function windowsFirefoxCandidates(browserApp: string): string[] {
   const folder = WINDOWS_FIREFOX_FOLDERS[browserApp] ?? WINDOWS_FIREFOX_FOLDERS[RELEASE_VARIANT];
-  const exe = "firefox.exe";
+  const exe = browserApp === "LibreWolf" ? "librewolf.exe" : "firefox.exe";
   const localAppData = process.env.LOCALAPPDATA ?? path.win32.join(os.homedir(), "AppData", "Local");
   return [
     path.win32.join("C:\\Program Files", folder, exe),
@@ -71,14 +72,14 @@ async function launchFirefox(url: string, browserApp: string): Promise<void> {
   }
 }
 
-function getBrowserApp(): string {
+export function getBrowserApp(): string {
   return getPreferenceValues<Preferences>().browserApp || "Firefox";
 }
 
 async function showLaunchError(err: unknown) {
   await showToast({
     style: Toast.Style.Failure,
-    title: "Failed to open Firefox",
+    title: getBrowserApp() === "LibreWolf" ? "Failed to open LibreWolf" : "Failed to open Firefox",
     message: err instanceof Error ? err.message : String(err),
   });
 }

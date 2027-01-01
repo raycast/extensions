@@ -2,6 +2,7 @@ import { MenuBarExtra, Icon, Image, Color } from "@raycast/api";
 import { useState } from "react";
 import { FocusText, IntervalTitles, LongBreakText, ShortBreakText, TimeStoppedPlaceholder } from "./lib/constants";
 import {
+  focusMinutes,
   createInterval,
   getCurrentInterval,
   getNextIntervalType,
@@ -33,9 +34,9 @@ export default function TogglePomodoroTimer() {
     endOfInterval(currentInterval);
   }
 
-  async function onStart(type: IntervalType) {
+  async function onStart(type: IntervalType, minutes?: number) {
     await checkDNDExtensionInstall();
-    setCurrentInterval(createInterval(type));
+    setCurrentInterval(createInterval(type, undefined, minutes && minutes * 60));
   }
 
   function onPause() {
@@ -118,13 +119,15 @@ export default function TogglePomodoroTimer() {
         </>
       ) : (
         <>
-          <MenuBarExtra.Item
-            title={FocusText}
-            subtitle={`${preferences.focusIntervalDuration}:00`}
-            icon={`🎯`}
-            onAction={async () => await onStart("focus")}
-            shortcut={{ modifiers: ["cmd"], key: "f" }}
-          />
+          {focusMinutes.map((minutes) => (
+            <MenuBarExtra.Item
+              key={minutes}
+              title={`${FocusText} for ${minutes} ${minutes === 1 ? "Minute" : "Minutes"}`}
+              icon={`🎯`}
+              onAction={async () => await onStart("focus", minutes)}
+              shortcut={minutes === focusMinutes[0] ? { modifiers: ["cmd"], key: "f" } : undefined}
+            />
+          ))}
           <MenuBarExtra.Item
             title={ShortBreakText}
             subtitle={`${preferences.shortBreakIntervalDuration}:00`}

@@ -752,3 +752,12 @@ test("the Scan row, the title, each bucket's row and its banner say what is list
     "Scan Optimizable",
   );
 });
+
+test("walk 9: Keep whose list is still on its way says so, never a part of its figure", () => {
+  const keep = bucketsOf(withKeep, undefined, true, undefined, true).find((bucket) => bucket.key === "keep")!;
+  assert.ok(keep.entries.length);
+  const [waiting] = sectionsOf([{ ...group(keep), partial: true }], "all", new Map());
+  assert.deepEqual([waiting.state, waiting.rows.length, waiting.bytes], ["reading", 0, 0]);
+  const [listed] = sectionsOf([group(keep)], "all", new Map());
+  assert.equal(listed.state, "rows");
+});

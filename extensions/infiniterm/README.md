@@ -13,6 +13,7 @@ On an older infiniterm the commands that need newer `ift` verbs (the workspace p
 
 - **Open in Infiniterm**: takes the folders selected in Finder (a selected file counts as its parent folder). With nothing selected it uses the front Finder window's folder, then the Desktop. It lists your workspaces plus "New Workspace" (with an optional name) and opens a terminal card per folder in the one you choose. The last workspace you used is listed first.
 - **Open in Infiniterm (Current Workspace)**: the same folders, no picker, on the workspace on screen.
+- **WarpDrive**: when WarpDrive (a Finder-style file manager) is the front app, Open in Infiniterm, Open in Infiniterm (Current Workspace), Open File, Open Git Diff and New Terminal Card use its selection, or the folder of its active pane, in place of Finder's. This needs a WarpDrive version with AppleScript support. The first time, macOS asks to let Raycast control WarpDrive: allow it (System Settings > Privacy & Security > Automation).
 - **New Terminal Card**: asks for a directory (home by default), then for a workspace. Cmd+Enter continues to the workspace picker, and Cmd+Shift+O skips it and uses the workspace on screen.
 - **Open File in Infiniterm**: the file selected in Finder as an editor card of its own.
 - **Open Git Diff in Infiniterm**: the git changes of the Finder selection, or of the front Finder window's folder, as a diff card.
@@ -44,4 +45,6 @@ To change it, for example if you installed the app elsewhere or want the `~/.loc
 - **"Cannot run ift at ..."**: the file in the **ift Path** preference is missing or not executable. Fix the path as described above.
 - **"Could not open in infiniterm" with `ift: ...` text**: the message is ift's own error.
 - **"This ift has no `workspaces` verb yet"** or **"This ift has no `focus` verb yet"**: your infiniterm is older than 0.6.4. Update it.
-- **Nothing happens or the wrong folder opens**: Finder must provide the selection. Bring Finder to the front, select the folder, then run the command.
+- **Nothing happens or the wrong folder opens**: Finder or WarpDrive must provide the selection. Bring it to the front, select the folder, then run the command.
+- **"WarpDrive did not answer"**: Raycast is not allowed to control WarpDrive (allow it under System Settings > Privacy & Security > Automation), or your WarpDrive has no AppleScript support yet. Update it.
+- **"WarpDrive's active pane is not a local folder"**: the active pane shows a server. Switch to a pane with a local folder.

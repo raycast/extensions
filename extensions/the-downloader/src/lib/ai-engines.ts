@@ -36,13 +36,13 @@ export type EngineSettings = {
   ollamaContext: number;
 };
 
-/** Engine settings from Chat About Link's preferences. */
 /** `localhost:11434` → `http://localhost:11434`: an address typed without its scheme can't be fetched. */
 export function withScheme(address: string): string {
   return !address || /^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `http://${address}`;
 }
 
-export function engineSettings(prefs: Preferences.ChatLink): EngineSettings {
+/** Engine settings from the preferences of the command that asks: Chat About Link or Search Library. */
+export function engineSettings(prefs: Preferences.ChatLink | Preferences.SearchLibrary): EngineSettings {
   const context = Number.parseInt(prefs.ollamaContext ?? "", 10);
   return {
     raycastModel: prefs.raycastModel || undefined,
@@ -58,6 +58,8 @@ export type CompleteOptions = {
   onData?: (text: string) => void;
   /** A short note while the engine is busy before its first words (e.g. loading a model); undefined clears it. */
   onStatus?: (status: string | undefined) => void;
+  /** A step on the way to an answer, never shown: it says nothing when it was cut off. */
+  draft?: boolean;
   /** Local image files to look at, for engines that can (`seesImages`). */
   images?: string[];
 };
@@ -336,6 +338,9 @@ export async function firstOllamaModel(url: string, signal?: AbortSignal, wanted
   return name;
 }
 
+const CUT_OFF =
+  "The answer was cut off: Ollama's context is full. A larger Ollama Context Size in preferences gives it room.";
+
 export function ollamaEngine(settings: EngineSettings): Engine {
   return {
     id: "ollama",
@@ -405,11 +410,14 @@ export function ollamaEngine(settings: EngineSettings): Engine {
       let text = "";
       try {
         await readNdjson(res.body, (value) => {
-          const part = value as { error?: string; message?: { content?: string } };
+          const part = value as { error?: string; message?: { content?: string }; done_reason?: string };
           if (part.error) throw new Error(`Ollama: ${part.error}`);
           const content = part.message?.content ?? "";
           if (content) clearLoading();
           text += content;
+          // The context is full: what is there is only the beginning, and would read as the whole answer.
+          if (part.done_reason === "length" && text.trim() && !options.draft)
+            text = `${text.trimEnd()}…\n\n*${CUT_OFF}*`;
           options.onData?.(text);
         });
       } finally {
@@ -442,7 +450,7 @@ export async function resolveEngine(preference: EnginePreference, settings: Engi
   const usable = usableEngine(preference);
   if (usable === "unavailable") {
     throw new Error(
-      "The selected AI engine isn't available on this computer. Choose another engine in Chat About Link.",
+      "The selected AI engine isn't available on this computer. Choose another AI Engine in the command's preferences.",
     );
   }
   if (usable === "auto") {

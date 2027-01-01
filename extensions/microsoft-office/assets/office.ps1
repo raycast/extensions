@@ -1,3 +1,6 @@
+# Raycast reads this output as UTF-8; Windows PowerShell writes the OEM code page by default.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 $basePath = "HKCU:\Software\Microsoft\Office"
 
 $groups = @{}
@@ -36,22 +39,22 @@ foreach ($k in $appPaths) {
 }
 
 Get-ChildItem $basePath -Recurse -ErrorAction SilentlyContinue |
-Where-Object { $_.PSChildName -eq "File MRU" -and $_.PSPath -match "ADAL" } |
+Where-Object { $_.PSChildName -eq "File MRU" } |
 ForEach-Object {
 
     $keyPath = $_.PSPath
 
-    # Extract Office version, app, and ADAL container name
-    if ($keyPath -match 'Office\\([^\\]+)\\([^\\]+)\\User MRU\\([^\\]+)\\File MRU') {
+    # Work (ADAL_) and personal (LiveId_) accounts sit under User MRU; without sign-in there is no User MRU
+    if ($keyPath -match 'Office\\([^\\]+)\\([^\\]+)\\(?:User MRU\\([^\\]+)\\)?File MRU$') {
         $officeVersion = $matches[1]
         $application   = $matches[2]
-        $adalContainer = $matches[3]
+        $account       = if ($matches[3]) { $matches[3] } else { "Local" }
     } else {
         return
     }
 
-    if (-not $groups.ContainsKey($adalContainer)) {
-        $groups[$adalContainer] = [ordered]@{
+    if (-not $groups.ContainsKey($account)) {
+        $groups[$account] = [ordered]@{
             OfficeVersion = $officeVersion
             Application   = $application
             Folders       = @()
@@ -70,7 +73,7 @@ ForEach-Object {
 
         # Folder entries
         if ($prop.Name -like "FOLDERID_*") {
-            $groups[$adalContainer].Folders += [PSCustomObject]@{
+            $groups[$account].Folders += [PSCustomObject]@{
                 Name     = $prop.Name
                 Path     = $prop.Value
             }
@@ -90,7 +93,7 @@ ForEach-Object {
                 $timestamp = $null
             }
 
-            $groups[$adalContainer].Files += [PSCustomObject]@{
+            $groups[$account].Files += [PSCustomObject]@{
                 ItemName     = $prop.Name
                 FilePath     = $file
                 TimestampUTC = $timestamp

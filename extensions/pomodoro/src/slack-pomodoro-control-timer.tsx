@@ -2,7 +2,7 @@ import { Detail, launchCommand, LaunchType, closeMainWindow, popToRoot, List, Ic
 import { ActionPanel, Action } from "@raycast/api";
 import { OAuthService, getAccessToken, useFetch, withAccessToken } from "@raycast/utils";
 import { exec } from "child_process";
-import { getCurrentInterval, getNextIntervalType, isPaused, preferences } from "./lib/intervals";
+import { focusMinutes, getCurrentInterval, getNextIntervalType, isPaused, preferences } from "./lib/intervals";
 import { FocusText, IntervalTitles, ShortBreakText, LongBreakText } from "./lib/constants";
 import { GiphyResponse, Interval } from "./lib/types";
 import {
@@ -98,16 +98,22 @@ const ActionsList = () => {
         </>
       ) : (
         <>
-          <List.Item
-            title={`Focus`}
-            subtitle={`${preferences.focusIntervalDuration}:00`}
-            icon={`🎯`}
-            actions={
-              <ActionPanel>
-                <Action onAction={createAction(async () => slackCreateInterval("focus", token))} title={"Focus"} />
-              </ActionPanel>
-            }
-          />
+          {focusMinutes.map((minutes) => (
+            <List.Item
+              key={minutes}
+              title={`Focus`}
+              subtitle={`${minutes}:00`}
+              icon={`🎯`}
+              actions={
+                <ActionPanel>
+                  <Action
+                    onAction={createAction(async () => slackCreateInterval("focus", token, true, minutes * 60))}
+                    title={"Focus"}
+                  />
+                </ActionPanel>
+              }
+            />
+          ))}
           <List.Item
             title={`Short Break`}
             subtitle={`${preferences.shortBreakIntervalDuration}:00`}
@@ -197,6 +203,13 @@ const EndOfInterval = () => {
             onAction={createAction(async () => slackCreateInterval("focus", token))}
             shortcut={{ modifiers: ["cmd"], key: "f" }}
           />
+          {focusMinutes.slice(1).map((minutes) => (
+            <Action
+              key={minutes}
+              title={`Focus for ${minutes} Minutes`}
+              onAction={createAction(() => slackCreateInterval("focus", token, true, minutes * 60))}
+            />
+          ))}
           <Action
             title={ShortBreakText}
             onAction={createAction(() => slackCreateInterval("short-break", token))}
