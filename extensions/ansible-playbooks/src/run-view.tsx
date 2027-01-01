@@ -52,7 +52,7 @@ export function RunView({ dir, run }: { dir: string; run: Run }) {
               onAction={async () => {
                 const ok = await confirmAlert({
                   title: "Cancel this run?",
-                  message: "Cancelling mid-run can leave servers half-configured.",
+                  message: "Canceling mid-run can leave servers half-configured.",
                   primaryAction: { title: "Cancel Run", style: Alert.ActionStyle.Destructive },
                   dismissAction: { title: "Keep Running" },
                 });
