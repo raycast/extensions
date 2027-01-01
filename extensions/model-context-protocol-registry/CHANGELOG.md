@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AppScreens MCP Server] - 2027-01-01
+
+- Added AppScreens to the Raycast MCP Registry for creating editable App Store and Google Play screenshots. Connect over Streamable HTTP with OAuth or use `mcp-remote` in clients that require a local proxy.
+
 ## [Add Depot MCP Server] - 2027-01-01
 
 - Add Depot to the official registry: investigate failed container builds and CI runs, compare usage and search the docs. It can also retry failed CI jobs, which count toward your Depot CI usage. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.

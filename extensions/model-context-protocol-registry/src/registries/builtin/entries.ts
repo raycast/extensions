@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "appscreens",
+    title: "AppScreens",
+    description:
+      "Create editable App Store and Google Play screenshots from real app captures with AppScreens MCP. Ask your AI assistant to write captions, preview each device size and export a ZIP. Reuse the same editable project for your next release. Sign in with OAuth. Free includes one project with up to five screenshots for your own app using Free features. Translation and approved uploads to App Store Connect and Google Play require a paid plan.",
+    icon: "https://appscreens.com/android-chrome-512x512.png",
+    homepage: "https://appscreens.com/developers/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.20.0", "https://api.appscreens.com/mcp"],
+    },
+    remoteUrl: "https://api.appscreens.com/mcp",
+  },
+  {
     name: "donezo-inbox",
     title: "Donezo Inbox",
     description:
