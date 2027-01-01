@@ -1,6 +1,6 @@
 # Roon Changelog
 
-## [Quicklinks and Raycast AI] - {PR_MERGE_DATE}
+## [Quicklinks and Raycast AI] - 2027-01-01
 
 - Create a Quicklink for an album, playlist or station with ⌘⇧L, and play it without opening a list, always in one zone or in the current one
 - The new Play Quicklink command runs these Quicklinks and has to stay turned on
