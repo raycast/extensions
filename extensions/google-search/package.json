@@ -13,7 +13,8 @@
     "alexi.build",
     "tofrankie",
     "chrismessina",
-    "yashdoescode"
+    "yashdoescode",
+    "0xdhrv"
   ],
   "license": "MIT",
   "categories": [
@@ -75,6 +76,14 @@
       "description": "Google search with selected text",
       "mode": "no-view",
       "preferences": [
+        {
+          "name": "openSearchWhenEmpty",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "label": "Open Google Search When Empty",
+          "description": "Open the regular Google Search command when there is no selected text or enabled clipboard fallback text."
+        },
         {
           "name": "useClipboardFallback",
           "type": "checkbox",
