@@ -5,6 +5,9 @@
   "description": "Search the web with ChatGPT Search (SearchGPT) by opening your query on chatgpt.com, with an optional temporary chat.",
   "icon": "chatgpt-logo.png",
   "author": "kopach",
+  "contributors": [
+    "ViGeng"
+  ],
   "license": "MIT",
   "commands": [
     {

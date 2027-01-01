@@ -1,5 +1,9 @@
 # ChatGPT search Changelog
 
+## [Light and Dark ChatGPT Icons] - {PR_MERGE_DATE}
+
+- The ChatGPT logo now appears in gray on light themes and white on dark themes.
+
 ## [Make query parameters configurable] - 2025-11-06
 
 - Allow users to add custom query parameters to the ChatGPT Search URL.

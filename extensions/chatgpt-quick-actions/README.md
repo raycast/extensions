@@ -6,6 +6,8 @@ Performs one-shot actions (polish writing, summarize text, etc.) with ChatGPT us
 
 https://user-images.githubusercontent.com/2144783/232259860-dcf47f25-cd1b-4612-a430-fedf58fabe28.mp4
 
+The ChatGPT logo appears in gray on light themes and white on dark themes.
+
 # Features
 
  - Results stream in real time
