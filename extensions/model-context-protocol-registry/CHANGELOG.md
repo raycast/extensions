@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Overchat MCP Server] - 2027-01-01
+
+- Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Skip The Rest MCP Server] - 2027-01-01
 
 - Add Skip The Rest to the official registry: finds online software for small teams, works out what it costs for their number of people and compares tools side by side, with the source page and last-seen date for each price. Data is collected automatically from vendor websites and generally rechecked every 30 days. Hosted Streamable HTTP server at https://skiptherest.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
