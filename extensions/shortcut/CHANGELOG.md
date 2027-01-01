@@ -1,6 +1,6 @@
 # Shortcut Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2027-01-01
 
 Fix running out of memory when searching or browsing stories and epics in large workspaces.
 
