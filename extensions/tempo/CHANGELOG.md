@@ -1,6 +1,6 @@
 # Tempo Changelog
 
-## [Support Required Account] - {PR_MERGE_DATE}
+## [Support Required Account] - 2027-01-01
 
 - Add an Account dropdown to the Add Worklog form when the Tempo workspace requires an account
 
