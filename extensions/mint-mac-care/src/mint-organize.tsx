@@ -445,6 +445,7 @@ function OrganizePreview({
     <List
       isLoading={preview.isLoading}
       navigationTitle={`Organize ${name} ${templateTitle(folder.organizeTemplate).toLowerCase()}`}
+      searchBarPlaceholder={`Search ${name}…`}
     >
       {!preview.isLoading && result && result.filesMoved === 0 ? (
         <List.EmptyView

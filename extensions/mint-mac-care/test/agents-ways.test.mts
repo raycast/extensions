@@ -1,7 +1,7 @@
 // AI Agents by how the space comes back (2026-12-24, Yukun: "就按这版做"): which rows of Mint's Scan go in which way, the
 // field the pane draws, the dots of a run, and what ↵ and ⌃X send to Mint. Rows are shaped as Mint 1.2.11 writes them.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -861,6 +861,28 @@ test("one line's Delete from Trash takes that line alone, also of two that had o
   );
   const after = cameAfter(moved, { way: "delete", bytes: 2 * GB, done: [second], whole: true });
   assert.deepEqual(after.trash, [first], "the other one is still in the Trash on the page");
+});
+
+test("every list says what its search field is for (Raycast's rules)", () => {
+  const folder = new URL("../src/", import.meta.url);
+  const views = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".tsx"));
+  let lists = 0;
+  for (const name of views) {
+    const source = readFileSync(new URL(name, folder), "utf8");
+    for (const { index } of source.matchAll(/<(List|Grid)(?=[\s>])/g)) {
+      // The opening tag: to its own ">", past any inside braces and arrows.
+      let end = index;
+      for (let depth = 0; end < source.length; end++) {
+        if (source[end] === "{") depth++;
+        else if (source[end] === "}") depth--;
+        else if (source[end] === ">" && depth === 0) break;
+      }
+      const tag = source.slice(index, end);
+      lists++;
+      assert.match(tag, /searchBarPlaceholder=/, `${name}: ${tag.slice(0, 120)}`);
+    }
+  }
+  assert.ok(lists > 15, `${lists}`);
 });
 
 test("what deletes for good is red, and a command's first page leaves its title to Raycast (Raycast's rules)", () => {

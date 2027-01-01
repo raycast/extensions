@@ -68,7 +68,16 @@ export function AgentFiles({
   useEffect(() => {
     if (installed && !scanOld) acts.current.ask();
   }, []);
-  if (!agent) return <List navigationTitle="AI Agents" />;
+  if (!agent)
+    return (
+      <List
+        isLoading={page.asking || page.agents.length === 0}
+        navigationTitle="AI Agents"
+        searchBarPlaceholder="AI tools on this Mac"
+      >
+        <List.EmptyView icon={Icon.CheckCircle} title="Nothing left here" />
+      </List>
+    );
   const came = page.came[tool] ?? NOTHING_CAME;
   const sections = linesOf(agent, came);
   const mine = page.running?.tool === tool ? page.running : undefined;

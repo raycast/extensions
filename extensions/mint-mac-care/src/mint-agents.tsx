@@ -408,7 +408,11 @@ function Agents({
 
   if (!read || !answer) {
     return (
-      <List isLoading={fresh.loading} isShowingDetail={fresh.loading}>
+      <List
+        isLoading={fresh.loading}
+        isShowingDetail={fresh.loading}
+        searchBarPlaceholder={fresh.loading ? "Measuring your AI tools…" : "AI tools on this Mac"}
+      >
         {fresh.loading ? (
           <AskingMintRow title="Measuring your AI tools…" detail="Adding up what each AI tool keeps on this Mac…" />
         ) : (
