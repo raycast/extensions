@@ -229,16 +229,23 @@ export default function StoryActions({
             >
               {Object.entries(labelsMap).map(([labelId, label]) => {
                 const existingLabelIds = story.label_ids || [];
-                const newLabels = existingLabelIds.includes(label.id)
-                  ? story.labels.filter(({ id }) => id !== label.id)
-                  : [...story.labels, label];
+                const newLabelIds = existingLabelIds.includes(label.id)
+                  ? existingLabelIds.filter((id) => id !== label.id)
+                  : [...existingLabelIds, label.id];
 
                 return (
                   <Action
                     title={label.name}
                     onAction={storyUpdateAction(() =>
                       shortcut.updateStory(story.id, {
-                        labels: newLabels.map(({ name }) => ({ name })),
+                        labels: newLabelIds.map((id) => {
+                          // The story can have a label created after the map was loaded
+                          const label = labelsMap[id] ?? story.labels.find((label) => label.id === id);
+
+                          return {
+                            name: label.name,
+                          };
+                        }),
                       })
                     )}
                     key={label.id}
