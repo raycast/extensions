@@ -10,7 +10,10 @@ const DOCS_URL = "https://mailvetted.com/docs/api#fields";
 
 function markdown(result: VerifyResult, verifiedAt?: number): string {
   const s = STATES[stateOf(result.state)];
-  const lines = [`# ${s.label}`, "", `\`${result.email}\``, "", `**${reasonText(result.reason)}**`, "", s.hint];
+  const reason = reasonText(result.reason);
+  const lines = [`# ${s.label}`, "", `\`${result.email}\``, "", `**${reason}**`];
+  // The state hint explains the category; skip it when it would only repeat the reason.
+  if (s.hint !== reason) lines.push("", s.hint);
   if (result.did_you_mean) {
     lines.push("", `> Did you mean **${result.did_you_mean}**? Press ⌘ ↵ (Ctrl ↵ on Windows) to verify it.`);
   }

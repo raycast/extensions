@@ -6,19 +6,19 @@ export const STATES: Record<State, { label: string; color: Color; icon: Image.Im
     label: "Deliverable",
     color: Color.Green,
     icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-    hint: "The mailbox exists and accepts mail.",
+    hint: "The receiving mail server confirmed this mailbox.",
   },
   risky: {
     label: "Risky",
     color: Color.Orange,
     icon: { source: Icon.Warning, tintColor: Color.Orange },
-    hint: "The address may work, but the mailbox could not be confirmed (catch-all, full mailbox and similar).",
+    hint: "The address may work, but delivery could not be confirmed.",
   },
   undeliverable: {
     label: "Undeliverable",
     color: Color.Red,
     icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
-    hint: "Mail to this address will not arrive, or the address should not be mailed.",
+    hint: "Mail to this address will bounce, or the address should not be mailed.",
   },
   unknown: {
     label: "Unknown",
