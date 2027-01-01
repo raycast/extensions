@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "blotato",
+    title: "Blotato",
+    description:
+      "Schedule and publish posts to Instagram, TikTok, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more from one Blotato account, with media uploads, AI-generated images and videos, and post analytics. For Instagram and Facebook, it can also read and reply to direct messages and to comments on posts published through Blotato, and set up comment-to-DM automations. Publishing, replying and turning on automations act on your live social accounts. Official server run by Blotato, which posts through the official API of each platform. Hosted Streamable HTTP server at https://mcp.blotato.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Blotato account is required: 7-day free trial (card required), then a paid plan from $29 a month. Publishing needs at least one connected social account. AI images and videos use credits.",
+    icon: "https://raw.githubusercontent.com/blotato/blotato-mcp/main/images/blotato-icon.png",
+    homepage: "https://help.blotato.com/start-with-an-ai-agent/mcp/setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.blotato.com/mcp"],
+    },
+    remoteUrl: "https://mcp.blotato.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
