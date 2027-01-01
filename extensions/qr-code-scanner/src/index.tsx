@@ -1,5 +1,11 @@
 import {
   Clipboard,
+  Action,
+  ActionPanel,
+  Detail,
+  launchCommand,
+  LaunchProps,
+  LaunchType,
   closeMainWindow,
   getPreferenceValues,
   open,
@@ -96,7 +102,7 @@ function getOpenTarget(value: string): string | null {
 }
 
 async function trigger(randName: string, preferences: Preferences, displayNumber = 1): Promise<void> {
-  closeMainWindow({ popToRootType: PopToRootType.Suspended });
+  await closeMainWindow({ popToRootType: PopToRootType.Suspended });
 
   const filepath = `/tmp/shotTemp${randName}.jpg`;
 
@@ -138,6 +144,15 @@ async function trigger(randName: string, preferences: Preferences, displayNumber
   await Clipboard.copy(data);
 
   const openTarget = getOpenTarget(data);
+  if (preferences.previewUrl && openTarget) {
+    try {
+      await launchCommand({ name: "index", type: LaunchType.UserInitiated, context: { preview: data } });
+    } catch {
+      await showHUD("URL copied. Could not show preview.");
+      await popToRoot();
+    }
+    return;
+  }
   const shouldOpenAfterScan = preferences.openUrlAfterScan === true;
   if (shouldOpenAfterScan && openTarget !== null) {
     try {
@@ -153,7 +168,32 @@ async function trigger(randName: string, preferences: Preferences, displayNumber
   popToRoot();
 }
 
-export default function main() {
+export default function Command({ launchContext }: LaunchProps<{ launchContext: { preview?: string } }>) {
+  const data = launchContext?.preview;
+  const target = typeof data === "string" && getOpenTarget(data);
+  if (target && data) {
+    // Render the payload as literal text. Previewing must not fetch embedded resources.
+    const markdown = data
+      .split(/\r?\n/)
+      .map((line) => "    " + line)
+      .join("\n");
+    return (
+      <Detail
+        navigationTitle="Scanned URL"
+        markdown={markdown}
+        actions={
+          <ActionPanel>
+            <Action.CopyToClipboard title="Copy URL" content={data} />
+            <Action.OpenInBrowser url={target} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+  return <Scan />;
+}
+
+function Scan() {
   const hasStartedRef = useRef(false);
   const preferences = getPreferenceValues<Preferences>();
 
