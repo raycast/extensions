@@ -299,16 +299,58 @@ export function tryBuildSafeCurlSnippet(
   }
 }
 
+const INVALID_API_KEY_MESSAGE =
+  "Invalid API key format. Check your AgentAPIGate API Key in Extension Preferences and remove any spaces or line breaks.";
+const MISSING_API_KEY_MESSAGE =
+  "AgentAPIGate API Key is required. Set it in Raycast Extension Preferences.";
+const VISIBLE_ASCII_TOKEN_RE = /^[\x21-\x7e]+$/;
+
+// Returns the trimmed key ("" when unset). A non-empty key must be visible ASCII only, so a
+// pasted line break, control character, inner space or non-ASCII byte can never reach a header.
+// The error message is static and never includes the key.
+export function validateApiKeyForHeader(rawApiKey?: string | null): string {
+  const trimmed = typeof rawApiKey === "string" ? rawApiKey.trim() : "";
+  if (trimmed && !VISIBLE_ASCII_TOKEN_RE.test(trimmed)) {
+    throw new Error(INVALID_API_KEY_MESSAGE);
+  }
+  return trimmed;
+}
+
 export function buildRaycastHeaders(apiKey?: string): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "X-Client-Source": RAYCAST_CLIENT_SOURCE,
   };
-  const trimmed = (apiKey || "").trim();
+  const trimmed = validateApiKeyForHeader(apiKey);
   if (trimmed) {
     headers.Authorization = `Bearer ${trimmed}`;
   }
   return headers;
+}
+
+function buildRequiredKeyHeaders(apiKey?: string): Record<string, string> {
+  const headers = buildRaycastHeaders(apiKey);
+  if (!headers.Authorization) {
+    throw new Error(MISSING_API_KEY_MESSAGE);
+  }
+  return headers;
+}
+
+// Low-level fetch rejections (DNS/TLS/invalid header) can carry request headers or URLs in their
+// message, so they are replaced with a static error before reaching any UI.
+export async function performSafeFetch(
+  fetchImpl: FetchLike,
+  url: string,
+  init: RequestInit,
+  label: string,
+): ReturnType<FetchLike> {
+  try {
+    return await fetchImpl(url, init);
+  } catch {
+    throw new Error(
+      `${label} failed due to a network error. Please check your connection and try again.`,
+    );
+  }
 }
 
 export async function fetchCatalogEndpoints(
@@ -322,10 +364,13 @@ export async function fetchCatalogEndpoints(
   if (opts.category && opts.category !== "all") {
     url.searchParams.set("category", opts.category);
   }
-  const res = await fetchImpl(url.toString(), {
-    method: "GET",
-    headers: buildRaycastHeaders(opts.apiKey),
-  });
+  const headers = buildRaycastHeaders(opts.apiKey);
+  const res = await performSafeFetch(
+    fetchImpl,
+    url.toString(),
+    { method: "GET", headers },
+    "Catalog request",
+  );
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Catalog request", res.status));
   }
@@ -347,10 +392,13 @@ export async function extractWebpageToMarkdown(
   target.searchParams.set("include_links", "true");
   target.searchParams.set("format", "json");
 
-  const res = await fetchImpl(target.toString(), {
-    method: "GET",
-    headers: buildRaycastHeaders(opts.apiKey),
-  });
+  const headers = buildRequiredKeyHeaders(opts.apiKey);
+  const res = await performSafeFetch(
+    fetchImpl,
+    target.toString(),
+    { method: "GET", headers },
+    "Extraction",
+  );
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Extraction", res.status));
   }
@@ -394,10 +442,13 @@ export async function searchLiveWebResults(
   target.searchParams.set("limit", String(opts.limit ?? 10));
   target.searchParams.set("format", "json");
 
-  const res = await fetchImpl(target.toString(), {
-    method: "GET",
-    headers: buildRaycastHeaders(opts.apiKey),
-  });
+  const headers = buildRequiredKeyHeaders(opts.apiKey);
+  const res = await performSafeFetch(
+    fetchImpl,
+    target.toString(),
+    { method: "GET", headers },
+    "Web search",
+  );
   if (!res.ok) {
     throw new Error(formatHttpErrorMessage("Web search", res.status));
   }
