@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add eleMusic Create MCP Server] - 2027-01-01
+
+- Add eleMusic Create for editable MIDI, synchronized WAV stems and song planning. Raycast connects directly over HTTP with OAuth. Other clients use the pinned `mcp-remote@0.19.1` proxy.
+
 ## [Add Donezo Inbox MCP Server] - 2027-01-01
 
 - Add Donezo Inbox to the official registry. Connect Gmail, Google Workspace, Outlook.com, and Microsoft 365 via hosted OAuth. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default.
