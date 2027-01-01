@@ -1,6 +1,6 @@
 # Mozilla Firefox Changelog
 
-## [Add LibreWolf support] - {PR_MERGE_DATE}
+## [Add LibreWolf support] - 2027-01-01
 
 - Select LibreWolf in Firefox Application to search its bookmarks and history and open results in LibreWolf on macOS and Windows.
 
