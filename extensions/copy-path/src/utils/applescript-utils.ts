@@ -513,7 +513,7 @@ function children(el) {
 
 // Radian's native Copy URL command follows the focused split pane. Invoke
 // the menu item directly. Sending its shortcut could trigger Raycast again.
-export const scriptRadianPageUrl = (bundleId: string) => String.raw`
+export const scriptRadianPageUrl = String.raw`
 ${menuAccessibility}
 function value(el, key) {
   return ObjC.unwrap(attr(el, key));
@@ -574,8 +574,8 @@ function readCopy(board, press) {
     }
   }
 }
-function copyURL() {
-  const bundleId = ${JSON.stringify(bundleId)};
+function run(argv) {
+  const [bundleId] = argv;
   let browser = $.NSWorkspace.sharedWorkspace.frontmostApplication;
   // Raycast can still be active after closeMainWindow. Radian disables Copy URL
   // in the background. Never pull focus back from an unrelated application.
@@ -603,14 +603,13 @@ function copyURL() {
   }
   return "";
 }
-copyURL();
 `;
 
 type RadianCopy = { url: string; changeCount: number };
 
 export const getRadianPageUrl = async (bundleId: string): Promise<RadianCopy | ""> => {
   try {
-    const result = await runAppleScript(scriptRadianPageUrl(bundleId), {
+    const result = await runAppleScript(scriptRadianPageUrl, [bundleId], {
       language: "JavaScript",
       timeout: APPLESCRIPT_TIMEOUT_MS,
     });
@@ -622,18 +621,23 @@ export const getRadianPageUrl = async (bundleId: string): Promise<RadianCopy | "
 
 // Check and write in the same native script, after any asynchronous title lookup.
 // Even a second copy of the identical URL belongs to the user.
-export const rewriteRadianCopy = async (copy: RadianCopy, content: string) => {
-  const script = `
+const scriptRewriteRadianCopy = `
 ObjC.import("Cocoa");
-function rewrite(board) {
-  const text = $(${JSON.stringify(content)});
-  if (Number(board.changeCount) !== ${copy.changeCount}) return false;
+function run(argv) {
+  const [changeCount, content] = argv;
+  const board = $.NSPasteboard.generalPasteboard;
+  const text = $(content);
+  if (Number(board.changeCount) !== Number(changeCount)) return false;
   board.clearContents;
   return board.setStringForType(text, $.NSPasteboardTypeString);
 }
-rewrite($.NSPasteboard.generalPasteboard);
 `;
-  const written = await runAppleScript(script, { language: "JavaScript", timeout: APPLESCRIPT_TIMEOUT_MS });
+
+export const rewriteRadianCopy = async (copy: RadianCopy, content: string) => {
+  const written = await runAppleScript(scriptRewriteRadianCopy, [String(copy.changeCount), content], {
+    language: "JavaScript",
+    timeout: APPLESCRIPT_TIMEOUT_MS,
+  });
   if (written.trim() !== "true") throw new Error("Radian clipboard changed or write failed");
 };
 

@@ -1,5 +1,51 @@
 # Model Context Protocol Registry Changelog
 
+## [Add eleMusic Create MCP Server] - 2027-01-01
+
+- Add eleMusic Create for editable MIDI, synchronized WAV stems and song planning. Raycast connects directly over HTTP with OAuth. Other clients use the pinned `mcp-remote@0.19.1` proxy.
+
+## [Add Donezo Inbox MCP Server] - 2027-01-01
+
+- Add Donezo Inbox to the official registry. Connect Gmail, Google Workspace, Outlook.com, and Microsoft 365 via hosted OAuth. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default.
+
+## [Add SuperMailOS MCP Server] - 2027-01-01
+
+- Add SuperMailOS to the official registry: business email for people with several domains, with every domain in one inbox and AI agent inboxes. Search, read, file, draft and send mail, manage agent inboxes and the emails they are waiting to send, and set up domains and addresses. Hosted Streamable HTTP server at https://supermailos.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`.
+
+## [Add Chroma Audio MCP Server] - 2026-12-31
+
+- Add Chroma Audio to the official registry: search Windows and macOS studio plugins, compare free and paid plugin bundles, build mixing and mastering chains, browse Chroma Pocket, and fetch published SHA-256 reference checksums for unsigned plugin binaries. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Fine Goods Gift Catalog MCP Server] - 2026-12-31
+
+- Add Fine Goods Gift Catalog to the official registry: free, read-only gift catalog for gift search, curated picks, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated affiliate links; Fine Goods may earn commissions. Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Yambroz MCP Servers] - 2026-12-30
+
+- Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Yambroz Jobs to the official registry: search the latest jobs worldwide by keyword and country, with apply links to the original postings. Hosted Streamable HTTP server with no sign-in or API key.
+- Add Yambroz Free Tools to the official registry: search free online tools for text, images, PDFs, SEO, calculators, and converters. Hosted Streamable HTTP server with no sign-in or API key.
+
+## [Add HypePaper MCP Server] - 2026-12-30
+
+- Add HypePaper to the official registry: search machine learning papers, benchmark leaders, results from papers' tables, code and citations. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Strata Solana Tools MCP Server] - 2026-12-30
+
+- Add Strata Solana Tools to the official registry: Solana token due diligence for AI agents — mint and freeze authority, Token-2022 extensions, top-10 holder share, indicative safety scores, DEX market data, public wallet portfolios, text readability, web extraction and academic paper search. Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key; free tier 500 calls per IP per day, then 0.01 USDC per call via x402, with a separately paid premium report and card-paid API plans from $9/month.
+
+## [Add AskSERP MCP Server] - 2026-12-30
+
+- Add AskSERP to the official registry: Google Search Console, Google Analytics 4 and Bing Webmaster data from a hosted server at https://mcp.askserp.com/mcp, connected through `mcp-remote`.
+
+## [Add OpenAlternative MCP Server] - 2026-12-30
+
+- Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by license policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add IPRwise and imzala.net MCP servers] - 2026-12-30
+
+- Add IPRwise (trademark, patent and design research), imzala.net (Turkish case law and legislation) and imzala Mali Müşavir (Turkish tax and accounting) to the official registry.
+
 ## [Add Bundle MCP Server] - 2026-12-30
 
 - Add Bundle to the official registry: team workspace channels, pages, tasks, calendar and mail over a hosted Streamable HTTP server with OAuth sign-in.
@@ -1114,6 +1160,10 @@ Explain how failed requests and successful empty results are billed.
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add IPtorch MCP Server] - 2026-12-30
+
+- Add IPtorch to the official registry: prior-art and invalidity search for mechanical patents, with claim charts that quote the passage. Local server `npx -y iptorch-mcp`, with a direct HTTP connection to https://iptorch.com/mcp in Raycast. Uses an IPtorch API key.
 
 ## [Add Visdenda Free MCP Server] - 2026-12-08
 

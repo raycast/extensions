@@ -1,5 +1,10 @@
 # Ardia Changelog
 
+## [Filter Search Tabs] - 2027-01-01
+
+- Search Tabs: filter by top apps, pinned or unpinned tabs, with a total for each across all profiles; your last choice is remembered
+- Search Tabs: hide the blank tab Ardia keeps in an empty space
+
 ## [Tab Mentions, Recently Closed and Containers] - 2026-12-28
 
 - AI: mention an open tab in AI Chat (`@` → Ardia → Tabs) to send its title, URL and page text with your message; a sleeping tab is woken in the background

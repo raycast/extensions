@@ -1,5 +1,9 @@
 # Copy Path Changelog
 
+## [Copying links in Radian] - 2026-12-30
+
+- Improved safety when copying Radian links with tab titles or custom URL formats, including titles with quotes and line breaks.
+
 ## [Support Radian and improve copy tips] - 2026-12-30
 
 - Copy the active URL in Radian, including the focused pane in a split view.

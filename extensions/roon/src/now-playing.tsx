@@ -1,6 +1,10 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Detail, environment, Icon, Keyboard } from "@raycast/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { playerPicture } from "./picture";
+import type { Roon } from "./roon";
 import { open, showFailure } from "./run";
+import { readStarted, type Started } from "./screens";
+import { useCovers } from "./use-covers";
 import { useQueue } from "./use-queue";
 import { connect, useRoon } from "./use-roon";
 import {
@@ -14,6 +18,7 @@ import {
   splitTitle,
   upNext,
   volumeLabel,
+  type Zone,
 } from "./view";
 import { isMuted as isZoneMuted, mutable, stepVolume, toggleMute } from "./volume";
 
@@ -23,11 +28,47 @@ const MAX_NEXT = 3;
 // About what fits. Raycast would cut from the middle, where a concerto or symphony has its number.
 const NEXT_WIDTH = 32;
 
-export default function NowPlaying() {
-  const { roon, zone, control, isConnected, isLoading, empty } = useRoon();
+// Raycast AI has just started this music, or the user has chosen it from what the AI offers.
+type Props = { launchContext?: { started?: Started } };
+
+type Seen = { line1: string; line2?: string; line3?: string; image?: string };
+
+// The panel on the right cuts long text off, so everything about the track is on this card, where it wraps.
+function useCard(started: Started | undefined, roon: Roon | undefined, playing: Zone["now_playing"]) {
+  const seen = useRef<Seen>(undefined);
+  // The zones saved before the first connection still have the track before the one that has just been started.
+  if (playing && (roon || !started || seen.current)) {
+    seen.current = { ...playing.three_line, image: playing.image_key };
+  }
+  const isTrack = !!seen.current;
+  const { line1, line2, line3, image } = seen.current ?? {
+    line1: started?.title ?? "",
+    line2: started?.about,
+    line3: undefined,
+    image: started?.image,
+  };
+  const [loaded] = useCovers([image]);
+  // Nothing yet, and not a track without a cover.
+  const cover = !roon && !image ? undefined : loaded;
+  const card = useMemo(() => {
+    // The name of an album can have a colon too, as in "Mahler: Symphony No. 2".
+    const [title, movement] = isTrack ? splitTitle(line1) : [line1];
+    const isDark = environment.appearance === "dark";
+    const names = { title, movement, artists: line2?.replaceAll(" / ", " · "), album: line3 };
+    // For VoiceOver, which cannot read the text in the picture. An empty line in it would end the image.
+    const spoken = escapeMarkdown(Object.values(names).filter(Boolean).join(", ").replace(/\s+/g, " "));
+    return `![${spoken}](${playerPicture(names, { isDark, cover })})`;
+  }, [isTrack, line1, line2, line3, cover]);
+  return { card, isTrack };
+}
+
+export default function NowPlaying({ launchContext }: Props) {
+  const started = readStarted(launchContext?.started);
+  const { roon, zone, control, isConnected, isLoading, empty } = useRoon({ only: started?.zone });
   const { queue } = useQueue({ roon, zone, isConnected });
   const playing = zone?.now_playing;
   const isPlaying = isZonePlaying(zone);
+  const { card, isTrack } = useCard(started, roon, playing);
 
   // The position changes without a zone update, also when a paused track is moved, so it is read again every second.
   const [, setPosition] = useState<number | null>();
@@ -37,6 +78,32 @@ export default function NowPlaying() {
     return () => clearInterval(timer);
   }, [zone, isConnected]);
 
+  // What was saved before the music started would show the track before it, and a zone that was empty has none at first.
+  const isOffline = !roon && !isLoading;
+  if (started && (isLoading || (isPlaying && !playing) || (isOffline && !isTrack))) {
+    return (
+      <Detail
+        isLoading={!isOffline}
+        markdown={card}
+        metadata={
+          <Detail.Metadata>
+            <Detail.Metadata.Label
+              title="Zone"
+              text={zone?.display_name ?? started.zone.name}
+              icon={isOffline ? Icon.WifiDisabled : Icon.SpeakerOn}
+            />
+          </Detail.Metadata>
+        }
+        actions={
+          isOffline ? (
+            <ActionPanel>
+              <Action title="Connect to Roon" icon={Icon.Link} onAction={connect} />
+            </ActionPanel>
+          ) : undefined
+        }
+      />
+    );
+  }
   if (!zone || !playing) {
     return (
       <Detail
@@ -59,19 +126,6 @@ export default function NowPlaying() {
   }
 
   const { line1, line2: artists, line3: album } = playing.three_line;
-  const [work, movement] = splitTitle(line1);
-  const cover =
-    roon && playing.image_key ? `![](${roon.imageUrl(playing.image_key, 600)}&raycast-height=160)` : undefined;
-  // The panel on the right cuts long text off, so everything about the track is on the left, where it wraps.
-  const markdown = [
-    cover,
-    `## ${escapeMarkdown(work)}`,
-    movement && `**${escapeMarkdown(movement)}**`,
-    // Two spaces at the end of a line keep the line break.
-    [artists && escapeMarkdown(artists).replaceAll(" / ", " · "), album && `*${escapeMarkdown(album)}*`]
-      .filter(Boolean)
-      .join("  \n"),
-  ];
   const { length } = playing;
   const position = playing.seek_position == null ? undefined : Math.max(0, playing.seek_position);
   const hasProgress = position !== undefined && !!length;
@@ -91,7 +145,7 @@ export default function NowPlaying() {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={markdown.filter(Boolean).join("\n\n")}
+      markdown={card}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label
@@ -151,13 +205,13 @@ export default function NowPlaying() {
                 {zone.is_seek_allowed ? (
                   <>
                     <Action
-                      title="Forward 15 Seconds"
+                      title="Fast Forward 15 Seconds"
                       icon={Icon.ArrowClockwise}
                       shortcut={{ modifiers: ["opt", "shift"], key: "arrowRight" }}
                       onAction={run(() => roon.seekBy(zone, 15))}
                     />
                     <Action
-                      title="Back 15 Seconds"
+                      title="Rewind 15 Seconds"
                       icon={Icon.ArrowCounterClockwise}
                       shortcut={{ modifiers: ["opt", "shift"], key: "arrowLeft" }}
                       onAction={run(() => roon.seekBy(zone, -15))}
@@ -219,7 +273,7 @@ export default function NowPlaying() {
               title="Show Queue"
               icon={Icon.BulletPoints}
               shortcut={{ modifiers: ["opt", "shift"], key: "q" }}
-              onAction={() => open("queue")}
+              onAction={() => open("queue", started && { zone: started.zone })}
             />
             <Action
               title="Select Zone"

@@ -17,7 +17,8 @@
     "MatteoGauthier",
     "McKeev",
     "csharp",
-    "chrismessina"
+    "chrismessina",
+    "rhrabun"
   ],
   "pastContributors": [
     "j3lte"
@@ -144,6 +145,13 @@
       "title": "Toggle Tailscale DNS",
       "subtitle": "Tailscale",
       "description": "Toggle whether Tailscale accepts DNS settings from the tailnet (accept-dns)",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-shields-up",
+      "title": "Toggle Shields-Up",
+      "subtitle": "Tailscale",
+      "description": "Toggle whether this device accepts incoming connections (shields-up)",
       "mode": "no-view"
     },
     {

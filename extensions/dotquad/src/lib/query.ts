@@ -34,6 +34,8 @@ export function parseQuery(text: string): Query | null {
   const direct = known(bare) ?? known(v);
   if (direct) return direct;
   if (/\s/.test(v) || !/[.:]/.test(v)) return null;
+  // A range with a prefix that's too long, as in "8.8.8.8/33", not an address with a path.
+  if (/^[\d.]+\/\d+$/.test(v)) return null;
   try {
     // Read the untrimmed text: trimming can take the bracket off "[2001:db8::1]".
     const raw = text.trim();
