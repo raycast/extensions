@@ -73,6 +73,7 @@
   "dependencies": {
     "@oxvg/wasm": "^0.0.4",
     "@raycast/api": "^1.104.20",
+    "@raycast/utils": "^2.3.3",
     "is-svg": "^6.1.0",
     "svgo": "^4.0.1"
   },

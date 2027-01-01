@@ -8,6 +8,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { selected_files as getSelectedExplorerFiles } from "rust:../rust";
 
 import optimizeItems, { processFilePath } from "./utils";
@@ -43,8 +44,7 @@ const command = async () => {
     await showHUD("🎉 Success");
   } catch (error) {
     console.error(error);
-
-    await showToast({ style: Toast.Style.Failure, title: "Something went wrong!", message: String(error) });
+    await showFailureToast(error, { title: "Something went wrong!" });
   }
 };
 
