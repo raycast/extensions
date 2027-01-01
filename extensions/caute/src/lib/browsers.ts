@@ -3,6 +3,7 @@
  * behind another app, or in another browser, is never what the person is looking at.
  */
 
+import { CauteError } from "./http";
 import { isAddress } from "./save";
 
 export interface Page {
@@ -42,11 +43,19 @@ export interface Ways {
   tabs(): Promise<Tab[]>;
 }
 
-/** The page in the browser in front, or null rather than a guess. */
+/** macOS's answer when the person hasn't let Raycast ask this browser. Anything else is a browser with no page open. */
+const REFUSED = /-1743|not authori[sz]ed/i;
+
+/** The page in the browser in front, or null rather than a guess. Throws only when macOS refuses to let it be asked. */
 export async function pageIn(app: string, ways: Ways): Promise<Page | null> {
   const script = ASKED[app];
   if (script) {
-    const said = await ways.ask(`tell application id "${app}"\n${script}\nend tell`).catch(() => "");
+    const said = await ways.ask(`tell application id "${app}"\n${script}\nend tell`).catch((error: unknown) => {
+      if (!REFUSED.test(String(error))) return "";
+      throw new CauteError(
+        "macOS isn't letting Raycast see this browser. Allow it in System Settings, Privacy & Security, Automation.",
+      );
+    });
     const [url, ...title] = said.split("\n");
     return isAddress(url.trim()) ? { url: url.trim(), title: title.join(" ").trim() || undefined } : null;
   }

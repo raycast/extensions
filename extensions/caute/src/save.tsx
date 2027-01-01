@@ -4,12 +4,11 @@ import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { clipboard, currentPage, type Page, selectedFiles, selectedWords } from "./lib/here";
 import { tags as everyTag } from "./lib/library";
-import { keyKeeper, type Saved, save, type Thing, thingOf, writeNote } from "./lib/save";
+import { firstOf, type From, keyKeeper, type Saved, save, type Thing, thingOf, writeNote } from "./lib/save";
 import { inWords, openAction, sayWhyNot } from "./lib/say";
 import { api } from "./lib/session";
 import { SpaceField } from "./lib/SpaceField";
 
-type From = "page" | "words" | "files" | "clipboard" | "other";
 interface Values {
   tags: string[];
   note: string;
@@ -23,18 +22,29 @@ export default function Save() {
   const [files, setFiles] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const keyFor = useRef(keyKeeper(randomUUID)).current;
-  const { data: tags } = useCachedPromise(() => everyTag(api), [], { onError: () => {} });
+  const { data: tags } = useCachedPromise(() => everyTag(api), [], {
+    onError: (error) => void sayWhyNot("Couldn't get your tags", error),
+  });
 
   // Counts what the person does to the form. Anything read slowly is dropped if they did something while it was read.
   const turn = useRef(0);
 
   useEffect(() => {
     (async () => {
-      const [page, words, picked] = await Promise.all([currentPage(), selectedWords(), selectedFiles()]);
+      let refused: unknown;
+      const [page, words, picked] = await Promise.all([
+        currentPage().catch((error: unknown) => {
+          refused = error;
+          return null;
+        }),
+        selectedWords(),
+        selectedFiles(),
+      ]);
+      if (refused) await sayWhyNot("Couldn't see the page you're on", refused);
       const found = { page, words, files: picked };
       setHere(found);
       if (turn.current) return;
-      await fill(picked.length ? "files" : page ? "page" : words ? "words" : "clipboard", found);
+      await fill(firstOf(found), found);
     })();
   }, []);
 

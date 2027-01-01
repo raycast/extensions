@@ -28,6 +28,13 @@ export interface Extras {
   page?: { url: string; title?: string };
 }
 
+export type From = "page" | "words" | "files" | "clipboard" | "other";
+
+/** What to offer first: what the person selected, before the page it is on, which is there whether they meant it or not. */
+export function firstOf(found: { page: unknown; words: string | null; files: string[] }): From {
+  return found.files.length ? "files" : found.words ? "words" : found.page ? "page" : "clipboard";
+}
+
 /** An address on its own is a page to save; anything else is words. */
 export function thingOf(content: string): Thing | null {
   const said = content.trim();

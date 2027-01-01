@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
-import { currentPage } from "./lib/here";
+import { currentPage, type Page } from "./lib/here";
 import { save } from "./lib/save";
 import { inWords, openAction, sayWhyNot } from "./lib/say";
 import { api } from "./lib/session";
 
 /** Save the page in front, with nothing to fill in. */
 export default async function SavePage() {
-  const page = await currentPage();
+  let page: Page | null;
+  try {
+    page = await currentPage();
+  } catch (error) {
+    await sayWhyNot("Couldn't see the page you're on", error);
+    return;
+  }
   if (!page) {
     await showToast({
       style: Toast.Style.Failure,
