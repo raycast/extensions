@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Donezo Inbox MCP Server] - {PR_MERGE_DATE}
+## [Add Donezo Inbox MCP Server] - 2027-01-01
 
 - Add Donezo Inbox to the official registry. Connect Gmail, Google Workspace, Outlook.com, and Microsoft 365 via hosted OAuth. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default.
 
