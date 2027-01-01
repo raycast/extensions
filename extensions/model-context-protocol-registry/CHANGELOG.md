@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Compatify MCP Server] - {PR_MERGE_DATE}
+
+- Add Compatify to the official registry: checks whether an accessory, part or refill works with a device or appliance and names the source. Hosted Streamable HTTP server at https://mcp.compatify.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Seltz MCP Server] - 2027-01-01
 
 - Add Seltz to the official registry: real-time web search and full page content as Markdown. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
