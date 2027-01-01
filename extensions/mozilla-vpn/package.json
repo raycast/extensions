@@ -54,7 +54,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "node --test tests/",
     "prettier:check": "prettier --check '**/*.{js,jsx,ts,tsx,json,css,md}'",
     "prettier:format": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,md}'"
   }

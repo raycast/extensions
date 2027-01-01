@@ -7,7 +7,9 @@ import { refreshMenuBar } from '../utils/menuBar';
 import {
   CityLocation,
   CountryLocation,
+  describeLocation,
   describeState,
+  findCity,
   vpn,
 } from '../utils/vpnCli';
 
@@ -49,6 +51,18 @@ type VpnControlInput = {
    * Whether to automatically connect to the VPN after changing the server location. Defaults to true for connect requests.
    */
   connect_after_change?: boolean;
+  /**
+   * Multi-hop only: the country to enter the VPN through, when the user asks to connect to one place "via" or "through" another. `country` and `city` are always the exit location.
+   */
+  entry_country?: string;
+  /**
+   * Multi-hop only: the city to enter the VPN through. Requires `entry_country`.
+   */
+  entry_city?: string;
+  /**
+   * Set to false to turn multi-hop off. Leave out otherwise, so the current multi-hop setting is kept.
+   */
+  multi_hop?: boolean;
 };
 
 const errorText = (error: unknown) =>
@@ -132,28 +146,80 @@ async function findCountryFromLocations(
   return country || null;
 }
 
+/** Find a city by name, or any city in the country if no name is given. */
+async function pickCity(
+  locations: CountryLocation[],
+  countryName: string,
+  cityName?: string
+): Promise<CityLocation> {
+  const country = await findCountryFromLocations(countryName, locations);
+  if (!country) throw new Error(`Country "${countryName}" not found`);
+
+  const query = cityName?.trim().toLowerCase();
+  const city = query
+    ? (country.cities.find((c) => c.cityName.toLowerCase() === query) ??
+      country.cities.find((c) => c.cityName.toLowerCase().includes(query)))
+    : country.cities[Math.floor(Math.random() * country.cities.length)];
+  if (!city) {
+    throw new Error(
+      query
+        ? `City "${cityName}" not found in ${country.country}`
+        : `No other city is available in ${country.country}`
+    );
+  }
+  return city;
+}
+
+const changesMultiHop = (input: VpnControlInput) =>
+  Boolean(input.entry_country || input.entry_city) || input.multi_hop === false;
+
 /** Switch location, connecting if asked to (or if already connected). */
 async function switchServer(
   input: VpnControlInput,
   connect?: boolean
 ): Promise<string> {
   const locations = await vpn.getServers();
-  const country = await findCountryFromLocations(
-    input.country ?? '',
-    locations
-  );
-  if (!country) return `Country "${input.country}" not found.`;
+  const current = await vpn.getStatus();
+  const without = (excluded?: CityLocation | null) =>
+    locations.map((country) => ({
+      ...country,
+      cities: country.cities.filter((c) => c !== excluded),
+    }));
 
-  const cityQuery = input.city?.trim().toLowerCase();
-  const city = cityQuery
-    ? (country.cities.find((c) => c.cityName.toLowerCase() === cityQuery) ??
-      country.cities.find((c) => c.cityName.toLowerCase().includes(cityQuery)))
-    : country.cities[Math.floor(Math.random() * country.cities.length)];
-  if (!city) return `City "${input.city}" not found in ${country.country}.`;
+  // undefined keeps the current multi-hop setting, null turns it off
+  let entry: CityLocation | null | undefined;
+  if (input.entry_city && !input.entry_country) {
+    throw new Error('Please also specify the country of the entry city');
+  } else if (input.entry_country && input.entry_city) {
+    entry = await pickCity(locations, input.entry_country, input.entry_city);
+  } else if (!input.entry_country && input.multi_hop === false) {
+    entry = null;
+  }
+
+  let city: CityLocation | undefined;
+  if (input.country) {
+    // Entry and exit must differ, so a random exit city must not be the entry
+    const keptEntry =
+      current.entry && entry === undefined && !input.entry_country
+        ? findCity(locations, current.entry.countryCode, current.entry.city)
+        : undefined;
+    city = await pickCity(
+      input.city ? locations : without(entry ?? keptEntry),
+      input.country,
+      input.city
+    );
+  } else {
+    // Only multi-hop is changing, so keep the current exit city
+    city = findCity(locations, current.serverCountryCode, current.serverCity);
+    if (!city) throw new Error(`${current.serverCity} is no longer available`);
+  }
+  if (input.entry_country && !input.entry_city) {
+    entry = await pickCity(without(city), input.entry_country);
+  }
 
   try {
-    const status = await vpn.changeServer(city, connect);
-    const message = `VPN server switched to ${status.serverCity}, ${status.serverCountry}.`;
+    const status = await vpn.changeServer(city, { connect, entry });
+    const message = `VPN server switched to ${describeLocation(status)}.`;
     if (!status.isActive) return `${message}\nThe VPN is not connected.`;
     if (connect === false) {
       return `${message}\nThe current connection stays on the previous server until you reconnect.`;
@@ -246,7 +312,7 @@ function detectActionFromInput(
   }
 
   // Default to status if no parameters
-  if (!input.country && !input.city) {
+  if (!input.country && !input.city && !changesMultiHop(input)) {
     return 'status';
   }
 
@@ -323,7 +389,7 @@ export const confirmation: Tool.Confirmation<VpnControlInput> = async (
 
   const switchesServer =
     (action === 'change_server' || action === 'connect') &&
-    Boolean(input.country) &&
+    (Boolean(input.country) || changesMultiHop(input)) &&
     input.connect_after_change !== false;
   if (!switchesServer) return undefined;
 
@@ -379,7 +445,7 @@ export default async function tool(input: VpnControlInput): Promise<string> {
       try {
         const status = await vpn.getStatus();
         const ip = await fetchCurrentIP();
-        return `VPN is currently ${describeState(status.state).label.toLowerCase()}.\nServer: ${status.serverCity}, ${status.serverCountry}\nIP address: ${ip}`;
+        return `VPN is currently ${describeState(status.state).label.toLowerCase()}.\nServer: ${describeLocation(status)}\nIP address: ${ip}`;
       } catch (error) {
         return `Failed to retrieve VPN status: ${errorText(error)}`;
       }
@@ -410,13 +476,14 @@ export default async function tool(input: VpnControlInput): Promise<string> {
       const country = input.country?.trim().toLowerCase();
       try {
         if (
-          country &&
-          !['connect', 'activate', 'start', 'vpn'].includes(country)
+          changesMultiHop(input) ||
+          (country &&
+            !['connect', 'activate', 'start', 'vpn'].includes(country))
         ) {
           return await switchServer(input, input.connect_after_change ?? true);
         }
         const status = await vpn.setActive(true);
-        return `VPN connected using your last configuration.\nServer: ${status.serverCity}, ${status.serverCountry}\nNew IP address: ${await fetchCurrentIP()}`;
+        return `VPN connected using your last configuration.\nServer: ${describeLocation(status)}\nNew IP address: ${await fetchCurrentIP()}`;
       } catch (error) {
         return `Failed to connect VPN: ${errorText(error)}`;
       } finally {
@@ -425,7 +492,7 @@ export default async function tool(input: VpnControlInput): Promise<string> {
     }
 
     case 'change_server': {
-      if (!input.country) {
+      if (!input.country && !changesMultiHop(input)) {
         return 'Please specify a country to change the VPN server to (e.g. "Change server to Germany").';
       }
       try {

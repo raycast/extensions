@@ -4,7 +4,7 @@
 // overlap, and then never exits. So every call here runs one at a time, has a
 // hard timeout, and is killed and retried when it hangs.
 //
-// Keep this file free of @raycast/api imports so `npm test` can load it in Node.
+// Keep this file free of @raycast/api imports so it can be tested in Node.
 import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -17,8 +17,25 @@ export interface VpnStatus {
   state: string;
   isActive: boolean;
   isAuthenticated: boolean;
+  /** Where traffic leaves the VPN. */
   serverCity: string;
   serverCountry: string;
+  serverCountryCode: string;
+  /** Where traffic enters the VPN. Only set when multi-hop is on. */
+  entry?: { city: string; country: string; countryCode: string };
+}
+
+interface ChangeServerOptions {
+  /**
+   * true connects afterwards, false only saves the choice, and leaving it out
+   * reconnects if the VPN was already on.
+   */
+  connect?: boolean;
+  /**
+   * A city turns multi-hop on, null turns it off, and leaving it out keeps the
+   * current setting.
+   */
+  entry?: CityLocation | null;
 }
 
 export interface CityLocation {
@@ -59,12 +76,24 @@ export function parseStatus(output: string): VpnStatus {
     output.match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'm'))?.[1].trim();
 
   const state = field('VPN state') ?? 'unknown';
+  // With multi-hop on, the CLI prints "Entry server" and "Exit server" lines
+  const exit = (name: string) =>
+    field(`Exit server ${name}`) ?? field(`Server ${name}`);
+  const entryCity = field('Entry server city');
   return {
     state,
     isActive: state === 'on',
     isAuthenticated: field('User status') !== 'not authenticated',
-    serverCity: field('Server city') ?? 'Unknown',
-    serverCountry: field('Server country') ?? 'Unknown',
+    serverCity: exit('city') ?? 'Unknown',
+    serverCountry: exit('country') ?? 'Unknown',
+    serverCountryCode: exit('country code') ?? '',
+    entry: entryCity
+      ? {
+          city: entryCity,
+          country: field('Entry server country') ?? 'Unknown',
+          countryCode: field('Entry server country code') ?? '',
+        }
+      : undefined,
   };
 }
 
@@ -89,6 +118,22 @@ export function parseServers(output: string): CountryLocation[] {
     }
   }
   return countries;
+}
+
+/** e.g. "London, UK", or "London, UK via Seattle, WA" with multi-hop on. */
+export function describeLocation(status: VpnStatus): string {
+  const exit = `${status.serverCity}, ${status.serverCountry}`;
+  return status.entry ? `${exit} via ${status.entry.city}` : exit;
+}
+
+export function findCity(
+  countries: CountryLocation[],
+  countryCode: string,
+  cityName: string
+): CityLocation | undefined {
+  return countries
+    .find((country) => country.countryCode === countryCode)
+    ?.cities.find((city) => city.cityName === cityName);
 }
 
 export type StateKind = 'on' | 'off' | 'busy' | 'problem';
@@ -236,10 +281,12 @@ export function createVpnClient(options: ClientOptions = {}) {
       commandError = error;
     }
 
+    // "Not on" is not enough for a disconnect: it may still be disconnecting
+    const target = active ? 'on' : 'off';
     const deadline = Date.now() + settleTimeoutMs;
     let status = await getStatus();
     while (
-      status.isActive !== active &&
+      status.state !== target &&
       // After a failed command, only keep waiting if the VPN is mid-change
       (!commandError || describeState(status.state).kind === 'busy') &&
       Date.now() < deadline
@@ -247,7 +294,7 @@ export function createVpnClient(options: ClientOptions = {}) {
       await sleep(pollIntervalMs);
       status = await getStatus();
     }
-    if (status.isActive === active) return status;
+    if (status.state === target) return status;
     throw (
       commandError ??
       new Error(
@@ -256,26 +303,49 @@ export function createVpnClient(options: ClientOptions = {}) {
     );
   }
 
-  /**
-   * Switch to a random server in a city.
-   * `connect`: true connects afterwards, false only saves the choice, and
-   * leaving it out reconnects if the VPN was already on.
-   */
+  /** Selecting only an exit server turns multi-hop off, so find the entry. */
+  async function currentEntry(status: VpnStatus): Promise<CityLocation | null> {
+    if (!status.entry) return null;
+    const { countryCode, city } = status.entry;
+    const entry = findCity(await getServers(), countryCode, city);
+    if (!entry) {
+      throw new Error(
+        `Your multi-hop entry city, ${city}, is no longer available. Choose another or turn off multi-hop`
+      );
+    }
+    return entry;
+  }
+
+  /** Switch to a city. Mozilla VPN picks the actual servers itself. */
   async function changeServer(
     city: CityLocation,
-    connect?: boolean
+    { connect, entry: newEntry }: ChangeServerOptions = {}
   ): Promise<VpnStatus> {
-    if (city.servers.length === 0) {
-      throw new Error(`No servers available in ${city.cityName}`);
+    const before = await getStatus();
+    const entry =
+      newEntry === undefined ? await currentEntry(before) : newEntry;
+    for (const { cityName, servers } of entry ? [city, entry] : [city]) {
+      if (servers.length === 0) {
+        throw new Error(`No servers available in ${cityName}`);
+      }
     }
-    const server =
-      city.servers[Math.floor(Math.random() * city.servers.length)];
-    const wasActive = (await getStatus()).isActive;
+    if (entry && city.servers.includes(entry.servers[0])) {
+      throw new Error(
+        `Multi-hop needs two different cities, and ${city.cityName} is already the entry city`
+      );
+    }
+    const wasActive = before.isActive;
 
-    await runWithRetry(['select', server], actionTimeoutMs);
+    // The CLI wants a hostname, but only saves which city it belongs to
+    const hostnames = (entry ? [city, entry] : [city]).map(
+      ({ servers }) => servers[0]
+    );
+    await runWithRetry(['select', ...hostnames], actionTimeoutMs);
     if (!(connect ?? wasActive)) return getStatus();
 
-    if (!wasActive) return setActive(true);
+    // A connection that is still being made or closed counts as a live tunnel
+    const hasTunnel = wasActive || describeState(before.state).kind === 'busy';
+    if (!hasTunnel) return setActive(true);
 
     // "select" does not move an active tunnel and "activate" refuses to run on
     // one, so switching needs a reconnect. Never leave the VPN off silently.

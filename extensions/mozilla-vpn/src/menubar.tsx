@@ -1,5 +1,6 @@
 import {
   Icon,
+  Keyboard,
   LaunchType,
   MenuBarExtra,
   launchCommand,
@@ -10,7 +11,12 @@ import { useCachedPromise } from '@raycast/utils';
 import { useState } from 'react';
 import { fetchCurrentIPInfo, formatIPInfo } from './utils/fetchCurrentIP';
 import { STATE_ICONS } from './utils/stateIcon';
-import { MOZILLA_VPN_APP, describeState, vpn } from './utils/vpnCli';
+import {
+  MOZILLA_VPN_APP,
+  describeLocation,
+  describeState,
+  vpn,
+} from './utils/vpnCli';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -24,9 +30,7 @@ export default function Command() {
     onError: (error) => console.error('VPN status failed:', error),
   });
   const isActive = !status.error && status.data?.isActive === true;
-  const location = status.data
-    ? `${status.data.serverCity}, ${status.data.serverCountry}`
-    : 'Unknown';
+  const location = status.data ? describeLocation(status.data) : 'Unknown';
 
   const ip = useCachedPromise(
     // The arguments only tell the hook when to look the IP up again
@@ -52,7 +56,7 @@ export default function Command() {
       const next = await vpn.setActive(!current.isActive);
       await showHUD(
         next.isActive
-          ? `VPN connected to ${next.serverCity}`
+          ? `VPN connected to ${describeLocation(next)}`
           : 'VPN disconnected'
       );
     } catch (error) {
@@ -129,7 +133,7 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Refresh Status"
           icon={Icon.RotateClockwise}
-          shortcut={{ modifiers: ['cmd'], key: 'r' }}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={async () => {
             await status.revalidate();
           }}

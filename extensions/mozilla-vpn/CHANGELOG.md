@@ -8,6 +8,8 @@
 - Failed connections are now reported instead of shown as successful
 - Fixed opening the server list changing your selected server at random
 - Changing server while connected now reconnects to the new server
+- Added multi-hop: connect to one city via another from the server list or the AI tool
+- Fixed multi-hop locations showing as "Unknown", and multi-hop turning off when changing server
 - Countries and cities are now in one searchable list
 - The AI tool now asks before switching server while connected
 - Country flags no longer load from a third-party website

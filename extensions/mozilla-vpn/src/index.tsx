@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Icon,
+  Keyboard,
   LaunchProps,
   List,
   Toast,
@@ -12,33 +13,30 @@ import {
 } from '@raycast/api';
 import { showFailureToast, useCachedPromise, usePromise } from '@raycast/utils';
 import fs from 'fs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ServerSelector from './components/serverSelector';
 import { fetchCurrentIPInfo, formatIPInfo } from './utils/fetchCurrentIP';
 import { refreshMenuBar } from './utils/menuBar';
 import { STATE_ICONS } from './utils/stateIcon';
-import { MOZILLA_VPN_APP, describeState, vpn } from './utils/vpnCli';
+import {
+  MOZILLA_VPN_APP,
+  describeLocation,
+  describeState,
+  vpn,
+} from './utils/vpnCli';
 
 type Context = { view?: 'main' | 'serverSelector' };
 
 export default function Command({
   launchContext,
 }: LaunchProps<{ launchContext?: Context }>) {
-  const [showServers, setShowServers] = useState(
-    launchContext?.view === 'serverSelector'
-  );
-
   if (!fs.existsSync(MOZILLA_VPN_APP)) return <NotInstalled />;
-  // Opened from the menu bar's "Change Server"
-  if (showServers) {
-    return <ServerSelector onServerChanged={() => setShowServers(false)} />;
-  }
-  return <Main />;
+  return <Main openServers={launchContext?.view === 'serverSelector'} />;
 }
 
 function NotInstalled() {
   return (
-    <List>
+    <List searchBarPlaceholder="Search…">
       <List.EmptyView
         title="Mozilla VPN Is Not Installed"
         description="Press Enter to download it."
@@ -57,17 +55,15 @@ function NotInstalled() {
   );
 }
 
-function Main() {
-  const { pop } = useNavigation();
+function Main({ openServers }: { openServers: boolean }) {
+  const { pop, push } = useNavigation();
   const [isChanging, setIsChanging] = useState(false);
   const status = useCachedPromise(() => vpn.getStatus(), [], {
     keepPreviousData: true,
     failureToastOptions: { title: 'Could not read VPN status' },
   });
   const isActive = status.data?.isActive === true;
-  const location = status.data
-    ? `${status.data.serverCity}, ${status.data.serverCountry}`
-    : 'Unknown';
+  const location = status.data ? describeLocation(status.data) : 'Unknown';
 
   const ip = usePromise(
     // The arguments only tell the hook when to look the IP up again
@@ -97,7 +93,7 @@ function Main() {
       const next = await vpn.setActive(activate);
       toast.style = Toast.Style.Success;
       toast.title = next.isActive
-        ? `Connected to ${next.serverCity}`
+        ? `Connected to ${describeLocation(next)}`
         : 'VPN disconnected';
     } catch (error) {
       await showFailureToast(error, {
@@ -109,6 +105,24 @@ function Main() {
       await refreshMenuBar();
     }
   }
+
+  const serverSelector = (
+    <ServerSelector
+      onServerChanged={() => {
+        pop();
+        status.revalidate();
+        ip.revalidate();
+      }}
+    />
+  );
+
+  // Opened from the menu bar's "Change Server". Pushed, so Esc goes back here.
+  const didOpenServers = useRef(false);
+  useEffect(() => {
+    if (!openServers || didOpenServers.current) return;
+    didOpenServers.current = true;
+    push(serverSelector);
+  }, [openServers]);
 
   const openApp = (
     <Action
@@ -122,7 +136,7 @@ function Main() {
     <Action
       title="Refresh"
       icon={Icon.RotateClockwise}
-      shortcut={{ modifiers: ['cmd'], key: 'r' }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={refresh}
     />
   );
@@ -131,21 +145,16 @@ function Main() {
       title="Change Server"
       icon={Icon.Globe}
       shortcut={{ modifiers: ['cmd'], key: 's' }}
-      target={
-        <ServerSelector
-          onServerChanged={() => {
-            pop();
-            status.revalidate();
-            ip.revalidate();
-          }}
-        />
-      }
+      target={serverSelector}
     />
   );
 
   if (status.error) {
     return (
-      <List isLoading={status.isLoading}>
+      <List
+        isLoading={status.isLoading}
+        searchBarPlaceholder="Search VPN actions…"
+      >
         <List.EmptyView
           title="Could Not Read VPN Status"
           description={status.error.message}
@@ -161,11 +170,15 @@ function Main() {
     );
   }
 
-  if (!status.data) return <List isLoading />;
+  if (!status.data)
+    return <List isLoading searchBarPlaceholder="Search VPN actions…" />;
 
   if (!status.data.isAuthenticated) {
     return (
-      <List isLoading={status.isLoading}>
+      <List
+        isLoading={status.isLoading}
+        searchBarPlaceholder="Search VPN actions…"
+      >
         <List.EmptyView
           title="Log in to Mozilla VPN"
           description="Press Enter to open the app, log in, then refresh."
@@ -184,7 +197,10 @@ function Main() {
   const { kind, label } = describeState(status.data.state);
 
   return (
-    <List isLoading={status.isLoading || ip.isLoading || isChanging}>
+    <List
+      isLoading={status.isLoading || ip.isLoading || isChanging}
+      searchBarPlaceholder="Search VPN actions…"
+    >
       <List.Section title="VPN">
         <List.Item
           title={isActive ? 'Disconnect VPN' : 'Connect VPN'}
@@ -225,7 +241,9 @@ function Main() {
             <ActionPanel>
               {ip.data && (
                 <Action.CopyToClipboard
+                  // eslint-disable-next-line @raycast/prefer-title-case
                   title="Copy IP Address"
+                  icon={Icon.Clipboard}
                   content={ip.data.ip}
                 />
               )}

@@ -11,6 +11,7 @@ _Interact with the Mozilla VPN client from Raycast using natural language comman
 - **Real-time Status**: Displays current server location, connection status, and external IP address
 - **IP Geolocation**: Fetches and displays your current external IP with country and city information
 - **Server Management**: Search every country and city in one list, with automatic random server selection when multiple options exist
+- **Multi-Hop**: Connect to one city via another with "Connect Via Another City…" (⌘M) in the server list. Changing server keeps your entry city until you choose "Turn Off Multi-Hop"
 - **Menu Bar Status**: See the VPN state in your menu bar, and connect, disconnect or change server from there
 
 ### AI-Powered Natural Language Commands
@@ -21,6 +22,8 @@ The extension now includes AI capabilities that let you control your VPN using n
 - `"Connect to VPN"` - Connect using your last configuration
 - `"Connect to Germany"` - Connect to a random server in Germany  
 - `"Connect to Seattle, USA"` - Connect to a specific city
+- `"Connect to London, UK via Seattle, USA"` - Connect with multi-hop
+- `"Turn off multi-hop"` - Go back to a single server
 - `"Disconnect VPN"` / `"Turn off VPN"` - Disconnect after a quick confirmation
 - `"Change server to London, UK"` - Switch server without connecting
 
@@ -68,11 +71,9 @@ The extension uses these Mozilla VPN CLI commands under the hood:
 - **Disconnect**: `/Applications/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN deactivate`  
 - **Status**: `/Applications/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN status`
 - **List Servers**: `/Applications/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN servers --cache` (without `--cache`, 2.41 picks a new random server)
-- **Select Server**: `/Applications/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN select [server-name]`
+- **Select Server**: `/Applications/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN select [exit-server] [entry-server]` (the entry server is only used for multi-hop)
 
 The status command shows connection state, server location, and all configured devices for your account.
-
-Mozilla VPN 2.41's command line can hang and never exit, mostly when two commands run at once. All commands therefore go through `src/utils/vpnCli.ts`, which runs them one at a time with a timeout. Run `npm test` to test it against a fake command line, without touching your VPN.
 
 ## APIs Used for IP Data
 
