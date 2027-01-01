@@ -50,6 +50,22 @@ describe("getProfileName (via getHistoryDbPath)", () => {
     vi.restoreAllMocks();
   });
 
+  it("uses the LibreWolf profile directory and prefers default-default", () => {
+    setPrefs("default-release", "LibreWolf");
+    mockProfiles(["old.default", "new.default-default"]);
+    expect(getHistoryDbPath()).toBe(
+      path.join(
+        "/fake-home",
+        "Library",
+        "Application Support",
+        "LibreWolf",
+        "Profiles",
+        "new.default-default",
+        "places.sqlite",
+      ),
+    );
+  });
+
   // --- Happy paths -----------------------------------------------------------
 
   it("returns the custom-suffix profile when a match exists", () => {
@@ -303,6 +319,14 @@ describe("getProfileName on Windows (via getHistoryDbPath)", () => {
     process.env.HOME = originalHome;
     process.env.APPDATA = originalAppData;
     vi.restoreAllMocks();
+  });
+
+  it("uses the LibreWolf profile directory and prefers default-default", () => {
+    setPrefs("default-release", "LibreWolf");
+    mockProfiles(["old.default", "new.default-default"]);
+    expect(getHistoryDbPath()).toBe(
+      path.join(process.env.APPDATA!, "LibreWolf", "Profiles", "new.default-default", "places.sqlite"),
+    );
   });
 
   it("resolves the profile path from APPDATA on Windows", () => {

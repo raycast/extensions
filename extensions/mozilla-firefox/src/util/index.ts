@@ -4,8 +4,10 @@ import path from "path";
 import { getPreferenceValues } from "@raycast/api";
 
 const userDataDirectoryPath = () => {
+  const libreWolf = getPreferenceValues<Preferences>().browserApp === "LibreWolf";
   if (process.platform === "win32") {
     const appData = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
+    if (libreWolf) return path.join(appData, "LibreWolf", "Profiles");
     return path.join(appData, "Mozilla", "Firefox", "Profiles");
   }
 
@@ -13,7 +15,7 @@ const userDataDirectoryPath = () => {
     throw new Error("$HOME environment variable is not set.");
   }
 
-  return path.join(process.env.HOME, "Library", "Application Support", "Firefox", "Profiles");
+  return path.join(process.env.HOME, "Library", "Application Support", libreWolf ? "LibreWolf" : "Firefox", "Profiles");
 };
 
 const NON_PROFILE_ENTRIES = new Set(["Crash Reports", "Pending Pings", "installs.ini", "profiles.ini"]);
@@ -45,6 +47,10 @@ const getProfileName = (userDirectoryPath: string) => {
   const defaultProfile = profiles.find((profile) => profile.endsWith(".default"));
 
   const browserApp = preferences.browserApp;
+  if (browserApp === "LibreWolf") {
+    const profile = profiles.find((entry) => entry.endsWith(".default-default"));
+    if (profile) return profile;
+  }
   if (browserApp === "Firefox Nightly" && nightlyProfile) return nightlyProfile;
   if (browserApp === "Firefox ESR" && esrProfile) return esrProfile;
   if (browserApp === "Firefox Developer Edition" && devProfile) return devProfile;
