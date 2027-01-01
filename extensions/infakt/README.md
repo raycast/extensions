@@ -2,7 +2,7 @@
 
 ## Requirements
 
-You need a paid inFakt plan that includes API access. Every command and widget, including costs, uses the inFakt API. Check what your plan includes before you set up the extension.
+You need a paid inFakt subscription that includes API access. Every command and widget, including costs, uses the inFakt API, so nothing works without it. See the [inFakt pricing page](https://www.infakt.pl/cennik/) for the current plans and check that yours includes the API.
 
 ## How to get an API key?
 
