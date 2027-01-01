@@ -1,0 +1,17 @@
+[package]
+name = "vscode-explorer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+raycast-rust-macros = { git = "https://github.com/raycast/extensions-rust-tools", rev = "c7a3cb2412d1d0b010bdaf66c3ae4a7ad9eb1eac" }
+raycast-rust-runtime = { git = "https://github.com/raycast/extensions-rust-tools", rev = "c7a3cb2412d1d0b010bdaf66c3ae4a7ad9eb1eac" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+windows = { version = "0.62", features = [
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
