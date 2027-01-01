@@ -7,10 +7,8 @@ import {
   LaunchType,
   open,
   openExtensionPreferences,
-  showToast,
-  Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   CHECK_EXPORT_PAGE,
@@ -78,12 +76,8 @@ async function exportSnippets() {
       ownerOrAuthorName: "raycast",
       type: LaunchType.UserInitiated,
     });
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn’t open Export Snippets",
-      message: "Search for Export Snippets in Raycast. If it’s disabled, enable it in Raycast Settings.",
-    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn’t open Export Snippets. Check Raycast Settings." });
   }
 }
 
