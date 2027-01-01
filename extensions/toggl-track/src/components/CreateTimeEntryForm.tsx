@@ -155,12 +155,8 @@ function CreateTimeEntryForm({
         tags: selectedTags,
         billable: ((isWorkspacePremium || selectedProject?.billable) && billable) || false,
       };
-    try {
-      await setDefaults(next);
-      await showToast(Toast.Style.Success, clear ? "Defaults cleared" : "Defaults saved");
-    } catch (error) {
-      await showFailureToast(error);
-    }
+    // useLocalStorage reports write failures itself and resolves even on failure.
+    await setDefaults(next);
   }
 
   const [startTimeOffset, setStartTimeOffset] = useState("0");
@@ -317,20 +313,22 @@ function CreateTimeEntryForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Time Entry" onSubmit={handleSubmit} />
-          <Action
-            title="Save as Defaults"
-            style={defaults?.[defaultsKey] ? Action.Style.Destructive : Action.Style.Regular}
-            icon={Icon.SaveDocument}
-            onAction={() => updateDefaults(false)}
-          />
-          {defaults?.[defaultsKey] && (
+          <ActionPanel.Submenu title="Time Entry Defaults" icon={Icon.Gear}>
             <Action
-              title="Clear Defaults"
-              style={Action.Style.Destructive}
-              icon={Icon.Trash}
-              onAction={() => updateDefaults(true)}
+              title="Save as Defaults"
+              style={defaults?.[defaultsKey] ? Action.Style.Destructive : Action.Style.Regular}
+              icon={Icon.SaveDocument}
+              onAction={() => updateDefaults(false)}
             />
-          )}
+            {defaults?.[defaultsKey] && (
+              <Action
+                title="Clear Defaults"
+                style={Action.Style.Destructive}
+                icon={Icon.Trash}
+                onAction={() => updateDefaults(true)}
+              />
+            )}
+          </ActionPanel.Submenu>
         </ActionPanel>
       }
     >
