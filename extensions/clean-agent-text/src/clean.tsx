@@ -1,5 +1,5 @@
 import { Clipboard, getPreferenceValues, showHUD } from "@raycast/api";
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -207,8 +207,30 @@ function cleanText(raw: string, mode: "auto" | "text" | "code"): { cleaned: stri
 
 // With only files on the clipboard, Raycast returns the name of one of them as the text.
 function isCopiedFileName(text: string, file: string): boolean {
-  const path = file.startsWith("file:") ? fileURLToPath(file) : file;
-  return text === basename(text) && existsSync(join(dirname(path), text));
+  if (text !== basename(text)) return false;
+
+  let path = file;
+  if (file.startsWith("file:")) {
+    try {
+      const url = new URL(file);
+      // On macOS, fileURLToPath rejects network hosts, but the URL still contains the file name.
+      if (url.hostname && process.platform !== "win32") return text === basename(decodeURIComponent(url.pathname));
+      path = fileURLToPath(url);
+    } catch {
+      // Preserve the copied file if its URL cannot be decoded.
+      return true;
+    }
+  }
+
+  if (text === basename(path)) return true;
+
+  // With multiple files, Raycast can report the name of a sibling, including a dangling symlink.
+  try {
+    return lstatSync(join(dirname(path), text), { throwIfNoEntry: false }) !== undefined;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "EACCES" || code === "EPERM";
+  }
 }
 
 export default async function Command() {
