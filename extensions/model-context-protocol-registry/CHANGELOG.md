@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Noticias CapitalTorreon MCP Server] - 2027-01-01
+
+- Add Noticias CapitalTorreon to the official registry: world news from 3,000+ outlets and daily science papers explained in Spanish, with story timelines, search, rising topics, an agenda of what is coming and a daily summary. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add eleMusic Create MCP Server] - 2027-01-01
 
 - Add eleMusic Create for editable MIDI, synchronized WAV stems and song planning. Raycast connects directly over HTTP with OAuth. Other clients use the pinned `mcp-remote@0.19.1` proxy.
