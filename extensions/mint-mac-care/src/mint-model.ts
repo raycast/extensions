@@ -225,6 +225,18 @@ export function organizeCount<T extends { filesMoved: number }>(input: {
 }
 
 /**
+ * The preview ↵ may organize by: Mint's answer to the last question. While it is asked again, or when that failed, the
+ * one before only stays on screen (Raycast's review of #36375). Nor the one a run already used (`spent`).
+ */
+export function actablePreview<T>(
+  read: { data?: { result: T }; error?: Error; isLoading: boolean },
+  spent?: T,
+): T | undefined {
+  if (read.isLoading || read.error) return undefined;
+  return read.data?.result === spent ? undefined : read.data?.result;
+}
+
+/**
  * The Files section's count over every folder (round 15, VM walk 6: "0 to sort" for about 45 s while Mint's dry runs
  * were on their way): "…" while a folder's count is on its way, as its row says; "—" when one ended without an answer;
  * the sum once every folder's is known. A folder not yet counted never counts as 0. None for no folders.

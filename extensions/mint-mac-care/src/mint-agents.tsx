@@ -41,7 +41,17 @@ import {
 } from "./agents-pane";
 import type { Came, Ended, Motion, NextStep, Ticks } from "./agents-pane";
 import { agentsStamp, keptAgents, readAgentsPatiently } from "./agents-read";
-import { askSaved, clearFiles, endedTitle, keptSaid, lookInTrash, saidOf, trashFolder } from "./agents-run";
+import {
+  askSaved,
+  clearFiles,
+  endedTitle,
+  keptSaid,
+  lookInTrash,
+  removalEnded,
+  removedFromTrash,
+  saidOf,
+  trashFolder,
+} from "./agents-run";
 import type { RowSaid } from "./agents-run";
 import type { AgentFile } from "./agents-rows";
 import { runConfirmedInMint } from "./confirm-in-mint";
@@ -327,13 +337,13 @@ function Agents({
       const toast = await showToast({ style: Toast.Style.Animated, title: "Looking in the Trash…" });
       let look: Awaited<ReturnType<typeof lookInTrash>>;
       try {
-        look = await lookInTrash(cli!, moved, files);
+        look = await lookInTrash(cli!, files);
       } catch (error) {
         await failed(toast, error, bytesOf(files));
         return undefined;
       }
       if (!look.found.length) {
-        // Emptied in Finder, put back, or one of several alike: the person sees for themself.
+        // Emptied in Finder, put back, or not to be told for certain: the person sees for themself.
         toast.style = Toast.Style.Failure;
         toast.title = "Not found in the Trash";
         toast.message = "It may be deleted or put back already.";
@@ -355,7 +365,7 @@ function Agents({
           permanent: true,
         },
         {
-          done: (gone) => `${formatCompact(gone.physicallyReclaimedBytes ?? gone.processedBytes ?? 0)} back`,
+          done: removalEnded,
           failed: "Not deleted from the Trash",
           comesBack: true,
           kept: (gone) =>
@@ -369,8 +379,7 @@ function Agents({
         wall,
       );
       if (!result) return undefined;
-      const refused = new Set((result.failures ?? []).map((failure) => failure.name));
-      const done = look.found.filter(({ item }) => !refused.has(item.name)).map(({ file }) => file);
+      const done = removedFromTrash(look.found, result).map(({ file }) => file);
       const bytes = result.physicallyReclaimedBytes ?? result.processedBytes ?? 0;
       const offered = bytesOf(files);
       drain.begin({ agent, way: "delete", offered, dots: runDots(agent, cameNow(tool), "delete", offered) });

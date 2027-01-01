@@ -16,7 +16,7 @@ import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { useEffect, useRef, useState } from "react";
 import { openMint, plural, runMintSurface, shortPath } from "./mint-cli";
-import { AutoCareJSON, folderCare, folderStatus, organizeCount } from "./mint-model";
+import { AutoCareJSON, actablePreview, folderCare, folderStatus, organizeCount } from "./mint-model";
 import { savedFolderProgress } from "./mint-saved";
 import { noteOrganized, organizedFolders } from "./recent-store";
 
@@ -207,6 +207,7 @@ function FolderRow({
   const counted = organizeCount({ plan, preview: preview.data?.result, spent, saved });
   const result = counted.result;
   const toSort = counted.toSort;
+  const ready = actablePreview(preview, spent);
   const appearance = appearanceNow();
   const busy = Boolean(run) || strike.active;
 
@@ -215,10 +216,9 @@ function FolderRow({
    * stays open with the result where the plan was. It used to close with a
    * HUD, which read as Raycast quitting (Yukun's recording, 2026-09-30).
    */
-  async function organize() {
+  async function organize(planned: SortResult) {
     if (busy) return;
-    const planned = preview.data?.result;
-    const categories = Object.entries(planned?.categoryCounts ?? {})
+    const categories = Object.entries(planned.categoryCounts ?? {})
       .filter(([, count]) => count > 0)
       .map(([category]) => category);
     setPlan(planned);
@@ -328,8 +328,12 @@ function FolderRow({
       }
       actions={
         <ActionPanel>
-          {!busy && (toSort ?? 1) > 0 && result ? (
-            <Action title={`Organize ${plural(toSort ?? 0, "File")}`} icon={Icon.Wand} onAction={organize} />
+          {!busy && ready && ready.filesMoved > 0 ? (
+            <Action
+              title={`Organize ${plural(ready.filesMoved, "File")}`}
+              icon={Icon.Wand}
+              onAction={() => organize(ready)}
+            />
           ) : null}
           <Action.Push
             title="See Every File"
@@ -398,7 +402,7 @@ function OrganizePreview({
   folder: Folder;
   /** The row's own preview, listed at once while Mint looks again: the page was blank until then. */
   known: SortResult | undefined;
-  onOrganize: () => void;
+  onOrganize: (planned: SortResult) => void;
 }) {
   const { pop } = useNavigation();
   const name = folderName(folder.path);
@@ -414,30 +418,36 @@ function OrganizePreview({
     [cli, folder.path],
     { abortable: previewEnd, failureToastOptions: { title: "Preview not ready yet" } },
   );
-  const result = preview.data?.result ?? known;
+  // What is on screen while Mint looks; what ↵ organizes by is only its last answer. A failed look shows neither.
+  const result = preview.error ? undefined : (preview.data?.result ?? known);
+  const ready = actablePreview(preview);
   const groups = Object.entries(result?.categoryCounts ?? {})
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);
   const kept = result?.needsReviewPaths ?? [];
 
   // Back to the folder first, so its destinations are struck where the person is looking.
-  const organize = () => {
+  const organize = (planned: SortResult) => {
     pop();
-    onOrganize();
+    onOrganize(planned);
   };
 
+  const failed = Boolean(preview.error) && !preview.isLoading;
   const actions = (
     <ActionPanel>
-      {result && result.filesMoved > 0 ? (
-        <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={organize} />
+      {failed ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={preview.revalidate} /> : null}
+      {ready && ready.filesMoved > 0 ? (
+        <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={() => organize(ready)} />
       ) : null}
       <Action.ShowInFinder path={folder.path} />
-      <Action
-        title="Preview Again"
-        icon={Icon.ArrowClockwise}
-        shortcut={ownKey(result && result.filesMoved > 0 ? 2 : 1, Keyboard.Shortcut.Common.Refresh)}
-        onAction={preview.revalidate}
-      />
+      {failed ? null : (
+        <Action
+          title="Preview Again"
+          icon={Icon.ArrowClockwise}
+          shortcut={ownKey(ready && ready.filesMoved > 0 ? 2 : 1, Keyboard.Shortcut.Common.Refresh)}
+          onAction={preview.revalidate}
+        />
+      )}
     </ActionPanel>
   );
 
@@ -452,6 +462,14 @@ function OrganizePreview({
           icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
           title={`${name} is tidy`}
           description={`Every loose file is already sorted ${templateTitle(folder.organizeTemplate).toLowerCase()}.`}
+          actions={actions}
+        />
+      ) : null}
+      {failed ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Preview not ready yet"
+          description={preview.error?.message}
           actions={actions}
         />
       ) : null}

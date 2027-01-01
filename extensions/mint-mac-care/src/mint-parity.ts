@@ -70,7 +70,11 @@ export type TrashItem = {
   isDirectory: boolean;
   inICloud: boolean;
   needsAdministrator: boolean;
+  /** The entry itself, whatever its name (Mint 1.2.0 and later send it with every entry). */
+  identity?: FileIdentity;
 };
+/** One file or folder on a volume: moving it to the Trash keeps both numbers, and macOS gives them to no other. */
+export type FileIdentity = { device: number; inode: number };
 export type TrashScan = { sessionID: string; complete: boolean; items: TrashItem[] };
 export type TrashRemoval = NotRun & {
   removedCount?: number;

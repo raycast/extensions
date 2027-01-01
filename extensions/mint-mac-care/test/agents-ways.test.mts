@@ -1,12 +1,31 @@
 // AI Agents by how the space comes back (2026-12-24, Yukun: "就按这版做"): which rows of Mint's Scan go in which way, the
 // field the pane draws, the dots of a run, and what ↵ and ⌃X send to Mint. Rows are shaped as Mint 1.2.11 writes them.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { agentStats, agentsAnswer, agentsTotal, parseClaims, parseOffer, readyLeads } from "../src/agents-model.ts";
+import {
+  agentStats,
+  agentsAnswer,
+  agentsTotal,
+  parseClaims,
+  parseOffer,
+  readyLeads,
+  widgetEmpty,
+} from "../src/agents-model.ts";
 import type { Agent, LiveTool } from "../src/agents-model.ts";
 import {
   NOTHING_CAME,
@@ -51,7 +70,8 @@ import {
 } from "../src/mint-visuals.ts";
 
 register("./raycast-api-hook.mjs", import.meta.url);
-const { clearFiles, endedTitle, inTrash, lookInTrash, saidOf } = await import("../src/agents-run.ts");
+const { clearFiles, endedTitle, identityOf, inTrash, lookInTrash, removalEnded, removedFromTrash, saidOf } =
+  await import("../src/agents-run.ts");
 const { Cache } = (await import("./raycast-api-stub.mjs")) as unknown as {
   Cache: new (options: { namespace: string }) => { clear: () => void };
 };
@@ -804,48 +824,103 @@ test("nothing is sent for a row in use, a Scan past its day, or one that went", 
   });
 });
 
-test("only what this page moved is taken from the Trash: by name and size, and never one of two alike", () => {
-  const entry = (id: string, name: string, bytes: number) => ({
-    id,
-    name,
-    bytes,
-    path: `${HOME}/.Trash/${name}`,
-    isDirectory: true,
-    inICloud: false,
-    needsAdministrator: false,
-  });
-  const moved = file({ path: "/code/app", bytes: 2 * GB });
-  const ids = (items: ReturnType<typeof entry>[], files = [moved]) =>
+const inode = (path: string) => {
+  const { dev, ino } = lstatSync(path);
+  return { device: dev, inode: ino };
+};
+const trashEntry = (
+  id: string,
+  name: string,
+  identity: { device: number; inode: number } | undefined,
+  bytes = 2 * GB,
+) => ({
+  id,
+  name,
+  bytes,
+  path: `${HOME}/.Trash/${name}`,
+  isDirectory: true,
+  inICloud: false,
+  needsAdministrator: false,
+  ...(identity ? { identity } : {}),
+});
+
+test("only the very file this page moved is taken from the Trash, whatever it is called there (Raycast's review of #36375)", () => {
+  const moved = file({ path: "/code/app", bytes: 2 * GB, identity: { device: 1, inode: 42 } });
+  const ids = (items: ReturnType<typeof trashEntry>[], files = [moved]) =>
     inTrash(items, files).map(({ item: { id } }) => id);
-  assert.deepEqual(ids([entry("1", "app", 2 * GB), entry("2", "other", 2 * GB)]), ["1"]);
-  // The name was taken: macOS adds the time.
-  assert.deepEqual(ids([entry("1", "app", 5 * GB), entry("2", "app 14.32.05", 2 * GB)]), ["2"]);
-  assert.deepEqual(ids([entry("1", "app 9.00.00", 2 * GB), entry("2", "app 14.32.05", 2 * GB)]), []);
-  assert.deepEqual(ids([entry("1", "app", 9 * GB)]), []);
-  assert.deepEqual(ids([entry("1", "application", 2 * GB)]), []);
+  const older = trashEntry("older", "app", { device: 1, inode: 7 });
+  const renamed = trashEntry("moved", "app 14.32.05", { device: 1, inode: 42 });
+  // The reviewer's case: an older "app" of the same size kept its name, the one just moved was renamed.
+  assert.deepEqual(ids([older, renamed]), ["moved"]);
+  assert.deepEqual(ids([renamed, older]), ["moved"]);
+  // The moved one is gone already (emptied, or put back): the older one is never taken for it.
+  assert.deepEqual(ids([older]), []);
+  // The same number on another volume is another file.
+  assert.deepEqual(ids([trashEntry("other", "app", { device: 2, inode: 42 })]), []);
+  // Told apart by nothing but name and size, or twice the same: nothing is deleted.
+  assert.deepEqual(ids([trashEntry("older", "app", undefined)]), []);
+  assert.deepEqual(ids([older, renamed], [file({ path: "/code/app", bytes: 2 * GB })]), []);
+  assert.deepEqual(ids([renamed, trashEntry("again", "app", { device: 1, inode: 42 })]), []);
+});
+
+test("what a file is called in the Trash does not change which file it is", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mint-identity-"));
+  try {
+    const from = join(dir, "app");
+    const bin = join(dir, "bin");
+    mkdirSync(from);
+    mkdirSync(join(bin, "app"), { recursive: true });
+    const before = identityOf(from);
+    assert.deepEqual(before, inode(from));
+    renameSync(from, join(bin, "app 14.32.05"));
+    assert.deepEqual(identityOf(join(bin, "app 14.32.05")), before);
+    assert.notDeepEqual(identityOf(join(bin, "app")), before);
+    assert.equal(identityOf(from), undefined, "gone from where it was");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("only what Mint's counts and names agree on is deleted for certain (Raycast's review of #36375)", () => {
+  const asked = ["a", "b"].map((id, index) => ({ item: trashEntry(id, id, { device: 1, inode: index + 1 }) }));
+  const gone = (answer: Parameters<typeof removedFromTrash>[1]) =>
+    removedFromTrash(asked, answer).map(({ item: { id } }) => id);
+  const refused = { name: "b", reason: "macOS would not let Mint remove it." };
+  assert.deepEqual(gone({ removedCount: 2, failedCount: 0, failures: [] }), ["a", "b"]);
+  assert.deepEqual(gone({ removedCount: 1, failedCount: 1, failures: [refused] }), ["a"]);
+  assert.deepEqual(gone({ removedCount: 1, failedCount: 1, partiallyRemovedCount: 1, failures: [refused] }), ["a"]);
+  // Counted and not named, in part, or not counted at all: none is called deleted.
+  assert.deepEqual(gone({ removedCount: 1, failedCount: 1, failures: [] }), []);
+  assert.deepEqual(gone({ removedCount: 1, failedCount: 0 }), []);
+  assert.deepEqual(gone({ removedCount: 2, failedCount: 0, partiallyRemovedCount: 1, failures: [] }), []);
+  assert.deepEqual(gone({ removedCount: 0, failedCount: 2, failures: [refused] }), []);
+  assert.deepEqual(gone({}), []);
+  assert.equal(
+    removalEnded({ removedCount: 2, failedCount: 0, physicallyReclaimedBytes: 2 * GB }),
+    `${formatCompact(2 * GB)} back`,
+  );
+  assert.equal(
+    removalEnded({ removedCount: 1, failedCount: 1, physicallyReclaimedBytes: GB, failures: [refused] }),
+    `${formatCompact(GB)} back · 1 left in the Trash`,
+  );
+  assert.equal(removalEnded({ removedCount: 0, failedCount: 1, failures: [refused] }), "1 left in the Trash");
 });
 
 test("one line's Delete from Trash takes that line alone, also of two that had one name (Raycast's review of #36375)", async () => {
-  const entry = (id: string, name: string) => ({
-    id,
-    name,
-    bytes: 2 * GB,
-    path: `${HOME}/.Trash/${name}`,
-    isDirectory: true,
-    inICloud: false,
-    needsAdministrator: false,
-  });
-  const first = file({ id: "first", path: "/code/one/app", bytes: 2 * GB });
-  const second = file({ id: "second", path: "/code/two/app", bytes: 2 * GB });
+  const first = file({ id: "first", path: "/code/one/app", bytes: 2 * GB, identity: { device: 1, inode: 1 } });
+  const second = file({ id: "second", path: "/code/two/app", bytes: 2 * GB, identity: { device: 1, inode: 2 } });
   // The second found its name taken: macOS added the time.
-  const items = [entry("t1", "app"), entry("t2", "app 14.32.05")];
+  const items = [
+    trashEntry("t1", "app", { device: 1, inode: 1 }),
+    trashEntry("t2", "app 14.32.05", { device: 1, inode: 2 }),
+  ];
   const mint = standIn({ "disk.trash.scan": { sessionID: "T1", complete: true, items } });
-  const ids = async (wanted?: AgentFile[]) =>
-    (await lookInTrash(mint.cli, [first, second], wanted, trust)).found.map(({ item: { id } }) => id);
+  const ids = async (wanted: AgentFile[]) =>
+    (await lookInTrash(mint.cli, wanted, trust)).found.map(({ item: { id } }) => id);
   try {
     assert.deepEqual(await ids([first]), ["t1"]);
     assert.deepEqual(await ids([second]), ["t2"]);
-    assert.deepEqual(await ids(), ["t1", "t2"], "the tool's own row: all this page moved");
+    assert.deepEqual(await ids([first, second]), ["t1", "t2"], "the tool's own row: all this page moved");
   } finally {
     mint.end();
   }
@@ -929,4 +1004,16 @@ test("the file list: one line for what is only stored smaller, each row that can
   );
   const keys = sections.flatMap(({ lines }) => lines.map((line) => line.key));
   assert.equal(new Set(keys).size, keys.length);
+});
+
+test("a widget whose look failed says so, marks the figures before it, and offers Try Again (Raycast's review of #36375)", () => {
+  assert.deepEqual(widgetEmpty(false, false), { title: "Measuring…" });
+  assert.deepEqual(widgetEmpty(false, true), { title: "Not measured yet", subtitle: "Open AI Agents to measure" });
+  assert.equal(widgetEmpty(true, true).title, "No AI tools here yet");
+  const source = readFileSync(new URL("../src/widgets/ai-agents.tsx", import.meta.url), "utf8");
+  assert.match(source, /setFailed\(!next\);/, "no answer and nothing of Mint's to stand in");
+  assert.match(source, /catch \{[^}]*setFailed\(true\);/, "an error");
+  assert.match(source, /isStale=\{failed \|\|/);
+  assert.match(source, /`Measured \$\{scannedAgo\(read!\.answer\.at\)\}`/);
+  assert.equal(source.match(/\{tryAgain\}/g)?.length, 2, "on the card and on each figure");
 });

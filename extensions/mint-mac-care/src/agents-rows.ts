@@ -8,6 +8,7 @@
 // before anything goes. Pure.
 
 import { agentOf } from "./mint-model";
+import type { FileIdentity } from "./mint-parity";
 import { lineFits } from "./mint-visuals";
 import type { GroupKey } from "./mint-visuals";
 
@@ -62,6 +63,8 @@ export type AgentFile = {
   bytes: number;
   /** How many the line stands for. */
   count?: number;
+  /** The file itself, read just before it was sent to the Trash: what `Delete from Trash` looks for. */
+  identity?: FileIdentity;
 };
 export type ScanRow = AgentFile & { tool: string };
 

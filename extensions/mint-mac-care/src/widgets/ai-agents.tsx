@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { agentStats, isStaleOffer } from "../agents-model";
+import { agentStats, isStaleOffer, widgetEmpty } from "../agents-model";
 import { agentsStamp, isFresh, keptAgents, readAgents } from "../agents-read";
 import type { AgentsRead } from "../agents-read";
 import { windowWords } from "../growth-parts";
@@ -31,31 +31,39 @@ const openAgents = (tool?: string) => openCommand("mint-agents", "AI Agents", to
 export default function AgentsWidget() {
   const [read, setRead] = useState<AgentsRead | undefined>(() => keptAgents());
   const [loading, setLoading] = useState(() => !isFresh(read));
+  // The last try ended without an answer: the figures shown are the ones before it (Raycast's review of #36375).
+  const [failed, setFailed] = useState(false);
   const latest = useRef(read);
+  const again = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const ended = new AbortController();
     let reading = false;
     // What Mint had written, and when, at the last try: a disk that did not answer is not asked again every look.
     let tried = { stamp: "", at: 0 };
-    const look = async () => {
+    const look = async (asked = false) => {
       const stamp = agentsStamp();
-      if (reading || isFresh(latest.current, Date.now(), stamp)) return;
-      if (tried.stamp === stamp && Date.now() - tried.at < RETRY_MS) return;
+      if (reading || (!asked && isFresh(latest.current, Date.now(), stamp))) return;
+      if (!asked && tried.stamp === stamp && Date.now() - tried.at < RETRY_MS) return;
       reading = true;
+      if (asked) setLoading(true);
       tried = { stamp, at: Date.now() };
       try {
         const next = await readAgents({ signal: ended.signal });
-        if (ended.signal.aborted || !next) return;
+        if (ended.signal.aborted) return;
+        setFailed(!next);
+        if (!next) return;
         latest.current = next;
         setRead(next);
       } catch {
-        // The figures shown stay; a later look tries again.
+        // The figures shown stay, marked as the last ones; a later look tries again.
+        if (!ended.signal.aborted) setFailed(true);
       } finally {
         reading = false;
         if (!ended.signal.aborted) setLoading(false);
       }
     };
+    again.current = () => void look(true);
     void look();
     const timer = setInterval(() => void look(), WATCH_MS);
     return () => {
@@ -67,12 +75,17 @@ export default function AgentsWidget() {
   const stats = read ? agentStats(read.answer, windowWords) : [];
   const offerAt = read?.answer.offerAt;
   const stale = isStaleOffer(offerAt, Date.now());
+  const tryAgain = failed ? (
+    <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => again.current()} />
+  ) : null;
+  const empty = widgetEmpty(Boolean(read), failed);
   return (
     <Widget.Stats
       isLoading={loading}
       actions={
         <ActionPanel>
           <Action title="Open AI Agents" icon={Icon.Stars} onAction={() => openAgents()} />
+          {tryAgain}
           <Action title="Open Free Disk" icon={Icon.HardDrive} onAction={() => openCommand("mint-scan", "Free Disk")} />
         </ActionPanel>
       }
@@ -83,11 +96,18 @@ export default function AgentsWidget() {
           id={stat.id}
           value={stat.signed ? formatSignedCompact(stat.bytes) : formatCompact(stat.bytes)}
           title={stat.title}
-          isStale={stat.id === "back" && stale}
-          tooltip={stat.id === "back" && stale ? `Last Scan ${scannedAgo(offerAt!)}` : stat.tooltip}
+          isStale={failed || (stat.id === "back" && stale)}
+          tooltip={
+            stat.id === "back" && stale
+              ? `Last Scan ${scannedAgo(offerAt!)}`
+              : failed
+                ? `Measured ${scannedAgo(read!.answer.at)}`
+                : stat.tooltip
+          }
           actions={
             <ActionPanel>
               <Action title="Open AI Agents" icon={Icon.Stars} onAction={() => openAgents(stat.tool)} />
+              {tryAgain}
               <Action
                 title="Open Free Disk"
                 icon={Icon.HardDrive}
@@ -97,10 +117,7 @@ export default function AgentsWidget() {
           }
         />
       ))}
-      <Widget.EmptyState
-        title={read ? "No AI tools here yet" : "Open AI Agents to measure"}
-        subtitle={read ? "Claude Code, Codex and Cursor show up once you use them" : undefined}
-      />
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
     </Widget.Stats>
   );
 }

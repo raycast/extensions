@@ -3,6 +3,7 @@
 // so a row that is in use, changed groups or went since is never sent, and `disk.clean` checks each once more. Without
 // React, for the tests.
 
+import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { rowFacts } from "./agents-rows";
 import type { AgentFile, ScanRow } from "./agents-rows";
@@ -12,7 +13,7 @@ import type { Verify } from "./free-disk-steps";
 import { formatCompact, runMintSurface } from "./mint-cli";
 import { COULD_NOT_FINISH } from "./mint-model";
 import type { DiskScan } from "./mint-panes";
-import type { TrashItem, TrashScan } from "./mint-parity";
+import type { FileIdentity, TrashItem, TrashRemoval, TrashScan } from "./mint-parity";
 import { lastScanStamp } from "./mint-saved";
 import { keepDiskRun, keepSaved, readKeptSaved, runAnswerFile } from "./recent-store";
 import { newProgressToken } from "./use-progress";
@@ -89,10 +90,13 @@ export async function clearFiles(input: {
   const said = saidOf(answer);
   input.said?.(said);
   const way = how === "clean" ? "safeToClean" : "yours";
-  const sent = input.files.filter((file) => {
-    const row = file.id === undefined || file.kind === "pictures" ? undefined : said.get(file.id);
-    return row?.way === way && !row.blocked;
-  });
+  const sent = input.files
+    .filter((file) => {
+      const row = file.id === undefined || file.kind === "pictures" ? undefined : said.get(file.id);
+      return row?.way === way && !row.blocked;
+    })
+    // Read while it is still where it was: afterwards only the Trash knows what it is called.
+    .map((file) => (how === "trash" ? { ...file, identity: identityOf(file.path) } : file));
   if (!sent.length) {
     const reason = input.files.map((file) => said.get(file.id ?? "")?.blocked).find(Boolean);
     return { status: "kept", ...(reason ? { reason } : {}) };
@@ -140,44 +144,60 @@ export function endedTitle(how: "optimize" | "clean" | "trash", bytes: number, p
   return how === "clean" ? `${formatCompact(bytes)} back` : `${formatCompact(bytes)} in the Trash`;
 }
 
-/** A row's size and the Trash's can differ by a file or two; another folder of the same name does not. */
-const SAME_SIZE = 0.05;
-
-/**
- * The Trash's own entries for what this page moved there. macOS renames one that finds its name taken ("Mint 14.32.05"),
- * and an older entry can have the same name: only one that fits, by name and size, is taken.
- */
-export function inTrash(items: TrashItem[], files: AgentFile[]): Array<{ item: TrashItem; file: AgentFile }> {
-  const taken = new Set<string>();
-  const found: Array<{ item: TrashItem; file: AgentFile }> = [];
-  for (const file of files) {
-    const name = file.path.split("/").filter(Boolean).pop() ?? "";
-    const dot = name.lastIndexOf(".");
-    const stem = dot > 0 ? name.slice(0, dot) : name;
-    const end = dot > 0 ? name.slice(dot) : "";
-    const fits = items.filter(
-      (item) =>
-        !taken.has(item.id) &&
-        (item.name === name || (item.name.startsWith(`${stem} `) && item.name.endsWith(end))) &&
-        Math.abs(item.bytes - file.bytes) <= Math.max(1_000_000, file.bytes * SAME_SIZE),
-    );
-    const exact = fits.filter((item) => item.name === name);
-    const one = fits.length === 1 ? fits[0] : exact.length === 1 ? exact[0] : undefined;
-    if (!one) continue;
-    taken.add(one.id);
-    found.push({ item: one, file });
+/** What tells a file from every other, its name aside. None for one that is gone, or whose numbers are not exact here. */
+export function identityOf(path: string): FileIdentity | undefined {
+  try {
+    const { dev, ino } = lstatSync(path);
+    return Number.isSafeInteger(dev) && Number.isSafeInteger(ino) ? { device: dev, inode: ino } : undefined;
+  } catch {
+    return undefined;
   }
-  return found;
 }
 
 /**
- * What the Trash holds now of `wanted`, out of all this page `moved` there. All of them are told apart first: of two that
- * had one name, the Trash renamed the second, and looked for alone it would pass for the first.
+ * The Trash's own entries for what this page moved there: the very same files, never one that looks like them. Names
+ * and sizes do not say it: an older "app" stays "app" and the one just moved becomes "app 14.32.05" (Raycast's review
+ * of #36375). What cannot be told for certain is left in the Trash.
  */
-export async function lookInTrash(cli: string, moved: AgentFile[], wanted: AgentFile[] = moved, verify?: Verify) {
+export function inTrash(items: TrashItem[], files: AgentFile[]): Array<{ item: TrashItem; file: AgentFile }> {
+  return files.flatMap((file) => {
+    const { identity } = file;
+    if (!identity) return [];
+    const same = items.filter(
+      (item) => item.identity?.device === identity.device && item.identity.inode === identity.inode,
+    );
+    return same.length === 1 ? [{ item: same[0], file }] : [];
+  });
+}
+
+/** What the Trash holds now of `files`, which this page moved there. */
+export async function lookInTrash(cli: string, files: AgentFile[], verify?: Verify) {
   const scan = await runMintSurface<TrashScan>(cli, { action: "disk.trash.scan" }, 5 * 60_000, undefined, verify);
-  const found = inTrash(scan.items ?? [], moved).filter(({ file }) => wanted.includes(file));
-  return { sessionID: scan.sessionID, complete: scan.complete, found };
+  return { sessionID: scan.sessionID, complete: scan.complete, found: inTrash(scan.items ?? [], files) };
+}
+
+/**
+ * Which of `asked` are deleted for certain. Mint counts what it removed and what it kept, and names what it kept: only
+ * when both counts are the names' own is an entry it did not name gone. Otherwise all of them stay on the page, and the
+ * next look in the Trash says what is there.
+ */
+export function removedFromTrash<T extends { item: TrashItem }>(asked: T[], answer: TrashRemoval): T[] {
+  const named = new Set((answer.failures ?? []).map((failure) => failure.name));
+  const gone = asked.filter(({ item }) => !named.has(item.name));
+  const kept = asked.length - gone.length;
+  const counted =
+    answer.removedCount === gone.length &&
+    (answer.failedCount ?? 0) === kept &&
+    (answer.partiallyRemovedCount ?? 0) <= kept;
+  return counted ? gone : [];
+}
+
+/** What the toast says of it: the space that came back, and how many are still there. */
+export function removalEnded(answer: TrashRemoval): string {
+  const back = `${formatCompact(answer.physicallyReclaimedBytes ?? answer.processedBytes ?? 0)} back`;
+  const left = Math.max(answer.failedCount ?? 0, answer.failures?.length ?? 0);
+  if (!left) return back;
+  return answer.removedCount ? `${back} · ${left} left in the Trash` : `${left} left in the Trash`;
 }
 
 export const trashFolder = (): string => `${homedir()}/.Trash`;

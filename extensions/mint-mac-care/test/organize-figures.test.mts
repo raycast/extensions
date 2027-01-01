@@ -83,7 +83,7 @@ test("after a new template, neither the count nor the folders are the old one's 
     assert.deepEqual([values.result, values.toSort], [undefined, undefined]);
   }
   // ↵ says how many files it moves.
-  assert.match(view, /title=\{`Organize \$\{plural\(toSort \?\? 0, "File"\)\}`\}/);
+  assert.match(view, /title=\{`Organize \$\{plural\(ready\.filesMoved, "File"\)\}`\}/);
 });
 
 test("the walk of 12-31: after a run the pane leads with what was sorted while Mint looks again, then Tidy", () => {

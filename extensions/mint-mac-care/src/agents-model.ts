@@ -613,6 +613,13 @@ const STALE_MS = 7 * 86_400_000;
 export const isStaleOffer = (offerAt: number | undefined, now: number): boolean =>
   offerAt !== undefined && now - offerAt > STALE_MS;
 
+/** What the widget says with no figure to show: still at it, no answer this time, or no AI tool here. */
+export function widgetEmpty(measured: boolean, failed: boolean): { title: string; subtitle?: string } {
+  if (measured)
+    return { title: "No AI tools here yet", subtitle: "Claude Code, Codex and Cursor show up once you use them" };
+  return failed ? { title: "Not measured yet", subtitle: "Open AI Agents to measure" } : { title: "Measuring…" };
+}
+
 /** The widget's figures (draft words for Yukun). `windowOf` says the window as the page does ("in 7 days"). */
 export function agentStats(answer: AgentsAnswer, windowOf: (from: number, to: number) => string): AgentStat[] {
   if (!answer.agents.length) return [];
