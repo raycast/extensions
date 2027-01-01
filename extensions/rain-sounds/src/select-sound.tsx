@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   accentLayersEnabled,
   getState,
-  isCached,
   percent,
   play,
   PlayerState,
@@ -56,34 +55,15 @@ function ToggleLayoutAction({ layout, onToggleLayout }: { layout: "detail" | "gr
   );
 }
 
-function soundDescription(sound: Sound, category: Category, cached: boolean, effectsOn: boolean): string {
-  if (sound.id === RAIN_SOUND_ID) {
-    return effectsOn ? "Built-in rain loop with soft distant thunder and swells." : "Steady built-in rain loop.";
-  }
-  if (sound.id === FIRE_SOUND_ID) {
-    return effectsOn
-      ? "Built-in fireplace loop with warm crackles and gentle pops."
-      : "Steady built-in fireplace loop.";
-  }
-  if (sound.description) {
-    return sound.description;
-  }
-  if (cached) {
-    return `${category.title} ambience, cached offline for instant playback.`;
-  }
-  return `${category.title} ambience. Downloads once on first play.`;
+function soundDescription(sound: Sound, effectsOn: boolean): string {
+  if (sound.id === RAIN_SOUND_ID && !effectsOn) return "Steady built-in rain loop.";
+  if (sound.id === FIRE_SOUND_ID && !effectsOn) return "Steady built-in fireplace loop.";
+  return sound.description;
 }
 
-function buildDetailMarkdown(
-  sound: Sound,
-  category: Category,
-  state: PlayerState,
-  cached: boolean,
-  isFavorited: boolean,
-  effectsOn: boolean,
-): string {
+function buildDetailMarkdown(sound: Sound, state: PlayerState, isFavorited: boolean, effectsOn: boolean): string {
   const isPlaying = state.playingId === sound.id && !!state.pid;
-  const description = soundDescription(sound, category, cached, effectsOn);
+  const description = soundDescription(sound, effectsOn);
 
   const lines: string[] = [];
   lines.push(`# ${sound.label}${isFavorited && !isBuiltIn(sound.id) ? "  ★" : ""}`);
@@ -94,7 +74,7 @@ function buildDetailMarkdown(
   lines.push("");
 
   if (isPlaying) {
-    lines.push(`**Now Playing**`);
+    lines.push("**Now Playing**");
     lines.push("");
     lines.push(`\`${volumeBar(state.volume, 12)}\`  **${percent(state.volume)}**`);
     lines.push("");
@@ -203,7 +183,6 @@ export default function Command() {
     const isPlaying = playingId === sound.id;
     const isFav = favoriteSet.has(sound.id);
     const icon = getSoundIcon(sound.id);
-    const cached = isCached(sound);
 
     const actions = (
       <ActionPanel>
@@ -228,12 +207,7 @@ export default function Command() {
       </ActionPanel>
     );
 
-    const keywords = [
-      sound.id,
-      category.title,
-      ...(isFav ? ["favorite", "pinned", "star"] : []),
-      ...(sound.kind === "local" ? ["builtin", "built-in", "offline"] : []),
-    ];
+    const keywords = [sound.id, category.title, ...(isFav ? ["favorite", "pinned", "star"] : [])];
 
     if (layout === "grid") {
       return (
@@ -267,7 +241,7 @@ export default function Command() {
         ]}
         detail={
           <List.Item.Detail
-            markdown={buildDetailMarkdown(sound, category, state, cached, isFav, effectsOn)}
+            markdown={buildDetailMarkdown(sound, state, isFav, effectsOn)}
             metadata={
               <List.Item.Detail.Metadata>
                 <List.Item.Detail.Metadata.Label
@@ -312,7 +286,7 @@ export default function Command() {
   } else if (filter === "favorites") {
     sections.push({
       key: "favorites",
-      title: "Favorites & Built-in",
+      title: "Favorites & Featured",
       items: topSectionSounds.map((s) => ({
         sound: s,
         category: findCategoryForSound(s.id) ?? featuredCategory,

@@ -1,29 +1,28 @@
 <div align="center">
   <img src="./media/icon.png" alt="Rain Sounds" width="96" />
   <h1>Rain Sounds</h1>
-  <p>Calm, loudness-balanced ambient sounds for focus, reading, and relaxation on macOS.</p>
+  <p>Calm, offline, loudness-balanced ambient sounds for focus, reading, and relaxation on macOS.</p>
 </div>
 
-**Rain Sounds** brings built-in rain and fireplace soundscapes, original offline focus noise and drones, and a curated catalog of ambient sounds directly into Raycast—complete with single-sound playback, unified volume controls, favorites pinning, and an unobtrusive menu bar controller.
+**Rain Sounds** is a fully offline macOS ambient sound player for Raycast. It includes dynamic layered **Rain** and **Fire** soundscapes, **21 CC0 / Public Domain field recordings**, and **12 original stereo focus noise, ocean, drone, and binaural loops**—all normalized to a gentle, consistent volume with zero network requests required.
 
 ## Features
 
-- **Ready Out of the Box** — Built-in layered **Rain** and **Fire** soundscapes plus 6 original stereo focus and drone loops (`Green Noise`, `Velvet Noise`, `Blue Noise`, `Violet Noise`, `Deep Space`, and `Warm Drone (432 Hz)`) play instantly offline.
-- **97 Sounds Across 16 Categories** — Browse rain and storms, water and coast, wind, forest and outdoors, focus noise, drones, binaural beats, cafes, ambient spaces, wildlife, pets, city ambience, travel, desk sounds, and vintage tones.
-- **Balanced Volume Across Every Track** — All built-in sounds are loudness-normalized to a gentle ambient ceiling so even `100%` stays comfortable. Remote sounds download once on first play, cache locally, and are measured automatically so volume stays consistent when switching tracks.
-- **Single-Sound Simplicity** — Starting a new sound automatically stops the previous one, keeping playback and volume control focused and straightforward.
-- **Pin Your Favorites** — Star any sound (`⌘F`) to keep it pinned right beside Rain and Fire at the top of the list and inside the menu bar.
+- **100% Offline, Instant Playback** — All 35 sounds are bundled directly with the extension and start instantly with no downloads or external servers.
+- **Dynamic Layered Rain & Fire** — Built-in **Rain** and **Fire** combine a steady base loop with randomized distant thunder, heavy rain swells, wood crackles, and soft pops (toggleable in preferences if you prefer steady loops only).
+- **Equalized Volume Across Every Track** — Every audio file is loudness-normalized to a gentle ambient ceiling so switching tracks stays smooth and comfortable even at `100%`.
+- **Single-Sound Simplicity** — Starting a new sound automatically stops the previous one, controlled by one unified volume setting.
+- **Pin Your Favorites** — Star any sound (`⌘F`) to keep it pinned beside Rain and Fire at the top of the list and inside the menu bar.
 - **Detail & Grid Views** — Switch between a clean split-pane detail view and a visual icon grid (`⌘L`).
-- **Menu Bar Controls** — A minimal headphones icon appears in the menu bar only while a sound is playing, giving you instant volume adjustments, quick switching, and a one-click stop control.
-- **Optional Layered Effects** — Toggle the random thunder/heavy rain swells and fireplace crackles/pops on or off for steady base loops whenever you prefer.
+- **Menu Bar Controls** — A minimal headphones icon appears in the menu bar only while a sound is playing, giving you quick volume controls, favorite switching, and one-click stopping.
 
 ## Commands
 
 | Command | Mode | Description |
 | --- | --- | --- |
-| **Select Sound** | View | Browse, search, filter by category, pin favorites, and play any sound from the catalog |
-| **Rain Sounds** | No View | Toggle the built-in rain soundscape |
-| **Fire Sounds** | No View | Toggle the built-in crackling fireplace soundscape |
+| **Select Sound** | View | Browse, search, filter by category, pin favorites, and play any of the 35 offline sounds |
+| **Rain Sounds** | No View | Toggle the built-in dynamic rain soundscape |
+| **Fire Sounds** | No View | Toggle the built-in dynamic fireplace soundscape |
 | **Set Volume** | View | Adjust volume using quick presets (`10%–100%`), `⌘+` / `⌘-`, or a custom value (`5–100%`) |
 | **Stop Sounds** | No View | Immediately stop the currently playing sound |
 | **Rain Sounds Status** | Menu Bar | Menu bar icon and quick controls shown while a sound is playing |
@@ -59,29 +58,24 @@
 | **Layered Effects (Thunder & Crackles)** | Enabled | Include random thunder/heavy rain swells with Rain and crackles/pops with Fire |
 | **Default Volume** | `50%` | Starting volume before you adjust it |
 
-## Sound Categories
+## Sound Library (35 Offline Sounds)
 
-- **Featured** — Built-in Rain and Fire soundscapes, plus your pinned favorites
-- **Rain & Storms** — Light Rain, Heavy Rain, Thunder, Rain on Window, Car Roof, Umbrella, Tent, Leaves
-- **Water & Coast** — River, Waves, Waterfall, Droplets, Underwater, Sailboat, Rowing Boat
-- **Fire & Wind** — Campfire, Wind, Howling Wind, Wind in Trees
-- **Forest & Outdoors** — Jungle, Night Village, Walk in Snow, Walk on Leaves, Walk on Gravel
-- **Focus Noise** — Green Noise, Velvet Noise, Blue Noise, Violet Noise, White Noise, Pink Noise, Brown Noise
-- **Drones & Atmosphere** — Deep Space, Warm Drone (432 Hz)
-- **Binaural Beats** — Delta, Theta, Alpha, Beta, Gamma
-- **Cafes & Indoors** — Cafe, Library, Office, Restaurant, Crowded Bar, Supermarket, Laundry Room
-- **Ambient Spaces** — Church, Temple, Airport, Subway Station, Laboratory, Carousel, Construction Site
-- **Wildlife & Birds** — Birds, Seagulls, Crows, Woodpecker, Owl, Wolf, Frog, Crickets, Beehive, Whale
-- **Pets & Farm** — Cat Purring, Dog Barking, Horse Gallop, Chickens, Cows, Sheep
-- **City & Traffic** — Highway, Road, Traffic, Busy Street, Crowd, Ambulance Siren, Fireworks
-- **Travel & Transit** — Train, Inside a Train, Airplane, Submarine, Windshield Wipers
-- **Desk & Home** — Keyboard, Typewriter, Paper, Clock, Ceiling Fan, Dryer, Washing Machine, Boiling Water, Bubbles
-- **Tones & Vintage** — Wind Chimes, Singing Bowl, Vinyl Effect, Slide Projector, Tuning Radio, Morse Code
+- **Featured** — Layered Rain, Layered Fire (plus your pinned favorites)
+- **Rain & Storms** — Window Rain, Rain & Thunder, Veranda Rain, Gentle Rain, Market Rain
+- **Water & Coast** — Ocean Surf, Mountain Stream, Water Trickle, Shallow River
+- **Nature & Wildlife** — Rainforest Walk, Campfire Crackle, Songbirds, Summer Cicadas, Mediterranean Cicadas
+- **Places & Transit** — Cafe Ambience, Train Ride, Steam Train, Sunday Street, City Evening
+- **Desk & Home** — Keyboard Typing, Kitchen Clock, Warm Hum
+- **Focus Noise** — Green Noise, Velvet Noise, Brown Noise, Pink Noise, White Noise, Blue Noise, Violet Noise
+- **Drones & Binaural** — Deep Space, Warm Drone (432 Hz), Alpha Focus (10 Hz), Theta Calm (6 Hz)
 
-## Credits & License
+## Audio Sources & Licensing
 
-- Built-in Rain and Fire soundscapes and the 6 procedural focus/drone loops are bundled locally for offline playback.
-- Additional ambient sounds download on demand from [Moodist](https://moodist.mvze.net) (by remvze).
-- Portions of the macOS playback process-management design and remote catalog metadata are inspired by the MIT-licensed [Moodist Raycast extension](https://github.com/raycast/extensions/tree/f0392f41feaf95bb56fd4b13c4c4ce11f41dcb01/extensions/moodist) by Chandler Van De Water.
-- Automatic loudness measurement uses `ffmpeg` (`ebur128`) when available on the system and gracefully falls back to curated levels otherwise.
+- **Original procedural loops** (`green_noise`, `velvet_noise`, `brown_noise`, `pink_noise`, `white_noise`, `blue_noise`, `violet_noise`, `ocean_surf`, `deep_space`, `warm_drone`, `binaural_alpha`, `binaural_theta`) are synthesized directly with `ffmpeg`.
+- **21 field recordings** are sourced from **CC0 / Public Domain** files on [Wikimedia Commons](https://commons.wikimedia.org/), trimmed into smooth loops and loudness-normalized:
+  - `Rain against the window.ogg`, `Rain and thunder (1).ogg`, `Rain on a veranda and t.ogg`, `Rain (1).ogg`, `Flea market in the rain.ogg` *(Public Domain)*
+  - `433589 jackthemurray stream-river-water-up-close.wav`, `363120 fractalstudios water-trickle.wav` *(CC0)*, `Shallow small river with stony riverbed.ogg` *(Public Domain)*
+  - `Walk in the rainforest.ogg`, `Cicadas in Greece.ogg` *(Public Domain)*, `Fire Crackle.wav`, `Cicada 20200619.wav`, `Black-capped Chickadee 201947598.wav` *(CC0)*
+  - `Cafe ambiance.ogg`, `Northern Trains 323239 DMSO A, on the Crewe to Manchester line, Jan 2022.ogg`, `The Jacobite steam train - 2026-09-06.ogg` *(CC0)*
+  - `Sunday in the city street noise1.ogg`, `Sunday in the city street noise3.ogg`, `Computer keyboard.ogg`, `LA2 kitchen clock.ogg`, `Dishwasher end droning hissing humming.ogg` *(Public Domain)*
 - Released under the **MIT License**.
