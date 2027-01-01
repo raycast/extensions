@@ -50,20 +50,12 @@ describe("getProfileName (via getHistoryDbPath)", () => {
     vi.restoreAllMocks();
   });
 
-  it("uses the LibreWolf profile directory and prefers default-default", () => {
+  it.each(["librewolf", "LibreWolf"])("finds %s on case-sensitive macOS volumes", (folder) => {
+    const root = path.join("/fake-home", "Library", "Application Support", folder, "Profiles");
+    vi.spyOn(fs, "existsSync").mockImplementation((directory) => directory === root);
     setPrefs("default-release", "LibreWolf");
     mockProfiles(["old.default", "new.default-default"]);
-    expect(getHistoryDbPath()).toBe(
-      path.join(
-        "/fake-home",
-        "Library",
-        "Application Support",
-        "LibreWolf",
-        "Profiles",
-        "new.default-default",
-        "places.sqlite",
-      ),
-    );
+    expect(getHistoryDbPath()).toBe(path.join(root, "new.default-default", "places.sqlite"));
   });
 
   // --- Happy paths -----------------------------------------------------------

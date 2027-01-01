@@ -15,7 +15,10 @@ const userDataDirectoryPath = () => {
     throw new Error("$HOME environment variable is not set.");
   }
 
-  return path.join(process.env.HOME, "Library", "Application Support", libreWolf ? "LibreWolf" : "Firefox", "Profiles");
+  const support = path.join(process.env.HOME, "Library", "Application Support");
+  if (!libreWolf) return path.join(support, "Firefox", "Profiles");
+  const profiles = path.join(support, "librewolf", "Profiles");
+  return fs.existsSync(profiles) ? profiles : path.join(support, "LibreWolf", "Profiles");
 };
 
 const NON_PROFILE_ENTRIES = new Set(["Crash Reports", "Pending Pings", "installs.ini", "profiles.ini"]);
