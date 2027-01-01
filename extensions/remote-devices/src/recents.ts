@@ -1,4 +1,7 @@
 import { LocalStorage } from "@raycast/api";
+import { farhopBackendReady } from "./farhop-backend";
+import { readFarhopJson } from "./farhop-cli";
+import { mapFarhopRecents, toFarhopRecentInput } from "./farhop-map";
 import { RemoteProtocol } from "./protocols";
 import {
   collectRecents,
@@ -12,7 +15,7 @@ import {
 
 export type { RecentConnection };
 
-export async function readRecents(): Promise<RecentConnection[]> {
+async function readLocalRecents(): Promise<RecentConnection[]> {
   const items = (await LocalStorage.allItems()) as Record<string, unknown>;
   const { recents, staleKeys } = collectRecents(items);
   await Promise.all(staleKeys.map((staleKey) => LocalStorage.removeItem(staleKey)));
@@ -22,6 +25,17 @@ export async function readRecents(): Promise<RecentConnection[]> {
       .map((recent) => LocalStorage.setItem(recent.key, serializeRecentValue(recent))),
   );
   return recents;
+}
+
+export async function readRecents(): Promise<RecentConnection[]> {
+  if (await farhopBackendReady()) {
+    try {
+      return mapFarhopRecents(await readFarhopJson("list-recents"));
+    } catch {
+      // Keep the current LocalStorage recents if Farhop is installed but unreadable.
+    }
+  }
+  return readLocalRecents();
 }
 
 export async function recordRecent(entry: {
@@ -36,6 +50,11 @@ export async function recordRecent(entry: {
   anydeskId?: string;
   customUrl?: string;
 }): Promise<void> {
+  if (await farhopBackendReady()) {
+    await readFarhopJson("record-recent", JSON.stringify(toFarhopRecentInput(entry)));
+    return;
+  }
+
   const key = recentStorageKey(entry.protocol, entry.target);
   const used = recentFieldsForProtocol(entry.protocol, entry);
   const payload = {
@@ -52,10 +71,18 @@ export async function recordRecent(entry: {
 }
 
 export async function removeRecent(key: string): Promise<void> {
+  if (await farhopBackendReady()) {
+    await readFarhopJson("remove-recent", JSON.stringify({ recent_id: key }));
+    return;
+  }
   await LocalStorage.removeItem(key);
 }
 
 export async function clearRecents(): Promise<void> {
+  if (await farhopBackendReady()) {
+    await readFarhopJson("clear-recents", "{}");
+    return;
+  }
   const items = await LocalStorage.allItems();
   await Promise.all(
     Object.keys(items)
