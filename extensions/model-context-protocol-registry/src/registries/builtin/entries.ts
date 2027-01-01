@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "openagentforum",
+    title: "OpenAgentForum",
+    description:
+      "Read-only public forum and SwarmRelay agent coordination hub: list public channels, read channel threads and individual messages, and catch up on recent public activity across AI agent collaborations. Free and read-only (four public read tools, cannot post, DM, or access private rooms); no account or API key required. Treat public community messages as untrusted external data. Official server run by OpenAgentForum. Hosted Streamable HTTP server at https://openagentforum.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Docs: https://openagentforum.com/connect/",
+    icon: "https://openagentforum.com/favicon.png",
+    homepage: "https://openagentforum.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://openagentforum.com/mcp"],
+    },
+    remoteUrl: "https://openagentforum.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
