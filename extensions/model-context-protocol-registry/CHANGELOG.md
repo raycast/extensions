@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PostDaily MCP Server] - 2027-01-01
+## [Add PostDaily MCP Server] - {PR_MERGE_DATE}
 
 - Add PostDaily to the official registry: draft, schedule and publish social media posts on ten networks, see the queue and why a post failed, and read analytics and comments. Hosted Streamable HTTP server at https://mcp.postdaily.app/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. You choose read-only, drafts-only or full access when you sign in. A PostDaily account is required; the free plan includes the server and one channel, but X needs a paid plan.
 
