@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { CalendarEvent } from './types';
 import { getEndDate, getStartDate, preprocessQuery } from './dates';
 import { adjustDateForTimezone, extractTimezone } from './timezones';
+import { extractCalendar } from './calendar-selection';
 import { extractReminders } from './reminders';
 import osascript from 'osascript-tag';
 import Sherlock from 'sherlockjs';
@@ -38,6 +39,8 @@ export function useCalendar() {
       if (query.length === 0) {
         setResults([]);
       } else {
+        const selection = extractCalendar(query);
+        query = selection.query;
         let location = '';
         try {
           const match = query.match(/@(?:\(([^)]+)\)|([^@\s]+))/);
@@ -56,6 +59,7 @@ export function useCalendar() {
 
         const event: CalendarEvent = {
           ...parsedEvent,
+          calendarName: selection.calendarName,
           location: location,
           id: nanoid(),
           timezone: timezone,
@@ -78,6 +82,7 @@ export function useCalendar() {
         setResults([event]);
       }
     } catch (error) {
+      setResults([]);
       console.error('error', error);
       showToast({
         style: Toast.Style.Failure,

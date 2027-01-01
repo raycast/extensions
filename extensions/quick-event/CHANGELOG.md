@@ -1,5 +1,9 @@
 # Quick Event Changelog
 
+## [Choose a calendar in the event text] - {PR_MERGE_DATE}
+
+- End a query with `in 'Social' calendar` to make Social the first action. Existing calendar shortcuts still work.
+
 ## [Fix daylight saving time conversions] - 2026-12-20
 
 - Use the time zone offset at the event time, even when the clocks change that day. Keep the default duration at one hour.
