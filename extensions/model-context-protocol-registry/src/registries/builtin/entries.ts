@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "seltz",
+    title: "Seltz",
+    description:
+      "Search the web and read page content from your AI assistant. Two read-only tools: `search` returns source URLs, publication dates when known, and snippets, with domain, date, and source filters; `fetch` reads up to five requested URLs as Markdown. Seltz says its web index is built from public pages by SeltzBot, which respects robots.txt. Company and professional profiles are supplied by third-party data providers; see https://docs.seltz.ai/data/people and https://seltz.ai/privacy-policy for sourcing and removal requests. Queries and results may be retained for up to 30 days and used for evaluation and model training unless your organization opts out. Official server run by Seltz. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Seltz account is required; the selected organization is billed for calls. Includes $25 in free monthly credit; paid usage is pay-as-you-go (https://docs.seltz.ai/pricing).",
+    icon: "seltz.png",
+    homepage: "https://docs.seltz.ai/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.seltz.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.seltz.ai/mcp",
+  },
+  {
     name: "overchat",
     title: "Overchat",
     description:

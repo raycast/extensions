@@ -2,11 +2,6 @@ export const MAX_PALETTE_COLORS = 12;
 
 const PALETTE_HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/**
- * `#RRGGBB` for a hex code someone typed (`#RGB` or `#RRGGBB`, with or
- * without the `#`), or null when it isn't one. Teak's API reads them the same
- * way.
- */
 export const parsePaletteHex = (value: string): string | null => {
   const match = PALETTE_HEX.exec(value.trim());
   if (!match) {
@@ -39,10 +34,6 @@ export const parsePaletteHexList = (
   return { hexes, invalid };
 };
 
-/**
- * A stored color's `#RRGGBB`, ignoring any alpha (`#FF000080` saved from text
- * is `#FF0000`), as Teak's API compares them.
- */
 export const storedPaletteHex = (hex: string): string => {
   const digits = hex.trim().replace(/^#/, "");
   return (
@@ -51,7 +42,7 @@ export const storedPaletteHex = (hex: string): string => {
 };
 
 export const paletteHexes = (
-  colors: ReadonlyArray<{ hex: string }> | undefined,
+  colors: readonly { hex: string }[] | undefined,
 ): string[] =>
   Array.from(
     new Set((colors ?? []).map((color) => storedPaletteHex(color.hex))),

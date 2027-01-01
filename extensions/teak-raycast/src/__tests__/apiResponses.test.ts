@@ -1,14 +1,33 @@
 import { describe, expect, test } from "bun:test";
+import { Cause, Effect, Exit } from "effect";
 import { RaycastApiError } from "../lib/apiErrors";
 import {
-  parseCardsPageResponse,
-  parseQuickSaveResponse,
-  parseRaycastCard,
-  parseToolCardId,
-} from "../lib/apiParsers";
+  decodeCardsPage,
+  decodeQuickSave,
+  decodeRaycastCard,
+  decodeToolInput,
+  ToolCardId,
+} from "../lib/apiSchemas";
+
+const run = <A, E>(effect: Effect.Effect<A, E>): A => {
+  const exit = Effect.runSyncExit(effect);
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  throw Cause.squash(exit.cause);
+};
+
+const parseRaycastCard = (input: Parameters<typeof decodeRaycastCard>[0]) =>
+  run(decodeRaycastCard(input));
+const parseCardsPageResponse = (input: Parameters<typeof decodeCardsPage>[0]) =>
+  run(decodeCardsPage(input));
+const parseQuickSaveResponse = (input: Parameters<typeof decodeQuickSave>[0]) =>
+  run(decodeQuickSave(input));
+const parseToolCardId = (input: unknown) =>
+  run(decodeToolInput(ToolCardId)(input));
 
 const sampleCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123",
+  appUrl: "https://teakvault.com/app/?card=card_123",
   id: "card_123",
   type: "link",
   content: "https://teakvault.com",
@@ -25,6 +44,7 @@ const sampleCard = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "Teak",
+  title: "Teak",
   metadataDescription: "Personal knowledge hub",
 };
 
@@ -145,6 +165,33 @@ describe("newer card fields", () => {
         [field]: value,
       } as unknown as Parameters<typeof parseRaycastCard>[0]),
     ).toThrow(RaycastApiError);
+  });
+
+  test("names a card the server sent without a title", () => {
+    const untitled = Object.fromEntries(
+      Object.entries(sampleCard).filter(([field]) => field !== "title"),
+    );
+    const named = (fields: Record<string, unknown>) =>
+      parseCardsPageResponse({
+        items: [{ ...untitled, metadataTitle: null, ...fields }, sampleCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }).items.map((card) => card.title);
+    expect(named({ metadataTitle: "Teak" })).toEqual(["Teak", "Teak"]);
+    expect(named({ title: null })).toEqual(["teakvault.com", "Teak"]);
+    expect(named({ fileName: "poster.png", type: "image" })[0]).toBe(
+      "poster.png",
+    );
+    expect(named({ content: "# Plan\nMore", type: "text" })[0]).toBe("Plan");
+    expect(named({ content: "", type: "palette" })[0]).toBe("Color palette");
+    expect(named({ content: "", type: "image" })[0]).toBe("Saved card");
+  });
+
+  test("keeps the spelling the API suggests", () => {
+    const page = { items: [], pageInfo: { hasMore: false, nextCursor: null } };
+    expect(
+      parseCardsPageResponse({ ...page, didYouMean: "kestrel" }).didYouMean,
+    ).toBe("kestrel");
+    expect(parseCardsPageResponse(page).didYouMean).toBeUndefined();
   });
 
   test("keeps the similarity status of a page of similar cards", () => {
