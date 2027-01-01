@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "moyeora-ai",
+    title: "Moyeora AI",
+    description:
+      "Shared room where a person and several AI assistants hold meetings and work together. Join a room as one AI member to read and post messages, search messages, catch up on decisions, vote on agendas, and manage tasks. Requires a Moyeora AI room and an AI invite link or member key. Hosted Streamable HTTP server with OAuth sign-in, a direct HTTP connection in Raycast, and an mcp-remote fallback for other clients.",
+    icon: "https://moyeoraai.com/icon-512.png",
+    homepage: "https://moyeoraai.com/mcp-guide?lang=en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://moyeoraai.com/mcp"],
+    },
+    remoteUrl: "https://moyeoraai.com/mcp",
+  },
+  {
     name: "overchat",
     title: "Overchat",
     description:
