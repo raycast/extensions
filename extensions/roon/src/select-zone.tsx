@@ -41,7 +41,9 @@ export default function SelectZone() {
         title="Automatic"
         subtitle="Follow the zone that is playing"
         icon={Icon.Wand}
-        accessories={chosen ? [] : selected}
+        accessories={
+          chosen ? [] : [...(current ? [{ text: current.display_name, tooltip: "Current Zone" }] : []), ...selected]
+        }
         actions={
           <ActionPanel>
             <Action title="Use Automatic" icon={Icon.Checkmark} onAction={() => select(undefined)} />

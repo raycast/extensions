@@ -10,9 +10,9 @@ function retryHint(value: string | null) {
 export async function requestError(response: Response) {
   const { status, headers } = response;
   const fallback: Record<number, string> = {
-    401: "Update your AppLaunchFlow API key.",
+    401: "Retry to sign in to AppLaunchFlow again.",
     402: "API access requires AppLaunchFlow Pro or Growth.",
-    403: "Check your plan, API key permissions and project access.",
+    403: "Check your plan and project access.",
     429: "Request limit reached.",
   };
   const problem = headers

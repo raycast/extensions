@@ -2,6 +2,7 @@ import { useGramContext, withGram } from "./components/with-gram";
 import { useRecentWorkspaces } from "./hooks/use-recent-workspaces";
 import { usePinnedEntries } from "./hooks/use-pinned-entries";
 import { Entry, getEntry, getEntryPrimaryPath, isEntryMultiFolder } from "./lib/entry";
+import { hasLegacyWslMetadata } from "./lib/pinned-entries";
 import { exists } from "./lib/filesystem";
 import {
   Action,
@@ -14,7 +15,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { closeGramWindow, GramBuild, openWithGramCli } from "./lib/gram";
+import { closeGramWindow, GramBuild, MISSING_CLI_NEW_WINDOW_MESSAGE, openWithGramCli } from "./lib/gram";
 import { showOpenStatus } from "./lib/preferences";
 import { openProject } from "./lib/open-project";
 import { isMultiFolder, Workspace } from "./lib/workspaces";
@@ -96,7 +97,7 @@ export function Command() {
                         title="Unpin Entry"
                         icon={Icon.PinDisabled}
                         onAction={() => unpinEntry(entry)}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                        shortcut={Keyboard.Shortcut.Common.Pin}
                       />
                       {entry.order > 0 ? (
                         <Action
@@ -151,7 +152,7 @@ export function Command() {
                         title="Pin Entry"
                         icon={Icon.Pin}
                         onAction={() => pinEntry(entry)}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                        shortcut={Keyboard.Shortcut.Common.Pin}
                       />
                     }
                   />
@@ -165,14 +166,15 @@ export function Command() {
 }
 
 function canDisplayEntry(entry: Entry, cliPath: string | null): boolean {
-  return (entry.type === "remote" || exists(entry.uri)) && (!isEntryMultiFolder(entry) || !!cliPath);
+  return (
+    !hasLegacyWslMetadata(entry) &&
+    (entry.type === "remote" || exists(entry.uri)) &&
+    (!isEntryMultiFolder(entry) || !!cliPath)
+  );
 }
 
 function canDisplayWorkspace(workspace: Workspace, cliPath: string | null): boolean {
-  return (
-    (workspace.type === "remote" || exists(workspace.uri) || !!workspace.wsl) &&
-    (!isMultiFolder(workspace) || !!cliPath)
-  );
+  return (workspace.type === "remote" || exists(workspace.uri)) && (!isMultiFolder(workspace) || !!cliPath);
 }
 
 function isPinnedWorkspace(workspace: Workspace, pinnedIds: Set<number>): boolean {
@@ -226,9 +228,10 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
     setTimeout(revalidate, 3000);
   };
 
-  // Remote (SSH) entries: paths are relative and not usable with the CLI directly;
-  // fall back to the URI scheme (ssh://user@host/path) which Zed handles natively.
-  if (entry.type === "remote" && !entry.wsl) {
+  // Remote (SSH) entries: paths are relative and not usable with the CLI directly,
+  // and Gram's CLI ignores `-n` for `ssh://` URLs. Open via the URI scheme instead,
+  // where Gram opens closed SSH entries in a new window and focuses open ones.
+  if (entry.type === "remote") {
     return (
       <Action.Open
         title={actionTitle}
@@ -240,11 +243,14 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
     );
   }
 
+  // Only local CLI launches accept `-n`; already open projects keep focusing their existing window.
+  const newWindow = getPreferenceValues<Preferences.Search>().openInNewWindow && !entry.isOpen;
+
   // Multi-folder workspace - use CLI
   if (isEntryMultiFolder(entry) && cliPath) {
     const openMultiFolder = async () => {
       try {
-        await openProject(() => openWithGramCli(cliPath, entry.paths), closeMainWindow);
+        await openProject(() => openWithGramCli(cliPath, entry.paths, newWindow), closeMainWindow);
         triggerRevalidation();
       } catch (error) {
         await showToast({
@@ -261,7 +267,7 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
   if (cliPath) {
     const openSingleFolder = async () => {
       try {
-        await openProject(() => openWithGramCli(cliPath, [entry.paths[0]]), closeMainWindow);
+        await openProject(() => openWithGramCli(cliPath, [entry.paths[0]], newWindow), closeMainWindow);
         triggerRevalidation();
       } catch (error) {
         await showToast({
@@ -272,6 +278,17 @@ function OpenInGramAction({ entry, revalidate }: { entry: Entry; revalidate: () 
       }
     };
     return <Action title={actionTitle} icon={gramIcon} onAction={openSingleFolder} />;
+  }
+
+  if (newWindow) {
+    const notifyMissingCli = async () => {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Failed to open workspace",
+        message: MISSING_CLI_NEW_WINDOW_MESSAGE,
+      });
+    };
+    return <Action title={actionTitle} icon={gramIcon} onAction={notifyMissingCli} />;
   }
 
   // Fallback: open via URI scheme
@@ -300,7 +317,7 @@ function RemoveActionSection({
         title="Remove from Recent Projects"
         style={Action.Style.Destructive}
         onAction={() => onRemoveEntry()}
-        shortcut={{ modifiers: ["ctrl"], key: "x" }}
+        shortcut={Keyboard.Shortcut.Common.Remove}
       />
 
       <Action
@@ -308,7 +325,7 @@ function RemoveActionSection({
         title="Remove All Recent Projects"
         style={Action.Style.Destructive}
         onAction={() => onRemoveAllEntries()}
-        shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
+        shortcut={Keyboard.Shortcut.Common.RemoveAll}
       />
     </ActionPanel.Section>
   );

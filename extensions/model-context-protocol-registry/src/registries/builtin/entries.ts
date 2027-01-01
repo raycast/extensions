@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "donezo-inbox",
+    title: "Donezo Inbox",
+    description:
+      "Search and read Gmail, Google Workspace, Outlook.com, and Microsoft 365 inboxes, organize messages, and draft replies. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default; full read/write access without approval is optional. Requires a Donezo Inbox account. Hosted Streamable HTTP server with OAuth sign-in, a direct HTTP connection in Raycast, and an mcp-remote fallback for other clients.",
+    icon: "https://donezoinbox.com/icon-512.png",
+    homepage: "https://donezoinbox.com/integrations/claude-and-codex/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://donezoinbox.com/mcp"],
+    },
+    remoteUrl: "https://donezoinbox.com/mcp",
+  },
+  {
     name: "famulor",
     title: "Famulor",
     description:
@@ -693,6 +706,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
     },
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
+    name: "elemusic-create",
+    title: "eleMusic Create",
+    description:
+      "Create original songs with vocals or instrumentals. Plan albums and, where supported, bulk catalogs of original songs. Go from text to MIDI with five editable parts and synced WAV stems for your DAW. Arrange your own sheet music. Eligible US accounts can make instrumental covers from the verified US public domain catalog. For sung covers, choose a supported edition and review the lyrics before requesting a quote. MIDI composition uses no Studio Credits. Review credit estimates before approving paid audio generation. Unlocking an existing full track or ringtone can also cost credits. Sign in via OAuth with a Create account (18+). To test the eleMusic MCP connector without spending credits, ask it to check your account status.",
+    icon: "https://create.elemusiclabs.com/apple-touch-icon.png",
+    homepage: "https://create.elemusiclabs.com/mcp-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.19.1", "https://create.elemusiclabs.com/mcp"],
+    },
+    remoteUrl: "https://create.elemusiclabs.com/mcp",
   },
   {
     name: "postey",
@@ -5666,6 +5692,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://shopwithin.co/mcp",
   },
   {
+    name: "noticias-capitaltorreon",
+    title: "Noticias CapitalTorreon",
+    description:
+      "World news from 3,000+ outlets and daily science papers, explained in Spanish with a link to every source. Read today's big stories, the full timeline of a story across the outlets that covered it, search, rising topics, what is scheduled to happen next and a ready-to-send daily summary. 22 tools: reading needs nothing; the few that save preferences, notes or webhooks use a key the server hands out on the spot. Official server run by Noticias CapitalTorreon. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://noticias.capitaltorreon.com/icono-512.png",
+    homepage: "https://noticias.capitaltorreon.com/agentes",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://noticias.capitaltorreon.com/mcp"],
+    },
+    remoteUrl: "https://noticias.capitaltorreon.com/mcp",
+  },
+  {
     name: "tesseract",
     title: "Tesseract",
     description:
@@ -9014,6 +9053,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "supermailos",
+    title: "SuperMailOS",
+    description:
+      "Business email for people with several domains: every domain in one inbox, with AI agent inboxes on your own domains. Search, read and file conversations, save draft replies for you to send, and send email; sending and creating addresses are separate permissions you tick when you sign in, and every send needs an idempotency key. Also manage AI agent inboxes and the emails they are waiting to send, add a domain and check its DNS records, and set up aliases and mailboxes (a new paid seat is confirmed by a person in the app). Official server run by SuperMailOS. Hosted Streamable HTTP server at https://supermailos.com/mcp through `mcp-remote`; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A SuperMailOS account is required: plans from $3 per mailbox a month billed yearly, or $4 billed monthly, with a 14-day free trial and no card needed. Pricing: https://supermailos.com/pricing",
+    icon: "https://supermailos.com/icons/app-512.png",
+    homepage: "https://supermailos.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://supermailos.com/mcp"],
+    },
+  },
+  {
     name: "suprsend",
     title: "SuprSend",
     description:
@@ -10135,6 +10186,24 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       command: "npx",
       args: ["-y", "mcp-remote", "https://gen-pdf.com/mcp"],
     },
+  },
+  {
+    name: "depot",
+    title: "Depot",
+    description:
+      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. It can also retry failed CI jobs, which count toward your Depot CI usage. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+    icon: {
+      source: {
+        light: "https://depot.dev/favicon-light/apple-touch-icon.png",
+        dark: "https://depot.dev/favicon-dark/apple-touch-icon.png",
+      },
+    },
+    homepage: "https://depot.dev/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.depot.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.depot.dev/mcp",
   },
   {
     name: "linear",

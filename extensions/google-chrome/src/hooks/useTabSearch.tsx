@@ -38,7 +38,7 @@ export function useTabSearch(
         if (error.message === NOT_INSTALLED_MESSAGE) {
           setErrorView(<NotInstalledError />);
         } else {
-          setErrorView(<UnknownError />);
+          setErrorView(<UnknownError error={error} />);
         }
       },
     },
