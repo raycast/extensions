@@ -7,7 +7,7 @@
 - Search loads acceptance statistics alongside the catalog. The detail panel groups conference information above the acceptance history, which lists the newest year first.
 - Research area icons and colored dates help you scan the list. The detail view shows the next abstract or paper deadline in local time and links to the matching edition.
 - You can follow and unfollow conferences in Search CCF Conferences.
-- The Upcoming Deadlines widget shows the next abstract or paper deadline for each followed series in local time and opens the corresponding conference website.
+- The Upcoming Deadlines widget shows each followed series’ next deadline in local time and opens the corresponding conference website. Compact A and P badges distinguish abstract and paper deadlines.
 
 ## [Security Maintenance] - 2026-05-21
 

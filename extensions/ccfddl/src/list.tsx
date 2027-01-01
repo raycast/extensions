@@ -4,23 +4,12 @@ import { AcceptanceHistory } from "./acceptance";
 import { Deadline } from "./deadlines";
 import { areas } from "./filters";
 import { Item } from "./types";
-import { conferenceDetails, localDeadline } from "./utils";
+import { conferenceDetails, deadlineStyle } from "./utils";
 
 const { Label, Link, Separator, TagList } = List.Item.Detail.Metadata;
-const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const day = 24 * 60 * 60 * 1000;
 
 function announced(value: string) {
   return !!value && !/^(TBD|TBA)$/i.test(value);
-}
-
-function deadlineStyle(next: Deadline) {
-  const remaining = next.time - Date.now();
-  const color = remaining <= day ? Color.Red : remaining <= 7 * day ? Color.Orange : Color.Blue;
-  const time = localDeadline.format(next.time);
-  const date = { value: shortDate.format(next.time), color };
-  const accessory = { ...(remaining <= 7 * day ? { tag: date } : { text: date }), tooltip: `${next.stage} · ${time}` };
-  return { color, time, accessory };
 }
 
 async function openSource(url: string) {

@@ -22,9 +22,9 @@ Search loads [CCF-DDL’s acceptance statistics](https://ccfddl.com/conference/a
 
 On macOS, open **Search CCF Conferences**, select a conference, and choose **Follow Conference**. A star marks each series you follow. Press **⌘⇧F** to follow or unfollow the selected conference.
 
-Add **Upcoming Deadlines** in **Manage Widgets**. The widget shows the next abstract or paper deadline across all editions and rounds of each followed series. It lists up to 12 deadlines, soonest first. Times are local to your computer. Hover over the time for the full timestamp or open the row to visit that edition’s website.
+Add **Upcoming Deadlines** in **Manage Widgets**. The widget shows the next abstract or paper deadline across all editions and rounds of each followed series. It lists up to 12 deadlines, soonest first. A purple **A** marks an abstract deadline and a blue **P** marks a paper deadline. Each row shows the conference abbreviation and local time. Hover over the badge or time to see the edition, stage and full local timestamp. Open the row to visit that edition’s website.
 
-The widget reads the shared catalog and filters it locally. It skips the download when you follow no conferences and never requests acceptance statistics. **Stale** marks cached dates when a refresh fails. A warning icon identifies conferences that could not be loaded alongside other results. Use **Reload Deadlines** to retry. The widget skips unannounced dates, invalid times, and unknown time zones. It treats AoE as UTC-12 and applies Pacific daylight saving time to PT.
+The widget reads the shared catalog and filters it locally. It skips the download when you follow no conferences and never requests acceptance statistics. A warning icon marks stale dates or missing conferences. Hover over the time for details. Use **Reload Deadlines** to retry. The widget skips unannounced dates, invalid times, and unknown time zones. It treats AoE as UTC-12 and applies Pacific daylight saving time to PT.
 
 ## Features and Roadmap
 

@@ -2,8 +2,9 @@ import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } f
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { loadDeadlines } from "../followed";
+import { deadlineStyle } from "../utils";
 
-const localTime = new Intl.DateTimeFormat(undefined, {
+const compactTime = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   hour: "2-digit",
@@ -17,11 +18,6 @@ export default function UpcomingDeadlines() {
   const unavailable = data?.unavailable ?? [];
   const failed = error || unavailable.length > 0;
   const deadlines = error ? [] : data?.deadlines;
-  const warning = {
-    icon: { source: Icon.ExclamationMark, tintColor: Color.Orange },
-    tooltip: `Couldn’t load ${unavailable.join(", ")}.`,
-  };
-
   return (
     <Widget.List
       layout="rows"
@@ -47,24 +43,33 @@ export default function UpcomingDeadlines() {
         }
         subtitle={failed ? "Check your connection and reload." : "Follow a conference in Search CCF Conferences."}
       />
-      {deadlines?.map(({ id, title, year, link, stage, time, stale }, index) => (
-        <Widget.List.Item
-          key={id}
-          id={id}
-          title={`${title} ${year}`}
-          subtitle={stage}
-          accessories={[
-            ...(index === 0 && unavailable.length ? [warning] : []),
-            ...(stale ? [{ text: { value: "Stale", color: Color.Orange }, tooltip: "The last refresh failed." }] : []),
-            { text: localTime.format(time), tooltip: new Date(time).toLocaleString() },
-          ]}
-          actions={
-            <ActionPanel>
-              <Action.OpenInBrowser title="Open Conference Website" url={link} />
-            </ActionPanel>
-          }
-        />
-      ))}
+      {deadlines?.map((deadline, index) => {
+        const { id, title, year, link, stage, time, stale } = deadline;
+        const { color, time: timestamp } = deadlineStyle(deadline);
+        const missing = index === 0 && unavailable.length ? `Couldn’t load ${unavailable.join(", ")}.` : "";
+        const warning = [stale && "Stale data. The last refresh failed.", missing].filter(Boolean).join(" ");
+        const tooltip = [`${title} ${year} · ${stage} deadline`, timestamp, warning].filter(Boolean).join("\n");
+        return (
+          <Widget.List.Item
+            key={id}
+            id={id}
+            title={title}
+            icon={{ value: stage === "Abstract" ? "abstract.svg" : "paper.svg", tooltip }}
+            accessories={[
+              {
+                text: { value: compactTime.format(time).replace(",", ""), color },
+                icon: warning ? { source: Icon.Warning, tintColor: Color.Orange } : undefined,
+                tooltip,
+              },
+            ]}
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser title="Open Conference Website" url={link} />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </Widget.List>
   );
 }
