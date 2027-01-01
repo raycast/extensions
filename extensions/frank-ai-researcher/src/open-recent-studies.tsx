@@ -32,8 +32,8 @@ function StudyDetail({ study }: { study: Study }) {
       actions={
         <ActionPanel>
           {failed ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
-          {study.link ? <Action.OpenInBrowser title="Open Interview Link" url={study.link} /> : null}
-          <Action.CopyToClipboard title="Copy Study ID" content={study.id} />
+          {study.link ? <Action.OpenInBrowser title="Open Interview Link" url={study.link} icon={Icon.Globe} /> : null}
+          <Action.CopyToClipboard title="Copy Study ID" content={study.id} icon={Icon.Clipboard} />
           {!failed ? (
             <Action
               title="Refresh"
@@ -70,7 +70,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
-              <Action.OpenInBrowser title="Open Frank AI Researcher" url="https://app.hifrank.ai" />
+              <Action.OpenInBrowser title="Open Frank AI Researcher" url="https://app.hifrank.ai" icon={Icon.Globe} />
             </ActionPanel>
           }
         />
@@ -92,8 +92,8 @@ export default function Command() {
               <Action.Push title="Show Study" icon={Icon.Eye} target={<StudyDetail study={study} />} />
               {study.link ? (
                 <>
-                  <Action.OpenInBrowser title="Open Interview Link" url={study.link} />
-                  <Action.CopyToClipboard title="Copy Interview Link" content={study.link} />
+                  <Action.OpenInBrowser title="Open Interview Link" url={study.link} icon={Icon.Globe} />
+                  <Action.CopyToClipboard title="Copy Interview Link" content={study.link} icon={Icon.Clipboard} />
                 </>
               ) : null}
               <Action

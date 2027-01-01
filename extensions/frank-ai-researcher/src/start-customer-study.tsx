@@ -136,8 +136,8 @@ function DraftCreated(props: {
           {settingsError ? (
             <Action title="Retry Saving Language and Length" icon={Icon.ArrowClockwise} onAction={retrySettings} />
           ) : null}
-          <Action.OpenInBrowser title="Open Frank AI Researcher" url={FRANK_APP_URL} />
-          <Action.CopyToClipboard title="Copy Study ID" content={study.id} />
+          <Action.OpenInBrowser title="Open Frank AI Researcher" url={FRANK_APP_URL} icon={Icon.Globe} />
+          <Action.CopyToClipboard title="Copy Study ID" content={study.id} icon={Icon.Clipboard} />
         </ActionPanel>
       }
     />
@@ -290,8 +290,8 @@ export default function Command() {
           />
           {current ? (
             <>
-              <Action.OpenInBrowser title="Open Frank AI Researcher" url={FRANK_APP_URL} />
-              <Action.CopyToClipboard title="Copy Study ID" content={current.study.id} />
+              <Action.OpenInBrowser title="Open Frank AI Researcher" url={FRANK_APP_URL} icon={Icon.Globe} />
+              <Action.CopyToClipboard title="Copy Study ID" content={current.study.id} icon={Icon.Clipboard} />
               <Action
                 title="Start a New Draft"
                 icon={Icon.Plus}
