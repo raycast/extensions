@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Fix decimal custom fields] - {PR_MERGE_DATE}
+## [Fix decimal custom fields] - 2027-01-01
 
 - Fix decimal values in Number and Story Point Estimate custom fields being truncated to integers when creating an issue
 
