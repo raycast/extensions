@@ -14,7 +14,8 @@
     "faridrashidi",
     "ridemountainpig",
     "kszenes",
-    "yzy"
+    "yzy",
+    "ViGeng"
   ],
   "version": "1.0.0",
   "license": "MIT",
@@ -27,7 +28,23 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "recent-papers",
+      "title": "Recent Papers",
+      "description": "Reopen PDFs and items you opened through Search Zotero."
+    }
+  ],
   "preferences": [
+    {
+      "name": "recent_papers",
+      "type": "checkbox",
+      "title": "Recent Papers",
+      "required": false,
+      "default": false,
+      "label": "Remember papers for the widget",
+      "description": "Save up to 12 recently opened titles and Zotero identifiers locally for display in Root Search."
+    },
     {
       "name": "zotero_path",
       "type": "textfield",
@@ -249,15 +266,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.62.1",
+    "@raycast/api": "^2.18.1",
     "citation-js": "^0.6.8",
     "fuzzysort": "^3.1.0",
     "sql.js": "^1.8.0"
   },
   "devDependencies": {
     "@types/he": "^1.2.0",
-    "@types/node": "^20.4.5",
-    "@types/react": "^18.2.17",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^6.2.0",
     "@typescript-eslint/parser": "^6.2.0",
     "eslint": "^8.45.0",
