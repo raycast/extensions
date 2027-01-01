@@ -1,6 +1,6 @@
 # XDR Boost Changelog
 
-## [Adjust Follow Brightness] - {PR_MERGE_DATE}
+## [Adjust Follow Brightness] - 2027-01-01
 
 - Increase the adaptive share of EDR headroom from 60% to 62.5% for a nominal 1000-nit target on a 1600-nit built-in display. External display caps are unchanged.
 
