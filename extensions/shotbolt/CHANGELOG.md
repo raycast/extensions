@@ -1,6 +1,6 @@
 # Shotbolt Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2027-01-01
 
 - Start Shotbolt captures, recordings, and step guides from Raycast.
 - Save up to three capture presets or named Shotbolt workflows and run each from Raycast search or a hotkey.
