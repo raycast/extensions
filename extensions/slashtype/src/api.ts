@@ -34,7 +34,8 @@ export const DESKTOP_DOWNLOAD_TITLE = IS_WINDOWS ? "Download Slashtype for Windo
 const STORED_KEY = "slashtype-key";
 /** Pending browser-pairing session kept across Raycast window dismissals while the person signs up in their browser. */
 const PENDING_PAIRING = "slashtype-pending-pairing";
-const PAIRING_TTL_MS = 20 * 60 * 1000;
+/** Slashtype holds a connection approved in the browser for a day; slashtype.co itself says when a code has ended. */
+const PAIRING_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type Snippet = { keyword: string; name: string; text: string; uses: number; updated_at: string };
 
