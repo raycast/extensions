@@ -167,13 +167,19 @@ export default function Contacts({ alias }: { alias: AliasResponse }) {
           accessories={contact.block_forward ? [{ text: "Blocked" }] : []}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title="Copy Reverse Alias" content={address(contact)} />
+              <Action.CopyToClipboard title="Copy Reverse Alias" icon={Icon.CopyClipboard} content={address(contact)} />
               {actions}
               <Action
                 title={contact.block_forward ? "Unblock Contact" : "Block Contact"}
+                icon={contact.block_forward ? Icon.CheckCircle : Icon.XMarkCircle}
                 onAction={() => change(contact, false)}
               />
-              <Action title="Delete Contact" style={Action.Style.Destructive} onAction={() => change(contact, true)} />
+              <Action
+                title="Delete Contact"
+                icon={Icon.Trash}
+                style={Action.Style.Destructive}
+                onAction={() => change(contact, true)}
+              />
             </ActionPanel>
           }
         />
