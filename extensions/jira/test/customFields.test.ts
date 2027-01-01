@@ -73,6 +73,12 @@ describe("getCustomFieldValue", () => {
     assert.equal(getCustomFieldValue(CustomFieldSchema.storyPointEstimate, "2.5"), 2.5);
   });
 
+  it("returns null instead of 0 for whitespace-only float and storyPointEstimate", () => {
+    assert.equal(getCustomFieldValue(CustomFieldSchema.float, "  "), null);
+    assert.equal(getCustomFieldValue(CustomFieldSchema.storyPointEstimate, " "), null);
+    assert.equal(getCustomFieldValue(CustomFieldSchema.float, "0"), 0);
+  });
+
   it("returns null for an unknown schema", () => {
     assert.equal(getCustomFieldValue(CustomFieldSchema.unknown, "anything"), null);
   });

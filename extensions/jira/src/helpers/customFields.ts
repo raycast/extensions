@@ -46,7 +46,8 @@ export function getCustomFieldValue(fieldSchema: CustomFieldSchema, value: unkno
     case CustomFieldSchema.float:
     case CustomFieldSchema.storyPointEstimate: {
       const typedValue = value as string;
-      return Number(typedValue);
+      // Number("  ") is 0, so a blank entry has to be told apart from a real zero.
+      return typedValue.trim() ? Number(typedValue) : null;
     }
     case CustomFieldSchema.sprint: {
       const typedValue = value as string;
