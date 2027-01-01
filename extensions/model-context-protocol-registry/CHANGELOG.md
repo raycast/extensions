@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Skip The Rest MCP Server] - {PR_MERGE_DATE}
+## [Add Skip The Rest MCP Server] - 2027-01-01
 
 - Add Skip The Rest to the official registry: finds online software for small teams, works out what it costs for their number of people and compares tools side by side, with the source page and last-seen date for each price. Data is collected automatically from vendor websites and generally rechecked every 30 days. Hosted Streamable HTTP server at https://skiptherest.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
