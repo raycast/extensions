@@ -2,26 +2,13 @@ import { environment } from "@raycast/api";
 import { executeSQL, usePromise } from "@raycast/utils";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { copyFile, mkdtemp, rm } from "fs/promises";
-import { tmpdir } from "os";
 import { join } from "path";
+import { ignoringLock } from "../sql";
 
 const FAVICON_DIRECTORY = join(environment.supportPath, "favicons");
 
 /** Icon file per origin, undefined when the origin has none; a command launch reads a single profile. */
 const loadedFavicons = new Map<string, string | undefined>();
-
-/** An open browser locks the original, so the query runs on a temporary copy. */
-async function queryFavicons<Row>(profile: string, query: string): Promise<Row[]> {
-  const directory = await mkdtemp(join(tmpdir(), `${environment.extensionName}-`));
-  try {
-    const copy = join(directory, "favicons.db");
-    await copyFile(join(profile, "Favicons"), copy);
-    return await executeSQL<Row>(copy, query);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
 
 const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
 
@@ -36,7 +23,10 @@ async function loadFavicons(profile: string, origins: string[]): Promise<Record<
           WHERE page_url >= ${sqlText(origin + "/")} AND page_url < ${sqlText(origin + "0")})
         ORDER BY width DESC LIMIT 1)`,
     );
-    const rows = await queryFavicons<{ origin: string; data: string }>(profile, queries.join(" UNION ALL "));
+    const rows = await executeSQL<{ origin: string; data: string }>(
+      ignoringLock(join(profile, "Favicons")),
+      queries.join(" UNION ALL "),
+    );
     mkdirSync(FAVICON_DIRECTORY, { recursive: true });
     missingOrigins.forEach((origin) => loadedFavicons.set(origin, undefined));
     rows.forEach(({ origin, data }) => loadedFavicons.set(origin, saveFavicon(data)));

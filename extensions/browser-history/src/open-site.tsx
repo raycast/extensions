@@ -6,7 +6,7 @@ import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
 import { HistoryRow, suggest, Suggestion } from "./rank";
-import { CHROMIUM_HISTORY_QUERY } from "./sql";
+import { CHROMIUM_HISTORY_QUERY, ignoringLock } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
 
@@ -18,6 +18,7 @@ const supportedBrowserNames = CHROMIUM_BROWSERS.filter((browser) => getUserDataD
 );
 
 const detected = detectBrowser();
+const historyDatabase = detected ? ignoringLock(join(detected.profile, "History")) : "";
 
 const originOf = (url: string) => URL.parse(url)?.origin ?? "";
 
@@ -31,11 +32,14 @@ function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | un
 export default function Command() {
   const { searchEngine } = getPreferenceValues<Preferences.OpenSite>();
   const [searchText, setSearchText] = useState("");
-  const database = detected ? join(detected.profile, "History") : "";
-  // Read once per launch: an open browser locks its history, so every query copies the whole file.
-  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(database, CHROMIUM_HISTORY_QUERY, {
-    execute: !!detected,
-  });
+  // Read once per launch: filtering in memory is faster than a query on every key press.
+  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(
+    historyDatabase,
+    CHROMIUM_HISTORY_QUERY,
+    {
+      execute: !!detected,
+    },
+  );
 
   const suggestions = useMemo(
     () => suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE),
