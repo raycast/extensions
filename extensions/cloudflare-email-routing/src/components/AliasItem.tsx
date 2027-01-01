@@ -1,4 +1,4 @@
-import { List, ActionPanel, Action, Icon, Color, Alert, confirmAlert, showToast, Toast } from "@raycast/api";
+import { List, ActionPanel, Action, Keyboard, Icon, Color, Alert, confirmAlert, showToast, Toast } from "@raycast/api";
 import { AliasRule } from "../types";
 import { deleteRule } from "../services/cf/rules";
 import { getColorForTag } from "../utils/colors";
@@ -77,7 +77,7 @@ export function AliasItem({ alias, onEdit, onDelete }: AliasItemProps) {
             icon={Icon.Trash}
             style={Action.Style.Destructive}
             onAction={handleDelete}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "delete" }, Windows: { modifiers: ["ctrl"], key: "delete" } }}
+            shortcut={Keyboard.Shortcut.Common.Remove}
           />
           <Action.CopyToClipboard
             title="Copy Forwarding Address"

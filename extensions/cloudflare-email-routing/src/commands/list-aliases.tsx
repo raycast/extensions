@@ -124,7 +124,7 @@ export default function ListAliases() {
             title="Toggle Detail"
             icon={Icon.Sidebar}
             onAction={handleToggleDetail}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl", "shift"], key: "d" } }}
           />
           <Action
             title="Refresh"

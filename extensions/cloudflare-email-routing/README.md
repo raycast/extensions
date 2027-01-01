@@ -6,7 +6,7 @@
 
 A Raycast extension that allows you to create, list, edit, and delete [Cloudflare](https://www.cloudflare.com/) email aliases directly from Raycast. 
 
-On Windows, use Ctrl in place of ⌘, Alt in place of Option, and Shift for ⇧.
+For shortcuts shown with Mac symbols, use Ctrl for ⌘, Alt for Option, and Shift for ⇧ on Windows. Platform-specific shortcuts are listed below.
 
 ## 🚀 Features
 
@@ -54,10 +54,10 @@ After installing the extension, you will need to configure the following prefere
 
 -   **View Aliases**: See a list of all your active email aliases.
 -   **Search**: Search aliases by email address or label.
--   **Toggle Details**: Press `⌘D` to view detailed information for an alias.
+-   **Toggle Details**: With an alias selected, press `⌘⇧D` on macOS or `Ctrl+Shift+D` on Windows to toggle details.
 -   **Copy Email**: Press `⌘C` to copy the alias's email address.
 -   **Edit Alias**: Press `⌘E` to open the edit view for the selected alias.
--   **Delete Alias**: Press `Ctrl+X` to delete the selected alias (with confirmation).
+-   **Delete Alias**: Press `Ctrl+X` on macOS or `Ctrl+D` on Windows to delete the selected alias (with confirmation).
 -   **Copy Forwarding Address**: Press `⌘⇧C` to copy the destination email address.
 
 ### Create Email Alias Command
