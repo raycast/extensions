@@ -2,6 +2,8 @@
 
 Find any file in your Google Drive folder on your Mac with fuzzy search, without opening Finder or a browser.
 
+File Search uses the same Drive icon as the Google Workspace commands.
+
 ## Commands
 
 - **File Search**: Fuzzy search the files in your local Google Drive folder and open them.
