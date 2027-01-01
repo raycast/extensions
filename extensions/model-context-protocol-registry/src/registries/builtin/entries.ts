@@ -2772,6 +2772,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.pocketbasecloud.com/mcp",
   },
   {
+    name: "atomicmail",
+    title: "Atomic Mail",
+    description:
+      "Search an email inbox for AI agents, find receipts and summarize build alerts. Connect to mcp.atomicmail.ai with OAuth. Choose read-only access or allow sending and replies. Access covers every inbox on the account.",
+    icon: "https://docs.atomicmail.ai/apple-touch-icon.png",
+    homepage: "https://docs.atomicmail.ai/mcp-remote",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.21.1", "https://mcp.atomicmail.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.atomicmail.ai/mcp",
+  },
+  {
     name: "cloudmail",
     title: "cloudmail",
     description:
