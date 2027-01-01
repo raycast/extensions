@@ -1,5 +1,9 @@
 # Little Chrome Changelog
 
+## [Consistent Chrome Icon] - {PR_MERGE_DATE}
+
+- The commands now use the same icon and size as Google Chrome in Raycast.
+
 ## [Chrome Profiles and Copy URL Fix] - 2026-11-11
 
 - Suggest Chrome bookmarks in Open Little Chrome

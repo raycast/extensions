@@ -1,5 +1,9 @@
 # Google Chrome Profiles Changelog
 
+## [Consistent Chrome Icon] - {PR_MERGE_DATE}
+
+- The commands now use the same icon and size as Google Chrome in Raycast.
+
 ## [Ask AI Support and Profile Email Masking] - 2026-11-24
 
 - Use Raycast AI to list visible browser profiles, switch profiles, or open a web URL in a specific profile.

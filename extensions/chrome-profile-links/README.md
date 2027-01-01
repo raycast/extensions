@@ -4,6 +4,8 @@ Save links that open in a specific Google Chrome profile.
 
 Raycast's built-in quicklinks can open a URL in Google Chrome, but they cannot choose **which profile** to use. Profile switchers can open a profile, but not a specific URL inside it. This extension does both.
 
+The commands use the same icon and size as Google Chrome in Raycast.
+
 ## Commands
 
 ### Create Profile Link
