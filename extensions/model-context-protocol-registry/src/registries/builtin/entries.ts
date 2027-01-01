@@ -6907,6 +6907,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.comparethecloud.net/mcp",
   },
   {
+    name: "compatify",
+    title: "Compatify",
+    description:
+      "Checks whether an accessory, part or refill works with a device or appliance: chargers, cases, ink, filters, coffee pods, mounts and more. If it can't confirm a match, it says so. Each answer names the source it was checked against. Two read-only tools: `check_compatibility` checks one accessory with one device and `get_compatible_accessories` lists accessories that work with one device. Official server run by Compatify. Hosted Streamable HTTP server at https://mcp.compatify.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Compatify account is required. See https://compatify.io/pricing for limits and prices.",
+    icon: "https://raw.githubusercontent.com/CompatifyIO/compatify-plugin/main/assets/logo.png",
+    homepage: "https://compatify.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.compatify.io/mcp"],
+    },
+    remoteUrl: "https://mcp.compatify.io/mcp",
+  },
+  {
     name: "comunicate-eu",
     title: "Comunicate.eu",
     description:
