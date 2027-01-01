@@ -1,5 +1,10 @@
 # Google Workspace Changelog
 
+## [Fix Shared Drive Folders] - {PR_MERGE_DATE}
+
+- `Go to Parent Directory` now goes up one folder inside a shared drive instead of jumping back to My Drive.
+- Show the folder path of files in shared drives instead of "My Drive" when file paths are enabled.
+
 ## [Search Google Directory] - 2026-12-10
 
 - Add an opt-in `Search Google Directory` command to search colleagues and admin-shared external contacts in your Google Workspace directory.
