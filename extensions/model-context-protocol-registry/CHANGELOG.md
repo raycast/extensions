@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ZOOOP MCP Server] - {PR_MERGE_DATE}
+
+- Add ZOOOP to the official registry: make AI videos and images from trend templates or a prompt, with the credit price shown on request before a run. Hosted Streamable HTTP server at https://mcp.zooop.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Setup and tool list: https://zooop.ai/api-docs#mcp
+
 ## [Add Videofy MCP Server] - 2027-01-01
 
 - Add Videofy to the official registry: short motion-graphics marketing videos from one sentence. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
