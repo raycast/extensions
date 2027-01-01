@@ -1,6 +1,6 @@
 # Arca Changelog
 
-## [Widgets & Widget Filters] - {PR_MERGE_DATE}
+## [Widgets & Widget Filters] - 2027-01-01
 
 - Add seven Root Search widgets: Planned Tasks, My Tasks, Task Pulse, Today, Upcoming Load, Task Breakdown, and Next Deadline
 - Filter each widget by workspaces, lists, statuses, priorities, and labels from the widget action panel
