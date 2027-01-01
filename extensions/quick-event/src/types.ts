@@ -8,6 +8,7 @@ export interface CalendarEvent {
   isAllDay: boolean;
   validated: boolean;
   location?: string;
+  calendarName?: string;
   timezone?: TimezoneInfo | null;
   reminders?: number[];
 }
