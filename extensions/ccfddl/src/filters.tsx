@@ -1,16 +1,20 @@
-import { Icon, List } from "@raycast/api";
+import { Color, Icon, Image, List } from "@raycast/api";
 
-export const areas: Record<string, string> = {
-  AI: "Artificial Intelligence",
-  CG: "Graphics and Multimedia",
-  CT: "Computing Theory",
-  DB: "Databases, Data Mining and Information Retrieval",
-  DS: "Architecture, Parallel Computing and Storage",
-  HI: "Human-Computer Interaction and Ubiquitous Computing",
-  MX: "Interdisciplinary and Emerging Areas",
-  NW: "Computer Networks",
-  SC: "Network and System Security",
-  SE: "Software Engineering, Operating Systems and Languages",
+function researchArea(name: string, source: Icon, tintColor: Color) {
+  return { name, icon: { source, tintColor } };
+}
+
+export const areas: Record<string, ReturnType<typeof researchArea>> = {
+  AI: researchArea("Artificial Intelligence", Icon.Brain, Color.Purple),
+  CG: researchArea("Graphics and Multimedia", Icon.Image, Color.Magenta),
+  CT: researchArea("Computing Theory", Icon.Calculator, Color.Blue),
+  DB: researchArea("Databases, Data Mining and Information Retrieval", Icon.HardDrive, Color.Blue),
+  DS: researchArea("Architecture, Parallel Computing and Storage", Icon.ComputerChip, Color.Green),
+  HI: researchArea("Human-Computer Interaction and Ubiquitous Computing", Icon.Mouse, Color.Magenta),
+  MX: researchArea("Interdisciplinary and Emerging Areas", Icon.Layers, Color.Purple),
+  NW: researchArea("Computer Networks", Icon.Network, Color.Green),
+  SC: researchArea("Network and System Security", Icon.Shield, Color.Blue),
+  SE: researchArea("Software Engineering, Operating Systems and Languages", Icon.Code, Color.Purple),
 };
 
 export const defaults = { area: "", rank: "", followed: false, byName: false };
@@ -19,7 +23,7 @@ export type Filters = typeof defaults;
 export function filterMenu(filters: Filters, update: (filters: Filters) => void) {
   const { area, rank, followed, byName } = filters;
   const summary = [followed && "Followed", area, rank && `CCF ${rank}`, byName && "A–Z"].filter(Boolean).join(" · ");
-  const choices: { section: string; items: { title: string; change: Partial<Filters>; icon?: Icon }[] }[] = [
+  const choices: { section: string; items: { title: string; change: Partial<Filters>; icon?: Image.ImageLike }[] }[] = [
     {
       section: "Conferences",
       items: [
@@ -42,9 +46,9 @@ export function filterMenu(filters: Filters, update: (filters: Filters) => void)
     {
       section: "Research Area",
       items: ["", ...Object.keys(areas)].map((value) => ({
-        title: value ? `${value} · ${areas[value]}` : "All Areas",
+        title: value ? `${value} · ${areas[value].name}` : "All Areas",
         change: { area: value },
-        icon: value === area ? Icon.Checkmark : undefined,
+        icon: value === area ? Icon.Checkmark : areas[value]?.icon,
       })),
     },
     {

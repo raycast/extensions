@@ -1,20 +1,36 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { AcceptanceHistory } from "./acceptance";
 import { Deadline } from "./deadlines";
 import { areas } from "./filters";
 import { Item } from "./types";
 import { conferenceDetails, localDeadline } from "./utils";
 
+const { Label, Link, Separator, TagList } = List.Item.Detail.Metadata;
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const day = 24 * 60 * 60 * 1000;
 
-function deadlineAccessory(next: Deadline): List.Item.Accessory {
+function announced(value: string) {
+  return !!value && !/^(TBD|TBA)$/i.test(value);
+}
+
+function deadlineStyle(next: Deadline) {
   const remaining = next.time - Date.now();
-  const value = shortDate.format(next.time);
-  const tooltip = `${next.stage} · ${localDeadline.format(next.time)}`;
-  if (remaining <= 7 * day) {
-    return { tag: { value, color: remaining <= day ? Color.Red : Color.Orange }, tooltip };
+  const color = remaining <= day ? Color.Red : remaining <= 7 * day ? Color.Orange : Color.Blue;
+  const time = localDeadline.format(next.time);
+  const date = { value: shortDate.format(next.time), color };
+  const accessory = { ...(remaining <= 7 * day ? { tag: date } : { text: date }), tooltip: `${next.stage} · ${time}` };
+  return { color, time, accessory };
+}
+
+async function openSource(url: string) {
+  try {
+    await open(url);
+  } catch {
+    await showFailureToast("Raycast could not open the acceptance statistics source.", {
+      title: "Could not open source",
+    });
   }
-  return { text: { value, color: Color.Blue }, tooltip };
 }
 
 export function ConferenceListItem({
@@ -29,30 +45,31 @@ export function ConferenceListItem({
 }: {
   item: Item;
   next?: Deadline;
-  acceptanceHistory: string;
+  acceptanceHistory: AcceptanceHistory;
   isShowingDetail: boolean;
   setIsShowingDetail: (showing: boolean) => void;
   onRefresh: () => void;
   followed?: boolean;
   onToggleFollow: () => Promise<void>;
 }) {
-  const { edition, website, markdown } = conferenceDetails(item, next);
-  const area = areas[item.sub] ?? item.sub;
-  const description = [item.description, `Area · ${area}`].filter(Boolean).join("  \n");
+  const { edition, website, title } = conferenceDetails(item, next);
+  const area = areas[item.sub];
+  const areaIcon = area?.icon ?? Icon.Book;
+  const deadline = next && deadlineStyle(next);
+  const { years, status } = acceptanceHistory;
   const accessories: List.Item.Accessory[] = [];
   if (!isShowingDetail)
-    accessories.push({ text: `CCF: ${item.rank.ccf}` }, { text: edition?.place || "Location unknown" });
-  if (next) accessories.push(deadlineAccessory(next));
+    accessories.push(
+      { text: `CCF: ${item.rank.ccf}` },
+      { text: announced(edition.place) ? edition.place : "Location unknown" },
+    );
+  if (deadline) accessories.push(deadline.accessory);
 
   return (
     <List.Item
-      keywords={[item.description, item.sub, area]}
-      icon={
-        followed
-          ? { source: Icon.StarFilled, tintColor: Color.Yellow }
-          : { source: Icon.Calendar, tintColor: next ? Color.PrimaryText : Color.SecondaryText }
-      }
-      title={item.title}
+      keywords={[item.description, item.sub, area?.name ?? item.sub]}
+      icon={followed ? { source: Icon.StarFilled, tintColor: Color.Yellow } : areaIcon}
+      title={{ value: item.title, tooltip: item.description }}
       subtitle={item.sub}
       accessories={accessories}
       actions={
@@ -87,14 +104,53 @@ export function ConferenceListItem({
       }
       detail={
         <List.Item.Detail
-          markdown={`${markdown}\n\n${description}\n\n${acceptanceHistory}`}
           metadata={
             <List.Item.Detail.Metadata>
-              <List.Item.Detail.Metadata.TagList title="Rankings">
-                <List.Item.Detail.Metadata.TagList.Item text={`CCF ${item.rank.ccf || "N/A"}`} color={Color.Blue} />
-                <List.Item.Detail.Metadata.TagList.Item text={`CORE ${item.rank.core || "N/A"}`} />
-                <List.Item.Detail.Metadata.TagList.Item text={`THCPL ${item.rank.thcpl || "N/A"}`} />
-              </List.Item.Detail.Metadata.TagList>
+              {website ? (
+                <Link title="Conference Website" text={title} target={website} />
+              ) : (
+                <Label title="Conference" text={title} icon={areaIcon} />
+              )}
+              {deadline ? (
+                <Label
+                  title={`${next.stage} Deadline (Local)`}
+                  icon={{ source: Icon.Alarm, tintColor: deadline.color }}
+                  text={{ value: deadline.time, color: deadline.color }}
+                />
+              ) : (
+                <Label title="Deadline" icon={Icon.Clock} text="No upcoming deadline" />
+              )}
+              <TagList title="Rankings">
+                <TagList.Item text={`CCF ${item.rank.ccf || "N/A"}`} color={Color.Blue} />
+                <TagList.Item text={`CORE ${item.rank.core || "N/A"}`} color={Color.Purple} />
+                <TagList.Item text={`THCPL ${item.rank.thcpl || "N/A"}`} color={Color.SecondaryText} />
+              </TagList>
+              <Separator />
+              <Label
+                title="Acceptance History"
+                icon={{ source: Icon.BarChart, tintColor: Color.Green }}
+                text={years.length ? "Accepted / Submitted  ·  Rate" : status || "No reported data"}
+              />
+              {years.length > 0 && !!status && <Label title="Statistics" text={status} icon={Icon.Info} />}
+              {years.map(({ year, source, counts, rate, ring }) => (
+                <TagList key={year} title={year}>
+                  <TagList.Item
+                    text={counts}
+                    icon={source ? Icon.ArrowNe : undefined}
+                    onAction={source ? () => openSource(source) : undefined}
+                  />
+                  <TagList.Item text={rate} icon={ring} color={Color.Green} />
+                </TagList>
+              ))}
+              <Separator />
+              {announced(edition.date) && (
+                <Label title="Dates" text={edition.date} icon={{ source: Icon.Calendar, tintColor: Color.Purple }} />
+              )}
+              {announced(edition.place) && (
+                <Label title="Location" text={edition.place} icon={{ source: Icon.Geopin, tintColor: Color.Orange }} />
+              )}
+              <Label title="Area" text={area?.name ?? item.sub} icon={areaIcon} />
+              <Label title="Full Name" text={item.description} icon={Icon.Book} />
             </List.Item.Detail.Metadata>
           }
         />
