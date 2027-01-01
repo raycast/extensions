@@ -28,8 +28,6 @@ export const WIDGET_OPTIONS = [
 
 const STORAGE_PREFIX = "widget-filter:";
 const CACHE_PREFIX = "widget-filter-state:";
-const LEGACY_CACHE_PREFIX = "widget-filter:";
-const LEGACY_WORKSPACE_PREFIX = "widget-workspace-filter:";
 const cache = new Cache();
 
 function accountFingerprint(apiKey: string): string {
@@ -40,20 +38,8 @@ function storageKey(apiKey: string, widgetName: string): string {
   return `${STORAGE_PREFIX}${accountFingerprint(apiKey)}:${widgetName}`;
 }
 
-function legacyStorageKey(widgetName: string): string {
-  return `${STORAGE_PREFIX}${widgetName}`;
-}
-
 function cacheKey(apiKey: string, widgetName: string): string {
   return `${CACHE_PREFIX}${accountFingerprint(apiKey)}:${widgetName}`;
-}
-
-function legacyCacheKey(widgetName: string): string {
-  return `${LEGACY_CACHE_PREFIX}${widgetName}`;
-}
-
-function legacyWorkspaceKey(widgetName: string): string {
-  return `${LEGACY_WORKSPACE_PREFIX}${widgetName}`;
 }
 
 function defaultWidgetFilter(): WidgetFilter {
@@ -110,25 +96,13 @@ function parseWidgetFilter(raw: string | undefined | null): WidgetFilter | null 
   }
 }
 
-function parseLegacyWorkspaceFilter(raw: string | undefined | null): WidgetFilter | null {
-  if (!raw) return null;
-  try {
-    return {
-      ...defaultWidgetFilter(),
-      workspaces: parseScope(JSON.parse(raw)),
-    };
-  } catch {
-    return null;
-  }
-}
-
 /** Synchronous cached snapshot for initial render and live subscriber updates. */
 export function getCachedWidgetFilter(apiKey: string | undefined, widgetName: string): WidgetFilter {
   if (!apiKey) return defaultWidgetFilter();
   return parseWidgetFilter(cache.get(cacheKey(apiKey, widgetName))) ?? defaultWidgetFilter();
 }
 
-/** Reads the durable, account-scoped filter from LocalStorage, migrating legacy entries. */
+/** Reads the durable, account-scoped filter from LocalStorage. */
 export async function loadWidgetFilter(apiKey: string, widgetName: string): Promise<WidgetFilter> {
   const storedRaw = await LocalStorage.getItem<string>(storageKey(apiKey, widgetName));
   if (storedRaw != null) {
@@ -136,17 +110,6 @@ export async function loadWidgetFilter(apiKey: string, widgetName: string): Prom
     if (!stored) throw new Error("Saved widget filters could not be read.");
     cache.set(cacheKey(apiKey, widgetName), storedRaw);
     return stored;
-  }
-
-  const legacyLocalRaw = await LocalStorage.getItem<string>(legacyStorageKey(widgetName));
-  const legacy =
-    parseWidgetFilter(legacyLocalRaw) ??
-    parseLegacyWorkspaceFilter(legacyLocalRaw) ??
-    parseWidgetFilter(cache.get(legacyCacheKey(widgetName))) ??
-    parseLegacyWorkspaceFilter(cache.get(legacyWorkspaceKey(widgetName)));
-  if (legacy) {
-    await persistWidgetFilter(apiKey, widgetName, legacy);
-    return legacy;
   }
 
   const fallback = defaultWidgetFilter();
@@ -158,9 +121,6 @@ async function persistWidgetFilter(apiKey: string, widgetName: string, filter: W
   const raw = JSON.stringify(filter);
   await LocalStorage.setItem(storageKey(apiKey, widgetName), raw);
   cache.set(cacheKey(apiKey, widgetName), raw);
-  await LocalStorage.removeItem(legacyStorageKey(widgetName));
-  cache.remove(legacyCacheKey(widgetName));
-  cache.remove(legacyWorkspaceKey(widgetName));
 }
 
 export async function setWidgetFilter(apiKey: string, widgetName: string, filter: WidgetFilter): Promise<void> {

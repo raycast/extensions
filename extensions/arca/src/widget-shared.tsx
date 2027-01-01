@@ -105,6 +105,7 @@ export function useArcaTasks() {
   const [widgetFilter, setWidgetFilterState] = useState(() => getCachedWidgetFilter(apiKey, widgetName));
   const [taskError, setTaskError] = useState<string | null>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
+  const [isFilterFailed, setIsFilterFailed] = useState(false);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isFilterLoading, setIsFilterLoading] = useState(true);
 
@@ -125,19 +126,22 @@ export function useArcaTasks() {
         if (!cancelled) {
           applyFilter(filter);
           setFilterError(null);
+          setIsFilterFailed(false);
         }
       })
       .catch((error) => {
         if (!cancelled) {
           setFilterError(error instanceof Error ? error.message : "Could not read saved widget filters");
+          setIsFilterFailed(true);
         }
       })
       .finally(() => {
         if (!cancelled) setIsFilterLoading(false);
       });
-    const unsubscribe = subscribeWidgetFilter(apiKey, widgetName, () =>
-      applyFilter(getCachedWidgetFilter(apiKey, widgetName)),
-    );
+    const unsubscribe = subscribeWidgetFilter(apiKey, widgetName, () => {
+      applyFilter(getCachedWidgetFilter(apiKey, widgetName));
+      setIsFilterFailed(false);
+    });
 
     return () => {
       cancelled = true;
@@ -177,7 +181,7 @@ export function useArcaTasks() {
     };
   }, [apiKey]);
 
-  const data = rawData ? filterTasksByWidgetFilter(rawData, widgetFilter) : null;
+  const data = rawData && !isFilterFailed ? filterTasksByWidgetFilter(rawData, widgetFilter) : null;
 
   return { apiKey, data, error: taskError ?? filterError, isLoading: isDataLoading || isFilterLoading };
 }

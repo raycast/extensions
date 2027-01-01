@@ -36,6 +36,8 @@ Each widget stores its own selection. Leave a scope set to **All** to show every
 
 This extension requires an **Arca API key**.
 
+> **Arca plan:** Arca API access is available without a paid plan — no paid subscription is required to generate an API key.
+
 1. Open the [Arca web app](https://web.getarca.app) or the desktop app.
 2. Go to **Settings → API**.
 3. Generate a new API key and copy it.

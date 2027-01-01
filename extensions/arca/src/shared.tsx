@@ -1,6 +1,18 @@
 import { useState, useEffect } from "react";
 import TurndownService from "turndown";
-import { Action, ActionPanel, Clipboard, Color, Detail, Icon, Image, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Color,
+  Detail,
+  Icon,
+  Image,
+  List,
+  showToast,
+  Toast,
+  Keyboard,
+} from "@raycast/api";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -550,7 +562,7 @@ export function TaskDetail({
             <Action.CopyToClipboard
               title="Copy as Prompt"
               content={`Start implementation of the following Arca task:\n\nTask ID: ${taskRef(task, slugMap)}\nTask Title: ${task.title}\n\nDescription:\n${task.description ? htmlToMarkdown(task.description) : "N/A"}`}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
             />
           </ActionPanel.Section>
         </ActionPanel>
@@ -642,7 +654,7 @@ export function TaskItem({
             <Action
               title="Copy as Prompt"
               icon={Icon.Clipboard}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
               onAction={async () => {
                 const toast = await showToast({ style: Toast.Style.Animated, title: "Fetching description…" });
                 const html = await fetchTaskDescription(task.id, apiKey);
