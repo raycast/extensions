@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   METADATA_SOFT_LINE_LIMIT,
   isMissingPathError,
   readCustomTitle,
+  latestSessionTitle,
   shouldStopMetadataScan,
 } from "../src/lib/session-parser-core.ts";
 
@@ -37,4 +41,22 @@ test("the last valid rename after the metadata window wins", () => {
     "First",
     "New name",
   ]);
+});
+
+test("scan finds a late rename, ignores incomplete lines and supports cancellation", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "claudecast-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "session.jsonl");
+  const messages = '{"type":"assistant"}\n'.repeat(5000);
+  await writeFile(
+    path,
+    messages +
+      '{"type":"custom-title","customTitle":"Latest"}\n' +
+      messages +
+      '{"customTitle":',
+  );
+  const controller = new AbortController();
+  assert.equal(await latestSessionTitle(path, controller.signal), "Latest");
+  controller.abort();
+  assert.equal(await latestSessionTitle(path, controller.signal), undefined);
 });

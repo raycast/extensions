@@ -17,9 +17,11 @@ import {
   getSessionDetailForSession,
   deleteSession,
   safeTruncate,
+  sanitizeString,
   type SessionMetadata,
   type SessionDetail,
 } from "./lib/session-parser";
+import { latestSessionTitle } from "./lib/session-parser-core";
 import { shortcut } from "./lib/shortcuts";
 import { isWslSession, launchStoredSession } from "./lib/session-launch";
 
@@ -27,16 +29,14 @@ export default function BrowseSessions() {
   const [isLoading, setIsLoading] = useState(true);
   const [sessions, setSessions] = useState<SessionMetadata[]>([]);
   const [filterProject, setFilterProject] = useState<string | null>(null);
+  const [titles, setTitles] = useState(new Map<string, string>());
   const loadSequence = useRef(0);
 
   async function loadSessions() {
     const sequence = ++loadSequence.current;
     setIsLoading(true);
     try {
-      const allSessions = await listAllSessions({
-        limit: 200,
-        includeRenames: true,
-      });
+      const allSessions = await listAllSessions({ limit: 200 });
       if (sequence !== loadSequence.current) return;
       const seenIdentities = new Map<string, SessionMetadata>();
       for (const session of allSessions) {
@@ -46,6 +46,7 @@ export default function BrowseSessions() {
           seenIdentities.set(identity, session);
         }
       }
+      setTitles(new Map());
       setSessions(Array.from(seenIdentities.values()));
     } catch (error) {
       if (sequence === loadSequence.current) {
@@ -66,6 +67,30 @@ export default function BrowseSessions() {
       loadSequence.current++;
     };
   }, []);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadTitles() {
+      for (const session of sessions) {
+        if (signal.aborted) return;
+        try {
+          const title = await latestSessionTitle(session.filePath, signal);
+          if (title && !signal.aborted && title !== session.title) {
+            const name = sanitizeString(safeTruncate(title, 500));
+            setTitles((current) =>
+              new Map(current).set(session.filePath, name),
+            );
+          }
+        } catch {
+          // Keep the initial title if the file was removed or the scan was cancelled.
+        }
+      }
+    }
+    void loadTitles();
+    return () => controller.abort();
+  }, [sessions, isLoading]);
 
   // Get unique projects for filter dropdown
   const projects = [...new Set(sessions.map((s) => s.projectName))].sort();
@@ -99,7 +124,10 @@ export default function BrowseSessions() {
       {filteredSessions.map((session) => (
         <SessionItem
           key={session.identity ?? session.filePath}
-          session={session}
+          session={{
+            ...session,
+            title: titles.get(session.filePath) ?? session.title,
+          }}
           onDelete={async () => {
             try {
               const deleted = await deleteSession(session.id, session.filePath);
