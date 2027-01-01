@@ -8,6 +8,24 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "dutify",
+    title: "Dutify",
+    description:
+      "One hosted MCP server for the whole Dutify suite: tasks, sprints and time tracking in Dutify Cloud, call recordings, transcripts and search in Dutify Hub, pages and comments in the Codexum wiki, and feature requests, bugs and votes in Roadmarq. 205 tools that read, create, update and delete data, always within your key's scopes and your workspace permissions. Requires a Dutify account, which is free to create, and an API key. Official server run by Dutify. Hosted Streamable HTTP server at https://mcp.dutify.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/dutifyai/dutify-mcp/main/logo.png",
+    homepage: "https://dutify.ai/?utm_source=raycast&utm_medium=referral&utm_campaign=mcp-registry",
+    apiKeyUrl: "https://github.com/dutifyai/dutify-mcp#get-a-key",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.dutify.ai", "--header", "x-api-key:${DUTIFY_API_KEY}"],
+      env: {
+        DUTIFY_API_KEY: "YOUR_DUTIFY_API_KEY",
+      },
+    },
+    remoteUrl: "https://mcp.dutify.ai",
+    headers: { "x-api-key": "YOUR_DUTIFY_API_KEY" },
+  },
+  {
     name: "fine-goods-gift-catalog",
     title: "Fine Goods Gift Catalog",
     description:
