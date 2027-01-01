@@ -2,7 +2,7 @@ import { environment } from "@raycast/api";
 import { executeSQL, usePromise } from "@raycast/utils";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { copyFile, mkdir } from "fs/promises";
+import { copyFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -15,9 +15,7 @@ let copiedDatabase: Promise<string> | undefined;
 
 /** One copy per launch: an open browser locks the original, and each query would copy it again. */
 async function copyDatabase(profile: string): Promise<string> {
-  const directory = join(tmpdir(), environment.extensionName);
-  const copy = join(directory, "favicons.db");
-  await mkdir(directory, { recursive: true });
+  const copy = join(tmpdir(), `${environment.extensionName}-favicons.db`);
   await copyFile(join(profile, "Favicons"), copy);
   return copy;
 }
