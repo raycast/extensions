@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postdaily",
+    title: "PostDaily",
+    description:
+      "Draft, schedule and publish social media posts to Instagram, Facebook, TikTok, YouTube, LinkedIn, X, Threads, Pinterest, Bluesky and Mastodon. Check a post against each network's rules, attach images and video from a public link or your media library, see the queue and why a post failed, read post analytics, and read and answer comments on Facebook Pages, Instagram, LinkedIn Pages and YouTube. When you sign in, you choose which workspaces it may use and whether it can only read, also save drafts, or also schedule and publish. Publishing right away, retrying a failed post and replying to a comment each require an explicit confirmation; scheduling a post does not. Works only with the channels you connect, through each network's official API or open protocol, without scraping or session cookies. Official server run by PostDaily (Galaxyway AI Ltd). Hosted Streamable HTTP server at https://mcp.postdaily.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. A PostDaily account is required; the free plan includes the server and one channel, but X needs a paid plan.",
+    icon: "https://www.postdaily.app/logo.png",
+    homepage: "https://www.postdaily.app/ai-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postdaily.app/mcp"],
+    },
+    remoteUrl: "https://mcp.postdaily.app/mcp",
+  },
+  {
     name: "mettle",
     title: "METTLE Reverse CAPTCHA",
     description:
