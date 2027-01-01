@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add GetAppNiche MCP Server] - 2027-01-01
+## [Add GetAppNiche MCP Server] - {PR_MERGE_DATE}
 
 - Add GetAppNiche to the official registry: App Store and Google Play app search with revenue and download estimates, app history, keyword difficulty and reviews. Hosted Streamable HTTP server at https://api.getappniche.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an npm package with an API key for other clients. Requires a paid plan.
 
