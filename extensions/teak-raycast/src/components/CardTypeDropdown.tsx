@@ -4,7 +4,7 @@ import type { RaycastCardType } from "../lib/searchFilters";
 
 const ALL_TYPES = "all";
 
-const TYPE_OPTIONS: Array<{ title: string; value: RaycastCardType }> = [
+const TYPE_OPTIONS: { title: string; value: RaycastCardType }[] = [
   { title: "Links", value: "link" },
   { title: "Text", value: "text" },
   { title: "Quotes", value: "quote" },

@@ -4,6 +4,18 @@
 
 - Add FieldGrid to the official registry: 20 read-only public web data tools across Google Ads Transparency Center, Apple App Store, Google Play, Shopify, Chrome Web Store, ATS job boards (Greenhouse, Lever, Ashby), Y Combinator, Hacker News and Bluesky, with native Skills over MCP and 3 workflow prompts. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with no account or API key required for the free tier (15 calls/day per IP), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add Gituas MCP Server] - 2027-01-01
+
+- Add Gituas to the official registry: manage connected social accounts, read and reply to comments and messages, publish or schedule supported posts, and manage automatic reply rules. Hosted Streamable HTTP server at https://gituas.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. MCP Free has usage limits; MCP Unlimited costs $10 per month.
+
+## [Add Seltz MCP Server] - 2027-01-01
+
+- Add Seltz to the official registry: real-time web search and full page content as Markdown. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Videofy MCP Server] - 2027-01-01
+
+- Add Videofy to the official registry: short motion-graphics marketing videos from one sentence. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Overchat MCP Server] - 2027-01-01
 
 - Add Overchat to the official registry: generate and edit images and videos with 60 AI models. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

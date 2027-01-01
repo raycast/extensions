@@ -1,7 +1,17 @@
-import { execSync } from "child_process";
+import { execFile, execSync } from "child_process";
+import { randomUUID } from "crypto";
 import fs from "fs-extra";
+import os from "os";
 import path from "path";
-import { DEFAULT_TEMP_DIR, RECORDING_FILE_FORMAT, RECORDING_SAMPLE_RATE, SOX_CONFIG } from "../constants";
+import { promisify } from "util";
+import {
+  DEFAULT_TEMP_DIR,
+  MAX_UNCOMPRESSED_UPLOAD_SIZE,
+  MAX_UPLOAD_SIZE,
+  RECORDING_FILE_FORMAT,
+  RECORDING_SAMPLE_RATE,
+  SOX_CONFIG,
+} from "../constants";
 import { AudioValidationResult, ErrorTypes } from "../types";
 
 const MIN_VALID_FILE_SIZE = 1024; // 1KB
@@ -111,6 +121,43 @@ export async function getAudioDuration(filePath: string): Promise<number> {
     } catch (fallbackError) {
       throw new Error(`Failed to get audio duration: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+}
+
+/**
+ * Returns the file to upload: the original, or a temporary FLAC copy when the original is too large.
+ * The caller must delete the copy.
+ */
+export async function prepareAudioForUpload(filePath: string): Promise<string> {
+  const { size } = await fs.stat(filePath);
+  if (size <= MAX_UNCOMPRESSED_UPLOAD_SIZE) return filePath;
+
+  const soxPath = await checkSoxInstalled();
+  if (!soxPath) throw new Error(ErrorTypes.SOX_NOT_INSTALLED);
+
+  const compressedPath = path.join(os.tmpdir(), `${randomUUID()}.flac`);
+  try {
+    // Groq converts audio to 16 kHz mono before transcribing, so this loses no transcription quality
+    await promisify(execFile)(soxPath, [
+      filePath,
+      "-c",
+      String(SOX_CONFIG.CHANNELS),
+      "-r",
+      String(RECORDING_SAMPLE_RATE),
+      "-b",
+      String(SOX_CONFIG.BIT_DEPTH),
+      compressedPath,
+    ]);
+    return compressedPath;
+  } catch (error) {
+    console.error(`Error compressing ${filePath}:`, error);
+    try {
+      await fs.remove(compressedPath);
+    } catch (cleanupError) {
+      console.error(`Error deleting ${compressedPath}:`, cleanupError);
+    }
+    if (size <= MAX_UPLOAD_SIZE) return filePath;
+    throw new Error(ErrorTypes.AUDIO_COMPRESSION_ERROR);
   }
 }
 

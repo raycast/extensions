@@ -1,5 +1,5 @@
 import { Icon, type LaunchProps, List } from "@raycast/api";
-import { SimilarCardsView } from "./components/SimilarCardsView";
+import { SimilarCards } from "./components/SimilarCardsView";
 import { parseCardReference } from "./lib/cardReference";
 
 export default function FindSimilarCommand(
@@ -19,5 +19,5 @@ export default function FindSimilarCommand(
     );
   }
 
-  return <SimilarCardsView cardId={cardId} />;
+  return <SimilarCards cardId={cardId} />;
 }
