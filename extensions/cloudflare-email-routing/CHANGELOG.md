@@ -1,6 +1,6 @@
 # Cloudflare Email Routing Changelog
 
-## [Add Windows support] - {PR_MERGE_DATE}
+## [Add Windows support] - 2027-01-01
 
 - Create, find, copy, edit and delete email aliases on Windows. Keyboard shortcuts now adapt to your platform.
 
