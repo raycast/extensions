@@ -13,21 +13,6 @@ export function rateLabel(kind: RateKind): string {
   return RATE_LABEL[kind];
 }
 
-/** Uses the below-50 cash buying rate where the bank publishes one; other rates are unchanged. */
-export function applyBelow50(rate: Rate): Rate {
-  return rate.buySmallNotes === undefined ? rate : { ...rate, buy: rate.buySmallNotes, buyIsBelow50: true };
-}
-
-export const SMALL_NOTE_LABEL = "Buying (Notes of below Deno 50)";
-export const LARGE_NOTE_LABEL = "Buying (Notes of Deno 50 and above)";
-export const SMALL_NOTE_SHORT = "Buying (below 50)";
-export const LARGE_NOTE_SHORT = "Buying (50 and above)";
-
-/** `Buying`, or the below-50 label when the below-50 rate is in use. */
-export function buyLabel(rate: Rate): string {
-  return rate.buyIsBelow50 ? SMALL_NOTE_LABEL : rateLabel("buy");
-}
-
 /** NPR for one foreign unit at the chosen rate. */
 function nprPerUnit(rate: Rate, kind: RateKind): number {
   return rateValue(rate, kind) / rate.unit;
@@ -84,16 +69,9 @@ export function parseQuery(text: string): ParsedQuery | undefined {
   return { amount, code: match[3]?.toUpperCase() };
 }
 
-/** Short-labelled rates, one per line, for widget tooltips. The below-50 line shows only when Small Note applies. */
-export function rateHover(rate: Rate, showSmall: boolean): string {
-  const small = showSmall ? rate.buySmallNotes : undefined;
-  const lines: [string, number][] =
-    small !== undefined
-      ? [
-          [SMALL_NOTE_SHORT, small],
-          [LARGE_NOTE_SHORT, rate.buy],
-        ]
-      : [[rateLabel("buy"), rate.buy]];
-  lines.push([rateLabel("sell"), rate.sell]);
-  return lines.map(([label, value]) => `${label}: Rs ${formatRate(value)}`).join("\n");
+/** Both rates, one per line, for widget tooltips. */
+export function rateHover(rate: Rate): string {
+  return (["buy", "sell"] as const)
+    .map((kind) => `${rateLabel(kind)}: Rs ${formatRate(rateValue(rate, kind))}`)
+    .join("\n");
 }

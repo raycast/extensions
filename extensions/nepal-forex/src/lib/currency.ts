@@ -1,6 +1,6 @@
 export const NPR = "NPR";
 
-/** Nepal Rastra Bank's published order. Every bank's rates are shown in this order. */
+/** Nepal Rastra Bank's published order. Rates are shown in this order. */
 export const CURRENCY_ORDER = [
   "INR",
   "USD",
@@ -28,7 +28,7 @@ export const CURRENCY_ORDER = [
 
 const ORDER_INDEX = new Map(CURRENCY_ORDER.map((code, i) => [code, i]));
 
-/** Sorts rates into NRB order; currencies NRB doesn't list keep their source order at the end. */
+/** Sorts rates into NRB order; other codes go last, in the order given. */
 export function inNrbOrder<T extends { code: string }>(items: T[]): T[] {
   const rank = (item: T) => ORDER_INDEX.get(item.code) ?? CURRENCY_ORDER.length;
   return items
@@ -37,7 +37,7 @@ export function inNrbOrder<T extends { code: string }>(items: T[]): T[] {
     .map(({ item }) => item);
 }
 
-/** Strips unit suffixes and noise from a source code: `"JPY (10)"` → `"JPY"`. Returns `""` if no ISO-like code. */
+/** Strips unit suffixes and noise from a typed code: `"JPY (10)"` → `"JPY"`. Returns `""` if no ISO-like code. */
 export function normalizeCode(raw: string): string {
   const match = raw
     .trim()
@@ -54,7 +54,7 @@ const displayNames = (() => {
   }
 })();
 
-/** Human name for a currency code, preferring ICU data and falling back to the source's own name. */
+/** Human name for a currency code, preferring ICU data and falling back to NRB's own name. */
 export function currencyName(code: string, fallback?: string): string {
   const known = CURRENCY_INFO[code]?.name;
   if (known) return known;

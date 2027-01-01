@@ -10,18 +10,18 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useRateSheet } from "./hooks/use-rate-sheet";
-import { BANKS } from "./lib/banks";
 import { rateLabel, rateValue } from "./lib/convert";
 import { currencyIcon, formatRate } from "./lib/currency";
 import { describeAge } from "./lib/dates";
 import { openConverter } from "./lib/launch";
 import { readMenuCurrencies, MAX_MENU_CURRENCIES } from "./lib/menu-currencies";
-import { commonPreferences } from "./lib/preferences";
+import { BANK_NAME } from "./lib/nrb";
+import { primaryCurrency } from "./lib/preferences";
 import { Rate, RateKind } from "./lib/types";
 
-/** "Fri, 11 Dec 2026 · 10:00 AM" → "Fri, 11 Dec" */
+/** "Fri, 11 Dec 2026" → "Fri, 11 Dec" */
 function shortDay(label: string): string {
-  return label.split(" · ")[0].replace(/\s+\d{4}$/, "");
+  return label.replace(/\s+\d{4}$/, "");
 }
 
 async function copy(value: number, label: string) {
@@ -30,13 +30,12 @@ async function copy(value: number, label: string) {
 }
 
 export default function MenuBarRate() {
-  const { bank, currency } = commonPreferences();
+  const currency = primaryCurrency();
   const { menuBarRate } = getPreferenceValues<Preferences.MenuBarRate>();
   const { data: menuCodes = [], isLoading: codesLoading } = useCachedPromise(readMenuCurrencies);
   const kind: RateKind = menuBarRate === "sell" ? "sell" : "buy";
 
-  const { sheet, rates, published, isLoading, error, revalidate } = useRateSheet(bank, { silent: true });
-  const bankName = BANKS[bank].name;
+  const { sheet, rates, published, isLoading, error, revalidate } = useRateSheet({ silent: true });
   const featured = rates.get(currency);
   // Codes added from Convert Currency, in the order added, minus the primary currency (shown on top).
   const pinned = menuCodes
@@ -47,8 +46,8 @@ export default function MenuBarRate() {
   const failed = Boolean(error && !sheet);
   const per = (rate: Rate) => (rate.unit > 1 ? `${rate.unit} ${rate.code}` : rate.code);
   const source = published
-    ? `${bankName} · ${shortDay(published.label)}${published.ageDays > 1 ? ` (${describeAge(published.ageDays)})` : ""}`
-    : bankName;
+    ? `${BANK_NAME} · ${shortDay(published.label)}${published.ageDays > 1 ? ` (${describeAge(published.ageDays)})` : ""}`
+    : BANK_NAME;
 
   return (
     <MenuBarExtra
@@ -57,7 +56,7 @@ export default function MenuBarRate() {
       isLoading={isLoading || codesLoading}
     >
       {failed ? (
-        <MenuBarExtra.Section title={`${bankName} unavailable`}>
+        <MenuBarExtra.Section title={`${BANK_NAME} unavailable`}>
           <MenuBarExtra.Item title={error?.message ?? "Unknown error"} />
           <MenuBarExtra.Item title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </MenuBarExtra.Section>
@@ -91,7 +90,7 @@ export default function MenuBarRate() {
                 <MenuBarExtra.Item
                   icon={Icon.Calculator}
                   title={`Convert ${rate.code}…`}
-                  onAction={() => openConverter({ bank, currency: rate.code })}
+                  onAction={() => openConverter({ currency: rate.code })}
                 />
               }
             />
@@ -103,7 +102,7 @@ export default function MenuBarRate() {
         <MenuBarExtra.Item
           title="Convert Currency…"
           icon={Icon.Calculator}
-          onAction={() => openConverter({ bank, ...(featured ? { currency: featured.code } : {}) })}
+          onAction={() => openConverter(featured && { currency: featured.code })}
         />
         <MenuBarExtra.Item
           title="Refresh"

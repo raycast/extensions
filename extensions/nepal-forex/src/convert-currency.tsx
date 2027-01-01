@@ -14,24 +14,14 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { useRateSheet } from "./hooks/use-rate-sheet";
-import { BANK_IDS, BANKS } from "./lib/banks";
-import {
-  applyBelow50,
-  buyLabel,
-  convert,
-  LARGE_NOTE_LABEL,
-  LARGE_NOTE_SHORT,
-  parseQuery,
-  rateLabel,
-  SMALL_NOTE_LABEL,
-  SMALL_NOTE_SHORT,
-} from "./lib/convert";
-import { currencyIcon, currencyLabel, currencyName, formatMoney, formatRate, NPR } from "./lib/currency";
+import { convert, parseQuery, rateHover, rateLabel } from "./lib/convert";
+import { currencyIcon, currencyLabel, currencyName, formatMoney, NPR } from "./lib/currency";
 import { describeAge } from "./lib/dates";
 import { ConverterContext } from "./lib/launch";
 import { MAX_MENU_CURRENCIES, readMenuCurrencies, writeMenuCurrencies } from "./lib/menu-currencies";
-import { commonPreferences } from "./lib/preferences";
-import { BankId, Rate, RateKind } from "./lib/types";
+import { BANK_NAME, BANK_WEBSITE } from "./lib/nrb";
+import { primaryCurrency } from "./lib/preferences";
+import { Rate, RateKind } from "./lib/types";
 
 // Not Common.Save: this action switches the source currency, it doesn't save anything.
 const CONVERT_FROM_SHORTCUT: Keyboard.Shortcut = {
@@ -39,29 +29,24 @@ const CONVERT_FROM_SHORTCUT: Keyboard.Shortcut = {
   Windows: { modifiers: ["ctrl"], key: "s" },
 };
 
-/** Both rates the bank publishes for the currency. */
-function rateTooltip(rate: Rate, showSmall: boolean): string {
+/** Both published rates for the currency. */
+function rateTooltip(rate: Rate): string {
   const per = rate.unit > 1 ? ` (per ${rate.unit} ${rate.code})` : "";
-  const buying =
-    showSmall && rate.buySmallNotes !== undefined && !rate.buyIsBelow50
-      ? `${LARGE_NOTE_LABEL}: Rs ${formatRate(rate.buy)} • ${SMALL_NOTE_LABEL}: Rs ${formatRate(rate.buySmallNotes)}`
-      : `${buyLabel(rate)}: Rs ${formatRate(rate.buy)}`;
-  return `${buying} • ${rateLabel("sell")}: Rs ${formatRate(rate.sell)}${per}`;
+  return `${rateHover(rate).replace("\n", " • ")}${per}`;
 }
 
 export default function ConvertCurrency({
   launchContext,
   fallbackText,
 }: LaunchProps<{ launchContext?: ConverterContext }>) {
-  const defaults = commonPreferences();
+  const primary = primaryCurrency();
   const { conversionRate } = getPreferenceValues<Preferences.ConvertCurrency>();
   const kind: RateKind = conversionRate === "sell" ? "sell" : "buy";
 
-  const [bank, setBank] = useState<BankId>(launchContext?.bank ?? defaults.bank);
-  const [selectedCode, setSelectedCode] = useState(launchContext?.currency ?? defaults.currency);
+  const [selectedCode, setSelectedCode] = useState(launchContext?.currency ?? primary);
   const [searchText, setSearchText] = useState(fallbackText ?? "");
 
-  const { sheet, rates: sheetRates, published, isLoading, error, revalidate } = useRateSheet(bank);
+  const { sheet, rates: sheetRates, published, isLoading, error, revalidate } = useRateSheet();
 
   const { data: menuCodes = [], mutate: mutateMenuCodes } = useCachedPromise(readMenuCurrencies);
 
@@ -85,7 +70,7 @@ export default function ConvertCurrency({
 
   const query = useMemo(() => parseQuery(searchText), [searchText]);
   const amount = query?.amount ?? 1;
-  // "100 eur" converts from EUR without touching the dropdown. A code the bank doesn't publish is rejected
+  // "100 eur" converts from EUR without touching the dropdown. A code NRB doesn't publish is rejected
   // rather than silently converting the dropdown currency instead.
   const typedCode = query?.code && (query.code === NPR || sheetRates.has(query.code)) ? query.code : undefined;
   const unknownCode = sheet && query?.code && !typedCode ? query.code : undefined;
@@ -93,30 +78,17 @@ export default function ConvertCurrency({
   const sourceName = currencyName(sourceCode, sheetRates.get(sourceCode)?.name);
   const invalidInput = searchText.trim() !== "" && !query;
 
-  // Small Notes: buying under 50 units uses the below-50 rate, only if the setting is on, the bank allows it
-  // and publishes the rate.
-  const sourceRate = sheetRates.get(sourceCode);
-  const smallRate =
-    defaults.smallNote && BANKS[bank].smallNotes && kind === "buy" ? sourceRate?.buySmallNotes : undefined;
-  const below50 = smallRate !== undefined && amount < 50;
-  const rates = useMemo(() => {
-    if (!below50 || !sourceRate) return sheetRates;
-    return new Map(sheetRates).set(sourceCode, applyBelow50(sourceRate));
-  }, [sheetRates, below50, sourceRate, sourceCode]);
-
   const rows = useMemo(() => {
     if (!sheet) return [];
     const targets = [NPR, ...sheet.rates.map((r) => r.code)].filter((code) => code !== sourceCode);
     return targets.flatMap((code) => {
-      const value = convert(amount, sourceCode, code, rates, kind);
+      const value = convert(amount, sourceCode, code, sheetRates, kind);
       if (value === undefined) return [];
-      const rate = rates.get(code === NPR ? sourceCode : code);
-      return [{ code, value, name: currencyName(code, rates.get(code)?.name), rate }];
+      const rate = sheetRates.get(code === NPR ? sourceCode : code);
+      return [{ code, value, name: currencyName(code, sheetRates.get(code)?.name), rate }];
     });
-  }, [sheet, rates, amount, sourceCode, kind]);
+  }, [sheet, sheetRates, amount, sourceCode, kind]);
 
-  const bankName = BANKS[bank].name;
-  const activeRate = smallRate === undefined ? rateLabel(kind) : below50 ? SMALL_NOTE_SHORT : LARGE_NOTE_SHORT;
   // Section header: bank, rate in use and the day the rates are from.
   const sectionSubtitle = published
     ? `${published.label}${published.ageDays > 0 ? ` (${describeAge(published.ageDays)})` : ""}`
@@ -124,16 +96,6 @@ export default function ConvertCurrency({
 
   const commonActions = (
     <>
-      <ActionPanel.Section title="Rate Source">
-        {BANK_IDS.map((id) => (
-          <Action
-            key={id}
-            title={BANKS[id].name}
-            icon={id === bank ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Building}
-            onAction={() => setBank(id)}
-          />
-        ))}
-      </ActionPanel.Section>
       <ActionPanel.Section>
         <Action
           title="Refresh Rates"
@@ -142,8 +104,8 @@ export default function ConvertCurrency({
           onAction={revalidate}
         />
         <Action.OpenInBrowser
-          title={`Open ${bankName} Website`}
-          url={BANKS[bank].website}
+          title={`Open ${BANK_NAME} Website`}
+          url={BANK_WEBSITE}
           shortcut={Keyboard.Shortcut.Common.Open}
         />
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -185,8 +147,8 @@ export default function ConvertCurrency({
       {error && !sheet ? (
         <List.EmptyView
           icon={{ source: Icon.WifiDisabled, tintColor: Color.Red }}
-          title={`Couldn't load ${bankName} rates`}
-          description={`${error.message}\nPress ↵ to retry or choose another rate source from the actions.`}
+          title={`Couldn't load ${BANK_NAME} rates`}
+          description={`${error.message}\nPress ↵ to retry.`}
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -204,8 +166,8 @@ export default function ConvertCurrency({
       ) : unknownCode ? (
         <List.EmptyView
           icon={{ source: Icon.QuestionMarkCircle, tintColor: Color.Orange }}
-          title={`${bankName} doesn't publish ${unknownCode}`}
-          description="Check the currency code, pick a currency from the dropdown or choose another rate source from the actions."
+          title={`${BANK_NAME} doesn't publish ${unknownCode}`}
+          description="Check the currency code or pick a currency from the dropdown."
           actions={<ActionPanel>{commonActions}</ActionPanel>}
         />
       ) : (
@@ -213,7 +175,9 @@ export default function ConvertCurrency({
           title={`${formatMoney(amount, sourceCode, 0)} ${sourceCode}`}
           subtitle={
             sheet
-              ? [bankName, activeRate, sectionSubtitle && `Rates of ${sectionSubtitle}`].filter(Boolean).join(" • ")
+              ? [BANK_NAME, rateLabel(kind), sectionSubtitle && `Rates of ${sectionSubtitle}`]
+                  .filter(Boolean)
+                  .join(" • ")
               : undefined
           }
         >
@@ -229,7 +193,7 @@ export default function ConvertCurrency({
                 accessories={[
                   {
                     text: row.name,
-                    tooltip: row.rate ? rateTooltip(row.rate, defaults.smallNote && BANKS[bank].smallNotes) : undefined,
+                    tooltip: row.rate ? rateTooltip(row.rate) : undefined,
                   },
                 ]}
                 actions={
@@ -251,7 +215,7 @@ export default function ConvertCurrency({
                           setSearchText(query ? String(Number(row.value.toFixed(4))) : "");
                         }}
                       />
-                      {row.code !== NPR && row.code !== defaults.currency && (
+                      {row.code !== NPR && row.code !== primary && (
                         <Action
                           title={menuCodes.includes(row.code) ? "Remove from Menu Bar" : "Add to Menu Bar"}
                           icon={menuCodes.includes(row.code) ? Icon.MinusCircle : Icon.PlusCircle}

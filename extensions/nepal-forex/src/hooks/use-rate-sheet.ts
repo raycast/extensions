@@ -1,8 +1,8 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { fetchRateSheet } from "../lib/banks";
+import { fetchRateSheet } from "../lib/nrb";
 import { describePublished, PublishedInfo } from "../lib/dates";
-import { BankId, Rate, RateSheet } from "../lib/types";
+import { Rate, RateSheet } from "../lib/types";
 
 export interface RateSheetState {
   sheet?: RateSheet;
@@ -15,19 +15,20 @@ export interface RateSheetState {
 }
 
 /**
- * Loads the selected bank's latest published rates. Results are cached on disk per bank, so every command and the
- * widget open instantly with the last sheet while a fresh one loads in the background.
+ * Loads Nepal Rastra Bank's latest published rates. Results are cached on disk, so every command and the
+ * widgets open instantly with the last sheet while a fresh one loads in the background.
  *
  * @param silent - Don't show a failure toast (background contexts like the menu bar and widget).
  */
-export function useRateSheet(bank: BankId, { silent = false }: { silent?: boolean } = {}): RateSheetState {
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchRateSheet, [bank], {
-    keepPreviousData: false,
+export function useRateSheet({ silent = false }: { silent?: boolean } = {}): RateSheetState {
+  const {
+    data: sheet,
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(fetchRateSheet, [], {
     ...(silent ? { onError: () => undefined } : { failureToastOptions: { title: "Couldn't load exchange rates" } }),
   });
-
-  // A cached sheet from another bank must never be shown for the selected one.
-  const sheet = data?.bank === bank ? data : undefined;
 
   const rates = useMemo(() => new Map((sheet?.rates ?? []).map((r) => [r.code, r])), [sheet]);
   const published = useMemo(() => (sheet ? describePublished(sheet.publishedAt) : undefined), [sheet]);
