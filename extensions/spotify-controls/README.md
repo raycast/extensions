@@ -6,8 +6,6 @@ An extensive walk-through on how to build such an extension can be found on the 
 
 ![screenshot](./metadata/screenshot-01.png)
 
-The playback commands use the same Spotify icon as Spotify Player in Raycast.
-
 # Menu Bar
 
 The extension includes a **Now Playing** menu bar item:

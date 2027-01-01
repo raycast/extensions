@@ -1,8 +1,8 @@
 # Spotify Controls Changelog
 
-## [Consistent Spotify Icon] - {PR_MERGE_DATE}
+## [Light and Dark Playback Icons] - {PR_MERGE_DATE}
 
-- The playback commands now use the same Spotify icon as Spotify Player in Raycast.
+- The green Spotify mark appears on a white or black tile to match the Raycast theme.
 
 ## [Fix] - 2026-10-09
 
