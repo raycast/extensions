@@ -2,7 +2,7 @@
 
 ## [Add Quiz Factory MCP Server] - {PR_MERGE_DATE}
 
-- Add Quiz Factory to the official registry: create practice question banks from a topic, notes or a document, edit them in the chat, then practise, share or publish them on the web. Hosted Streamable HTTP server at https://mcp.quiz-factory.tw/mcp with OAuth sign-in, connected through `mcp-remote`. A Quiz Factory account is required.
+- Add Quiz Factory to the official registry: create practice question banks from a topic, notes or a document, edit them in the chat, then practice, share or publish them on the web. Hosted Streamable HTTP server at https://mcp.quiz-factory.tw/mcp with OAuth sign-in, connected through `mcp-remote`. A Quiz Factory account is required.
 
 ## [Add Skip The Rest MCP Server] - 2027-01-01
 
