@@ -1,5 +1,9 @@
 # Biome Changelog
 
+## [Larger Biome Icon] - {PR_MERGE_DATE}
+
+- The Biome logo now has less empty space around it in search results.
+
 ## [Initial Release] - 2026-01-19
 
 ### Features

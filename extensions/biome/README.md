@@ -2,6 +2,8 @@
 
 Quickly search and browse Biome linter rules, releases, and documentation directly from Raycast.
 
+The blue Biome logo identifies all three search commands in Raycast.
+
 ## Features
 
 ### Search Biome Rules
