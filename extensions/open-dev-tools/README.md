@@ -4,7 +4,7 @@
 
 ## Commands
 
-- **Fix Connection String**: Paste or edit DB connection strings (or individual host/port/database/user/password fields) with live auto-fix, redacted preview, and concealed URI / `.env` / CLI / Prisma / JDBC / SQLAlchemy / `libpq` / JSON exports.
+- **Fix Connection String**: Paste or edit DB connection strings (or individual host/port/database/user/password fields) with live auto-fix, an optional mask toggle (`⌘⇧M`), and concealed URI / `.env` / CLI / Prisma / JDBC / SQLAlchemy / `libpq` / JSON exports.
 - **Secret Scrubber**: Paste logs, curl commands, or configs to redact API keys, tokens, PEM keys, and database credentials live before copying or pasting into Slack, tickets, or AI chats.
 - **Decode JWT / Auth Header**: Paste JWTs or `Authorization: Basic` / `Bearer` headers to inspect headers, live expiry status, and claims offline with redacted previews and opt-in reveal / concealed copy.
 - **Kubernetes Secret Codec**: Paste a `kind: Secret` YAML manifest with automatic `data:` / `stringData:` detection and masked-by-default decoded previews (`ConfigMap`s are safely left untouched).
@@ -28,5 +28,5 @@ Or download the `.dmg` directly from [GitHub Releases](https://github.com/jack20
 
 - All parsing and redaction runs locally via the native `odt` binary with zero network sockets.
 - Tools open clean and empty (never scraping your clipboard unexpectedly), with an optional `⌘⇧V` Paste from Clipboard action when you want it.
-- Sensitive previews (connection string passwords, decoded Kubernetes secrets, JWT/Basic auth credentials) are masked by default for screen-share safety.
+- Decoded Kubernetes secrets and JWT/Basic auth claims are masked by default for screen-share safety, while Fix Connection String provides an opt-in mask toggle (`⌘⇧M`) and Redacted URI export.
 - Sensitive copies use Raycast's concealed clipboard flag so clipboard history managers skip them.
