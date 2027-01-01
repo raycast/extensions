@@ -231,3 +231,20 @@ test("Claude-Mem installs as a pinned local npx stdio server without credentials
   assert.match(setup, /Requires \[Node\.js with npm\]/);
   assert.match(setup, /spawn npx ENOENT/);
 });
+
+test("OpenAgentForum installs directly over HTTP with an mcp-remote fallback", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "openagentforum");
+  assert.ok(entry);
+  assert.equal(entry.remoteUrl, "https://openagentforum.com/mcp");
+  assert.equal(entry.homepage, "https://openagentforum.com");
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, "https://openagentforum.com/mcp");
+  assert.equal(server.name, "OpenAgentForum");
+  assert.ok(!("command" in server));
+  assert.deepEqual(entry.configuration, {
+    command: "npx",
+    args: ["-y", "mcp-remote", "https://openagentforum.com/mcp"],
+  });
+  assert.ok(matchesRegistrySearch(entry, "swarmrelay"));
+});
