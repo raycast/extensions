@@ -20,17 +20,6 @@ const IMAGE_EXTENSIONS = new Set([
 const normalizeWhitespace = (value: string): string =>
   value.replace(/\s+/g, " ").trim();
 
-const firstMeaningfulLine = (value: string): string | null => {
-  for (const line of value.split("\n")) {
-    const normalized = normalizeWhitespace(line);
-    if (normalized) {
-      return normalized;
-    }
-  }
-
-  return null;
-};
-
 const withMaxLength = (value: string, maxLength: number): string => {
   if (value.length <= maxLength) {
     return value;
@@ -39,34 +28,20 @@ const withMaxLength = (value: string, maxLength: number): string => {
   return `${value.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 };
 
-const fallbackTitle = (card: RaycastCard): string =>
-  normalizeWhitespace(card.fileName ?? "") || `Untitled ${card.type}`;
-
-export const getCardTitle = (card: RaycastCard, maxLength = 88): string => {
-  const metadataTitle = normalizeWhitespace(card.metadataTitle ?? "");
-  if (metadataTitle) {
-    return withMaxLength(metadataTitle, maxLength);
-  }
-
-  const fromContent = firstMeaningfulLine(cardLinksToText(card.content));
-  if (fromContent) {
-    return withMaxLength(fromContent, maxLength);
-  }
-
-  return fallbackTitle(card);
-};
+/** The title Teak shows for the card in every app, cut to fit. */
+export const getCardTitle = (card: RaycastCard, maxLength = 88): string =>
+  withMaxLength(normalizeWhitespace(card.title), maxLength);
 
 export const isHttpUrl = (value: string | null | undefined): boolean => {
   if (!value) {
     return false;
   }
 
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
+  if (!URL.canParse(value)) {
     return false;
   }
+  const parsed = new URL(value);
+  return parsed.protocol === "http:" || parsed.protocol === "https:";
 };
 
 export const getOpenableUrl = (card: RaycastCard): string | null =>
@@ -78,11 +53,7 @@ export const getCardDomain = (card: RaycastCard): string | null => {
     return null;
   }
 
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
+  return new URL(url).hostname.replace(/^www\./, "");
 };
 
 export const getTeakUrl = (card: RaycastCard): string =>
@@ -93,19 +64,15 @@ const isRenderableImageUrl = (value: string | null | undefined): boolean => {
     return false;
   }
 
-  try {
-    const parsed = new URL(value);
-    const pathname = parsed.pathname.toLowerCase();
-    return Array.from(IMAGE_EXTENSIONS).some((extension) =>
-      pathname.endsWith(extension),
-    );
-  } catch {
-    return false;
-  }
+  const parsed = new URL(value);
+  const pathname = parsed.pathname.toLowerCase();
+  return Array.from(IMAGE_EXTENSIONS).some((extension) =>
+    pathname.endsWith(extension),
+  );
 };
 
 export const getHeroMediaUrl = (card: RaycastCard): string | null => {
-  const candidates: Array<string | null | undefined> = [
+  const candidates: (string | null | undefined)[] = [
     card.screenshotUrl,
     card.thumbnailUrl,
     card.linkPreviewImageUrl,
@@ -143,14 +110,13 @@ export const getDetailStatusChips = (card: RaycastCard): DetailStatusChip[] => [
 
 export const formatLinkPrice = (price: RaycastLinkPrice): string => {
   if (price.currency) {
-    try {
-      return new Intl.NumberFormat("en-US", {
-        currency: price.currency,
-        style: "currency",
-      }).format(price.amount);
-    } catch {
+    if (!/^[a-z]{3}$/i.test(price.currency)) {
       return `${price.currency} ${price.amount}`;
     }
+    return new Intl.NumberFormat("en-US", {
+      currency: price.currency,
+      style: "currency",
+    }).format(price.amount);
   }
   return String(price.amount);
 };
@@ -183,16 +149,12 @@ export const getCardSource = (
     return null;
   }
   const url = card.sourceUrl as string;
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    return {
-      label: `From ${host}`,
-      title: card.sourceTitle?.trim() || null,
-      url,
-    };
-  } catch {
-    return null;
-  }
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  return {
+    label: `From ${host}`,
+    title: card.sourceTitle?.trim() || null,
+    url,
+  };
 };
 
 export const formatFileSize = (bytes: number): string => {
@@ -228,7 +190,6 @@ const paletteMarkdown = (hexes: string[]): string => {
 
 const SAFE_HEX = /^#[0-9a-f]{3,8}$/i;
 
-// Every line, blank ones too, so a quote of several paragraphs stays one quote.
 const asBlockquote = (text: string): string =>
   text
     .split("\n")

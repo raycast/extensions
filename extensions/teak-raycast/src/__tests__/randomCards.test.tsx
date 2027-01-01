@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
-import { mockRaycastUi, shownToasts } from "./raycastUiMock";
+import { isolatedRoot } from "./atomRoot";
+import { mockRaycastUi, shownToasts, type Undo } from "./raycastUiMock";
 
 const transportGlobals = {
   Response,
@@ -32,6 +33,7 @@ const card = (id: string, title: string) => ({
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: title,
+  title,
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -43,7 +45,7 @@ const card = (id: string, title: string) => ({
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let requests: Array<{ method: string; url: URL; body: unknown }>;
+let requests: { method: string; url: URL; body: unknown }[];
 
 const serve = (cards: ReturnType<typeof card>[]) => {
   requests = [];
@@ -79,7 +81,7 @@ const press = async (title: string) => {
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -141,9 +143,7 @@ test("Undo after Archive deals the card back", async () => {
   expect(container.textContent).not.toContain("First card");
 
   const archived = shownToasts.at(-1);
-  const undo = archived?.primaryAction as
-    | { onAction: (toast: unknown) => Promise<void> }
-    | undefined;
+  const undo = archived?.primaryAction as Undo | undefined;
   await act(async () => undo?.onAction(archived));
   await settle();
   expect(container.textContent).toContain("First card");
