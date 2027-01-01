@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sign in with AppLaunchFlow] - {PR_MERGE_DATE}
+## [Sign in with AppLaunchFlow] - 2027-01-01
 
 - Authorize read access in your browser without copying an API key.
 
