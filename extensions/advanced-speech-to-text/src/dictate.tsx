@@ -50,6 +50,8 @@ export default function Dictate() {
   }, [recorderError]);
 
   useEffect(() => {
+    let unmounted = false;
+
     const autoStart = async () => {
       if (!preferences.openaiApiKey?.trim()) {
         setTranscriptionState("error");
@@ -63,12 +65,18 @@ export default function Dictate() {
         isCancelledRef.current = false;
         setTranscriptionState("recording");
         await startRecording();
+        if (unmounted || isCancelledRef.current) {
+          return;
+        }
         await showToast({
           style: Toast.Style.Success,
           title: "Recording Started",
           message: "Speak now. Press Enter to stop and transcribe.",
         });
       } catch (err) {
+        if (unmounted || isCancelledRef.current) {
+          return;
+        }
         setTranscriptionState("error");
         const errorMsg = getErrorMessage(err);
         setErrorMessage(errorMsg);
@@ -77,6 +85,9 @@ export default function Dictate() {
     };
 
     autoStart();
+    return () => {
+      unmounted = true;
+    };
   }, []);
 
   useEffect(() => {

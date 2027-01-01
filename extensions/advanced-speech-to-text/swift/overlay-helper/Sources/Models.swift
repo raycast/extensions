@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import Security
 import SwiftUI
 
 struct SessionConfig: Codable {
@@ -35,8 +36,6 @@ struct LaunchPasteContext: Codable {
 
 struct IPCCommand: Codable {
     var cmd: String // "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit"
-    var authToken: String?
-    var nonce: String?
     var performPasteInHelper: Bool?
     var config: SessionConfig?
     var demoText: String?
@@ -53,7 +52,25 @@ struct IPCResult: Codable {
     var keepInClipboard: Bool?
     var error: String?
     var pid: Int32?
-    var authProof: String?
+}
+
+struct IPCClientHello: Codable {
+    var clientNonce: String
+}
+
+struct IPCServerHello: Codable {
+    var serverNonce: String
+    var serverProof: String
+}
+
+struct IPCAuthenticatedRequest: Codable {
+    var payload: String
+    var clientProof: String
+}
+
+struct IPCAuthenticatedResponse: Codable {
+    var payload: String
+    var serverProof: String
 }
 
 enum HistoryStoreError: LocalizedError, CustomStringConvertible {
@@ -95,6 +112,10 @@ enum IPCAuthError: LocalizedError {
 }
 
 enum IPCAuthenticator {
+    private static let domainServerHello = "ASTT-SERVER-HELLO-V1"
+    private static let domainClientCmd = "ASTT-CLIENT-CMD-V1"
+    private static let domainServerResult = "ASTT-SERVER-RESULT-V1"
+
     static func loadSecret(from secretURL: URL) throws -> String {
         let path = secretURL.path
         var st = stat()
@@ -118,28 +139,69 @@ enum IPCAuthenticator {
         return raw.lowercased()
     }
 
-    static func verifyClientToken(_ candidate: String?, expectedSecret: String) -> Bool {
-        guard let candidate = candidate, candidate.count == expectedSecret.count else {
-            return false
-        }
-        let key = SymmetricKey(data: Data(expectedSecret.utf8))
-        let candidateMAC = HMAC<SHA256>.authenticationCode(for: Data(candidate.utf8), using: key)
-        let expectedMAC = HMAC<SHA256>.authenticationCode(for: Data(expectedSecret.utf8), using: key)
-        return candidateMAC == expectedMAC
+    static func isValidNonceHex(_ nonce: String) -> Bool {
+        nonce.count == 32 && nonce.allSatisfy { $0.isHexDigit }
     }
 
-    static func signResult(_ result: IPCResult, nonce: String, secret: String) -> String {
-        let payload = [
-            nonce,
-            result.ok ? "1" : "0",
-            result.action,
-            result.state,
-            result.cleanText ?? "",
-            result.rawText ?? "",
-        ].joined(separator: "\n")
+    static func generateNonceHex() -> String {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            var rng = SystemRandomNumberGenerator()
+            for idx in bytes.indices {
+                bytes[idx] = UInt8.random(in: 0...255, using: &rng)
+            }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func hexToBytes(_ hex: String) -> Data? {
+        guard hex.count % 2 == 0 else { return nil }
+        var data = Data(capacity: hex.count / 2)
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let nextIndex = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<nextIndex], radix: 16) else {
+                return nil
+            }
+            data.append(byte)
+            index = nextIndex
+        }
+        return data
+    }
+
+    private static func computeHmacHex(secret: String, message: String) -> String {
         let key = SymmetricKey(data: Data(secret.utf8))
-        let mac = HMAC<SHA256>.authenticationCode(for: Data(payload.utf8), using: key)
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: key)
         return mac.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func verifyHmacConstantTime(actualHex: String, secret: String, message: String) -> Bool {
+        guard actualHex.count == 64, let signatureBytes = hexToBytes(actualHex) else {
+            return false
+        }
+        let key = SymmetricKey(data: Data(secret.utf8))
+        return HMAC<SHA256>.isValidAuthenticationCode(signatureBytes, authenticating: Data(message.utf8), using: key)
+    }
+
+    static func signServerHello(clientNonce: String, serverNonce: String, secret: String) -> String {
+        let message = [domainServerHello, clientNonce, serverNonce].joined(separator: "\n")
+        return computeHmacHex(secret: secret, message: message)
+    }
+
+    static func verifyClientCommand(
+        payload: String,
+        clientProof: String,
+        clientNonce: String,
+        serverNonce: String,
+        secret: String
+    ) -> Bool {
+        let message = [domainClientCmd, clientNonce, serverNonce, payload].joined(separator: "\n")
+        return verifyHmacConstantTime(actualHex: clientProof, secret: secret, message: message)
+    }
+
+    static func signServerResult(payload: String, clientNonce: String, serverNonce: String, secret: String) -> String {
+        let message = [domainServerResult, clientNonce, serverNonce, payload].joined(separator: "\n")
+        return computeHmacHex(secret: secret, message: message)
     }
 }
 

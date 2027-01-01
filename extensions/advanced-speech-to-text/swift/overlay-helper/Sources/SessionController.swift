@@ -89,7 +89,6 @@ final class SessionController {
                         ? self.viewModel.rawTranscript
                         : self.viewModel.cleanTranscript
                     let raw = self.viewModel.rawTranscript
-                    self.dismissOverlayImmediately()
                     let delivered = reply(IPCResult(
                         ok: true,
                         action: "stopped",
@@ -101,14 +100,12 @@ final class SessionController {
                         keepInClipboard: self.activeConfig.keepInClipboard,
                         pid: pid
                     ))
-                    if !delivered, !textToPaste.isEmpty {
-                        let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(textToPaste) " : textToPaste
-                        Self.pasteIntoActiveApplication(
-                            text: toPaste,
-                            cleanForClipboard: textToPaste,
-                            keepInClipboard: self.activeConfig.keepInClipboard,
-                            pasteDeeplink: self.activeConfig.pasteDeeplink
-                        )
+                    if delivered {
+                        self.dismissOverlayImmediately()
+                    } else {
+                        self.hotKeys.setMode(.inactive)
+                        self.viewModel.phase = .completed(message: "Saved to history — use Paste Last Clean Dictation")
+                        self.scheduleAutoHide(after: 2.2)
                     }
                 case .hidden, .completed, .error:
                     let cfg = command.config ?? self.activeConfig
@@ -348,6 +345,27 @@ final class SessionController {
                             keepInClipboard: self.activeConfig.keepInClipboard,
                             pid: pid
                         ))
+                    } else if performPasteInHelper {
+                        let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(clean) " : clean
+                        Self.pasteIntoActiveApplication(
+                            text: toPaste,
+                            cleanForClipboard: clean,
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pasteDeeplink: self.activeConfig.pasteDeeplink
+                        )
+                        _ = completion?(IPCResult(
+                            ok: true,
+                            action: "stopped",
+                            state: "completed",
+                            cleanText: clean,
+                            rawText: self.viewModel.rawTranscript,
+                            durationMs: durationMs,
+                            finishBehavior: "auto_paste",
+                            keepInClipboard: self.activeConfig.keepInClipboard,
+                            pid: pid
+                        ))
+                        self.viewModel.phase = .completed(message: "Clean text pasted")
+                        self.scheduleAutoHide(after: 1.15)
                     } else {
                         let delivered = completion?(IPCResult(
                             ok: true,
@@ -361,18 +379,13 @@ final class SessionController {
                             pid: pid
                         )) ?? false
 
-                        if performPasteInHelper || !delivered {
-                            let toPaste = (self.activeConfig.appendTrailingSpace ?? true) ? "\(clean) " : clean
-                            Self.pasteIntoActiveApplication(
-                                text: toPaste,
-                                cleanForClipboard: clean,
-                                keepInClipboard: self.activeConfig.keepInClipboard,
-                                pasteDeeplink: self.activeConfig.pasteDeeplink
-                            )
+                        if delivered {
+                            self.viewModel.phase = .completed(message: "Clean text pasted")
+                            self.scheduleAutoHide(after: 1.15)
+                        } else {
+                            self.viewModel.phase = .completed(message: "Saved to history — use Paste Last Clean Dictation")
+                            self.scheduleAutoHide(after: 2.2)
                         }
-
-                        self.viewModel.phase = .completed(message: "Clean text pasted")
-                        self.scheduleAutoHide(after: 1.15)
                     }
 
                 case .failure(let error):

@@ -9,10 +9,24 @@ import {
   stopOverlayWorker,
 } from "swift:../../swift/overlay-helper";
 import { BASE_DIR, IPC_SECRET_PATH, SOCKET_DIR, SOCKET_PATH, ensurePrivateDirectory } from "./constants";
-import { CleanupStyle, FinishBehavior, IPCCommand, IPCResult, SessionConfig } from "./types";
+import {
+  CleanupStyle,
+  FinishBehavior,
+  IPCAuthenticatedRequest,
+  IPCAuthenticatedResponse,
+  IPCClientHello,
+  IPCCommand,
+  IPCResult,
+  IPCServerHello,
+  SessionConfig,
+} from "./types";
 
 // Worst-case Gemini finalization fallback chain is 27.7s (3.2s live drain + 10s transcribe-1 + 10s flash-lite + 4.5s agent polish)
 export const STOP_DICTATION_IPC_TIMEOUT_MS = 35_000;
+
+const DOMAIN_SERVER_HELLO = "ASTT-SERVER-HELLO-V1";
+const DOMAIN_CLIENT_CMD = "ASTT-CLIENT-CMD-V1";
+const DOMAIN_SERVER_RESULT = "ASTT-SERVER-RESULT-V1";
 
 const ISO_TO_BCP47: Record<string, string> = {
   auto: "auto",
@@ -107,25 +121,16 @@ function validateSocketFileOwnership(): void {
   }
 }
 
-function computeExpectedAuthProof(secret: string, nonce: string, result: IPCResult): string {
-  const payload = [
-    nonce,
-    result.ok ? "1" : "0",
-    result.action,
-    result.state,
-    result.cleanText ?? "",
-    result.rawText ?? "",
-  ].join("\n");
-  return crypto.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+function computeHmacHex(secret: string, message: string): string {
+  return crypto.createHmac("sha256", secret).update(message, "utf8").digest("hex");
 }
 
-function verifyServerAuthProof(secret: string, nonce: string, result: IPCResult): boolean {
-  if (typeof result.authProof !== "string" || result.authProof.length !== 64) {
+function verifyHexMacConstantTime(actualHex: unknown, expectedHex: string): boolean {
+  if (typeof actualHex !== "string" || actualHex.length !== 64 || !/^[0-9a-f]{64}$/.test(actualHex)) {
     return false;
   }
-  const expected = computeExpectedAuthProof(secret, nonce, result);
-  const actualBuf = Buffer.from(result.authProof, "utf8");
-  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(actualHex, "utf8");
+  const expectedBuf = Buffer.from(expectedHex, "utf8");
   if (actualBuf.length !== expectedBuf.length) {
     return false;
   }
@@ -159,12 +164,14 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       return;
     }
 
-    const nonce = crypto.randomBytes(16).toString("hex");
-    const authenticatedCommand: IPCCommand = {
-      ...command,
-      authToken: secret,
-      nonce,
-    };
+    // Never transmit the shared secret over the socket:
+    // 1) Client sends random clientNonce
+    // 2) Server proves knowledge of secret via HMAC(secret, DOMAIN_SERVER_HELLO + clientNonce + serverNonce)
+    // 3) Only after server proof passes does client send command (e.g. apiKey) signed with DOMAIN_CLIENT_CMD
+    // 4) Server signs response payload with DOMAIN_SERVER_RESULT
+    const clientNonce = crypto.randomBytes(16).toString("hex");
+    let serverNonce = "";
+    let phase: "awaiting_server_hello" | "awaiting_result" = "awaiting_server_hello";
 
     const client = net.createConnection(SOCKET_PATH);
     let buffer = "";
@@ -178,10 +185,6 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       if (err) {
         reject(err);
       } else if (result) {
-        if (!verifyServerAuthProof(secret, nonce, result)) {
-          reject(new Error("Untrusted IPC response from helper (HMAC verification failed)."));
-          return;
-        }
         resolve(result);
       }
     };
@@ -190,21 +193,93 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       finish(new Error(`Helper IPC timed out after ${timeoutMs}ms`));
     }, timeoutMs);
 
+    const handleLine = (line: string) => {
+      if (!line) return;
+
+      if (phase === "awaiting_server_hello") {
+        let hello: IPCServerHello;
+        try {
+          hello = JSON.parse(line) as IPCServerHello;
+        } catch {
+          finish(new Error("Malformed IPC server challenge response."));
+          return;
+        }
+
+        if (typeof hello.serverNonce !== "string" || !/^[0-9a-f]{32}$/.test(hello.serverNonce)) {
+          finish(new Error("Invalid server nonce in IPC challenge-response."));
+          return;
+        }
+
+        const expectedHelloProof = computeHmacHex(
+          secret,
+          [DOMAIN_SERVER_HELLO, clientNonce, hello.serverNonce].join("\n"),
+        );
+        if (!verifyHexMacConstantTime(hello.serverProof, expectedHelloProof)) {
+          finish(new Error("Untrusted IPC listener (server challenge-response verification failed)."));
+          return;
+        }
+
+        serverNonce = hello.serverNonce;
+        phase = "awaiting_result";
+
+        const commandJSON = JSON.stringify(command);
+        const clientProof = computeHmacHex(
+          secret,
+          [DOMAIN_CLIENT_CMD, clientNonce, serverNonce, commandJSON].join("\n"),
+        );
+        const authReq: IPCAuthenticatedRequest = {
+          payload: commandJSON,
+          clientProof,
+        };
+        client.write(`${JSON.stringify(authReq)}\n`);
+        return;
+      }
+
+      let authResp: IPCAuthenticatedResponse;
+      try {
+        authResp = JSON.parse(line) as IPCAuthenticatedResponse;
+      } catch {
+        finish(new Error("Malformed authenticated IPC response envelope."));
+        return;
+      }
+
+      if (typeof authResp.payload !== "string") {
+        finish(new Error("Missing IPC response payload."));
+        return;
+      }
+
+      const expectedResultProof = computeHmacHex(
+        secret,
+        [DOMAIN_SERVER_RESULT, clientNonce, serverNonce, authResp.payload].join("\n"),
+      );
+      if (!verifyHexMacConstantTime(authResp.serverProof, expectedResultProof)) {
+        finish(new Error("Untrusted IPC response from helper (HMAC verification failed)."));
+        return;
+      }
+
+      try {
+        const parsedResult = JSON.parse(authResp.payload) as IPCResult;
+        finish(undefined, parsedResult);
+      } catch (err) {
+        finish(err instanceof Error ? err : new Error(String(err)));
+      }
+    };
+
     client.on("connect", () => {
-      client.write(`${JSON.stringify(authenticatedCommand)}\n`);
+      const clientHello: IPCClientHello = { clientNonce };
+      client.write(`${JSON.stringify(clientHello)}\n`);
     });
 
     client.on("data", (chunk: Buffer) => {
       buffer += chunk.toString("utf8");
-      const newlineIdx = buffer.indexOf("\n");
-      if (newlineIdx !== -1) {
-        const line = buffer.slice(0, newlineIdx).trim();
-        try {
-          const parsed = JSON.parse(line) as IPCResult;
-          finish(undefined, parsed);
-        } catch (err) {
-          finish(err instanceof Error ? err : new Error(String(err)));
+      while (!settled) {
+        const newlineIdx = buffer.indexOf("\n");
+        if (newlineIdx === -1) {
+          break;
         }
+        const line = buffer.slice(0, newlineIdx).trim();
+        buffer = buffer.slice(newlineIdx + 1);
+        handleLine(line);
       }
     });
 
@@ -216,14 +291,12 @@ export function sendIPCCommand(command: IPCCommand, timeoutMs = 4000): Promise<I
       if (!settled) {
         const trimmed = buffer.trim();
         if (trimmed) {
-          try {
-            finish(undefined, JSON.parse(trimmed) as IPCResult);
-            return;
-          } catch {
-            // fall through
-          }
+          buffer = "";
+          handleLine(trimmed);
         }
-        finish(new Error("Helper closed IPC connection without a valid response"));
+        if (!settled) {
+          finish(new Error("Helper closed IPC connection without completing authenticated exchange"));
+        }
       }
     });
   });
@@ -234,7 +307,7 @@ async function tryPingHelper(): Promise<IPCResult | null> {
     if (!fs.existsSync(SOCKET_PATH)) {
       return null;
     }
-    const res = await sendIPCCommand({ cmd: "ping" }, 450);
+    const res = await sendIPCCommand({ cmd: "ping" }, 600);
     return res.ok ? res : null;
   } catch {
     return null;

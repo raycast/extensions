@@ -48,35 +48,73 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const [recordingPath, setRecordingPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isMountedRef = useRef(true);
+  const activeAttemptIdRef = useRef(0);
   const recordingProcessRef = useRef<ChildProcess | null>(null);
   const recordingPathRef = useRef<string | null>(null);
   const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
-      if (recordingProcessRef.current) {
-        recordingProcessRef.current.kill("SIGINT");
-        recordingProcessRef.current = null;
+      isMountedRef.current = false;
+      activeAttemptIdRef.current += 1;
+
+      const proc = recordingProcessRef.current;
+      const orphanPath = recordingPathRef.current;
+      recordingProcessRef.current = null;
+      recordingPathRef.current = null;
+
+      if (proc) {
+        proc.kill("SIGINT");
       }
       if (durationIntervalRef.current) {
         clearInterval(durationIntervalRef.current);
         durationIntervalRef.current = null;
       }
+      if (orphanPath) {
+        unlink(orphanPath).catch(() => {
+          // Best-effort cleanup of abandoned recording on unmount
+        });
+      }
     };
   }, []);
 
   const startRecording = async () => {
+    if (recordingProcessRef.current) {
+      recordingProcessRef.current.kill("SIGINT");
+      recordingProcessRef.current = null;
+    }
+    if (durationIntervalRef.current) {
+      clearInterval(durationIntervalRef.current);
+      durationIntervalRef.current = null;
+    }
+
+    const attemptId = ++activeAttemptIdRef.current;
+    const isCanceledOrUnmounted = () => !isMountedRef.current || activeAttemptIdRef.current !== attemptId;
+
     try {
+      if (isCanceledOrUnmounted()) {
+        return;
+      }
+
       setError(null);
       setRecordingDuration(0);
 
       const soxPath = await checkSoxInstalled();
+      if (isCanceledOrUnmounted()) {
+        return;
+      }
       if (!soxPath) {
         throw new Error(ErrorTypes.SOX_NOT_INSTALLED);
       }
 
       const tempDir = await ensureTempDirectory();
+      if (isCanceledOrUnmounted()) {
+        return;
+      }
+
       const filename = generateAudioFilename();
       const outputPath = join(tempDir, filename);
       const commandArgs = buildSoxCommand(outputPath, soxPath);
@@ -87,7 +125,21 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         message: "Speak into your microphone",
       });
 
+      // Re-verify immediately before spawning SoX in case cancellation or unmount happened while awaiting setup/toast
+      if (isCanceledOrUnmounted()) {
+        return;
+      }
+
       const proc = spawn(commandArgs[0], commandArgs.slice(1));
+
+      if (isCanceledOrUnmounted()) {
+        proc.kill("SIGINT");
+        unlink(outputPath).catch(() => {
+          // Ignore ENOENT
+        });
+        return;
+      }
+
       recordingProcessRef.current = proc;
 
       proc.stderr?.on("data", (data) => {
@@ -96,6 +148,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
 
       proc.on("error", (procError) => {
         console.error("Recording error:", procError);
+        if (!isMountedRef.current || activeAttemptIdRef.current !== attemptId) {
+          return;
+        }
         setError(ErrorTypes.RECORDING_FAILED);
         recordingPathRef.current = null;
         setRecordingPath(null);
@@ -108,10 +163,16 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       startTimeRef.current = Date.now();
 
       durationIntervalRef.current = setInterval(() => {
+        if (!isMountedRef.current || activeAttemptIdRef.current !== attemptId) {
+          return;
+        }
         const elapsed = (Date.now() - startTimeRef.current) / 1000;
         setRecordingDuration(Math.floor(elapsed));
       }, 1000);
     } catch (err) {
+      if (isCanceledOrUnmounted()) {
+        return;
+      }
       const errorMessage = err instanceof Error ? err.message : ErrorTypes.RECORDING_FAILED;
       setError(errorMessage);
       throw err instanceof Error ? err : new Error(errorMessage);
@@ -124,6 +185,8 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       return;
     }
 
+    const stopAttemptId = ++activeAttemptIdRef.current;
+
     try {
       recordingProcessRef.current = null;
 
@@ -133,6 +196,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       }
 
       await stopProcessAndWait(proc, 500);
+      if (!isMountedRef.current || activeAttemptIdRef.current !== stopAttemptId) {
+        return;
+      }
 
       await showToast({
         style: Toast.Style.Success,
@@ -141,6 +207,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       });
 
       await new Promise((resolve) => setTimeout(resolve, 150));
+      if (!isMountedRef.current || activeAttemptIdRef.current !== stopAttemptId) {
+        return;
+      }
 
       const targetPath = recordingPathRef.current;
       if (targetPath) {
@@ -150,8 +219,13 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         }
       }
 
-      setIsRecording(false);
+      if (isMountedRef.current && activeAttemptIdRef.current === stopAttemptId) {
+        setIsRecording(false);
+      }
     } catch (err) {
+      if (!isMountedRef.current || activeAttemptIdRef.current !== stopAttemptId) {
+        return;
+      }
       const errorMessage = err instanceof Error ? err.message : "Failed to stop recording";
       recordingPathRef.current = null;
       setRecordingPath(null);
@@ -162,6 +236,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   };
 
   const cancelRecording = async () => {
+    // Increment attempt counter synchronously first so any in-flight startRecording aborts before spawning SoX
+    activeAttemptIdRef.current += 1;
+
     const proc = recordingProcessRef.current;
     const pathToDelete = recordingPathRef.current;
 
@@ -173,8 +250,10 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       durationIntervalRef.current = null;
     }
 
-    setRecordingPath(null);
-    setIsRecording(false);
+    if (isMountedRef.current) {
+      setRecordingPath(null);
+      setIsRecording(false);
+    }
 
     if (proc) {
       await stopProcessAndWait(proc, 400);

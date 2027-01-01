@@ -1,6 +1,46 @@
 import Darwin
 import Foundation
 
+private final class LineSocketReader {
+    private let fd: Int32
+    private let maxBytes: Int
+    private var buffer = Data()
+
+    init(fd: Int32, maxBytes: Int) {
+        self.fd = fd
+        self.maxBytes = maxBytes
+    }
+
+    func readLine() -> Data? {
+        while true {
+            if let nlIndex = buffer.firstIndex(of: 0x0A) {
+                let line = buffer.prefix(upTo: nlIndex)
+                buffer.removeSubrange(...nlIndex)
+                return Data(line)
+            }
+
+            if buffer.count >= maxBytes {
+                return nil
+            }
+
+            var chunk = [UInt8](repeating: 0, count: 4096)
+            let bytesRead = read(fd, &chunk, chunk.count)
+            if bytesRead > 0 {
+                buffer.append(chunk, count: bytesRead)
+            } else if bytesRead < 0 && errno == EINTR {
+                continue
+            } else {
+                if !buffer.isEmpty {
+                    let remaining = buffer
+                    buffer.removeAll()
+                    return remaining
+                }
+                return nil
+            }
+        }
+    }
+}
+
 final class UnixSocketServer {
     typealias ReplyHandler = (IPCResult) -> Bool
 
@@ -131,6 +171,10 @@ final class UnixSocketServer {
                 _ = fcntl(clientFD, F_SETFL, clientFlags & ~O_NONBLOCK)
             }
 
+            // Bound handshake/request reads to 5s so a stalled client cannot hold a worker thread indefinitely
+            var rcvTimeout = timeval(tv_sec: 5, tv_usec: 0)
+            setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, socklen_t(MemoryLayout<timeval>.size))
+
             // Prevent SIGPIPE on disconnected client sockets
             var one: Int32 = 1
             setsockopt(clientFD, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
@@ -142,71 +186,119 @@ final class UnixSocketServer {
     }
 
     private func handleClientConnection(fd: Int32) {
-        var incoming = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
+        let reader = LineSocketReader(fd: fd, maxBytes: Self.maxRequestBytes)
 
-        while incoming.count < Self.maxRequestBytes {
-            let bytesRead = read(fd, &buffer, buffer.count)
-            if bytesRead > 0 {
-                incoming.append(buffer, count: bytesRead)
-                if incoming.contains(0x0A) { // newline delimiter
-                    break
-                }
-            } else if bytesRead < 0 && errno == EINTR {
-                continue
-            } else {
-                break
-            }
-        }
-
-        let lineData: Data
-        if let nlIndex = incoming.firstIndex(of: 0x0A) {
-            lineData = incoming.prefix(upTo: nlIndex)
-        } else {
-            lineData = incoming
-        }
-
-        guard !lineData.isEmpty,
-              let command = try? JSONDecoder().decode(IPCCommand.self, from: lineData)
+        // Step 1: Receive ClientHello containing only a fresh clientNonce (no shared secret transmitted)
+        guard let helloData = reader.readLine(),
+              !helloData.isEmpty,
+              let clientHello = try? JSONDecoder().decode(IPCClientHello.self, from: helloData),
+              IPCAuthenticator.isValidNonceHex(clientHello.clientNonce)
         else {
-            let errResp = IPCResult(ok: false, action: "error", state: "unknown", error: "Malformed IPC JSON")
-            _ = Self.writeResponse(errResp, to: fd)
             close(fd)
             return
         }
 
-        guard let nonce = command.nonce,
-              !nonce.isEmpty,
-              IPCAuthenticator.verifyClientToken(command.authToken, expectedSecret: expectedSecret)
+        // Step 2: Prove knowledge of the shared secret via domain-separated HMAC over (clientNonce, serverNonce)
+        let clientNonce = clientHello.clientNonce.lowercased()
+        let serverNonce = IPCAuthenticator.generateNonceHex()
+        let helloProof = IPCAuthenticator.signServerHello(
+            clientNonce: clientNonce,
+            serverNonce: serverNonce,
+            secret: expectedSecret
+        )
+        let serverHello = IPCServerHello(serverNonce: serverNonce, serverProof: helloProof)
+        guard Self.writeJSONLine(serverHello, to: fd) else {
+            close(fd)
+            return
+        }
+
+        // Step 3: Receive authenticated command request signed with (clientNonce, serverNonce, payload)
+        guard let reqData = reader.readLine(),
+              !reqData.isEmpty,
+              let authReq = try? JSONDecoder().decode(IPCAuthenticatedRequest.self, from: reqData)
         else {
-            logHelper("Rejected IPC command '\(command.cmd)' with invalid auth token")
-            let errResp = IPCResult(ok: false, action: "error", state: "unauthorized", error: "Unauthorized IPC request")
-            _ = Self.writeResponse(errResp, to: fd)
+            close(fd)
+            return
+        }
+
+        guard IPCAuthenticator.verifyClientCommand(
+            payload: authReq.payload,
+            clientProof: authReq.clientProof.lowercased(),
+            clientNonce: clientNonce,
+            serverNonce: serverNonce,
+            secret: expectedSecret
+        ) else {
+            logHelper("Rejected IPC request with invalid challenge-response clientProof")
+            close(fd)
+            return
+        }
+
+        guard let payloadData = authReq.payload.data(using: .utf8),
+              let command = try? JSONDecoder().decode(IPCCommand.self, from: payloadData)
+        else {
+            _ = Self.writeSignedResult(
+                IPCResult(ok: false, action: "error", state: "unknown", error: "Malformed IPC command payload"),
+                clientNonce: clientNonce,
+                serverNonce: serverNonce,
+                secret: expectedSecret,
+                to: fd
+            )
             close(fd)
             return
         }
 
         guard let handler = onCommand else {
-            var errResp = IPCResult(ok: false, action: "error", state: "unknown", error: "No command handler")
-            errResp.authProof = IPCAuthenticator.signResult(errResp, nonce: nonce, secret: expectedSecret)
-            _ = Self.writeResponse(errResp, to: fd)
+            _ = Self.writeSignedResult(
+                IPCResult(ok: false, action: "error", state: "unknown", error: "No command handler"),
+                clientNonce: clientNonce,
+                serverNonce: serverNonce,
+                secret: expectedSecret,
+                to: fd
+            )
             close(fd)
             return
         }
 
         let secret = expectedSecret
         handler(command) { result in
-            var signedResult = result
-            signedResult.authProof = IPCAuthenticator.signResult(result, nonce: nonce, secret: secret)
-            let delivered = Self.writeResponse(signedResult, to: fd)
+            let delivered = Self.writeSignedResult(
+                result,
+                clientNonce: clientNonce,
+                serverNonce: serverNonce,
+                secret: secret,
+                to: fd
+            )
             close(fd)
             return delivered
         }
     }
 
     @discardableResult
-    private static func writeResponse(_ result: IPCResult, to fd: Int32) -> Bool {
-        guard var data = try? JSONEncoder().encode(result) else { return false }
+    private static func writeSignedResult(
+        _ result: IPCResult,
+        clientNonce: String,
+        serverNonce: String,
+        secret: String,
+        to fd: Int32
+    ) -> Bool {
+        guard let payloadData = try? JSONEncoder().encode(result),
+              let payloadString = String(data: payloadData, encoding: .utf8)
+        else {
+            return false
+        }
+        let proof = IPCAuthenticator.signServerResult(
+            payload: payloadString,
+            clientNonce: clientNonce,
+            serverNonce: serverNonce,
+            secret: secret
+        )
+        let envelope = IPCAuthenticatedResponse(payload: payloadString, serverProof: proof)
+        return writeJSONLine(envelope, to: fd)
+    }
+
+    @discardableResult
+    private static func writeJSONLine<T: Encodable>(_ value: T, to fd: Int32) -> Bool {
+        guard var data = try? JSONEncoder().encode(value) else { return false }
         data.append(0x0A)
         return data.withUnsafeBytes { rawBuf -> Bool in
             guard let base = rawBuf.baseAddress else { return false }

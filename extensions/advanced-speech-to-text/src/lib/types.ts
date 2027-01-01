@@ -20,8 +20,6 @@ export interface LaunchPasteContext {
 
 export interface IPCCommand {
   cmd: "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit";
-  authToken?: string;
-  nonce?: string;
   performPasteInHelper?: boolean;
   config?: SessionConfig;
   demoText?: string;
@@ -38,7 +36,25 @@ export interface IPCResult {
   keepInClipboard?: boolean;
   error?: string;
   pid?: number;
-  authProof?: string;
+}
+
+export interface IPCClientHello {
+  clientNonce: string;
+}
+
+export interface IPCServerHello {
+  serverNonce: string;
+  serverProof: string;
+}
+
+export interface IPCAuthenticatedRequest {
+  payload: string;
+  clientProof: string;
+}
+
+export interface IPCAuthenticatedResponse {
+  payload: string;
+  serverProof: string;
 }
 
 export interface DictationHistoryItem {
