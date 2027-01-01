@@ -1,8 +1,8 @@
 # Notion Page Search Changelog
 
-## [Consistent Notion Icon] - {PR_MERGE_DATE}
+## [Light and Dark Notion Icons] - {PR_MERGE_DATE}
 
-- Search Pages now uses the same icon and size as Notion in Raycast.
+- Search Pages shows the Notion cube on a light or charcoal tile to match the Raycast theme.
 
 ## [Initial Version] - 2021-11-22
 

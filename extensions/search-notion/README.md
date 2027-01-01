@@ -3,8 +3,6 @@
 This notion extension is for people who can NOT use regular notion API if you do not have
 admin access to your workplace account.
 
-Search Pages uses the same icon and size as Notion in Raycast.
-
 This is similar to the https://github.com/wrjlewis/notion-search-alfred-workflow extension for
 Alfred.
 
