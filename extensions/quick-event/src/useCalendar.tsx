@@ -1,4 +1,4 @@
-import { showToast, Toast } from '@raycast/api';
+import { showFailureToast } from '@raycast/utils';
 import { useState } from 'react';
 import { nanoid } from 'nanoid';
 import { CalendarEvent } from './types';
@@ -65,12 +65,7 @@ export function useCalendar() {
       }
     } catch (error) {
       setResults([]);
-      console.error('error', error);
-      showToast({
-        style: Toast.Style.Failure,
-        title: 'Could not parse event',
-        message: String(error),
-      });
+      await showFailureToast(error, { title: 'Could not parse event' });
     } finally {
       setIsLoading(false);
     }

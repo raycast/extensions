@@ -7,9 +7,9 @@ import {
   Action,
   Keyboard,
   Color,
-  showToast,
-  Toast,
+  showHUD,
 } from '@raycast/api';
+import { showFailureToast } from '@raycast/utils';
 import { calendarChoices } from './calendar-selection';
 import { formatDate } from './dates';
 import { createEvent } from './create-event';
@@ -19,20 +19,25 @@ import { formatOffsetLabel } from './timezones';
 import { formatReminderLabel } from './reminders';
 
 export default function Command() {
-  const { isLoading, results, parse } = useCalendar();
+  const { isLoading, results, parse, calendarText } = useCalendar();
   const preferences = getPreferenceValues();
 
   const calendars = String(preferences.calendars).split(',');
   const focusOnComplete = preferences.focus;
 
   const submitting = useRef(false);
+  const savedId = useRef<string>();
+  const latestQuery = useRef('');
 
   return (
     <List
       isLoading={isLoading}
-      onSearchTextChange={parse}
+      searchText={calendarText}
+      onSearchTextChange={(query) => {
+        latestQuery.current = query;
+        return parse(query);
+      }}
       searchBarPlaceholder="E.g. Movie at 7pm ET on Friday"
-      throttle
     >
       <List.Section title="Your quick event">
         {results.map((item) => {
@@ -76,26 +81,26 @@ export default function Command() {
                       key={index}
                       title={`Add to '${calendar}' Calendar`}
                       onAction={async () => {
-                        if (submitting.current) return;
+                        if (submitting.current || savedId.current === item.id) return;
                         submitting.current = true;
+                        let complete: boolean;
                         try {
-                          const complete = await createEvent(item, calendar, focusOnComplete);
-                          if (!complete)
-                            await showToast(
-                              Toast.Style.Failure,
-                              'Event created',
-                              'Check reminders and calendar view in Calendar.',
-                            );
-                        } catch {
-                          submitting.current = false;
-                          await showToast(
-                            Toast.Style.Failure,
-                            'Could not create event',
-                            'Check your calendar name and Calendar permissions.',
-                          );
+                          complete = await createEvent(item, calendar, focusOnComplete);
+                          savedId.current = item.id;
+                        } catch (error) {
+                          await showFailureToast(error, { title: 'Could not create event' });
                           return;
+                        } finally {
+                          submitting.current = false;
                         }
-                        await closeMainWindow({ clearRootSearch: true });
+
+                        // Never clear a new draft typed while Calendar was saving the previous one.
+                        if (latestQuery.current === calendarText) {
+                          latestQuery.current = '';
+                          await parse('');
+                          if (complete) await closeMainWindow({ clearRootSearch: true });
+                        }
+                        if (!complete) await showHUD('Event saved. Check reminders and calendar view in Calendar.');
                       }}
                       icon={{ source: Icon.Calendar }}
                       shortcut={
