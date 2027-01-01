@@ -1,6 +1,6 @@
 # Yomli Changelog
 
-## [Yamli Is Now Yomli] - {PR_MERGE_DATE}
+## [Yamli Is Now Yomli] - 2027-01-01
 
 - New name: Yamli is now Yomli. The Yamli command is now called Type Arabic; you still find it by searching for "yamli".
 - Much faster: the Arabic choices are worked out on your Mac instead of being requested from a web service for every word.
