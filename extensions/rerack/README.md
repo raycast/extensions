@@ -4,7 +4,7 @@ Save your Mac workspace before you unplug a monitor. When you reconnect, open **
 
 ## Set up
 
-Rerack requires macOS 15 or later. The extension includes its Swift window manager. The standalone command-line tool is optional. To build from source, follow the [local installation instructions](https://github.com/ronaldtebrake/rerack#install-the-raycast-extension).
+Rerack requires macOS 15 or later. Everything runs inside the Raycast extension. No separate app or command-line tool is required.
 
 Open **Rerack** in Raycast. Press **⌘ K** in the layout list to see all actions.
 

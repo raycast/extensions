@@ -45,14 +45,11 @@
     "typescript": "~5.9.3"
   },
   "scripts": {
-    "setup": "npm ci --ignore-scripts --include=dev --no-audit --no-fund && echo 'After the build succeeds, press Ctrl+C. Rerack will stay installed in Raycast.' && ray develop --exit-on-error",
     "build": "ray build -e dist -o dist --exit-on-error",
     "dev": "ray develop",
     "lint": "ray lint --exit-on-error",
     "fix-lint": "ray lint --fix",
     "prepublishOnly": "echo 'Rerack is a Raycast extension. Use the Raycast Store submission process.' && exit 1",
-    "typecheck": "tsc --noEmit",
-    "pretest": "npm run build",
-    "test": "node --experimental-strip-types --test tests/bridge.test.mjs"
+    "typecheck": "tsc --noEmit"
   }
 }
