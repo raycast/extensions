@@ -807,6 +807,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "topvacaturebank",
+    title: "TopVacaturebank",
+    description:
+      "Search current vacancies in the Netherlands by job and place, read the full vacancy text, compare average monthly salaries, read job descriptions and look up employers on the Dutch job board TopVacaturebank. Can also set up an email search alert, which starts only after you confirm it in the email you receive. Job titles and vacancy texts are mostly in Dutch. Official server run by TopVacaturebank. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://www.topvacaturebank.nl/favicons/apple-touch-icon.png",
+    homepage: "https://www.topvacaturebank.nl/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.topvacaturebank.nl/mcp"],
+    },
+    remoteUrl: "https://www.topvacaturebank.nl/mcp",
+  },
+  {
     name: "bundle",
     title: "Bundle",
     description:
@@ -9302,18 +9315,6 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
-    },
-  },
-  {
-    name: "topxai-models",
-    title: "TopxAI Models",
-    description:
-      "Ask Claude, GPT, Grok, GLM, Kimi or DeepSeek from inside another model's conversation: a second opinion, a review, or a model your client does not have. List the text models with their USD prices per million tokens, send a prompt to one of them, or ask TypeSafe's Jev typed yes/no, choice and score questions about a piece of text. Listing models is free. Model and judgment requests use prepaid TopxAI credit at the model's token price plus $0.001 per call. The reply reports the exact charge. Hosted remote Streamable HTTP server through `mcp-remote`; TopxAI API key as an `Authorization: Bearer` header.",
-    icon: "https://api.topxai.xyz/apple-touch-icon.png",
-    homepage: "https://api.topxai.xyz/mcp",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://api.topxai.xyz/mcp/models", "--header", "Authorization: Bearer YOUR_API_KEY"],
     },
   },
   {
