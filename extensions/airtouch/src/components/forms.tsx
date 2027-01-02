@@ -17,7 +17,6 @@ import {
   type AcMode,
   type AcSetMode,
   type AcState,
-  type ZoneState,
 } from "@oscartbeaumont/airtouch";
 import { runControlAction, toError } from "../lib/actions";
 import { getConfig, getDefaultAcId } from "../lib/config";
@@ -83,9 +82,17 @@ export function TemperatureForm({
     },
     onSubmit: async (values) => {
       const acs = data?.acs ?? [];
-      const ac =
-        acs.find((candidate) => String(candidate.id) === values.acId) ?? acs[0];
-      if (!ac) return false;
+      const ac = acs.find((candidate) => String(candidate.id) === values.acId);
+      if (!ac) {
+        setSelectionError(
+          new Error(
+            values.acId
+              ? `AC unit (ID ${values.acId}) was not reported by the console.`
+              : "No AC unit is selected.",
+          ),
+        );
+        return false;
+      }
       const requestedMode =
         values.mode !== "keep" && values.mode !== ""
           ? (values.mode as AcSetMode)
@@ -172,22 +179,25 @@ export function TemperatureForm({
     return <StateErrorView error={error} onRetry={revalidate} />;
   }
 
-  const acs = data?.acs ?? [];
-  const ac =
-    acs.find((candidate) => String(candidate.id) === values.acId) ?? acs[0];
+  if (!data || !initialized) {
+    return (
+      <Form
+        isLoading={true}
+        navigationTitle={standalone ? undefined : "Set Temperature"}
+      />
+    );
+  }
 
+  const acs = data.acs;
+  const ac = acs.find((candidate) => String(candidate.id) === values.acId);
   if (!ac) {
-    if (isLoading || !data) {
-      return (
-        <Form
-          isLoading={true}
-          navigationTitle={standalone ? undefined : "Set Temperature"}
-        />
-      );
-    }
     return (
       <StateErrorView
-        error={new Error("The console reported no AC units.")}
+        error={
+          new Error(
+            `AC unit (ID ${values.acId || "unknown"}) was not reported by the console.`,
+          )
+        }
         onRetry={revalidate}
       />
     );
@@ -304,7 +314,7 @@ export function TemperatureForm({
 }
 
 interface ZoneDamperFormProps {
-  zoneId?: number;
+  zoneId: number;
   onDone?: () => void;
 }
 
@@ -317,6 +327,7 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
   const { pop } = useNavigation();
   const [initialized, setInitialized] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [selectionError, setSelectionError] = useState<Error | undefined>();
 
   const form = useForm<ZoneDamperFormValues>({
     initialValues: { damper: "" },
@@ -325,9 +336,13 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
     },
     onSubmit: async (values) => {
       const zones = data?.zones ?? [];
-      const zone =
-        zones.find((candidate) => candidate.id === zoneId) ?? zones[0];
-      if (!zone) return false;
+      const zone = zones.find((candidate) => candidate.id === zoneId);
+      if (!zone) {
+        setSelectionError(
+          new Error(`Zone (ID ${zoneId}) was not reported by the console.`),
+        );
+        return false;
+      }
       const parsedDamper = Number(values.damper.trim());
       if (
         !Number.isInteger(parsedDamper) ||
@@ -359,9 +374,13 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
 
   useEffect(() => {
     if (!data || initialized) return;
-    const zone =
-      data.zones.find((candidate) => candidate.id === zoneId) ?? data.zones[0];
-    if (!zone) return;
+    const zone = data.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone) {
+      setSelectionError(
+        new Error(`Zone (ID ${zoneId}) was not reported by the console.`),
+      );
+      return;
+    }
     reset({ damper: String(zone.damper) });
     setInitialized(true);
   }, [data, initialized, reset, zoneId]);
@@ -369,18 +388,20 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
   if (error && !data) {
     return <StateErrorView error={error} onRetry={revalidate} />;
   }
+  if (selectionError) {
+    return <StateErrorView error={selectionError} onRetry={revalidate} />;
+  }
+  if (!data || !initialized) {
+    return <Form isLoading={true} navigationTitle="Set Damper" />;
+  }
 
-  const zones = data?.zones ?? [];
-  const zone: ZoneState | undefined =
-    zones.find((candidate) => candidate.id === zoneId) ?? zones[0];
-
+  const zone = data.zones.find((candidate) => candidate.id === zoneId);
   if (!zone) {
-    if (isLoading || !data) {
-      return <Form isLoading={true} navigationTitle="Set Damper" />;
-    }
     return (
       <StateErrorView
-        error={new Error("The console reported no zones.")}
+        error={
+          new Error(`Zone (ID ${zoneId}) was not reported by the console.`)
+        }
         onRetry={revalidate}
       />
     );
