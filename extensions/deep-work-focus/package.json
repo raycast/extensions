@@ -1,0 +1,216 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "deep-work-focus",
+  "private": true,
+  "type": "module",
+  "title": "Deep Work Focus",
+  "description": "Block distracting apps and websites during deep work, reuse focus presets, cover every display with art, and trigger hooks in other extensions.",
+  "author": "aesadde",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "deep work",
+    "focus",
+    "website blocker",
+    "app blocker",
+    "distraction blocker",
+    "focus mode",
+    "pomodoro",
+    "productivity"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "icon": "extension-icon.png",
+  "commands": [
+    {
+      "name": "start-focus-session",
+      "title": "Start Focus Session",
+      "mode": "view",
+      "description": "Start a focus session or edit the active session."
+    },
+    {
+      "name": "toggle-focus-session",
+      "title": "Toggle Focus Session",
+      "mode": "no-view",
+      "description": "Start the last configuration or complete the current session, even if paused."
+    },
+    {
+      "name": "pause-resume-focus-session",
+      "title": "Pause or Resume Focus Session",
+      "mode": "no-view",
+      "description": "Pause or resume the current session."
+    },
+    {
+      "name": "complete-focus-session",
+      "title": "Complete Focus Session",
+      "mode": "no-view",
+      "description": "Finish the current focus session."
+    },
+    {
+      "name": "manage-focus-categories",
+      "title": "Manage Focus Categories",
+      "mode": "view",
+      "description": "Group apps and websites for focus sessions."
+    },
+    {
+      "name": "manage-presets",
+      "title": "Manage Presets",
+      "mode": "view",
+      "description": "Create and change reusable focus sessions."
+    },
+    {
+      "name": "manage-hooks",
+      "title": "Manage Hooks",
+      "mode": "view",
+      "description": "Run automations on focus events."
+    },
+    {
+      "name": "menu-bar-focus-timer",
+      "title": "Menu Bar Focus Timer",
+      "mode": "menu-bar",
+      "interval": "10s",
+      "description": "Check remaining time and control the current session."
+    },
+    {
+      "name": "focus-api",
+      "title": "Focus API",
+      "mode": "no-view",
+      "description": "Provide cross-extension session controls and status, and receive daemon wake requests for hook delivery."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "artFolder",
+      "title": "Art Folder",
+      "type": "directory",
+      "required": false,
+      "description": "Show images from this folder on the Art Curtain."
+    },
+    {
+      "name": "museumArt",
+      "label": "Include Museum Artwork",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Fetch public-domain art from the Art Institute of Chicago and The Met. Turn off to use only local images or a dark background.",
+      "title": "Museum Art"
+    },
+    {
+      "name": "artInterval",
+      "title": "Rotation Interval",
+      "type": "dropdown",
+      "required": false,
+      "default": "300",
+      "data": [
+        {
+          "title": "1 Minute",
+          "value": "60"
+        },
+        {
+          "title": "3 Minutes",
+          "value": "180"
+        },
+        {
+          "title": "5 Minutes",
+          "value": "300"
+        },
+        {
+          "title": "10 Minutes",
+          "value": "600"
+        }
+      ],
+      "description": "Choose how long each image stays on the Art Curtain."
+    },
+    {
+      "name": "artTheme",
+      "title": "Art Theme",
+      "type": "dropdown",
+      "required": false,
+      "default": "",
+      "description": "Choose a museum search or select Custom Prompt to enter your own.",
+      "data": [
+        {
+          "title": "Default Mix",
+          "value": ""
+        },
+        {
+          "title": "Impressionism",
+          "value": "Impressionism"
+        },
+        {
+          "title": "Japanese Woodblock Prints",
+          "value": "Japanese woodblock prints"
+        },
+        {
+          "title": "Landscapes",
+          "value": "landscape"
+        },
+        {
+          "title": "Portraits",
+          "value": "portrait"
+        },
+        {
+          "title": "Venetian Architecture",
+          "value": "Venetian architecture"
+        },
+        {
+          "title": "Abstract / Minimalist",
+          "value": "abstract minimalist"
+        },
+        {
+          "title": "Custom Prompt",
+          "value": "__custom__"
+        }
+      ]
+    },
+    {
+      "name": "artPrompt",
+      "title": "Custom Art Prompt",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Dutch Golden Age seascapes",
+      "description": "With Custom Prompt selected, the museums receive up to 120 characters of this search."
+    },
+    {
+      "name": "sessionLog",
+      "label": "Save Sessions to Markdown",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "description": "Choose a Log Folder below to record completed and canceled sessions.",
+      "title": "Session Log"
+    },
+    {
+      "name": "logFolder",
+      "title": "Log Folder",
+      "type": "directory",
+      "required": false,
+      "description": "Append sessions to Deep Work Focus.md in this folder or Obsidian vault when logging is on."
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "prepublishOnly": "node -e \"process.exit(1)\"",
+    "publish": "ray publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3",
+    "raycast-cross-extension": "0.3.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}
