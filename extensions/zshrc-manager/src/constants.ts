@@ -74,9 +74,12 @@ export const PARSING_CONSTANTS = {
     EVAL: /^(?:\s*)eval\s+(.+?)(?:\s*)$/,
     SETOPT: /^(?:\s*)setopt\s+(.+?)(?:\s*)$/,
     FUNCTION: /^(?:\s*)([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{(?:\s*)$/,
-    // Capture only the operand (quoted string or unquoted token) — an
-    // inline `# comment` after it is not part of the path
-    SOURCE: /^(?:\s*)source\s+("(?:[^"\\]|\\.)*"|'[^']*'|[^\s#]+)/,
+    // Capture the full shell operand (allowing mixed quoted/unquoted segments,
+    // command/process substitutions such as `$(brew --prefix)/...` or `<(...)`,
+    // and backslash-escaped spaces) while stopping before unquoted whitespace,
+    // shell command separators, or an inline `# comment`.
+    SOURCE:
+      /^(?:\s*)source\s+((?:"(?:[^"\\]|\\.)*"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|[<>]\((?:[^()]|\([^()]*\))*\)|\\.|[^\s#'";&|<>()])+)/,
     AUTOLOAD: /^(?:\s*)autoload\s+(?:-Uz\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*)$/,
     THEME: /^(?:\s*)ZSH_THEME\s*=\s*(?:'|")(.*?)(?:'|")(?:\s*)$/,
     COMPLETION: /^(?:\s*)compinit(?:\s*)$/,

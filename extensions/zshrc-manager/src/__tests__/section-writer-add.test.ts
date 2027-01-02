@@ -16,6 +16,7 @@ vi.mock("../lib/zsh", () => ({
 vi.mock("../lib/history", () => ({ saveToHistory: vi.fn().mockResolvedValue(undefined) }));
 import { addAliasesToZshrc, addSingleAliasToZshrc, formatAliasLines } from "../lib/section-writer";
 import { saveToHistory } from "../lib/history";
+import { FileNotFoundError, FileTooLargeError, PermissionError, ReadError } from "../utils/errors";
 
 /**
  * The history contract every write shares: the snapshot recorded is the
@@ -82,13 +83,27 @@ describe("section-writer write path", () => {
       expectHistoryRecordedAfterWrite(previous);
     });
 
-    it("starts from empty content when the file is unreadable", async () => {
-      mockReadRaw.mockRejectedValue(new Error("missing"));
+    it("starts from empty content only when the file does not exist (FileNotFoundError)", async () => {
+      mockReadRaw.mockRejectedValue(new FileNotFoundError("/t/.zshrc"));
 
       const result = await addAliasesToZshrc("Fresh", ALIASES);
       expect(result.success).toBe(true);
       expect(result.addedTo).toBe("new");
       expect(mockWrite).toHaveBeenCalled();
+      expectHistoryRecordedAfterWrite("");
+    });
+
+    it.each([
+      ["PermissionError", new PermissionError("/t/.zshrc")],
+      ["FileTooLargeError", new FileTooLargeError("/t/.zshrc", 2_000_000, 1_000_000)],
+      ["ReadError", new ReadError("/t/.zshrc", new Error("EIO"))],
+      ["generic Error", new Error("unexpected I/O failure")],
+    ])("aborts without overwriting config when reading fails with %s", async (_label, err) => {
+      mockReadRaw.mockRejectedValue(err);
+
+      await expect(addAliasesToZshrc("Fresh", ALIASES)).rejects.toThrow(err);
+      expect(mockWrite).not.toHaveBeenCalled();
+      expect(saveToHistory).not.toHaveBeenCalled();
     });
   });
 
@@ -102,6 +117,27 @@ describe("section-writer write path", () => {
       const written = mockWrite.mock.calls[0]![0] as string;
       expect(written).toContain("alias gl='git log'");
       expectHistoryRecordedAfterWrite(previous);
+    });
+
+    it("starts from empty content on FileNotFoundError", async () => {
+      mockReadRaw.mockRejectedValue(new FileNotFoundError("/t/.zshrc"));
+
+      const result = await addSingleAliasToZshrc({ name: "gl", value: "git log" }, "Tools");
+      expect(result.success).toBe(true);
+      expect(mockWrite).toHaveBeenCalled();
+      expectHistoryRecordedAfterWrite("");
+    });
+
+    it.each([
+      ["PermissionError", new PermissionError("/t/.zshrc")],
+      ["FileTooLargeError", new FileTooLargeError("/t/.zshrc", 2_000_000, 1_000_000)],
+      ["ReadError", new ReadError("/t/.zshrc", new Error("EIO"))],
+    ])("aborts without overwriting config when reading fails with %s", async (_label, err) => {
+      mockReadRaw.mockRejectedValue(err);
+
+      await expect(addSingleAliasToZshrc({ name: "gl", value: "git log" }, "Tools")).rejects.toThrow(err);
+      expect(mockWrite).not.toHaveBeenCalled();
+      expect(saveToHistory).not.toHaveBeenCalled();
     });
   });
 });
