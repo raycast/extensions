@@ -1,5 +1,9 @@
 # Todoist Changelog
 
+## [Fix Sort By in Today] - {PR_MERGE_DATE}
+
+- Fixed **Sort Tasks by** and **Order Tasks by** having no effect in the Today view while tasks are grouped by date.
+
 ## [Menu Bar Task Count] - 2026-12-24
 
 - Add an option to show 0 instead of 🎉 when there are no tasks in the menu bar view.
