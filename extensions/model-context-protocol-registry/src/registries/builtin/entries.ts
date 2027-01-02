@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lumen-money",
+    title: "Lumen Money",
+    description:
+      "Ask about your own bank balances, spending, recurring bills, investments, budgets and goals. Run by Lumen Money. Bank access is read only and it cannot move money; when you ask, it saves your own categories, labels, rules, budgets, goals and notes in Lumen, and can delete your rules, goals and notes. Hosted Streamable HTTP server with OAuth 2.1 sign in, no API key. Needs a Lumen account with a connected US financial institution; plans are at lumenmoney.io.",
+    icon: "https://lumenmoney.io/icon.png",
+    homepage: "https://lumenmoney.io/connect-your-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lumenmoney.io"],
+    },
+    remoteUrl: "https://mcp.lumenmoney.io",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
