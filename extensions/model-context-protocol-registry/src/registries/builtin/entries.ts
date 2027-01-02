@@ -11104,6 +11104,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "xanguard",
+    title: "Xanguard",
+    description:
+      "Real-time Twitter/X WebSocket and REST API server for live post monitoring, deleted tweet recovery, follow and profile change alerts, configurable image OCR, reconnect replay, and live latency telemetry. Tools include xanguard_live_latency (reads public latency metrics from https://xanguard.tech/speed.json with no credentials), xanguard_status, xanguard_list_targets, xanguard_add_target, xanguard_remove_target, xanguard_configure_stream, xanguard_lookup_profile, and xanguard_get_tweet. Target and stream configuration tools modify your Xanguard account's tracked handles. Official MIT-licensed local stdio server run by Xanguard via npx (requires Node.js 18+). Authenticated tools require a XANGUARD_API_KEY from a paid B2B plan (starting at $49/month for 10 tracked handles; optional REST Data add-on from $149/month; https://docs.xanguard.tech/b2b/).",
+    icon: "https://xanguard.tech/logo.png",
+    homepage: "https://docs.xanguard.tech/b2b/",
+    apiKeyUrl: "https://xanguard.tech/b2b/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "github:xanguard-tech/xanguard-mcp-server"],
+      env: {
+        XANGUARD_API_KEY: "YOUR_XANGUARD_API_KEY",
+      },
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
