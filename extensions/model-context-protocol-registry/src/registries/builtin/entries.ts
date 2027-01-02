@@ -11104,6 +11104,29 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "tomako",
+    title: "Tomako",
+    description:
+      "Tomako is an all-in-one AI marketing agent that proactively discovers your next growth opportunity and executes it for you, with 100+ built-in marketing tools. Draft a launch brief from a connected product profile and save it to Tomako on request. Requires Node.js, npm, a Tomako account with a product, and browser sign-in via mcp-remote. Review permissions before connecting. Some actions use credits.",
+    icon: "https://avatars.githubusercontent.com/u/376391946?v=4&s=96",
+    homepage: "https://github.com/TomakoAI/tomako-agent-plugin",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote@0.21.4",
+        "https://tomako.ai/api/mcp",
+        "37642",
+        "--transport",
+        "http-only",
+        "--client-metadata-url",
+        "https://raw.githubusercontent.com/TomakoAI/tomako-agent-plugin/main/oauth/mcp-remote.json",
+        "--static-oauth-client-metadata",
+        '{"scope":"mcp"}',
+      ],
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
