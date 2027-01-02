@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Detail, Form, Icon, LaunchProps, showHUD, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useForm, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import * as api from "./lib/api";
 import { frontmostApp, preferredHost } from "./lib/context";
@@ -174,40 +174,26 @@ function HostExplanation({ host, app, onAnother }: { host: string; app: AppConte
 }
 
 function HostForm({ onSubmit }: { onSubmit: (host: string) => void }) {
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | undefined>(undefined);
+  const { handleSubmit, itemProps } = useForm<Values>({
+    initialValues: { host: "" },
+    validation: {
+      host: (value) => (hostFromInput(value) ? undefined : "Enter a host or paste a URL"),
+    },
+    onSubmit: (values) => {
+      const parsed = hostFromInput(values.host);
+      if (parsed) onSubmit(parsed);
+    },
+  });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm<Values>
-            title="Explain Routing"
-            icon={Icon.QuestionMark}
-            onSubmit={(values) => {
-              const parsed = hostFromInput(values.host);
-              if (!parsed) {
-                setError("Enter a host or paste a URL");
-                return;
-              }
-              setError(undefined);
-              onSubmit(parsed);
-            }}
-          />
+          <Action.SubmitForm<Values> title="Explain Routing" icon={Icon.QuestionMark} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="host"
-        title="Host"
-        placeholder="api.example.com or a URL"
-        value={value}
-        error={error}
-        onChange={(next) => {
-          setValue(next);
-          setError(undefined);
-        }}
-      />
+      <Form.TextField title="Host" placeholder="api.example.com or a URL" {...itemProps.host} />
       <Form.Description text="Proxy Manager reports whether a target, a wildcard or a per-app rule decides the route. A host on the clipboard is used automatically." />
     </Form>
   );

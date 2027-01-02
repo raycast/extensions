@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
+import { VerifyVolumeAction } from "./verify-volume";
 import { VolumeInfo } from "@components/volumes";
 
 export const VolumeActions = ({ volume }: { volume?: VolumeInfo }) => {
@@ -6,6 +7,8 @@ export const VolumeActions = ({ volume }: { volume?: VolumeInfo }) => {
     volume && (
       <>
         <Action.ShowInFinder path={volume.MountPoint!} />
+        <VerifyVolumeAction volume={volume} />
+        <Action.Open title="Open in Disk Utility" target="/System/Applications/Utilities/Disk Utility.app" />
         <ActionPanel.Section>
           <Action.CreateQuicklink
             title="Create Quicklink"

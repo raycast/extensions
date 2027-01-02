@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import type { Control } from "../roon";
-import { open } from "../run";
+import { open, showFailure } from "../run";
 import { connect, useRoon } from "../use-roon";
 import { isPlaying, splitTitle } from "../view";
 
@@ -9,7 +9,7 @@ import { isPlaying, splitTitle } from "../view";
 const INDENT = "\u2003\u200a";
 
 export default function NowPlaying() {
-  const { zone, isLoading, send, empty, isConnected } = useRoon({ polite: true });
+  const { zone, isLoading, control, empty, isConnected } = useRoon({ polite: true });
   const playing = zone?.now_playing;
 
   const [work, movement] = splitTitle(playing?.three_line.line1 ?? "");
@@ -19,11 +19,16 @@ export default function NowPlaying() {
   const icon = !isConnected ? Icon.WifiDisabled : isPlaying(zone) ? Icon.Pause : Icon.Play;
 
   const action = (name: string, icon: Icon, command: Control, key?: "arrowLeft" | "arrowRight") => (
-    <Action title={name} icon={icon} shortcut={key && { modifiers: ["opt"], key }} onAction={send(command)} />
+    <Action
+      title={name}
+      icon={icon}
+      shortcut={key && { modifiers: ["opt"], key }}
+      onAction={() => control(command).catch(showFailure)}
+    />
   );
 
   const actions =
-    isConnected && zone ? (
+    isConnected && zone && playing ? (
       <ActionPanel>
         {action("Play or Pause", isPlaying(zone) ? Icon.Pause : Icon.Play, "playpause")}
         {zone.is_previous_allowed === false ? null : action("Previous Track", Icon.Rewind, "previous", "arrowLeft")}

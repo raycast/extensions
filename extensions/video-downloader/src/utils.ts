@@ -354,6 +354,7 @@ export const {
   forceIpv4,
   useYtdlpConfig,
   cookiesFromBrowser,
+  firefoxContainer,
   ytdlPath: ytdlPathPreference,
   ffmpegPath: ffmpegPathPreference,
   ffprobePath: ffprobePathPreference,
@@ -471,7 +472,8 @@ export function getCommonArgs({ throttle = false }: { throttle?: boolean } = {})
 
   if (forceIpv4) args.push("--force-ipv4");
   if (cookiesFromBrowser && cookiesFromBrowser !== "none") {
-    args.push("--cookies-from-browser", cookiesFromBrowser);
+    const container = cookiesFromBrowser === "firefox" ? firefoxContainer?.trim() : undefined;
+    args.push("--cookies-from-browser", container ? `firefox::${container}` : cookiesFromBrowser);
   }
   if (throttle) {
     args.push("--extractor-retries", "3");

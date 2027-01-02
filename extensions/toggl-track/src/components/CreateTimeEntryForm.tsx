@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Form,
   Icon,
   Toast,
@@ -14,12 +15,21 @@ import {
   PopToRootType,
   showHUD,
 } from "@raycast/api";
-import { useCachedState, showFailureToast } from "@raycast/utils";
-import { useMemo, useState } from "react";
+import { useCachedState, useLocalStorage, showFailureToast } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 
 import { Client, Project, Task, TimeEntry, TimeEntryMetaData, createTimeEntry, createTask } from "@/api";
 import { showClientsInForm, showProjectsInForm, showTasksInForm, showTagsInForm } from "@/helpers/preferences";
 import { useClients, useMe, useProjects, useTags, useTasks, useWorkspaces } from "@/hooks";
+
+interface EntryDefaults {
+  description: string;
+  clientId?: number;
+  projectId?: number;
+  taskId?: number;
+  tags: string[];
+  billable: boolean;
+}
 
 interface CreateTimeEntryFormParams {
   revalidateRunningTimeEntry: () => void;
@@ -54,18 +64,101 @@ function CreateTimeEntryForm({
     : { tasks: [], isLoadingTasks: false, revalidateTasks: () => {} };
   const { tags, isLoadingTags } = showTagsInForm ? useTags() : { tags: [], isLoadingTags: false };
 
-  const [selectedWorkspace, setSelectedWorkspace] = useCachedState("defaultWorkspace", workspaces.at(0)?.id);
-  const [selectedClient, setSelectedClient] = useState<Client | undefined>(() => {
-    return showClientsInForm ? clients.find((client) => client.name === initialValues?.client_name) : undefined;
-  });
-  const [selectedProject, setSelectedProject] = useState<Project | undefined>(() => {
-    return showProjectsInForm ? projects.find((project) => project.id === initialValues?.project_id) : undefined;
-  });
-  const [selectedTask, setSelectedTask] = useState<Task | undefined>(() => {
-    return showTasksInForm ? tasks.find((task) => task.id === initialValues?.task_id) : undefined;
-  });
-  const [selectedTags, setSelectedTags] = useState<string[]>(showTagsInForm ? initialValues?.tags || [] : []);
-  const [billable, setBillable] = useState(initialValues?.billable || false);
+  const [preferredWorkspace, setSelectedWorkspace] = useCachedState<number>("defaultWorkspace");
+  const [changedWorkspace, setChangedWorkspace] = useState(false);
+  const requestedWorkspace = (!changedWorkspace && initialValues?.workspace_id) || preferredWorkspace;
+  const selectedWorkspace =
+    workspaces.find((w) => w.id === requestedWorkspace)?.id ?? me?.default_workspace_id ?? workspaces.at(0)?.id;
+  const {
+    value: defaults,
+    setValue: setDefaults,
+    isLoading: loadingDefaults,
+  } = useLocalStorage<Record<string, EntryDefaults>>("time-entry-defaults", {});
+  const defaultsKey = me && selectedWorkspace ? `${me.id}:${selectedWorkspace}` : undefined;
+  const [loadedKey, setLoadedKey] = useState<string>();
+  const [description, setDescription] = useState("");
+  const [selectedClient, setSelectedClient] = useState<Client>();
+  const [selectedProject, setSelectedProject] = useState<Project>();
+  const [selectedTask, setSelectedTask] = useState<Task>();
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [billable, setBillable] = useState(false);
+  const isLoading =
+    isLoadingMe ||
+    isLoadingWorkspaces ||
+    isLoadingClients ||
+    isLoadingProjects ||
+    isLoadingTasks ||
+    isLoadingTags ||
+    loadingDefaults;
+
+  // Hydrate once per workspace. Background refreshes must not overwrite edits.
+  useEffect(() => {
+    if (isLoading || !defaultsKey || loadedKey === defaultsKey) return;
+    const entry = changedWorkspace ? undefined : initialValues;
+    const saved = entry ? undefined : defaults?.[defaultsKey];
+    const project = projects.find(
+      (p) =>
+        p.workspace_id === selectedWorkspace &&
+        p.status !== "archived" &&
+        p.id === (entry?.project_id ?? saved?.projectId),
+    );
+    const client = clients.find(
+      (c) =>
+        c.wid === selectedWorkspace &&
+        !c.archived &&
+        (project ? c.id === project.client_id : entry ? c.name === entry.client_name : c.id === saved?.clientId),
+    );
+    const task =
+      project && tasks.find((t) => t.project_id === project.id && t.id === (entry?.task_id ?? saved?.taskId));
+    const names = entry?.tags ?? saved?.tags ?? [];
+    setDescription(entry?.description ?? saved?.description ?? "");
+    setSelectedClient(client);
+    setSelectedProject(project);
+    setSelectedTask(task);
+    setSelectedTags(
+      tags.filter((tag) => tag.workspace_id === selectedWorkspace && names.includes(tag.name)).map((tag) => tag.name),
+    );
+    setBillable(entry?.billable ?? saved?.billable ?? false);
+    setLoadedKey(defaultsKey);
+  }, [
+    isLoading,
+    defaultsKey,
+    loadedKey,
+    changedWorkspace,
+    initialValues,
+    defaults,
+    selectedWorkspace,
+    projects,
+    clients,
+    tasks,
+    tags,
+  ]);
+
+  async function updateDefaults(clear: boolean) {
+    if (!defaultsKey) return;
+    if (defaults?.[defaultsKey]) {
+      const confirmed = await confirmAlert({
+        title: clear ? "Clear Defaults?" : "Replace Defaults?",
+        message: "This will " + (clear ? "remove" : "replace") + " the saved time entry defaults for this workspace.",
+        primaryAction: { title: clear ? "Clear Defaults" : "Replace Defaults", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
+    }
+    const next = { ...defaults };
+    if (clear) delete next[defaultsKey];
+    else
+      next[defaultsKey] = {
+        description,
+        clientId: selectedClient?.id,
+        projectId: selectedProject?.id,
+        taskId: selectedTask?.id,
+        tags: selectedTags,
+        billable: ((isWorkspacePremium || selectedProject?.billable) && billable) || false,
+      };
+    // useLocalStorage reports write failures itself and resolves even on failure.
+    await setDefaults(next);
+  }
+
   const [startTimeOffset, setStartTimeOffset] = useState("0");
   const [customOffset, setCustomOffset] = useState("");
   const [customOffsetError, setCustomOffsetError] = useState<string | undefined>();
@@ -90,7 +183,7 @@ function CreateTimeEntryForm({
     const startTimeOffset = resolveStartOffset();
     if (startTimeOffset === null) return;
 
-    const workspaceId = selectedProject?.workspace_id || me?.default_workspace_id;
+    const workspaceId = selectedProject?.workspace_id ?? selectedWorkspace;
 
     if (!workspaceId) {
       await showToast(Toast.Style.Failure, "Failed to start time entry");
@@ -165,18 +258,16 @@ function CreateTimeEntryForm({
 
   const onWorkspaceChange = (workspaceId: string) => {
     const workspace = workspaces.find((workspace) => workspace.id === parseInt(workspaceId));
-    if (workspace) setSelectedWorkspace(workspace.id);
-    if (showClientsInForm) setSelectedClient(undefined);
-    if (showProjectsInForm) {
-      setSelectedProject(undefined);
-      setSelectedTask(undefined);
-    }
-    if (showTagsInForm) setSelectedTags([]);
+    if (!workspace || workspace.id === selectedWorkspace) return;
+    setChangedWorkspace(true);
+    setSelectedWorkspace(workspace.id);
   };
 
   const onProjectChange = (projectId: string) => {
     const project = projects.find((project) => project.id === parseInt(projectId));
-    if (project) setSelectedProject(project);
+    if (project?.id === selectedProject?.id) return;
+    setSelectedProject(project);
+    setSelectedTask(undefined);
   };
 
   const onTaskChange = async (taskId: string) => {
@@ -206,19 +297,38 @@ function CreateTimeEntryForm({
     }
   };
 
+  if (loadedKey !== defaultsKey || !defaultsKey || selectedWorkspace === undefined) {
+    return (
+      <Form isLoading={isLoading || !!defaultsKey}>
+        {!isLoading && !defaultsKey && (
+          <Form.Description text="No workspace available. Check your Toggl account and try again." />
+        )}
+      </Form>
+    );
+  }
+
   return (
     <Form
-      isLoading={
-        isLoadingMe ||
-        isLoadingWorkspaces ||
-        (showClientsInForm && isLoadingClients) ||
-        (showProjectsInForm && isLoadingProjects) ||
-        (showTagsInForm && isLoadingTags) ||
-        (showTasksInForm && isLoadingTasks)
-      }
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Time Entry" onSubmit={handleSubmit} />
+          <ActionPanel.Submenu title="Time Entry Defaults" icon={Icon.Gear}>
+            <Action
+              title="Save as Defaults"
+              style={defaults?.[defaultsKey] ? Action.Style.Destructive : Action.Style.Regular}
+              icon={Icon.SaveDocument}
+              onAction={() => updateDefaults(false)}
+            />
+            {defaults?.[defaultsKey] && (
+              <Action
+                title="Clear Defaults"
+                style={Action.Style.Destructive}
+                icon={Icon.Trash}
+                onAction={() => updateDefaults(true)}
+              />
+            )}
+          </ActionPanel.Submenu>
         </ActionPanel>
       }
     >
@@ -226,7 +336,7 @@ function CreateTimeEntryForm({
         <Form.Dropdown
           id="workspace"
           title="Workspace"
-          defaultValue={selectedWorkspace?.toString()}
+          value={selectedWorkspace.toString()}
           onChange={onWorkspaceChange}
         >
           {workspaces.map((workspace) => (
@@ -235,13 +345,13 @@ function CreateTimeEntryForm({
         </Form.Dropdown>
       )}
 
-      <Form.TextField id="description" title="Description" autoFocus defaultValue={initialValues?.description} />
+      <Form.TextField id="description" title="Description" autoFocus value={description} onChange={setDescription} />
 
       {showClientsInForm && (
         <Form.Dropdown
           id="client"
           title="Client"
-          defaultValue={filteredClients.length > 0 ? selectedClient?.id.toString() || "-1" : undefined}
+          value={selectedClient?.id.toString() ?? "-1"}
           onChange={(clientId) =>
             setSelectedClient(
               clientId === "-1" ? undefined : clients.find((client) => client.id === parseInt(clientId)),
@@ -264,7 +374,7 @@ function CreateTimeEntryForm({
           <Form.Dropdown
             id="project"
             title="Project"
-            defaultValue={selectedProject?.id.toString()}
+            value={selectedProject?.id.toString() ?? "-1"}
             onChange={onProjectChange}
           >
             {!isLoadingProjects && (

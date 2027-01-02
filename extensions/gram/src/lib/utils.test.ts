@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { exists, shellEscape } from "./utils";
+import { buildCleanEnvArgs, exists, shellEscape } from "./utils";
 import path from "path";
 import { isPosixShell } from "./shell";
 
@@ -105,5 +105,25 @@ describe("isPosixShell", () => {
   it("treats unknown or empty shells as non-POSIX", () => {
     expect(isPosixShell("")).toBe(false);
     expect(isPosixShell("/some/unknown/shell")).toBe(false);
+  });
+});
+
+describe("buildCleanEnvArgs", () => {
+  it("runs the shell as interactive+login (-ilc), not just login (-lc)", () => {
+    // `-lc` skips `~/.zshrc`, where users commonly set PATH.
+    const args = buildCleanEnvArgs("/usr/local/bin/gram", ["/some/project"], "/bin/zsh", "/Users/test");
+    expect(args).toContain("-ilc");
+    expect(args).not.toContain("-lc");
+  });
+
+  it("passes HOME and the given shell through", () => {
+    const args = buildCleanEnvArgs("cmd", [], "/bin/bash", "/Users/test");
+    expect(args).toEqual(["-i", "HOME=/Users/test", expect.stringMatching(/^USER=/), "/bin/bash", "-ilc", "'cmd' "]);
+  });
+
+  it("shell-escapes the command and its arguments", () => {
+    const args = buildCleanEnvArgs("/path/with space/gram", ["it's a path"], "/bin/zsh", "/Users/test");
+    const shellCommand = args[args.length - 1];
+    expect(shellCommand).toBe("'/path/with space/gram' 'it'\\''s a path'");
   });
 });

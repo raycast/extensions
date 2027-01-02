@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
@@ -215,13 +215,13 @@ export default function ChooseMetrics() {
             <Action
               title="Move Higher"
               icon={Icon.ArrowUp}
-              shortcut={{ modifiers: ["cmd", "opt"], key: "arrowUp" }}
+              shortcut={Keyboard.Shortcut.Common.MoveUp}
               onAction={() => move(item, -1)}
             />
             <Action
               title="Move Lower"
               icon={Icon.ArrowDown}
-              shortcut={{ modifiers: ["cmd", "opt"], key: "arrowDown" }}
+              shortcut={Keyboard.Shortcut.Common.MoveDown}
               onAction={() => move(item, 1)}
             />
           </ActionPanel.Section>

@@ -9,8 +9,11 @@ import {
   Widget,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { formatNumber, formatShort } from "../lib/format";
+import { toError } from "../lib/refresh-toast";
+import { showResult } from "../lib/show-result";
+import { useSingleFlight } from "../lib/single-flight";
 import { skillName } from "../lib/skills";
 import { getPlayer, getWeeklyGains, playerProfileUrl, weeklySummary } from "../lib/wom";
 
@@ -24,6 +27,7 @@ export default function MyAccountWidget() {
   const gains = usePromise(getWeeklyGains, [username], { execute: player.data != null, onError: () => undefined });
 
   useEffect(() => {
+    if (!username) return;
     const timer = setInterval(
       () => {
         player.revalidate();
@@ -32,12 +36,25 @@ export default function MyAccountWidget() {
       5 * 60 * 1000,
     );
     return () => clearInterval(timer);
-  }, [player.revalidate, gains.revalidate]);
+  }, [username, player.revalidate, gains.revalidate]);
 
-  const reload = () => {
-    player.revalidate();
-    gains.revalidate();
-  };
+  const [reloadError, setReloadError] = useState<Error>();
+  // A second Reload while one is running is ignored, so an older response can't replace a newer one.
+  const reload = useSingleFlight(async () => {
+    // Until the player has loaded, gains are left to their hook, which loads them once the player shows.
+    const loadGains = player.data != null;
+    const [playerResult, gainsResult] = await Promise.allSettled([
+      getPlayer(username, true),
+      loadGains ? getWeeklyGains(username, true) : undefined,
+    ]);
+    // Show what the reload fetched rather than fetching again, and keep the current data for a request that failed.
+    if (playerResult.status === "fulfilled") player.mutate(...showResult(playerResult.value));
+    if (loadGains && gainsResult.status === "fulfilled" && gainsResult.value) {
+      gains.mutate(...showResult(gainsResult.value));
+    }
+    const failed = [playerResult, gainsResult].find((result) => result.status === "rejected");
+    setReloadError(failed ? toError(failed.reason) : undefined);
+  });
 
   const actions = (
     <ActionPanel>
@@ -71,7 +88,7 @@ export default function MyAccountWidget() {
         {!player.isLoading && (
           <Widget.EmptyState
             title={`Couldn't load ${username}`}
-            subtitle={player.error?.message ?? "Wise Old Man has no stats for this player yet."}
+            subtitle={(reloadError ?? player.error)?.message ?? "Wise Old Man has no stats for this player yet."}
           />
         )}
       </Widget.Stats>
@@ -92,7 +109,9 @@ export default function MyAccountWidget() {
         title={`${player.data.displayName} · Total level`}
         value={formatNumber(data.skills.overall.level)}
         fraction={data.skills.overall.level / MAX_TOTAL_LEVEL}
-        tooltip={`${formatNumber(data.skills.overall.experience)} XP. Last updated on Wise Old Man: ${updated}.`}
+        tooltip={`${formatNumber(data.skills.overall.experience)} XP. Last updated on Wise Old Man: ${updated}.${
+          reloadError ? ` Last reload failed: ${reloadError.message}.` : ""
+        }`}
       />
       <Widget.Stats.Item
         title="XP this week"

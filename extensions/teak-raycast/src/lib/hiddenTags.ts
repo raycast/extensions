@@ -1,9 +1,9 @@
+import { HIDDEN_TAG_KEYS } from "teak-sdk";
 import type { ParsedSearchFilters } from "./searchFilters";
-import { HIDDEN_TAGS } from "./teakTables";
 
 // Cards tagged `secret` or `hidden` stay out of lists and searches until a
 // search names one of those tags.
-export { HIDDEN_TAGS } from "./teakTables";
+export const HIDDEN_TAGS = HIDDEN_TAG_KEYS;
 
 export const HIDDEN_CARDS_HINT =
   "Some cards are hidden. Search #secret or #hidden to see them.";

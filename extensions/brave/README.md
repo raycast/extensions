@@ -13,7 +13,7 @@ Moving existing tabs to a new or private window, running bookmarklets, and extra
 
 ## Windows
 
-Supports Brave, Brave Beta, and Brave Nightly. Select your channel in preferences; for custom installations, set the executable and User Data directory there as well.
+Supports Brave, Brave Beta, Brave Nightly, and Brave Origin Beta. Select your channel in preferences. For custom installations, set the executable and User Data directory there as well.
 
 Search Tabs requires the [Raycast browser extension](https://raycast.com/browser-extension) installed in Brave. It may also list tabs from other connected browsers and omit some internal or local pages. Switching matches tabs by title in the selected Brave installation, so duplicate or changed titles can prevent selecting the intended tab.
 
