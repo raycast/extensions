@@ -1,0 +1,112 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "stalkchain",
+  "title": "StalkChain",
+  "description": "Check Solana token safety, view wallet portfolios, browse top crypto traders and see smart money buys with a StalkChain account and API key.",
+  "categories": [
+    "Finance",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "crypto",
+    "solana",
+    "token",
+    "wallet",
+    "portfolio",
+    "smart money",
+    "traders",
+    "leaderboard",
+    "rug check",
+    "on-chain"
+  ],
+  "icon": "extension-icon.png",
+  "author": "antoinersx",
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "StalkChain API key, from https://data.stalkchain.com/dashboard",
+      "placeholder": "sc_..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "check-token",
+      "title": "Check Token",
+      "subtitle": "StalkChain",
+      "description": "Holders, top-10 concentration, LP burn, mint and freeze authority, deployer and snipers for a Solana token.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "mint",
+          "type": "text",
+          "placeholder": "Solana mint address",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "wallet-portfolio",
+      "title": "Wallet Portfolio",
+      "subtitle": "StalkChain",
+      "description": "Every token an EVM or Solana wallet holds, with its value in dollars, across all supported chains.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "wallet",
+          "type": "text",
+          "placeholder": "0x… or Solana address",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "trader-leaderboard",
+      "title": "Trader Leaderboard",
+      "subtitle": "StalkChain",
+      "description": "Top tracked traders by PnL over 24 hours, 7 days, 30 days or all time, with each trader's report.",
+      "mode": "view"
+    },
+    {
+      "name": "smart-money-entries",
+      "title": "Smart Money Entries",
+      "subtitle": "StalkChain",
+      "description": "Tokens that two or more tracked traders bought in the last hour.",
+      "mode": "view"
+    },
+    {
+      "name": "account-balance",
+      "title": "Account Balance",
+      "subtitle": "StalkChain",
+      "description": "Your StalkChain credit balance, calls left and usage by tool.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}
