@@ -22,7 +22,11 @@ export default function TodayTasks({ quickLinkView }: TodayTasksProps) {
 
   let sections = [];
 
-  const { sections: groupedSections, viewProps } = useViewTasks("todoist.today", {
+  const {
+    sections: groupedSections,
+    sortedTasks,
+    viewProps,
+  } = useViewTasks("todoist.today", {
     tasks,
     data,
     optionsToExclude: ["date"],
@@ -30,7 +34,7 @@ export default function TodayTasks({ quickLinkView }: TodayTasksProps) {
 
   // Handle the date grouping case specially to ensure we only use our filtered tasks
   if (viewProps.groupBy?.value === "date" || viewProps.groupBy?.value === "default") {
-    sections = groupByDates(tasks);
+    sections = groupByDates(sortedTasks);
   } else {
     sections = groupedSections;
   }
