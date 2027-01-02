@@ -11108,7 +11108,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "tgden",
     title: "TGDen",
     description:
-      "Find public Telegram channels, group chats and bots on a subject, check whether a public group is real people or mostly ads, and see what people ask for in public chats by country and topic. Ten read-only tools over TGDen's own index of public channels and public groups; private chats are not read, and contacts and names are hidden in quoted requests. Adult, dating and gambling entries are left out. Free; no Telegram account, sign-in or API key. Independent project, not affiliated with Telegram. Official server run by TGDen. Hosted Streamable HTTP server at https://tgden.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+      "Find public Telegram channels, group chats and bots on a subject, check whether a public group is real people or mostly ads, and see what people ask for in public chats by country and topic. Ten read-only tools over TGDen's own index of public channels and public groups; answers show only channels and groups that are open or linked publicly, private conversations are out of reach, and contacts and names are masked by software in quoted requests. Adult, dating and gambling entries are left out. Free; no Telegram account, sign-in or API key. Independent project, not affiliated with Telegram. Official server run by TGDen. Hosted Streamable HTTP server at https://tgden.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
     icon: "https://raw.githubusercontent.com/JustJuice55/tgden-api/main/assets/icon.png",
     homepage: "https://tgden.com/en/mcp",
     configuration: {
