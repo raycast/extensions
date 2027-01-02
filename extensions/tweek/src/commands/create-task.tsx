@@ -2,8 +2,9 @@ import { showToast, Toast } from "@raycast/api";
 import React from "react";
 import { TaskForm } from "../components/TaskForm";
 import { useCalendars } from "../hooks/useCalendars";
-import { invalidateTaskCache } from "../hooks/useTaskCache";
+import { invalidateTaskCache, upsertTaskInCache } from "../hooks/useTaskCache";
 import { CreateTaskInput } from "../types";
+import { getTodayISO } from "../utils/date-utils";
 import { bulk_create_tasks, create_task } from "../utils/tweek-client";
 
 export default function CreateTaskCommand() {
@@ -16,8 +17,30 @@ export default function CreateTaskCommand() {
     });
 
     try {
-      await create_task(input);
-      invalidateTaskCache(input.calendarId);
+      const created = await create_task(input);
+      if (typeof input.freq === "number" && input.freq > 0) {
+        invalidateTaskCache(input.calendarId);
+      } else {
+        upsertTaskInCache(input.calendarId, {
+          id: created.id,
+          calendarId: input.calendarId,
+          text: input.text.trim(),
+          done: input.done ?? false,
+          date: input.listId ? null : (input.date ?? getTodayISO()),
+          listId: input.listId ?? null,
+          color: input.color || "blank",
+          note: input.note,
+          notifyAt: input.notifyAt,
+          checklist: input.checklist
+            ? input.checklist.map((item, idx) => ({
+                id: item.id || `sub_${Date.now()}_${idx}`,
+                text: item.text,
+                done: item.done ?? false,
+              }))
+            : undefined,
+          gcal: input.gcal,
+        });
+      }
       toast.style = Toast.Style.Success;
       toast.title = "Task Created";
       toast.message = input.text;
@@ -38,8 +61,37 @@ export default function CreateTaskCommand() {
 
     try {
       const result = await bulk_create_tasks(inputs);
-      if (inputs[0]?.calendarId) {
-        invalidateTaskCache(inputs[0].calendarId);
+      const hasRecurring = inputs.some(
+        (item) => typeof item.freq === "number" && item.freq > 0,
+      );
+      if (hasRecurring || result.failed.length > 0) {
+        if (inputs[0]?.calendarId) {
+          invalidateTaskCache(inputs[0].calendarId);
+        }
+      } else {
+        for (const item of result.succeeded) {
+          const input = inputs[item.index];
+          if (!input) continue;
+          upsertTaskInCache(input.calendarId, {
+            id: item.id,
+            calendarId: input.calendarId,
+            text: input.text.trim(),
+            done: input.done ?? false,
+            date: input.listId ? null : (input.date ?? getTodayISO()),
+            listId: input.listId ?? null,
+            color: input.color || "blank",
+            note: input.note,
+            notifyAt: input.notifyAt,
+            checklist: input.checklist
+              ? input.checklist.map((sub, idx) => ({
+                  id: sub.id || `sub_${Date.now()}_${idx}`,
+                  text: sub.text,
+                  done: sub.done ?? false,
+                }))
+              : undefined,
+            gcal: input.gcal,
+          });
+        }
       }
 
       toast.style =

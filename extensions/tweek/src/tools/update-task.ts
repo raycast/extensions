@@ -1,4 +1,4 @@
-import { invalidateTaskCache } from "../hooks/useTaskCache";
+import { invalidateTaskCache, patchTaskInCache } from "../hooks/useTaskCache";
 import { UpdateType } from "../types";
 import { addDaysISO, getTodayISO } from "../utils/date-utils";
 import { update_task } from "../utils/tweek-client";
@@ -71,7 +71,18 @@ export default async function updateTaskTool(input: Input) {
     validUpdateType,
   );
 
-  invalidateTaskCache();
+  if (validUpdateType && validUpdateType !== "only_this") {
+    invalidateTaskCache();
+  } else {
+    patchTaskInCache(input.taskId, (t) => ({
+      ...t,
+      ...(input.text !== undefined ? { text: input.text } : {}),
+      ...(resolvedDate !== undefined ? { date: resolvedDate } : {}),
+      ...(input.color !== undefined ? { color: input.color } : {}),
+      ...(input.note !== undefined ? { note: input.note } : {}),
+      ...(input.done !== undefined ? { done: input.done } : {}),
+    }));
+  }
 
   return {
     success: true,

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { TweekCalendar, TweekCustomColor } from "../types";
 import { list_calendars, list_colors } from "../utils/tweek-client";
 import {
+  dedupeInFlight,
   getCachedCalendars,
   getCachedColors,
   setCachedCalendars,
@@ -74,8 +75,8 @@ export function useCalendars(initialCalendarId?: string) {
 
       try {
         const [fetchedCalendars, fetchedColors] = await Promise.all([
-          list_calendars(),
-          list_colors(),
+          dedupeInFlight("list_calendars", () => list_calendars()),
+          dedupeInFlight("list_colors", () => list_colors()),
         ]);
 
         setCalendars(fetchedCalendars);

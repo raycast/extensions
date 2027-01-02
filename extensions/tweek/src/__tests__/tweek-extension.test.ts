@@ -4,11 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTaskFilters } from "../components/FilterBar";
 import {
   getCachedCalendars,
+  getCachedDatedTasks,
+  getCachedListTasks,
   getCachedTasks,
   invalidateTaskCache,
+  patchTaskInCache,
+  removeTaskFromCache,
   setCachedCalendars,
+  setCachedDatedTasks,
+  setCachedListTasks,
   setCachedTasks,
+  upsertTaskInCache,
 } from "../hooks/useTaskCache";
+import { fetchWidgetSnapshot } from "../hooks/useWidgetData";
 import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
 import {
   classifyWidgetError,
@@ -289,6 +297,208 @@ describe("useTaskCache", () => {
 
     invalidateTaskCache("cal_1");
     expect(getCachedTasks("cal_1", "scopeA")).toBeNull();
+  });
+
+  it("reuses covering dated cache ranges and patches tasks across dated and someday caches", () => {
+    setCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17", [
+      {
+        id: "t_past",
+        calendarId: "cal_1",
+        text: "Past",
+        done: false,
+        date: "2026-09-15",
+      },
+      {
+        id: "t_today",
+        calendarId: "cal_1",
+        text: "Today",
+        done: false,
+        date: "2026-09-26",
+      },
+      {
+        id: "t_future",
+        calendarId: "cal_1",
+        text: "Far Future",
+        done: false,
+        date: "2026-10-15",
+      },
+    ]);
+    setCachedListTasks("cal_1", "list_read", [
+      {
+        id: "s_1",
+        calendarId: "cal_1",
+        text: "Read book",
+        done: false,
+        date: null,
+        listId: "list_read",
+      },
+    ]);
+
+    // Narrower window should be served from the covering cached range without API reads
+    const covered = getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-03");
+    expect(covered?.isStale).toBe(false);
+    expect(covered?.tasks.map((t) => t.id)).toEqual(["t_past", "t_today"]);
+
+    // Non-covered window misses cache
+    expect(getCachedDatedTasks("cal_1", "2026-08-01", "2026-10-03")).toBeNull();
+
+    // Moving a someday task onto a dated day updates both list and dated caches in place
+    patchTaskInCache(
+      "s_1",
+      (t) => ({ ...t, date: "2026-09-26", listId: null }),
+      "cal_1",
+    );
+    expect(getCachedListTasks("cal_1", "list_read")?.tasks).toHaveLength(0);
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "s_1",
+      ),
+    ).toBe(true);
+
+    // Upsert new task and remove task in place
+    upsertTaskInCache("cal_1", {
+      id: "t_new",
+      calendarId: "cal_1",
+      text: "New Task",
+      done: false,
+      date: "2026-09-26",
+    });
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "t_new",
+      ),
+    ).toBe(true);
+
+    removeTaskFromCache("t_new", "cal_1");
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "t_new",
+      ),
+    ).toBe(false);
+  });
+
+  it("shares cached calendars, colors, dated tasks, and someday lists across widgets to minimize read calls", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        calledUrls.push(url);
+        if (url.includes("/calendars")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "cal_w",
+                name: "Personal",
+                isDefault: true,
+                lists: [
+                  { id: "list_a", name: "Reading" },
+                  { id: "list_b", name: "Shopping" },
+                ],
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes("/custom-colors")) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url.includes("listId=list_a")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "sd_a",
+                  calendarId: "cal_w",
+                  text: "Book",
+                  done: false,
+                  date: null,
+                  listId: "list_a",
+                },
+              ],
+              nextDocId: null,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "d_1",
+                calendarId: "cal_w",
+                text: "Today task",
+                done: false,
+                date: "2026-09-26",
+              },
+            ],
+            nextDocId: null,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    // 1. Seed calendars/dated via today-tasks widget
+    setCachedCalendars([
+      {
+        id: "cal_w",
+        name: "Personal",
+        isDefault: true,
+        lists: [
+          { id: "list_a", name: "Reading" },
+          { id: "list_b", name: "Shopping" },
+        ],
+      },
+    ]);
+    await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      true,
+      false,
+      "",
+      true,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(0);
+    expect(calledUrls.filter((u) => u.includes("/custom-colors"))).toHaveLength(
+      1,
+    );
+    expect(calledUrls.filter((u) => u.includes("/tasks"))).toHaveLength(1);
+
+    // 2. activity-trend widget needs a subset window and no colors -> 0 additional API calls
+    const countBeforeActivity = calledUrls.length;
+    const trendSnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-03",
+      true,
+      false,
+      "",
+      false,
+    );
+    expect(trendSnap.tasks.map((t) => t.id)).toEqual(["d_1"]);
+    expect(calledUrls.length).toBe(countBeforeActivity);
+
+    // 3. someday-tasks widget with explicit list filter -> skips dated fetch and fetches ONLY list_a
+    const countBeforeSomeday = calledUrls.length;
+    const somedaySnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Reading",
+      true,
+    );
+    expect(somedaySnap.tasks.map((t) => t.id)).toEqual(["sd_a"]);
+    expect(calledUrls.length - countBeforeSomeday).toBe(1);
+    expect(calledUrls[calledUrls.length - 1]).toContain("listId=list_a");
   });
 });
 

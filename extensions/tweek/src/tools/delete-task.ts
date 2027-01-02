@@ -1,5 +1,8 @@
 import { Action, Tool } from "@raycast/api";
-import { invalidateTaskCache } from "../hooks/useTaskCache";
+import {
+  invalidateTaskCache,
+  removeTaskFromCache,
+} from "../hooks/useTaskCache";
 import { UpdateType } from "../types";
 import { delete_task } from "../utils/tweek-client";
 
@@ -45,7 +48,11 @@ export default async function deleteTaskTool(input: Input) {
       : undefined;
 
   const res = await delete_task(input.taskId, validUpdateType);
-  invalidateTaskCache();
+  if (validUpdateType && validUpdateType !== "only_this") {
+    invalidateTaskCache();
+  } else {
+    removeTaskFromCache(input.taskId);
+  }
   return {
     success: true,
     taskId: res.id,

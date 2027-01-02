@@ -197,13 +197,14 @@ export function MonthCalendarView({
   const windowFrom = gridDays[0];
   const windowTo = gridDays[gridDays.length - 1];
 
-  const { tasks, isLoading, isOffline, refreshTasks, createTask } = useTasks({
-    calendarId,
-    calendar: activeCalendar,
-    dateFrom: windowFrom,
-    dateTo: windowTo,
-    includeSomedayLists: false,
-  });
+  const { tasks, isLoading, isOffline, refreshTasks, syncTasks, createTask } =
+    useTasks({
+      calendarId,
+      calendar: activeCalendar,
+      dateFrom: windowFrom,
+      dateTo: windowTo,
+      includeSomedayLists: false,
+    });
 
   const tasksByDate = useMemo(
     () =>
@@ -329,7 +330,7 @@ export function MonthCalendarView({
                   <Action.Push
                     title="View Day Tasks"
                     icon={Icon.List}
-                    onPop={refreshTasks}
+                    onPop={syncTasks}
                     target={
                       <DayTasksView
                         date={cell.iso}

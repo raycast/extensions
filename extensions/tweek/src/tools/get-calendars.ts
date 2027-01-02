@@ -1,4 +1,9 @@
-import { getCachedCalendars, setCachedCalendars } from "../hooks/useTaskCache";
+import {
+  getCachedCalendars,
+  getCachedColors,
+  setCachedCalendars,
+  setCachedColors,
+} from "../hooks/useTaskCache";
 import { list_calendars, list_colors } from "../utils/tweek-client";
 
 /**
@@ -12,7 +17,11 @@ export default async function getCalendarsTool() {
     setCachedCalendars(calendars);
   }
 
-  const customColors = await list_colors().catch(() => []);
+  let customColors = getCachedColors(false);
+  if (customColors === null) {
+    customColors = await list_colors().catch(() => []);
+    setCachedColors(customColors);
+  }
 
   return {
     calendars: calendars.map((c) => ({

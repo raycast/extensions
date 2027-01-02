@@ -1,6 +1,13 @@
 import { getPreferenceValues } from "@raycast/api";
 import { resolveDefaultCalendar } from "../hooks/useCalendars";
-import { getCachedCalendars, setCachedCalendars } from "../hooks/useTaskCache";
+import {
+  getCachedCalendars,
+  getCachedDatedTasks,
+  getCachedListTasks,
+  setCachedCalendars,
+  setCachedDatedTasks,
+  setCachedListTasks,
+} from "../hooks/useTaskCache";
 import { TweekTask } from "../types";
 import {
   addDaysISO,
@@ -88,24 +95,46 @@ export default async function getTasksTool(input: Input = {}) {
   let tasks: TweekTask[] = [];
 
   if (input.preset === "someday") {
-    const listResults = await Promise.all(
-      (targetCal.lists || []).map((l) =>
-        list_tasks({
-          calendarId: targetCal.id,
-          listId: l.id,
-          expand: false,
-        }).catch(() => ({ data: [] as TweekTask[] })),
-      ),
+    const visibleLists = (targetCal.lists || []).filter(
+      (l) => !l.hidden && !l.webHidden,
     );
-    tasks = listResults.flatMap((r) => r.data);
+    const listResults = await Promise.all(
+      visibleLists.map(async (l) => {
+        const cached = getCachedListTasks(targetCal.id, l.id, false);
+        if (cached) return cached.tasks;
+        try {
+          const res = await list_tasks({
+            calendarId: targetCal.id,
+            listId: l.id,
+            expand: false,
+          });
+          setCachedListTasks(targetCal.id, l.id, res.data);
+          return res.data;
+        } catch {
+          return [] as TweekTask[];
+        }
+      }),
+    );
+    tasks = listResults.flat();
   } else {
-    const dated = await list_tasks({
-      calendarId: targetCal.id,
-      dateFrom,
-      dateTo,
-      expand: true,
-    });
-    tasks = dated.data;
+    const cachedDated =
+      dateFrom && dateTo
+        ? getCachedDatedTasks(targetCal.id, dateFrom, dateTo, false)
+        : null;
+    if (cachedDated) {
+      tasks = cachedDated.tasks;
+    } else {
+      const dated = await list_tasks({
+        calendarId: targetCal.id,
+        dateFrom,
+        dateTo,
+        expand: true,
+      });
+      if (dateFrom && dateTo) {
+        setCachedDatedTasks(targetCal.id, dateFrom, dateTo, dated.data);
+      }
+      tasks = dated.data;
+    }
   }
 
   if (input.preset === "overdue") {

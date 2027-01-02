@@ -1,5 +1,5 @@
 import { Alert, confirmAlert, Icon, showToast, Toast } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BulkUpdateItem,
   CreateTaskInput,
@@ -8,7 +8,7 @@ import {
   UpdateTaskInput,
   UpdateType,
 } from "../types";
-import { getDashboardFetchWindowISO } from "../utils/date-utils";
+import { getDashboardFetchWindowISO, getTodayISO } from "../utils/date-utils";
 import {
   bulk_complete_tasks,
   bulk_create_tasks,
@@ -21,9 +21,15 @@ import {
   update_task,
 } from "../utils/tweek-client";
 import {
-  getCachedTasks,
+  dedupeInFlight,
+  getCachedDatedTasks,
+  getCachedListTasks,
   invalidateTaskCache,
-  setCachedTasks,
+  patchTaskInCache,
+  removeTaskFromCache,
+  setCachedDatedTasks,
+  setCachedListTasks,
+  upsertTaskInCache,
 } from "./useTaskCache";
 
 export interface UseTasksOptions {
@@ -32,6 +38,41 @@ export interface UseTasksOptions {
   dateFrom?: string;
   dateTo?: string;
   includeSomedayLists?: boolean;
+}
+
+function mergeTaskLists(lists: TweekTask[][]): TweekTask[] {
+  const mergedMap = new Map<string, TweekTask>();
+  for (const list of lists) {
+    for (const t of list) {
+      mergedMap.set(t.id, t);
+    }
+  }
+  return Array.from(mergedMap.values());
+}
+
+function buildLocalTaskFromInput(
+  id: string,
+  input: CreateTaskInput,
+): TweekTask {
+  return {
+    id,
+    calendarId: input.calendarId,
+    text: input.text.trim(),
+    done: input.done ?? false,
+    date: input.listId ? null : (input.date ?? getTodayISO()),
+    listId: input.listId ?? null,
+    color: input.color || "blank",
+    note: input.note,
+    notifyAt: input.notifyAt,
+    checklist: input.checklist
+      ? input.checklist.map((item, idx) => ({
+          id: item.id || `sub_${Date.now()}_${idx}`,
+          text: item.text,
+          done: item.done ?? false,
+        }))
+      : undefined,
+    gcal: input.gcal,
+  };
 }
 
 export function useTasks({
@@ -44,12 +85,61 @@ export function useTasks({
   const defaultWindow = getDashboardFetchWindowISO();
   const effectiveDateFrom = dateFrom || defaultWindow.dateFrom;
   const effectiveDateTo = dateTo || defaultWindow.dateTo;
-  const cacheScope = `${effectiveDateFrom}_${effectiveDateTo}_${includeSomedayLists ? "withLists" : "datedOnly"}`;
+
+  // Derive a primitive key for visible someday lists so object-identity changes
+  // on `calendar` (e.g. after calendar metadata refresh) never trigger redundant fetches.
+  const visibleListIdsKey =
+    includeSomedayLists && calendar?.lists
+      ? calendar.lists
+          .filter((l) => !l.hidden && !l.webHidden)
+          .map((l) => l.id)
+          .join(",")
+      : "";
+
+  const visibleListIds = useMemo(
+    () => (visibleListIdsKey ? visibleListIdsKey.split(",") : []),
+    [visibleListIdsKey],
+  );
+
+  const readSnapshotFromCache = useCallback(
+    (allowStale: boolean) => {
+      if (!calendarId) {
+        return { tasks: [] as TweekTask[], allFresh: false, hasAny: false };
+      }
+
+      const dated = getCachedDatedTasks(
+        calendarId,
+        effectiveDateFrom,
+        effectiveDateTo,
+        allowStale,
+      );
+      const listEntries = visibleListIds.map((listId) =>
+        getCachedListTasks(calendarId, listId, allowStale),
+      );
+
+      const allFresh =
+        Boolean(dated && !dated.isStale) &&
+        listEntries.every((entry) => Boolean(entry && !entry.isStale));
+      const hasAny =
+        Boolean(dated) || listEntries.some((entry) => Boolean(entry));
+
+      const taskLists: TweekTask[][] = [];
+      if (dated) taskLists.push(dated.tasks);
+      for (const entry of listEntries) {
+        if (entry) taskLists.push(entry.tasks);
+      }
+
+      return {
+        tasks: mergeTaskLists(taskLists),
+        allFresh,
+        hasAny,
+      };
+    },
+    [calendarId, effectiveDateFrom, effectiveDateTo, visibleListIds],
+  );
 
   const [tasks, setTasks] = useState<TweekTask[]>(() => {
-    if (!calendarId) return [];
-    const cached = getCachedTasks(calendarId, cacheScope, true);
-    return cached ? cached.tasks : [];
+    return readSnapshotFromCache(true).tasks;
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(false);
@@ -64,42 +154,80 @@ export function useTasks({
       if (!calendarId) return;
       const fetchId = ++latestFetchIdRef.current;
 
-      const cached = getCachedTasks(calendarId, cacheScope, true);
-      if (cached && !forceRefresh) {
-        setTasks(cached.tasks);
-        setIsOffline(false);
+      if (!forceRefresh) {
+        const freshSnapshot = readSnapshotFromCache(false);
+        if (freshSnapshot.allFresh) {
+          setTasks(freshSnapshot.tasks);
+          setIsOffline(false);
+          setError(null);
+          setIsLoading(false);
+          return;
+        }
+
+        const staleSnapshot = readSnapshotFromCache(true);
+        if (staleSnapshot.hasAny) {
+          setTasks(staleSnapshot.tasks);
+          setIsOffline(false);
+        }
       }
 
       setIsLoading(true);
       setError(null);
 
       try {
-        // 1. Fetch dated tasks (with recurring occurrences expanded)
-        const datedPromise = list_tasks({
-          calendarId,
-          dateFrom: effectiveDateFrom,
-          dateTo: effectiveDateTo,
-          expand: true,
-        });
+        // 1. Reuse fresh dated cache unless forceRefresh; otherwise fetch dated tasks
+        const freshDated = forceRefresh
+          ? null
+          : getCachedDatedTasks(
+              calendarId,
+              effectiveDateFrom,
+              effectiveDateTo,
+              false,
+            );
 
-        // 2. Optionally fetch someday lists for this calendar
-        const somedayPromises =
-          includeSomedayLists && calendar?.lists && calendar.lists.length > 0
-            ? calendar.lists
-                .filter((l) => !l.hidden && !l.webHidden)
-                .map((list) =>
-                  list_tasks({
-                    calendarId,
-                    listId: list.id,
-                    expand: false,
-                  }).catch(() => ({
-                    data: [] as TweekTask[],
-                    nextDocId: null,
-                  })),
-                )
-            : [];
+        const datedPromise: Promise<TweekTask[]> = freshDated
+          ? Promise.resolve(freshDated.tasks)
+          : dedupeInFlight(
+              `dated_${calendarId}_${effectiveDateFrom}_${effectiveDateTo}`,
+              async () => {
+                const res = await list_tasks({
+                  calendarId,
+                  dateFrom: effectiveDateFrom,
+                  dateTo: effectiveDateTo,
+                  expand: true,
+                });
+                setCachedDatedTasks(
+                  calendarId,
+                  effectiveDateFrom,
+                  effectiveDateTo,
+                  res.data,
+                );
+                return res.data;
+              },
+            );
 
-        const [datedResult, ...somedayResults] = await Promise.all([
+        // 2. Fetch only missing/stale someday lists
+        const somedayPromises: Promise<TweekTask[]>[] = visibleListIds.map(
+          (listId) => {
+            const freshList = forceRefresh
+              ? null
+              : getCachedListTasks(calendarId, listId, false);
+            if (freshList) {
+              return Promise.resolve(freshList.tasks);
+            }
+            return dedupeInFlight(`list_${calendarId}_${listId}`, async () => {
+              const res = await list_tasks({
+                calendarId,
+                listId,
+                expand: false,
+              });
+              setCachedListTasks(calendarId, listId, res.data);
+              return res.data;
+            }).catch(() => [] as TweekTask[]);
+          },
+        );
+
+        const [datedTasks, ...somedayTaskLists] = await Promise.all([
           datedPromise,
           ...somedayPromises,
         ]);
@@ -109,28 +237,17 @@ export function useTasks({
           return;
         }
 
-        const mergedMap = new Map<string, TweekTask>();
-        for (const t of datedResult.data) {
-          mergedMap.set(t.id, t);
-        }
-        for (const sr of somedayResults) {
-          for (const t of sr.data) {
-            mergedMap.set(t.id, t);
-          }
-        }
-
-        const mergedTasks = Array.from(mergedMap.values());
+        const mergedTasks = mergeTaskLists([datedTasks, ...somedayTaskLists]);
         setTasks(mergedTasks);
-        setCachedTasks(calendarId, mergedTasks, cacheScope);
         setIsOffline(false);
       } catch (err) {
         if (fetchId !== latestFetchIdRef.current) {
           return;
         }
-        const stale = getCachedTasks(calendarId, cacheScope, true);
+        const stale = readSnapshotFromCache(true);
         const msg =
           err instanceof Error ? err.message : "Failed to load tasks.";
-        if (stale) {
+        if (stale.hasAny) {
           setTasks(stale.tasks);
           setIsOffline(true);
           await showToast({
@@ -154,11 +271,10 @@ export function useTasks({
     },
     [
       calendarId,
-      cacheScope,
       effectiveDateFrom,
       effectiveDateTo,
-      includeSomedayLists,
-      calendar,
+      visibleListIds,
+      readSnapshotFromCache,
     ],
   );
 
@@ -167,6 +283,27 @@ export function useTasks({
       void fetchTasks(false);
     }
   }, [calendarId, fetchTasks]);
+
+  const taskBelongsInCurrentView = useCallback(
+    (task: TweekTask) => {
+      if (task.calendarId !== calendarId) return false;
+      if (task.date) {
+        return task.date >= effectiveDateFrom && task.date <= effectiveDateTo;
+      }
+      return Boolean(
+        includeSomedayLists &&
+        task.listId &&
+        visibleListIds.includes(task.listId),
+      );
+    },
+    [
+      calendarId,
+      effectiveDateFrom,
+      effectiveDateTo,
+      includeSomedayLists,
+      visibleListIds,
+    ],
+  );
 
   const handleCreateTask = useCallback(
     async (input: CreateTaskInput) => {
@@ -177,8 +314,21 @@ export function useTasks({
 
       try {
         const created = await create_task(input);
-        invalidateTaskCache(input.calendarId);
-        await fetchTasks(true);
+        const isRecurring = typeof input.freq === "number" && input.freq > 0;
+
+        if (isRecurring) {
+          invalidateTaskCache(input.calendarId);
+          if (input.calendarId === calendarId) {
+            await fetchTasks(true);
+          }
+        } else {
+          const newTask = buildLocalTaskFromInput(created.id, input);
+          upsertTaskInCache(input.calendarId, newTask);
+          if (taskBelongsInCurrentView(newTask)) {
+            setTasks((prev) => [...prev, newTask]);
+          }
+        }
+
         toast.style = Toast.Style.Success;
         toast.title = "Task Created";
         toast.message = input.text;
@@ -190,7 +340,7 @@ export function useTasks({
         throw err;
       }
     },
-    [fetchTasks],
+    [calendarId, fetchTasks, taskBelongsInCurrentView],
   );
 
   const handleUpdateTask = useCallback(
@@ -199,23 +349,21 @@ export function useTasks({
       updates: UpdateTaskInput & { originalCalendarId?: string },
       updateType?: UpdateType,
     ) => {
+      const applyLocalPatch = (t: TweekTask): TweekTask => ({
+        ...t,
+        ...updates,
+        checklist: updates.checklist
+          ? updates.checklist.map((item, idx) => ({
+              id: item.id || `opt_${idx}`,
+              text: item.text,
+              done: item.done ?? false,
+            }))
+          : t.checklist,
+      });
+
       // Optimistic UI update
       setTasks((prev) =>
-        prev.map((t) =>
-          t.id === taskId
-            ? {
-                ...t,
-                ...updates,
-                checklist: updates.checklist
-                  ? updates.checklist.map((item, idx) => ({
-                      id: item.id || `opt_${idx}`,
-                      text: item.text,
-                      done: item.done ?? false,
-                    }))
-                  : t.checklist,
-              }
-            : t,
-        ),
+        prev.map((t) => (t.id === taskId ? applyLocalPatch(t) : t)),
       );
 
       const toast = await showToast({
@@ -225,11 +373,30 @@ export function useTasks({
 
       try {
         await update_task(taskId, updates, updateType);
-        invalidateTaskCache(calendarId);
-        if (updates.calendarId && updates.calendarId !== calendarId) {
-          invalidateTaskCache(updates.calendarId);
+
+        const isCrossCalendar = Boolean(
+          updates.calendarId && updates.calendarId !== calendarId,
+        );
+        const isSeriesUpdate = Boolean(
+          updateType && updateType !== "only_this",
+        );
+        const isRecurrenceChange = updates.freq !== undefined;
+
+        if (isCrossCalendar || isSeriesUpdate || isRecurrenceChange) {
+          invalidateTaskCache(calendarId);
+          if (updates.calendarId && updates.calendarId !== calendarId) {
+            invalidateTaskCache(updates.calendarId);
+          }
+          await fetchTasks(true);
+        } else {
+          patchTaskInCache(taskId, applyLocalPatch, calendarId);
+          setTasks((prev) =>
+            prev.filter((t) =>
+              t.id === taskId ? taskBelongsInCurrentView(t) : true,
+            ),
+          );
         }
-        await fetchTasks(true);
+
         toast.style = Toast.Style.Success;
         toast.title = "Task Updated";
       } catch (err) {
@@ -240,7 +407,7 @@ export function useTasks({
         throw err;
       }
     },
-    [calendarId, fetchTasks],
+    [calendarId, fetchTasks, taskBelongsInCurrentView],
   );
 
   const handleToggleComplete = useCallback(
@@ -252,13 +419,16 @@ export function useTasks({
 
       try {
         await complete_task(task.id, nextDone, updateType);
-        setTasks((prev) => {
-          const nextList = prev.map((t) =>
-            t.id === task.id ? { ...t, done: nextDone } : t,
+        if (updateType && updateType !== "only_this") {
+          invalidateTaskCache(calendarId);
+          await fetchTasks(true);
+        } else {
+          patchTaskInCache(
+            task.id,
+            (t) => ({ ...t, done: nextDone }),
+            calendarId,
           );
-          setCachedTasks(calendarId, nextList, cacheScope);
-          return nextList;
-        });
+        }
         await showToast({
           style: Toast.Style.Success,
           title: nextDone ? "Marked Completed" : "Marked Pending",
@@ -273,7 +443,7 @@ export function useTasks({
         });
       }
     },
-    [calendarId, cacheScope, fetchTasks],
+    [calendarId, fetchTasks],
   );
 
   const handleDeleteTask = useCallback(
@@ -297,8 +467,12 @@ export function useTasks({
 
       try {
         await delete_task(task.id, updateType);
-        invalidateTaskCache(calendarId);
-        await fetchTasks(true);
+        if (updateType && updateType !== "only_this") {
+          invalidateTaskCache(calendarId);
+          await fetchTasks(true);
+        } else {
+          removeTaskFromCache(task.id, calendarId);
+        }
         await showToast({
           style: Toast.Style.Success,
           title: "Task Deleted",
@@ -349,8 +523,19 @@ export function useTasks({
 
       const res = await bulk_complete_tasks(ids, done);
       clearSelection();
-      invalidateTaskCache(calendarId);
-      await fetchTasks(true);
+
+      const succeededIds = new Set(res.succeeded.map((s) => s.id));
+      for (const id of succeededIds) {
+        patchTaskInCache(id, (t) => ({ ...t, done }), calendarId);
+      }
+      setTasks((prev) =>
+        prev.map((t) => (succeededIds.has(t.id) ? { ...t, done } : t)),
+      );
+
+      if (res.failed.length > 0) {
+        invalidateTaskCache(calendarId);
+        await fetchTasks(true);
+      }
 
       toast.style =
         res.failed.length > 0 ? Toast.Style.Failure : Toast.Style.Success;
@@ -378,14 +563,54 @@ export function useTasks({
       }));
       const res = await bulk_update_tasks(updates);
       clearSelection();
-      invalidateTaskCache(calendarId);
-      await fetchTasks(true);
+
+      const needsRefetch =
+        res.failed.length > 0 ||
+        Boolean(fields.calendarId && fields.calendarId !== calendarId) ||
+        Boolean(fields.updateType && fields.updateType !== "only_this") ||
+        fields.freq !== undefined;
+
+      if (needsRefetch) {
+        invalidateTaskCache(calendarId);
+        await fetchTasks(true);
+      } else {
+        const succeededIds = new Set(res.succeeded.map((s) => s.id));
+        const { updateType: _ut, ...patchFields } = fields;
+        void _ut;
+        const applyPatch = (t: TweekTask): TweekTask => ({
+          ...t,
+          ...patchFields,
+          checklist: patchFields.checklist
+            ? patchFields.checklist.map((item, idx) => ({
+                id: item.id || `opt_${idx}`,
+                text: item.text,
+                done: item.done ?? false,
+              }))
+            : t.checklist,
+        });
+        for (const id of succeededIds) {
+          patchTaskInCache(id, applyPatch, calendarId);
+        }
+        setTasks((prev) =>
+          prev
+            .map((t) => (succeededIds.has(t.id) ? applyPatch(t) : t))
+            .filter((t) =>
+              succeededIds.has(t.id) ? taskBelongsInCurrentView(t) : true,
+            ),
+        );
+      }
 
       toast.style =
         res.failed.length > 0 ? Toast.Style.Failure : Toast.Style.Success;
       toast.title = `Updated ${res.succeeded.length}/${ids.length} tasks`;
     },
-    [calendarId, clearSelection, fetchTasks, selectedTaskIds],
+    [
+      calendarId,
+      clearSelection,
+      fetchTasks,
+      selectedTaskIds,
+      taskBelongsInCurrentView,
+    ],
   );
 
   const handleBulkDelete = useCallback(async () => {
@@ -411,8 +636,17 @@ export function useTasks({
 
     const res = await bulk_delete_tasks(ids);
     clearSelection();
-    invalidateTaskCache(calendarId);
-    await fetchTasks(true);
+
+    const succeededIds = new Set(res.succeeded.map((s) => s.id));
+    for (const id of succeededIds) {
+      removeTaskFromCache(id, calendarId);
+    }
+    setTasks((prev) => prev.filter((t) => !succeededIds.has(t.id)));
+
+    if (res.failed.length > 0) {
+      invalidateTaskCache(calendarId);
+      await fetchTasks(true);
+    }
 
     toast.style =
       res.failed.length > 0 ? Toast.Style.Failure : Toast.Style.Success;
@@ -427,14 +661,35 @@ export function useTasks({
         title: `Creating ${items.length} tasks...`,
       });
       const res = await bulk_create_tasks(items);
-      invalidateTaskCache(calendarId);
-      await fetchTasks(true);
+
+      const hasRecurring = items.some(
+        (item) => typeof item.freq === "number" && item.freq > 0,
+      );
+      if (hasRecurring || res.failed.length > 0) {
+        invalidateTaskCache(calendarId);
+        await fetchTasks(true);
+      } else {
+        const createdForView: TweekTask[] = [];
+        for (const item of res.succeeded) {
+          const input = items[item.index];
+          if (!input) continue;
+          const newTask = buildLocalTaskFromInput(item.id, input);
+          upsertTaskInCache(input.calendarId, newTask);
+          if (taskBelongsInCurrentView(newTask)) {
+            createdForView.push(newTask);
+          }
+        }
+        if (createdForView.length > 0) {
+          setTasks((prev) => [...prev, ...createdForView]);
+        }
+      }
+
       toast.style =
         res.failed.length > 0 ? Toast.Style.Failure : Toast.Style.Success;
       toast.title = `Created ${res.succeeded.length}/${items.length} tasks`;
       return res;
     },
-    [calendarId, fetchTasks],
+    [calendarId, fetchTasks, taskBelongsInCurrentView],
   );
 
   return {
@@ -443,6 +698,7 @@ export function useTasks({
     isOffline,
     error,
     refreshTasks: () => fetchTasks(true),
+    syncTasks: () => fetchTasks(false),
     createTask: handleCreateTask,
     updateTask: handleUpdateTask,
     toggleComplete: handleToggleComplete,

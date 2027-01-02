@@ -1,8 +1,8 @@
 import { Cache } from "@raycast/api";
 import { TweekCalendar, TweekCustomColor, TweekTask } from "../types";
 
-const TASK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-const SESSION_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour session cache for calendars & colors
+export const TASK_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+export const SESSION_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours for calendars & colors
 
 interface CacheEnvelope<T> {
   timestamp: number;
@@ -10,8 +10,13 @@ interface CacheEnvelope<T> {
 }
 
 const memoryStore = new Map<string, string>();
+const inFlightRequests = new Map<string, Promise<unknown>>();
 let raycastCache: Cache | null = null;
 const KEYS_INDEX_KEY = "__task_cache_keys__";
+
+const DATED_KEY_REGEX =
+  /^tasks_(.+)_dated_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/;
+const LIST_KEY_REGEX = /^tasks_(.+)_list_(.+)$/;
 
 function getCacheInstance(): Cache | null {
   if (raycastCache) return raycastCache;
@@ -73,9 +78,9 @@ function readRawCache<T>(key: string): CacheEnvelope<T> | null {
   }
 }
 
-function writeRawCache<T>(key: string, data: T): void {
+function writeRawCache<T>(key: string, data: T, timestamp = Date.now()): void {
   const envelope: CacheEnvelope<T> = {
-    timestamp: Date.now(),
+    timestamp,
     data,
   };
   const serialized = JSON.stringify(envelope);
@@ -85,6 +90,26 @@ function writeRawCache<T>(key: string, data: T): void {
     rc.set(key, serialized);
     trackKey(key);
   }
+}
+
+/**
+ * Deduplicates concurrent in-flight async requests for the same key within the
+ * current process so parallel hooks/components share a single API call.
+ */
+export function dedupeInFlight<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+): Promise<T> {
+  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  if (existing) {
+    return existing;
+  }
+
+  const promise = fetcher().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
 }
 
 export function getCachedCalendars(allowStale = false): TweekCalendar[] | null {
@@ -117,6 +142,21 @@ export function getTaskCacheKey(calendarId: string, scope = "default"): string {
   return `tasks_${calendarId}_${scope}`;
 }
 
+export function getDatedTaskCacheKey(
+  calendarId: string,
+  dateFrom: string,
+  dateTo: string,
+): string {
+  return `tasks_${calendarId}_dated_${dateFrom}_${dateTo}`;
+}
+
+export function getListTaskCacheKey(
+  calendarId: string,
+  listId: string,
+): string {
+  return `tasks_${calendarId}_list_${listId}`;
+}
+
 export function getCachedTasks(
   calendarId: string,
   scope = "default",
@@ -144,6 +184,247 @@ export function setCachedTasks(
 ): void {
   const key = getTaskCacheKey(calendarId, scope);
   writeRawCache(key, tasks);
+}
+
+/**
+ * Looks up cached dated tasks for `[dateFrom, dateTo]`.
+ * First checks for an exact key match, then falls back to any cached dated
+ * window for the same calendar that completely covers `[dateFrom, dateTo]`
+ * (preferring the freshest entry), so widgets, dashboard, and AI tools share
+ * one fetch instead of making overlapping read calls.
+ */
+export function getCachedDatedTasks(
+  calendarId: string,
+  dateFrom: string,
+  dateTo: string,
+  allowStale = false,
+): { tasks: TweekTask[]; isStale: boolean; updatedAt: number } | null {
+  const now = Date.now();
+  const exactKey = getDatedTaskCacheKey(calendarId, dateFrom, dateTo);
+  const exactEnv = readRawCache<TweekTask[]>(exactKey);
+  if (exactEnv) {
+    const isStale = now - exactEnv.timestamp > TASK_CACHE_TTL_MS;
+    if (!isStale) {
+      return {
+        tasks: exactEnv.data,
+        isStale: false,
+        updatedAt: exactEnv.timestamp,
+      };
+    }
+  }
+
+  const prefix = `tasks_${calendarId}_dated_`;
+  const candidateKeys = new Set<string>(getTrackedKeys());
+  for (const k of memoryStore.keys()) {
+    candidateKeys.add(k);
+  }
+
+  let bestFresh: { tasks: TweekTask[]; updatedAt: number } | null = null;
+  let bestStale: { tasks: TweekTask[]; updatedAt: number } | null = exactEnv
+    ? { tasks: exactEnv.data, updatedAt: exactEnv.timestamp }
+    : null;
+
+  for (const key of candidateKeys) {
+    if (!key.startsWith(prefix) || key === exactKey) continue;
+    const match = DATED_KEY_REGEX.exec(key);
+    if (!match) continue;
+    const [, matchedCalId, cachedFrom, cachedTo] = match;
+    if (matchedCalId !== calendarId) continue;
+    if (cachedFrom > dateFrom || cachedTo < dateTo) continue;
+
+    const env = readRawCache<TweekTask[]>(key);
+    if (!env) continue;
+    const isStale = now - env.timestamp > TASK_CACHE_TTL_MS;
+    const sliced = env.data.filter(
+      (t) => Boolean(t.date) && t.date! >= dateFrom && t.date! <= dateTo,
+    );
+
+    if (!isStale) {
+      if (!bestFresh || env.timestamp > bestFresh.updatedAt) {
+        bestFresh = { tasks: sliced, updatedAt: env.timestamp };
+      }
+    } else if (allowStale) {
+      if (!bestStale || env.timestamp > bestStale.updatedAt) {
+        bestStale = { tasks: sliced, updatedAt: env.timestamp };
+      }
+    }
+  }
+
+  if (bestFresh) {
+    return {
+      tasks: bestFresh.tasks,
+      isStale: false,
+      updatedAt: bestFresh.updatedAt,
+    };
+  }
+
+  if (allowStale && bestStale) {
+    return {
+      tasks: bestStale.tasks,
+      isStale: true,
+      updatedAt: bestStale.updatedAt,
+    };
+  }
+
+  return null;
+}
+
+export function setCachedDatedTasks(
+  calendarId: string,
+  dateFrom: string,
+  dateTo: string,
+  tasks: TweekTask[],
+): void {
+  const key = getDatedTaskCacheKey(calendarId, dateFrom, dateTo);
+  writeRawCache(key, tasks);
+}
+
+export function getCachedListTasks(
+  calendarId: string,
+  listId: string,
+  allowStale = false,
+): { tasks: TweekTask[]; isStale: boolean; updatedAt: number } | null {
+  const key = getListTaskCacheKey(calendarId, listId);
+  const env = readRawCache<TweekTask[]>(key);
+  if (!env) return null;
+  const isStale = Date.now() - env.timestamp > TASK_CACHE_TTL_MS;
+  if (isStale && !allowStale) {
+    return null;
+  }
+  return {
+    tasks: env.data,
+    isStale,
+    updatedAt: env.timestamp,
+  };
+}
+
+export function setCachedListTasks(
+  calendarId: string,
+  listId: string,
+  tasks: TweekTask[],
+): void {
+  const key = getListTaskCacheKey(calendarId, listId);
+  writeRawCache(key, tasks);
+}
+
+function getAllMatchingTaskKeys(calendarId?: string): string[] {
+  const prefix = calendarId ? `tasks_${calendarId}_` : "tasks_";
+  const allKeys = new Set<string>(getTrackedKeys());
+  for (const k of memoryStore.keys()) {
+    allKeys.add(k);
+  }
+  return Array.from(allKeys).filter((k) => k.startsWith(prefix));
+}
+
+/**
+ * Inserts or updates a task across all matching cached entries for its calendar
+ * (handling moves between dated windows and someday lists) without triggering
+ * any API read calls.
+ */
+export function upsertTaskInCache(calendarId: string, task: TweekTask): void {
+  const keys = getAllMatchingTaskKeys(calendarId);
+  for (const key of keys) {
+    const env = readRawCache<TweekTask[]>(key);
+    if (!env) continue;
+
+    const datedMatch = DATED_KEY_REGEX.exec(key);
+    if (datedMatch) {
+      const [, , cachedFrom, cachedTo] = datedMatch;
+      const belongsHere =
+        Boolean(task.date) &&
+        task.date! >= cachedFrom &&
+        task.date! <= cachedTo;
+      const idx = env.data.findIndex((t) => t.id === task.id);
+      let nextData: TweekTask[] | null = null;
+      if (belongsHere) {
+        nextData =
+          idx >= 0
+            ? env.data.map((t, i) => (i === idx ? task : t))
+            : [...env.data, task];
+      } else if (idx >= 0) {
+        nextData = env.data.filter((t) => t.id !== task.id);
+      }
+      if (nextData) {
+        writeRawCache(key, nextData, env.timestamp);
+      }
+      continue;
+    }
+
+    const listMatch = LIST_KEY_REGEX.exec(key);
+    if (listMatch) {
+      const [, , cachedListId] = listMatch;
+      const belongsHere = !task.date && task.listId === cachedListId;
+      const idx = env.data.findIndex((t) => t.id === task.id);
+      let nextData: TweekTask[] | null = null;
+      if (belongsHere) {
+        nextData =
+          idx >= 0
+            ? env.data.map((t, i) => (i === idx ? task : t))
+            : [...env.data, task];
+      } else if (idx >= 0) {
+        nextData = env.data.filter((t) => t.id !== task.id);
+      }
+      if (nextData) {
+        writeRawCache(key, nextData, env.timestamp);
+      }
+      continue;
+    }
+
+    // Legacy generic scope key
+    const idx = env.data.findIndex((t) => t.id === task.id);
+    if (idx >= 0) {
+      const nextData = env.data.map((t, i) => (i === idx ? task : t));
+      writeRawCache(key, nextData, env.timestamp);
+    }
+  }
+}
+
+/**
+ * Patches an existing task in-place across all cached entries (and moves it
+ * between dated/list caches if its date or listId changed).
+ */
+export function patchTaskInCache(
+  taskId: string,
+  updater: (task: TweekTask) => TweekTask,
+  calendarId?: string,
+): void {
+  const keys = getAllMatchingTaskKeys(calendarId);
+  let foundTask: TweekTask | null = null;
+  let foundCalendarId = calendarId;
+
+  for (const key of keys) {
+    const env = readRawCache<TweekTask[]>(key);
+    if (!env) continue;
+    const match = env.data.find((t) => t.id === taskId);
+    if (match) {
+      foundTask = match;
+      foundCalendarId = match.calendarId || foundCalendarId;
+      break;
+    }
+  }
+
+  if (!foundTask || !foundCalendarId) return;
+  const updated = updater(foundTask);
+  upsertTaskInCache(foundCalendarId, updated);
+}
+
+/**
+ * Removes a task from all matching cached entries in-place without forcing a
+ * full re-fetch.
+ */
+export function removeTaskFromCache(taskId: string, calendarId?: string): void {
+  const keys = getAllMatchingTaskKeys(calendarId);
+  for (const key of keys) {
+    const env = readRawCache<TweekTask[]>(key);
+    if (!env) continue;
+    if (env.data.some((t) => t.id === taskId)) {
+      writeRawCache(
+        key,
+        env.data.filter((t) => t.id !== taskId),
+        env.timestamp,
+      );
+    }
+  }
 }
 
 export function invalidateTaskCache(calendarId?: string): void {
@@ -180,6 +461,13 @@ export function useTaskCache() {
     setCachedColors,
     getCachedTasks,
     setCachedTasks,
+    getCachedDatedTasks,
+    setCachedDatedTasks,
+    getCachedListTasks,
+    setCachedListTasks,
+    upsertTaskInCache,
+    patchTaskInCache,
+    removeTaskFromCache,
     invalidateTaskCache,
   };
 }
