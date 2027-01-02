@@ -1,5 +1,9 @@
 # In The Timezone Changelog
 
+## [Readable Timeline Text] - {PR_MERGE_DATE}
+
+- Fixed city names, times and the date being unreadable when the timeline's colors don't match the Raycast window, such as light text on a light window; the timeline now has its own background
+
 ## [Timeline Redesign] - 2026-10-21
 
 - The timeline is now drawn as a graphic instead of monospace text, so it no longer wraps, and fills the full width
