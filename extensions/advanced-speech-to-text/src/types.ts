@@ -31,24 +31,7 @@ export type ResponseFormat = "text" | "verbose_json" | "srt" | "vtt";
 
 export type FormatMode = "email" | "slack" | "report" | "original";
 
-export type TranscriptionState =
-  | "idle"
-  | "recording"
-  | "transcribing"
-  | "completed"
-  | "formatting"
-  | "error";
-
-export interface Preferences {
-  openaiApiKey: string;
-  model: WhisperModel;
-  language: string;
-  prompt?: string;
-  temperature?: number;
-  customPromptEmail?: string;
-  customPromptSlack?: string;
-  customPromptReport?: string;
-}
+export type TranscriptionState = "idle" | "recording" | "transcribing" | "completed" | "formatting" | "error";
 
 export interface TranscriptionMetadata {
   language?: string;

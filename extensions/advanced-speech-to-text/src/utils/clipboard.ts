@@ -3,10 +3,7 @@ import { Clipboard, showHUD } from "@raycast/api";
 /**
  * Copy text to clipboard and show confirmation
  */
-export async function copyToClipboard(
-  text: string,
-  message?: string,
-): Promise<void> {
+export async function copyToClipboard(text: string, message?: string): Promise<void> {
   await Clipboard.copy(text);
   if (message) {
     await showHUD(message);
@@ -25,7 +22,7 @@ export async function copyAndPaste(text: string): Promise<void> {
   try {
     await Clipboard.paste(text);
     await showHUD("✅ Text copied and automatically inserted");
-  } catch (error) {
+  } catch {
     await showHUD("📋 Text copied to clipboard (paste with Cmd+V)");
   }
 }

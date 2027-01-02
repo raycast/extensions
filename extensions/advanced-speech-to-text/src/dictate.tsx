@@ -1,26 +1,26 @@
-import { useState, useEffect } from "react";
 import {
   Action,
   ActionPanel,
-  List,
   Detail,
-  showToast,
+  Icon,
+  LaunchType,
+  List,
   Toast,
   getPreferenceValues,
+  launchCommand,
+  openExtensionPreferences,
   popToRoot,
-  Icon,
+  showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { useAudioRecorder } from "./hooks/useAudioRecorder";
-import { transcribeAudio } from "./utils/openai";
-import {
-  copyAndPaste,
-  copyToClipboard,
-  formatTranscriptionText,
-} from "./utils/clipboard";
-import { formatTextWithChatGPT } from "./utils/formatters";
-import { Preferences, TranscriptionState, FormatMode } from "./types";
-import { formatDuration } from "./utils/time";
+import { FormatMode, TranscriptionState } from "./types";
+import { copyAndPaste, copyToClipboard, formatTranscriptionText } from "./utils/clipboard";
 import { getErrorMessage, showErrorToast } from "./utils/errors";
+import { formatTextWithChatGPT } from "./utils/formatters";
+import { transcribeAudio } from "./utils/openai";
+import { formatDuration } from "./utils/time";
 
 export default function Dictate() {
   const preferences = getPreferenceValues<Preferences>();
@@ -28,30 +28,55 @@ export default function Dictate() {
     isRecording,
     recordingDuration,
     recordingPath,
+    error: recorderError,
     startRecording,
     stopRecording,
+    cancelRecording,
   } = useAudioRecorder();
 
-  const [transcriptionState, setTranscriptionState] =
-    useState<TranscriptionState>("idle");
+  const [transcriptionState, setTranscriptionState] = useState<TranscriptionState>("idle");
   const [transcription, setTranscription] = useState<string>("");
   const [formattedText, setFormattedText] = useState<string>("");
   const [currentFormat, setCurrentFormat] = useState<FormatMode>("original");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [searchText, setSearchText] = useState<string>("");
+  const isCancelledRef = useRef(false);
 
-  // Auto-start recording when component loads
   useEffect(() => {
+    if (recorderError && !isCancelledRef.current) {
+      setTranscriptionState("error");
+      setErrorMessage(recorderError);
+    }
+  }, [recorderError]);
+
+  useEffect(() => {
+    let unmounted = false;
+
     const autoStart = async () => {
+      if (!preferences.openaiApiKey?.trim()) {
+        setTranscriptionState("error");
+        setErrorMessage(
+          "OpenAI API key is required for Dictate. Add it in Extension Preferences, or run Toggle Live Glass Dictate with a Google Gemini API key.",
+        );
+        return;
+      }
+
       try {
+        isCancelledRef.current = false;
         setTranscriptionState("recording");
         await startRecording();
+        if (unmounted || isCancelledRef.current) {
+          return;
+        }
         await showToast({
           style: Toast.Style.Success,
           title: "Recording Started",
           message: "Speak now. Press Enter to stop and transcribe.",
         });
       } catch (err) {
+        if (unmounted || isCancelledRef.current) {
+          return;
+        }
         setTranscriptionState("error");
         const errorMsg = getErrorMessage(err);
         setErrorMessage(errorMsg);
@@ -60,11 +85,16 @@ export default function Dictate() {
     };
 
     autoStart();
+    return () => {
+      unmounted = true;
+    };
   }, []);
 
-  // Auto-transcribe when recording stops
   useEffect(() => {
     const autoTranscribe = async () => {
+      if (isCancelledRef.current) {
+        return;
+      }
       if (!isRecording && recordingPath && transcriptionState === "recording") {
         setTranscriptionState("transcribing");
 
@@ -72,21 +102,17 @@ export default function Dictate() {
           await showToast({
             style: Toast.Style.Animated,
             title: "Transcribing...",
-            message: "Processing with " + preferences.model,
+            message: "Processing with " + (preferences.model || "gpt-4o-transcribe"),
           });
 
           const result = await transcribeAudio(recordingPath);
           const formattedResult = formatTranscriptionText(result);
           setTranscription(formattedResult);
 
-          // If a specific format was selected, format the text
           if (currentFormat !== "original") {
             setTranscriptionState("formatting");
             try {
-              const formatted = await formatTextWithChatGPT(
-                formattedResult,
-                currentFormat,
-              );
+              const formatted = await formatTextWithChatGPT(formattedResult, currentFormat);
               setFormattedText(formatted);
               await showToast({
                 style: Toast.Style.Success,
@@ -104,19 +130,14 @@ export default function Dictate() {
               title: "Done",
             });
 
-            // Auto-copy, paste, and close for original format (Stop and Transcribe)
             try {
               await copyAndPaste(formattedResult);
               await popToRoot();
               return;
-            } catch (err) {
-              await showToast({
-                style: Toast.Style.Failure,
-                title: "Paste Error",
-                message:
-                  "Could not insert text. Text is still available for manual copy/paste.",
+            } catch (pasteErr) {
+              await showFailureToast(pasteErr, {
+                title: "Could not insert text. Text is still available for manual copy/paste.",
               });
-              // Keep window open by setting state to completed
               setTranscriptionState("completed");
               setFormattedText(formattedResult);
             }
@@ -133,7 +154,7 @@ export default function Dictate() {
     };
 
     autoTranscribe();
-  }, [isRecording, recordingPath, transcriptionState, currentFormat]);
+  }, [isRecording, recordingPath, transcriptionState, currentFormat, preferences.model]);
 
   const handleStopAndTranscribe = async () => {
     if (isRecording) {
@@ -190,11 +211,7 @@ export default function Dictate() {
         await copyAndPaste(formattedText);
         await popToRoot();
       } catch (err) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Paste Error",
-          message: "Could not insert text",
-        });
+        await showFailureToast(err, { title: "Could not insert text" });
       }
     }
   };
@@ -206,19 +223,38 @@ export default function Dictate() {
   };
 
   const handleCancelRecording = async () => {
-    if (isRecording) {
-      await stopRecording();
-    }
+    isCancelledRef.current = true;
+    setTranscriptionState("idle");
+    await cancelRecording();
     await popToRoot();
   };
 
   const handleNewRecording = async () => {
+    if (!preferences.openaiApiKey?.trim()) {
+      openExtensionPreferences();
+      return;
+    }
+    isCancelledRef.current = false;
     setTranscriptionState("recording");
     setTranscription("");
     setFormattedText("");
     setCurrentFormat("original");
     setErrorMessage("");
-    await startRecording();
+    try {
+      await startRecording();
+    } catch (err) {
+      setTranscriptionState("error");
+      setErrorMessage(getErrorMessage(err));
+      await showErrorToast("Error starting recording", err);
+    }
+  };
+
+  const handleLaunchLiveGlassDictate = async () => {
+    try {
+      await launchCommand({ name: "toggle-dictate", type: LaunchType.UserInitiated });
+    } catch (err) {
+      await showFailureToast(err, { title: "Could not start Toggle Live Glass Dictate" });
+    }
   };
 
   const getSearchPlaceholder = (): string => {
@@ -232,23 +268,6 @@ export default function Dictate() {
       return "Formatting...";
     }
     return "Type to search options...";
-  };
-
-  const getNavigationTitle = (): string => {
-    switch (transcriptionState) {
-      case "recording":
-        return "Listening...";
-      case "transcribing":
-        return "Transcribing...";
-      case "formatting":
-        return `Formatting`;
-      case "completed":
-        return "Done";
-      case "error":
-        return "Error";
-      default:
-        return "Dictate";
-    }
   };
 
   const formatModes = [
@@ -278,71 +297,40 @@ export default function Dictate() {
     },
   ];
 
-  // Show results view after transcription is completed
   if (transcriptionState === "completed") {
-    const markdown = formattedText;
-
     return (
       <Detail
-        navigationTitle="Transcription Result"
-        markdown={markdown}
+        markdown={formattedText}
         actions={
           <ActionPanel>
-            <Action
-              title="Paste to Selected Field"
-              onAction={handlePasteToSelectedField}
-              icon={Icon.Pencil}
-            />
-            <Action
-              title="Copy to Clipboard"
-              onAction={handleCopyAgain}
-              icon={Icon.Clipboard}
-            />
-            <Action
-              title="Format as Email"
-              onAction={() => handleFormatText("email")}
-              icon={Icon.Envelope}
-            />
-            <Action
-              title="Format for Slack"
-              onAction={() => handleFormatText("slack")}
-              icon={Icon.Message}
-            />
-            <Action
-              title="Format as Report"
-              onAction={() => handleFormatText("report")}
-              icon={Icon.Document}
-            />
-            <Action
-              title="Use Original"
-              onAction={() => handleFormatText("original")}
-              icon={Icon.Pencil}
-            />
-            <Action
-              title="New Recording"
-              onAction={handleNewRecording}
-              icon={Icon.Microphone}
-            />
+            <Action title="Paste to Selected Field" onAction={handlePasteToSelectedField} icon={Icon.Pencil} />
+            <Action title="Copy to Clipboard" onAction={handleCopyAgain} icon={Icon.Clipboard} />
+            <Action title="Format as Email" onAction={() => handleFormatText("email")} icon={Icon.Envelope} />
+            <Action title="Format for Slack" onAction={() => handleFormatText("slack")} icon={Icon.Message} />
+            <Action title="Format as Report" onAction={() => handleFormatText("report")} icon={Icon.Document} />
+            <Action title="Use Original" onAction={() => handleFormatText("original")} icon={Icon.Pencil} />
+            <Action title="New Recording" onAction={handleNewRecording} icon={Icon.Microphone} />
           </ActionPanel>
         }
       />
     );
   }
 
-  // Show error view
   if (transcriptionState === "error") {
     return (
-      <List navigationTitle="Error">
+      <List searchBarPlaceholder="Dictation setup or retry options...">
         <List.Item
-          title="Error"
+          title="OpenAI Dictation Error"
           icon={Icon.XMarkCircle}
           subtitle={errorMessage}
           actions={
             <ActionPanel>
+              <Action title="Try Again" onAction={handleNewRecording} icon={Icon.ArrowClockwise} />
+              <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
               <Action
-                title="Try Again"
-                onAction={handleNewRecording}
-                icon={Icon.ArrowClockwise}
+                title="Start Live Glass Dictate (Gemini)"
+                onAction={handleLaunchLiveGlassDictate}
+                icon={Icon.Microphone}
               />
             </ActionPanel>
           }
@@ -351,13 +339,10 @@ export default function Dictate() {
     );
   }
 
-  // Show recording/processing interface
   return (
     <List
-      navigationTitle={getNavigationTitle()}
       isLoading={
-        transcriptionState === "transcribing" ||
-        transcriptionState === "formatting"
+        transcriptionState === "idle" || transcriptionState === "transcribing" || transcriptionState === "formatting"
       }
       searchBarPlaceholder={getSearchPlaceholder()}
       filtering={transcriptionState === "recording"}
@@ -378,16 +363,12 @@ export default function Dictate() {
             accessories={[{ text: "Press Enter" }]}
             actions={
               <ActionPanel>
-                <Action
-                  title="Stop and Transcribe"
-                  onAction={handleStopAndTranscribe}
-                  icon={Icon.Stop}
-                />
+                <Action title="Stop and Transcribe" onAction={handleStopAndTranscribe} icon={Icon.Stop} />
                 <Action
                   title="Cancel Recording"
                   onAction={handleCancelRecording}
                   icon={Icon.XMarkCircle}
-                  shortcut={{ modifiers: ["cmd"], key: "." }}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
                 />
               </ActionPanel>
             }
@@ -404,16 +385,14 @@ export default function Dictate() {
                 <ActionPanel>
                   <Action
                     title={`Stop & Format as ${mode.title}`}
-                    onAction={() =>
-                      handleStopAndTranscribeWithFormat(mode.id as FormatMode)
-                    }
+                    onAction={() => handleStopAndTranscribeWithFormat(mode.id as FormatMode)}
                     icon={mode.icon}
                   />
                   <Action
                     title="Cancel Recording"
                     onAction={handleCancelRecording}
                     icon={Icon.XMarkCircle}
-                    shortcut={{ modifiers: ["cmd"], key: "." }}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
                   />
                 </ActionPanel>
               }

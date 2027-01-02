@@ -1,20 +1,18 @@
-import OpenAI from "openai";
-import { createReadStream } from "fs";
 import { getPreferenceValues } from "@raycast/api";
-import { ErrorTypes, Preferences, DetailedTranscriptionResult } from "../types";
+import { createReadStream } from "fs";
+import OpenAI from "openai";
+import { DetailedTranscriptionResult, ErrorTypes } from "../types";
 import { handleOpenAIError } from "./errors";
 
-export async function transcribeAudioDetailed(
-  filePath: string,
-): Promise<DetailedTranscriptionResult> {
+export async function transcribeAudioDetailed(filePath: string): Promise<DetailedTranscriptionResult> {
   const preferences = getPreferenceValues<Preferences>();
 
-  if (!preferences.openaiApiKey) {
+  if (!preferences.openaiApiKey?.trim()) {
     throw new Error(ErrorTypes.API_KEY_MISSING);
   }
 
   const openai = new OpenAI({
-    apiKey: preferences.openaiApiKey,
+    apiKey: preferences.openaiApiKey.trim(),
   });
 
   let audioFile: ReturnType<typeof createReadStream> | undefined;
@@ -22,13 +20,8 @@ export async function transcribeAudioDetailed(
   try {
     audioFile = createReadStream(filePath);
 
-    const transcription = await createTranscription(
-      openai,
-      audioFile,
-      preferences,
-    );
+    const transcription = await createTranscription(openai, audioFile, preferences);
 
-    // Since we always use text format, response will be a string
     if (typeof transcription === "string") {
       return {
         text: transcription.trim(),
@@ -39,8 +32,7 @@ export async function transcribeAudioDetailed(
     throw new Error("Unexpected response format from OpenAI");
   } catch (error) {
     console.error("OpenAI transcription error:", error);
-    handleOpenAIError(error);
-    throw error;
+    return handleOpenAIError(error);
   } finally {
     if (audioFile) {
       audioFile.destroy();
@@ -53,21 +45,17 @@ export async function transcribeAudio(filePath: string): Promise<string> {
   return result.text;
 }
 
-function createTranscription(
-  openai: OpenAI,
-  audioFile: ReturnType<typeof createReadStream>,
-  preferences: Preferences,
-) {
-  const rawTemperature = preferences.temperature ?? 0;
+function createTranscription(openai: OpenAI, audioFile: ReturnType<typeof createReadStream>, preferences: Preferences) {
+  const parsedTemperature = Number.parseFloat(String(preferences.temperature ?? "0"));
+  const rawTemperature = Number.isFinite(parsedTemperature) ? parsedTemperature : 0;
   const temperature = Math.max(0, Math.min(1, rawTemperature));
 
   return openai.audio.transcriptions.create({
     file: audioFile,
     model: preferences.model || "whisper-1",
-    language:
-      preferences.language === "auto" ? undefined : preferences.language,
+    language: !preferences.language || preferences.language === "auto" ? undefined : preferences.language,
     prompt: preferences.prompt?.trim() || undefined,
     response_format: "text",
-    temperature: temperature,
+    temperature,
   });
 }

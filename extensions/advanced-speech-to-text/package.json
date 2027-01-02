@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "advanced-speech-to-text",
   "title": "Advanced Speech to Text",
-  "description": "Dictate and transcribe speech to text with OpenAI models including GPT-4o-transcribe, and browse your recording history.",
+  "description": "Dictate and transcribe speech to text with Google Gemini live captions or OpenAI models, and search, polish, or paste your recording history.",
   "icon": "icon.png",
   "author": "inakitajes",
+  "contributors": [
+    "abrar_fahim"
+  ],
   "categories": [
     "Productivity"
   ],
@@ -13,30 +16,57 @@
     {
       "name": "dictate",
       "title": "Dictate",
-      "description": "Start recording immediately and auto-transcribe when stopped",
+      "description": "Start recording immediately and auto-transcribe with OpenAI when stopped.",
       "mode": "view"
+    },
+    {
+      "name": "toggle-dictate",
+      "title": "Toggle Live Glass Dictate",
+      "description": "Start or stop live Gemini dictation in a floating glass overlay and auto-paste the clean text.",
+      "mode": "no-view"
     },
     {
       "name": "recording-history",
       "title": "Recording History",
-      "description": "View and manage recording history",
+      "description": "Search, copy, paste, or re-polish your live dictations and audio recordings.",
       "mode": "view"
+    },
+    {
+      "name": "paste-last-clean",
+      "title": "Paste Last Clean Dictation",
+      "description": "Immediately paste your most recent cleaned live dictation at the active cursor.",
+      "mode": "no-view"
+    },
+    {
+      "name": "restart-helper",
+      "title": "Restart Glass Overlay Helper",
+      "description": "Stop and reset any active glass overlay helper session so the next live dictation starts fresh.",
+      "mode": "no-view"
     }
   ],
   "preferences": [
     {
       "name": "openaiApiKey",
       "type": "password",
-      "required": true,
+      "required": false,
       "title": "OpenAI API Key",
-      "description": "Your OpenAI API key"
+      "description": "Your OpenAI API key (required for the Dictate command).",
+      "placeholder": "sk-..."
+    },
+    {
+      "name": "geminiApiKey",
+      "type": "password",
+      "required": false,
+      "title": "Google Gemini API Key",
+      "description": "Your Google Gemini API key (required for Toggle Live Glass Dictate and AI Re-Polish).",
+      "placeholder": "AIza..."
     },
     {
       "name": "model",
       "type": "dropdown",
       "required": false,
       "title": "Whisper Model",
-      "description": "Select the transcription model",
+      "description": "Select the OpenAI transcription model",
       "default": "gpt-4o-transcribe",
       "data": [
         {
@@ -46,6 +76,46 @@
         {
           "title": "Whisper-1 (Large-v2) - Most accurate, 99+ languages",
           "value": "whisper-1"
+        }
+      ]
+    },
+    {
+      "name": "finishBehavior",
+      "title": "Live Overlay Finish Action",
+      "description": "Auto-paste the cleaned Gemini transcript immediately at your cursor, or review it inside the glass overlay first.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto_paste",
+      "data": [
+        {
+          "title": "Auto-Paste Clean Version Immediately",
+          "value": "auto_paste"
+        },
+        {
+          "title": "Review in Glass Overlay First (Enter to Paste)",
+          "value": "review_first"
+        }
+      ]
+    },
+    {
+      "name": "cleanupStyle",
+      "title": "Live Cleanup Mode",
+      "description": "Choose how filler words and spoken thoughts are cleaned during live Gemini dictation.",
+      "type": "dropdown",
+      "required": false,
+      "default": "smart",
+      "data": [
+        {
+          "title": "Smart Clean (Removes filler words & self-corrections)",
+          "value": "smart"
+        },
+        {
+          "title": "Smart + AI Agent Prompt Polish (Structures for coding agents)",
+          "value": "agent_prompt"
+        },
+        {
+          "title": "Verbatim (Exact spoken words)",
+          "value": "verbatim"
         }
       ]
     },
@@ -100,15 +170,47 @@
         {
           "title": "Russian",
           "value": "ru"
+        },
+        {
+          "title": "Bengali",
+          "value": "bn"
         }
       ]
+    },
+    {
+      "name": "customVocabulary",
+      "title": "Custom Vocabulary",
+      "description": "Comma-separated technical terms, project names, or jargon to recognize accurately during Gemini live dictation.",
+      "type": "textfield",
+      "required": false,
+      "default": "Raycast, OpenCode, GCP, Vertex AI, Cloud Run, TypeScript, Next.js, Kubernetes",
+      "placeholder": "Raycast, OpenCode, GCP, TypeScript..."
+    },
+    {
+      "name": "keepInClipboard",
+      "title": "Keep Live Clean Text in Clipboard",
+      "description": "Keep the cleaned live transcript copied in your clipboard after pasting so you can Cmd+V it again.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Copy clean text to clipboard as well"
+    },
+    {
+      "name": "appendTrailingSpace",
+      "title": "Trailing Space on Auto-Paste",
+      "description": "Adds a trailing space after auto-pasting live dictations so consecutive sentences don't join without a space.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Add trailing space after pasted sentence"
     },
     {
       "name": "prompt",
       "type": "textfield",
       "required": false,
       "title": "Custom Prompt",
-      "description": "Optional prompt to guide transcription style, terminology, or context"
+      "description": "Optional prompt to guide OpenAI transcription style, terminology, or context",
+      "placeholder": "Optional style or terminology hint..."
     },
     {
       "name": "temperature",
@@ -146,7 +248,8 @@
       "required": false,
       "title": "Custom Email Prompt",
       "description": "Custom prompt for email formatting (leave empty to use default)",
-      "default": ""
+      "default": "",
+      "placeholder": "Leave empty to use default email prompt"
     },
     {
       "name": "customPromptSlack",
@@ -154,7 +257,8 @@
       "required": false,
       "title": "Custom Slack Prompt",
       "description": "Custom prompt for Slack message formatting (leave empty to use default)",
-      "default": ""
+      "default": "",
+      "placeholder": "Leave empty to use default Slack prompt"
     },
     {
       "name": "customPromptReport",
@@ -162,29 +266,30 @@
       "required": false,
       "title": "Custom Report Prompt",
       "description": "Custom prompt for report formatting (leave empty to use default)",
-      "default": ""
+      "default": "",
+      "placeholder": "Leave empty to use default report prompt"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.77.0",
-    "@raycast/utils": "^1.19.0",
-    "openai": "^7.45.1",
-    "title-case": "^3.0.3"
+    "@raycast/api": "^1.104.23",
+    "@raycast/utils": "^2.2.7",
+    "openai": "^7.45.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.6",
-    "@types/node": "18.18.4",
-    "@types/react": "^17.0.52",
-    "eslint": "^8.51.0",
-    "prettier": "^3.0.3",
-    "typescript": "^5.2.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.2",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
-    "build": "ray build -e dist",
+    "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish"
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
     "macOS"

@@ -1,6 +1,6 @@
-import OpenAI from "openai";
 import { getPreferenceValues } from "@raycast/api";
-import { Preferences, ErrorTypes } from "../types";
+import OpenAI from "openai";
+import { ErrorTypes } from "../types";
 import { handleOpenAIError } from "./errors";
 
 const DEFAULT_FORMATTING_PROMPTS = {
@@ -38,35 +38,28 @@ function getFormattingPrompt(mode: "email" | "slack" | "report"): string {
     case "slack":
       return preferences.customPromptSlack || DEFAULT_FORMATTING_PROMPTS.slack;
     case "report":
-      return (
-        preferences.customPromptReport || DEFAULT_FORMATTING_PROMPTS.report
-      );
+      return preferences.customPromptReport || DEFAULT_FORMATTING_PROMPTS.report;
     default:
       return DEFAULT_FORMATTING_PROMPTS[mode];
   }
 }
 
 function sanitizeText(text: string): string {
-  // Remove any newlines and normalize spaces
   const sanitized = text.replace(/[\r\n]+/g, " ").trim();
-  // Escape any quotes that could break the prompt structure
   return sanitized.replace(/"/g, '\\"');
 }
 
-export async function formatTextWithChatGPT(
-  text: string,
-  mode: "email" | "slack" | "report",
-): Promise<string> {
+export async function formatTextWithChatGPT(text: string, mode: "email" | "slack" | "report"): Promise<string> {
   const preferences = getPreferenceValues<Preferences>();
   const prompt = getFormattingPrompt(mode);
   const sanitizedText = sanitizeText(text);
 
-  if (!preferences.openaiApiKey) {
+  if (!preferences.openaiApiKey?.trim()) {
     throw new Error(ErrorTypes.API_KEY_MISSING);
   }
 
   const openai = new OpenAI({
-    apiKey: preferences.openaiApiKey,
+    apiKey: preferences.openaiApiKey.trim(),
   });
 
   try {
@@ -85,6 +78,6 @@ export async function formatTextWithChatGPT(
     return response.choices[0]?.message?.content?.trim() || text;
   } catch (error) {
     console.error("Error formatting text:", error);
-    handleOpenAIError(error);
+    return handleOpenAIError(error);
   }
 }
