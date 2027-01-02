@@ -1,6 +1,6 @@
 # FinderGit Changelog
 
-## [A Film, and What You Need] - {PR_MERGE_DATE}
+## [A Film, and What You Need] - 2027-01-02
 
 - README: the extension in a 42-second film
 - README: says that the extension needs Raycast 2, and that Raycast AI is part of Raycast Pro
