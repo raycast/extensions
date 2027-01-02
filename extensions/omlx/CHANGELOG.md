@@ -1,5 +1,10 @@
 # oMLX Changelog
 
+## [GGUF Downloads] - {PR_MERGE_DATE}
+
+- Filter Hugging Face model searches and recommendations by MLX, GGUF, or all formats.
+- Choose a GGUF quantization to download, with any split files and vision projector included automatically.
+
 ## [Initial Release] - 2026-10-05
 
 - Download Model: search and download from HuggingFace and ModelScope
