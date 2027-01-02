@@ -1,6 +1,6 @@
 # Hypersonic Changelog
 
-## [Fix tasks not loading] - {PR_MERGE_DATE}
+## [Fix tasks not loading] - 2027-01-02
 
 #### Updated
 
