@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Shager MCP Server] - {PR_MERGE_DATE}
+
+- Add Shager to the official registry: plan, check, schedule and measure posts on your own social accounts, with publishing permission off by default. Hosted Streamable HTTP server at https://app.shager.ai/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Shager account, free during launch.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.

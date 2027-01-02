@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "shager",
+    title: "Shager",
+    description:
+      "Plan, check, schedule and measure social media posts from your AI assistant, on your own social accounts. Checks each post against the network's rules and saves it as a draft. Publishing permission is off by default and you choose whether to turn it on. Official server run by Shager. Hosted Streamable HTTP server at https://app.shager.ai/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key in the configuration. A Shager account is required; it is free during launch, no card needed (https://shager.ai/pricing).",
+    icon: "https://shager.ai/brand/logo-512.png",
+    homepage: "https://shager.ai/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.shager.ai/api/mcp"],
+    },
+    remoteUrl: "https://app.shager.ai/api/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
