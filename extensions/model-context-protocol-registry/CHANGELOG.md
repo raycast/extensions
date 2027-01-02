@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FieldGrid MCP Server] - {PR_MERGE_DATE}
+
+- Add FieldGrid to the official registry: 20 read-only tools across public job boards (Greenhouse, Lever, Ashby), Y Combinator directory, Hacker News, Bluesky, Shopify stores, app listings and reviews (Apple App Store, Google Play, Shopify App Store, Chrome Web Store), and Google Ads Transparency Center, plus 3 workflow prompts and native Skills over MCP. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with no account or API key required for the free tier (15 calls/day per IP), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Famulor MCP Server] - 2027-01-02
 
 - Add Famulor to the official registry: AgentOS: One AI agent. Every channel. Build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast (Famulor workspace API key as a Bearer header) and an `mcp-remote` fallback for other clients (OAuth sign-in or API key). Tools can place calls, send messages and change workspace data depending on the approved permissions. Your Famulor plan must include Connect AI / MCP. Calls, SMS, email and phone numbers use credits from your Famulor workspace balance at your workspace rates; see https://docs.famulor.io/billing/minutes.
