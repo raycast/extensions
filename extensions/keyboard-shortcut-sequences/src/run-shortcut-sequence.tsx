@@ -1,11 +1,12 @@
-import { List, LocalStorage, ActionPanel, Action, Icon, confirmAlert, Alert } from "@raycast/api";
+import { List, LocalStorage, ActionPanel, Action, Icon, confirmAlert, Alert, LaunchProps } from "@raycast/api";
 import { useEffect, useState } from "react";
 import SequenceForm from "./components/SequenceForm";
 import { Sequence } from "./types";
 import { runShortcutSequence } from "./utils";
 
-export default function Command(props: { arguments: { sequenceName: string } }) {
-  const { sequenceName } = props.arguments;
+export default function Command(props: LaunchProps<{ arguments: Arguments.RunShortcutSequence }>) {
+  // Launching from a hotkey leaves the argument out, despite its type
+  const { sequenceName = "" } = props.arguments;
   const [sequences, setSequences] = useState<Sequence[]>();
 
   useEffect(() => {

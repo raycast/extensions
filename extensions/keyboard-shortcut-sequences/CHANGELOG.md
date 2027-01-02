@@ -1,5 +1,9 @@
 # Auto Keyboard Shortcuts Changelog
 
+## [Fix Run Shortcut Sequence crash when opened via hotkey] - {PR_MERGE_DATE}
+
+- Fixed a crash in Run Shortcut Sequence when it is opened without a sequence name, e.g. via a hotkey. It now shows the list of sequences.
+
 ## [delay for shortcuts and improved ux] - 2025-11-05
 
 A delay before a command execution can be added in a sequence.
