@@ -139,7 +139,7 @@
     {
       "name": "enableEncryption",
       "title": "Enable Encryption",
-      "description": "Use HTTPS for secure file transfer (experimental)",
+      "description": "Use HTTPS for receiving files and discovery replies",
       "type": "checkbox",
       "required": false,
       "default": false,
