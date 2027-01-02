@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MarketCrew MCP Server] - {PR_MERGE_DATE}
+
+- Add MarketCrew to the official registry: prices, technical indicators, support and resistance, earnings dates, news and a screener for US stocks, funds and major crypto coins. Hosted Streamable HTTP server at https://marketcrew.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only, no account or API key needed.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
