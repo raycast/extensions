@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AskPull MCP Server] - {PR_MERGE_DATE}
+
+- Add AskPull to the official registry: ask Doubao, DeepSeek, ChatGPT, Gemini, Perplexity and other AI platforms a question and read the answers with their cited sources. Hosted Streamable HTTP server at https://mcp.askpull.app/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Listing platforms and prices needs no account; collected answers are paid per valid answer and data lookups per lookup. DeepSeek, Claude, and Perplexity endpoints call official APIs; other web and app endpoints use automated collection via third-party providers (see https://askpull.app/en/data-collection).
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
