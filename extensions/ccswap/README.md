@@ -25,4 +25,4 @@ Claude Code sessions that are already open start using the new account on their 
 
 ## Privacy
 
-The extension only runs `ccswap list --json` and `ccswap switch`. It never reads credentials or the Keychain itself, and it sends nothing over the network. ccswap does the account work locally.
+The extension only runs `ccswap list --json`, `ccswap switch`, and read-only `ccswap config get` (`ui.quotaDisplay` and `ui.quotaLabels`). It never reads credentials or the Keychain itself, and it sends nothing over the network. ccswap does the account work locally.
