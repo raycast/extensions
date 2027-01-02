@@ -2,7 +2,8 @@
 
 View live macOS system health, AI coding usage & quotas, 9-point local diagnostics, and rebuildable project build artifacts right from Raycast.
 
-- **100% local & private**: zero telemetry, zero network calls from the extension.
+- **Local-first & private**: zero telemetry, and the extension itself makes no network calls. It only runs the installed `pulsebar` CLI.
+- **Network note**: the PulseBar CLI may contact external services on its own — `pulsebar ai` can refresh provider quotas and `pulsebar status` may look up egress geolocation. Commands are read-only, and nothing is sent by the extension.
 - **Read-only by default**: `Purge Preview` runs with `--dry-run` and never deletes files.
 - **Requires PulseBar** (`brew install --cask gaecoli/tap/pulsebar`).
 

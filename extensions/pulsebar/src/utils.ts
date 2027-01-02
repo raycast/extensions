@@ -110,7 +110,7 @@ function renderQuotaBarsSVG(rows: { label: string; pct: number }[]): string {
       const color =
         clamped >= 85 ? "#EF4444" : clamped >= 65 ? "#F59E0B" : "#10B981";
       const lbl =
-        row.label.length > 26 ? `${row.label.slice(0, 25)}…` : row.label;
+        row.label.length > 30 ? `${row.label.slice(0, 29)}…` : row.label;
       return `
   <text x="0" y="${y + 4}" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="500" fill="#8E96A4">${escapeXml(lbl)}</text>
   <rect x="${barX}" y="${y - 6}" width="${barW}" height="10" rx="5" fill="#8E96A4" fill-opacity="0.22"/>
@@ -293,15 +293,20 @@ function buildAIQuotaChart(raw: string): string {
   for (const line of raw.split("\n")) {
     const m = line.match(/^\s*-\s+([^:]+):\s*(.+)$/);
     if (!m) continue;
-    const label = m[1].trim();
-    const rest = m[2];
-    const pctMatch = rest.match(/([\d.]+)%/);
-    if (pctMatch) {
-      rows.push({ label, pct: parseFloat(pctMatch[1]) });
+    const account = m[1].trim();
+    const windows = [...m[2].matchAll(/(\d+[hdw])\s+([\d.]+)%/gi)];
+    if (windows.length > 0) {
+      const base = account.length > 20 ? `${account.slice(0, 19)}…` : account;
+      for (const w of windows) {
+        rows.push({ label: `${base} · ${w[1]}`, pct: parseFloat(w[2]) });
+      }
+      continue;
     }
+    const pctMatch = m[2].match(/([\d.]+)%/);
+    if (pctMatch) rows.push({ label: account, pct: parseFloat(pctMatch[1]) });
   }
   if (rows.length === 0) return "";
-  return `${svgToMarkdown(renderQuotaBarsSVG(rows.slice(0, 6)), "AI Quota Bars")}\n\n`;
+  return `${svgToMarkdown(renderQuotaBarsSVG(rows.slice(0, 8)), "AI Quota Bars")}\n\n`;
 }
 
 function formatMarkdown(args: string[], raw: string): string {
