@@ -30,8 +30,11 @@ enum Workspace {
         return (saved, unavailable)
     }
 
-    static func restore(store: Store, name: String, layout: Layout?, preview: Bool, json: Bool) throws -> CommandResult {
-        let session = try Session(store: store, name: name, layout: layout)
+    static func restore(
+        store: Store, name: String, layout: Layout?, preview: Bool, json: Bool,
+        simulatedLaunch: @escaping (String) -> LaunchRequest = { _ in LaunchRequest(.succeeded) }
+    ) throws -> CommandResult {
+        let session = try Session(store: store, name: name, layout: layout, simulatedLaunch: simulatedLaunch)
         if preview { return try session.preview().result(json: json) }
         return try session.apply()
     }
@@ -90,14 +93,16 @@ private final class Session {
     let initial: Inventory
     var current: Inventory
     var history: Journal
-    var attempted = Set<String>()
+    let simulatedLaunch: (String) -> LaunchRequest
+    var launches = [String: LaunchRequest.Status]()
     var completed = Set<Int>()
     var moved = 0
     var reopened = 0
 
-    init(store: Store, name: String, layout: Layout?) throws {
+    init(store: Store, name: String, layout: Layout?, simulatedLaunch: @escaping (String) -> LaunchRequest) throws {
         self.store = store
         self.name = name
+        self.simulatedLaunch = simulatedLaunch
         let target: Layout
         if let layout {
             undo = nil
@@ -138,11 +143,11 @@ private final class Session {
         return desktop.active || (!store.simulated && canControl(Spaces.missionHost))
     }
 
-    // Closing the last window can leave an app running. Request a reopen
-    // once, then accept a finished, unhidden app even if it has no window.
+    // A windowless process may have been running before the request.
+    // Only a confirmed reopen makes that process count as restored.
     func appRestored(_ bundle: String) -> Bool {
         current.windows.contains { $0.slot.bundle == bundle } ||
-            (attempted.contains(bundle) && current.apps.contains(bundle))
+            (launches[bundle] == .succeeded && current.apps.contains(bundle))
     }
 
     func supportsNewWindow(_ bundle: String) -> Bool {
@@ -150,7 +155,7 @@ private final class Session {
     }
 
     func canReopen(_ bundle: String, planned: Int = 0) -> Bool {
-        guard undo == nil, !attempted.contains(bundle), !current.unavailable.contains(bundle) else { return false }
+        guard undo == nil, launches[bundle] == nil, !current.unavailable.contains(bundle) else { return false }
         guard store.simulated ? Demo.live.bundles.contains(bundle) : canControl(bundle) else { return false }
         let existing = current.windows.filter { $0.slot.bundle == bundle }.count
         // Only Chrome accepts a separate request per missing window. Count
@@ -263,9 +268,11 @@ private final class Session {
     private func reopen(_ bundle: String, in key: String?) throws -> Int? {
         guard canReopen(bundle), key.map({ current.active.contains($0) }) ?? true else { return nil }
         let existing = Set(current.windows.map(\.key))
+        let request: LaunchRequest
         if store.simulated {
+            request = simulatedLaunch(bundle)
             // A simulated app-only process may stay windowless on reopen.
-            if !current.apps.contains(bundle) {
+            if request.status == .succeeded && !current.apps.contains(bundle) {
                 guard let slot = Demo.live.windows.first(where: { $0.bundle == bundle }) else { return nil }
                 current.windows.append(Observed(pid: 0, number: UInt32(current.windows.count + 1), slot: slot))
                 try store.saveActive(current.layout)
@@ -273,20 +280,28 @@ private final class Session {
         } else if current.hidden.contains(bundle) {
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
             guard running.count == 1, running.first?.unhide() == true else { return nil }
+            request = LaunchRequest(.succeeded)
         } else {
-            guard Windows.reopen(bundle) else { return nil }
+            guard let launch = Windows.reopen(bundle) else { return nil }
+            request = launch
         }
-        attempted.insert(bundle)
         let deadline = ProcessInfo.processInfo.systemUptime + 6
         repeat {
             if !store.simulated { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
+            // Snapshot the result here so a callback after timeout cannot
+            // silently turn a skipped app into a success during final verification.
+            let status = request.status
+            launches[bundle] = status
+            // Chrome can hand a new window off to another process. For a
+            // saved window, keep checking the actual window on its Space.
+            if key == nil && status == .failed { return nil }
             try refresh()
             if let key {
                 guard current.active.contains(key) else { return nil }
                 if let index = current.windows.firstIndex(where: {
                     $0.slot.bundle == bundle && $0.slot.space == key && !existing.contains($0.key)
                 }) {
-                    if supportsNewWindow(bundle) { attempted.remove(bundle) }
+                    if supportsNewWindow(bundle) { launches.removeValue(forKey: bundle) }
                     reopened += 1
                     return index
                 }

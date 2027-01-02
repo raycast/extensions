@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Synchronization
 
 // Resolve the scoped keys at runtime so an earlier SDK can still build Rerack.
 // Never fall back to a general trust check on a Mac with per-app permissions.
@@ -30,6 +31,20 @@ struct LiveWindow {
     let minimized: Bool
 }
 
+// NSWorkspace delivers completion on a concurrent queue. The restore loop
+// reads the result on the main thread while it waits for windows to appear.
+final class LaunchRequest: Sendable {
+    enum Status { case pending, succeeded, failed }
+    private let state: Mutex<Status>
+
+    init(_ status: Status = .pending) { state = Mutex(status) }
+    var status: Status { state.withLock { $0 } }
+
+    func finish(success: Bool) {
+        state.withLock { $0 = success ? .succeeded : .failed }
+    }
+}
+
 enum Windows {
     static func validApp(_ bundle: String) -> Bool {
         let excluded = ["com.raycast.macos", "com.apple.dock", "com.apple.WindowManager",
@@ -41,13 +56,13 @@ enum Windows {
 
     // The caller verifies the resulting window in the requested Space. Launch
     // Services only forwards Chrome's fixed arguments to a new process.
-    static func reopen(_ bundle: String) -> Bool {
+    static func reopen(_ bundle: String) -> LaunchRequest? {
         let workspace = NSWorkspace.shared
         guard validApp(bundle), canControl(bundle),
               let url = workspace.urlForApplication(withBundleIdentifier: bundle),
               url.isFileURL, url.pathExtension == "app",
               (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == true,
-              Bundle(url: url)?.bundleIdentifier == bundle else { return false }
+              Bundle(url: url)?.bundleIdentifier == bundle else { return nil }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         config.promptsUserIfNeeded = false
@@ -56,8 +71,11 @@ enum Windows {
             config.createsNewApplicationInstance = true
             config.arguments = ["--new-window", "about:blank"]
         }
-        workspace.openApplication(at: url, configuration: config, completionHandler: nil)
-        return true
+        let request = LaunchRequest()
+        workspace.openApplication(at: url, configuration: config) { app, error in
+            request.finish(success: error == nil && app?.bundleIdentifier == bundle)
+        }
+        return request
     }
 
     private static func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
