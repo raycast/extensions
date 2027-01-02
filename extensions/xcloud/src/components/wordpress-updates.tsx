@@ -30,8 +30,7 @@ export function WordPressUpdates({ site }: { site: Site }) {
       const result = await poll(
         () => api.updateStatus(site.uuid, operation.uuid),
         (value) => value.status === "completed" || value.status === "failed",
-      );
-      revalidate();
+      ).finally(revalidate);
       if (!result) return { title: "Update is still running", message: "Check the site's events for the result" };
       if (result.status === "failed") {
         return { title: `Could not update ${label}`, message: "See the site's events", style: Toast.Style.Failure };

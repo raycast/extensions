@@ -86,10 +86,10 @@ export default function FleetStatus() {
       )}
       {data && (
         <MenuBarExtra.Section title={data.team ?? "xCloud"}>
-          {problems.length === 0 && !data.checked && (
+          {problems.length === 0 && data.checked === undefined && (
             <MenuBarExtra.Item icon={Icon.CheckCircle} title="All servers are healthy" />
           )}
-          {data.checked && (
+          {data.checked !== undefined && (
             <MenuBarExtra.Item
               icon={Icon.Info}
               title={`Checked the first ${data.checked} of ${data.servers} servers`}

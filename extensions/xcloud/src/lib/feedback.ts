@@ -1,6 +1,7 @@
 import { Alert, Toast, confirmAlert, open, openExtensionPreferences, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { ApiError } from "./api";
+import { UnconfirmedError } from "./poll";
 
 export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -40,7 +41,13 @@ export async function withToast(
     toast.primaryAction = outcome.primaryAction;
     return toast.style === Toast.Style.Success;
   } catch (error) {
-    setFailure(toast, labels.failure, error);
+    if (error instanceof UnconfirmedError) {
+      const currentAction = toast.primaryAction;
+      setFailure(toast, "Started, but could not confirm the result", error.reason);
+      toast.primaryAction ??= currentAction;
+    } else {
+      setFailure(toast, labels.failure, error);
+    }
     return false;
   }
 }

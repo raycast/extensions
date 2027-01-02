@@ -41,8 +41,7 @@ export default function ViewTodos() {
         () => api.todoStatus(todo.key, target?.ref),
         (value) => value.is_terminal,
         { timeoutMs: 10 * 60_000 },
-      );
-      revalidate();
+      ).finally(revalidate);
       if (!result) return { title: "Fix started", message: "See To-Dos in xCloud for the result" };
       const { failed = 0, fixed = 0 } = result.target_counts;
       if (failed > 0) {
