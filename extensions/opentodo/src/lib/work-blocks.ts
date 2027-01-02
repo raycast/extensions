@@ -1,7 +1,7 @@
 import type { OpenTodoClient } from "../api/client";
 import { requireTimeBlocks } from "../api/compatibility";
 import type { Task, TimeBlock, Workspace } from "../api/types";
-import { getLocalToday } from "./dates";
+import { getLocalNowHHMM, getLocalToday, isTaskActiveOn } from "./dates";
 import { isWorkspaceFeatureEnabled } from "./workspaces";
 
 export const blockDurations = [30, 60, 90];
@@ -110,10 +110,7 @@ export function workBlocks(task: Task): TimeBlock[] {
 export function dailyPlan(task: Task, from: string, through = from) {
   const scheduled = workBlocks(task);
   const first = scheduled.find(
-    (b) =>
-      b.date >= from &&
-      b.date <= through &&
-      (!task.start || b.date >= task.start),
+    (b) => b.date >= from && b.date <= through && isTaskActiveOn(task, b.date),
   );
   if (!first) return;
   const blocks = scheduled.filter((b) => b.date === first.date);
@@ -145,7 +142,6 @@ export function taskPlans(
       task.deleted_at ||
       task.completed_at ||
       task.habit ||
-      task.start === "someday" ||
       (!task.time_blocks?.length && !task.due?.time) ||
       !enabled.has(task.task_state?.workspace_id ?? "")
     )
@@ -168,11 +164,16 @@ export function plannedMinutes(tasks: Task[], plans: DayPlans, day: string) {
   }, 0);
 }
 
-function overlaps(a: TimeBlock, b: TimeBlock) {
+function overlaps(a: TimeBlock, b: TimeBlock, activeFrom?: string | null) {
   // Wall-clock times float with the user, including across clock changes.
   const at = Date.parse(start(a) + "Z");
   const bt = Date.parse(start(b) + "Z");
-  return at < bt + b.minutes * 60000 && bt < at + a.minutes * 60000;
+  // A later start can defer only part of an existing block. The end stays put.
+  const from = activeFrom ? Date.parse(a.date + "T" + activeFrom + "Z") : at;
+  return (
+    Math.max(at, bt, from) <
+    Math.min(at + a.minutes * 60000, bt + b.minutes * 60000)
+  );
 }
 
 // Show an advisory for other tasks. Only overlaps within this task would
@@ -190,7 +191,11 @@ export function conflictingTask(
       !t.completed_at &&
       !t.deleted_at &&
       !t.habit &&
-      workBlocks(t).some((b) => overlaps(b, block)),
+      workBlocks(t).some(
+        (b) =>
+          isTaskActiveOn(t, b.date) &&
+          overlaps(b, block, t.start === b.date ? t.start_time : undefined),
+      ),
   );
 }
 
@@ -228,6 +233,11 @@ export function planChange(
     due: { date: last.date, time: last.time },
     estimate_minutes: last.minutes,
     time_blocks: blocks.map(blockFields),
+    // The form previews and confirms moving Start before saving. Removing a
+    // block or planning on/after the existing start never changes it.
+    ...(next && !isTaskActiveOn(task, next.date, next.time)
+      ? { start: next.date, start_time: null }
+      : {}),
   };
 }
 
@@ -236,11 +246,16 @@ export function plannedBlocks(
   today: string,
   todayOnly: boolean,
 ) {
+  const now = getLocalNowHHMM();
   return tasks
     .filter((t) => !t.deleted_at && !t.completed_at && !t.habit)
     .flatMap((task) =>
       workBlocks(task)
-        .filter((b) => (todayOnly ? b.date === today : b.date >= today))
+        .filter((b) =>
+          b.date === today
+            ? isTaskActiveOn(task, today, now)
+            : !todayOnly && b.date > today && isTaskActiveOn(task, b.date),
+        )
         .map((block) => ({ task, block })),
     )
     .sort((a, b) => byTime(a.block, b.block));
@@ -261,11 +276,12 @@ export async function checkPlan(
   task: Task,
   workspaceId: string,
   focus?: TimeBlock,
+  signal?: AbortSignal,
 ) {
   await client.requireFeature("blocks");
   const [fresh, workspaces] = await Promise.all([
-    client.openTaskInWorkspace(task.id, workspaceId),
-    client.listWorkspaces(),
+    client.openTaskInWorkspace(task.id, workspaceId, signal),
+    client.listWorkspaces(signal),
   ]);
   const workspace = workspaces.find((w) => w.id === workspaceId);
   if (!workspace || !isWorkspaceFeatureEnabled(workspace, "calendar"))
@@ -276,8 +292,9 @@ export async function checkPlan(
         "Focus requires time tracking and an account-wide token.",
       );
     if (
-      focus.date !== getLocalToday() ||
-      !workBlocks(fresh).some((b) => sameBlock(b, focus))
+      !plannedBlocks([fresh], getLocalToday(), true).some(({ block }) =>
+        sameBlock(block, focus),
+      )
     )
       throw new Error(
         "This block is no longer scheduled for today. Refresh and try again.",
@@ -288,6 +305,8 @@ export async function checkPlan(
   const current = workBlocks(fresh);
   if (
     !canPlan(fresh) ||
+    (task.start ?? null) !== (fresh.start ?? null) ||
+    (task.start_time ?? null) !== (fresh.start_time ?? null) ||
     task.due?.date !== fresh.due?.date ||
     (task.due?.time ?? null) !== (fresh.due?.time ?? null) ||
     (task.estimate_minutes ?? null) !== (fresh.estimate_minutes ?? null) ||

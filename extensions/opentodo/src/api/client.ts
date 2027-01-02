@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
+import { activeBlock, finishStretch, type FocusBlock } from "../lib/focus";
 import { sameBlocks } from "../lib/work-blocks";
 import {
   apiFeatures,
@@ -68,6 +69,7 @@ export interface OpenTodoClientConfig {
   apiToken: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  readFocusBlock?: (scope: string) => FocusBlock | undefined;
 }
 
 // Keep credentials and server names out of persistent keys. The full token
@@ -158,6 +160,7 @@ export class OpenTodoClient {
   private readonly apiToken: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly readFocusBlock: OpenTodoClientConfig["readFocusBlock"];
   private serverCheck?: Promise<ApiFeatures>;
 
   constructor(config: OpenTodoClientConfig) {
@@ -166,6 +169,7 @@ export class OpenTodoClient {
     this.apiToken = config.apiToken.trim();
     this.timeoutMs = config.timeoutMs ?? 15_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
+    this.readFocusBlock = config.readFocusBlock;
   }
 
   get isWorkspaceScopedToken(): boolean {
@@ -471,10 +475,14 @@ export class OpenTodoClient {
 
   // Person links and work blocks can outlive the task list that opened
   // their form. A single-task read does not include effective ownership.
-  async openTaskInWorkspace(id: string, workspaceId: string): Promise<Task> {
+  async openTaskInWorkspace(
+    id: string,
+    workspaceId: string,
+    signal?: AbortSignal,
+  ): Promise<Task> {
     if (!workspaceId || workspaceId === ALL_WORKSPACES_ID)
       throw new Error("Refresh to resolve the task workspace.");
-    const tasks = await this.listTasks({ workspace_id: workspaceId });
+    const tasks = await this.listTasks({ workspace_id: workspaceId }, signal);
     const task = tasks.find(
       (t) => t.id === id && !t.completed_at && !t.deleted_at,
     );
@@ -528,6 +536,9 @@ export class OpenTodoClient {
       if (
         !Array.isArray(saved.time_blocks) ||
         !sameBlocks(saved.time_blocks, patch.time_blocks) ||
+        (patch.start !== undefined && (saved.start ?? null) !== patch.start) ||
+        (patch.start_time !== undefined &&
+          (saved.start_time ?? null) !== patch.start_time) ||
         (patch.due !== undefined &&
           (saved.due?.date !== patch.due?.date ||
             saved.due?.time !== patch.due?.time ||
@@ -1013,23 +1024,45 @@ export class OpenTodoClient {
     return res.entries ?? [];
   }
 
-  async getRunningTimeEntry() {
+  focusForEntry(entry: TimeEntry) {
+    return activeBlock(this.readFocusBlock?.(this.scope), entry);
+  }
+
+  async getRunningTimeEntry({
+    beforeStart = false,
+    signal,
+  }: { beforeStart?: boolean; signal?: AbortSignal } = {}) {
     const result = await this.request<{
       entry: TimeEntry | null;
       serverTime: number;
-    }>("/api/v1/time-entries/running");
+    }>("/api/v1/time-entries/running", { signal });
     if (
       !Number.isFinite(result?.serverTime) ||
       (result.entry !== null && requireTimeEntry(result.entry).endedAt !== null)
     ) {
       throw new ServerUpdateRequiredError();
     }
+    // Starting another entry implicitly closes the old one at the server's
+    // current time. Only an explicit stop can cap a Raycast countdown.
+    if (
+      beforeStart &&
+      result.entry &&
+      this.focusForEntry(result.entry)?.durationMs
+    )
+      throw new Error(
+        "Finish Focus or use Stop / Start Timer before switching timers.",
+      );
     return result;
   }
 
-  async startTimer(taskId: string, note?: string): Promise<TimeEntry> {
+  async startTimer(
+    taskId: string,
+    note?: string,
+    signal?: AbortSignal,
+  ): Promise<TimeEntry> {
     const entry = await this.request<TimeEntry>("/api/v1/time-entries", {
       method: "POST",
+      signal,
       body: { taskId, ...(note ? { note } : {}) },
       idempotent: true,
       // Another timer could start during backoff. A retry must go through
@@ -1074,20 +1107,26 @@ export class OpenTodoClient {
       throw new Error("The running timer changed. Refresh and try again.");
     }
     // Even if another device switches tasks after the check, this PATCH
-    // can never stop the replacement timer.
+    // can never stop the replacement timer. Stops outside the Focus views
+    // must respect the same countdown, including pauses and extensions.
+    const block = this.focusForEntry(entry);
     return this.updateTimeEntry(entry.id, {
-      endedAt: Math.max(entry.startedAt, serverTime),
+      endedAt: block
+        ? finishStretch(block, entry, serverTime).endedAt
+        : Math.max(entry.startedAt, serverTime),
     });
   }
 
   async updateTimeEntry(
     id: string,
     patch: { startedAt?: number; endedAt?: number; note?: string },
+    signal?: AbortSignal,
   ): Promise<TimeEntry> {
     const entry = await this.request<TimeEntry>(
       `/api/v1/time-entries/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
+        signal,
         body: patch,
       },
     );

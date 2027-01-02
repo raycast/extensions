@@ -24,6 +24,7 @@ import {
   formatDurationMinutes,
   getLocalNowHHMM,
   getLocalToday,
+  isTaskActiveOn,
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import { commandShortcut } from "../lib/ui";
@@ -73,8 +74,7 @@ async function savePlan(
   if (!optimisticMutate) void onRefresh();
 }
 
-function suggestedStart(task: Task, editing?: TimeBlock) {
-  if (editing) return new Date(editing.date + "T" + editing.time);
+function nextSlot(task: Task) {
   const last = workBlocks(task).at(-1);
   if (last && last.date >= getLocalToday()) {
     const next = new Date(last.date + "T" + last.time);
@@ -88,12 +88,32 @@ function suggestedStart(task: Task, editing?: TimeBlock) {
   return next;
 }
 
+function suggestedStart(task: Task, editing?: TimeBlock) {
+  if (editing) return new Date(editing.date + "T" + editing.time);
+  const next = nextSlot(task);
+  if (
+    task.start &&
+    task.start !== "someday" &&
+    !isTaskActiveOn(task, getLocalToday(next), getLocalNowHHMM(next))
+  )
+    return new Date(task.start + "T" + (task.start_time || "09:00"));
+  return next;
+}
+
 export async function supportsBlocks(scope: string) {
   await getOpenTodoClient(scope).requireFeature("blocks");
   return scope;
 }
 
 type BlockValues = { start: Date | null; duration: string };
+
+function startChange(task: Task, date: string) {
+  const before =
+    !task.start || task.start === "someday"
+      ? "Someday"
+      : formatDueLabel({ date: task.start, time: task.start_time });
+  return `Start changes from ${before} to ${formatDueLabel({ date })}${task.start_time ? " without a start time" : ""}.`;
+}
 
 // Preview and submission use the same cross-field checks. A change to either
 // the duration or the date can create or clear a conflict.
@@ -147,6 +167,15 @@ function WorkBlockForm(
       }
       setSaving(true);
       try {
+        if (
+          plan.start &&
+          !(await confirmAlert({
+            title: "Move Task Start?",
+            message: startChange(task, plan.start),
+            primaryAction: { title: "Move Start and Schedule" },
+          }))
+        )
+          return false;
         await savePlan(props, plan);
         pop();
         await showToast({
@@ -238,7 +267,7 @@ function WorkBlockForm(
       {plan && (
         <Form.Description
           title="After Saving"
-          text={`${formatDurationMinutes(plan.time_blocks.reduce((sum, b) => sum + b.minutes, plan.estimate_minutes))} planned. No time logged. Last block sets Do-On to ${formatDueLabel(plan.due)} and Estimate to ${formatDurationMinutes(plan.estimate_minutes)}.`}
+          text={`${plan.start ? startChange(task, plan.start) + " " : ""}${formatDurationMinutes(plan.time_blocks.reduce((sum, b) => sum + b.minutes, plan.estimate_minutes))} planned. No time logged. Last block sets Do-On to ${formatDueLabel(plan.due)} and Estimate to ${formatDurationMinutes(plan.estimate_minutes)}.`}
         />
       )}
       {task.deadline && (

@@ -1,62 +1,51 @@
-import { Cache } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 import { getOpenTodoClient } from "../api/instance";
-import type { TimeEntry } from "../api/types";
+import type { Task, TimeBlock, TimeEntry } from "../api/types";
 import { scopePrefix } from "../lib/cache";
-import { activeBlock, finishStretch, FocusBlock } from "../lib/focus";
+import {
+  activeBlock,
+  checkFocusTask,
+  finishStretch,
+  FocusBlock,
+} from "../lib/focus";
+import { checkPlan } from "../lib/work-blocks";
+import { readFocusBlock, writeFocusBlock } from "./focusCache";
 import { triggerMenuBarRefresh } from "./useMenuBarConfig";
 
-let cache: Cache | undefined;
-function focusCache() {
-  return (cache ??= new Cache({ namespace: "opentodo-focus-v2" }));
-}
 type TimerState = {
   entry: TimeEntry | null;
   block?: FocusBlock;
   offset: number;
 };
 
-function readBlock(key: string) {
-  const value = focusCache().get(key);
-  if (!value) return;
-  try {
-    const block: FocusBlock = JSON.parse(value);
-    if (
-      typeof block.taskId === "string" &&
-      (block.entryId === null || typeof block.entryId === "string") &&
-      Number.isFinite(block.elapsedMs) &&
-      (block.durationMs === null || Number.isFinite(block.durationMs))
-    )
-      return block;
-  } catch {
-    // The running entry is still usable even if local countdown data was lost.
-  }
-}
-
-async function readTimer(key: string): Promise<TimerState & { scope: string }> {
-  const { entry, serverTime } =
-    await getOpenTodoClient(key).getRunningTimeEntry();
+async function readTimer(
+  key: string,
+  signal?: AbortSignal,
+): Promise<TimerState & { scope: string }> {
+  const { entry, serverTime } = await getOpenTodoClient(
+    key,
+  ).getRunningTimeEntry({ signal });
   return {
     scope: key,
     entry,
-    block: activeBlock(readBlock(key), entry),
+    block: activeBlock(readFocusBlock(key), entry),
     offset: serverTime ? serverTime - Date.now() : 0,
   };
 }
 
 export function useFocusTimer(enabled = true) {
   const key = scopePrefix();
+  const actionDeadline = useRef<AbortSignal | undefined>(undefined);
   const { data, error, isLoading, revalidate, mutate } = usePromise(
-    readTimer,
+    (scope: string) => readTimer(scope, actionDeadline.current),
     [key],
     { execute: enabled, onError: () => {} },
   );
-  const busy = useRef(false);
   useEffect(() => {
     if (!enabled) return;
     const poll = setInterval(() => {
-      if (!busy.current) void revalidate();
+      if (!actionDeadline.current) void revalidate();
     }, 30_000);
     return () => clearInterval(poll);
   }, [enabled, revalidate]);
@@ -68,14 +57,18 @@ export function useFocusTimer(enabled = true) {
 
   async function change(
     next: TimerState,
-    run: (now: number) => Promise<FocusBlock | undefined>,
+    run: (now: number, signal: AbortSignal) => Promise<FocusBlock | undefined>,
+    validate?: (signal: AbortSignal) => Promise<void>,
   ) {
     if (!ready) throw new Error("Refresh Focus and try again.");
-    if (busy.current) throw new Error("Another timer change is in progress.");
-    busy.current = true;
+    if (actionDeadline.current)
+      throw new Error("Another timer change is in progress.");
+    // Widget actions have 30 seconds in total, including the final refresh.
+    const signal = AbortSignal.timeout(24_000);
+    actionDeadline.current = signal;
     async function commit() {
       // A stale click must never stop or replace a timer started on another device.
-      const current = await readTimer(key);
+      const current = await readTimer(key, signal);
       if (
         current.entry?.id !== entry?.id ||
         current.entry?.startedAt !== entry?.startedAt ||
@@ -86,35 +79,49 @@ export function useFocusTimer(enabled = true) {
         current.block?.elapsedMs !== block?.elapsedMs
       )
         throw new Error("Timer changed. Refresh Focus and try again.");
-      const saved = await run(Date.now() + current.offset);
-      if (saved) focusCache().set(key, JSON.stringify(saved));
+      const saved = await run(Date.now() + current.offset, signal);
       // An ordinary timer can be running while a different block is paused.
       // Only clear a block that this action actually controlled.
-      else if (block) focusCache().remove(key);
+      if (saved || block) writeFocusBlock(key, saved);
       triggerMenuBarRefresh();
     }
     try {
+      if (validate) await validate(signal);
       await mutate(commit(), {
         optimisticUpdate: () => ({ ...next, scope: key }),
         rollbackOnError: true,
         shouldRevalidateAfter: true,
       });
     } finally {
-      busy.current = false;
+      actionDeadline.current = undefined;
     }
   }
 
-  function start(taskId: string, durationMs: number | null) {
+  // The widget supplies a duration. The agenda supplies a scheduled slot
+  // whose date and membership must still match when the user presses Start.
+  async function start(task: Task, target: TimeBlock | number | null) {
     if (entry || block)
       throw new Error("Finish the current session before starting another.");
-    return startStretch({ taskId, durationMs, elapsedMs: 0, entryId: null });
+    const scheduled = target !== null && typeof target === "object";
+    return startStretch(
+      task,
+      {
+        taskId: task.id,
+        durationMs: scheduled ? target.minutes * 60000 : target,
+        elapsedMs: 0,
+        entryId: null,
+      },
+      scheduled ? target : undefined,
+    );
   }
 
-  function resume() {
-    if (!entry && block?.entryId === null) return startStretch(block);
+  async function resume(task: Task) {
+    if (entry || block?.entryId !== null || block.taskId !== task.id)
+      throw new Error("Timer changed. Refresh Focus and try again.");
+    return startStretch(task, block);
   }
 
-  function startStretch(session: FocusBlock) {
+  function startStretch(task: Task, session: FocusBlock, planned?: TimeBlock) {
     const draft = { ...session, entryId: "starting" };
     const { taskId } = draft;
     return change(
@@ -128,9 +135,25 @@ export function useFocusTimer(enabled = true) {
         block: draft,
         offset,
       },
-      async () => {
-        const started = await getOpenTodoClient(key).startTimer(taskId);
+      async (_, signal) => {
+        const started = await getOpenTodoClient(key).startTimer(
+          taskId,
+          undefined,
+          signal,
+        );
         return { ...draft, entryId: started.id };
+      },
+      (signal) => {
+        const client = getOpenTodoClient(key);
+        return planned
+          ? checkPlan(
+              client,
+              task,
+              task.task_state?.workspace_id ?? "",
+              planned,
+              signal,
+            )
+          : checkFocusTask(client, task, signal);
       },
     );
   }
@@ -140,15 +163,22 @@ export function useFocusTimer(enabled = true) {
       pause && block && entry
         ? finishStretch(block, entry, Date.now() + offset).paused
         : undefined;
-    return change({ entry: null, block: paused, offset }, async (now) => {
-      if (!entry) return;
-      const stretch = block && finishStretch(block, entry, now);
-      // End this exact entry, even if a different device has since started another.
-      await getOpenTodoClient(key).updateTimeEntry(entry.id, {
-        endedAt: stretch?.endedAt ?? Math.max(now, entry.startedAt),
-      });
-      return pause ? stretch?.paused : undefined;
-    });
+    return change(
+      { entry: null, block: paused, offset },
+      async (now, signal) => {
+        if (!entry) return;
+        const stretch = block && finishStretch(block, entry, now);
+        // End this exact entry, even if a different device has since started another.
+        await getOpenTodoClient(key).updateTimeEntry(
+          entry.id,
+          {
+            endedAt: stretch?.endedAt ?? Math.max(now, entry.startedAt),
+          },
+          signal,
+        );
+        return pause ? stretch?.paused : undefined;
+      },
+    );
   }
 
   function extend() {

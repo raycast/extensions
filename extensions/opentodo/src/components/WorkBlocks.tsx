@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Color,
+  confirmAlert,
   Icon,
   Keyboard,
   List,
@@ -22,7 +23,7 @@ import {
 import { safeText } from "../lib/e2ee";
 import { blockEnd } from "../lib/focus";
 import { getTaskWebUrl } from "../lib/urls";
-import { checkPlan, focusAllowed, plannedBlocks } from "../lib/work-blocks";
+import { focusAllowed, plannedBlocks } from "../lib/work-blocks";
 import { isWorkspaceFeatureEnabled } from "../lib/workspaces";
 import { EditBlockActions, supportsBlocks } from "./WorkBlockForm";
 import { OpenTodoErrorView } from "./OpenTodoErrorView";
@@ -49,6 +50,18 @@ function refreshAction(onRefresh: () => Promise<void>) {
       onAction={onRefresh}
     />
   );
+}
+
+// Focus belongs to the connection. Its task may have been deleted, completed
+// or moved to another workspace. Keep Finish available without revealing it.
+export function focusSession(timer: Timer, tasks: Task[]) {
+  const { block } = timer;
+  const task =
+    block &&
+    tasks.find(
+      (t) => t.id === block.taskId && !t.deleted_at && !t.completed_at,
+    );
+  if (timer.error || block) return { timer, task };
 }
 
 export function FocusRow({
@@ -82,9 +95,9 @@ export function FocusRow({
         }
       />
     );
-  if (!block || !task) return null;
+  if (!block) return null;
   const paused = block.entryId === null;
-  const end = entry && blockEnd(block, entry);
+  const end = task && entry && blockEnd(block, entry);
   const remaining = end ? Math.ceil((end - Date.now() - offset) / 60000) : null;
   const expired = remaining !== null && remaining <= 0;
   async function change(action: () => Promise<void> | undefined) {
@@ -93,47 +106,73 @@ export function FocusRow({
       void onRefresh();
     } catch (err) {
       await showFailureToast(err, { title: "Could not change focus" });
-      void timer.revalidate();
+      void onRefresh();
     }
   }
+  async function finish() {
+    if (
+      !task &&
+      !paused &&
+      !(await confirmAlert({
+        title: "Finish Focus?",
+        message:
+          "This task is unavailable in this workspace. Finishing will stop its timer and log the Focus time on that task.",
+        primaryAction: { title: "Finish Focus" },
+      }))
+    )
+      return;
+    await change(() => timer.finish());
+  }
+  const finishAction = (
+    <Action
+      title={!task && paused ? "Finish Paused Focus" : "Finish Focus"}
+      icon={Icon.CheckCircle}
+      onAction={finish}
+    />
+  );
   return (
     <List.Item
       icon={{
         source: paused ? Icon.Pause : Icon.Stopwatch,
         tintColor: Color.Green,
       }}
-      title={safeText(task.title, "Untitled Task")}
+      title={
+        task
+          ? safeText(task.title, "Untitled Task")
+          : "Task unavailable in this workspace"
+      }
       subtitle={
         paused
           ? "Focus paused"
-          : expired
-            ? "Time’s up · Finish to stop tracking"
-            : remaining
-              ? `${remaining} min left`
-              : "Focusing"
+          : !task
+            ? "Focus running"
+            : expired
+              ? "Time’s up · Finish to stop tracking"
+              : remaining
+                ? `${remaining} min left`
+                : "Focusing"
       }
       actions={
         <ActionPanel>
-          {paused && (
+          {paused && task ? (
             <Action
               title="Resume Focus"
               icon={Icon.Play}
-              onAction={() => change(timer.resume)}
+              onAction={() => change(() => timer.resume(task))}
             />
+          ) : (
+            finishAction
           )}
-          <Action
-            title="Finish Focus"
-            icon={Icon.CheckCircle}
-            onAction={() => change(() => timer.finish())}
-          />
-          {!paused && !expired && (
+          {refreshAction(onRefresh)}
+          {paused && task && finishAction}
+          {task && !paused && !expired && (
             <Action
               title="Pause Focus"
               icon={Icon.Pause}
               onAction={() => change(() => timer.finish(true))}
             />
           )}
-          {block.durationMs && (
+          {task && block.durationMs && (
             <Action
               title="Extend by 5 Minutes"
               icon={Icon.Plus}
@@ -141,7 +180,6 @@ export function FocusRow({
             />
           )}
           {switcher}
-          {refreshAction(onRefresh)}
         </ActionPanel>
       }
     />
@@ -181,14 +219,12 @@ export function WorkBlockSections(
   const canFocus = focusAllowed(workspace) && !client.isWorkspaceScopedToken;
   const canStart =
     canFocus && timer.ready && !timer.error && !timer.entry && !timer.block;
-  const active =
-    !todayOnly && canFocus && timer.block
-      ? tasks.find((t) => t.id === timer.block?.taskId)
-      : undefined;
-  const refresh = refreshAction(onRefresh);
   // Time Tracking renders its own timer row above today's blocks.
-  const showFocus = !todayOnly && canFocus && Boolean(active || timer.error);
-  if (!blocks.length && !showFocus && !todayOnly)
+  const session = !todayOnly && canFocus && focusSession(timer, tasks);
+  const refresh = refreshAction(onRefresh);
+  if (!blocks.length && !session && !todayOnly) {
+    if (canFocus && !timer.ready)
+      return <List.Item title="Checking Focus timer…" icon={Icon.Clock} />;
     return (
       <List.EmptyView
         icon={Icon.Calendar}
@@ -202,16 +238,12 @@ export function WorkBlockSections(
         }
       />
     );
+  }
   return (
     <>
-      {showFocus && (
+      {session && (
         <List.Section title="Focus">
-          <FocusRow
-            timer={timer}
-            task={active}
-            onRefresh={onRefresh}
-            switcher={switcher}
-          />
+          <FocusRow {...session} onRefresh={onRefresh} switcher={switcher} />
         </List.Section>
       )}
       {Array.from(days, ([date, items]) => (
@@ -225,13 +257,7 @@ export function WorkBlockSections(
           {items.map(({ task, block }, i) => {
             async function start() {
               try {
-                await checkPlan(
-                  getOpenTodoClient(scope),
-                  task,
-                  workspace.id,
-                  block,
-                );
-                await timer.start(task.id, block.minutes * 60000);
+                await timer.start(task, block);
                 void onRefresh();
                 await showToast({
                   style: Toast.Style.Success,
@@ -260,13 +286,15 @@ export function WorkBlockSections(
                 ]}
                 actions={
                   <ActionPanel>
-                    {canStart && date === today && (
-                      <Action
-                        title="Start Focus"
-                        icon={Icon.Play}
-                        onAction={start}
-                      />
-                    )}
+                    {canStart &&
+                      date === today &&
+                      task.task_state?.workspace_id === workspace.id && (
+                        <Action
+                          title="Start Focus"
+                          icon={Icon.Play}
+                          onAction={start}
+                        />
+                      )}
                     <EditBlockActions
                       task={task}
                       allTasks={tasks}
@@ -315,6 +343,7 @@ export function WorkBlockAgenda(props: AgendaProps) {
       />
     );
   if (error) return <OpenTodoErrorView error={error} onRetry={revalidate} />;
-  if (data !== scope) return null;
+  if (data !== scope)
+    return <List.Item title="Loading work blocks…" icon={Icon.Calendar} />;
   return <WorkBlockSections {...props} timer={timer} onRefresh={refresh} />;
 }

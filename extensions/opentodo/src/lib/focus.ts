@@ -1,4 +1,11 @@
-import type { ClosedListConfig, Project, Task, TimeEntry } from "../api/types";
+import type { OpenTodoClient } from "../api/client";
+import type {
+  ClosedListConfig,
+  Project,
+  Task,
+  TimeEntry,
+  Workspace,
+} from "../api/types";
 import { isTaskInToday } from "./dates";
 import { isTaskAvailable } from "./urgency";
 import { taskPlans } from "./work-blocks";
@@ -7,6 +14,38 @@ import {
   isWorkspaceFeatureEnabled,
   WorkspacePartitioner,
 } from "./workspaces";
+
+function supportsFocus(workspace: Workspace) {
+  return (
+    isWorkspaceFeatureEnabled(workspace, "time-tracking") &&
+    isWorkspaceFeatureEnabled(workspace, "focus")
+  );
+}
+
+// A cached action can outlive a workspace move, deletion or a feature change.
+// Regular Focus sessions also work without Calendar and work block support.
+export async function checkFocusTask(
+  client: OpenTodoClient,
+  task: Task,
+  signal: AbortSignal,
+) {
+  const workspaceId = task.task_state?.workspace_id;
+  if (!workspaceId) throw new Error("Refresh to resolve the task workspace.");
+  const [fresh, workspaces] = await Promise.all([
+    client.openTaskInWorkspace(task.id, workspaceId, signal),
+    client.listWorkspaces(signal),
+  ]);
+  const workspace = workspaces.find((w) => w.id === workspaceId);
+  if (
+    !workspace ||
+    !supportsFocus(workspace) ||
+    fresh.habit ||
+    client.isWorkspaceScopedToken
+  )
+    throw new Error(
+      "Focus is unavailable for this task. Refresh and try again.",
+    );
+}
 
 export function focusChoices(
   partitioner: WorkspacePartitioner,
@@ -26,8 +65,7 @@ export function focusChoices(
         (ws) =>
           (scope.workspaceId === ALL_WORKSPACES_ID ||
             scope.workspaceId === ws.id) &&
-          isWorkspaceFeatureEnabled(ws, "time-tracking") &&
-          isWorkspaceFeatureEnabled(ws, "focus"),
+          supportsFocus(ws),
       )
       .map((ws) => ws.id),
   );

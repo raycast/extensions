@@ -23,7 +23,11 @@ import type { Task, TimeEntry } from "./api/types";
 import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
-import { FocusRow, WorkBlockSections } from "./components/WorkBlocks";
+import {
+  FocusRow,
+  focusSession,
+  WorkBlockSections,
+} from "./components/WorkBlocks";
 import { useFocusTimer } from "./hooks/useFocusTimer";
 import { clearRunningEntry, useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useWorkspaceSelection } from "./hooks/useWorkspace";
@@ -230,11 +234,17 @@ export default function TimeTrackerCommand() {
     [wsTasks],
   );
   const wsTaskIds = useMemo(() => new Set(wsTasks.map((t) => t.id)), [wsTasks]);
-  const accountTimer = timer.ready ? timer.entry : coreData?.runningEntry;
+  // Wait for Focus before showing timer controls. If Focus is disabled here,
+  // another workspace's countdown can still prevent an account-wide switch.
+  const checkingFocus = focusEnabled && !timer.ready && !timer.error;
+  const accountTimer = focusEnabled ? timer.entry : coreData?.runningEntry;
+  const canStartTimer = focusEnabled
+    ? timer.ready && !timer.error && !timer.block?.entryId
+    : !accountTimer ||
+      !getOpenTodoClient(scope).focusForEntry(accountTimer)?.durationMs;
   const running =
     accountTimer && wsTaskIds.has(accountTimer.taskId) ? accountTimer : null;
-  const localFocus =
-    timer.block && wsTasks.find((t) => t.id === timer.block?.taskId);
+  const session = focusEnabled && focusSession(timer, wsTasks);
 
   const groupedEntries = useMemo(() => {
     if (entriesData?.scope !== scope || !wsTaskIds.size) return [];
@@ -333,10 +343,36 @@ export default function TimeTrackerCommand() {
     }
   }
 
+  const switcher = (
+    <WorkspaceSwitcherAction
+      workspaces={workspaces}
+      selectedId={wsState.selectedId}
+      onSelect={wsState.setActiveWorkspace}
+    />
+  );
+  const startTimerAction = canStartTimer && (
+    <Action.Push
+      title={
+        running
+          ? "Switch Timer to Another Task"
+          : accountTimer
+            ? "Switch Timer to a Task Here"
+            : "Start Timer on a Task"
+      }
+      icon={Icon.Play}
+      target={
+        <StartTimerPicker tasks={wsOpenTasks} onStart={handleStartTimer} />
+      }
+    />
+  );
+
   return (
     <List
       isLoading={
-        !wsState.isLoaded || coreLoading || (entriesLoading && !entriesData)
+        !wsState.isLoaded ||
+        coreLoading ||
+        checkingFocus ||
+        (entriesLoading && !entriesData)
       }
       searchBarPlaceholder={`Search time entries (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
@@ -374,18 +410,13 @@ export default function TimeTrackerCommand() {
       ) : (
         <>
           <List.Section title="Active Timer / Focus Session">
-            {localFocus || (focusEnabled && timer.error) ? (
+            {checkingFocus ? (
+              <List.Item title="Checking Focus timer…" icon={Icon.Clock} />
+            ) : session ? (
               <FocusRow
-                timer={timer}
-                task={localFocus}
+                {...session}
                 onRefresh={refreshAll}
-                switcher={
-                  <WorkspaceSwitcherAction
-                    workspaces={workspaces}
-                    selectedId={wsState.selectedId}
-                    onSelect={wsState.setActiveWorkspace}
-                  />
-                }
+                switcher={switcher}
               />
             ) : running ? (
               <List.Item
@@ -430,21 +461,8 @@ export default function TimeTrackerCommand() {
                       url={getTaskWebUrl(prefs.serverUrl, running.taskId)}
                       shortcut={Keyboard.Shortcut.Common.Open}
                     />
-                    <Action.Push
-                      title="Switch Timer to Another Task"
-                      icon={Icon.Play}
-                      target={
-                        <StartTimerPicker
-                          tasks={wsOpenTasks}
-                          onStart={handleStartTimer}
-                        />
-                      }
-                    />
-                    <WorkspaceSwitcherAction
-                      workspaces={workspaces}
-                      selectedId={wsState.selectedId}
-                      onSelect={wsState.setActiveWorkspace}
-                    />
+                    {startTimerAction}
+                    {switcher}
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
@@ -462,27 +480,16 @@ export default function TimeTrackerCommand() {
                     : "No timer currently running"
                 }
                 subtitle={
-                  accountTimer
-                    ? "Starting a new timer will stop it"
-                    : `Press Enter to start tracking a task or ${shortcutLabels.create} to log manual time`
+                  !canStartTimer
+                    ? "Switch workspaces or use Stop / Start Timer"
+                    : accountTimer
+                      ? "Starting a new timer will stop it"
+                      : `Press Enter to start tracking a task or ${shortcutLabels.create} to log manual time`
                 }
                 icon={{ source: Icon.Play, tintColor: Color.Blue }}
                 actions={
                   <ActionPanel>
-                    <Action.Push
-                      title={
-                        accountTimer
-                          ? "Switch Timer to a Task Here"
-                          : "Start Timer on a Task"
-                      }
-                      icon={Icon.Play}
-                      target={
-                        <StartTimerPicker
-                          tasks={wsOpenTasks}
-                          onStart={handleStartTimer}
-                        />
-                      }
-                    />
+                    {canStartTimer ? startTimerAction : switcher}
                     <Action.Push
                       title="Log Manual Time Entry"
                       icon={Icon.Plus}
@@ -498,11 +505,7 @@ export default function TimeTrackerCommand() {
                       title="Open Focus Mode in OpenTodo"
                       url={getFocusWebUrl(prefs.serverUrl)}
                     />
-                    <WorkspaceSwitcherAction
-                      workspaces={workspaces}
-                      selectedId={wsState.selectedId}
-                      onSelect={wsState.setActiveWorkspace}
-                    />
+                    {canStartTimer && switcher}
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
@@ -582,16 +585,18 @@ export default function TimeTrackerCommand() {
                     ]}
                     actions={
                       <ActionPanel>
-                        <Action
-                          title="Start Timer on This Task Again"
-                          icon={Icon.Play}
-                          onAction={async () => {
-                            await handleStartTimer({
-                              id: entry.taskId,
-                              title: taskTitle,
-                            });
-                          }}
-                        />
+                        {canStartTimer && (
+                          <Action
+                            title="Start Timer on This Task Again"
+                            icon={Icon.Play}
+                            onAction={async () => {
+                              await handleStartTimer({
+                                id: entry.taskId,
+                                title: taskTitle,
+                              });
+                            }}
+                          />
+                        )}
                         <Action.Push
                           title="Log Manual Time Entry"
                           icon={Icon.Plus}
@@ -608,11 +613,7 @@ export default function TimeTrackerCommand() {
                           url={getTaskWebUrl(prefs.serverUrl, entry.taskId)}
                           shortcut={Keyboard.Shortcut.Common.Open}
                         />
-                        <WorkspaceSwitcherAction
-                          workspaces={workspaces}
-                          selectedId={wsState.selectedId}
-                          onSelect={wsState.setActiveWorkspace}
-                        />
+                        {switcher}
                         <Action
                           title="Delete Time Entry"
                           style={Action.Style.Destructive}

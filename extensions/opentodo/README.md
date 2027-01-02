@@ -56,9 +56,11 @@ In **Quick Capture Note**, use `pin:` as the title to choose a pin and review yo
 
 Choose **Plan a Work Block** (`⌘⌥B`) on an open, non-repeating task without a fixed time zone. Pick **30**, **60** or **90 minutes** and a start time. Repeat to add another block. OpenTodo stores the last block as the task's do-on date and estimate. The hard deadline stays unchanged. Raycast checks for schedule changes before saving and warns about overlaps in the same workspace.
 
+For a **Someday** task or a block before the task’s start, Raycast asks before moving **Start** to the block’s day and clearing the start time. Cancel to keep editing without saving. If you defer a task elsewhere, its blocks stay off earlier days. Today and today’s blocks both wait for any start time you set.
+
 **My Tasks → Work Blocks** shows the plan by day. Use Actions to edit a block, add another or remove one from a split task. To clear the last do-on time, use **Edit Task**. Completing a task releases future extra blocks. OpenTodo keeps the do-on date and blocks that have started.
 
-**Today** shows the daily total beside the first open group. A report with 30 minutes this morning and an hour tomorrow contributes 30 minutes to today’s plan. A deadline today won’t pull tomorrow’s scheduled time into that total. **Upcoming** shows the task once, on its first scheduled day in the range. Use **Work Blocks** to see every slot.
+**Today** shows the daily total beside the first open group. A report with 30 minutes this morning and an hour tomorrow contributes 30 minutes to today’s plan. A deadline today won’t pull tomorrow’s scheduled time into that total. **Upcoming** shows the task once, on its first scheduled day in the range. Use **Work Blocks** to see individual slots.
 
 Choose **Start Focus** on today's blocks in either **My Tasks → Work Blocks** or **Time Tracking & Focus**. Scheduling alone records no time. The countdown starts when you choose Start Focus, for the block's full length. Use **Finish Focus** when it ends to stop the server timer and cap the entry at the planned duration.
 
@@ -94,11 +96,13 @@ At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘
 
 Focus first looks for a task pinned with **Pin as Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
 
-Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. If a widget filter hides a paused task, change the filter to resume it or choose **Finish Paused Focus** before starting another block. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
+Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Stopping through this extension on the same connection caps the entry at the planned end, including any five-minute extensions.
+
+If a paused task was deleted or moved out of view, choose **Finish Paused Focus** in **Work Blocks**, **Time Tracking & Focus** or the Focus widget. This clears the pause without logging more time. If the task is in another workspace, you can switch there to resume it instead.
 
 OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
 
-Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks for a running timer across workspaces. Raycast asks before switching and checks again after you confirm. **Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, refresh **Time Tracking & Focus** to see the current task.
+Starting a timer from a task, the menu bar or **Time Tracking & Focus** checks for a running timer across workspaces. Finish a running Focus countdown before switching tasks. For ordinary timers, Raycast asks before switching and checks again after you confirm. **Stop Running Timer** checks the selected entry before stopping it. If you switched tasks on another device, refresh **Time Tracking & Focus** to see the current task.
 
 ## Commands (16)
 

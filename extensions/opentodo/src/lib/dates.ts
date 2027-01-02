@@ -202,6 +202,14 @@ export function isTaskSomeday(task: Task): boolean {
   return task.start === "someday";
 }
 
+// Omit the time for a whole-day preview, e.g. tomorrow in Upcoming.
+export function isTaskActiveOn(task: Task, date: string, time?: string) {
+  if (isTaskSomeday(task) || isTaskDeferred(task, date)) return false;
+  return (
+    !time || task.start !== date || !task.start_time || task.start_time <= time
+  );
+}
+
 export function isTaskOverdue(
   task: Task,
   today: string = getLocalToday(),
@@ -219,11 +227,12 @@ export function isTaskInToday(
   scheduledToday = false,
 ): boolean {
   if (task.completed_at || task.deleted_at) return false;
-  if (isTaskSomeday(task) || isTaskDeferred(task, today)) return false;
   if (
-    task.start === today &&
-    task.start_time &&
-    task.start_time > (now ?? getLocalNowHHMM())
+    !isTaskActiveOn(
+      task,
+      today,
+      task.start_time ? (now ?? getLocalNowHHMM()) : undefined,
+    )
   )
     return false;
   if (scheduledToday) return true;

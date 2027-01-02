@@ -16,7 +16,7 @@ export async function startTimerForTask(
   if (pending.has(client)) return false;
   pending.add(client);
   try {
-    const { entry } = await client.getRunningTimeEntry();
+    const { entry } = await client.getRunningTimeEntry({ beforeStart: true });
     if (entry?.taskId === task.id) {
       throw new Error("A timer is already running on this task.");
     }
@@ -33,7 +33,9 @@ export async function startTimerForTask(
       if (!replace) return false;
 
       // Consent only applies to the timer that was running before the prompt.
-      const { entry: current } = await client.getRunningTimeEntry();
+      const { entry: current } = await client.getRunningTimeEntry({
+        beforeStart: true,
+      });
       if (
         current?.id !== entry.id ||
         current.taskId !== entry.taskId ||

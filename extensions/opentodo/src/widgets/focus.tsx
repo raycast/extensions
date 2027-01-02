@@ -117,7 +117,7 @@ export default function Focus() {
             key={t.id}
             title={safeText(t.title, "Untitled Task")}
             icon={Icon.Play}
-            onAction={() => timer.start(t.id, duration)}
+            onAction={() => timer.start(t, duration)}
           />
         ))}
       </ActionPanel.Submenu>
@@ -142,12 +142,16 @@ export default function Focus() {
   ) : entry ? (
     (manage ?? tracker)
   ) : paused && block ? (
-    <Action title="Resume Focus" icon={Icon.Play} onAction={timer.resume} />
+    <Action
+      title="Resume Focus"
+      icon={Icon.Play}
+      onAction={() => timer.resume(paused)}
+    />
   ) : selected ? (
     <Action
       title={duration ? `Start ${prefs.duration} Minutes` : label}
       icon={Icon.Play}
-      onAction={() => timer.start(selected.id, duration)}
+      onAction={() => timer.start(selected, duration)}
     />
   ) : (
     (choose ?? (
@@ -240,14 +244,14 @@ export default function Focus() {
                     key={n}
                     title={`Start ${n} Minutes`}
                     icon={Icon.Play}
-                    onAction={() => timer.start(selected.id, n * minute)}
+                    onAction={() => timer.start(selected, n * minute)}
                   />
                 ))}
               {duration !== null && (
                 <Action
                   title="Start Open-Ended Timer"
                   icon={Icon.Play}
-                  onAction={() => timer.start(selected.id, null)}
+                  onAction={() => timer.start(selected, null)}
                 />
               )}
               {choose}

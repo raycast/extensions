@@ -1,4 +1,5 @@
 import { getPreferenceValues, open } from "@raycast/api";
+import { readFocusBlock } from "../hooks/focusCache";
 import { connectionScope, OpenTodoClient } from "./client";
 
 export function getExtensionPreferences(): Preferences {
@@ -17,6 +18,7 @@ export function getOpenTodoClient(expectedScope?: string): OpenTodoClient {
     cachedClient = new OpenTodoClient({
       serverUrl: prefs.serverUrl,
       apiToken: prefs.apiToken,
+      readFocusBlock,
     });
   }
   return cachedClient;
