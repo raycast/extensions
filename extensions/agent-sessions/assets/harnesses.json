@@ -1,0 +1,25 @@
+{
+  "codex": {
+    "label": "Codex",
+    "sessionUrl": "codex://threads/{id}",
+    "resumeCommand": "codex resume"
+  },
+  "claude": {
+    "label": "Claude Code",
+    "sessionUrl": "claude://resume?session={id}",
+    "resumeCommand": "claude --resume"
+  },
+  "antigravity": {
+    "label": "Antigravity",
+    "coverage": "Live working, approval, question, and review detection"
+  },
+  "devin": {
+    "label": "Devin Cloud",
+    "sessionUrl": "https://app.devin.ai/sessions/{id}",
+    "settingsHint": "API key, organization, and owner filter"
+  },
+  "linear": {
+    "label": "Linear Coding Agent",
+    "settingsHint": "Optional Linear API key for cloud sessions"
+  }
+}
