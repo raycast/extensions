@@ -1,5 +1,9 @@
 # Doorstopper Changelog
 
+## [Fix Passwordless Mode Detection] - {PR_MERGE_DATE}
+
+- Fixed Set up Passwordless Doorstopper showing the rule as installed when only an unrelated `NOPASSWD` sudoers rule exists. This hid the Install action and made Enable fail with "a password is required".
+
 ## [Fix Doorstopper Disabling Itself After a Clock Correction] - 2026-12-28
 
 - Fixed Doorstopper disabling itself with "Mac restarted" when macOS corrected the system clock. Restarts are now detected with the boot session ID instead of the boot time.
