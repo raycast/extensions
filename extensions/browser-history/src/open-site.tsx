@@ -1,12 +1,13 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List } from "@raycast/api";
-import { useSQL } from "@raycast/utils";
+import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List, open } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { join } from "path";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
-import { HistoryRow, suggest, Suggestion } from "./rank";
-import { candidatesQuery } from "./sql";
+import { HistoryRow, prepareHistory, suggest, Suggestion } from "./rank";
+import { queryInPlace } from "./database";
+import { CHROMIUM_HISTORY_QUERY } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
 
@@ -21,6 +22,9 @@ const detected = detectBrowser();
 
 const originOf = (url: string) => URL.parse(url)?.origin ?? "";
 
+const loadHistory = async (profile: string) =>
+  prepareHistory(await queryInPlace<HistoryRow>(join(profile, "History"), CHROMIUM_HISTORY_QUERY));
+
 function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | undefined>): Image.ImageLike {
   if (kind === "search") return Icon.MagnifyingGlass;
   if (kind === "url") return Icon.Link;
@@ -28,21 +32,26 @@ function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | un
   return favicon ? { source: favicon, fallback: Icon.Globe } : Icon.Globe;
 }
 
+function OpenAccessSettingsAction() {
+  if (process.platform !== "darwin") return null;
+  const settings = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+  return <Action title="Open Full Disk Access Settings" icon={Icon.Gear} onAction={() => open(settings)} />;
+}
+
 export default function Command() {
   const { searchEngine } = getPreferenceValues<Preferences.OpenSite>();
   const [searchText, setSearchText] = useState("");
-  const database = detected ? join(detected.profile, "History") : "";
-  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(
-    database,
-    candidatesQuery(searchText),
-    { execute: !!detected },
-  );
+  // Read once per launch: searching in memory is faster than a query on every key press.
+  const { data, isLoading, error, revalidate } = usePromise(loadHistory, [detected?.profile ?? ""], {
+    execute: !!detected,
+  });
 
-  const suggestions = suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE);
+  const suggestions = useMemo(
+    () => suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE),
+    [searchText, data, searchEngine],
+  );
   const historyOrigins = suggestions.filter(({ kind }) => kind === "history").map(({ url }) => originOf(url));
   const favicons = useLocalFavicons(detected?.profile, [...new Set(historyOrigins)].filter(Boolean));
-
-  if (permissionView) return permissionView;
 
   return (
     <List
@@ -50,12 +59,16 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       isLoading={isLoading}
       searchBarPlaceholder="Site or search query"
-      throttle
     >
       {!detected && (
         <List.EmptyView
           title="No Chromium browser history found"
           description={`${ACCESS_HINT}Supported: ${supportedBrowserNames.join(", ")}`}
+          actions={
+            <ActionPanel>
+              <OpenAccessSettingsAction />
+            </ActionPanel>
+          }
         />
       )}
       {/* Keyed by position: the selection stays on the best guess when history loads above the search item. */}
@@ -91,6 +104,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <OpenAccessSettingsAction />
               <Action.CopyToClipboard title="Copy Error" icon={Icon.Clipboard} content={error.message} />
             </ActionPanel>
           }

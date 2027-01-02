@@ -1,8 +1,9 @@
 import { environment } from "@raycast/api";
-import { executeSQL, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { queryInPlace } from "../database";
 
 const FAVICON_DIRECTORY = join(environment.supportPath, "favicons");
 
@@ -13,9 +14,8 @@ const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
 
 /** Largest icon per origin from the profile's own database, saved as image files. */
 async function loadFavicons(profile: string, origins: string[]): Promise<Record<string, string | undefined>> {
-  const database = join(profile, "Favicons");
   const missingOrigins = origins.filter((origin) => !loadedFavicons.has(origin));
-  if (missingOrigins.length > 0 && existsSync(database)) {
+  if (missingOrigins.length > 0) {
     // A page_url range uses the index, unlike LIKE ("0" sorts right after "/").
     const queries = missingOrigins.map(
       (origin) => `SELECT * FROM (SELECT ${sqlText(origin)} AS origin, hex(image_data) AS data
@@ -23,7 +23,10 @@ async function loadFavicons(profile: string, origins: string[]): Promise<Record<
           WHERE page_url >= ${sqlText(origin + "/")} AND page_url < ${sqlText(origin + "0")})
         ORDER BY width DESC LIMIT 1)`,
     );
-    const rows = await executeSQL<{ origin: string; data: string }>(database, queries.join(" UNION ALL "));
+    const rows = await queryInPlace<{ origin: string; data: string }>(
+      join(profile, "Favicons"),
+      queries.join(" UNION ALL "),
+    );
     mkdirSync(FAVICON_DIRECTORY, { recursive: true });
     missingOrigins.forEach((origin) => loadedFavicons.set(origin, undefined));
     rows.forEach(({ origin, data }) => loadedFavicons.set(origin, saveFavicon(data)));
