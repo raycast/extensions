@@ -11,14 +11,14 @@ export const Group = ({ group }: GroupProps) => {
     {
       userIds: group.userIds,
     },
-    { enabled: group.userIds.length >= 1 }
+    { enabled: group.userIds.length > 0 },
   )
 
   const { data: applications } = useAllApplicationsQuery(
     {
       applicationIds: group.applicationIds,
     },
-    { enabled: group.applicationIds.length >= 1 }
+    { enabled: group.applicationIds.length > 0 },
   )
 
   return (
@@ -30,36 +30,27 @@ export const Group = ({ group }: GroupProps) => {
 
           <List.Item.Detail.Metadata.Separator />
 
-          <List.Item.Detail.Metadata.Label
-            title="Created At"
-            text={group.createdAt?.toDateString()}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Updated At"
-            text={group.updatedAt?.toDateString()}
-          />
+          <List.Item.Detail.Metadata.Label title="Created At" text={group.createdAt?.toDateString()} />
+          <List.Item.Detail.Metadata.Label title="Updated At" text={group.updatedAt?.toDateString()} />
 
           {applications ? (
             <>
               <List.Item.Detail.Metadata.Separator />
 
               <List.Item.Detail.Metadata.TagList title="Applications">
-                {applications.map((application) => (
-                  <List.Item.Detail.Metadata.TagList.Item
-                    text={application.name}
-                    key={application.id}
-                  />
+                {applications.map(application => (
+                  <List.Item.Detail.Metadata.TagList.Item text={application.name} key={application.id} />
                 ))}
               </List.Item.Detail.Metadata.TagList>
             </>
           ) : null}
 
-          {users && users.length >= 1 ? (
+          {users && users.length > 0 ? (
             <>
               <List.Item.Detail.Metadata.Separator />
 
               <List.Item.Detail.Metadata.TagList title="Users">
-                {users.map((user) => (
+                {users.map(user => (
                   <List.Item.Detail.Metadata.TagList.Item text={user.email} key={user.id} />
                 ))}
               </List.Item.Detail.Metadata.TagList>

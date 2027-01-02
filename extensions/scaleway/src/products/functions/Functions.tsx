@@ -10,7 +10,7 @@ import { getFunctionStatusIcon, isFunctionTransient } from './status'
 
 export const Functions = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
   const [selectedNamespaceId, setSelectedNamespaceId] = useState<string>('')
 
   const { data: namespaces } = useAllRegionsNamespacesQuery({
@@ -26,13 +26,13 @@ export const Functions = () => {
     {
       namespaceId: selectedNamespaceId,
       organizationId: clientSetting.defaultOrganizationId,
-      region: (namespaces || []).find(({ id }) => id === selectedNamespaceId)?.region,
+      region: (namespaces ?? []).find(({ id }) => id === selectedNamespaceId)?.region,
     },
     {
       enabled: selectedNamespaceId !== '',
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (data) => (data || []).some(isFunctionTransient),
-    }
+      needPolling: data => (data ?? []).some(isFunctionTransient),
+    },
   )
 
   const isListLoading = isLoading && !namespaces && !functions
@@ -42,11 +42,9 @@ export const Functions = () => {
       isLoading={isListLoading}
       isShowingDetail={isDetailOpen}
       searchBarPlaceholder="Search Functions …"
-      searchBarAccessory={
-        <FunctionDropdown setSelectedNamespaceId={setSelectedNamespaceId} namespaces={namespaces} />
-      }
+      searchBarAccessory={<FunctionDropdown setSelectedNamespaceId={setSelectedNamespaceId} namespaces={namespaces} />}
     >
-      {(functions || []).map((serverlessFunction) => (
+      {(functions ?? []).map(serverlessFunction => (
         <List.Item
           key={serverlessFunction.id}
           title={serverlessFunction.name}
@@ -56,9 +54,7 @@ export const Functions = () => {
               light: 'icons/serverless-functions@light.svg',
             },
           }}
-          detail={
-            <FunctionDetail serverlessFunction={serverlessFunction} namespaces={namespaces} />
-          }
+          detail={<FunctionDetail serverlessFunction={serverlessFunction} namespaces={namespaces} />}
           accessories={[
             {
               tooltip: serverlessFunction.status,

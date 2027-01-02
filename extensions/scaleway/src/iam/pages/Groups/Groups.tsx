@@ -4,25 +4,20 @@ import { useReducer } from 'react'
 import { useAllGroupsQuery } from '../../queries'
 import { Group } from './Group'
 
-const countMembers = (group: Iamv1alpha1.Group) =>
-  (group.applicationIds.length || 0) + (group.userIds.length || 0)
+const countMembers = (group: Iamv1alpha1.Group) => (group.applicationIds.length || 0) + (group.userIds.length || 0)
 
 export const Groups = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, false)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, false)
 
   const { data: groups = [], isLoading } = useAllGroupsQuery({
     orderBy: 'created_at_desc',
   })
 
-  const isListLoading = isLoading && !groups
+  const isListLoading = isLoading && groups.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Groups …"
-    >
-      {groups.map((group) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Groups …">
+      {groups.map(group => (
         <List.Item
           key={group.id}
           title={group.name}

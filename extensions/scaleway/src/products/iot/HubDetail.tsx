@@ -11,11 +11,7 @@ export const HubDetail = ({ hub }: HubProps) => (
   <List.Item.Detail
     metadata={
       <List.Item.Detail.Metadata>
-        <List.Item.Detail.Metadata.Label
-          title="Status"
-          text={hub.status}
-          icon={getHubStatusIcon(hub)}
-        />
+        <List.Item.Detail.Metadata.Label title="Status" text={hub.status} icon={getHubStatusIcon(hub)} />
         <List.Item.Detail.Metadata.Label title="ID" text={hub.id} />
         <List.Item.Detail.Metadata.Label
           title="Region"

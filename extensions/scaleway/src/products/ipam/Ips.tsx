@@ -15,7 +15,7 @@ export const Ips = () => {
 
   return (
     <List isLoading={isListLoading} isShowingDetail searchBarPlaceholder="Search Ips …">
-      {ips?.map((ip) => (
+      {ips?.map(ip => (
         <List.Item
           key={ip.id}
           title={ip.address}

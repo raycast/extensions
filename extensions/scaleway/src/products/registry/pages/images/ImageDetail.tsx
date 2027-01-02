@@ -9,28 +9,27 @@ type ImageDetailProps = {
   namespaces: Registryv1.Namespace[]
 }
 
-export const getPrivacyAccessory = ({
-  image,
-  namespace,
-}: {
-  image: Registryv1.Image
-  namespace: Registryv1.Namespace
-}) => {
+const getPrivacyAccessory = ({ image, namespace }: { image: Registryv1.Image; namespace: Registryv1.Namespace }) => {
   switch (image.visibility) {
-    case 'public':
+    case 'public': {
       return { icon: { source: Icon.LockUnlocked, tintColor: Color.Green }, tooltip: 'Public' }
-    case 'private':
+    }
+    case 'private': {
       return { icon: Icon.Lock, tooltip: 'Private' }
-    case 'inherit':
+    }
+    case 'inherit': {
       if (namespace.isPublic) {
         return { icon: { source: Icon.LockUnlocked, tintColor: Color.Green }, tooltip: 'Public' }
       }
 
       return { icon: Icon.Lock, tooltip: 'Private' }
-    case 'visibility_unknown':
+    }
+    case 'visibility_unknown': {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
-    default:
+    }
+    default: {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
+    }
   }
 }
 
@@ -41,11 +40,7 @@ export const ImageDetail = ({ image, namespaces }: ImageDetailProps) => {
     <List.Item.Detail
       metadata={
         <List.Item.Detail.Metadata>
-          <List.Item.Detail.Metadata.Label
-            title="Status"
-            text={image.status}
-            icon={getImageStatusIcon(image)}
-          />
+          <List.Item.Detail.Metadata.Label title="Status" text={image.status} icon={getImageStatusIcon(image)} />
 
           <List.Item.Detail.Metadata.Separator />
 
@@ -80,28 +75,19 @@ export const ImageDetail = ({ image, namespaces }: ImageDetailProps) => {
 
           <List.Item.Detail.Metadata.Separator />
 
-          <List.Item.Detail.Metadata.Label
-            title="Created At"
-            text={image.createdAt?.toDateString()}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Updated At"
-            text={image.updatedAt?.toDateString()}
-          />
+          <List.Item.Detail.Metadata.Label title="Created At" text={image.createdAt?.toDateString()} />
+          <List.Item.Detail.Metadata.Label title="Updated At" text={image.updatedAt?.toDateString()} />
 
           <List.Item.Detail.Metadata.Separator />
 
           <List.Item.Detail.Metadata.Label title="Project ID" text={namespace?.projectId} />
-          <List.Item.Detail.Metadata.Label
-            title="Organization ID"
-            text={namespace?.organizationId}
-          />
+          <List.Item.Detail.Metadata.Label title="Organization ID" text={namespace?.organizationId} />
 
           <List.Item.Detail.Metadata.Separator />
 
           {image.tags.length > 0 && (
             <List.Item.Detail.Metadata.TagList title="Tags">
-              {image.tags.map((tag) => (
+              {image.tags.map(tag => (
                 <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
               ))}
             </List.Item.Detail.Metadata.TagList>

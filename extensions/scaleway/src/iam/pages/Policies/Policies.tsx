@@ -2,10 +2,10 @@ import { Action, ActionPanel, List } from '@raycast/api'
 import type { Iamv1alpha1 } from '@scaleway/sdk'
 import { useReducer, useState } from 'react'
 import { useAllPoliciesQuery } from '../../queries'
-import { DropDownOrderBy, Policy } from './components'
+import { DropDownOrderBy, orderByList, Policy } from './components'
 
 export const Policies = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, false)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, false)
 
   const [orderBy, setOrderBy] = useState<Iamv1alpha1.ListPoliciesRequestOrderBy>('policy_name_asc')
 
@@ -13,7 +13,7 @@ export const Policies = () => {
     orderBy,
   })
 
-  const isListLoading = isLoading && !policies
+  const isListLoading = isLoading && policies.length === 0
 
   return (
     <List
@@ -22,11 +22,13 @@ export const Policies = () => {
       searchBarPlaceholder="Search Policies Keys …"
       searchBarAccessory={
         <DropDownOrderBy
-          setOrderBy={(str) => setOrderBy(str as Iamv1alpha1.ListPoliciesRequestOrderBy)}
+          setOrderBy={str => {
+            setOrderBy(orderByList.find(option => option === str) ?? 'policy_name_asc')
+          }}
         />
       }
     >
-      {policies.map((policy) => (
+      {policies.map(policy => (
         <List.Item
           key={policy.id}
           title={policy.name}

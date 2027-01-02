@@ -4,21 +4,17 @@ import { useAllApplicationsQuery } from '../../queries'
 import { Application } from './Application'
 
 export const Applications = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, false)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, false)
 
   const { data: applications = [], isLoading } = useAllApplicationsQuery({
     orderBy: 'created_at_desc',
   })
 
-  const isListLoading = isLoading && !applications
+  const isListLoading = isLoading && applications.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Applications …"
-    >
-      {applications.map((application) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Applications …">
+      {applications.map(application => (
         <List.Item
           key={application.id}
           title={application.name}

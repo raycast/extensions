@@ -1,10 +1,12 @@
-import { Alert, Toast, confirmAlert, showToast } from '@raycast/api'
+import { Alert, confirmAlert, showToast, Toast } from '@raycast/api'
 import type { Functionv1beta1 } from '@scaleway/sdk'
 import ActionStyle = Alert.ActionStyle
 import Style = Toast.Style
 
 const getErrorMessage = (e: unknown) => {
-  if (e instanceof Error) return e.message
+  if (e instanceof Error) {
+    return e.message
+  }
 
   return String(e)
 }
@@ -15,11 +17,7 @@ export type ActionProps = {
   onSuccess: () => Promise<void>
 }
 
-export const deployFunction = async ({
-  functionV1beta1,
-  serverlessFunction,
-  onSuccess,
-}: ActionProps) => {
+export const deployFunction = async ({ functionV1beta1, serverlessFunction, onSuccess }: ActionProps) => {
   try {
     if (
       await confirmAlert({

@@ -13,23 +13,11 @@ export const APIkey = ({ apiKey }: APIKeyProps) => (
         <List.Item.Detail.Metadata.Label title="Access Key" text={apiKey.accessKey} />
         <List.Item.Detail.Metadata.Label title="Description" text={apiKey.description} />
         <List.Item.Detail.Metadata.Label title="Creation IP" text={apiKey.creationIp} />
-        <List.Item.Detail.Metadata.Label
-          title="Default Project Id"
-          text={apiKey.defaultProjectId}
-        />
+        <List.Item.Detail.Metadata.Label title="Default Project Id" text={apiKey.defaultProjectId} />
         <List.Item.Detail.Metadata.Separator />
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={apiKey.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={apiKey.updatedAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Expiration Date"
-          text={apiKey.expiresAt?.toDateString() ?? 'Never'}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={apiKey.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={apiKey.updatedAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Expiration Date" text={apiKey.expiresAt?.toDateString() ?? 'Never'} />
 
         <Bearer apiKey={apiKey} />
       </List.Item.Detail.Metadata>

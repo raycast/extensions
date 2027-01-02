@@ -9,7 +9,7 @@ import { getClusterStatusIcon, isClusterTransient } from './status'
 
 export const Clusters = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: clusters = [], isLoading } = useAllZoneClustersQuery(
     {
@@ -18,19 +18,15 @@ export const Clusters = () => {
     },
     {
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (data) => (data || []).some(isClusterTransient),
-    }
+      needPolling: data => (data ?? []).some(isClusterTransient),
+    },
   )
 
-  const isListLoading = isLoading && !clusters
+  const isListLoading = isLoading && clusters.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Cluster …"
-    >
-      {clusters.map((cluster) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Cluster …">
+      {clusters.map(cluster => (
         <List.Item
           key={cluster.id}
           title={cluster.name}

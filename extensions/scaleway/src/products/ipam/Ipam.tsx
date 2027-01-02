@@ -1,8 +1,8 @@
 import { DataLoaderProvider } from '@scaleway/use-dataloader'
-import { PNetworks } from './PNetworks'
+import { Ips } from './Ips'
 
-export const VPC = () => (
+export const Ipam = () => (
   <DataLoaderProvider>
-    <PNetworks />
+    <Ips />
   </DataLoaderProvider>
 )

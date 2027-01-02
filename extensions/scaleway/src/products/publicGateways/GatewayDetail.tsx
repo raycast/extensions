@@ -1,10 +1,10 @@
 import { List } from '@raycast/api'
-import type { Vpcgwv1 } from '@scaleway/sdk'
+import type { Vpcgwv2 } from '@scaleway/sdk'
 import { getIconFromLocality } from '../../helpers/locality'
 import { getGatewayStatusIcon } from './status'
 
 type GatewayProps = {
-  gateway: Vpcgwv1.Gateway
+  gateway: Vpcgwv2.Gateway
 }
 
 export const GatewayDetail = ({ gateway }: GatewayProps) => (
@@ -27,43 +27,28 @@ export const GatewayDetail = ({ gateway }: GatewayProps) => (
 
         {gateway.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {gateway.tags.map((tag) => (
+            {gateway.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
         )}
 
-        {gateway.ip ? (
+        {gateway.ipv4 ? (
           <>
             <List.Item.Detail.Metadata.Separator />
-            <List.Item.Detail.Metadata.Label
-              title="Public IP"
-              text={gateway.ip.address.toString()}
-            />
-            <List.Item.Detail.Metadata.Label
-              title="IP Reverse"
-              text={gateway.ip.reverse?.toString()}
-            />
+            <List.Item.Detail.Metadata.Label title="Public IP" text={gateway.ipv4.address} />
+            <List.Item.Detail.Metadata.Label title="IP Reverse" text={gateway.ipv4.reverse?.toString()} />
           </>
         ) : null}
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Smtp"
-          text={gateway.smtpEnabled ? 'Activated' : 'Deactivated'}
-        />
+        <List.Item.Detail.Metadata.Label title="Smtp" text={gateway.smtpEnabled ? 'Activated' : 'Deactivated'} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={gateway.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={gateway.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={gateway.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Created At" text={gateway.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 

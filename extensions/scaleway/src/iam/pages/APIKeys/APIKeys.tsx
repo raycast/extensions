@@ -2,10 +2,10 @@ import { Action, ActionPanel, List } from '@raycast/api'
 import type { Iamv1alpha1 } from '@scaleway/sdk'
 import { useReducer, useState } from 'react'
 import { useAllApiKeysQuery } from '../../queries'
-import { APIkey, DropDownOrderBy } from './components'
+import { APIkey, DropDownOrderBy, orderByList } from './components'
 
 export const APIkeys = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, false)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, false)
 
   const [orderBy, setOrderBy] = useState<Iamv1alpha1.ListAPIKeysRequestOrderBy>('access_key_asc')
 
@@ -13,7 +13,7 @@ export const APIkeys = () => {
     orderBy,
   })
 
-  const isListLoading = isLoading && !apiKeys
+  const isListLoading = isLoading && apiKeys.length === 0
 
   return (
     <List
@@ -22,11 +22,13 @@ export const APIkeys = () => {
       searchBarPlaceholder="Search API Keys …"
       searchBarAccessory={
         <DropDownOrderBy
-          setOrderBy={(str) => setOrderBy(str as Iamv1alpha1.ListAPIKeysRequestOrderBy)}
+          setOrderBy={str => {
+            setOrderBy(orderByList.find(option => option === str) ?? 'access_key_asc')
+          }}
         />
       }
     >
-      {apiKeys.map((apiKey) => (
+      {apiKeys.map(apiKey => (
         <List.Item
           key={apiKey.accessKey}
           title={apiKey.accessKey}

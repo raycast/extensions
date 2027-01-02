@@ -7,21 +7,25 @@ type FunctionDetailProps = {
   namespaces?: Functionv1beta1.Namespace[]
 }
 
-export const getPrivacyAccessory = (privacy: Functionv1beta1.FunctionPrivacy) => {
+const getPrivacyAccessory = (privacy: Functionv1beta1.FunctionPrivacy) => {
   switch (privacy) {
-    case 'public':
+    case 'public': {
       return { icon: { source: Icon.LockUnlocked, tintColor: Color.Green }, tooltip: 'Public' }
-    case 'private':
+    }
+    case 'private': {
       return { icon: Icon.Lock, tooltip: 'Private' }
-    case 'unknown_privacy':
+    }
+    case 'unknown_privacy': {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
-    default:
+    }
+    default: {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
+    }
   }
 }
 
 export const FunctionDetail = ({ serverlessFunction, namespaces }: FunctionDetailProps) => {
-  const namespace = (namespaces || []).find(({ id }) => id === serverlessFunction.namespaceId)
+  const namespace = (namespaces ?? []).find(({ id }) => id === serverlessFunction.namespaceId)
 
   return (
     <List.Item.Detail
@@ -64,7 +68,7 @@ export const FunctionDetail = ({ serverlessFunction, namespaces }: FunctionDetai
             text={`${serverlessFunction.minScale} min - ${serverlessFunction.maxScale} max`}
           />
 
-          <List.Item.Detail.Metadata.Label title="Timeout" text={serverlessFunction.timeout} />
+          <List.Item.Detail.Metadata.Label title="Timeout" text={serverlessFunction.timeout ?? undefined} />
 
           <List.Item.Detail.Metadata.Separator />
 
@@ -79,10 +83,7 @@ export const FunctionDetail = ({ serverlessFunction, namespaces }: FunctionDetai
           {namespace ? (
             <>
               <List.Item.Detail.Metadata.Label title="Project ID" text={namespace.projectId} />
-              <List.Item.Detail.Metadata.Label
-                title="Organization ID"
-                text={namespace.organizationId}
-              />
+              <List.Item.Detail.Metadata.Label title="Organization ID" text={namespace.organizationId} />
             </>
           ) : null}
         </List.Item.Detail.Metadata>

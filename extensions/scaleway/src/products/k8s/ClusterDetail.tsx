@@ -11,11 +11,7 @@ export const ClusterDetail = ({ cluster }: ClusterDetailProps) => (
   <List.Item.Detail
     metadata={
       <List.Item.Detail.Metadata>
-        <List.Item.Detail.Metadata.Label
-          title="Status"
-          text={cluster.status}
-          icon={getClusterStatusIcon(cluster)}
-        />
+        <List.Item.Detail.Metadata.Label title="Status" text={cluster.status} icon={getClusterStatusIcon(cluster)} />
         <List.Item.Detail.Metadata.Label title="ID" text={cluster.id} />
         <List.Item.Detail.Metadata.Label
           title="Region"
@@ -25,7 +21,7 @@ export const ClusterDetail = ({ cluster }: ClusterDetailProps) => (
 
         {cluster.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {cluster.tags.map((tag) => (
+            {cluster.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -42,7 +38,7 @@ export const ClusterDetail = ({ cluster }: ClusterDetailProps) => (
 
         {cluster.featureGates.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Feature Gates">
-            {cluster.featureGates.map((featureGate) => (
+            {cluster.featureGates.map(featureGate => (
               <List.Item.Detail.Metadata.TagList.Item key={featureGate} text={featureGate} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -64,14 +60,8 @@ export const ClusterDetail = ({ cluster }: ClusterDetailProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={cluster.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Updated At"
-          text={cluster.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={cluster.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Updated At" text={cluster.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 

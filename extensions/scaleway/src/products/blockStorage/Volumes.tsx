@@ -1,13 +1,13 @@
 import { List } from '@raycast/api'
 import { useReducer } from 'react'
 import { POLLING_INTERVAL } from '../../constants'
-import { VolumeAction } from './VolumeAction'
-import { VolumeDetail } from './VolumeDetail'
 import { useAllZoneVolumesQuery } from './queries'
 import { getVolumeStatusIcon, isVolumeTransient } from './status'
+import { VolumeAction } from './VolumeAction'
+import { VolumeDetail } from './VolumeDetail'
 
 export const Volumes = () => {
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: volumes = [], isLoading } = useAllZoneVolumesQuery(
     {
@@ -15,19 +15,15 @@ export const Volumes = () => {
     },
     {
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (data) => (data || []).some(isVolumeTransient),
-    }
+      needPolling: data => (data ?? []).some(isVolumeTransient),
+    },
   )
 
-  const isListLoading = isLoading && !volumes
+  const isListLoading = isLoading && volumes.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Servers …"
-    >
-      {volumes.map((volume) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Servers …">
+      {volumes.map(volume => (
         <List.Item
           key={volume.id}
           title={volume.name}

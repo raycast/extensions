@@ -7,7 +7,7 @@ import { useAllRegionsPrivateNetworksQuery } from './queries'
 
 export const PNetworks = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: privateNetworks, isLoading } = useAllRegionsPrivateNetworksQuery({
     orderBy: 'created_at_asc',
@@ -17,12 +17,8 @@ export const PNetworks = () => {
   const isListLoading = isLoading && !privateNetworks
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Private Networks …"
-    >
-      {privateNetworks?.map((privateNetwork) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Private Networks …">
+      {privateNetworks?.map(privateNetwork => (
         <List.Item
           key={privateNetwork.id}
           title={privateNetwork.name}
@@ -33,9 +29,7 @@ export const PNetworks = () => {
             },
           }}
           detail={<PNDetail privateNetwork={privateNetwork} />}
-          actions={
-            <PNAction privateNetwork={privateNetwork} toggleIsDetailOpen={toggleIsDetailOpen} />
-          }
+          actions={<PNAction privateNetwork={privateNetwork} toggleIsDetailOpen={toggleIsDetailOpen} />}
         />
       ))}
 

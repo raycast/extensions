@@ -23,8 +23,8 @@ export const ServerAction = ({ server, toggleIsDetailOpen, reloadServer }: Serve
           title="Reboot"
           icon={Icon.RotateClockwise}
           shortcut={{ modifiers: ['cmd'], key: 'r' }}
-          onAction={async () =>
-            rebootInstance({
+          onAction={() =>
+            void rebootInstance({
               api: instanceV1,
               server,
               onSuccess: reloadServer,
@@ -37,8 +37,8 @@ export const ServerAction = ({ server, toggleIsDetailOpen, reloadServer }: Serve
           title="Power On"
           icon={Icon.Play}
           shortcut={{ modifiers: ['cmd'], key: 'u' }}
-          onAction={async () =>
-            powerOnInstance({
+          onAction={() =>
+            void powerOnInstance({
               api: instanceV1,
               server,
               onSuccess: reloadServer,
@@ -52,8 +52,8 @@ export const ServerAction = ({ server, toggleIsDetailOpen, reloadServer }: Serve
           icon={Icon.Stop}
           style={Action.Style.Destructive}
           shortcut={{ modifiers: ['cmd'], key: 'q' }}
-          onAction={async () =>
-            powerOffInstance({
+          onAction={() =>
+            void powerOffInstance({
               api: instanceV1,
               server,
               onSuccess: reloadServer,
@@ -65,7 +65,7 @@ export const ServerAction = ({ server, toggleIsDetailOpen, reloadServer }: Serve
         title="Refresh"
         icon={Icon.RotateClockwise}
         shortcut={{ modifiers: ['cmd'], key: 'r' }}
-        onAction={() => reloadServer()}
+        onAction={() => void reloadServer()}
       />
     </ActionPanel>
   )

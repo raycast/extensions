@@ -20,7 +20,7 @@ export const PNDetail = ({ privateNetwork }: PNProps) => (
 
         {privateNetwork.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {privateNetwork.tags.map((tag) => (
+            {privateNetwork.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -35,22 +35,13 @@ export const PNDetail = ({ privateNetwork }: PNProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={privateNetwork.createdAt?.toDateString()}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={privateNetwork.updatedAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={privateNetwork.createdAt?.toDateString()} />
+        <List.Item.Detail.Metadata.Label title="Created At" text={privateNetwork.updatedAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 
         <List.Item.Detail.Metadata.Label title="Project ID" text={privateNetwork.projectId} />
-        <List.Item.Detail.Metadata.Label
-          title="Organization ID"
-          text={privateNetwork.organizationId}
-        />
+        <List.Item.Detail.Metadata.Label title="Organization ID" text={privateNetwork.organizationId} />
       </List.Item.Detail.Metadata>
     }
   />

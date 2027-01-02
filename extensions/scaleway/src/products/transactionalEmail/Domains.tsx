@@ -8,21 +8,17 @@ import { getDomainStatusIcon } from './status'
 
 export const Domains = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: domains = [], isLoading } = useAllRegionsDomainsQuery({
     organizationId: clientSetting.defaultOrganizationId,
   })
 
-  const isListLoading = isLoading && !domains
+  const isListLoading = isLoading && domains.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Domains …"
-    >
-      {domains.map((domain) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Domains …">
+      {domains.map(domain => (
         <List.Item
           key={domain.id}
           title={domain.name}

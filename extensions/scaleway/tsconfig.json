@@ -4,7 +4,6 @@
   "include": ["src/**/*", "raycast-env.d.ts", "node_modules/@scaleway/sdk/"],
   "exclude": ["node_modules"],
   "compilerOptions": {
-    "baseUrl": ".",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "listFiles": true,
     "rootDir": ".",
@@ -19,7 +18,7 @@
     "resolveJsonModule": true,
     "jsx": "react-jsx",
     "paths": {
-      "helpers/*": ["./src/helpers/*"],
+      "helpers/*": ["./src/helpers/*"]
     }
   }
 }

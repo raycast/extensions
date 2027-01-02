@@ -7,27 +7,30 @@ type ContainerDetailProps = {
   namespaces?: Containerv1beta1.Namespace[]
 }
 
-export const getPrivacyAccessory = (privacy: Containerv1beta1.ContainerPrivacy) => {
+const getPrivacyAccessory = (privacy: Containerv1beta1.ContainerPrivacy) => {
   switch (privacy) {
-    case 'public':
+    case 'public': {
       return { icon: { source: Icon.LockUnlocked, tintColor: Color.Green }, tooltip: 'Public' }
-    case 'private':
+    }
+    case 'private': {
       return { icon: Icon.Lock, tooltip: 'Private' }
-    case 'unknown_privacy':
+    }
+    case 'unknown_privacy': {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
-    default:
+    }
+    default: {
       return { icon: Icon.QuestionMarkCircle, tooltip: 'Unknown' }
+    }
   }
 }
 
-export const getImageName = (container: Containerv1beta1.Container) =>
-  container.registryImage.split('/').pop()
+const getImageName = (container: Containerv1beta1.Container) => container.registryImage.split('/').pop()
 
-export const getRegistryName = (container: Containerv1beta1.Container) =>
-  container.registryImage.substring(0, container.registryImage.lastIndexOf('/'))
+const getRegistryName = (container: Containerv1beta1.Container) =>
+  container.registryImage.slice(0, container.registryImage.lastIndexOf('/'))
 
 export const ContainerDetail = ({ container, namespaces }: ContainerDetailProps) => {
-  const namespace = (namespaces || []).find(({ id }) => id === container.namespaceId)
+  const namespace = (namespaces ?? []).find(({ id }) => id === container.namespaceId)
 
   return (
     <List.Item.Detail
@@ -70,11 +73,8 @@ export const ContainerDetail = ({ container, namespaces }: ContainerDetailProps)
             title="Scale"
             text={`${container.minScale} min - ${container.maxScale} max`}
           />
-          <List.Item.Detail.Metadata.Label
-            title="Maximum concurrency"
-            text={`${container.maxConcurrency}`}
-          />
-          <List.Item.Detail.Metadata.Label title="Timeout" text={container.timeout} />
+          <List.Item.Detail.Metadata.Label title="Maximum concurrency" text={`${container.maxConcurrency}`} />
+          <List.Item.Detail.Metadata.Label title="Timeout" text={container.timeout ?? undefined} />
 
           <List.Item.Detail.Metadata.Separator />
 
@@ -89,10 +89,7 @@ export const ContainerDetail = ({ container, namespaces }: ContainerDetailProps)
           {namespace ? (
             <>
               <List.Item.Detail.Metadata.Label title="Project ID" text={namespace.projectId} />
-              <List.Item.Detail.Metadata.Label
-                title="Organization ID"
-                text={namespace.organizationId}
-              />
+              <List.Item.Detail.Metadata.Label title="Organization ID" text={namespace.organizationId} />
             </>
           ) : null}
         </List.Item.Detail.Metadata>

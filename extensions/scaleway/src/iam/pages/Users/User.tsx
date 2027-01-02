@@ -32,11 +32,7 @@ export const User = ({ user }: UserProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Status"
-          text={user.status}
-          icon={getStatusIcon(user)}
-        />
+        <List.Item.Detail.Metadata.Label title="Status" text={user.status ?? undefined} icon={getStatusIcon(user)} />
         <List.Item.Detail.Metadata.Label title="Type" text={user.type} />
 
         <List.Item.Detail.Metadata.Separator />

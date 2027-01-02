@@ -2,7 +2,7 @@ import { Action, ActionPanel, Grid } from '@raycast/api'
 import { DataLoaderProvider } from '@scaleway/use-dataloader'
 import { APIkeys, Applications, Groups, Policies, Users } from './pages'
 
-export const IAM = () => (
+export const Iam = () => (
   <Grid>
     <Grid.Item
       key="Users"

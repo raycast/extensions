@@ -8,22 +8,18 @@ import { getLoadBalancerStatusIcon } from './status'
 
 export const LoadBalancers = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
   const { data: loadBalancers = [], isLoading } = useAllZonesLoadBalancersQuery({
     orderBy: 'created_at_desc',
     organizationId: clientSetting.defaultOrganizationId,
   })
 
-  const isListLoading = isLoading && !loadBalancers
+  const isListLoading = isLoading && loadBalancers.length === 0
 
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Load Balancers …"
-    >
-      {loadBalancers.map((loadBalancer) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Load Balancers …">
+      {loadBalancers.map(loadBalancer => (
         <List.Item
           key={loadBalancer.id}
           title={loadBalancer.name}
@@ -40,12 +36,7 @@ export const LoadBalancers = () => {
               icon: getLoadBalancerStatusIcon(loadBalancer),
             },
           ]}
-          actions={
-            <LoadBalancerAction
-              loadBalancer={loadBalancer}
-              toggleIsDetailOpen={toggleIsDetailOpen}
-            />
-          }
+          actions={<LoadBalancerAction loadBalancer={loadBalancer} toggleIsDetailOpen={toggleIsDetailOpen} />}
         />
       ))}
 

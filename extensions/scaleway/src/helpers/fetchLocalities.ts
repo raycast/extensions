@@ -13,11 +13,15 @@ type ZoneFetcher<T, R> = (request: R) => Promise<T[]>
  *
  * @internal
  */
-export const fetchAllZones = async <T, R extends { zone?: Zone }>(
+export const fetchAllZones = async <T, R extends { zone?: Zone | null }>(
   zones: Zone[],
   fetcher: ZoneFetcher<T, R>,
-  request: R
-) => (await Promise.all(zones.map((zone) => fetcher({ ...request, zone })))).flat()
+  request: R,
+) => {
+  const results = await Promise.all(zones.map(async zone => fetcher({ ...request, zone })))
+
+  return results.flat()
+}
 
 /**
  * Executes a request for several regions at once.
@@ -29,8 +33,12 @@ export const fetchAllZones = async <T, R extends { zone?: Zone }>(
  *
  * @internal
  */
-export const fetchAllRegions = async <T, R extends { region?: Region }>(
+export const fetchAllRegions = async <T, R extends { region?: Region | null }>(
   regions: Region[],
   fetcher: RegionFetcher<T, R>,
-  request: R
-) => (await Promise.all(regions.map((region) => fetcher({ ...request, region })))).flat()
+  request: R,
+) => {
+  const results = await Promise.all(regions.map(async region => fetcher({ ...request, region })))
+
+  return results.flat()
+}

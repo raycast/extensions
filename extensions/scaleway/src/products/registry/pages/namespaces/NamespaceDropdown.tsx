@@ -7,17 +7,14 @@ type NamespaceDropdownProps = {
   setSelectedNamespaceId: Dispatch<SetStateAction<string>>
   namespaces?: Registryv1.Namespace[]
 }
-export const NamespaceDropdown = ({
-  setSelectedNamespaceId,
-  namespaces,
-}: NamespaceDropdownProps) => (
+export const NamespaceDropdown = ({ setSelectedNamespaceId, namespaces }: NamespaceDropdownProps) => (
   <List.Dropdown
     tooltip="Change Namespace"
     placeholder="Search namespace..."
     storeValue
     onChange={setSelectedNamespaceId}
   >
-    {namespaces?.map((namespace) => (
+    {namespaces?.map(namespace => (
       <List.Dropdown.Item
         key={namespace.id}
         title={namespace.name}

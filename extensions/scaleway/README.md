@@ -27,7 +27,6 @@ Raycast extension to search containers, database, instances or Redis clusters, t
 </div>
 </body>
 
-
 ## Getting started
 
 - Go to the [Scaleway console](https://console.scaleway.com)
@@ -35,7 +34,7 @@ Raycast extension to search containers, database, instances or Redis clusters, t
 - Generate a new API key with a purpose e.g. `raycast`, and copy your `Access Key` and `Secret Key`
 - Open a Scaleway command in Raycast and enter your `Access Key` and `Secret Key`
 - if you are using [CLI](https://github.com/scaleway/scaleway-cli), you can use `profileName` to set up you your configuration, if you have only one profile, the name of the profile is `default`. This will not use your raycast configuration but instead use your profile settings.
-if you don't used the cli, you can easily install it and run `scw init` will generate your config file
+  if you don't used the cli, you can easily install it and run `scw init` will generate your config file
 
 ![configure-extension](./media/configure-extension.png)
 
@@ -90,7 +89,7 @@ Managed Services:
 Security & Identity:
 
 - IAM Identity and Access Management
-- Secrets  🤞🏻 ( soon )
+- Secrets 🤞🏻 ( soon )
 
 ## Showcases
 

@@ -1,5 +1,10 @@
 # Scaleway Changelog
 
+## [Chore] - {PR_MERGE_DATE}
+
+- Update all dependencies to their latest versions.
+- Migrate to Scaleway SDK v4, Raycast API v2 and React 19.
+
 ## [Improvement] - 2025-11-11
 
 - Update SDK Scaleway and dependencies.

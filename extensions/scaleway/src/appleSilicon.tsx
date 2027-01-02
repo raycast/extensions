@@ -1,4 +1,6 @@
 import 'cross-fetch/polyfill'
 import { AppleSilicon } from './products/appleSilicon/AppleSilicon'
 
-export default () => <AppleSilicon />
+const Commands = () => <AppleSilicon />
+
+export default Commands

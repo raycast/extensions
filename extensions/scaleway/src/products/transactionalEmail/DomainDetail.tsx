@@ -12,10 +12,7 @@ export const DomainDetail = ({ domain }: DomainProps) => (
     metadata={
       <List.Item.Detail.Metadata>
         <List.Item.Detail.Metadata.TagList title="Status">
-          <List.Item.Detail.Metadata.TagList.Item
-            text={domain.status}
-            color={getDomainStatusIcon(domain).tintColor}
-          />
+          <List.Item.Detail.Metadata.TagList.Item text={domain.status} color={getDomainStatusIcon(domain).tintColor} />
         </List.Item.Detail.Metadata.TagList>
         <List.Item.Detail.Metadata.Separator />
         <List.Item.Detail.Metadata.Label title="ID" text={domain.id} />
@@ -27,27 +24,15 @@ export const DomainDetail = ({ domain }: DomainProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Sent Count"
-          text={domain.statistics?.sentCount.toString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Sent Count" text={domain.statistics?.sentCount.toString()} />
 
-        <List.Item.Detail.Metadata.Label
-          title="Canceled Count"
-          text={domain.statistics?.canceledCount.toString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Canceled Count" text={domain.statistics?.canceledCount.toString()} />
 
-        <List.Item.Detail.Metadata.Label
-          title="Failed Count"
-          text={domain.statistics?.failedCount.toString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Failed Count" text={domain.statistics?.failedCount.toString()} />
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Created At"
-          text={domain.createdAt?.toDateString()}
-        />
+        <List.Item.Detail.Metadata.Label title="Created At" text={domain.createdAt?.toDateString()} />
 
         <List.Item.Detail.Metadata.Separator />
 

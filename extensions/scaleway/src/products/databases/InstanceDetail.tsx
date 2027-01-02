@@ -42,7 +42,7 @@ export const InstanceDetail = ({ instance }: ServerProps) => (
         />
         {instance.tags.length > 0 && (
           <List.Item.Detail.Metadata.TagList title="Tags">
-            {instance.tags.map((tag) => (
+            {instance.tags.map(tag => (
               <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
             ))}
           </List.Item.Detail.Metadata.TagList>
@@ -50,34 +50,22 @@ export const InstanceDetail = ({ instance }: ServerProps) => (
 
         <List.Item.Detail.Metadata.Separator />
 
-        <List.Item.Detail.Metadata.Label
-          title="Type"
-          icon={Icon.ComputerChip}
-          text={instance.nodeType.toUpperCase()}
-        />
+        <List.Item.Detail.Metadata.Label title="Type" icon={Icon.ComputerChip} text={instance.nodeType.toUpperCase()} />
         <List.Item.Detail.Metadata.Label
           title="Volume"
-          text={`${bytesToSize(instance.volume?.size)} (${getVolumeType(
-            instance.volume?.type
-          )} storage)`}
+          text={`${bytesToSize(instance.volume?.size)} (${getVolumeType(instance.volume?.type)} storage)`}
         />
-        <List.Item.Detail.Metadata.Label
-          title="High availability"
-          text={instance.isHaCluster ? 'Yes' : 'No'}
-        />
-        <List.Item.Detail.Metadata.Label
-          title="Read replicas"
-          text={instance.readReplicas.length.toString()}
-        />
+        <List.Item.Detail.Metadata.Label title="High availability" text={instance.isHaCluster ? 'Yes' : 'No'} />
+        <List.Item.Detail.Metadata.Label title="Read replicas" text={instance.readReplicas.length.toString()} />
 
-        {instance.endpoints.map((endpoint) =>
+        {instance.endpoints.map(endpoint =>
           endpoint.ip ? (
             <List.Item.Detail.Metadata.Label
               key={endpoint.id}
               title="Endpoint"
               text={`${endpoint.ip}:${endpoint.port}`}
             />
-          ) : null
+          ) : null,
         )}
       </List.Item.Detail.Metadata>
     }

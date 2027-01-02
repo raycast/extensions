@@ -7,17 +7,14 @@ type ContainerDropdownProps = {
   setSelectedNamespaceId: Dispatch<SetStateAction<string>>
   namespaces?: Containerv1beta1.Namespace[]
 }
-export const ContainerDropdown = ({
-  setSelectedNamespaceId,
-  namespaces,
-}: ContainerDropdownProps) => (
+export const ContainerDropdown = ({ setSelectedNamespaceId, namespaces }: ContainerDropdownProps) => (
   <List.Dropdown
     tooltip="Change Namespace"
     placeholder="Search namespace..."
     storeValue
     onChange={setSelectedNamespaceId}
   >
-    {namespaces?.map((namespace) => (
+    {namespaces?.map(namespace => (
       <List.Dropdown.Item
         key={namespace.id}
         title={namespace.name}

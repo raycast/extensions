@@ -9,28 +9,22 @@ import { getHostingStatusIcon, isHostingTransient } from './status'
 
 export const Hostings = () => {
   const clientSetting = getPreferenceUser()
-  const [isDetailOpen, toggleIsDetailOpen] = useReducer((state) => !state, true)
+  const [isDetailOpen, toggleIsDetailOpen] = useReducer(state => !state, true)
 
-  const { data: hostings = [], isLoading } = useAllRegionHostingsQuery(
+  const { data: hostings = [], isLoading: isListLoading } = useAllRegionHostingsQuery(
     {
       orderBy: 'created_at_desc',
       organizationId: clientSetting.defaultOrganizationId,
     },
     {
       pollingInterval: POLLING_INTERVAL['10S'],
-      needPolling: (data) => (data || []).some(isHostingTransient),
-    }
+      needPolling: data => (data ?? []).some(isHostingTransient),
+    },
   )
 
-  const isListLoading = isLoading && !hostings
-
   return (
-    <List
-      isLoading={isListLoading}
-      isShowingDetail={isDetailOpen}
-      searchBarPlaceholder="Search Cluster …"
-    >
-      {hostings.map((hosting) => (
+    <List isLoading={isListLoading} isShowingDetail={isDetailOpen} searchBarPlaceholder="Search Cluster …">
+      {hostings.map(hosting => (
         <List.Item
           key={hosting.id}
           title={hosting.domainInfo?.subdomain ?? hosting.domainInfo?.customDomain?.domain ?? ''}
