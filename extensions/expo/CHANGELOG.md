@@ -1,5 +1,9 @@
 # Expo Changelog
 
+## [Fixes] - 2027-01-02
+
+- Fix typos in environment variable labels ("Enviroment" → "Environment", "Senstive" → "Sensitive")
+
 ## [Maintenance] - 2025-05-16
 
 - Remove duplicate files

@@ -59,7 +59,7 @@ export default function Command() {
     <AuthWrapper>
       <List
         isLoading={isLoading}
-        navigationTitle="Enviroment Variables"
+        navigationTitle="Environment Variables"
         searchBarPlaceholder="Pick a Project"
         searchBarAccessory={<AccountPicker onPick={(acc) => setAccountName(acc.name)} />}
       >
@@ -80,7 +80,7 @@ export default function Command() {
                 actions={
                   <ActionPanel>
                     <Action.Push
-                      title="View Enviroment Variables"
+                      title="View Environment Variables"
                       target={<ProjectEnvs appFullName={project.node.fullName} />}
                       icon={Icon.LineChart}
                     />
