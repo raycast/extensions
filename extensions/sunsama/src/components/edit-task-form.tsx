@@ -11,22 +11,29 @@ import {
 import { FormValidation, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
+  alignWithObjective,
   editNotes,
   editTitle,
   plannedTimeSteps,
   rescheduleTask,
   setChannel,
+  setDailyPriority,
+  setDueDate,
+  setParallel,
   subtasksWithPlannedTime,
 } from "../lib/sunsama-client";
 import { runWithToast } from "../lib/errors";
+import { connectedSession, requireSession } from "../lib/mcp";
 import { toDayString } from "../lib/date";
+import { isPriority } from "../lib/priority";
 import { parseDuration } from "../lib/time";
-import { Task } from "../lib/types";
+import { DailyPriority, Task } from "../lib/types";
 import {
   ChannelDropdown,
   RefreshChannelsAction,
   useChannels,
 } from "./channel-dropdown";
+import { PlanningFields } from "./planning-fields";
 
 const TIME_HINT = "1h 30m · 90 · 1:15 · 45m";
 
@@ -43,6 +50,10 @@ interface FormValues {
   day: Date | null;
   channel: string;
   timeEstimate: string;
+  mode: string;
+  priority: string;
+  dueDate: Date | null;
+  objective: string;
 }
 
 export function EditTaskForm({ task, day, onSaved }: Props) {
@@ -63,8 +74,14 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
     notes: (task.notes ?? "").trim(),
     channel: currentChannel,
     day,
-    timeEstimate: task.timeEstimate,
+    // Undefined when unknown, part-way through clearing the subtasks.
+    timeEstimate: (task.timeEstimate ?? 0) as number | undefined,
     subtasksWithTime: subtasksWithPlannedTime(task),
+    parallel: task.parallel ?? false,
+    // Undefined once the task moves, since a priority belongs to its day.
+    priority: (task.priority ?? null) as DailyPriority | null | undefined,
+    dueDate: task.dueDate ?? null,
+    objective: task.objectiveId ?? null,
   });
 
   const { handleSubmit, itemProps } = useForm<FormValues>({
@@ -74,7 +91,7 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
       const newDay = values.day ? toDayString(values.day) : null;
       const newEstimate = values.timeEstimate.trim()
         ? (parseDuration(values.timeEstimate) as number)
-        : undefined;
+        : 0; // Emptied, which clears it.
 
       // Only send fields that differ from what the server holds. `commit`
       // records the new value once its request succeeds.
@@ -90,10 +107,7 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
       // A task's estimate is derived from its subtasks whenever they carry one,
       // and the server rejects a task-level estimate until those are cleared.
       const blockingSubtasks = [...saved.current.subtasksWithTime];
-      if (
-        newEstimate !== undefined &&
-        newEstimate !== saved.current.timeEstimate
-      ) {
+      if (newEstimate !== saved.current.timeEstimate) {
         if (blockingSubtasks.length > 0) {
           const ok = await confirmAlert({
             title: "Clear subtask planned times?",
@@ -126,6 +140,7 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
                   saved.current.subtasksWithTime.filter(
                     (id) => id !== step.clears,
                   );
+                saved.current.timeEstimate = undefined;
               } else {
                 saved.current.timeEstimate = newEstimate;
               }
@@ -146,10 +161,46 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
           commit: () => (saved.current.notes = notes),
         });
       }
-      if (newDay !== saved.current.day) {
+      const parallel = values.mode === "parallel";
+      if (parallel !== saved.current.parallel) {
+        changes.push({
+          run: () => setParallel(task.id, parallel),
+          commit: () => (saved.current.parallel = parallel),
+        });
+      }
+      const dueDate = values.dueDate ? toDayString(values.dueDate) : null;
+      if (dueDate !== saved.current.dueDate) {
+        changes.push({
+          run: () => setDueDate(task.id, dueDate),
+          commit: () => (saved.current.dueDate = dueDate),
+        });
+      }
+      const objective = values.objective || null;
+      if (objective !== saved.current.objective) {
+        changes.push({
+          run: () => alignWithObjective(task.id, objective),
+          commit: () => (saved.current.objective = objective),
+        });
+      }
+      const moving = newDay !== saved.current.day;
+      if (moving) {
         changes.push({
           run: () => rescheduleTask(task.id, newDay),
-          commit: () => (saved.current.day = newDay ?? day),
+          commit: () => {
+            saved.current.day = newDay ?? day;
+            saved.current.priority = undefined;
+          },
+        });
+      }
+
+      // After the move, because a priority belongs to the day the task is on.
+      // Moving sends it again for the new day, and the backlog has none to set.
+      const priority = isPriority(values.priority) ? values.priority : null;
+      const priorityChanged = priority !== saved.current.priority;
+      if (newDay && (priorityChanged || (moving && priority))) {
+        changes.push({
+          run: () => setDailyPriority(task.id, priority),
+          commit: () => (saved.current.priority = priority),
         });
       }
 
@@ -163,7 +214,11 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
       if (newDay === null) {
         const confirmed = await confirmAlert({
           title: "Move to backlog?",
-          message: `"${task.title}" will be removed from this day and moved to your backlog.`,
+          message: `"${task.title}" will be removed from this day and moved to your backlog.${
+            priorityChanged
+              ? " The priority change won't be saved, because priorities only apply to a day."
+              : ""
+          }`,
           icon: { source: Icon.Tray, tintColor: Color.Orange },
           primaryAction: { title: "Move to Backlog" },
         });
@@ -184,7 +239,9 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
         },
         async () => {
           try {
+            const session = await connectedSession();
             for (const change of changes) {
+              await requireSession(session);
               await change.run();
               change.commit();
               applied++;
@@ -215,6 +272,10 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
       day: new Date(`${day}T00:00:00`),
       channel: currentChannel,
       timeEstimate: task.timeEstimate != null ? String(task.timeEstimate) : "",
+      mode: task.parallel ? "parallel" : "focused",
+      priority: task.priority ?? "",
+      dueDate: task.dueDate ? new Date(`${task.dueDate}T00:00:00`) : null,
+      objective: task.objectiveId ?? "",
     },
     validation: {
       title: FormValidation.Required,
@@ -267,6 +328,13 @@ export function EditTaskForm({ task, day, onSaved }: Props) {
         {...itemProps.timeEstimate}
         title="Time Estimate"
         placeholder={TIME_HINT}
+      />
+      <PlanningFields
+        mode={itemProps.mode}
+        priority={itemProps.priority}
+        dueDate={itemProps.dueDate}
+        objective={itemProps.objective}
+        day={toDayString(itemProps.day.value ?? new Date())}
       />
     </Form>
   );

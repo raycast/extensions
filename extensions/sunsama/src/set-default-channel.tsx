@@ -7,27 +7,28 @@ import {
   PopToRootType,
   showHUD,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { withAccountCheck } from "./components/with-account-check";
 import { getDefaultChannel, setDefaultChannel } from "./lib/sunsama-client";
 import {
   RefreshChannelsAction,
   useChannels,
 } from "./components/channel-dropdown";
 import { matchesChannel, matchesNoChannel } from "./lib/channels";
-import { reportError } from "./lib/errors";
+import { AuthRequiredError, reportError } from "./lib/errors";
+import { useAccountPromise } from "./lib/use-account-promise";
 
-export default function SetDefaultChannel() {
+function SetDefaultChannel() {
   const channels = useChannels();
   const { list, isLoading, ready, query, onSearchTextChange } = channels;
   // Filtered here, not by Raycast: handling the search text so the server can
   // be asked about channels the stored list is missing turns Raycast's own
   // filtering off.
   const visible = list.filter((ch) => matchesChannel(ch, query));
-  const { data: current } = useCachedPromise(getDefaultChannel, []);
+  const { data: current } = useAccountPromise(getDefaultChannel, []);
 
   async function choose(id: string, name: string) {
     try {
-      await setDefaultChannel(id ? { id, name } : null);
+      await setDefaultChannel(id ? { id, name } : null, channels.session);
       // Close and go back to root, rather than following the user's "Pop to
       // Root Search" preference and leaving this list on the stack.
       await showHUD(
@@ -38,6 +39,8 @@ export default function SetDefaultChannel() {
         },
       );
     } catch (error) {
+      // Someone else signed in since: show their channels to pick from.
+      if (error instanceof AuthRequiredError) channels.reload();
       await reportError(error, "Failed to save default channel");
     }
   }
@@ -95,3 +98,5 @@ export default function SetDefaultChannel() {
     </List>
   );
 }
+
+export default withAccountCheck(SetDefaultChannel, <List isLoading />);

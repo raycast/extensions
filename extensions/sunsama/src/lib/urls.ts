@@ -4,6 +4,25 @@
  */
 
 /**
+ * An address from Sunsama as a URL, or undefined unless it is a web address.
+ * Any other scheme would reach whichever app on the computer claims it.
+ */
+export function webUrl(address: string | undefined): URL | undefined {
+  if (!address) return undefined;
+  try {
+    const url = new URL(address);
+    return /^https?:$/.test(url.protocol) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a URL is on a site, such as trello.com, or a subdomain of it. */
+export function isOnSite(url: URL, site: string): boolean {
+  return url.hostname === site || url.hostname.endsWith(`.${site}`);
+}
+
+/**
  * The workspace slug from whatever the user pasted: a full task URL, the
  * workspace URL, or the bare slug. Returns null when there's nothing usable.
  */

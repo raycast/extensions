@@ -2,8 +2,10 @@ import { Color, Icon, List } from "@raycast/api";
 import { memo } from "react";
 import { serviceName } from "../lib/open-integration";
 import { escapeMarkdown } from "../lib/notes";
-import { elapsedSeconds, formatDuration, formatElapsed } from "../lib/time";
+import { PRIORITIES } from "../lib/priority";
+import { formatDuration, formatElapsed, liveTrackedSeconds } from "../lib/time";
 import { Task } from "../lib/types";
+import { webUrl } from "../lib/urls";
 
 interface Props {
   task: Task;
@@ -14,6 +16,8 @@ interface Props {
   now: number;
   /** Web link to the task, when the workspace is known. */
   sunsamaUrl?: string;
+  /** Title of the weekly objective the task is linked to. */
+  objective?: string;
 }
 
 /**
@@ -35,13 +39,14 @@ export const TaskDetail = memo(function TaskDetail({
   task,
   now,
   sunsamaUrl,
+  objective,
 }: Props) {
   const { Metadata } = List.Item.Detail;
 
   // Tracked total plus the live session, matching the row accessory.
-  const tracked =
-    task.trackedSeconds +
-    (task.isRunning ? elapsedSeconds(task.timerStart, now) : 0);
+  const tracked = task.isRunning
+    ? liveTrackedSeconds(task, now)
+    : task.trackedSeconds;
 
   // Title, notes, then subtasks as a checklist — only when there are any.
   // Titles are user text, so they're escaped; notes are already Markdown.
@@ -90,6 +95,33 @@ export const TaskDetail = memo(function TaskDetail({
           {task.category && (
             <Metadata.Label title="Category" text={task.category} />
           )}
+          {objective && (
+            <Metadata.Label
+              title="Objective"
+              icon={Icon.BullsEye}
+              text={objective}
+            />
+          )}
+          {task.priority && (
+            <Metadata.TagList title="Priority">
+              <Metadata.TagList.Item
+                text={PRIORITIES[task.priority].title}
+                color={PRIORITIES[task.priority].color}
+              />
+            </Metadata.TagList>
+          )}
+          {task.dueDate && (
+            <Metadata.Label
+              title="Due"
+              icon={Icon.Calendar}
+              text={task.dueDate}
+            />
+          )}
+          <Metadata.Label
+            title="Focus Mode"
+            icon={task.parallel ? Icon.Shuffle : Icon.Headphones}
+            text={task.parallel ? "Parallel" : "Focused"}
+          />
           {task.timeEstimate !== undefined && task.timeEstimate > 0 && (
             <Metadata.Label
               title="Planned"
@@ -128,14 +160,14 @@ export const TaskDetail = memo(function TaskDetail({
               target={sunsamaUrl}
             />
           )}
-          {integration && task.integrationUrl && (
+          {integration && webUrl(task.integrationUrl) && (
             <Metadata.Link
               title="Linked To"
               text={integration}
-              target={task.integrationUrl}
+              target={task.integrationUrl!}
             />
           )}
-          {integration && !task.integrationUrl && (
+          {integration && !webUrl(task.integrationUrl) && (
             <Metadata.Label title="Linked To" text={integration} />
           )}
           {task.integrationId && (

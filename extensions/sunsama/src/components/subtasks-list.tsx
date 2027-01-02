@@ -1,22 +1,35 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Icon,
+  Keyboard,
+  List,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   completeSubtask,
-  getActiveTimer,
+  convertSubtaskToTask,
+  deleteSubtask,
+  getActiveTimers,
   getTask,
   startTimer,
   stopTimer,
   uncompleteSubtask,
-  withActiveTimer,
+  withActiveTimers,
 } from "../lib/sunsama-client";
-import { reportError, runWithToast } from "../lib/errors";
+import { AuthRequiredError, reportError, runWithToast } from "../lib/errors";
+import { shownSession } from "../lib/mcp";
 import { elapsedSeconds, formatElapsed } from "../lib/time";
 import { xShortcut } from "../lib/shortcuts";
 import { Subtask, Task } from "../lib/types";
 import { EditSubtaskForm } from "./edit-subtask-form";
 import { AddSubtasksForm } from "./add-subtasks-form";
 import { SetTimeForm } from "./set-time-form";
+import { TrackTimeForm } from "./track-time-form";
+import { useAccountPromise } from "../lib/use-account-promise";
 
 interface Props {
   task: Task;
@@ -45,7 +58,7 @@ function accessories(subtask: Subtask, now: number): List.Item.Accessory[] {
 }
 
 export function SubtasksList({ task, onChanged }: Props) {
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useAccountPromise(
     (id: string) => getTask(id),
     [task.id],
     {
@@ -54,14 +67,20 @@ export function SubtasksList({ task, onChanged }: Props) {
     },
   );
   // Fetched separately so the subtask list isn't gated on it.
-  const { data: timer, revalidate: revalidateTimer } = useCachedPromise(
-    getActiveTimer,
+  const { data: timers, revalidate: revalidateTimer } = useAccountPromise(
+    getActiveTimers,
     [],
     { onError: () => undefined },
   );
 
-  const current = withActiveTimer([data ?? task], timer ?? null)[0];
-  const subtasks = current.subtasks;
+  const current = withActiveTimers([data ?? task], timers ?? [])[0];
+  // Signed out while this was open: they may not be the next account's. Until
+  // the task loads under a new sign-in, all there is to show is the old one.
+  const [openedIn] = useState(shownSession);
+  const signedOut =
+    error instanceof AuthRequiredError ||
+    (shownSession() !== openedIn && (!data || data === task));
+  const subtasks = signedOut ? [] : current.subtasks;
 
   const [now, setNow] = useState(() => Date.now());
   const hasRunningTimer = subtasks.some((s) => s.timerStart);
@@ -121,6 +140,36 @@ export function SubtasksList({ task, onChanged }: Props) {
     );
   }
 
+  async function onConvert(subtask: Subtask) {
+    await run(
+      {
+        pending: "Converting…",
+        success: "Converted to a task",
+        failure: "Failed to convert subtask",
+      },
+      () => convertSubtaskToTask(task.id, subtask.id),
+    );
+  }
+
+  async function onDelete(subtask: Subtask) {
+    const confirmed = await confirmAlert({
+      title: "Delete subtask?",
+      message: subtask.title,
+      icon: { source: Icon.Trash, tintColor: Color.Red },
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+
+    await run(
+      {
+        pending: "Deleting…",
+        success: "Subtask deleted",
+        failure: "Failed to delete subtask",
+      },
+      () => deleteSubtask(task.id, subtask.id),
+    );
+  }
+
   const doneCount = subtasks.filter((s) => s.completed).length;
 
   return (
@@ -132,12 +181,13 @@ export function SubtasksList({ task, onChanged }: Props) {
       <List.EmptyView
         icon={Icon.PlusCircle}
         title="No subtasks"
-        description="Add subtasks with ⌘N."
+        description="Add one to break this task into steps."
         actions={
           <ActionPanel>
             <Action.Push
               title="Add Subtasks"
               icon={Icon.PlusCircle}
+              shortcut={Keyboard.Shortcut.Common.New}
               target={<AddSubtasksForm task={current} onSaved={refresh} />}
             />
           </ActionPanel>
@@ -215,6 +265,30 @@ export function SubtasksList({ task, onChanged }: Props) {
                       onSaved={refresh}
                     />
                   }
+                />
+                <Action.Push
+                  title="Add Tracked Time"
+                  icon={Icon.Stopwatch}
+                  shortcut={xShortcut("t", "shift")}
+                  target={
+                    <TrackTimeForm
+                      task={current}
+                      subtaskId={subtask.id}
+                      onSaved={refresh}
+                    />
+                  }
+                />
+                <Action
+                  title="Convert to Task"
+                  icon={Icon.ArrowUpCircle}
+                  onAction={() => onConvert(subtask)}
+                />
+                <Action
+                  title="Delete Subtask"
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  onAction={() => onDelete(subtask)}
                 />
               </ActionPanel.Section>
             </ActionPanel>

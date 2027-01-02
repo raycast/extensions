@@ -11,6 +11,7 @@ import { useForm } from "@raycast/utils";
 import { useState } from "react";
 import { plannedTimeSteps, setPlannedTime } from "../lib/sunsama-client";
 import { runWithToast } from "../lib/errors";
+import { connectedSession, requireSession } from "../lib/mcp";
 import { parseDuration } from "../lib/time";
 
 const TIME_HINT = "1h 30m · 90 · 1:15 · 45m";
@@ -83,7 +84,9 @@ export function SetTimeForm({
         },
         async () => {
           try {
+            const session = await connectedSession();
             for (const step of steps) {
+              await requireSession(session);
               await step.run();
               applied++;
             }

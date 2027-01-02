@@ -1,9 +1,9 @@
 import {
-  getActiveTimer,
+  getActiveTimers,
   getTasksForDay,
-  withActiveTimer,
+  withActiveTimers,
 } from "../lib/sunsama-client";
-import { todayString } from "../lib/date";
+import { dayOrToday } from "../lib/date";
 
 type Input = {
   /**
@@ -17,19 +17,20 @@ type Input = {
  * List the tasks on a day, in Sunsama's own order.
  *
  * Returns each task's id, title, completion state, planned minutes, tracked
- * minutes, channel, notes (Markdown), linked URL, whether a timer is running,
- * and its subtasks. Call this first to find the id every other tool needs.
+ * minutes, channel, notes (Markdown), linked URL, whether it runs Parallel or
+ * Focused, its priority, due date and weekly objective, whether a timer is
+ * running, and its subtasks. Call this first to find the id every other tool needs.
  */
 export default async function tool(input: Input) {
-  const day = input.day?.trim() || todayString();
-  const [{ tasks }, timer] = await Promise.all([
+  const day = dayOrToday(input.day);
+  const [{ tasks }, timers] = await Promise.all([
     getTasksForDay(day),
-    getActiveTimer().catch(() => null),
+    getActiveTimers().catch(() => []),
   ]);
 
   return {
     day,
-    tasks: withActiveTimer(tasks, timer).map((t) => ({
+    tasks: withActiveTimers(tasks, timers).map((t) => ({
       id: t.id,
       title: t.title,
       completed: t.completed,
@@ -39,6 +40,10 @@ export default async function tool(input: Input) {
       notes: t.notes,
       url: t.integrationUrl,
       startTime: t.startTime,
+      parallel: t.parallel ?? false,
+      priority: t.priority,
+      dueDate: t.dueDate,
+      objectiveId: t.objectiveId,
       timerRunning: t.isRunning,
       subtasks: t.subtasks.map((s) => ({
         id: s.id,

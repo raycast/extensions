@@ -3,11 +3,36 @@
  * Auth/transport live in `mcp.ts`; this module maps MCP JSON to UI types.
  */
 import { LocalStorage } from "@raycast/api";
-import { callTool, callToolJson, readResourceJson } from "./mcp";
+import {
+  CHANNELS_KEY,
+  DEFAULT_CHANNEL_KEY,
+  LAST_CHANNEL_KEY,
+} from "./account-data";
+import { AuthRequiredError, RateLimitError } from "./errors";
+import {
+  callTool,
+  callToolJson,
+  clearIfSignedOut,
+  connectedSession,
+  isCurrentSession,
+  readResourceJson,
+  readSignedIn,
+} from "./mcp";
 import { parseDuration } from "./time";
 import { htmlToMarkdown } from "./notes";
-import { Channel, CreateTaskInput, Subtask, SubtaskInput, Task } from "./types";
+import {
+  Channel,
+  CreateTaskInput,
+  DailyPriority,
+  Objective,
+  Subtask,
+  SubtaskInput,
+  Task,
+} from "./types";
 import { isAfterDay, todayString } from "./date";
+import { isPriority } from "./priority";
+import { webUrl } from "./urls";
+import { dedupeWeek, weekDays } from "./week";
 
 // ---------------------------------------------------------------------------
 // MCP wire shapes
@@ -54,13 +79,20 @@ interface McpTask {
   lastModified?: string;
   /** Present on calendar-imported tasks; false = anchored to another day. */
   isScheduledOnPanelDate?: boolean;
+  /** true = Parallel, false = Focused. */
+  parallel?: boolean;
+  dailyPriority?: string;
+  dueDate?: string;
+  objectiveId?: string;
 }
 
 interface ActiveTimer {
-  taskId?: string;
+  taskId: string;
   subtaskId?: string;
   /** ISO start of the running session, when the server exposes one. */
   start?: string;
+  /** How many timers split the time; 1 when this one runs alone. */
+  share: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -81,18 +113,62 @@ async function searchChannelsRaw(
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 
-/** Run tasks a few at a time so a full sweep doesn't fire dozens at once. */
+/**
+ * Run tasks a few at a time so a full sweep doesn't fire dozens at once.
+ * `failure` is the last error when some failed, meaning `results` has gaps.
+ */
 async function inBatches<T>(
   tasks: Array<() => Promise<T[]>>,
   size = 6,
-): Promise<T[][]> {
-  const out: T[][] = [];
+): Promise<{ results: T[][]; failure?: unknown }> {
+  const results: T[][] = [];
+  let failure: unknown;
   for (let i = 0; i < tasks.length; i += size) {
-    // A single failed lookup shouldn't empty the picker.
-    const batch = tasks.slice(i, i + size).map((run) => run().catch(() => []));
-    out.push(...(await Promise.all(batch)));
+    // A single failed lookup shouldn't empty the picker, but being signed out
+    // ends the sweep: carrying on would open the sign-in page.
+    const batch = tasks.slice(i, i + size).map((run) =>
+      run().catch((error): T[] => {
+        if (error instanceof AuthRequiredError) throw error;
+        failure = error;
+        return [];
+      }),
+    );
+    results.push(...(await Promise.all(batch)));
+    // The rest would only be turned away too.
+    if (failure instanceof RateLimitError) break;
   }
-  return out;
+  return { results, failure };
+}
+
+/**
+ * Store something about the account it came from, given the sign-in it was read
+ * or chosen under. Refused once that sign-in is over, even if someone is signed
+ * in again. Returns whether it was stored.
+ */
+async function saveForAccount(
+  key: string,
+  session: string | undefined,
+  value: unknown,
+): Promise<boolean> {
+  const text = JSON.stringify({ session, value });
+  if (!(await isCurrentSession(session))) return false;
+  await LocalStorage.setItem(key, text);
+  return true;
+}
+
+/** Read what `saveForAccount` stored, unless it is from another sign-in. */
+async function readForAccount<T>(key: string): Promise<T | null> {
+  const raw = await LocalStorage.getItem<string>(key);
+  if (!raw) return null;
+  try {
+    // Earlier versions stored the value alone and kept it through a sign-out,
+    // so there is no telling whose it is.
+    const stored = JSON.parse(raw) as { session?: string; value?: T };
+    if (stored.value === undefined) return null;
+    return (await isCurrentSession(stored.session)) ? stored.value : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -104,13 +180,17 @@ async function inBatches<T>(
  * different 25-item window, and merging them covers the whole set. Categories
  * are swept separately, and included in the result — Sunsama lets a task be
  * assigned straight to one ("Work", "My Stuff"), which is verified behaviour.
+ * `failure` is set when some lookups failed, so channels may be missing.
  */
-async function sweepAllChannels(): Promise<Channel[]> {
+async function sweepAllChannels(): Promise<{
+  channels: Channel[];
+  failure?: unknown;
+}> {
   const categories = await searchChannelsRaw("category", { isCategory: true });
 
   // Never send `isCategory: false` — pairing it with categoryStreamId makes
   // the server return an empty set for a query that otherwise matches fine.
-  const results = await inBatches([
+  const { results, failure } = await inBatches([
     // Unscoped, so each window can span every category.
     ...LETTERS.map((letter) => () => searchChannelsRaw(letter)),
     // Scoped as well, so a large category still gets windows of its own
@@ -126,41 +206,58 @@ async function sweepAllChannels(): Promise<Channel[]> {
   for (const channel of [...categories, ...results.flat()]) {
     byId.set(channel.id, channel);
   }
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const channels = [...byId.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  return { channels, failure };
 }
-
-const CHANNELS_KEY = "sunsama-channels";
 
 /**
  * The channel list.
  *
  * Building it costs dozens of requests, and channels rarely change, so the
  * sweep runs once and the result is stored. Every later read comes from
- * storage until `refreshChannels` is called.
+ * storage until `refreshChannels` is called. `allowPartial` settles for what
+ * was found when some lookups fail. The pickers use it, since they also search
+ * for what is typed, and repeating the sweep on every form would be worse.
  */
-export async function loadChannels(): Promise<Channel[]> {
-  const raw = await LocalStorage.getItem<string>(CHANNELS_KEY);
-  if (raw) {
-    try {
-      const stored = JSON.parse(raw) as Channel[];
-      if (stored.length > 0) return stored;
-    } catch {
-      // Unreadable — sweep again below.
+export async function loadChannels(allowPartial = false): Promise<Channel[]> {
+  // Storage answers without connecting, which is where a logout from Raycast's
+  // settings is otherwise noticed.
+  await clearIfSignedOut();
+  const stored = await readForAccount<Channel[]>(CHANNELS_KEY);
+  return stored?.length ? stored : refreshChannels(allowPartial);
+}
+
+/** The sweep under way, shared by everything that asks under one sign-in. */
+let sweeping:
+  | {
+      session: string | undefined;
+      result: ReturnType<typeof sweepAllChannels>;
     }
+  | undefined;
+
+/**
+ * Re-sweep the server and replace the stored list. Without `allowPartial`, a
+ * sweep with failed lookups leaves it alone rather than drop channels.
+ */
+export async function refreshChannels(
+  allowPartial = false,
+): Promise<Channel[]> {
+  const session = await connectedSession();
+  // Checked as a whole, so a sign-out partway can't mix two accounts' channels.
+  if (!sweeping || sweeping.session !== session) {
+    sweeping = { session, result: readSignedIn(sweepAllChannels) };
   }
-  return refreshChannels();
-}
-
-/** Re-sweep the server and replace the stored list. */
-export async function refreshChannels(): Promise<Channel[]> {
-  const channels = await sweepAllChannels();
-  await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
+  const current = sweeping;
+  const { channels, failure } = await current.result.finally(() => {
+    if (sweeping === current) sweeping = undefined;
+  });
+  if (failure && !(allowPartial && channels.length > 0)) throw failure;
+  if (!(await saveForAccount(CHANNELS_KEY, session, channels))) {
+    throw new AuthRequiredError();
+  }
   return channels;
-}
-
-/** Drop the stored list, so the next read sweeps again. */
-export async function forgetChannels(): Promise<void> {
-  await LocalStorage.removeItem(CHANNELS_KEY);
 }
 
 /**
@@ -172,24 +269,25 @@ export async function forgetChannels(): Promise<void> {
  * reach one — an exact name ranks first — so the pickers call this as you type
  * and merge whatever comes back.
  */
-export async function searchChannels(query: string): Promise<Channel[]> {
+export async function searchChannels(
+  query: string,
+): Promise<{ channels: Channel[]; session: string | undefined }> {
   const text = query.trim();
-  if (text.length < 2) return [];
-  return searchChannelsRaw(text);
+  const session = await connectedSession();
+  return {
+    channels: text.length < 2 ? [] : await searchChannelsRaw(text),
+    session,
+  };
 }
 
-/** Add newly-found channels to the stored list, so they stay available. */
-export async function rememberChannels(found: Channel[]): Promise<void> {
+/** Add channels found under `session` to the stored list, so they stay. */
+export async function rememberChannels(
+  found: Channel[],
+  session: string | undefined,
+): Promise<void> {
   if (found.length === 0) return;
-  const raw = await LocalStorage.getItem<string>(CHANNELS_KEY);
-  if (!raw) return; // Nothing swept yet; the first sweep will cover it.
-
-  let stored: Channel[];
-  try {
-    stored = JSON.parse(raw) as Channel[];
-  } catch {
-    return;
-  }
+  const stored = await readForAccount<Channel[]>(CHANNELS_KEY);
+  if (!stored) return; // Nothing swept yet; the first sweep will cover it.
 
   const byId = new Map(stored.map((c) => [c.id, c]));
   const before = byId.size;
@@ -199,10 +297,8 @@ export async function rememberChannels(found: Channel[]): Promise<void> {
   const merged = [...byId.values()].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
-  await LocalStorage.setItem(CHANNELS_KEY, JSON.stringify(merged));
+  await saveForAccount(CHANNELS_KEY, session, merged);
 }
-
-const DEFAULT_CHANNEL_KEY = "sunsama-default-channel";
 
 export interface DefaultChannel {
   id: string;
@@ -217,32 +313,29 @@ export interface DefaultChannel {
  * can't be populated from the channel list at runtime.
  */
 export async function getDefaultChannel(): Promise<DefaultChannel | null> {
-  const raw = await LocalStorage.getItem<string>(DEFAULT_CHANNEL_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as DefaultChannel;
-  } catch {
-    return null;
+  return readForAccount<DefaultChannel>(DEFAULT_CHANNEL_KEY);
+}
+
+/** `session` is the sign-in whose channels the pick was made from. */
+export async function setDefaultChannel(
+  channel: DefaultChannel | null,
+  session: string | undefined,
+): Promise<void> {
+  if (!(await saveForAccount(DEFAULT_CHANNEL_KEY, session, channel))) {
+    throw new AuthRequiredError();
   }
 }
 
-export async function setDefaultChannel(
-  channel: DefaultChannel | null,
+/**
+ * Record the channel a task was just created in, with when it happened.
+ * `session` is the sign-in the channel was picked under.
+ */
+export async function rememberLastChannel(
+  name: string,
+  session: string | undefined,
 ): Promise<void> {
-  if (channel)
-    await LocalStorage.setItem(DEFAULT_CHANNEL_KEY, JSON.stringify(channel));
-  else await LocalStorage.removeItem(DEFAULT_CHANNEL_KEY);
-}
-
-const LAST_CHANNEL_KEY = "sunsama-last-channel";
-
-/** Record the channel a task was just created in, with when it happened. */
-export async function rememberLastChannel(name: string): Promise<void> {
   if (!name) return;
-  await LocalStorage.setItem(
-    LAST_CHANNEL_KEY,
-    JSON.stringify({ name, at: Date.now() }),
-  );
+  await saveForAccount(LAST_CHANNEL_KEY, session, { name, at: Date.now() });
 }
 
 /**
@@ -253,15 +346,12 @@ export async function getRecentChannel(
   withinMinutes: number,
 ): Promise<string | null> {
   if (withinMinutes <= 0) return null;
-  const raw = await LocalStorage.getItem<string>(LAST_CHANNEL_KEY);
-  if (!raw) return null;
-  try {
-    const { name, at } = JSON.parse(raw) as { name: string; at: number };
-    const freshFor = withinMinutes * 60_000;
-    return name && Date.now() - at < freshFor ? name : null;
-  } catch {
-    return null;
-  }
+  const last = await readForAccount<{ name: string; at: number }>(
+    LAST_CHANNEL_KEY,
+  );
+  return last && Date.now() - last.at < withinMinutes * 60_000
+    ? last.name
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -282,6 +372,7 @@ function minutes(human: string | undefined): number | undefined {
  *      "theSubtaskNotTheTaskIsBeingTimed": true }}
  *
  * `subtaskId` is present only while a subtask is the thing being timed.
+ * `sharedWithTimers` counts the timers splitting the time, this one included.
  */
 function normalizeActiveTimer(raw: unknown): ActiveTimer | null {
   if (!raw || typeof raw !== "object") return null;
@@ -298,42 +389,48 @@ function normalizeActiveTimer(raw: unknown): ActiveTimer | null {
       startTime && Number.isFinite(Date.parse(startTime))
         ? startTime
         : undefined,
+    share: Math.max(1, Number(r.sharedWithTimers) || 1),
   };
 }
 
 /**
- * The running timer, if any. Fetched separately from the day's tasks so the
- * list never waits on it: it only decorates rows, and the day resource is by
- * far the slower of the two calls.
+ * Every running timer. Parallel tasks can be timed together, so there may be
+ * several. Fetched separately from the day's tasks so the list never waits on
+ * it: it only decorates rows, and the day resource is by far the slower of the
+ * two calls.
  */
-export async function getActiveTimer(): Promise<ActiveTimer | null> {
-  const data = await readResourceJson<{ activeTimer?: unknown }>(
-    "sunsama://active-timer",
-  );
-  return normalizeActiveTimer(data.activeTimer);
+export async function getActiveTimers(): Promise<ActiveTimer[]> {
+  const data = await readResourceJson<{
+    activeTimer?: unknown;
+    activeTimers?: unknown[];
+  }>("sunsama://active-timer");
+  const raw = data.activeTimers ?? [data.activeTimer];
+  return raw
+    .map(normalizeActiveTimer)
+    .filter((timer): timer is ActiveTimer => timer !== null);
 }
 
 /**
- * Fold the running timer into already-projected tasks. Kept out of the fetch
+ * Fold the running timers into already-projected tasks. Kept out of the fetch
  * so the two requests can land independently.
  */
-export function withActiveTimer(tasks: Task[], timer: ActiveTimer | null) {
-  if (!timer) return tasks;
+export function withActiveTimers(tasks: Task[], timers: ActiveTimer[]) {
+  if (timers.length === 0) return tasks;
   return tasks.map((task) => {
-    if (timer.taskId !== task.id) return task;
-    // Only tick when the server actually reports a session start. Substituting
-    // "now" would restart the counter on every refetch and could double-count
-    // against a tracked total that already includes the running session.
+    const running = timers.filter((timer) => timer.taskId === task.id);
+    if (running.length === 0) return task;
+    // Only tick when the server actually reports a session start, so the
+    // elapsed display is never invented.
     return {
       ...task,
       isRunning: true,
-      timerStart: timer.start,
-      ownTimerRunning: !timer.subtaskId,
-      subtasks: task.subtasks.map((s) =>
-        s.id === timer.subtaskId
-          ? { ...s, isRunning: true, timerStart: timer.start }
-          : s,
-      ),
+      timerStart: running[0].start,
+      timerShare: running[0].share,
+      ownTimerRunning: running.some((timer) => !timer.subtaskId),
+      subtasks: task.subtasks.map((s) => {
+        const timer = running.find((t) => t.subtaskId === s.id);
+        return timer ? { ...s, isRunning: true, timerStart: timer.start } : s;
+      }),
     };
   });
 }
@@ -379,7 +476,7 @@ function projectTask(t: McpTask): Task {
     timeEstimate: minutes(t.timeEstimate),
     channelName: t.channel || undefined,
     category: t.category || undefined,
-    integrationUrl: integration?.url,
+    integrationUrl: webUrl(integration?.url)?.href,
     integrationService: integration?.service,
     integrationId: integration?.externalId || undefined,
     integrationAccount: integration?.displayIdentifier || undefined,
@@ -387,6 +484,12 @@ function projectTask(t: McpTask): Task {
     subtasks,
     isRunning: false,
     trackedSeconds: totalSeconds,
+    trackedAt: Date.now(),
+    scheduledDate: t.scheduledDate,
+    parallel: t.parallel === true,
+    priority: isPriority(t.dailyPriority) ? t.dailyPriority : undefined,
+    dueDate: t.dueDate?.match(/^\d{4}-\d{2}-\d{2}/)?.[0],
+    objectiveId: t.objectiveId || undefined,
     ownTimerRunning: false,
     startTime,
     timeSlots,
@@ -400,6 +503,7 @@ function projectTask(t: McpTask): Task {
 // ---------------------------------------------------------------------------
 
 export interface DayTasks {
+  day: string; // YYYY-MM-DD
   /** The tasks to display, in the day's order. */
   tasks: Task[];
   /**
@@ -419,6 +523,7 @@ export async function getTasksForDay(day: string): Promise<DayTasks> {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
   return {
+    day,
     // Two kinds of task come back that don't belong on this day, and both are
     // hidden rather than dropped — they stay in `allIds` so reordering doesn't
     // relocate them:
@@ -444,6 +549,12 @@ export async function getTasksForDay(day: string): Promise<DayTasks> {
       .map(projectTask),
     allIds: ordered.map((t) => t._id),
   };
+}
+
+/** The seven days from `start`, each task listed under one day only. */
+export async function getTasksForWeek(start: string): Promise<DayTasks[]> {
+  const days = await Promise.all(weekDays(start).map(getTasksForDay));
+  return dedupeWeek(days, todayString());
 }
 
 /** Fetch a single task fresh (used by the subtasks view to stay in sync). */
@@ -481,6 +592,10 @@ export async function createTask(input: CreateTaskInput): Promise<CreatedTask> {
     args.timeEstimate = input.timeEstimate;
   if (input.subtasks?.length)
     args.subtasks = input.subtasks.map((s) => ({ title: s.title }));
+  if (input.parallel) args.parallel = true;
+  if (input.priority) args.dailyPriority = input.priority;
+  if (input.dueDate) args.dueDate = input.dueDate;
+  if (input.objectiveId) args.objectiveId = input.objectiveId;
 
   const text = await callTool("create_task", args);
   // Best-effort: pull the created title/channel out of the JSON reply.
@@ -507,6 +622,10 @@ export async function completeTask(taskId: string): Promise<void> {
     taskId,
     finishedDay: todayString(),
   });
+}
+
+export async function uncompleteTask(taskId: string): Promise<void> {
+  await callTool("mark_task_as_incomplete", { taskId });
 }
 
 export async function deleteTask(taskId: string): Promise<void> {
@@ -613,6 +732,132 @@ export async function setChannel(
   await callTool("add_task_to_channel", { taskId, channel: channelName });
 }
 
+/** Run a task alongside its Parallel neighbours, or Focused on its own. */
+export async function setParallel(
+  taskId: string,
+  parallel: boolean,
+): Promise<void> {
+  await callTool("set_task_parallel", { taskId, parallel });
+}
+
+/** Set the priority for the task's day, or clear it with null. */
+export async function setDailyPriority(
+  taskId: string,
+  dailyPriority: DailyPriority | null,
+): Promise<void> {
+  await callTool("set_daily_priority", { taskId, dailyPriority });
+}
+
+/** Set the deadline (YYYY-MM-DD), or clear it with null. */
+export async function setDueDate(
+  taskId: string,
+  dueDate: string | null,
+): Promise<void> {
+  await callTool("edit_task_due_date", { taskId, dueDate });
+}
+
+/**
+ * Log minutes already worked on a day, on top of what is tracked there.
+ *
+ * Returns Sunsama's reply. Time past the present moment is trimmed, and the
+ * reply is the only place that says how much was kept.
+ */
+export async function addTrackedTime(
+  taskId: string,
+  day: string,
+  minutes: number,
+  subtaskId?: string,
+): Promise<string> {
+  const args: Record<string, unknown> = {
+    taskId,
+    action: "add_duration",
+    day,
+    minutes,
+  };
+  if (subtaskId) args.subtaskId = subtaskId;
+  return callTool("edit_task_actual_time", args);
+}
+
+// ---------------------------------------------------------------------------
+// Objectives
+// ---------------------------------------------------------------------------
+
+/** The objectives for the week holding `day`, in Sunsama's order. */
+export async function getObjectives(day: string): Promise<Objective[]> {
+  const data = await readResourceJson<{
+    objectives?: Array<{
+      _id: string;
+      title: string;
+      completed: boolean;
+      position?: number;
+      notes?: string;
+    }>;
+  }>(`sunsama://objectives/${day}`);
+  return (data.objectives ?? [])
+    .slice()
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((o) => ({
+      id: o._id,
+      title: o.title,
+      completed: o.completed,
+      // Task notes arrive as HTML; leave these alone if they're Markdown.
+      notes:
+        (/^\s*</.test(o.notes ?? "") ? htmlToMarkdown(o.notes) : o.notes) ||
+        undefined,
+    }));
+}
+
+/**
+ * An objective's title from any week, for asking the user to confirm. Undefined
+ * when it can't be read, so callers can fall back to what they were given.
+ */
+export async function getObjectiveTitle(
+  objectiveId: string,
+): Promise<string | undefined> {
+  try {
+    const data = await callToolJson<{
+      objective?: { title?: string };
+      title?: string;
+    }>("get_objective", { objectiveId });
+    return data.objective?.title ?? data.title;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function createObjective(input: {
+  title: string;
+  weekStartDay: string;
+  notes?: string;
+  channel?: string;
+}): Promise<void> {
+  const args: Record<string, unknown> = {
+    title: input.title,
+    weekStartDay: input.weekStartDay,
+  };
+  if (input.notes) args.notes = input.notes;
+  if (input.channel) args.channel = input.channel;
+  await callTool("create_weekly_objective", args);
+}
+
+export async function setObjectiveCompleted(
+  objectiveId: string,
+  completed: boolean,
+): Promise<void> {
+  await callTool(
+    completed ? "mark_objective_as_completed" : "mark_objective_as_incomplete",
+    { objectiveId },
+  );
+}
+
+/** Link a task to an objective, or unlink it with null. */
+export async function alignWithObjective(
+  taskId: string,
+  objectiveId: string | null,
+): Promise<void> {
+  await callTool("align_task_with_objective", { taskId, objectiveId });
+}
+
 // ---------------------------------------------------------------------------
 // Timers
 // ---------------------------------------------------------------------------
@@ -669,4 +914,19 @@ export async function uncompleteSubtask(
   subtaskId: string,
 ): Promise<void> {
   await callTool("mark_subtask_as_incomplete", { taskId, subtaskId });
+}
+
+export async function deleteSubtask(
+  taskId: string,
+  subtaskId: string,
+): Promise<void> {
+  await callTool("delete_subtask_from_task", { taskId, subtaskId });
+}
+
+/** Turn a subtask into a task of its own, keeping its tracked time. */
+export async function convertSubtaskToTask(
+  taskId: string,
+  subtaskId: string,
+): Promise<void> {
+  await callTool("convert_subtask_to_task", { taskId, subtaskId });
 }
