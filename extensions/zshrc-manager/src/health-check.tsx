@@ -7,6 +7,7 @@
  * - Suggestions for organization
  */
 
+import { useEffect, useRef } from "react";
 import { Action, ActionPanel, List, Icon, Color, showToast, Toast } from "@raycast/api";
 import { useZshrcLoader } from "./hooks/useZshrcLoader";
 import { useHealthReport } from "./hooks/useHealthReport";
@@ -35,15 +36,36 @@ function getSeverityStyle(severity: "error" | "warning" | "info"): { icon: Icon;
  * Health check dashboard component
  */
 export default function HealthCheck({ searchBarAccessory }: HealthCheckProps) {
-  const { sections, isLoading, refresh } = useZshrcLoader("Health Check");
-  const { issues, errorIssues, warningIssues, infoIssues, isChecking } = useHealthReport(sections);
+  const { sections, isLoading, refresh, lastError } = useZshrcLoader("Health Check");
+  const { issues, errorIssues, warningIssues, infoIssues, isChecking, checkError } = useHealthReport(sections);
+  const failureMessage = lastError?.message ?? checkError;
+  const pendingRefreshToast = useRef<Toast | null>(null);
+
+  useEffect(() => {
+    const toast = pendingRefreshToast.current;
+    if (!toast || isLoading || isChecking) {
+      return;
+    }
+    pendingRefreshToast.current = null;
+    if (failureMessage) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Health check incomplete";
+      toast.message = failureMessage;
+    } else {
+      toast.style = Toast.Style.Success;
+      toast.title = "Health check complete";
+      toast.message =
+        issues.length === 0 ? "No issues found" : `${issues.length} ${issues.length === 1 ? "issue" : "issues"} found`;
+    }
+  }, [isLoading, isChecking, failureMessage, issues.length]);
 
   const handleRefresh = async () => {
-    refresh();
-    await showToast({
+    const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Running health check...",
     });
+    pendingRefreshToast.current = toast;
+    refresh();
   };
 
   return (
@@ -208,8 +230,40 @@ This is informational and may be intentional.
         </List.Section>
       )}
 
+      {/* Check / Load Failure */}
+      {failureMessage && !isLoading && !isChecking && (
+        <List.Section title="Health Check Incomplete">
+          <List.Item
+            title="Could not complete health check"
+            icon={{ source: Icon.ExclamationMark, tintColor: MODERN_COLORS.error }}
+            detail={
+              <List.Item.Detail
+                markdown={`
+# Health Check Incomplete
+
+${failureMessage}
+
+Press **Retry Health Check** (\`⌘R\`) to try again, or open your config file directly.
+                `}
+              />
+            }
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry Health Check"
+                  icon={Icon.ArrowClockwise}
+                  onAction={handleRefresh}
+                  shortcut={{ modifiers: ["cmd"], key: "r" }}
+                />
+                <Action.Open title="Open ~/.Zshrc" target={getZshrcPath()} icon={Icon.Document} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
       {/* No Issues */}
-      {issues.length === 0 && !isLoading && !isChecking && (
+      {issues.length === 0 && !failureMessage && !isLoading && !isChecking && (
         <List.Section title="No Issues Found">
           <List.Item
             title="Your configuration looks healthy!"

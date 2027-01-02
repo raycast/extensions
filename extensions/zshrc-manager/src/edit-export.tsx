@@ -31,19 +31,21 @@ export const exportConfig: EditItemConfig = {
   // `\s` would cross the newline and swallow the next line when the value is
   // empty.
   // Groups: (1) leading whitespace, (2) value, (3) inline comment.
+  // Quote-aware rewrite guard: allow `;;` inside quoted values (e.g.
+  // `export MESSAGE="first;;second"`), unquoted backslash escapes (`it\'s`),
+  // and ANSI-C strings (`$'it\'s'`), while refusing `#`, unquoted case
+  // terminators (`;;`, `;&`, `;|`), and inline block closers (`; fi`, `; esac`)
+  // so rewriting or deleting cannot corrupt shell syntax.
   generatePattern: (variable) =>
     new RegExp(
-      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=[ \\t]*([^\\n#]*?)([ \\t]*#.*)?$`,
+      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=[ \\t]*((?:"(?:[^"\\\\#]|\\\\.)*"|\\$'(?:[^'\\\\#]|\\\\.)*'|'[^'#]*'|\\\\[^#\\n]|\\$(?!')|[^"'#;\\\\$\\n]|;(?!;|\\&|\\||[ \\t]*(?:fi|esac)(?:[ \\t;]|$)))*?)[ \\t]*$`,
       "gm",
     ),
   generateReplacement: (variable, value) => `export ${variable}=${value}`,
-  // The same parser that rendered the item in the UI decides which lines are
-  // its definitions, so the write path can never target a line the user
-  // never saw (e.g. an empty export the display parser skips). Values
-  // containing `#` are excluded: the write pattern splits the line at `#`,
-  // so rewriting such a line would corrupt it — refusing is safer.
-  matchesDisplayLine: (line, variable) =>
-    parseExports(line).some((exp) => exp.variable === variable && !exp.value.includes("#")),
+  // Match every definition the display parser renders so `replaceFirstScoped`
+  // sees all visible duplicates (including `;;` or `#` lines) and fails closed
+  // as ambiguous/unsupported rather than silently rewriting a sibling definition.
+  matchesDisplayLine: (line, variable) => parseExports(line).some((exp) => exp.variable === variable),
   itemType: "export",
   itemTypeCapitalized: "Export",
 };

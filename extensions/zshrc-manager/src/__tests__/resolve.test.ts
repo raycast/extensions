@@ -140,6 +140,16 @@ describe("resolve.ts", () => {
       expect(findShadowedExecutable("appendtool", "", undefined, tmpRoot)).toBe(join(appendBin, "appendtool"));
     });
 
+    it("preserves spaces in config-declared PATH directories", () => {
+      const spacedBin = join(tmpRoot, "My Tools", "bin");
+      mkdirSync(spacedBin, { recursive: true });
+      makeExecutable(join(spacedBin, "spacetool"));
+      mockZshrcPath = join(tmpRoot, ".zshrc");
+      writeFileSync(mockZshrcPath, `export PATH="${spacedBin}:$PATH"\n`);
+
+      expect(findShadowedExecutable("spacetool", "", undefined, tmpRoot)).toBe(join(spacedBin, "spacetool"));
+    });
+
     it("caches results for the session", () => {
       const binDir = join(tmpRoot, "bin");
       mkdirSync(binDir);
@@ -214,6 +224,27 @@ describe("resolve.ts", () => {
       const custom = join(tmpRoot, "custom");
       mkdirSync(join(custom, "plugins", "myplugin"), { recursive: true });
       expect(pluginInstalled("myplugin", tmpRoot, { ZSH_CUSTOM: custom })).toBe("yes");
+    });
+
+    it("preserves spaces in environment-provided ZSH_CUSTOM paths", () => {
+      const customWithSpace = join(tmpRoot, "custom plugins");
+      const omzDir = join(tmpRoot, "omz");
+      mkdirSync(join(customWithSpace, "plugins", "spaceplugin"), { recursive: true });
+      mkdirSync(join(omzDir, "plugins"), { recursive: true });
+      expect(pluginInstalled("spaceplugin", tmpRoot, { ZSH_CUSTOM: customWithSpace, ZSH: omzDir })).toBe("yes");
+    });
+
+    it("does not mix cache entries between literal env overrides and config declarations", () => {
+      const customDir = join(tmpRoot, "custom");
+      mkdirSync(join(customDir, "plugins", "srcplugin"), { recursive: true });
+      mkdirSync(join(tmpRoot, ".oh-my-zsh", "plugins"), { recursive: true });
+      mockZshrcPath = join(tmpRoot, ".zshrc");
+      writeFileSync(mockZshrcPath, "ZSH_CUSTOM=$HOME/custom\n");
+
+      // Literal env value `$HOME/custom` does not exist on disk -> "no"
+      expect(pluginInstalled("srcplugin", tmpRoot, { ZSH_CUSTOM: "$HOME/custom" })).toBe("no");
+      // Without env override, config `ZSH_CUSTOM=$HOME/custom` expands to `customDir` -> "yes"
+      expect(pluginInstalled("srcplugin", tmpRoot, {})).toBe("yes");
     });
 
     it("reports no when a plugins directory exists but lacks the plugin", () => {

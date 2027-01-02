@@ -7,14 +7,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { LogicalSection } from "../lib/parse-zshrc";
+import { createConditionalState, extractEntries } from "../lib/pattern-registry";
 import { calculateStatistics, type ZshrcStatistics } from "../utils/statistics";
 import {
   detectDuplicates,
+  detectDuplicateExports,
   detectBrokenSources,
   type DuplicateResult,
   type BrokenSourceResult,
 } from "../utils/validation";
 import { MODERN_COLORS } from "../constants";
+import { log } from "../utils/logger";
 
 export interface HealthIssue {
   id: string;
@@ -40,6 +43,8 @@ export interface HealthReport {
   stats: ZshrcStatistics | null;
   /** True while the async broken-source check is still running */
   isChecking: boolean;
+  /** Non-null when an async health check failed rather than completing cleanly */
+  checkError: string | null;
 }
 
 /**
@@ -124,7 +129,24 @@ export function calculateHealthScore(issues: HealthIssue[]): HealthScore {
  * The health summary markdown rendered on the home surface's Health row and
  * the Tools command's Health Check pane — one builder, so they never drift.
  */
-export function healthSummaryMarkdown(report: HealthReport): string {
+export function healthSummaryMarkdown(
+  report: HealthReport,
+  options?: { loadError?: Error | null; isLoading?: boolean },
+): string {
+  if (options?.isLoading) {
+    return [`# Checking Configuration…`, ``, `🔄 Loading your zshrc to run Health Check…`].join("\n");
+  }
+
+  if (options?.loadError) {
+    return [
+      `# Health Check Unavailable`,
+      ``,
+      `⚠️ Could not load your zshrc: ${options.loadError.message}`,
+      ``,
+      `Fix file access or refresh to run Health Check.`,
+    ].join("\n");
+  }
+
   return [
     `# Health Score: ${report.score.score}/100`,
     ``,
@@ -142,9 +164,11 @@ export function healthSummaryMarkdown(report: HealthReport): string {
     ``,
     report.isChecking
       ? "🔄 Still checking source files — counts may grow."
-      : report.issues.length === 0
-        ? "✅ No issues found! Your configuration looks healthy."
-        : "Open Health Check to review each issue.",
+      : report.checkError
+        ? `⚠️ Health check incomplete: ${report.checkError}`
+        : report.issues.length === 0
+          ? "✅ No issues found! Your configuration looks healthy."
+          : "Open Health Check to review each issue.",
   ].join("\n");
 }
 
@@ -152,12 +176,62 @@ export function healthSummaryMarkdown(report: HealthReport): string {
 interface BrokenForStats {
   forStats: ZshrcStatistics | null;
   result: BrokenSourceResult;
+  error: string | null;
 }
+
+interface ScopedEntries {
+  aliases: Array<{ name: string; command: string; section: string; conditionalBranch?: string | undefined }>;
+  exports: Array<{ variable: string; value: string; section: string; conditionalBranch?: string | undefined }>;
+  sources: Array<{ path: string; section: string }>;
+}
+
+const EMPTY_SCOPED_ENTRIES: ScopedEntries = { aliases: [], exports: [], sources: [] };
 
 export function useHealthReport(sections: readonly LogicalSection[]): HealthReport {
   const [broken, setBroken] = useState<BrokenForStats | null>(null);
 
   const stats = useMemo(() => (sections.length > 0 ? calculateStatistics(sections) : null), [sections]);
+
+  // Extract section-scoped entries directly from the parser once while
+  // threading one shared ConditionalState across sections in file order so
+  // opposing branches that span section headers (e.g. `# [Mac]` / `# [Other]`)
+  // retain their shared conditional identity and independent conditionals get
+  // distinct monotonically increasing IDs.
+  const scopedEntries = useMemo<ScopedEntries>(() => {
+    if (sections.length === 0) {
+      return EMPTY_SCOPED_ENTRIES;
+    }
+    const aliases: ScopedEntries["aliases"] = [];
+    const exports: ScopedEntries["exports"] = [];
+    const sources: ScopedEntries["sources"] = [];
+    const conditionalState = createConditionalState();
+
+    for (const section of sections) {
+      const extracted = extractEntries(section.content, conditionalState);
+
+      for (const alias of extracted.aliases) {
+        aliases.push({
+          name: alias.name,
+          command: alias.command,
+          section: section.label,
+          conditionalBranch: alias.conditionalBranch,
+        });
+      }
+      for (const exp of extracted.exports) {
+        exports.push({
+          variable: exp.variable,
+          value: exp.value,
+          section: section.label,
+          conditionalBranch: exp.conditionalBranch,
+        });
+      }
+      for (const src of extracted.sources) {
+        sources.push({ path: src.path, section: section.label });
+      }
+    }
+
+    return { aliases, exports, sources };
+  }, [sections]);
 
   // Pending is DERIVED from data identity, never from effect timing: a check
   // is owed whenever there are stats that the stored result was not computed
@@ -168,60 +242,47 @@ export function useHealthReport(sections: readonly LogicalSection[]): HealthRepo
 
   const duplicateAliases = useMemo(() => {
     if (!stats) return { duplicates: [], totalDuplicates: 0 };
-    const aliasesWithSection = sections.flatMap((section) =>
-      stats.aliases
-        .filter((a) => section.content.includes(`alias ${a.name}=`))
-        .map((a) => ({ ...a, section: section.label })),
-    );
-    return detectDuplicates(
-      aliasesWithSection.length > 0 ? aliasesWithSection : stats.aliases.map((a) => ({ ...a, section: "zshrc" })),
-      "name",
-    );
-  }, [stats, sections]);
+    return detectDuplicates(scopedEntries.aliases, "name");
+  }, [stats, scopedEntries.aliases]);
 
   const duplicateExports = useMemo(() => {
     if (!stats) return { duplicates: [], totalDuplicates: 0 };
-    const exportsWithSection = sections.flatMap((section) =>
-      stats.exports
-        .filter((e) => section.content.includes(`export ${e.variable}=`) || section.content.includes(`${e.variable}=`))
-        .map((e) => ({ ...e, section: section.label })),
-    );
-    return detectDuplicates(
-      exportsWithSection.length > 0 ? exportsWithSection : stats.exports.map((e) => ({ ...e, section: "zshrc" })),
-      "variable",
-    );
-  }, [stats, sections]);
+    return detectDuplicateExports(scopedEntries.exports);
+  }, [stats, scopedEntries.exports]);
 
   useEffect(() => {
     let cancelled = false;
     async function checkBrokenSources() {
-      if (!stats || stats.sources.length === 0) {
-        setBroken({ forStats: stats, result: { brokenSources: [], totalBroken: 0 } });
+      if (!stats || scopedEntries.sources.length === 0) {
+        setBroken({ forStats: stats, result: { brokenSources: [], totalBroken: 0 }, error: null });
         return;
       }
       try {
-        const result = await detectBrokenSources(stats.sources.map((s) => ({ path: s.path })));
-        if (!cancelled) setBroken({ forStats: stats, result });
+        const result = await detectBrokenSources(scopedEntries.sources);
+        if (!cancelled) setBroken({ forStats: stats, result, error: null });
       } catch (error) {
-        console.error("Failed to detect broken sources:", error);
-        if (!cancelled) setBroken({ forStats: stats, result: { brokenSources: [], totalBroken: 0 } });
+        log.zsh.error("Failed to detect broken sources", error);
+        const message = error instanceof Error ? error.message : "Failed to verify sourced files";
+        if (!cancelled) setBroken({ forStats: stats, result: { brokenSources: [], totalBroken: 0 }, error: message });
       }
     }
     checkBrokenSources();
     return () => {
       cancelled = true;
     };
-  }, [stats]);
+  }, [stats, scopedEntries.sources]);
 
   // Duplicate detection is synchronous and always current, so it is never
   // suppressed. Broken-source issues join once the check for THIS stats
   // snapshot has settled; a stale result from a previous snapshot is not
   // mixed in.
+  const settledForStats = broken !== null && broken.forStats === stats ? broken : null;
+  const checkError = settledForStats?.error ?? null;
+
   const issues = useMemo(() => {
-    const settledBroken =
-      broken !== null && broken.forStats === stats ? broken.result : { brokenSources: [], totalBroken: 0 };
+    const settledBroken = settledForStats?.result ?? { brokenSources: [], totalBroken: 0 };
     return createHealthIssues(duplicateAliases, duplicateExports, settledBroken);
-  }, [duplicateAliases, duplicateExports, broken, stats]);
+  }, [duplicateAliases, duplicateExports, settledForStats]);
 
   const score = useMemo(() => calculateHealthScore(issues), [issues]);
 
@@ -233,5 +294,6 @@ export function useHealthReport(sections: readonly LogicalSection[]): HealthRepo
     score,
     stats,
     isChecking,
+    checkError,
   };
 }

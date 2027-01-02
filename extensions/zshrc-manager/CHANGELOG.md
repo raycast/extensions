@@ -1,5 +1,15 @@
 # Changelog
 
+## [Fix Health Check false alarms] - {PR_MERGE_DATE}
+
+### Fixed
+
+- **Quoted `source "..."` paths no longer report as missing** when the target file exists: Health Check now shares the same quote-aware zsh path resolver used by the Sources view (honoring single vs double quote expansion rules and treating unreadable/unexpandable paths as unknown rather than missing)
+- **Aliases and exports in opposing `if`/`elif`/`else` or `case` branches no longer flag as duplicates**, while duplicate definitions inside the same branch or across independent conditionals are still caught
+- **Repeated self-referential exports** (such as `export PATH="$HOME/bin:$PATH"` or `export FPATH="...:$FPATH"`) are no longer misreported as "only the last value will be used", while a later unconditional `export PATH="..."` that drops `$PATH` is still flagged
+- **Duplicate counts no longer multiply across sections** (one alias in each of two sections now reports 2, not 4), and Health Check counts directly from parsed entries instead of substring matching — eliminating false hits on commented-out lines and similarly named exports like `MANPATH` vs `PATH`
+- **Health Check surfaces load/check errors explicitly** instead of displaying "All Clear!", and the refresh toast now completes cleanly
+
 ## [Unified home surface] - 2026-08-05
 
 ### Changed
