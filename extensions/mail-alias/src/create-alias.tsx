@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, Keyboard, List, popToRoot, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   API_KEY_URL,
   composeAddress,
@@ -43,6 +43,7 @@ export default function Command() {
   const [note, setNote] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [mailboxes, setMailboxes] = useState<string[]>([]);
+  const hasInitializedMailboxesRef = useRef(false);
   const [prefixError, setPrefixError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -53,13 +54,15 @@ export default function Command() {
   }, [domain, selectableDomains]);
 
   useEffect(() => {
-    if (mailboxes.length === 0 && verifiedMailboxes.length > 0) {
-      const defaultMailbox = verifiedMailboxes.find((item) => item.default);
-      if (defaultMailbox) {
-        setMailboxes([defaultMailbox.address]);
-      }
+    if (hasInitializedMailboxesRef.current || verifiedMailboxes.length === 0) {
+      return;
     }
-  }, [mailboxes.length, verifiedMailboxes]);
+    hasInitializedMailboxesRef.current = true;
+    const defaultMailbox = verifiedMailboxes.find((item) => item.default);
+    if (defaultMailbox) {
+      setMailboxes([defaultMailbox.address]);
+    }
+  }, [verifiedMailboxes]);
 
   async function handleSubmit() {
     if (!domain) {
@@ -214,7 +217,10 @@ export default function Command() {
         id="mailboxes"
         title="Mailboxes"
         value={mailboxes}
-        onChange={setMailboxes}
+        onChange={(value) => {
+          hasInitializedMailboxesRef.current = true;
+          setMailboxes(value);
+        }}
         info="Leave empty to use your account's default mailbox."
       >
         {verifiedMailboxes.map((mailbox) => (

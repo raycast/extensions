@@ -24,12 +24,3 @@ This is an unofficial extension. It is not connected to Proton or SimpleLogin.
 
 - **Aliases**: Search your SimpleLogin aliases, filter by active or disabled status, copy addresses, toggle aliases on or off, or generate a reverse-alias to write to a recipient.
 - **Create Alias**: Pick one of your verified custom domains, enter a prefix, add an optional note, display name, or mailboxes, create the alias, and copy it straight to the clipboard.
-
-## Development
-
-```sh
-npm install
-npm run lint
-npm test
-npm run build
-```

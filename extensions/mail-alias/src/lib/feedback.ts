@@ -1,4 +1,5 @@
 import { Clipboard, open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { API_KEY_URL, describeError, INSTALL_COMMAND, LOGIN_COMMAND, REPO_URL } from "./cli.ts";
 
 export async function showCliError(error: unknown): Promise<void> {
@@ -49,8 +50,7 @@ export async function showCliError(error: unknown): Promise<void> {
     return;
   }
 
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title: info.title,
     message: info.message,
   });
