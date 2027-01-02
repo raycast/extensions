@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { runTool, SITE_URL, ToolError } from "../lib/api";
-import { metadataFields, rawJson, toMarkdown } from "../lib/format";
+import { code, escapeMarkdown, metadataFields, rawJson, toMarkdown } from "../lib/format";
 
 type Props = {
   slug: string;
@@ -12,8 +12,12 @@ type Props = {
   nested?: boolean;
 };
 
+function errorText(error: Error): string {
+  return error instanceof ToolError ? error.message : "Something went wrong.";
+}
+
 function errorHint(error: Error): string {
-  if (!(error instanceof ToolError)) return "Check your internet connection and try again.";
+  if (!(error instanceof ToolError) || error.status === 0) return "Check your internet connection and try again.";
   if (error.status === 401) return "Check the API key in the extension preferences.";
   if (error.status === 402) return "Your DomainTrips account has run out of credits.";
   if (error.status === 429) return "Too many checks at once. Wait a minute and try again.";
@@ -41,7 +45,10 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
     async (toolSlug: string, toolBody: Record<string, unknown>) =>
       runTool(toolSlug, toolBody, abortable.current?.signal),
     [slug, body],
-    { abortable, failureToastOptions: { title: `${title} failed` } },
+    {
+      abortable,
+      onError: (e) => showToast({ style: Toast.Style.Failure, title: `${title} failed`, message: errorText(e) }),
+    },
   );
 
   if (error) {
@@ -49,7 +56,7 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
     return (
       <Detail
         navigationTitle={navigationTitle}
-        markdown={`# ${title} failed\n\n\`${target}\`\n\n${error.message}${hint ? `\n\n${hint}` : ""}`}
+        markdown={`# ${title} failed\n\n${code(target)}\n\n${escapeMarkdown(errorText(error))}${hint ? `\n\n${hint}` : ""}`}
         actions={
           <ActionPanel>
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -68,7 +75,7 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
       <Detail
         isLoading={isLoading}
         navigationTitle={navigationTitle}
-        markdown={`# ${title}\n\nChecking \`${target}\`…`}
+        markdown={`# ${title}\n\nChecking ${code(target)}…`}
       />
     );
   }

@@ -2,6 +2,7 @@ import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 import { ToolField, ToolInfo } from "../lib/api";
 import { label } from "../lib/format";
+import { checkPort, checkUrl } from "../lib/input";
 import ToolResult from "./ToolResult";
 
 type Values = Record<string, string>;
@@ -38,6 +39,14 @@ function listOf(text: string): string[] {
 function validate(field: ToolField, value: string | undefined): string | undefined {
   const text = value?.trim() ?? "";
   if (!text) return field.required ? "Required" : undefined;
+  if (field.name === "url") {
+    const url = checkUrl(text);
+    if (!url.ok) return url.error;
+  }
+  if (field.name === "port") {
+    const port = checkPort(Number(text));
+    if (!port.ok) return port.error;
+  }
   if (field.type === "integer" && !Number.isInteger(Number(text))) return "Enter a whole number";
   if (field.type === "number" && !Number.isFinite(Number(text))) return "Enter a number";
   if (field.itemType === "integer" && listOf(text).some((item) => !Number.isInteger(Number(item)))) {
@@ -55,7 +64,10 @@ function toBody(tool: ToolInfo, values: Values): Record<string, unknown> {
     else if (field.type === "integer" || field.type === "number") body[field.name] = Number(text);
     else if (field.type === "array")
       body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
-    else body[field.name] = text;
+    else if (field.name === "url") {
+      const url = checkUrl(text);
+      body[field.name] = url.ok ? url.value : text;
+    } else body[field.name] = text;
   }
   return body;
 }

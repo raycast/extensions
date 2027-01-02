@@ -34,6 +34,18 @@ export function formatScalar(value: Scalar): string {
   return String(value);
 }
 
+/** Checked sites control this text, so no Markdown or HTML in it may take effect. */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&");
+}
+
+export function code(text: string): string {
+  return `\`\` ${text.replace(/\r?\n/g, " ").replace(/\|/g, "\\|")} \`\``;
+}
+
+const SAFE_IMAGE = /^image\/(png|jpeg|webp)$/;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
 function cell(value: unknown): string {
   let text = "";
   if (isScalar(value)) {
@@ -46,7 +58,7 @@ function cell(value: unknown): string {
       .map(([k, v]) => `${label(k)}: ${formatScalar(v as Scalar)}`)
       .join("; ");
   }
-  return text.replace(/\|/g, "\\|").replace(/\n/g, " ") || "—";
+  return escapeMarkdown(text.replace(/\r?\n/g, " ")) || "—";
 }
 
 function table(rows: JsonObject[]): string[] {
@@ -76,9 +88,10 @@ function objectLines(value: JsonObject): string[] {
 function dnsRecordLines(records: JsonObject[]): string[] {
   const answer = (side: unknown) => {
     if (!isObject(side)) return "—";
-    const values = Array.isArray(side.records) ? side.records.filter(isObject).map((r) => String(r.data ?? "")) : [];
-    return values.length ? values.join("<br>").replace(/\|/g, "\\|") : String(side.status ?? "—");
+    const values = Array.isArray(side.records) ? side.records.filter(isObject).map((r) => code(String(r.data ?? ""))) : [];
+    return values.length ? values.join("<br>") : escapeMarkdown(String(side.status ?? "—"));
   };
+  const plain = (value: unknown) => (value === undefined || value === null ? "—" : escapeMarkdown(String(value)));
   const ttl = (side: unknown) => {
     const first = isObject(side) && Array.isArray(side.records) ? side.records.find(isObject) : undefined;
     return first && first.ttl !== undefined ? String(first.ttl) : "—";
@@ -88,21 +101,27 @@ function dnsRecordLines(records: JsonObject[]): string[] {
     "| --- | --- | --- | --- | --- |",
     ...records.map(
       (r) =>
-        `| ${r.type ?? "—"} | ${answer(r.recursive)} | ${answer(r.authoritative)} | ${ttl(r.authoritative)} | ${r.comparison ?? "—"} |`,
+        `| ${plain(r.type)} | ${answer(r.recursive)} | ${answer(r.authoritative)} | ${ttl(r.authoritative)} | ${plain(r.comparison)} |`,
     ),
   ];
 }
 
 export function toMarkdown(title: string, target: string, data: JsonObject): string {
-  const lines: string[] = [`# ${title}`, "", `\`${target}\``, ""];
+  const lines: string[] = [`# ${title}`, "", code(target), ""];
+  const text = (value: unknown) => escapeMarkdown(String(value));
 
   const headline: string[] = [];
-  if (isScalar(data.grade)) headline.push(`**Grade ${data.grade}**`);
+  if (isScalar(data.grade)) headline.push(`**Grade ${text(data.grade)}**`);
   if (typeof data.score === "number") headline.push(`Score ${data.score}/100`);
-  if (isScalar(data.verdict)) headline.push(`Verdict: **${formatScalar(data.verdict)}**`);
+  if (isScalar(data.verdict)) headline.push(`Verdict: **${text(formatScalar(data.verdict))}**`);
   if (headline.length) lines.push(headline.join(" · "), "");
 
-  if (typeof data.image === "string" && typeof data.mime_type === "string") {
+  if (
+    typeof data.image === "string" &&
+    typeof data.mime_type === "string" &&
+    SAFE_IMAGE.test(data.mime_type) &&
+    BASE64.test(data.image)
+  ) {
     lines.push(`![Screenshot](data:${data.mime_type};base64,${data.image})`, "");
   }
 
@@ -111,10 +130,9 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
     lines.push("## Findings", "");
     for (const finding of findings) {
       const icon = SEVERITY_ICONS[String(finding.severity ?? "").toLowerCase()] ?? "⚪";
-      lines.push(
-        `- ${icon} **${finding.title ?? finding.id ?? "Finding"}**${finding.detail ? `: ${finding.detail}` : ""}`,
-      );
-      if (finding.fix) lines.push(`  - Fix: ${finding.fix}`);
+      const name = text(finding.title ?? finding.id ?? "Finding");
+      lines.push(`- ${icon} **${name}**${finding.detail ? `: ${text(finding.detail)}` : ""}`);
+      if (finding.fix) lines.push(`  - Fix: ${text(finding.fix)}`);
     }
     lines.push("");
   }
@@ -122,7 +140,7 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
   for (const [key, value] of Object.entries(data)) {
     if (SPECIAL_KEYS.has(key) || value === null || value === undefined) continue;
     if (typeof value === "string" && value.length > LONG_TEXT) {
-      lines.push(`**${label(key)}:** ${value}`, "");
+      lines.push(`**${label(key)}:** ${text(value)}`, "");
       continue;
     }
     if (isScalar(value)) continue;
@@ -139,7 +157,7 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
         body = value
           .filter(isScalar)
           .slice(0, MAX_ROWS * 2)
-          .map((v) => `- ${formatScalar(v)}`);
+          .map((v) => `- ${text(formatScalar(v))}`);
       }
       if (body.length) lines.push(`## ${label(key)}`, "", ...body, "");
       continue;
@@ -154,7 +172,7 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
   for (const key of ["notes", "errors"]) {
     const list = Array.isArray(data[key]) ? (data[key] as unknown[]) : [];
     if (!list.length) continue;
-    lines.push(`## ${label(key)}`, "", ...list.map((item) => `- ${isScalar(item) ? item : cell(item)}`), "");
+    lines.push(`## ${label(key)}`, "", ...list.map((item) => `- ${isScalar(item) ? text(item) : cell(item)}`), "");
   }
 
   return lines.join("\n");

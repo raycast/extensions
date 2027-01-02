@@ -28,16 +28,35 @@ export class ToolError extends Error {
   }
 }
 
+const NETWORK_ERROR = "Could not reach DomainTrips.";
+
+/** fetch() errors can quote request headers, so they are never shown as they are. */
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new ToolError(NETWORK_ERROR, 0);
+  }
+}
+
+function apiKeyOf(): string {
+  const key = getPreferenceValues<Preferences>().apiKey.trim();
+  if (!/^[\x21-\x7e]{8,256}$/.test(key)) {
+    throw new ToolError("The API key in the extension preferences is not valid.", 401, "invalid_api_key");
+  }
+  return key;
+}
+
 export async function runTool(
   slug: string,
   body: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<ToolResponse> {
-  const { apiKey } = getPreferenceValues<Preferences>();
-  const response = await fetch(`${API_URL}/v1/tools/${encodeURIComponent(slug)}`, {
+  const response = await request(`${API_URL}/v1/tools/${encodeURIComponent(slug)}`, {
     method: "POST",
     headers: {
-      "X-API-Key": apiKey.trim(),
+      "X-API-Key": apiKeyOf(),
       "Content-Type": "application/json",
       "User-Agent": USER_AGENT,
     },
@@ -97,7 +116,7 @@ const HIDDEN_TOOLS = new Set(["heartbeat"]);
 const FIELD_TYPES: FieldType[] = ["string", "integer", "number", "boolean", "array"];
 
 export async function loadTools(): Promise<ToolInfo[]> {
-  const response = await fetch(`${API_URL}/v1/openapi.json`, { headers: { "User-Agent": USER_AGENT } });
+  const response = await request(`${API_URL}/v1/openapi.json`, { headers: { "User-Agent": USER_AGENT } });
   if (!response.ok) {
     throw new Error(`Could not load the tool list (status ${response.status}).`);
   }
