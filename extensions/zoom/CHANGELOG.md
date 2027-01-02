@@ -1,6 +1,6 @@
 # Zoom Changelog
 
-## [Delete a single recurring session] - {PR_MERGE_DATE}
+## [Delete a single recurring session] - 2027-01-02
 
 - Deleting one session of a recurring meeting, from the upcoming list or with the AI tool, no longer deletes the whole series.
 
