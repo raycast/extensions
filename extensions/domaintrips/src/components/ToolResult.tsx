@@ -47,7 +47,9 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
     [slug, body],
     {
       abortable,
-      onError: (e) => showToast({ style: Toast.Style.Failure, title: `${title} failed`, message: errorText(e) }),
+      onError: (e) => {
+        showToast({ style: Toast.Style.Failure, title: `${title} failed`, message: errorText(e) });
+      },
     },
   );
 
