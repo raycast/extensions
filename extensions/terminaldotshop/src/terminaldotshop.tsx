@@ -54,7 +54,7 @@ function Command() {
       isShowingDetail
       isLoading={isLoading}
       searchBarPlaceholder="Add your favorite brew to cart"
-      selectedItemId={products && products.featured[0].id}
+      selectedItemId={products?.featured[0]?.id}
     >
       <CheckoutItem />
 

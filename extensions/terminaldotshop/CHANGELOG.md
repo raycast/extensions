@@ -1,5 +1,9 @@
 # Terminal Shop Changelog
 
+## [Bugfix] - {PR_MERGE_DATE}
+
+- Fixed a crash when opening the extension while no product is featured
+
 ## [Updated README] - 2024-04-22
 
 ## [Bugfix] - 2025-03-26
