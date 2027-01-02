@@ -1,14 +1,19 @@
 import { getPreferenceValues } from "@raycast/api";
-import { execFile } from "child_process";
-import { getEnv } from "./env";
+import { focus_app } from "rust:../rust";
+import { isWindows, run } from "./env";
 
-export function openApp() {
+export async function openApp() {
   const { openWithApp } = getPreferenceValues<Preferences>();
   if (!openWithApp) {
-    return Promise.reject(new Error("No app selected"));
+    throw new Error("No app selected");
   }
-  return new Promise<void>((resolve, reject) => {
-    execFile("open", ["-a", openWithApp.name], { env: getEnv() }, (error, _, stderr) => {
+  if (isWindows) {
+    const launchTarget = openWithApp.windowsAppId ? `shell:AppsFolder\\${openWithApp.windowsAppId}` : openWithApp.path;
+    await focus_app(openWithApp.path, launchTarget, openWithApp.name);
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    run("open", ["-a", openWithApp.name], (error, _, stderr) => {
       if (error || stderr) return reject(error?.message ?? stderr);
       return resolve();
     });

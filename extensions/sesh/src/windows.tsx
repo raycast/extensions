@@ -1,7 +1,8 @@
 import { ReactNode, useRef, useState } from "react";
 import { homedir } from "os";
 
-import { Icon, List, Action, ActionPanel, closeMainWindow, PopToRootType, Color } from "@raycast/api";
+import { Icon, List, Action, ActionPanel, closeMainWindow, PopToRootType, Color, Keyboard } from "@raycast/api";
+import { REFRESH_KEY } from "./env";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getWindows, connectToSession, connectToWindow, switchToWindow, SessionWindows, Window } from "./sesh";
 import { openApp } from "./app";
@@ -34,8 +35,8 @@ export function useConnect() {
   return {
     isConnecting,
     connectSession: (session: string) => run(() => connectToSession(session), "Couldn't connect to session"),
-    connectWindow: (session: string, window: Window, sessionWindows: Window[]) =>
-      run(() => switchToWindow(session, window, sessionWindows), "Couldn't connect to window"),
+    connectWindow: (session: string, window: Window) =>
+      run(() => switchToWindow(session, window), "Couldn't connect to window"),
     createWindow: (session: string, name: string) =>
       run(() => connectToWindow(session, name, { create: true }), "Couldn't connect to window"),
   };
@@ -122,7 +123,7 @@ export function WindowList({ session }: { session: string }) {
     <Action
       title="Refresh Windows"
       icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={revalidate}
     />
   );
@@ -139,7 +140,7 @@ export function WindowList({ session }: { session: string }) {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't load windows"
-          description="The session may have been closed. Press ⌘R to retry."
+          description={`The session may have been closed. Press ${REFRESH_KEY} to retry.`}
           actions={<ActionPanel>{refreshAction}</ActionPanel>}
         />
       ) : (
@@ -150,7 +151,7 @@ export function WindowList({ session }: { session: string }) {
           <WindowItem
             key={window.Index}
             window={window}
-            onConnect={() => connectWindow(session, window, windows)}
+            onConnect={() => connectWindow(session, window)}
             refreshAction={refreshAction}
           />
         ))}

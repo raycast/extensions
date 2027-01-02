@@ -1,8 +1,7 @@
-import { execFile } from "child_process";
-import { getEnv } from "./env";
+import { run } from "./env";
 
 export interface Session {
-  Src: string; // tmux or zoxide
+  Src: string; // "tmux" for any running session (tmux, Rex or herdr), or config, zoxide, tmuxinator
   Name: string; // The display name
   Path: string; // The absolute directory path
   Score: number; // The score of the session (from Zoxide)
@@ -33,7 +32,7 @@ export interface Window {
 
 export const UPGRADE_SESH_MESSAGE = "Please upgrade to the latest version of the sesh CLI";
 
-export function getSessions({ tmuxOnly = false, noCache = false } = {}) {
+export async function getSessions({ tmuxOnly = false, noCache = false } = {}): Promise<Session[]> {
   const args = [
     "list",
     "--json",
@@ -41,29 +40,25 @@ export function getSessions({ tmuxOnly = false, noCache = false } = {}) {
     ...(tmuxOnly ? ["--tmux"] : []),
     ...(noCache ? ["--no-cache"] : []),
   ];
-  return new Promise<Session[]>((resolve, reject) => {
-    execFile("sesh", args, { env: getEnv() }, (error, stdout, stderr) => {
-      if ((error || stderr) && noCache) {
-        return getSessions({ tmuxOnly }).then(resolve, reject);
-      }
-      if (error || stderr) {
-        console.error("stderr ", stderr);
-        console.error("error ", error);
-        return reject(UPGRADE_SESH_MESSAGE);
-      }
-      try {
-        const sessions = JSON.parse(stdout);
-        return resolve(sessions ?? []);
-      } catch {
-        return reject(UPGRADE_SESH_MESSAGE);
-      }
-    });
-  });
+  let stdout: string;
+  try {
+    stdout = await runOrReject("sesh", args);
+  } catch {
+    if (noCache) {
+      return getSessions({ tmuxOnly });
+    }
+    throw UPGRADE_SESH_MESSAGE;
+  }
+  try {
+    return JSON.parse(stdout) ?? [];
+  } catch {
+    throw UPGRADE_SESH_MESSAGE;
+  }
 }
 
 export function getSeshVersion(): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile("sesh", ["--version"], { env: getEnv() }, (error, stdout) => {
+    run("sesh", ["--version"], (error, stdout) => {
       if (error && error.code === "ENOENT") {
         return resolve(null);
       }
@@ -72,34 +67,30 @@ export function getSeshVersion(): Promise<string | null> {
   });
 }
 
-export function connectToSession(session: string): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    execFile("sesh", ["connect", "--switch", session], { env: getEnv() }, (error, _, stderr) => {
-      if (error || stderr) {
+// Only the exit code means failure: sesh, tmux and rex also print warnings on stderr
+function runOrReject(file: string, args: string[]): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    run(file, args, (error, stdout, stderr) => {
+      if (error) {
         console.error("error ", error);
         console.error("stderr ", stderr);
-        return reject(error?.message ?? stderr);
+        return reject(stderr.trim() || error.message);
       }
-      return resolve();
+      if (stderr) {
+        console.warn("stderr ", stderr);
+      }
+      return resolve(stdout);
     });
   });
 }
 
-export function getWindows(session: string) {
-  return new Promise<Window[]>((resolve, reject) => {
-    execFile("sesh", ["window", "list", "--json", "--target", session], { env: getEnv() }, (error, stdout, stderr) => {
-      if (error || stderr) {
-        console.error("stderr ", stderr);
-        console.error("error ", error);
-        return reject(error?.message ?? stderr);
-      }
-      try {
-        return resolve(JSON.parse(stdout) ?? []);
-      } catch (error) {
-        return reject(error);
-      }
-    });
-  });
+export async function connectToSession(session: string): Promise<void> {
+  await runOrReject("sesh", ["connect", "--switch", session]);
+}
+
+export async function getWindows(session: string): Promise<Window[]> {
+  const stdout = await runOrReject("sesh", ["window", "list", "--json", "--target", session]);
+  return JSON.parse(stdout) ?? [];
 }
 
 export interface SessionWindows {
@@ -122,55 +113,27 @@ export async function getSessionWindows(sessions: Session[]): Promise<SessionWin
   });
 }
 
-export function connectToWindow(session: string, name: string, { create = false } = {}): Promise<void> {
-  const args = ["window", "connect", "--switch", "--target", session, ...(create ? ["--new"] : []), "--", name];
-  return new Promise<void>((resolve, reject) => {
-    execFile("sesh", args, { env: getEnv() }, (error, _, stderr) => {
-      if (error || stderr) {
-        console.error("error ", error);
-        console.error("stderr ", stderr);
-        return reject(error?.message ?? stderr);
-      }
-      return resolve();
-    });
-  });
+export async function connectToWindow(session: string, name: string, { create = false } = {}): Promise<void> {
+  await runOrReject("sesh", [
+    "window",
+    "connect",
+    "--switch",
+    "--target",
+    session,
+    ...(create ? ["--new"] : []),
+    "--",
+    name,
+  ]);
 }
 
-export function selectWindow(session: string, index: number): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    // the = prefix makes tmux match the session name exactly
-    execFile("tmux", ["select-window", "-t", `=${session}:${index}`], { env: getEnv() }, (error, _, stderr) => {
-      if (error || stderr) {
-        console.error("error ", error);
-        console.error("stderr ", stderr);
-        return reject(error?.message ?? stderr);
-      }
-      return resolve();
-    });
-  });
-}
-
-export async function switchToWindow(session: string, window: Window, sessionWindows: Window[]) {
-  // sesh picks the lowest-indexed window when names repeat, target duplicates by index
-  if (sessionWindows.filter((w) => w.Name === window.Name).length > 1) {
-    await selectWindow(session, window.Index);
-    await connectToSession(session);
-  } else {
-    await connectToWindow(session, window.Name);
-  }
+// "session:N" focuses window N on any multiplexer, numbered like Window.Index, so windows
+// that share a name are told apart
+export async function switchToWindow(session: string, window: Window): Promise<void> {
+  await connectToSession(`${session}:${window.Index}`);
 }
 
 export type WorktreeSource = "browser" | "clipboard";
 
-export function connectToWorktree(source: WorktreeSource): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    execFile("sesh", ["worktree", "connect", `--${source}`, "--switch"], { env: getEnv() }, (error, _, stderr) => {
-      if (error) {
-        console.error("error ", error);
-        console.error("stderr ", stderr);
-        return reject(stderr.trim() || error.message);
-      }
-      return resolve();
-    });
-  });
+export async function connectToWorktree(source: WorktreeSource): Promise<void> {
+  await runOrReject("sesh", ["worktree", "connect", `--${source}`, "--switch"]);
 }
