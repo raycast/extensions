@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mail-alias",
+  "title": "Mail Alias",
+  "description": "Manage SimpleLogin email aliases from Raycast using the mail-alias CLI.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "email",
+    "alias",
+    "simplelogin",
+    "privacy",
+    "forwarding",
+    "reverse-alias"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "list-aliases",
+      "title": "Aliases",
+      "subtitle": "Mail Alias",
+      "description": "Search, copy, toggle, and create reverse-aliases for your SimpleLogin aliases.",
+      "mode": "view",
+      "keywords": [
+        "aliases",
+        "simplelogin",
+        "email",
+        "search"
+      ]
+    },
+    {
+      "name": "create-alias",
+      "title": "Create Alias",
+      "subtitle": "Mail Alias",
+      "description": "Create a new SimpleLogin alias on one of your custom domains and copy it to the clipboard.",
+      "mode": "view",
+      "keywords": [
+        "new",
+        "alias",
+        "simplelogin",
+        "email"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^25.2.1",
+    "@types/react": "^19.2.13",
+    "eslint": "^10.17.0",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
