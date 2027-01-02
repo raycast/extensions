@@ -1,0 +1,309 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "companion-for-amazon",
+  "title": "Companion for Amazon",
+  "description": "Search Amazon products, track orders, download PDF invoices, and manage your shopping cart and wishlists in 23 stores using Safari.",
+  "icon": "extension-icon.png",
+  "author": "sirbonatello",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Products",
+      "subtitle": "Amazon",
+      "description": "Search Amazon products by keyword, link, or ASIN, compare prices and ratings, and open your cart, orders, invoices, and wishlists.",
+      "mode": "view",
+      "keywords": [
+        "shopping",
+        "shop",
+        "price",
+        "asin",
+        "buy"
+      ]
+    },
+    {
+      "name": "orders",
+      "title": "View Orders",
+      "subtitle": "Amazon",
+      "description": "List and search your Amazon orders, track packages and deliveries, start returns, and add past purchases to your cart again.",
+      "mode": "view",
+      "keywords": [
+        "purchases",
+        "package",
+        "delivery",
+        "tracking",
+        "shipment",
+        "returns",
+        "reorder"
+      ]
+    },
+    {
+      "name": "find-order",
+      "title": "Find Order by Number",
+      "subtitle": "Amazon",
+      "description": "Look up an Amazon order by its order number to see its items, delivery status, and invoice.",
+      "mode": "view",
+      "keywords": [
+        "order id",
+        "lookup",
+        "status"
+      ],
+      "arguments": [
+        {
+          "name": "orderId",
+          "type": "text",
+          "placeholder": "Order Number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "invoices",
+      "title": "Download Invoice",
+      "subtitle": "Amazon",
+      "description": "Download Amazon invoices and receipts as PDF files, for one order number or for all recent orders at once.",
+      "mode": "view",
+      "keywords": [
+        "receipt",
+        "pdf",
+        "bill",
+        "tax",
+        "expenses"
+      ],
+      "arguments": [
+        {
+          "name": "orderId",
+          "type": "text",
+          "placeholder": "Order Number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "cart",
+      "title": "View Cart",
+      "subtitle": "Amazon",
+      "description": "View your Amazon shopping cart, change quantities, remove items, and continue to checkout in Safari.",
+      "mode": "view",
+      "keywords": [
+        "basket",
+        "checkout",
+        "shopping cart"
+      ]
+    },
+    {
+      "name": "add-to-cart",
+      "title": "Add to Cart",
+      "subtitle": "Amazon",
+      "description": "Add a product to your Amazon cart from the current Safari tab, a product link, or an ASIN, with an optional quantity.",
+      "mode": "no-view",
+      "keywords": [
+        "buy",
+        "basket",
+        "asin",
+        "link"
+      ],
+      "arguments": [
+        {
+          "name": "product",
+          "type": "text",
+          "placeholder": "Link or ASIN",
+          "required": false
+        },
+        {
+          "name": "quantity",
+          "type": "text",
+          "placeholder": "Quantity",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "wishlists",
+      "title": "View Wishlists",
+      "subtitle": "Amazon",
+      "description": "Browse your Amazon wishlists and shopping lists, check prices, and add items to your cart.",
+      "mode": "view",
+      "keywords": [
+        "wish list",
+        "gift",
+        "saved items"
+      ]
+    },
+    {
+      "name": "pages",
+      "title": "Open Amazon Page",
+      "subtitle": "Amazon",
+      "description": "Open Amazon account pages in Safari, such as returns, Subscribe & Save, gift cards, payment methods, messages, and Prime.",
+      "mode": "view",
+      "keywords": [
+        "account",
+        "returns",
+        "gift card",
+        "subscribe and save",
+        "prime",
+        "customer service"
+      ]
+    },
+    {
+      "name": "check-connection",
+      "title": "Check Connection",
+      "subtitle": "Amazon",
+      "description": "Test the Safari setup and Amazon login, and see which Amazon pages the extension can read.",
+      "mode": "view",
+      "keywords": [
+        "setup",
+        "troubleshoot",
+        "diagnostics"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultStore",
+      "title": "Default Store",
+      "description": "Amazon store that is selected at first and used by Add to Cart",
+      "type": "dropdown",
+      "required": false,
+      "default": "com",
+      "data": [
+        {
+          "title": "🇺🇸 United States (amazon.com)",
+          "value": "com"
+        },
+        {
+          "title": "🇩🇪 Germany (amazon.de)",
+          "value": "de"
+        },
+        {
+          "title": "🇬🇧 United Kingdom (amazon.co.uk)",
+          "value": "co.uk"
+        },
+        {
+          "title": "🇫🇷 France (amazon.fr)",
+          "value": "fr"
+        },
+        {
+          "title": "🇮🇹 Italy (amazon.it)",
+          "value": "it"
+        },
+        {
+          "title": "🇪🇸 Spain (amazon.es)",
+          "value": "es"
+        },
+        {
+          "title": "🇳🇱 Netherlands (amazon.nl)",
+          "value": "nl"
+        },
+        {
+          "title": "🇧🇪 Belgium (amazon.com.be)",
+          "value": "com.be"
+        },
+        {
+          "title": "🇵🇱 Poland (amazon.pl)",
+          "value": "pl"
+        },
+        {
+          "title": "🇸🇪 Sweden (amazon.se)",
+          "value": "se"
+        },
+        {
+          "title": "🇮🇪 Ireland (amazon.ie)",
+          "value": "ie"
+        },
+        {
+          "title": "🇹🇷 Turkey (amazon.com.tr)",
+          "value": "com.tr"
+        },
+        {
+          "title": "🇨🇦 Canada (amazon.ca)",
+          "value": "ca"
+        },
+        {
+          "title": "🇲🇽 Mexico (amazon.com.mx)",
+          "value": "com.mx"
+        },
+        {
+          "title": "🇧🇷 Brazil (amazon.com.br)",
+          "value": "com.br"
+        },
+        {
+          "title": "🇯🇵 Japan (amazon.co.jp)",
+          "value": "co.jp"
+        },
+        {
+          "title": "🇮🇳 India (amazon.in)",
+          "value": "in"
+        },
+        {
+          "title": "🇦🇺 Australia (amazon.com.au)",
+          "value": "com.au"
+        },
+        {
+          "title": "🇸🇬 Singapore (amazon.sg)",
+          "value": "sg"
+        },
+        {
+          "title": "🇦🇪 United Arab Emirates (amazon.ae)",
+          "value": "ae"
+        },
+        {
+          "title": "🇸🇦 Saudi Arabia (amazon.sa)",
+          "value": "sa"
+        },
+        {
+          "title": "🇪🇬 Egypt (amazon.eg)",
+          "value": "eg"
+        },
+        {
+          "title": "🇿🇦 South Africa (amazon.co.za)",
+          "value": "co.za"
+        }
+      ]
+    },
+    {
+      "name": "downloadFolder",
+      "title": "Invoice Folder",
+      "description": "Folder where downloaded invoices are saved",
+      "type": "directory",
+      "required": false,
+      "default": "~/Downloads"
+    },
+    {
+      "name": "hideSponsored",
+      "title": "Sponsored Products",
+      "label": "Hide sponsored products",
+      "description": "Leave paid ads out of the search results",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
