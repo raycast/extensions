@@ -1,49 +1,105 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "better-screenshoot",
-  "title": "Better Screenshoot",
-  "description": "Take screenshots of an area, window or full screen with the Better Screenshoot app and its editor, and open capture history.",
+  "title": "Zashot - Screenshots",
+  "description": "Take screenshots of an area, window, full screen or scrolling page, or record a GIF, with the free Zashot app installed on your Mac.",
   "icon": "extension-icon.png",
   "author": "sriverogalan",
   "license": "MIT",
-  "categories": ["Applications"],
-  "platforms": ["macOS"],
+  "categories": [
+    "Applications"
+  ],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "capture-area",
       "title": "Capture Area",
-      "subtitle": "Better Screenshoot",
-      "description": "Select a region to capture",
+      "subtitle": "Zashot",
+      "description": "Select a region of the screen and capture it",
+      "keywords": [
+        "screenshot",
+        "region"
+      ],
       "icon": "capture-area.png",
       "mode": "no-view"
     },
     {
       "name": "capture-screen",
       "title": "Capture Screen",
-      "subtitle": "Better Screenshoot",
+      "subtitle": "Zashot",
       "description": "Capture the full screen",
+      "keywords": [
+        "screenshot",
+        "full"
+      ],
       "icon": "capture-screen.png",
       "mode": "no-view"
     },
     {
       "name": "capture-window",
       "title": "Capture Window",
-      "subtitle": "Better Screenshoot",
-      "description": "Capture a specific window",
+      "subtitle": "Zashot",
+      "description": "Pick a window and capture it",
+      "keywords": [
+        "screenshot"
+      ],
       "icon": "capture-window.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-scroll",
+      "title": "Capture Scrolling Page",
+      "subtitle": "Zashot",
+      "description": "Select the content, scroll and press Done to get one tall image",
+      "keywords": [
+        "screenshot",
+        "long",
+        "full page"
+      ],
+      "icon": "capture-scroll.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-gif",
+      "title": "Record GIF",
+      "subtitle": "Zashot",
+      "description": "Select a region and record it as a GIF, up to one minute",
+      "keywords": [
+        "screen recording",
+        "video"
+      ],
+      "icon": "capture-gif.png",
       "mode": "no-view"
     },
     {
       "name": "open-history",
       "title": "Open History",
-      "subtitle": "Better Screenshoot",
-      "description": "Open capture history",
+      "subtitle": "Zashot",
+      "description": "Search and reuse your captures in the app",
+      "keywords": [
+        "screenshots",
+        "library"
+      ],
       "icon": "open-history.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-settings",
+      "title": "Open Settings",
+      "subtitle": "Zashot",
+      "description": "Change the save folder, shortcuts and other settings in the app",
+      "keywords": [
+        "preferences"
+      ],
+      "icon": "open-settings.png",
       "mode": "no-view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.0"
+    "@raycast/api": "^1.104.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
