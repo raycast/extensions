@@ -14,7 +14,8 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import type { LayoutInfo } from "./bridge";
 import {
   allowApp,
@@ -30,38 +31,13 @@ import {
 type Refresh = () => void;
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  const detail = error instanceof Error ? error.message : String(error);
+  // Helper launch errors can include the full path to the extension.
+  return detail.includes("/") ? "Check your Rerack installation and try again." : detail;
 }
 
-// Discard late responses when a view closes or the user requests fresh data.
-function useQuery<T>(load: () => Promise<T>) {
-  const [refreshCount, setRefreshCount] = useState(0);
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    load().then(
-      (value) => {
-        if (!active) return;
-        setData(value);
-        setError(undefined);
-        setLoading(false);
-      },
-      (reason) => {
-        if (!active) return;
-        setData(undefined);
-        setError(message(reason));
-        setLoading(false);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [load, refreshCount]);
-  return { data, error, loading, refresh: () => setRefreshCount((n) => n + 1) };
-}
+// Each list shows its own error and Refresh action. Suppress the default reporting toast.
+const inlineErrors = { onError: () => undefined };
 
 async function run(title: string, operation: () => Promise<string>, refresh?: Refresh) {
   // Release focus before Mission Control switches desktops.
@@ -70,7 +46,13 @@ async function run(title: string, operation: () => Promise<string>, refresh?: Re
     try {
       await showHUD(await operation());
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Rerack could not finish", message: message(error) });
+      // Keep local details out of diagnostics and remove the default Report Error action.
+      const failure = await showFailureToast("Rerack could not finish", {
+        title: "Rerack could not finish",
+        message: message(error),
+        primaryAction: { title: "Dismiss", onAction: (toast) => toast.hide() },
+      });
+      failure.secondaryAction = undefined;
     }
     return;
   }
@@ -106,13 +88,14 @@ function AccessAction() {
 }
 
 function Access() {
-  const { data: apps, loading, error, refresh } = useQuery(listApps);
+  const { data, isLoading, error, revalidate: refresh } = usePromise(listApps, [], inlineErrors);
+  const apps = isLoading || error ? undefined : data;
   return (
-    <List isLoading={loading} navigationTitle="Window Access" searchBarPlaceholder="Find an app by bundle ID…">
-      {!loading && (
+    <List isLoading={isLoading} navigationTitle="Window Access" searchBarPlaceholder="Find an app by bundle ID…">
+      {!isLoading && (
         <List.EmptyView
           title={error ? "Couldn’t Check Access" : "No Matching Apps"}
-          description={error ?? "Open an app and refresh this list."}
+          description={error ? message(error) : "Open an app and refresh this list."}
           actions={
             <ActionPanel>
               <RefreshAction refresh={refresh} />
@@ -218,7 +201,10 @@ function Preview({ name }: { name: string }) {
   // Raycast can retain its last view after a HUD. Discard a completed preview
   // so reopening the extension cannot show moves that have already happened.
   const { pop } = useNavigation();
-  const { data, loading, error, refresh } = useQuery(useCallback(() => previewLayout(name), [name]));
+  const { data: preview, isLoading, error, revalidate: refresh } = usePromise(previewLayout, [name], inlineErrors);
+  // usePromise retains the previous result while refreshing. Never restore from a stale preview.
+  const data = isLoading || error || preview?.name !== name ? undefined : preview;
+  const appCount = new Set(data?.reopen).size;
   const actions = (
     <ActionPanel>
       {data && <RestoreAction name={name} onRestored={pop} />}
@@ -228,23 +214,23 @@ function Preview({ name }: { name: string }) {
   );
 
   return (
-    <List isLoading={loading} navigationTitle={`Preview · ${name}`} searchBarPlaceholder="Find a window…">
-      {!loading && (
+    <List isLoading={isLoading} navigationTitle={`Preview · ${name}`} searchBarPlaceholder="Find a window…">
+      {!isLoading && (
         <List.EmptyView
           title={
-            error
+            !data
               ? "Preview Unavailable"
-              : data?.moves.length || data?.reopen.length || data?.skipped.length
+              : data.moves.length || data.reopen.length || data.skipped.length
                 ? "No Matching Windows"
                 : "All Windows in Place"
           }
-          description={error ?? name}
+          description={error ? message(error) : name}
           actions={actions}
         />
       )}
       {data && (
         <List.Section
-          title={`${data.reopen.length} app${data.reopen.length === 1 ? "" : "s"} to reopen · ${data.moves.length} to move · ${data.unchanged} in place · ${data.skipped.length} skipped`}
+          title={`${appCount} app${appCount === 1 ? "" : "s"} to reopen · ${data.moves.length} to move · ${data.unchanged} in place · ${data.skipped.length} skipped`}
         >
           {data.reopen.map((bundle, index) => (
             <List.Item
@@ -345,7 +331,12 @@ function LayoutActions({
       </ActionPanel.Section>
       {layout && (
         <ActionPanel.Section>
-          <Action title="Replace with Current Layout" icon={Icon.SaveDocument} onAction={() => replace(layout.name)} />
+          <Action
+            title="Replace with Current Layout"
+            icon={Icon.SaveDocument}
+            style={Action.Style.Destructive}
+            onAction={() => replace(layout.name)}
+          />
           <Action
             title="Delete Layout"
             icon={Icon.Trash}
@@ -364,18 +355,20 @@ function layoutSize({ windows, apps }: LayoutInfo) {
 }
 
 export default function Layouts() {
-  const { data: layouts, loading, error, refresh } = useQuery(listLayouts);
+  const { data, isLoading, error, revalidate: refresh } = usePromise(listLayouts, [], inlineErrors);
+  const layouts = isLoading || error ? undefined : data;
   return (
-    <List isLoading={loading} searchBarPlaceholder="Find a layout or press ⌘ K for actions…">
-      {!loading && (
+    <List isLoading={isLoading} searchBarPlaceholder="Find a layout or press ⌘ K for actions…">
+      {!isLoading && (
         <List.EmptyView
           icon={error ? Icon.ExclamationMark : Icon.AppWindowGrid2x2}
           title={error ? "Couldn’t Load Layouts" : layouts?.length ? "No Matching Layouts" : "Save Your First Layout"}
           description={
-            error ??
-            (layouts?.length
-              ? "Try a different search or press Return to save a new layout."
-              : "Press Return to save your current windows or ⌘ K to check Window Access.")
+            error
+              ? message(error)
+              : layouts?.length
+                ? "Try a different search or press Return to save a new layout."
+                : "Press Return to save your current windows or ⌘ K to check Window Access."
           }
           actions={<LayoutActions refresh={refresh} loadFailed={!!error} />}
         />

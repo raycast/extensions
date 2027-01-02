@@ -60,7 +60,7 @@ extension Inventory {
     static func simulated(_ layout: Layout) -> Inventory {
         let desktop = Desktop(key: "demo", display: "Main", index: 0, total: 1, active: true, normal: [], all: [])
         let windows = layout.windows.enumerated().map { Observed(pid: 0, number: UInt32($0.offset + 1), slot: $0.element) }
-        return Inventory(desktops: [desktop], screens: layout.screens, windows: windows)
+        return Inventory(desktops: [desktop], screens: layout.screens, windows: windows, apps: layout.apps)
     }
 
     // Some snapshots only have display coordinates. Resolve those on the
@@ -138,13 +138,25 @@ private final class Session {
         return desktop.active || (!store.simulated && canControl(Spaces.missionHost))
     }
 
-    func canReopen(_ bundle: String) -> Bool {
+    // Closing the last window can leave an app running. Request a reopen
+    // once, then accept a finished, unhidden app even if it has no window.
+    func appRestored(_ bundle: String) -> Bool {
+        current.windows.contains { $0.slot.bundle == bundle } ||
+            (attempted.contains(bundle) && current.apps.contains(bundle))
+    }
+
+    func supportsNewWindow(_ bundle: String) -> Bool {
+        bundle == (store.simulated ? "demo.Chrome" : "com.google.Chrome")
+    }
+
+    func canReopen(_ bundle: String, planned: Int = 0) -> Bool {
         guard undo == nil, !attempted.contains(bundle), !current.unavailable.contains(bundle) else { return false }
-        if store.simulated { return Demo.live.bundles.contains(bundle) }
-        guard canControl(bundle) else { return false }
+        guard store.simulated ? Demo.live.bundles.contains(bundle) : canControl(bundle) else { return false }
         let existing = current.windows.filter { $0.slot.bundle == bundle }.count
-        // Never create duplicates for an application on a different desktop.
-        return existing == 0 || (bundle == "com.google.Chrome" && existing < saved.windows.filter { $0.bundle == bundle }.count)
+        // Only Chrome accepts a separate request per missing window. Count
+        // windows on other desktops too so we never create duplicates.
+        if existing + planned == 0 { return true }
+        return supportsNewWindow(bundle) && existing + planned < saved.windows.filter { $0.bundle == bundle }.count
     }
 
     func preview() throws -> Preview {
@@ -154,11 +166,20 @@ private final class Session {
             if placement.inPlace { result.unchanged += 1 }
             else if !reachable(slot.space) { result.skipped.append(slot.bundle) }
             else if placement.match != nil { result.moves.append(slot) }
-            else if canReopen(slot.bundle) { result.reopen.append(slot.bundle) }
-            else { result.skipped.append(slot.bundle) }
+            else {
+                // One launch may restore several windows. Count that request
+                // once and verify the individual slots after launch.
+                let planned = result.reopen.filter { $0 == slot.bundle }.count
+                if planned > 0 && !supportsNewWindow(slot.bundle) { continue }
+                if canReopen(slot.bundle, planned: planned) {
+                    result.reopen.append(slot.bundle)
+                } else {
+                    result.skipped.append(slot.bundle)
+                }
+            }
         }
         for app in saved.apps {
-            if current.layout.bundles.contains(app) { result.unchanged += 1 }
+            if appRestored(app) { result.unchanged += 1 }
             else if canReopen(app) { result.reopen.append(app) }
             else { result.skipped.append(app) }
         }
@@ -188,9 +209,11 @@ private final class Session {
             // Verify against fresh WindowServer metadata after returning to the
             // starting desktop. A successful AX call alone is not sufficient.
             skipped = try plan().filter { !$0.inPlace }.map { $0.target.bundle }
-            skipped += saved.apps.filter { !current.layout.bundles.contains($0) }
+            skipped += saved.apps.filter { !appRestored($0) }
         }
-        var errors = skipped.map { "Could not restore \($0) on its saved desktop." }
+        var errors = skipped.map { bundle in
+            saved.apps.contains(bundle) ? "Could not reopen \(bundle)." : "Could not restore \(bundle) on its saved desktop."
+        }
         if Set(current.active) != Set(initial.active) { errors.append("Could not return to your original desktop.") }
         let summary = "\(name) · \(reopened) reopened, \(moved) moved, \(before.unchanged) in place, \(skipped.count) skipped"
         return CommandResult(code: errors.isEmpty ? 0 : 3, output: summary, error: errors.joined(separator: "\n"))
@@ -202,7 +225,7 @@ private final class Session {
                 for key in initial.active { _ = Spaces.select(key) }
             }
         }
-        for bundle in saved.apps where !current.layout.bundles.contains(bundle) {
+        for bundle in saved.apps where !appRestored(bundle) {
             _ = try reopen(bundle, in: nil)
         }
         var visited = Set<String>()
@@ -239,15 +262,15 @@ private final class Session {
 
     private func reopen(_ bundle: String, in key: String?) throws -> Int? {
         guard canReopen(bundle), key.map({ current.active.contains($0) }) ?? true else { return nil }
-        if store.simulated {
-            guard let slot = Demo.live.windows.first(where: { $0.bundle == bundle }) else { return nil }
-            current.windows.append(Observed(pid: 0, number: UInt32(current.windows.count + 1), slot: slot))
-            try store.saveActive(current.layout)
-            reopened += 1
-            return current.windows.count - 1
-        }
         let existing = Set(current.windows.map(\.key))
-        if current.hidden.contains(bundle) {
+        if store.simulated {
+            // A simulated app-only process may stay windowless on reopen.
+            if !current.apps.contains(bundle) {
+                guard let slot = Demo.live.windows.first(where: { $0.bundle == bundle }) else { return nil }
+                current.windows.append(Observed(pid: 0, number: UInt32(current.windows.count + 1), slot: slot))
+                try store.saveActive(current.layout)
+            }
+        } else if current.hidden.contains(bundle) {
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
             guard running.count == 1, running.first?.unhide() == true else { return nil }
         } else {
@@ -256,17 +279,22 @@ private final class Session {
         attempted.insert(bundle)
         let deadline = ProcessInfo.processInfo.systemUptime + 6
         repeat {
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+            if !store.simulated { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
             try refresh()
-            if let key, !current.active.contains(key) { return nil }
-            if let index = current.windows.firstIndex(where: {
-                $0.slot.bundle == bundle && (key == nil || $0.slot.space == key) && !existing.contains($0.key)
-            }) {
-                if bundle == "com.google.Chrome" { attempted.remove(bundle) }
+            if let key {
+                guard current.active.contains(key) else { return nil }
+                if let index = current.windows.firstIndex(where: {
+                    $0.slot.bundle == bundle && $0.slot.space == key && !existing.contains($0.key)
+                }) {
+                    if supportsNewWindow(bundle) { attempted.remove(bundle) }
+                    reopened += 1
+                    return index
+                }
+            } else if appRestored(bundle) {
                 reopened += 1
-                return index
+                return nil
             }
-        } while ProcessInfo.processInfo.systemUptime < deadline
+        } while !store.simulated && ProcessInfo.processInfo.systemUptime < deadline
         return nil
     }
 

@@ -144,7 +144,15 @@ struct Inventory {
                 inventory.unavailable.insert(bundle)
             }
             guard inventory.windows.count == before else { continue }
-            guard saving, !inventory.unavailable.contains(bundle) else { continue }
+            if !saving {
+                // An app-only target can finish launching without creating an AX window.
+                // Never use this as a match for a saved window or its last known frame.
+                if app.isFinishedLaunching && !app.isHidden && !inventory.apps.contains(bundle) {
+                    inventory.apps.append(bundle)
+                }
+                continue
+            }
+            guard !inventory.unavailable.contains(bundle) else { continue }
             // Slack can preserve one last rectangle after the red close button.
             if closed.count == 1 && bundle != "com.apple.finder" && bundle != "com.google.Chrome" {
                 inventory.windows.append(closed[0])
