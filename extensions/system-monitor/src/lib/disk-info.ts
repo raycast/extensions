@@ -1,3 +1,5 @@
+import { statfs } from "fs/promises";
+
 import { DiskInterface } from "../Interfaces";
 import { execf } from "./exec";
 
@@ -78,6 +80,19 @@ export function parseDiskStorage(output: string): DiskStorageEntry[] {
       mount: d.mount,
     } as DiskStorageEntry;
   });
+}
+
+export async function getBootVolumeStorageWithoutSubprocess(): Promise<DiskInterface> {
+  const stats = await statfs("/");
+  const totalGb = (stats.blocks * stats.bsize) / 1024 / 1024 / 1024;
+  const freeGb = (stats.bavail * stats.bsize) / 1024 / 1024 / 1024;
+
+  return {
+    diskName: "Macintosh HD",
+    totalSize: totalGb.toFixed(2),
+    totalAvailableStorage: freeGb.toFixed(2),
+    usedStorage: Math.max(0, totalGb - freeGb).toFixed(2),
+  };
 }
 
 export async function calculateDiskStorage(): Promise<DiskStorageEntry[]> {

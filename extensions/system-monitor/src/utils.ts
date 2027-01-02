@@ -49,37 +49,41 @@ export const convertMinutesToHours = (minutes: number): string => {
   return `${`0${Math.floor(minutes / 60)}`.slice(-2)}:${`0${minutes % 60}`.slice(-2)}`;
 };
 
-export const openActivityMonitorAppleScript = (radioButtonNumber?: number | null): string => {
-  if (!radioButtonNumber) {
-    return `
-    tell application "Activity Monitor"
-      activate
-    end tell
-  `;
-  }
+const WINDOW_WAIT_ATTEMPTS = 30;
 
-  return `
+export const openActivityMonitorAppleScript = (radioButtonNumber?: number | null): string => {
+  const openWithWindow = `
   tell application "Activity Monitor"
+    reopen
     activate
   end tell
+`;
+  if (!radioButtonNumber) return openWithWindow;
 
-  tell application "System Events"
-    repeat until exists (window 1 of process "Activity Monitor")
-      delay 0.1
-    end repeat
+  return `${openWithWindow}
+  try
+    tell application "System Events"
+      repeat ${WINDOW_WAIT_ATTEMPTS} times
+        if exists (window 1 of process "Activity Monitor") then exit repeat
+        delay 0.1
+      end repeat
 
-    set frontmost of process "Activity Monitor" to true
+      set frontmost of process "Activity Monitor" to true
 
-    tell process "Activity Monitor"
-      tell window 1
-        tell group 1 of toolbar 1
-          tell radio group 1
-            click radio button ${radioButtonNumber}
+      tell process "Activity Monitor"
+        tell window 1
+          tell group 1 of toolbar 1
+            tell radio group 1
+              click radio button ${radioButtonNumber}
+            end tell
           end tell
         end tell
       end tell
     end tell
-  end tell
+    return ""
+  on error tabSelectionError
+    return tabSelectionError
+  end try
 `;
 };
 

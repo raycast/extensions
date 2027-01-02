@@ -54,10 +54,11 @@ function readMaximumCapacity(smartBattery: PlistObject, cachedCapacity: string |
   return cachedCapacity ?? "Unknown";
 }
 
-export const getBatteryData = async (): Promise<BatteryDataInterface> => {
+export const getBatteryData = async (commandTimeoutMs?: number): Promise<BatteryDataInterface> => {
+  const run = (file: string, args: string[]) => execf(file, args, { timeoutMs: commandTimeoutMs });
   const [smartBatteryOutput, pmsetOutput] = await Promise.all([
-    execf("/usr/sbin/ioreg", ["-arn", "AppleSmartBattery"]),
-    execf("/usr/bin/pmset", ["-g", "batt"]),
+    run("/usr/sbin/ioreg", ["-arn", "AppleSmartBattery"]),
+    run("/usr/bin/pmset", ["-g", "batt"]),
   ]);
 
   const smartBattery = (plist.parse(smartBatteryOutput) as PlistArray)[0] as PlistObject;
@@ -69,7 +70,7 @@ export const getBatteryData = async (): Promise<BatteryDataInterface> => {
   let condition = readCachedCondition();
   if (!condition) {
     try {
-      const output = await execf("/usr/sbin/system_profiler", ["SPPowerDataType"]);
+      const output = await run("/usr/sbin/system_profiler", ["SPPowerDataType"]);
       const condMatch = output.match(/Condition:\s*(.+)/);
       condition = condMatch ? condMatch[1].trim() : "Normal";
       cache.set(CONDITION_KEY, `${condition}|${Date.now()}`);
@@ -109,11 +110,9 @@ export const getTimeOnBattery = async (): Promise<string> => {
   }
 };
 
-export const hasBattery = async (): Promise<boolean> => {
-  try {
-    const output = await execf("/usr/sbin/ioreg", ["-arn", "AppleSmartBattery"]);
-    return output.length > 0;
-  } catch {
-    return false;
-  }
+export const detectBattery = async (commandTimeoutMs?: number): Promise<boolean> => {
+  const output = await execf("/usr/sbin/ioreg", ["-arn", "AppleSmartBattery"], { timeoutMs: commandTimeoutMs });
+  return output.length > 0;
 };
+
+export const hasBattery = (): Promise<boolean> => detectBattery().catch(() => false);
