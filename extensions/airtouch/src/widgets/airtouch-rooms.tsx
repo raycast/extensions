@@ -83,15 +83,26 @@ function chunkZones(zones: ZoneState[]): ZoneState[][] {
   return groups;
 }
 
-function pickThermostat(acs: AcState[]): AcState | undefined {
-  if (acs.length === 0) return undefined;
-  let defaultId = 0;
+interface ThermostatSelection {
+  ac?: AcState;
+  error?: string;
+}
+
+function pickThermostat(acs: AcState[]): ThermostatSelection {
+  if (acs.length === 0) return {};
+  let defaultId: number;
   try {
     defaultId = getDefaultAcId();
-  } catch {
-    // Fall back to the first AC if preferences are invalid; the state hook already surfaces the error.
+  } catch (error) {
+    return { error: errorMessage(error) };
   }
-  return acs.find((ac) => ac.id === defaultId) ?? acs[0];
+  const ac = acs.find((candidate) => candidate.id === defaultId);
+  if (!ac) {
+    return {
+      error: `Configured AC unit (ID ${defaultId}) was not reported by the console.`,
+    };
+  }
+  return { ac };
 }
 
 type AcRequest = Omit<SetAirconRequest, "acId">;
@@ -103,7 +114,9 @@ export default function AirTouchRoomsWidget() {
     {},
   );
   const zones = data?.zones ?? [];
-  const thermostat = pickThermostat(data?.acs ?? []);
+  const thermostatSelection = pickThermostat(data?.acs ?? []);
+  const thermostat = thermostatSelection.ac;
+  const thermostatError = thermostatSelection.error;
   const roomIcons = resolveRoomIcons(zones, iconOverrides ?? {});
   const roomGroups = chunkZones(zones);
 
@@ -150,6 +163,31 @@ export default function AirTouchRoomsWidget() {
     );
 
   const thermostatItem = (() => {
+    if (thermostatError) {
+      return (
+        <Widget.List.Item
+          key="thermostat-error"
+          id="thermostat-error"
+          title="Air conditioner unavailable"
+          subtitle={thermostatError}
+          icon={Icon.Warning}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Open AirTouch"
+                icon={Icon.AppWindowList}
+                onAction={() => openStatus()}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
+        />
+      );
+    }
     if (!thermostat) return null;
     const ac = thermostat;
     const range = ac.capabilitiesKnown ? setpointRangeForTarget(ac) : null;
@@ -160,7 +198,7 @@ export default function AirTouchRoomsWidget() {
       range && current !== null ? clampTemperature(current - 0.5, range) : null;
     const title =
       current !== null ? `Target ${formatNumber(current)}°` : "Air conditioner";
-    const subtitle = `${ac.on ? "On" : "Off"} · ${formatMode(ac.mode)} · Fan ${formatFanSpeed(ac.fanSpeed)}`;
+    const subtitle = `${ac.name} · ${ac.on ? "On" : "Off"} · ${formatMode(ac.mode)} · Fan ${formatFanSpeed(ac.fanSpeed)}`;
     const accessories: Widget.Accessory[] = [];
     if (ac.temperature !== null) {
       accessories.push({
@@ -218,19 +256,25 @@ export default function AirTouchRoomsWidget() {
                 onAction={() => setSetpoint(ac, cooler)}
               />
             ) : null}
+            <Action
+              title="Customize Room Icons…"
+              icon={Icon.Emoji}
+              onAction={() => openRoomIcons()}
+            />
           </ActionPanel>
         }
       />
     );
   })();
 
-  const roomGroupItems = roomGroups.map((group, groupIndex) => {
+  const roomGroupItems = roomGroups.map((group) => {
     const [lead, ...rest] = group;
     if (!lead) return null;
+    const groupId = `zone-group-${group.map((zone) => zone.id).join("-")}`;
     return (
       <Widget.List.Item
-        key={`zone-group-${groupIndex}`}
-        id={`zone-group-${groupIndex}`}
+        key={groupId}
+        id={groupId}
         title={BLANK_LABEL}
         icon={{
           value: {
@@ -246,6 +290,11 @@ export default function AirTouchRoomsWidget() {
         }))}
         actions={
           <ActionPanel>
+            <Action
+              title="Open AirTouch"
+              icon={Icon.AppWindowList}
+              onAction={() => openStatus()}
+            />
             {group.map((zone) => (
               <Action
                 key={zone.id}
@@ -256,11 +305,6 @@ export default function AirTouchRoomsWidget() {
                 onAction={() => toggleZone(zone)}
               />
             ))}
-            <Action
-              title="Open AirTouch"
-              icon={Icon.AppWindowList}
-              onAction={() => openStatus()}
-            />
             <Action
               title="Open Zone Controls"
               icon={Icon.House}
@@ -311,18 +355,14 @@ export default function AirTouchRoomsWidget() {
         </ActionPanel>
       }
     >
-      {!isLoading && error ? (
-        <Widget.EmptyState
-          title="Couldn't reach AirTouch"
-          subtitle={errorMessage(error)}
-        />
-      ) : null}
-      {!isLoading && !error && !thermostat && zones.length === 0 ? (
-        <Widget.EmptyState
-          title="No rooms reported"
-          subtitle="Check the console is connected on the local network"
-        />
-      ) : null}
+      <Widget.EmptyState
+        title={error ? "Couldn't reach AirTouch" : "No rooms reported"}
+        subtitle={
+          error
+            ? errorMessage(error)
+            : "Check the console is connected on the local network"
+        }
+      />
       {!error ? thermostatItem : null}
       {!error ? roomGroupItems : null}
     </Widget.List>

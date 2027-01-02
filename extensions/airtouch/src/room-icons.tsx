@@ -1,8 +1,10 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Form,
   Icon,
+  confirmAlert,
   showToast,
   Toast,
   useNavigation,
@@ -43,6 +45,15 @@ export default function CustomizeRoomIconsCommand() {
   };
 
   const reset = async () => {
+    const confirmed = await confirmAlert({
+      title: "Reset room icons?",
+      message: "This removes all custom room icons and restores the defaults.",
+      primaryAction: {
+        title: "Reset to Defaults",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
     await removeStoredIcons();
     setDraft({});
     await showToast({
@@ -64,6 +75,7 @@ export default function CustomizeRoomIconsCommand() {
           <Action
             title="Reset All to Defaults"
             icon={Icon.ArrowCounterClockwise}
+            style={Action.Style.Destructive}
             onAction={reset}
           />
         </ActionPanel>

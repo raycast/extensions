@@ -19,6 +19,7 @@ This extension uses the shared JavaScript SDK and protocol implementation from [
 - **Set Mode** — choose auto, heat, dry, fan or cool.
 - **Set Fan Speed** — choose a supported fan speed.
 - **Control Zones** — open or close zones and adjust dampers.
+- **Customize Room Icons** — choose custom emojis for each room shown on the AirTouch Rooms widget.
 - **Discover Consoles** — find AirTouch consoles on the local network.
 - **Toggle Power** — quickly turn the configured AC unit on or off.
 - **Menu Bar Status** — optional macOS menu bar item with live status and quick controls.
@@ -26,7 +27,7 @@ This extension uses the shared JavaScript SDK and protocol implementation from [
 ## Widgets
 
 - **AirTouch Status** — compact AC target/room temperature, mode and fan summary with quick controls.
-- **AirTouch Rooms** — every room as a status ring with hover details and quick zone controls.
+- **AirTouch Rooms** — every room plus the thermostat in a compact grid with hover details and quick zone controls. Room icons are customizable and default to stable random icons.
 
 ## Notes
 
