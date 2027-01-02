@@ -5,6 +5,8 @@ import { isEmpty } from "./utils/common-utils";
 import { myIpListIcons } from "./utils/constants";
 import { ActionOpenExtensionPreferences } from "./components/action-open-extension-preferences";
 import { useMyIpGeolocation } from "./hooks/useMyIpGeolocation";
+import { PrivacyListsSection } from "./components/privacy-lists-section";
+import { usePrivacyLists } from "./hooks/usePrivacyLists";
 import { useMemo } from "react";
 
 export default function SearchIpGeolocation() {
@@ -14,8 +16,14 @@ export default function SearchIpGeolocation() {
     return ipGeolocationData || [];
   }, [ipGeolocationData]);
 
+  // Public IPv6 is only filled in when "Show IPv6 Address" is on.
+  const publicIp =
+    ipGeolocation.find(([key]) => key === "Public IPv4")?.[1] ||
+    ipGeolocation.find(([key]) => key === "Public IPv6")?.[1];
+  const { data: privacyLists, isLoading: isLoadingPrivacyLists } = usePrivacyLists(publicIp);
+
   return (
-    <List isLoading={isLoading} searchBarPlaceholder={"My IP Geolocation"}>
+    <List isLoading={isLoading || isLoadingPrivacyLists} searchBarPlaceholder={"My IP Geolocation"}>
       <IpEmptyView title={"No Geolocation Info"} />
       {ipGeolocation.map(
         (value, index) =>
@@ -41,6 +49,7 @@ export default function SearchIpGeolocation() {
             />
           ),
       )}
+      <PrivacyListsSection ip={publicIp} lists={privacyLists} />
     </List>
   );
 }
