@@ -1,12 +1,22 @@
-import { launchCommand, LaunchType, showHUD } from "@raycast/api";
+import { launchCommand, LaunchType, showHUD, showToast, Toast } from "@raycast/api";
 import { CliError, describeError } from "./cli/errors";
 import { locateCli } from "./cli/locate";
+import { showError } from "./lib/feedback";
 import { formatPercent, oneLine, placeNames } from "./lib/format";
 import { decideQuickIngest } from "./lib/quick-ingest";
 
 export default async function Command() {
-  const cli = await locateCli();
-  if (!cli) return chooseInList();
+  const located = await locateCli();
+  if (located.status === "invalid_preference") {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Configured FrameHarbor CLI could not be used",
+      message: `${located.path}: ${located.reason}`,
+    });
+    return;
+  }
+  if (located.status === "not_found") return await chooseInList();
+  const { cli } = located;
   try {
     const [sources, jobs, config] = await Promise.all([cli.sources(), cli.jobs(), cli.config()]);
     const decision = decideQuickIngest(sources, jobs, config);
@@ -20,7 +30,11 @@ export default async function Command() {
       case "start": {
         const { path, name } = decision.source;
         try {
-          await cli.startIngest(path, { eject: config.eject });
+          await cli.startIngest(path, {
+            destinations: config.destinations,
+            layout: config.layout,
+            eject: config.eject,
+          });
         } catch (error) {
           // The list shows the plan problems next to the card, with a way to fix them.
           if (error instanceof CliError && error.code === "not_ready") return await chooseInList(path);
@@ -35,6 +49,10 @@ export default async function Command() {
   }
 }
 
-function chooseInList(sourcePath?: string) {
-  return launchCommand({ name: "ingest", type: LaunchType.UserInitiated, context: { sourcePath } });
+async function chooseInList(sourcePath?: string) {
+  try {
+    await launchCommand({ name: "ingest", type: LaunchType.UserInitiated, context: { sourcePath } });
+  } catch (error) {
+    await showError(error);
+  }
 }

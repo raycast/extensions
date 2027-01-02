@@ -3,6 +3,7 @@ import { launchCommand, LaunchType, showToast, Toast, useNavigation } from "@ray
 import type { LaunchProps } from "@raycast/api";
 import { getProgressIcon, usePromise } from "@raycast/utils";
 import { useState } from "react";
+import type { IngestOptions } from "./cli/arguments";
 import type { Cli } from "./cli/client";
 import type { Job, ReportSummary, Source } from "./cli/documents";
 import { describeErrorForView } from "./components/error-view";
@@ -86,11 +87,18 @@ function IngestList({ cli, initialPath }: { cli: Cli; initialPath?: string }) {
     });
   }
 
-  async function startWithDefaults(source: Source) {
+  async function startIngest(source: Source, options?: IngestOptions) {
     const started = await withToast(`Starting ingest of ${oneLine(source.name)}`, async () => {
+      if (options) return { jobId: await cli.startIngest(source.path, options) };
       const config = await cli.config();
       if (config.destinations.length === 0) return { jobId: null };
-      return { jobId: await cli.startIngest(source.path, { eject: config.eject && source.is_volume }) };
+      return {
+        jobId: await cli.startIngest(source.path, {
+          destinations: config.destinations,
+          layout: config.layout,
+          eject: config.eject && source.is_volume,
+        }),
+      };
     });
     if (!started) return;
     if (started.jobId === null) {
@@ -164,7 +172,7 @@ function IngestList({ cli, initialPath }: { cli: Cli; initialPath?: string }) {
               />
             ) : (
               <>
-                <Action title="Ingest" icon={Icon.Download} onAction={() => startWithDefaults(source)} />
+                <Action title="Ingest" icon={Icon.Download} onAction={() => startIngest(source)} />
                 <Action.Push
                   title="Ingest with Options…"
                   icon={Icon.Cog}
@@ -178,7 +186,7 @@ function IngestList({ cli, initialPath }: { cli: Cli; initialPath?: string }) {
                     <PlanPreview
                       cli={cli}
                       source={source}
-                      onIngest={() => startWithDefaults(source)}
+                      onIngest={(options) => startIngest(source, options)}
                       onStarted={followIngest}
                     />
                   }

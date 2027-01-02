@@ -7,6 +7,7 @@ import { ReportDetail } from "./components/report-detail";
 import { ReportFiles } from "./components/report-files";
 import { WithCli } from "./components/with-cli";
 import { reportUrl, useAppInstalled } from "./lib/app";
+import { showError } from "./lib/feedback";
 import { formatCount, formatDateTime, oneLine, placeName } from "./lib/format";
 import { groupByDay } from "./lib/history";
 import { OUTCOMES, summaryText } from "./lib/outcomes";
@@ -23,7 +24,11 @@ function HistoryList({ cli }: { cli: Cli }) {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(() => cli.history(), [], { onError: () => undefined });
+  } = useCachedPromise(() => cli.history(), [], {
+    onError: (cause) => {
+      void showError(cause);
+    },
+  });
   const { data: presets = [] } = usePromise(cli.layouts, [], { onError: () => undefined });
   const isAppInstalled = useAppInstalled();
   const verify = useVerify(cli);
@@ -110,11 +115,7 @@ function HistoryList({ cli }: { cli: Cli }) {
           {...emptyText}
           actions={
             <ActionPanel>
-              <Action
-                title="Ingest Card"
-                icon={Icon.Download}
-                onAction={() => launchCommand({ name: "ingest", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Ingest Card" icon={Icon.Download} onAction={openIngest} />
               {refresh}
             </ActionPanel>
           }
@@ -127,4 +128,12 @@ function HistoryList({ cli }: { cli: Cli }) {
       ))}
     </List>
   );
+}
+
+async function openIngest() {
+  try {
+    await launchCommand({ name: "ingest", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showError(error);
+  }
 }

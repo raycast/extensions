@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Color, Icon, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import type { IngestOptions } from "../cli/arguments";
 import type { Cli } from "../cli/client";
 import type { Plan, Source } from "../cli/documents";
 import { formatBytes, formatCount, formatFiles, oneLine, placeName, shortPath } from "../lib/format";
+import { planToIngestOptions } from "../lib/plan";
 import type { TrackedJob } from "../lib/rows";
 import { ErrorView } from "./error-view";
 import { IngestForm } from "./ingest-form";
@@ -10,23 +12,33 @@ import { IngestForm } from "./ingest-form";
 interface Props {
   cli: Cli;
   source: Source;
-  onIngest: () => void;
+  onIngest: (options: IngestOptions) => void;
   onStarted: (job: TrackedJob) => void;
 }
 
 export function PlanPreview({ cli, source, onIngest, onStarted }: Props) {
   const { pop } = useNavigation();
-  const {
-    data: plan,
-    error,
-    isLoading,
-    revalidate,
-  } = usePromise((path: string) => cli.plan(path), [source.path], { onError: () => undefined });
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (path: string) => {
+      const config = await cli.config();
+      const plan = await cli.plan(path, {
+        destinations: config.destinations,
+        layout: config.layout,
+      });
+      return { plan, eject: config.eject };
+    },
+    [source.path],
+    { onError: () => undefined },
+  );
   if (error) return <ErrorView error={error} onRetry={revalidate} />;
 
+  const plan = data?.plan;
+
   function ingest() {
+    if (!data) return;
+    const options = planToIngestOptions(data.plan, data.eject);
     pop();
-    onIngest();
+    onIngest(options);
   }
 
   // The form closes itself, which would leave this plan on top of the list that shows the progress.

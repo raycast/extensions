@@ -18,4 +18,4 @@ Then run **Ingest Defaults** once to pick where cards are copied to.
 - **Ingest Card**: copy a camera card to your destinations and verify every file.
 - **Quick Ingest**: start copying the mounted card to your default destinations. Made for a hotkey.
 - **Ingest History**: browse past ingests, see what was copied and verify the copies again.
-- **Ingest Defaults**: choose the destinations, folder layout and eject behaviour every ingest starts with.
+- **Ingest Defaults**: choose the destinations, folder layout and eject behavior every ingest starts with.
