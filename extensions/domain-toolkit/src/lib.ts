@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { Resolver } from "node:dns/promises";
 import { connect } from "node:tls";
+import { getDomain } from "tldts";
+import { head } from "./public-http";
 
 export type Level = "ok" | "warn" | "error" | "info";
 export type Row = { label: string; value: string; level: Level; note?: string };
@@ -180,11 +182,13 @@ export function judgeSpf(records: string[]): Row {
   return row("SPF", record, "ok");
 }
 
+const isDmarc = (record: string) => /^v=DMARC1\s*(;|$)/i.test(record);
+
 export function judgeDmarc(records: string[], name: string, inherited: boolean): Row {
-  const dmarc = records.filter((t) => /^v=DMARC1\s*(;|$)/i.test(t));
+  const dmarc = records.filter(isDmarc);
   if (!dmarc.length) return row("DMARC", "missing", "error");
   if (dmarc.length > 1) return row("DMARC", dmarc.join(" | "), "error", "Multiple DMARC records are ignored");
-  const tag = (key: string) => new RegExp(`(?:^|;)\\s*${key}\\s*=\\s*([a-z]+)`, "i").exec(dmarc[0])?.[1];
+  const tag = (key: string) => new RegExp(`(?:^|;)\\s*${key}\\s*=([^;]*)`, "i").exec(dmarc[0])?.[1].trim();
   const policy = ((inherited && tag("sp")) || tag("p"))?.toLowerCase();
   const source = inherited ? `Inherited from ${name}. ` : "";
   if (policy === "reject" || policy === "quarantine") return row("DMARC", dmarc[0], "ok", source || undefined);
@@ -215,9 +219,10 @@ export async function checkMail(host: string, mode: Mode, extraSelectors: string
   const dmarc = guard("DMARC", async () => {
     let name = host;
     let records = await lookup(`_dmarc.${name}`, "TXT", mode);
-    const zone = (await findZone(host))?.zone;
-    if (!records.some((t) => t.startsWith("v=DMARC1")) && zone && zone !== host) {
-      name = zone;
+    // The organizational domain, not the DNS zone: a delegated subdomain still inherits from it.
+    const organization = getDomain(host, { allowPrivateDomains: true });
+    if (!records.some(isDmarc) && organization && organization !== host) {
+      name = organization;
       records = await lookup(`_dmarc.${name}`, "TXT", mode);
     }
     return [judgeDmarc(records, name, name !== host)];
@@ -252,10 +257,9 @@ async function redirectChain(start: string): Promise<Row[]> {
   let url = start;
   try {
     for (let hop = 0; hop < 8; hop++) {
-      const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
-      await response.body?.cancel();
+      const response = await head(new URL(url), 8000);
       steps.push(`${response.status} ${url}`);
-      const location = response.headers.get("location");
+      const { location } = response;
       if (response.status < 300 || response.status >= 400 || !location) {
         const insecure = url.startsWith("http:");
         const level = response.status >= 400 ? "error" : insecure ? "warn" : "ok";
@@ -266,8 +270,10 @@ async function redirectChain(start: string): Promise<Row[]> {
     }
     return [row(label, steps.join(" → "), "error", "Too many redirects")];
   } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause?.code ?? (error as Error).message;
-    return [row(label, [...steps, url].join(" → "), "error", cause)];
+    const { code, message } = error as NodeJS.ErrnoException;
+    const path = [...steps, url].join(" → ");
+    if (code === "PRIVATE_ADDRESS") return [row(label, path, "warn", message)];
+    return [row(label, path, "error", code === "ABORT_ERR" ? "Timeout" : (code ?? message))];
   }
 }
 

@@ -26,7 +26,7 @@ const asText = (title: string, rows: Row[] = []) =>
   [`## ${title}`, ...rows.map((r) => `${r.label}: ${r.value}${r.note ? ` (${r.note})` : ""}`)].join("\n");
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.Check }>) {
-  const { text, setText, host } = useHostInput(props.arguments.domain);
+  const { text, setText, host, suggestion, confirm } = useHostInput(props.arguments.domain);
   const [mode, setMode] = useState<Mode>("public");
   const [showDetail, setShowDetail] = useState(false);
   const { selectors } = getPreferenceValues<Preferences>();
@@ -69,7 +69,18 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Check 
         </List.Dropdown>
       }
     >
-      <List.EmptyView icon={Icon.Globe} title={host ? "Checking…" : "Enter a domain"} />
+      <List.EmptyView
+        icon={Icon.Globe}
+        title={host ? "Checking…" : suggestion ? `Check ${suggestion}?` : "Enter a domain"}
+        description={suggestion && "Found on your clipboard. Nothing is sent until you press Enter."}
+        actions={
+          suggestion && (
+            <ActionPanel>
+              <Action title="Check Domain" icon={Icon.MagnifyingGlass} onAction={confirm} />
+            </ActionPanel>
+          )
+        }
+      />
       {host &&
         sections.map((section) => (
           <List.Section key={section.title} title={section.title} subtitle={section.loading ? "checking…" : host}>

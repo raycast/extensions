@@ -10,7 +10,8 @@ DNS propagation. No account or API key needed.
 - **Check DNS Propagation** compares an A, AAAA, CNAME, MX, NS or TXT record across public resolvers with the
   authoritative answer.
 
-Without an argument, both commands prefill the search bar with a domain found on your clipboard and check it right away.
+Without an argument, both commands prefill the search bar with a domain found on your clipboard. Nothing is sent until
+you press Enter.
 
 ## Preferences
 
@@ -32,6 +33,7 @@ Nothing is stored or sent anywhere else.
 
 ## Limitations
 
+- HTTP checks only contact public addresses. Redirects to private or local addresses are not followed.
 - Behind a CDN or proxy the real web host is not visible, and a mail filter hides where the mailboxes are.
 - Some registries publish little whois data. `.de` has no registrar or expiry date.
 - Most public resolvers are anycast, so the region describes the operator rather than the answering server.

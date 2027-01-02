@@ -16,7 +16,7 @@ function status(answer: Answer, expected?: string[]) {
 }
 
 export function PropagationList({ initial }: { initial?: string }) {
-  const { text, setText, host } = useHostInput(initial);
+  const { text, setText, host, suggestion, confirm } = useHostInput(initial);
   const [type, setType] = useState<RecordType>("A");
   const { data, error, isLoading, revalidate } = usePromise(propagation, [host ?? "", type], { execute: !!host });
   const shown = host && !isLoading ? data : undefined;
@@ -56,9 +56,19 @@ export function PropagationList({ initial }: { initial?: string }) {
       {!shown && (
         <List.EmptyView
           icon={error ? Icon.XMarkCircle : Icon.Globe}
-          title={error ? "Lookup failed" : host ? "Checking…" : "Enter a domain"}
-          description={error?.message}
-          actions={error && <ActionPanel>{retry}</ActionPanel>}
+          title={error ? "Lookup failed" : host ? "Checking…" : suggestion ? `Check ${suggestion}?` : "Enter a domain"}
+          description={
+            error?.message ?? (suggestion && "Found on your clipboard. Nothing is sent until you press Enter.")
+          }
+          actions={
+            suggestion ? (
+              <ActionPanel>
+                <Action title="Check Propagation" icon={Icon.MagnifyingGlass} onAction={confirm} />
+              </ActionPanel>
+            ) : (
+              error && <ActionPanel>{retry}</ActionPanel>
+            )
+          }
         />
       )}
       {shown && (
