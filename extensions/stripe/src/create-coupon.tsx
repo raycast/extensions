@@ -1,9 +1,14 @@
 import { Form, ActionPanel, Action, Clipboard, popToRoot, Icon } from "@raycast/api";
-import { useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { useRef, useState } from "react";
 import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
-import { useStripeClient } from "@src/hooks";
-import { showOperationToast, handleStripeError } from "@src/utils";
+import { ReadOnlyForm, runMutation, useConfirmMutation } from "@src/components/mutations";
+import { useProfileContext, useStripeClient } from "@src/hooks";
+import { formatAmount, parseMajorAmount } from "@src/lib/money";
+import { parseCurrencyCode, parseDurationInMonths, parseMaxRedemptions, parsePercentOff } from "@src/lib/coupons";
+import { createIdempotencyKey } from "@src/lib/idempotency";
+import { formatAccountScope } from "@src/lib/account-switch";
 
 /**
  * Form values for creating a new Stripe coupon.
@@ -35,64 +40,109 @@ interface CouponFormValues {
  */
 function CreateCouponForm() {
   const stripe = useStripeClient();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
+  const confirmMutation = useConfirmMutation();
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage");
   const [duration, setDuration] = useState<"forever" | "once" | "repeating">("forever");
   const [isLoading, setIsLoading] = useState(false);
+  const inFlight = useRef(false);
 
   const handleSubmit = async (values: CouponFormValues) => {
-    if (!stripe) {
+    if (!stripe || inFlight.current) {
       return;
     }
 
+    const couponParams: Stripe.CouponCreateParams = {
+      id: values.id.trim() || undefined,
+      name: values.name.trim() || undefined,
+      duration: values.duration,
+    };
+
+    let discountLabel: string;
+    if (values.discountType === "percentage") {
+      const percentOff = parsePercentOff(values.percentOff);
+      if (!percentOff.ok) {
+        await showFailureToast(percentOff.error, { title: "Invalid Percent Off" });
+        return;
+      }
+      couponParams.percent_off = percentOff.value;
+      discountLabel = `${percentOff.value}% off`;
+    } else {
+      const currency = parseCurrencyCode(values.currency || "usd");
+      if (!currency.ok) {
+        await showFailureToast(currency.error, { title: "Invalid Currency" });
+        return;
+      }
+      // Strict: never rounds ("10.005" USD and "10.5" JPY are errors) and rejects "1e3", "0x10" and "12,50".
+      const amountOff = parseMajorAmount(values.amountOff ?? "", currency.value);
+      if (!amountOff.ok) {
+        await showFailureToast(amountOff.error, { title: "Invalid Amount Off" });
+        return;
+      }
+      couponParams.amount_off = amountOff.amount;
+      couponParams.currency = currency.value;
+      discountLabel = `${formatAmount(amountOff.amount, currency.value)} off`;
+    }
+
+    let durationLabel: string = values.duration;
+    if (values.duration === "repeating") {
+      const months = parseDurationInMonths(values.durationInMonths);
+      if (!months.ok) {
+        await showFailureToast(months.error, { title: "Invalid Duration" });
+        return;
+      }
+      couponParams.duration_in_months = months.value;
+      durationLabel = `for ${months.value} month${months.value === 1 ? "" : "s"}`;
+    }
+    const maxRedemptions = parseMaxRedemptions(values.maxRedemptions);
+    if (!maxRedemptions.ok) {
+      await showFailureToast(maxRedemptions.error, { title: "Invalid Max Redemptions" });
+      return;
+    }
+    if (maxRedemptions.value !== undefined) {
+      couponParams.max_redemptions = maxRedemptions.value;
+    }
+    if (values.redeemBy) {
+      couponParams.redeem_by = Math.floor(values.redeemBy.getTime() / 1000);
+    }
+
+    const confirmed = await confirmMutation({
+      title: "Create Coupon?",
+      details: [
+        `Discount: ${discountLabel}, ${durationLabel}`,
+        `Code: ${couponParams.id ?? "auto-generated"}`,
+        couponParams.max_redemptions ? `Max redemptions: ${couponParams.max_redemptions}` : null,
+      ],
+      primaryActionTitle: "Create Coupon",
+      icon: Icon.PlusCircle,
+      liveWarning: "Live mode: customers can redeem this coupon right away.",
+    });
+    if (!confirmed) return;
+
+    inFlight.current = true;
     setIsLoading(true);
+    const idempotencyKey = createIdempotencyKey("coupon");
+    const coupon = await runMutation({
+      progressTitle: "Creating coupon",
+      successTitle: (created) => `Coupon ${created.id} created and copied`,
+      failureContext: "create coupon",
+      environment: activeEnvironment,
+      readOnly: isReadOnly,
+      profileName: activeProfile?.name,
+      action: () => stripe.coupons.create(couponParams, { idempotencyKey }),
+    });
+    inFlight.current = false;
+    setIsLoading(false);
 
-    try {
-      const coupon = await showOperationToast(
-        "Creating coupon",
-        async () => {
-          // Build coupon params
-          const couponParams: Stripe.CouponCreateParams = {
-            id: values.id || undefined,
-            name: values.name,
-            duration: values.duration,
-          };
-
-          // Add discount amount based on type
-          if (values.discountType === "percentage") {
-            couponParams.percent_off = parseFloat(values.percentOff || "0");
-          } else {
-            couponParams.amount_off = Math.round(parseFloat(values.amountOff || "0") * 100);
-            couponParams.currency = values.currency?.toLowerCase() || "usd";
-          }
-
-          // Add optional fields
-          if (values.duration === "repeating" && values.durationInMonths) {
-            couponParams.duration_in_months = parseInt(values.durationInMonths);
-          }
-
-          if (values.maxRedemptions) {
-            couponParams.max_redemptions = parseInt(values.maxRedemptions);
-          }
-
-          if (values.redeemBy) {
-            couponParams.redeem_by = Math.floor(values.redeemBy.getTime() / 1000);
-          }
-
-          return await stripe.coupons.create(couponParams);
-        },
-        `Coupon created! ID "${values.id || "auto-generated"}" copied to clipboard`,
-      );
-
-      // Copy coupon ID to clipboard
+    if (coupon) {
       await Clipboard.copy(coupon.id);
-
       await popToRoot();
-    } catch (error) {
-      await handleStripeError(error, "create coupon");
-    } finally {
-      setIsLoading(false);
     }
   };
+
+  if (isReadOnly) {
+    return <ReadOnlyForm profileName={activeProfile?.name} />;
+  }
 
   return (
     <Form
@@ -103,21 +153,15 @@ function CreateCouponForm() {
         </ActionPanel>
       }
     >
-      <Form.Description text="Create a coupon for discounting charges" />
-
+      <Form.Description title="Account" text={formatAccountScope(activeProfile?.name, activeEnvironment)} />
       <Form.TextField
         id="id"
         title="Coupon Code"
-        placeholder="e.g., SUMMER2024 (optional - auto-generated if empty)"
-        info="Unique identifier for the coupon (leave empty to auto-generate)"
+        placeholder="SUMMER2026 (optional)"
+        info="Unique code customers enter. Leave empty to auto-generate."
       />
 
-      <Form.TextField
-        id="name"
-        title="Coupon Name"
-        placeholder="e.g., Summer Sale"
-        info="Internal name for the coupon"
-      />
+      <Form.TextField id="name" title="Coupon Name" placeholder="Summer Sale" info="Internal name for the coupon" />
 
       <Form.Separator />
 
@@ -132,10 +176,20 @@ function CreateCouponForm() {
       </Form.Dropdown>
 
       {discountType === "percentage" ? (
-        <Form.TextField id="percentOff" title="Percent Off" placeholder="e.g., 25" info="Discount percentage (0-100)" />
+        <Form.TextField
+          id="percentOff"
+          title="Percent Off"
+          placeholder="25"
+          info="Discount percentage above 0 and up to 100, with at most 2 decimals"
+        />
       ) : (
         <>
-          <Form.TextField id="amountOff" title="Amount Off" placeholder="e.g., 10.00" info="Fixed discount amount" />
+          <Form.TextField
+            id="amountOff"
+            title="Amount Off"
+            placeholder="10.00"
+            info="Fixed discount amount in major units (e.g. 10.00 USD, 1000 JPY)"
+          />
           <Form.TextField id="currency" title="Currency" placeholder="USD" defaultValue="USD" />
         </>
       )}
@@ -157,8 +211,8 @@ function CreateCouponForm() {
         <Form.TextField
           id="durationInMonths"
           title="Duration (Months)"
-          placeholder="e.g., 3"
-          info="Number of months the coupon applies"
+          placeholder="3"
+          info="Number of months the coupon applies (required, at least 1)"
         />
       )}
 
@@ -167,7 +221,7 @@ function CreateCouponForm() {
       <Form.TextField
         id="maxRedemptions"
         title="Max Redemptions"
-        placeholder="e.g., 100 (optional)"
+        placeholder="100 (optional)"
         info="Maximum number of times this coupon can be redeemed"
       />
 

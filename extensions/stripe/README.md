@@ -1,110 +1,63 @@
-# Stripe Extension for Raycast
+# Stripe
 
-Manage multiple Stripe accounts with different environments seamlessly from Raycast!
+Work with one or more Stripe accounts, in Test and Live, from Raycast.
 
-## ✨ Features
+## Setup
 
-- 🔄 **Multiple Account Support** - Switch between unlimited Stripe accounts
-- 🌍 **Test & Live Environments** - Toggle between test and live mode for each account
-- 🎨 **Color-Coded Profiles** - Visual distinction for quick identification
-- ⚡ **Quick Switching** - Keyboard shortcuts for instant account/environment changes
-- 📊 **Full Dashboard Access** - View charges, customers, events, balances, and more
-- 💳 **Create Resources** - Generate payment links, coupons, and more
+1. In the [Stripe Dashboard](https://dashboard.stripe.com/apikeys), copy a **Secret key** or a **restricted key**. Don't use the Publishable key.
+2. Add the key in one of two ways:
+   - **One account:** open the extension's preferences and fill in the Test and Live API keys.
+   - **Several accounts:** run **Manage Stripe Accounts** and add each account with its keys.
 
-## 🚀 Quick Start
+Keys are checked when you save them.
 
-### Step 1: Get Your API Keys
+## Switching account and environment
 
-1. Go to your [Stripe Dashboard](https://dashboard.stripe.com/)
-2. Navigate to **Developers → API Keys**
-3. Copy your **Secret key** (starts with `sk_test_...` or `sk_live_...`)
-   - ⚠️ Use the **Secret key**, not the Publishable key
+Most lists have an account and environment dropdown in the search bar. In View Charges, View Payment Intents and View Events that dropdown filters by status or category instead, so use these shortcuts there. They work in the other lists too:
 
-### Step 2: Configure Your Account
+| Action             | macOS | Windows        |
+| ------------------ | ----- | -------------- |
+| Switch account     | `⌘⇧P` | `Ctrl+Shift+P` |
+| Switch Test / Live | `⌘⇧M` | `Ctrl+Shift+M` |
 
-**Option A: Extension Preferences (Single Account)**
-1. Open Raycast Settings (`Cmd+,`)
-2. Go to **Extensions → Stripe**
-3. Enter your API keys:
-   - **Test Env API Key**: `sk_test_...`
-   - **Live Env API Key**: `sk_live_...`
+Or run **Switch Stripe Account**. Switching account keeps the current environment.
 
-**Option B: Profile Manager (Multiple Accounts)**
-1. Search: **"Manage Stripe Accounts"** in Raycast
-2. Click **"Add New Profile"**
-3. Fill in your profile details and API keys
-4. Save and start using it!
+## Commands
 
-### Step 3: Start Using
+| Command                                               | What it does                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| Search Stripe                                         | Find any object by ID or Dashboard link, or customers by email or name      |
+| View Charges                                          | Recent charges, filtered by status or searched                              |
+| View Payment Intents                                  | Recent payment intents                                                      |
+| View Balance                                          | Available and incoming balance                                              |
+| View Balance Transactions                             | Recent balance transactions                                                 |
+| View Events                                           | Recent events, grouped by category                                          |
+| View Connected Accounts                               | Connected accounts                                                          |
+| Manage Customers & Subscriptions                      | Customers, their payments (with full and partial refunds) and subscriptions |
+| Create Coupon / Create Coupon (Quick)                 | Create a discount coupon                                                    |
+| Create Payment Link                                   | Create a payment link for a product                                         |
+| Fill Checkout                                         | Types a test card into a checkout form on macOS; copies it elsewhere        |
+| Create New Invoice / Payment / Product / Subscription | Open that page in the Stripe Dashboard                                      |
+| Manage Stripe Accounts                                | Add, edit and remove accounts                                               |
+| Switch Stripe Account                                 | Change the active account and environment                                   |
 
-1. Search for any Stripe command (e.g., "View Charges")
-2. Press `Cmd+Shift+A` to switch accounts
-3. Press `Cmd+Shift+E` to toggle Test/Live mode
+Every action that changes data asks for confirmation and names the account and environment it acts on.
 
-## 📖 Commands
+## Widgets
 
-- **Manage Stripe Accounts** - Add, edit, and switch between profiles
-- **View Charges** - See all payment charges
-- **View Balance** - Check account balance
-- **View Balance Transactions** - Review balance transactions
-- **View Payment Intents** - Monitor payment intents
-- **View Connected Accounts** - Manage connected accounts
-- **View Events** - See webhook events and API activity
-- **Manage Customers & Subscriptions** - Search and manage customers
-- **Create Coupon** - Generate discount codes
-- **Create Payment Link** - Create shareable payment links
-- **Fill Checkout** - Auto-fill test card details
+Each widget's settings choose the account and environment. Leave the account empty to follow the active one.
 
-## 🔄 Managing Multiple Accounts
+| Widget          | Shows                                                                       |
+| --------------- | --------------------------------------------------------------------------- |
+| Volume          | Successful, failed and refunded payments for today, this week or this month |
+| Balance         | Available and incoming balance, and the next scheduled payout               |
+| Volume Trend    | Daily volume over 7, 14 or 30 days                                          |
+| Recent Payments | The last three payments                                                     |
+| Subscriptions   | New, canceled and canceling subscriptions                                   |
+| All Accounts    | Volume and available balance for every account                              |
 
-### Adding Accounts
-1. Open **"Manage Stripe Accounts"**
-2. Select **"Add New Profile"**
-3. Configure:
-   - Profile Name (e.g., "Main Business", "Client A")
-   - Test & Live API Keys
-   - Optional: Account ID for reference
-   - Color for visual identification
+## Troubleshooting
 
-### Switching Accounts
-- **Keyboard**: `Cmd+Shift+A` → Select account
-- **Dropdown**: Use the dropdown in any command's search bar
-
-### Switching Environments
-- **Keyboard**: `Cmd+Shift+E` → Toggle Test/Live
-- **Dropdown**: Use the environment dropdown
-
-## 💡 Use Case
-
-### Multiple Businesses
-```
-Profile 1: "Main Business" (Purple)
-Profile 2: "Side Project" (Blue)
-Profile 3: "Consulting Gig" (Green)
-```
-
-## 🐛 Troubleshooting
-
-### Nothing is Loading?
-
-1. ✅ Check your profile has API keys configured
-   - Open "Manage Stripe Accounts"
-   - Active profile should show "Test" and/or "Live" tags
-   
-2. ✅ Verify you're in the correct environment
-   - If you only have Test keys, switch to Test mode (`Cmd+Shift+E`)
-   - If you only have Live keys, switch to Live mode
-
-3. ✅ Confirm API key format
-   - Keys should start with `sk_test_` or `sk_live_`
-   - NOT Publishable keys (those start with `pk_`)
-
-### Can't Switch Accounts?
-
-Make sure you have multiple profiles created in **"Manage Stripe Accounts"**
-
-### API Errors?
-
-- Verify keys are copied correctly without extra spaces
-- Check keys haven't been revoked in Stripe Dashboard
-- Ensure keys have proper permissions
+- **Nothing loads:** check that the account has a key for the current environment. Manage Stripe Accounts shows Test and Live tags for the keys it has.
+- **"No Access" or permission errors:** a restricted key needs read access to what a command shows, and write access for actions that change data.
+- **Key rejected:** check it was copied without spaces and hasn't been revoked in the Dashboard.

@@ -1,35 +1,17 @@
 import { useMemo } from "react";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { useProfileContext } from "@src/hooks/use-profile-context";
-import { STRIPE_API_VERSION } from "@src/enums";
+import { getProfileKey } from "@src/lib/profiles";
+import { createStripeClient } from "@src/lib/stripe-client";
 
 /**
- * Custom hook for creating a Stripe client instance.
- *
- * This hook manages the Stripe client lifecycle based on the active profile
- * and environment (test/live). It automatically selects the appropriate API key
- * and memoizes the client to prevent unnecessary re-instantiation.
- *
- * @returns Stripe client instance or null if no API key is configured
- *
- * @example
- * ```typescript
- * const MyComponent = () => {
- *   const stripe = useStripeClient();
- *
- *   if (!stripe) {
- *     return <EmptyView title="No API key configured" />;
- *   }
- *
- *   const customers = await stripe.customers.list();
- *   // ...
- * };
- * ```
+ * Stripe SDK client for the active profile and environment, or `null` when that combination has no key.
+ * Memoized per key, so switching profile or environment returns a new client.
  */
 export const useStripeClient = (): Stripe | null => {
   const { activeProfile, activeEnvironment } = useProfileContext();
 
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
+  const apiKey = getProfileKey(activeProfile, activeEnvironment);
 
-  return useMemo(() => (apiKey ? new Stripe(apiKey, { apiVersion: STRIPE_API_VERSION }) : null), [apiKey]);
+  return useMemo(() => (apiKey ? createStripeClient(apiKey) : null), [apiKey]);
 };

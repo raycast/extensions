@@ -1,12 +1,19 @@
-import { Action, ActionPanel, Icon, List, Color, useNavigation } from "@raycast/api";
+import { useScopedPush } from "@src/hooks/use-scoped-push";
+import { Action, ActionPanel, Icon, Keyboard, List, Color } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { withProfileContext, ListContainer } from "@src/components";
-import { useStripeDashboard, useStripeClient } from "@src/hooks";
+import { withProfileContext, ListContainer, ProfileSwitcherActions } from "@src/components";
+import { isSameScope, useStripeDashboard, useStripeClient, useProfileContext, useStripeScope } from "@src/hooks";
+import type { StripeScope } from "@src/hooks/use-stripe-scope";
+import { buildCustomerSearchQuery } from "@src/lib/customers";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import SubscriptionList from "@src/manage-subscriptions";
-import CustomerPaymentsList from "@src/customer-payments";
+import { SubscriptionList } from "@src/manage-subscriptions";
+import { CustomerPaymentsList } from "@src/customer-payments";
+import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
+import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 import type Stripe from "stripe";
+
+type CustomerRow = { customer: Stripe.Customer; scope: StripeScope };
 
 /**
  * Customer List View - Search and manage Stripe customers.
@@ -23,48 +30,42 @@ import type Stripe from "stripe";
 function CustomerList() {
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
-  const [searchQuery, setSearchQuery] = useState("");
-  const { push } = useNavigation();
+  const { activeEnvironment } = useProfileContext();
+  const scope = useStripeScope();
+  const [searchText, setSearchText] = useState("");
+  const { push } = useScopedPush();
+  // Null for empty or too-short input: Stripe's search rejects it, so the plain list is shown instead.
+  const searchFilter = buildCustomerSearchQuery(searchText);
 
-  const { isLoading, data, pagination } = useCachedPromise(
-    (query: string) => async (options: { page: number; cursor?: string }) => {
+  const { isLoading, data, error, pagination, revalidate } = useCachedPromise(
+    (searchQuery: string | null, scope: StripeScope) => async (options: { page: number; cursor?: string }) => {
       if (!stripe) {
-        throw new Error("Stripe API key is not configured");
+        throw new Error(`Stripe ${scope.environment} API key is not configured`);
       }
 
-      // Use search if query is provided
-      if (query && query.trim()) {
-        // Remove mailto: prefix if present
-        const cleanQuery = query.replace(/^mailto:/i, "").trim();
-
-        // If the query doesn't contain a colon, assume it's an email search
-        let searchQuery = cleanQuery;
-        if (!cleanQuery.includes(":")) {
-          searchQuery = `email~"${cleanQuery}"`;
-        }
-
+      if (searchQuery) {
         const searchParams: Stripe.CustomerSearchParams = {
           query: searchQuery,
-          limit: 25,
+          limit: STRIPE_PAGE_SIZE,
           expand: ["data.subscriptions"],
         };
 
-        // Add page for search pagination
-        if (options.page && options.page > 1) {
-          searchParams.page = String(options.page);
+        // Search paginates with the `next_page` token, not with an item cursor.
+        if (options.cursor) {
+          searchParams.page = options.cursor;
         }
 
         const response = await stripe.customers.search(searchParams);
 
         return {
-          data: response.data,
+          data: response.data.map((customer): CustomerRow => ({ customer, scope })),
           hasMore: response.has_more,
-          cursor: undefined, // Search uses page-based pagination
+          cursor: response.next_page ?? undefined,
         };
       } else {
         // Use list when no query
         const params: Stripe.CustomerListParams = {
-          limit: 25,
+          limit: STRIPE_PAGE_SIZE,
           expand: ["data.subscriptions"],
         };
 
@@ -76,47 +77,73 @@ function CustomerList() {
         const response = await stripe.customers.list(params);
 
         return {
-          data: response.data,
+          data: response.data.map((customer): CustomerRow => ({ customer, scope })),
           hasMore: response.has_more,
           cursor: response.data[response.data.length - 1]?.id,
         };
       }
     },
-    [searchQuery],
+    [searchFilter, scope],
     {
+      // Kept while typing; rows from another scope are filtered out below.
       keepPreviousData: true,
+      // Without a key, ListContainer shows the missing-key state instead.
+      execute: stripe !== null,
+      onError: (error) => handleStripeError(error, "load customers", activeEnvironment),
     },
   );
+
+  const rows = (data ?? []).filter((row) => isSameScope(row.scope, scope));
 
   return (
     <ListContainer
       isLoading={isLoading}
       pagination={pagination}
-      searchBarPlaceholder="Search by customer email..."
-      onSearchTextChange={setSearchQuery}
+      searchBarPlaceholder="Search by email"
+      onSearchTextChange={setSearchText}
+      throttle
     >
-      {data?.map((customer: Stripe.Customer) => {
-        const subscriptions = customer.subscriptions as Stripe.ApiList<Stripe.Subscription> | undefined;
-        const hasSubscriptions = subscriptions?.data && subscriptions.data.length > 0;
-        const subscriptionCount = subscriptions?.data?.length || 0;
+      {error && rows.length === 0 ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Customers"
+          description={parseStripeError(error, activeEnvironment)}
+          actions={
+            <ActionPanel>
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title={searchFilter ? "No Matching Customers" : "No Customers Found"}
+          icon={Icon.Person}
+          actions={
+            <ActionPanel>
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      )}
+      {rows.map(({ customer }) => {
+        const subscriptionCount = customer.subscriptions?.data.length ?? 0;
+        const hasSubscriptions = subscriptionCount > 0;
+        const customerLabel = customer.email || customer.name || customer.id;
 
         return (
           <List.Item
             key={customer.id}
             title={customer.email || customer.name || "Unnamed Customer"}
-            subtitle={customer.id}
+            subtitle={customer.email && customer.name ? customer.name : undefined}
+            keywords={[customer.id]}
             accessories={[
-              {
-                date: new Date(customer.created * 1000),
-                tooltip: "Created",
-              },
               ...(hasSubscriptions
                 ? [
                     {
-                      tag: {
-                        value: `${subscriptionCount} subscription${subscriptionCount > 1 ? "s" : ""}`,
-                        color: Color.Blue,
-                      },
+                      icon: { source: Icon.Calendar, tintColor: Color.Blue },
+                      text: String(subscriptionCount),
+                      tooltip: `${subscriptionCount} subscription${subscriptionCount > 1 ? "s" : ""}`,
                     },
                   ]
                 : []),
@@ -128,13 +155,14 @@ function CustomerList() {
                     },
                   ]
                 : []),
+              { date: new Date(customer.created * 1000), tooltip: "Created" },
             ]}
             actions={
               <ActionPanel>
                 <Action
                   title="View Payments"
                   icon={Icon.Coins}
-                  onAction={() => push(<CustomerPaymentsList customerId={customer.id} />)}
+                  onAction={() => push(<CustomerPaymentsList customerId={customer.id} customerLabel={customerLabel} />)}
                 />
                 <Action
                   title="View Subscriptions"
@@ -142,18 +170,19 @@ function CustomerList() {
                   onAction={() => push(<SubscriptionList customerId={customer.id} />)}
                 />
                 <Action.OpenInBrowser
-                  title="View in Stripe Dashboard"
+                  title="Open in Dashboard"
                   url={`${dashboardUrl}/customers/${customer.id}`}
-                  shortcut={SHORTCUTS.OPEN_BROWSER}
+                  shortcut={Keyboard.Shortcut.Common.Open}
                 />
                 {customer.email && (
-                  <Action.CopyToClipboard
-                    title="Copy Email"
-                    content={customer.email}
-                    shortcut={SHORTCUTS.COPY_SECONDARY}
-                  />
+                  <Action.CopyToClipboard title="Copy Email" content={customer.email} shortcut={SHORTCUTS.COPY_EMAIL} />
                 )}
-                <Action.CopyToClipboard title="Copy Customer ID" content={customer.id} shortcut={SHORTCUTS.COPY_ID} />
+                <Action.CopyToClipboard
+                  title="Copy Customer ID"
+                  content={customer.id}
+                  shortcut={Keyboard.Shortcut.Common.Copy}
+                />
+                <ProfileSwitcherActions />
               </ActionPanel>
             }
           />
