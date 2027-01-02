@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Altworthy MCP Server] - {PR_MERGE_DATE}
+
+- Add Altworthy to the official registry to find alternatives to Big Tech apps and compare ownership, pricing and licenses. Raycast connects directly over HTTP. Other clients use `mcp-remote`. Lookups need no account, while submissions, corrections and status checks require OAuth 2.1.
+
 ## [Add Famulor MCP Server] - 2027-01-02
 
 - Add Famulor to the official registry: AgentOS: One AI agent. Every channel. Build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast (Famulor workspace API key as a Bearer header) and an `mcp-remote` fallback for other clients (OAuth sign-in or API key). Tools can place calls, send messages and change workspace data depending on the approved permissions. Your Famulor plan must include Connect AI / MCP. Calls, SMS, email and phone numbers use credits from your Famulor workspace balance at your workspace rates; see https://docs.famulor.io/billing/minutes.

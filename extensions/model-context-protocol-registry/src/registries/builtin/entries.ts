@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "altworthy",
+    title: "Altworthy",
+    description:
+      "Find alternatives to Big Tech apps such as Gmail. Compare up to four services by owner, price and license. Lookups query Altworthy’s own catalog, which cites dated sources from makers’ sites, public code repositories and Wikidata. Paid placements are labeled. Altworthy hosts the Streamable HTTP endpoint at https://altworthy.com/mcp. Raycast connects directly and other clients use `mcp-remote`. Ten lookup tools are free without an account or API key, up to 1,000 products returned per person or address per day. Submitting a product or correction and checking its status require OAuth 2.1.",
+    icon: "https://altworthy.com/icon-512.png",
+    homepage: "https://altworthy.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://altworthy.com/mcp"],
+    },
+    remoteUrl: "https://altworthy.com/mcp",
+  },
+  {
     name: "telegraph",
     title: "Telegraph Protocol",
     description:
