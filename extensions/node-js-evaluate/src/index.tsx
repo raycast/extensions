@@ -1,8 +1,5 @@
-import { getPreferenceValues } from "@raycast/api";
+import { Evaluator } from "./evaluator";
 
-import { FastEval } from "./fast-eval";
-import { SlowEval } from "./slow-eval";
-
-const fastEvaluation = getPreferenceValues()?.fastEvaluation ?? false;
-
-export default () => (fastEvaluation ? <FastEval /> : <SlowEval />);
+export default function EvaluateCode() {
+  return <Evaluator />;
+}
