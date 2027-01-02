@@ -1,0 +1,76 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "115-drive",
+  "title": "115 Drive",
+  "description": "Browse and preview files in 115 Drive, save magnet links to cloud folders, and check download progress.",
+  "icon": "drive-store.png",
+  "author": "DavidWilde",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "browse",
+      "title": "Browse 115",
+      "description": "Browse folders and preview supported files in your 115 Drive.",
+      "mode": "view",
+      "keywords": [
+        "files",
+        "folders",
+        "preview"
+      ]
+    },
+    {
+      "name": "cloud-download",
+      "title": "Add Cloud Download",
+      "description": "Save a magnet link to a folder in 115 Drive using your web session.",
+      "keywords": [
+        "magnet",
+        "cloud download"
+      ],
+      "mode": "view",
+      "subtitle": "115 Drive"
+    },
+    {
+      "name": "download-tasks",
+      "title": "View Download Tasks",
+      "description": "Check the status and progress of your 115 cloud downloads.",
+      "keywords": [
+        "downloads",
+        "progress"
+      ],
+      "mode": "view",
+      "subtitle": "115 Drive"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "prepublishOnly": "echo \"Use npm run publish for the Raycast Store.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
+  },
+  "keywords": [
+    "cloud storage",
+    "115.com"
+  ]
+}
