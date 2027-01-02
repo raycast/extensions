@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Studio Router MCP Server] - {PR_MERGE_DATE}
+## [Add Studio Router MCP Server] - 2027-01-02
 
 - Add Studio Router to the official registry: create and edit videos, images and audio with models from multiple providers through one account. Hosted Streamable HTTP server at https://api.studiorouter.com/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
