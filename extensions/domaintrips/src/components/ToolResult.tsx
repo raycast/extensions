@@ -41,6 +41,7 @@ function RawJson({ title, json }: { title: string; json: string }) {
 export default function ToolResult({ slug, title, target, body, nested }: Props) {
   const navigationTitle = nested ? title : undefined;
   const abortable = useRef<AbortController>(null);
+  const retry = useRef<(() => void) | undefined>(undefined);
   const { data, isLoading, error, revalidate } = usePromise(
     async (toolSlug: string, toolBody: Record<string, unknown>) =>
       runTool(toolSlug, toolBody, abortable.current?.signal),
@@ -48,10 +49,22 @@ export default function ToolResult({ slug, title, target, body, nested }: Props)
     {
       abortable,
       onError: (e) => {
-        showToast({ style: Toast.Style.Failure, title: `${title} failed`, message: errorText(e) });
+        showToast({
+          style: Toast.Style.Failure,
+          title: `${title} failed`,
+          message: errorText(e),
+          primaryAction: {
+            title: "Retry",
+            onAction: (toast) => {
+              toast.hide();
+              retry.current?.();
+            },
+          },
+        });
       },
     },
   );
+  retry.current = revalidate;
 
   if (error) {
     const hint = errorHint(error);

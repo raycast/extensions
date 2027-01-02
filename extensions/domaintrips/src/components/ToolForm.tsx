@@ -40,7 +40,7 @@ function validate(field: ToolField, value: string | undefined): string | undefin
   const text = value?.trim() ?? "";
   if (!text) return field.required ? "Required" : undefined;
   if (field.name === "url") {
-    const url = checkUrl(text);
+    const url = checkUrl(text, { keepFragment: true });
     if (!url.ok) return url.error;
   }
   if (field.name === "port") {
@@ -65,7 +65,8 @@ function toBody(tool: ToolInfo, values: Values): Record<string, unknown> {
     else if (field.type === "array")
       body[field.name] = field.itemType === "integer" ? listOf(text).map(Number) : listOf(text);
     else if (field.name === "url") {
-      const url = checkUrl(text);
+      // Kept: browser tools such as screenshots need the #route of a single-page app.
+      const url = checkUrl(text, { keepFragment: true });
       body[field.name] = url.ok ? url.value : text;
     } else body[field.name] = text;
   }

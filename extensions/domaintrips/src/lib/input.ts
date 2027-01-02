@@ -48,17 +48,18 @@ export function checkPort(value: number): Checked<number> {
   return { ok: false, error: PORT_ERROR };
 }
 
-/** An http(s) URL without a user name, password or #fragment. */
-export function checkUrl(value: string): Checked<string> {
+/** An http(s) URL without a user name or password. The #fragment is removed unless `keepFragment` is set. */
+export function checkUrl(value: string, { keepFragment = false } = {}): Checked<string> {
   const text = value.trim();
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1].toLowerCase();
+  if (scheme && scheme !== "http" && scheme !== "https") return { ok: false, error: "Enter an http or https URL." };
   let url: URL;
   try {
-    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    url = new URL(scheme ? text : `https://${text}`);
   } catch {
     return { ok: false, error: "Enter a valid URL." };
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return { ok: false, error: "Enter an http or https URL." };
   if (url.username || url.password) return { ok: false, error: "Remove the user name and password from the URL." };
-  url.hash = "";
+  if (!keepFragment) url.hash = "";
   return { ok: true, value: url.toString() };
 }
