@@ -1,5 +1,14 @@
 # Sportssync Changelog
 
+## [Fantasy Leagues, Widgets and Followed Teams] - {PR_MERGE_DATE}
+
+- Added Fantasy Leagues and Add Fantasy League commands for Sleeper, ESPN Fantasy, Yahoo Fantasy and Fleaflicker, with side-by-side player scores for each matchup
+- Added My Teams and Find Teams commands to follow any number of teams across leagues
+- Added My Teams & Fantasy, Fantasy Matchups and League Scores widgets for Raycast's root search
+- Added Ligue 1, MLS and NWSL to Soccer Scores and Schedule
+- Favorite sport, league and team are now optional, so other commands open without setup
+- Updated to Raycast API 2
+
 ## [Fixed Schedule Issues] - 2026-09-20
 
 - Removed date ranges from schedules due to deprecation of parameter by ESPN (each schedule will now just fetch the events for the current day)

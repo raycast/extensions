@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { Detail, List, Color, Icon, Action, ActionPanel } from "@raycast/api";
 import ArticleDetail from "../views/articleDetail";
 import getArticles from "../utils/getArticles";

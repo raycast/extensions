@@ -5,6 +5,7 @@ import CompletedGames from "./views/favoriteTeamCompleted";
 import ScheduledGames from "./views/favoriteTeamScheduled";
 import TeamInjuries from "./views/favoriteTeamTracker";
 import { getPreferenceValues } from "@raycast/api";
+import { getFavoriteTeam } from "./utils/getFavoriteTeam";
 
 interface preferences {
   name: string;
@@ -12,7 +13,7 @@ interface preferences {
 }
 const preferences = getPreferenceValues<Preferences>();
 
-const favoriteTeam = preferences.team;
+const favoriteTeam = getFavoriteTeam();
 const favoriteLeague = preferences.league;
 const favoriteSport = preferences.sport;
 

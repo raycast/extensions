@@ -1,13 +1,17 @@
-import { LocalStorage, List } from "@raycast/api";
+import { LaunchProps, LocalStorage, List } from "@raycast/api";
 import { useEffect, useState } from "react";
+import { ScoresLaunchContext } from "./lib/launch";
 import sportInfo from "./utils/getSportInfo";
 import getScoresAndSchedule from "./utils/getSchedule";
 import DisplayScoresAndSchedule from "./templates/scores-and-schedule";
 
-const displaySchedule = () => {
-  const [currentLeague, displaySelectLeague] = useState("nfl");
+const displaySchedule = ({ launchContext }: LaunchProps<{ launchContext?: ScoresLaunchContext }>) => {
+  const [currentLeague, displaySelectLeague] = useState(launchContext?.league ?? "nfl");
 
   useEffect(() => {
+    // Opened from a widget for one league, so keep that league instead of the last one used.
+    if (launchContext?.league) return;
+
     async function loadStoredDropdown() {
       const storedValue = await LocalStorage.getItem("footballScoresDropdown");
 
