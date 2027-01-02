@@ -4,6 +4,7 @@ import { getErrorMessage } from "../helpers/getError";
 import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
 import { queueShift } from "../helpers/queueEntries";
+import { refusesControl } from "./controlPlayback";
 
 type QueueEntry = { uri?: string };
 
@@ -184,12 +185,6 @@ async function getQueueUris() {
   return { current: queued.currently_playing?.uri, queue: queued.queue ?? [] };
 }
 
-// Without Premium, or on a device the Web API can't control, skipping has to go through the Spotify app.
-function needsApp(err: unknown) {
-  const error = getErrorMessage(err).toLowerCase();
-  return error.includes("restricted device") || error.includes("premium required");
-}
-
 async function skipForward(count: number) {
   const { spotifyClient } = getSpotifyClient();
 
@@ -197,7 +192,7 @@ async function skipForward(count: number) {
   // move past the song.
   const results = await Promise.allSettled(Array.from({ length: count }, () => spotifyClient.postMePlayerNext()));
   const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason as unknown] : []));
-  const appSkips = failures.filter(needsApp).length;
+  const appSkips = failures.filter((err) => refusesControl(getErrorMessage(err))).length;
 
   // Fail only when no skip went through. Otherwise the check reports that the jump stopped short.
   if (appSkips === 0 && failures.length === count && count > 0) throw failures[0];

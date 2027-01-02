@@ -1,27 +1,15 @@
 import { showHUD } from "@raycast/api";
-import { getErrorMessage } from "../helpers/getError";
 import { runSpotifyScript, SpotifyScriptType, WinNotSupportedError } from "../helpers/script";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
+import { controlPlayback } from "./controlPlayback";
 
 export async function changeVolume(volume: number) {
   const { spotifyClient } = getSpotifyClient();
-
-  try {
-    await spotifyClient.putMePlayerVolume(volume);
-  } catch (err) {
-    const error = getErrorMessage(err);
-
-    if (
-      error?.toLocaleLowerCase().includes("restricted device") ||
-      error?.toLocaleLowerCase().includes("premium required")
-    ) {
-      await runSpotifyScript(SpotifyScriptType.SetVolume, false, volume);
-      return;
-    }
-
-    console.log("changeVolume.ts Error:", error);
-    throw new Error(error);
-  }
+  await controlPlayback(
+    "changeVolume.ts",
+    () => spotifyClient.putMePlayerVolume(volume),
+    () => runSpotifyScript(SpotifyScriptType.SetVolume, false, volume),
+  );
 }
 
 export async function changeVolumeWithHUD(volume: number) {

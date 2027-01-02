@@ -16,8 +16,7 @@ export default async function Command() {
   }
 }
 
-/** Playback only: widgets must not show a HUD, which dismisses the launcher. */
-export async function togglePlayback(): Promise<"Paused" | "Playing"> {
+async function togglePlayback(): Promise<"Paused" | "Playing"> {
   // Try AppleScript first (free, no API call)
   const isSpotifyInstalled = await checkSpotifyApp();
 

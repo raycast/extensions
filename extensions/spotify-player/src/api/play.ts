@@ -4,6 +4,7 @@ import { getErrorMessage } from "../helpers/getError";
 import { checkSpotifyApp } from "../helpers/isSpotifyInstalled";
 import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
+import { refusesControl } from "./controlPlayback";
 import { getMyDevices } from "./getMyDevices";
 import { transfersSettled } from "./transferMyPlayback";
 import retry from "async-retry";
@@ -184,10 +185,7 @@ function isMissingPlaybackDevice(error: string) {
 
 // Spotify can't play on the active device, or there isn't one, so play() has to pick a device or open the Spotify app.
 function needsAnotherDevice(error: string) {
-  const message = error.toLowerCase();
-  return (
-    isMissingPlaybackDevice(message) || ["restricted device", "premium required"].some((text) => message.includes(text))
-  );
+  return isMissingPlaybackDevice(error) || refusesControl(error);
 }
 
 async function launchSpotifyAndPlay({ id, type }: { id?: string; type?: ContextTypes }) {

@@ -2,6 +2,7 @@ import { invalidateCache } from "../helpers/apiCache";
 import { getErrorMessage } from "../helpers/getError";
 import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
+import { refusesControl } from "./controlPlayback";
 import { getRecommendations } from "./getRecommendations";
 
 type StartRadioProps = {
@@ -21,11 +22,7 @@ export async function startRadio({ trackIds = [], artistIds = [] }: StartRadioPr
         await spotifyClient.putMePlayerPlay({ uris: tracks.flatMap((track) => track.uri as string) });
       } catch (err) {
         const error = getErrorMessage(err);
-        if (
-          error?.toLocaleLowerCase().includes("no active device") ||
-          error?.toLocaleLowerCase().includes("restricted device") ||
-          error?.toLocaleLowerCase().includes("premium required")
-        ) {
+        if (error.toLowerCase().includes("no active device") || refusesControl(error)) {
           await runSpotifyScript(SpotifyScriptType.PlayTrack, true, tracks[0].uri as string);
         }
       }

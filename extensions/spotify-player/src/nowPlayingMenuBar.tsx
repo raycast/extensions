@@ -38,7 +38,7 @@ import { getEmbedCode } from "./helpers/getEmbedCode";
 import { getErrorMessage } from "./helpers/getError";
 
 import { useSpotifyAppData } from "./hooks/useSpotifyAppData";
-import { seek } from "./api/seek";
+import { seekBy } from "./api/seek";
 
 function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
   const { hideArtistName, maxTextLength, iconType, cleanupTitle } =
@@ -224,10 +224,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           title="Skip 15 seconds"
           onAction={async () => {
             try {
-              const elapsed =
-                isPlaying && currentlyPlayingData?.timestamp ? Date.now() - currentlyPlayingData.timestamp : 0;
-              const currentPositionSeconds = ((currentlyPlayingData?.progress_ms || 0) + elapsed) / 1000;
-              await seek(currentPositionSeconds + 15, currentlyPlayingData?.item?.duration_ms);
+              await seekBy(15);
               await currentlyPlayingRevalidate();
             } catch (err) {
               const error = getErrorMessage(err);
@@ -240,10 +237,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           title="Back 15 seconds"
           onAction={async () => {
             try {
-              const elapsed =
-                isPlaying && currentlyPlayingData?.timestamp ? Date.now() - currentlyPlayingData.timestamp : 0;
-              const currentPositionSeconds = ((currentlyPlayingData?.progress_ms || 0) + elapsed) / 1000;
-              await seek(Math.max(currentPositionSeconds - 15, 0), currentlyPlayingData?.item?.duration_ms);
+              await seekBy(-15);
               await currentlyPlayingRevalidate();
             } catch (err) {
               const error = getErrorMessage(err);
