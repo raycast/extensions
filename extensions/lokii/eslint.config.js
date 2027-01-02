@@ -4,6 +4,6 @@ const raycastConfig = require("@raycast/eslint-config");
 module.exports = defineConfig([
   ...raycastConfig,
   {
-    ignores: ["dist/**", ".test-dist/**"],
+    ignores: ["dist/**"],
   },
 ]);

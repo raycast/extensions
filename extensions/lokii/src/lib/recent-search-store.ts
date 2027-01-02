@@ -82,17 +82,27 @@ export class RecentSearchStore {
 
   commit(query: string): Promise<readonly string[]> {
     return this.enqueue(async () => {
-      await this.ensureLoaded();
+      const didLoad = await this.ensureLoaded();
       const trimmed = query.trim();
       if (!trimmed || this.maxItems <= 0) {
+        if (didLoad) {
+          this.emit();
+        }
         return this.items;
       }
       const next = [
         trimmed,
         ...this.items.filter((item) => item !== trimmed),
       ].slice(0, this.maxItems);
+      try {
+        await this.storage.setItem(this.key, JSON.stringify(next));
+      } catch (error) {
+        if (didLoad) {
+          this.emit();
+        }
+        throw error;
+      }
       this.items = next;
-      await this.storage.setItem(this.key, JSON.stringify(next));
       this.emit();
       return this.items;
     });
@@ -100,13 +110,23 @@ export class RecentSearchStore {
 
   remove(query: string): Promise<readonly string[]> {
     return this.enqueue(async () => {
-      await this.ensureLoaded();
+      const didLoad = await this.ensureLoaded();
       const next = this.items.filter((item) => item !== query);
       if (next.length === this.items.length) {
+        if (didLoad) {
+          this.emit();
+        }
         return this.items;
       }
+      try {
+        await this.storage.setItem(this.key, JSON.stringify(next));
+      } catch (error) {
+        if (didLoad) {
+          this.emit();
+        }
+        throw error;
+      }
       this.items = next;
-      await this.storage.setItem(this.key, JSON.stringify(next));
       this.emit();
       return this.items;
     });
@@ -114,9 +134,9 @@ export class RecentSearchStore {
 
   clear(): Promise<readonly string[]> {
     return this.enqueue(async () => {
+      await this.storage.removeItem(this.key);
       this.loaded = true;
       this.items = [];
-      await this.storage.removeItem(this.key);
       this.emit();
       return this.items;
     });

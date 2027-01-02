@@ -18,7 +18,7 @@ interface FileActionsProps {
   onToggleOffline: () => void;
   onToggleDetail: () => void;
   onRefresh: () => void;
-  onCommitHistory: () => void;
+  onCommitHistory: (query: string) => void;
   onItemTrashed: (targetPath: string) => void;
 }
 
@@ -43,7 +43,7 @@ export function FileActions({
   });
 
   const handleContinueInLokii = async () => {
-    onCommitHistory();
+    onCommitHistory(effectiveQuery);
     await handoffToLokii(
       {
         q: effectiveQuery,
@@ -105,7 +105,7 @@ export function FileActions({
           <Action.CopyToClipboard
             title="Copy Path"
             content={item.path}
-            onCopy={() => onCommitHistory()}
+            onCopy={() => onCommitHistory(effectiveQuery)}
           />
         </ActionPanel.Section>
 
@@ -114,7 +114,7 @@ export function FileActions({
             title="Copy File Name"
             content={item.name}
             shortcut={Keyboard.Shortcut.Common.CopyName}
-            onCopy={() => onCommitHistory()}
+            onCopy={() => onCommitHistory(effectiveQuery)}
           />
           <Action.CreateQuicklink
             title="Save Search as Quicklink"
@@ -134,11 +134,11 @@ export function FileActions({
         <Action.Open
           title="Open"
           target={item.path}
-          onOpen={() => onCommitHistory()}
+          onOpen={() => onCommitHistory(effectiveQuery)}
         />
         <Action.ShowInFinder
           path={item.path}
-          onShow={() => onCommitHistory()}
+          onShow={() => onCommitHistory(effectiveQuery)}
         />
       </ActionPanel.Section>
 
@@ -150,7 +150,7 @@ export function FileActions({
         <Action.OpenWith
           path={item.path}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
-          onOpen={() => onCommitHistory()}
+          onOpen={() => onCommitHistory(effectiveQuery)}
         />
         <Action
           title="Continue in Lokii"
@@ -162,19 +162,19 @@ export function FileActions({
           title="Copy Path"
           content={item.path}
           shortcut={Keyboard.Shortcut.Common.CopyPath}
-          onCopy={() => onCommitHistory()}
+          onCopy={() => onCommitHistory(effectiveQuery)}
         />
         <Action.CopyToClipboard
           title="Copy File"
           content={{ file: item.path }}
           shortcut={Keyboard.Shortcut.Common.Copy}
-          onCopy={() => onCommitHistory()}
+          onCopy={() => onCommitHistory(effectiveQuery)}
         />
         <Action.CopyToClipboard
           title="Copy File Name"
           content={item.name}
           shortcut={Keyboard.Shortcut.Common.CopyName}
-          onCopy={() => onCommitHistory()}
+          onCopy={() => onCommitHistory(effectiveQuery)}
         />
         <Action.CreateQuicklink
           title="Save Search as Quicklink"

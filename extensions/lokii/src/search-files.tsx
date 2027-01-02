@@ -9,6 +9,7 @@ import {
   List,
   getPreferenceValues,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import {
   createRaycastHandoffEnvironment,
   createRaycastKeyValueStorage,
@@ -108,20 +109,28 @@ export default function SearchFilesCommand(props: LaunchProps) {
     socketPath: config.socketPath,
   });
 
-  const commitHistory = useCallback(() => {
-    const trimmed = snapshot.rawQuery.trim();
+  const commitHistory = useCallback((query: string) => {
+    const trimmed = query.trim();
     if (!trimmed) {
       return;
     }
     void historyStoreRef.current?.commit(trimmed).catch(() => {});
-  }, [snapshot.rawQuery]);
+  }, []);
 
   const handleRemoveHistoryItem = useCallback((query: string) => {
-    void historyStoreRef.current?.remove(query).catch(() => {});
+    void historyStoreRef.current?.remove(query).catch((error: unknown) => {
+      void showFailureToast(error, {
+        title: "Failed to Remove Search History",
+      });
+    });
   }, []);
 
   const handleClearHistory = useCallback(() => {
-    void historyStoreRef.current?.clear().catch(() => {});
+    void historyStoreRef.current?.clear().catch((error: unknown) => {
+      void showFailureToast(error, {
+        title: "Failed to Clear Recent Searches",
+      });
+    });
   }, []);
 
   const { view } = snapshot;
