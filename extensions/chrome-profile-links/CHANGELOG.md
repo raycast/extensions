@@ -1,6 +1,6 @@
 # Chrome Profile Links Changelog
 
-## [Light and Dark Chrome Icons] - {PR_MERGE_DATE}
+## [Light and Dark Chrome Icons] - 2027-01-02
 
 - The Chrome icon uses a light tile in light themes and a near-black tile in dark themes.
 
