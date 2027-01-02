@@ -9,13 +9,15 @@ import { deleteItem } from "./lib/delete-item";
 import { SharedActionsSection } from "./lib/shared-actions";
 import { isSecretName, maskValue, searchableValue } from "./utils/secrets";
 import { stripSurroundingQuotes } from "./utils/shell-escape";
+import { areMutuallyExclusiveBranches, findConflictingExports } from "./utils/validation";
 
 /**
  * Export item interface
  */
-interface ExportItem extends FilterableItem {
+export interface ExportItem extends FilterableItem {
   variable: string;
   value: string;
+  conditionalBranch?: string | undefined;
   /** Empty for secrets so the filter cannot match a masked value */
   searchableValue?: string;
 }
@@ -24,27 +26,49 @@ interface ExportsProps {
   searchBarAccessory?: ReactElement | null;
 }
 
+const conflictingExportsCache = new WeakMap<readonly ExportItem[], Set<ExportItem>>();
+
+function getConflictingExports(allExports: readonly ExportItem[]): Set<ExportItem> {
+  let cached = conflictingExportsCache.get(allExports);
+  if (!cached) {
+    cached = findConflictingExports(allExports);
+    conflictingExportsCache.set(allExports, cached);
+  }
+  return cached;
+}
+
 /**
- * Warning generator for exports
- * Detects duplicate exports
+ * Warning generator for exports.
+ * Computes conflicting export identities once per array snapshot and flags only
+ * entries that actually participate in an overwrite conflict (excluding
+ * additive self-referential updates and opposing conditional branches).
  */
-function generateExportWarning(exportItem: ExportItem, allExports: ExportItem[]): ItemWarning | null {
-  // Check for duplicates
-  const duplicates = allExports.filter((e) => e.variable === exportItem.variable);
-  if (duplicates.length > 1) {
-    const otherSections = duplicates
-      .filter((d) => d !== exportItem)
-      .map((d) => d.section)
-      .join(", ");
-    return {
-      type: "duplicate",
-      message: `Duplicate export: also defined in ${otherSections}`,
-      icon: Icon.ExclamationMark,
-      color: Color.Yellow,
-    };
+export function generateExportWarning(exportItem: ExportItem, allExports: ExportItem[]): ItemWarning | null {
+  const conflicting = getConflictingExports(allExports);
+  if (!conflicting.has(exportItem)) {
+    return null;
   }
 
-  return null;
+  const otherSections = Array.from(
+    new Set(
+      allExports
+        .filter(
+          (d) =>
+            d !== exportItem &&
+            d.variable === exportItem.variable &&
+            conflicting.has(d) &&
+            !areMutuallyExclusiveBranches(exportItem.conditionalBranch, d.conditionalBranch),
+        )
+        .map((d) => d.section),
+    ),
+  ).join(", ");
+
+  return {
+    type: "duplicate",
+    message: `Duplicate export: also defined in ${otherSections || exportItem.section}`,
+    icon: Icon.ExclamationMark,
+    color: Color.Yellow,
+  };
 }
 
 /**

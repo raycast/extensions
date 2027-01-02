@@ -117,7 +117,7 @@ function CategoryDetail({ category, results }: { category: Category; results: Se
  * Unified home command: search-first overview of the whole zshrc
  */
 export default function ZshrcManager() {
-  const { sections, isLoading, refresh } = useZshrcLoader("Zshrc Manager");
+  const { sections, isLoading, refresh, lastError } = useZshrcLoader("Zshrc Manager");
   const { push } = useNavigation();
   const [searchText, setSearchText] = useState("");
   const [showDetail, setShowDetail] = useState(true);
@@ -188,14 +188,17 @@ export default function ZshrcManager() {
     title: "Health Check",
     subtitle: "Duplicates, conflicts and broken sources",
     icon: Icon.Heartbeat,
-    badge: health.isChecking
-      ? { value: "Checking…", color: Color.SecondaryText }
-      : issueCount > 0
-        ? {
-            value: `${issueCount} ${issueCount === 1 ? "issue" : "issues"}`,
-            color: health.errorIssues.length > 0 ? Color.Red : Color.Yellow,
-          }
-        : { value: "All clear", color: Color.Green },
+    badge:
+      isLoading || health.isChecking
+        ? { value: "Checking…", color: Color.SecondaryText }
+        : lastError || health.checkError
+          ? { value: "Check failed", color: Color.Red }
+          : issueCount > 0
+            ? {
+                value: `${issueCount} ${issueCount === 1 ? "issue" : "issues"}`,
+                color: health.errorIssues.length > 0 ? Color.Red : Color.Yellow,
+              }
+            : { value: "All clear", color: Color.Green },
     keywords: "health check issues duplicates conflicts broken doctor",
     target: () => <HealthCheck />,
     shortcut: { modifiers: ["cmd", "shift"], key: "h" },
@@ -203,7 +206,9 @@ export default function ZshrcManager() {
 
   // The score/statistics summary Health Check used to carry as its first
   // row — rendered here, where the pane would otherwise be empty
-  const healthSummaryPane = <List.Item.Detail markdown={healthSummaryMarkdown(health)} />;
+  const healthSummaryPane = (
+    <List.Item.Detail markdown={healthSummaryMarkdown(health, { loadError: lastError, isLoading })} />
+  );
 
   const tools: Tool[] = [
     healthTool,

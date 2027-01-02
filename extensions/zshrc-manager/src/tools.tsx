@@ -24,7 +24,7 @@ interface Tool {
 }
 
 export default function Tools() {
-  const { sections, isLoading, refresh } = useZshrcLoader("Zshrc Tools");
+  const { sections, isLoading, refresh, lastError } = useZshrcLoader("Zshrc Tools");
   const health = useHealthReport(sections);
   const issueCount = health.issues.length;
 
@@ -33,15 +33,18 @@ export default function Tools() {
       id: "health",
       title: "Health Check",
       icon: Icon.Heartbeat,
-      badge: health.isChecking
-        ? { value: "Checking…", color: Color.SecondaryText }
-        : issueCount > 0
-          ? {
-              value: `${issueCount} ${issueCount === 1 ? "issue" : "issues"}`,
-              color: health.errorIssues.length > 0 ? Color.Red : Color.Yellow,
-            }
-          : { value: "All clear", color: Color.Green },
-      markdown: healthSummaryMarkdown(health),
+      badge:
+        isLoading || health.isChecking
+          ? { value: "Checking…", color: Color.SecondaryText }
+          : lastError || health.checkError
+            ? { value: "Check failed", color: Color.Red }
+            : issueCount > 0
+              ? {
+                  value: `${issueCount} ${issueCount === 1 ? "issue" : "issues"}`,
+                  color: health.errorIssues.length > 0 ? Color.Red : Color.Yellow,
+                }
+              : { value: "All clear", color: Color.Green },
+      markdown: healthSummaryMarkdown(health, { loadError: lastError, isLoading }),
       target: () => <HealthCheck />,
     },
     {

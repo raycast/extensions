@@ -13,6 +13,7 @@ import { useZshrcLoader } from "../hooks/useZshrcLoader";
 import { useZshrcFilter } from "../hooks/useZshrcFilter";
 import { truncateValueMiddle } from "../utils/formatters";
 import type { LogicalSection } from "./parse-zshrc";
+import { createConditionalState, type ConditionalState } from "./pattern-registry";
 import { DetailToggleContext, SharedActionsSection } from "./shared-actions";
 
 /**
@@ -97,7 +98,7 @@ export interface ListViewConfig<T extends FilterableItem> {
   /** Item type name (plural) */
   itemTypePlural: string;
   /** Parser function to extract items from section content */
-  parser: (content: string) => ReadonlyArray<Partial<T>> | Array<Partial<T>>;
+  parser: (content: string, conditionalState?: ConditionalState) => ReadonlyArray<Partial<T>> | Array<Partial<T>>;
   /** Fields to search on */
   searchFields: string[];
   /** Generate markdown for overview section */
@@ -168,12 +169,13 @@ export function ListViewController<T extends FilterableItem>(config: ListViewCon
   const postProcessedItems = useMemo(() => {
     let stableIdCounter = 0;
     const labelInstances = new Map<string, number>();
+    const conditionalState = createConditionalState();
     const allItemsRaw = (sections || []).flatMap((section: LogicalSection) => {
       // Labels are not unique: track which same-labeled instance this is so
       // edit/delete can resolve the exact section the item came from
       const sectionOccurrence = labelInstances.get(section.label) ?? 0;
       labelInstances.set(section.label, sectionOccurrence + 1);
-      return parser(section.content).map(
+      return parser(section.content, conditionalState).map(
         (item) =>
           ({
             ...item,

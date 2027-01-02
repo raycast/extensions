@@ -76,55 +76,190 @@ function getConfigAssignment(variable: string): string | undefined {
   return value;
 }
 
+export interface ExpandUserPathOptions {
+  /**
+   * When true (default), unquoted whitespace and shell command separators end
+   * the operand (appropriate for raw shell arguments like `source ...`).
+   * Set to false for already-unquoted path segments (e.g. parsed PATH entries)
+   * so embedded directory spaces are preserved.
+   */
+  splitOnWhitespace?: boolean;
+}
+
 /**
  * Expand a leading `~`, `$HOME` or `${HOME}` in a path.
  *
  * Returns `null` when the value still contains shell syntax after
- * expansion (e.g. `${XDG_CACHE_HOME:-$HOME/.cache}` or embedded command
- * substitution) — the caller must treat that as "unknown", never as
- * "missing".
+ * expansion (e.g. `${XDG_CACHE_HOME:-$HOME/.cache}`, `$ZSH/oh-my-zsh.sh`,
+ * or embedded command substitution) — the caller must treat that as
+ * "unknown", never as "missing".
  */
-export function expandUserPath(raw: string, home: string = homedir()): string | null {
-  let trimmed = raw.trim();
-  // Shell operands are often quoted; the quotes are not part of the path,
-  // and anything after the closing quote (e.g. an inline comment that a
-  // caller failed to strip) is not either.
-  const quote = trimmed[0];
-  if (quote === '"' || quote === "'") {
-    const close = trimmed.indexOf(quote, 1);
-    if (close === -1) {
-      return null;
-    }
-    trimmed = trimmed.slice(1, close);
-  } else {
-    // For unquoted values, an inline comment is not part of the operand.
-    const hash = trimmed.search(/\s#/);
-    if (hash !== -1) {
-      trimmed = trimmed.slice(0, hash).trimEnd();
-    }
-  }
+export function expandUserPath(
+  raw: string,
+  home: string = homedir(),
+  options: ExpandUserPathOptions = {},
+): string | null {
+  const splitOnWhitespace = options.splitOnWhitespace ?? true;
+  const trimmed = raw.trim();
   if (trimmed.length === 0) {
     return null;
   }
 
-  let expanded = trimmed;
-  if (expanded === "~" || expanded.startsWith("~/")) {
-    expanded = home + expanded.slice(1);
-  } else if (expanded.startsWith("${HOME}")) {
-    expanded = home + expanded.slice("${HOME}".length);
-  } else if (/^\$HOME(\/|$)/.test(expanded)) {
-    // The boundary check keeps $HOMEBREW_PREFIX and friends from being
-    // mangled into $HOME + "BREW_PREFIX…".
-    expanded = home + expanded.slice("$HOME".length);
+  // Parse concatenated shell word segments (unquoted, double-quoted, single-quoted)
+  // while following zsh expansion semantics per segment:
+  // - leading unquoted `~` or `~/` expands to `home`
+  // - unquoted and double-quoted segments expand unescaped `$HOME` / `${HOME}`
+  // - single-quoted segments suppress all expansion
+  let expanded = "";
+  let i = 0;
+  let unquotedAtStart = true;
+
+  while (i < trimmed.length) {
+    const ch = trimmed[i]!;
+
+    if (ch === "'") {
+      unquotedAtStart = false;
+      const close = trimmed.indexOf("'", i + 1);
+      if (close === -1) {
+        return null;
+      }
+      const segment = trimmed.slice(i + 1, close);
+      // Unexpanded variable/backtick syntax inside literal quotes is treated as
+      // undecidable rather than risking a false missing-file alarm.
+      if (/[$`]/.test(segment)) {
+        return null;
+      }
+      expanded += segment;
+      i = close + 1;
+      continue;
+    }
+
+    if (ch === '"') {
+      unquotedAtStart = false;
+      i += 1;
+      let closed = false;
+      while (i < trimmed.length) {
+        const c = trimmed[i]!;
+        if (c === "\\") {
+          const next = trimmed[i + 1];
+          if (next === undefined) {
+            return null;
+          }
+          if (next === '"' || next === "\\" || next === "$" || next === "`") {
+            expanded += next;
+            i += 2;
+            continue;
+          }
+          expanded += c;
+          i += 1;
+          continue;
+        }
+        if (c === '"') {
+          closed = true;
+          i += 1;
+          break;
+        }
+        if (c === "$") {
+          if (trimmed.startsWith("${HOME}", i)) {
+            expanded += home;
+            i += "${HOME}".length;
+            continue;
+          }
+          if (/^\$HOME(?![A-Za-z0-9_])/.test(trimmed.slice(i))) {
+            expanded += home;
+            i += "$HOME".length;
+            continue;
+          }
+          return null;
+        }
+        if (c === "`") {
+          return null;
+        }
+        expanded += c;
+        i += 1;
+      }
+      if (!closed) {
+        return null;
+      }
+      continue;
+    }
+
+    if (splitOnWhitespace) {
+      if (
+        /\s/.test(ch) ||
+        ch === ";" ||
+        ch === "&" ||
+        ch === "|" ||
+        ch === "<" ||
+        ch === ">" ||
+        ch === "(" ||
+        ch === ")"
+      ) {
+        // Unquoted whitespace or shell command separator ends the operand
+        break;
+      }
+    } else if (/\s/.test(ch) && trimmed.slice(i).trimStart().startsWith("#")) {
+      // For already-unquoted values (e.g. PATH entries), preserve embedded spaces
+      // and only strip a trailing inline `# comment`.
+      break;
+    }
+
+    if (ch === "#") {
+      // Unquoted `#` at start of operand is a comment; otherwise literal in zsh
+      if (i === 0) {
+        return null;
+      }
+      expanded += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === "\\") {
+      unquotedAtStart = false;
+      const next = trimmed[i + 1];
+      if (next === undefined) {
+        return null;
+      }
+      expanded += next;
+      i += 2;
+      continue;
+    }
+
+    if (unquotedAtStart && expanded.length === 0 && ch === "~") {
+      const next = trimmed[i + 1];
+      if (next === undefined || next === "/" || /\s/.test(next)) {
+        expanded += home;
+        i += 1;
+        unquotedAtStart = false;
+        continue;
+      }
+    }
+
+    unquotedAtStart = false;
+
+    if (ch === "$") {
+      if (trimmed.startsWith("${HOME}", i)) {
+        expanded += home;
+        i += "${HOME}".length;
+        continue;
+      }
+      if (/^\$HOME(?![A-Za-z0-9_])/.test(trimmed.slice(i))) {
+        expanded += home;
+        i += "$HOME".length;
+        continue;
+      }
+      return null;
+    }
+
+    if (ch === "`") {
+      return null;
+    }
+
+    expanded += ch;
+    i += 1;
   }
 
-  // Anything still carrying an unexpanded variable, command substitution,
-  // or backtick is undecidable without a shell.
-  if (/[$`]/.test(expanded)) {
-    return null;
-  }
-
-  return expanded;
+  return expanded.length > 0 ? expanded : null;
 }
 
 /** True when the path exists and is an executable regular file. */
@@ -150,7 +285,7 @@ function getConfigPathDirs(home: string = homedir()): string[] {
   if (content !== null) {
     dirs = parsePathEntries(content)
       .flatMap((entry) => entry.entry.split(":"))
-      .map((dir) => expandUserPath(dir, home))
+      .map((dir) => expandUserPath(dir, home, { splitOnWhitespace: false }))
       .filter((dir): dir is string => dir !== null);
   }
   configPathDirsCache = dirs;
@@ -264,21 +399,31 @@ export function pluginInstalled(
     return "unknown";
   }
 
-  const zshDecl = env["ZSH"] ?? getConfigAssignment("ZSH");
-  const customDecl = env["ZSH_CUSTOM"] ?? getConfigAssignment("ZSH_CUSTOM");
+  const envZsh = env["ZSH"];
+  const configZsh = envZsh === undefined ? getConfigAssignment("ZSH") : undefined;
+  const envCustom = env["ZSH_CUSTOM"];
+  const configCustom = envCustom === undefined ? getConfigAssignment("ZSH_CUSTOM") : undefined;
 
-  const cacheKey = `${name}\0${home}\0${zshDecl ?? ""}\0${customDecl ?? ""}`;
+  const zshKey = envZsh !== undefined ? `env:${envZsh}` : `cfg:${configZsh ?? ""}`;
+  const customKey = envCustom !== undefined ? `env:${envCustom}` : `cfg:${configCustom ?? ""}`;
+  const cacheKey = `${name}\0${home}\0${zshKey}\0${customKey}`;
   const cached = pluginCache.get(cacheKey);
   if (cached !== undefined) {
     return cached;
   }
 
   let hasUnresolvableRoot = false;
-  const resolveRoot = (decl: string | undefined, fallback: string): string => {
-    if (!decl) {
+  // Environment-provided paths are already resolved by the OS/shell and must
+  // be used literally so embedded spaces are not truncated by shell-word parsing;
+  // only raw config file assignments go through `expandUserPath`.
+  const resolveRoot = (envVal: string | undefined, configDecl: string | undefined, fallback: string): string => {
+    if (envVal !== undefined) {
+      return envVal.length > 0 ? envVal : fallback;
+    }
+    if (!configDecl) {
       return fallback;
     }
-    const expanded = expandUserPath(decl, home);
+    const expanded = expandUserPath(configDecl, home);
     if (expanded === null) {
       hasUnresolvableRoot = true;
       return fallback;
@@ -286,8 +431,8 @@ export function pluginInstalled(
     return expanded;
   };
 
-  const omzRoot = resolveRoot(zshDecl, join(home, ".oh-my-zsh"));
-  const customRoot = resolveRoot(customDecl, join(omzRoot, "custom"));
+  const omzRoot = resolveRoot(envZsh, configZsh, join(home, ".oh-my-zsh"));
+  const customRoot = resolveRoot(envCustom, configCustom, join(omzRoot, "custom"));
   const pluginRoots = [join(customRoot, "plugins"), join(omzRoot, "plugins")];
 
   const isDefinitiveAbsence = (error: unknown): boolean => {
