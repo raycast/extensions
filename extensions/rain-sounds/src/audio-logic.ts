@@ -2,7 +2,7 @@ import { environment, getPreferenceValues, launchCommand, LaunchType } from "@ra
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { allSounds, findSound, Sound } from "./sounds";
+import { findSound, Sound } from "./sounds";
 
 export type PlayerState = {
   volume: number;
@@ -21,8 +21,22 @@ export const DEFAULT_VOLUME = 0.5;
 const MIN_VOLUME = 0.05;
 const VOLUME_STEP = 0.05;
 const sleepCell = new Int32Array(new SharedArrayBuffer(4));
+const MARKER_PATTERN = /(?:^|\s)rainsounds:[a-z0-9-]+:\d+(?:\s|$)/;
 
-const knownAudioFiles = Array.from(new Set(allSounds.flatMap((s) => [s.baseFile, ...(s.effects ?? [])])));
+function getAssetsDirPrefixes(): string[] {
+  const prefixes = new Set<string>();
+  const resolved = path.resolve(environment.assetsPath);
+  prefixes.add(resolved.endsWith(path.sep) ? resolved : `${resolved}${path.sep}`);
+  try {
+    const real = fs.realpathSync(resolved);
+    prefixes.add(real.endsWith(path.sep) ? real : `${real}${path.sep}`);
+  } catch {
+    // Ignore if assetsPath cannot be realpath-resolved.
+  }
+  return Array.from(prefixes);
+}
+
+const assetsDirPrefixes = getAssetsDirPrefixes();
 
 export function clampVolume(volume: number): number {
   if (!Number.isFinite(volume)) return DEFAULT_VOLUME;
@@ -87,21 +101,51 @@ function listAllProcesses(): ProcEntry[] {
   }
 }
 
+function hasExactAssetsPath(command: string): boolean {
+  return assetsDirPrefixes.some((prefix) => command.includes(` ${prefix}`));
+}
+
+function isWrapperCommand(command: string): boolean {
+  return command.startsWith("/bin/bash ") || command.startsWith("/bin/sh ");
+}
+
+function isAfplayCommand(command: string): boolean {
+  return command.startsWith("/usr/bin/afplay ") || command.startsWith("afplay ");
+}
+
+function isExtensionWrapperProcess(entry: ProcEntry): boolean {
+  if (entry.pid === process.pid) return false;
+  return isWrapperCommand(entry.command) && MARKER_PATTERN.test(entry.command) && hasExactAssetsPath(entry.command);
+}
+
 function isExtensionAudioProcess(entry: ProcEntry): boolean {
   if (entry.pid === process.pid) return false;
-  const cmd = entry.command;
-  // Ignore unrelated tools like grep/node; only target shells or afplay.
-  const isWrapper = cmd.startsWith("/bin/bash ") || cmd.startsWith("/bin/sh ");
-  const isAfplay = cmd.startsWith("/usr/bin/afplay ") || cmd.startsWith("afplay ");
-  if (isWrapper && (cmd.includes("rainsounds:") || cmd.includes("ambiance-sound:"))) return true;
-  if (isAfplay) {
-    if (cmd.includes(environment.assetsPath)) return true;
-    if (cmd.includes("/rain-sounds/assets/") || cmd.includes("/ambiance/assets/")) return true;
-    for (const file of knownAudioFiles) {
-      if (cmd.includes(`/${file}`)) return true;
-    }
+  if (isExtensionWrapperProcess(entry)) return true;
+  return isAfplayCommand(entry.command) && hasExactAssetsPath(entry.command);
+}
+
+function isOwnedWrapperWithMarker(entry: ProcEntry, marker: string): boolean {
+  return isExtensionWrapperProcess(entry) && entry.command.includes(marker);
+}
+
+function getProcessEntry(pid: number): ProcEntry | undefined {
+  if (!Number.isInteger(pid) || pid <= 0) return undefined;
+  try {
+    const out = execFileSync("/bin/ps", ["-ww", "-o", "pid=,pgid=,stat=,command=", "-p", String(pid)], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const match = /^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(out);
+    if (!match) return undefined;
+    const entryPid = Number(match[1]);
+    const pgid = Number(match[2]);
+    const stat = match[3];
+    const command = match[4];
+    if (stat.includes("Z") || !Number.isInteger(entryPid) || entryPid <= 0) return undefined;
+    return { pid: entryPid, pgid, stat, command };
+  } catch {
+    return undefined;
   }
-  return false;
 }
 
 function findExtensionAudioProcesses(): ProcEntry[] {
@@ -109,17 +153,19 @@ function findExtensionAudioProcesses(): ProcEntry[] {
 }
 
 function processIsLiveWithMarker(pid: number, marker: string): boolean {
-  try {
-    const out = execFileSync("/bin/ps", ["-ww", "-o", "stat=,command=", "-p", String(pid)], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    const match = /^(\S+)\s+(.*)$/.exec(out);
-    if (!match) return false;
-    const [, stat, command] = match;
-    return !stat.includes("Z") && command.includes(marker);
-  } catch {
-    return false;
+  const entry = getProcessEntry(pid);
+  return Boolean(entry && isOwnedWrapperWithMarker(entry, marker));
+}
+
+function signalVerifiedProcesses(entries: ProcEntry[], signal: NodeJS.Signals) {
+  for (const entry of entries) {
+    if (entry.pid === process.pid) continue;
+    const isVerifiedLeader = isExtensionWrapperProcess(entry) && entry.pgid === entry.pid && entry.pgid !== process.pid;
+    try {
+      process.kill(isVerifiedLeader ? -entry.pid : entry.pid, signal);
+    } catch {
+      // Process already exited.
+    }
   }
 }
 
@@ -138,72 +184,50 @@ function groupHasLiveProcess(pid: number): boolean {
   }
 }
 
-function stopProcessGroup(pid: number) {
-  for (const target of [-pid, pid]) {
-    try {
-      process.kill(target, "SIGTERM");
-    } catch {
-      // Process already exited.
-    }
-  }
+function stopProcessGroup(pid: number, expectedMarker: string) {
+  const leader = getProcessEntry(pid);
+  if (!leader || !isOwnedWrapperWithMarker(leader, expectedMarker)) return;
+
+  signalVerifiedProcesses([leader], "SIGTERM");
+
   for (let i = 0; i < 3; i++) {
-    if (!groupHasLiveProcess(pid)) return;
+    const liveLeader = processIsLiveWithMarker(pid, expectedMarker);
+    const liveChildren = findExtensionAudioProcesses().some((proc) => proc.pgid === pid);
+    if (!liveLeader && !liveChildren) return;
     Atomics.wait(sleepCell, 0, 0, 40);
   }
-  for (const target of [-pid, pid]) {
-    try {
-      process.kill(target, "SIGKILL");
-    } catch {
-      // Process already exited.
-    }
-  }
+
+  const remaining = findExtensionAudioProcesses().filter(
+    (proc) => (proc.pid === pid && isOwnedWrapperWithMarker(proc, expectedMarker)) || proc.pgid === pid,
+  );
+  signalVerifiedProcesses(remaining, "SIGKILL");
 }
 
-// Finds and terminates every process started by this extension, even if player.json lost track of a PID.
-function stopAllExtensionProcesses(knownPid?: number): boolean {
-  const targets = new Set<number>();
-  if (knownPid) targets.add(knownPid);
-
-  const procs = findExtensionAudioProcesses();
-  for (const proc of procs) {
-    if (proc.pgid > 0 && proc.pgid !== process.pid) targets.add(proc.pgid);
-    targets.add(proc.pid);
-  }
-
-  if (targets.size === 0) return false;
-
-  for (const pid of targets) {
-    try {
-      process.kill(-pid, "SIGTERM");
-    } catch {
-      // Ignore missing process group.
-    }
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // Ignore missing process.
+// Finds and terminates only processes verified to belong to this extension.
+function stopAllExtensionProcesses(knownPid?: number, knownPlayingId?: string): boolean {
+  const verified = new Map<number, ProcEntry>();
+  if (knownPid && knownPlayingId) {
+    const knownEntry = getProcessEntry(knownPid);
+    if (knownEntry && isOwnedWrapperWithMarker(knownEntry, soundMarker(knownPlayingId))) {
+      verified.set(knownEntry.pid, knownEntry);
     }
   }
+
+  for (const proc of findExtensionAudioProcesses()) {
+    verified.set(proc.pid, proc);
+  }
+
+  if (verified.size === 0) return false;
+
+  signalVerifiedProcesses(Array.from(verified.values()), "SIGTERM");
 
   for (let i = 0; i < 4; i++) {
     if (findExtensionAudioProcesses().length === 0) return true;
     Atomics.wait(sleepCell, 0, 0, 40);
   }
 
-  for (const proc of findExtensionAudioProcesses()) {
-    try {
-      process.kill(-proc.pgid, "SIGKILL");
-    } catch {
-      // Ignore missing group.
-    }
-    try {
-      process.kill(proc.pid, "SIGKILL");
-    } catch {
-      // Ignore missing process.
-    }
-  }
-
-  return procs.length > 0 || Boolean(knownPid);
+  signalVerifiedProcesses(findExtensionAudioProcesses(), "SIGKILL");
+  return true;
 }
 
 function readStateFromDisk(): PlayerState {
@@ -388,7 +412,7 @@ export async function play(id: string) {
 
   withStateLock(() => {
     const state = readStateFromDisk();
-    stopAllExtensionProcesses(state.pid);
+    stopAllExtensionProcesses(state.pid, state.playingId);
     state.playingId = sound.id;
     state.pid = spawnSoundLoop(sound, state.volume);
     writeStateToDisk(state);
@@ -400,7 +424,7 @@ export function stopSound(): boolean {
   const stopped = withStateLock(() => {
     const state = readStateFromDisk();
     const hadState = Boolean(state.playingId || state.pid);
-    const killed = stopAllExtensionProcesses(state.pid);
+    const killed = stopAllExtensionProcesses(state.pid, state.playingId);
     delete state.playingId;
     delete state.pid;
     writeStateToDisk(state);
@@ -429,7 +453,7 @@ export async function setVolume(volume: number) {
     if (state.playingId && state.pid) {
       const sound = findSound(state.playingId);
       if (sound) {
-        stopProcessGroup(state.pid);
+        stopProcessGroup(state.pid, soundMarker(state.playingId));
         state.pid = spawnSoundLoop(sound, clamped);
       }
     }
@@ -452,7 +476,7 @@ export async function adjustVolume(delta: number): Promise<{ volume: number; cha
     if (state.playingId && state.pid) {
       const sound = findSound(state.playingId);
       if (sound) {
-        stopProcessGroup(state.pid);
+        stopProcessGroup(state.pid, soundMarker(state.playingId));
         state.pid = spawnSoundLoop(sound, next);
       }
     }
