@@ -9,10 +9,13 @@ export default async function Command() {
     const config = getConfig();
     const acId = getDefaultAcId();
     const state = await getSystemState(() => config);
-    const ac =
-      state.acs.find((candidate) => candidate.id === acId) ?? state.acs[0];
+    const ac = state.acs.find((candidate) => candidate.id === acId);
     if (!ac) {
-      await showHUD("AirTouch: no AC units reported");
+      await showHUD(
+        state.acs.length === 0
+          ? "AirTouch: no AC units reported"
+          : `AirTouch: configured AC unit (ID ${acId}) was not reported`,
+      );
       return;
     }
     const target = ac.on ? "off" : "on";

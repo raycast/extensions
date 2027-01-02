@@ -31,7 +31,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="Discover AirTouch Consoles"
       searchBarPlaceholder="Search discovered consoles"
     >
       {consoles.map((console) => (
@@ -49,14 +48,17 @@ export default function Command() {
             <ActionPanel>
               <Action.CopyToClipboard
                 title="Copy Console Address"
+                icon={Icon.CopyClipboard}
                 content={`${console.host}:${console.port}`}
               />
               <Action.CopyToClipboard
                 title="Copy Host"
+                icon={Icon.CopyClipboard}
                 content={console.host}
               />
               <Action.CopyToClipboard
                 title="Copy Console Details"
+                icon={Icon.CopyClipboard}
                 content={JSON.stringify(console, null, 2)}
               />
               <ActionPanel.Section>
@@ -100,7 +102,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Globe}
           title="No AirTouch consoles found"
-          description="Make sure this Mac is on the same network as the console. You can also enter the console IP address manually in the extension preferences."
+          description="Make sure this computer is on the same network as the console. You can also enter the console IP address manually in the extension preferences."
           actions={
             <ActionPanel>
               <Action

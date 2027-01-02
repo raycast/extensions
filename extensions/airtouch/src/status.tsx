@@ -24,7 +24,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="AirTouch"
       searchBarPlaceholder="Search AC units and zones"
       filtering={true}
     >

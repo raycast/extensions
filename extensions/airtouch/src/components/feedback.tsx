@@ -23,7 +23,7 @@ export function StateErrorView({ error, onRetry }: StateErrorViewProps) {
         "",
         message,
         "",
-        "Check the **Console IP Address** and **Console Port** in the extension preferences, and make sure this Mac is on the same network as the AirTouch console.",
+        "Check the **Console IP Address** and **Console Port** in the extension preferences, and make sure this computer is on the same network as the AirTouch console.",
       ].join("\n")}
       actions={
         <ActionPanel>
@@ -33,7 +33,11 @@ export function StateErrorView({ error, onRetry }: StateErrorViewProps) {
             icon={Icon.Gear}
             onAction={openExtensionPreferences}
           />
-          <Action.CopyToClipboard title="Copy Error" content={message} />
+          <Action.CopyToClipboard
+            title="Copy Error"
+            icon={Icon.CopyClipboard}
+            content={message}
+          />
         </ActionPanel>
       }
     />

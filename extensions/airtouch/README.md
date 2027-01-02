@@ -6,7 +6,7 @@ This extension uses the shared JavaScript SDK and protocol implementation from [
 
 ## Setup
 
-- Make sure your Mac is on the same network as the AirTouch console.
+- Make sure your computer is on the same network as the AirTouch console.
 - Open **Raycast → Extensions → AirTouch**.
 - Enter the console's LAN IP address, or leave **Console IP Address** blank to discover it automatically.
 - Leave **Console Driver** on **Auto Detect**, or choose AirTouch 2/2+, AirTouch 4 or AirTouch 5 explicitly.
@@ -21,7 +21,7 @@ This extension uses the shared JavaScript SDK and protocol implementation from [
 - **Control Zones** — open or close zones and adjust dampers.
 - **Discover Consoles** — find AirTouch consoles on the local network.
 - **Toggle Power** — quickly turn the configured AC unit on or off.
-- **Menu Bar Status** — optional menu bar item with live status and quick controls.
+- **Menu Bar Status** — optional macOS menu bar item with live status and quick controls.
 
 ## Widgets
 

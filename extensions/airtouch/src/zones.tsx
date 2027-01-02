@@ -18,11 +18,7 @@ export default function Command() {
 
   const zones = data?.zones ?? [];
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle="Control Zones"
-      searchBarPlaceholder="Search zones"
-    >
+    <List isLoading={isLoading} searchBarPlaceholder="Search zones">
       {error ? (
         <List.Section title="Connection">
           <RefreshErrorItem error={error} onRetry={revalidate} />

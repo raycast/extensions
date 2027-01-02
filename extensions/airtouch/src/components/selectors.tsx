@@ -16,7 +16,7 @@ import {
   type AcState,
   type FanSpeed,
 } from "@oscartbeaumont/airtouch";
-import { runControlAction } from "../lib/actions";
+import { runControlAction, toError } from "../lib/actions";
 import { getConfig, getDefaultAcId } from "../lib/config";
 import {
   acIcon,
@@ -51,12 +51,14 @@ interface ModeListProps {
   acId?: number;
   onDone?: () => void;
   closeOnSuccess?: boolean;
+  standalone?: boolean;
 }
 
 export function ModeList({
   acId,
   onDone,
   closeOnSuccess = false,
+  standalone = false,
 }: ModeListProps) {
   const { data, isLoading, error, revalidate } = useAirTouchState();
   const { pop } = useNavigation();
@@ -65,10 +67,27 @@ export function ModeList({
     return <StateErrorView error={error} onRetry={revalidate} />;
 
   const acs = data?.acs ?? [];
-  const ac: AcState | undefined =
-    acs.find((candidate) => candidate.id === acId) ??
-    acs.find((candidate) => candidate.id === getDefaultAcId()) ??
-    acs[0];
+  let ac: AcState | undefined;
+  if (acId !== undefined) {
+    ac = acs.find((candidate) => candidate.id === acId);
+  } else {
+    try {
+      const defaultAcId = getDefaultAcId();
+      ac = acs.find((candidate) => candidate.id === defaultAcId);
+    } catch (error) {
+      return <StateErrorView error={toError(error)} onRetry={revalidate} />;
+    }
+    if (!ac && data && !isLoading && acs.length > 0) {
+      return (
+        <StateErrorView
+          error={
+            new Error("The configured AC unit was not reported by the console.")
+          }
+          onRetry={revalidate}
+        />
+      );
+    }
+  }
 
   const applyMode = async (mode: AcSetMode) => {
     if (!ac) return;
@@ -96,7 +115,9 @@ export function ModeList({
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={ac ? `Mode — ${ac.name}` : "Set Mode"}
+      navigationTitle={
+        standalone ? undefined : ac ? `Mode — ${ac.name}` : "Set Mode"
+      }
       searchBarPlaceholder="Filter modes"
     >
       {ac && ac.capabilitiesKnown && ac.supportedModes.length > 0 ? (
@@ -154,12 +175,14 @@ interface FanSpeedListProps {
   acId?: number;
   onDone?: () => void;
   closeOnSuccess?: boolean;
+  standalone?: boolean;
 }
 
 export function FanSpeedList({
   acId,
   onDone,
   closeOnSuccess = false,
+  standalone = false,
 }: FanSpeedListProps) {
   const { data, isLoading, error, revalidate } = useAirTouchState();
   const { pop } = useNavigation();
@@ -168,10 +191,27 @@ export function FanSpeedList({
     return <StateErrorView error={error} onRetry={revalidate} />;
 
   const acs = data?.acs ?? [];
-  const ac: AcState | undefined =
-    acs.find((candidate) => candidate.id === acId) ??
-    acs.find((candidate) => candidate.id === getDefaultAcId()) ??
-    acs[0];
+  let ac: AcState | undefined;
+  if (acId !== undefined) {
+    ac = acs.find((candidate) => candidate.id === acId);
+  } else {
+    try {
+      const defaultAcId = getDefaultAcId();
+      ac = acs.find((candidate) => candidate.id === defaultAcId);
+    } catch (error) {
+      return <StateErrorView error={toError(error)} onRetry={revalidate} />;
+    }
+    if (!ac && data && !isLoading && acs.length > 0) {
+      return (
+        <StateErrorView
+          error={
+            new Error("The configured AC unit was not reported by the console.")
+          }
+          onRetry={revalidate}
+        />
+      );
+    }
+  }
 
   const applyFanSpeed = async (fanSpeed: FanSpeed) => {
     if (!ac) return;
@@ -193,7 +233,9 @@ export function FanSpeedList({
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={ac ? `Fan Speed — ${ac.name}` : "Set Fan Speed"}
+      navigationTitle={
+        standalone ? undefined : ac ? `Fan Speed — ${ac.name}` : "Set Fan Speed"
+      }
       searchBarPlaceholder="Filter fan speeds"
     >
       {ac && ac.capabilitiesKnown && ac.supportedFanSpeeds.length > 0 ? (
@@ -251,26 +293,17 @@ export function FanSpeedList({
 }
 
 interface AcChooserProps {
-  title: string;
   description: string;
   renderTarget: (acId: number, onDone: () => void) => ReactNode;
 }
 
-export function AcChooser({
-  title,
-  description,
-  renderTarget,
-}: AcChooserProps) {
+export function AcChooser({ description, renderTarget }: AcChooserProps) {
   const { data, isLoading, error, revalidate } = useAirTouchState();
   if (error && !data)
     return <StateErrorView error={error} onRetry={revalidate} />;
   const acs = data?.acs ?? [];
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle={title}
-      searchBarPlaceholder="Filter AC units"
-    >
+    <List isLoading={isLoading} searchBarPlaceholder="Filter AC units">
       {acs.map((ac) => (
         <List.Item
           key={ac.id}
@@ -314,16 +347,19 @@ export function ModeCommand() {
   if (error && !data)
     return <StateErrorView error={error} onRetry={revalidate} />;
   const acs = data?.acs ?? [];
-  if (isLoading && !data)
-    return <List isLoading={true} navigationTitle="Set Mode" />;
+  if (isLoading && !data) return <List isLoading={true} />;
   if (acs.length === 1) {
     return (
-      <ModeList acId={acs[0]!.id} onDone={revalidate} closeOnSuccess={true} />
+      <ModeList
+        acId={acs[0]!.id}
+        onDone={revalidate}
+        closeOnSuccess={true}
+        standalone={true}
+      />
     );
   }
   return (
     <AcChooser
-      title="Set Mode"
       description="Choose Mode"
       renderTarget={(acId, onDone) => (
         <ModeList acId={acId} onDone={onDone} closeOnSuccess={true} />
@@ -337,20 +373,19 @@ export function FanSpeedCommand() {
   if (error && !data)
     return <StateErrorView error={error} onRetry={revalidate} />;
   const acs = data?.acs ?? [];
-  if (isLoading && !data)
-    return <List isLoading={true} navigationTitle="Set Fan Speed" />;
+  if (isLoading && !data) return <List isLoading={true} />;
   if (acs.length === 1) {
     return (
       <FanSpeedList
         acId={acs[0]!.id}
         onDone={revalidate}
         closeOnSuccess={true}
+        standalone={true}
       />
     );
   }
   return (
     <AcChooser
-      title="Set Fan Speed"
       description="Choose Fan Speed"
       renderTarget={(acId, onDone) => (
         <FanSpeedList acId={acId} onDone={onDone} closeOnSuccess={true} />

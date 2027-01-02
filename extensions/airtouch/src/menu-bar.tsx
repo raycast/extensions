@@ -3,7 +3,6 @@ import {
   Icon,
   LaunchType,
   MenuBarExtra,
-  launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
 import { useState } from "react";
@@ -19,7 +18,12 @@ import {
   type SetZoneResult,
   type ZoneState,
 } from "@oscartbeaumont/airtouch";
-import { errorMessage, runControlAction } from "./lib/actions";
+import {
+  errorMessage,
+  launchCommandWithHud,
+  runControlAction,
+  toError,
+} from "./lib/actions";
 import { getConfig, getDefaultAcId } from "./lib/config";
 import {
   acIcon,
@@ -62,13 +66,17 @@ function AcMenuItems({ ac, setBusy, revalidate }: AcMenuItemsProps) {
     successTitle: (result: SetAirconResult) => string,
   ) => {
     setBusy(true);
-    const result = await runControlAction(
-      pendingTitle,
-      () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
-      successTitle,
-    );
-    if (result) await revalidate();
-    setBusy(false);
+    try {
+      const result = await runControlAction(
+        pendingTitle,
+        () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
+        successTitle,
+        { feedback: "hud" },
+      );
+      if (result) await revalidate();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const setMode = (mode: AcSetMode) =>
@@ -167,7 +175,7 @@ function AcMenuItems({ ac, setBusy, revalidate }: AcMenuItemsProps) {
               title="Set Exact Temperature…"
               icon={Icon.Pencil}
               onAction={() =>
-                launchCommand({
+                launchCommandWithHud({
                   name: "temperature",
                   type: LaunchType.UserInitiated,
                   context: { acId: ac.id },
@@ -239,9 +247,17 @@ export default function Command() {
   const [busy, setBusy] = useState(false);
   const acs = data?.acs ?? [];
   const zones = data?.zones ?? [];
-  const preferredAcId = getDefaultAcId();
+  let preferredAcId: number | undefined;
+  let preferenceError: Error | undefined;
+  try {
+    preferredAcId = getDefaultAcId();
+  } catch (error) {
+    preferenceError = toError(error);
+  }
   const preferredAc =
-    acs.find((candidate) => candidate.id === preferredAcId) ?? acs[0];
+    preferredAcId === undefined
+      ? undefined
+      : acs.find((candidate) => candidate.id === preferredAcId);
 
   const runZone = async (
     zone: ZoneState,
@@ -250,13 +266,17 @@ export default function Command() {
     successTitle: (result: SetZoneResult) => string,
   ) => {
     setBusy(true);
-    const result = await runControlAction(
-      pendingTitle,
-      () => setZone(getConfig, { zone: zone.id, ...request }),
-      successTitle,
-    );
-    if (result) await revalidate();
-    setBusy(false);
+    try {
+      const result = await runControlAction(
+        pendingTitle,
+        () => setZone(getConfig, { zone: zone.id, ...request }),
+        successTitle,
+        { feedback: "hud" },
+      );
+      if (result) await revalidate();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const duplicateZoneNames = new Set<string>();
@@ -269,6 +289,37 @@ export default function Command() {
     duplicateZoneNames.has(zone.name)
       ? `${zone.name} #${zone.id} · ${zone.on ? "On" : "Off"} · ${zone.damper}%`
       : `${zone.name} · ${zone.on ? "On" : "Off"} · ${zone.damper}%`;
+
+  if (preferenceError) {
+    return (
+      <MenuBarExtra
+        icon={Icon.Warning}
+        title="AirTouch"
+        tooltip={preferenceError.message}
+        isLoading={isLoading || busy}
+      >
+        <MenuBarExtra.Item
+          title="Invalid preference"
+          subtitle={preferenceError.message}
+        />
+        <MenuBarExtra.Item
+          title="Open Status"
+          icon={Icon.AppWindowList}
+          onAction={() =>
+            launchCommandWithHud({
+              name: "status",
+              type: LaunchType.UserInitiated,
+            })
+          }
+        />
+        <MenuBarExtra.Item
+          title="Preferences…"
+          icon={Icon.Gear}
+          onAction={openExtensionPreferences}
+        />
+      </MenuBarExtra>
+    );
+  }
 
   if (error && !data) {
     return (
@@ -297,13 +348,35 @@ export default function Command() {
   }
 
   if (!preferredAc) {
+    const hasReportedUnits = acs.length > 0 && preferredAcId !== undefined;
     return (
       <MenuBarExtra
-        icon={Icon.Temperature}
+        icon={hasReportedUnits ? Icon.Warning : Icon.Temperature}
         title="AirTouch"
         isLoading={isLoading || busy}
       >
-        <MenuBarExtra.Item title="No AC units reported" />
+        {hasReportedUnits ? (
+          <>
+            <MenuBarExtra.Item
+              title={`AC unit ${preferredAcId} is not reported`}
+              subtitle={`Reported units: ${acs
+                .map((unit) => `${unit.name} (ID ${unit.id})`)
+                .join(", ")}`}
+            />
+            <MenuBarExtra.Item
+              title="Open Status"
+              icon={Icon.AppWindowList}
+              onAction={() =>
+                launchCommandWithHud({
+                  name: "status",
+                  type: LaunchType.UserInitiated,
+                })
+              }
+            />
+          </>
+        ) : (
+          <MenuBarExtra.Item title="No AC units reported" />
+        )}
         <MenuBarExtra.Item
           title="Refresh"
           icon={Icon.ArrowClockwise}
@@ -406,7 +479,10 @@ export default function Command() {
             title="Manage Zones…"
             icon={Icon.House}
             onAction={() =>
-              launchCommand({ name: "zones", type: LaunchType.UserInitiated })
+              launchCommandWithHud({
+                name: "zones",
+                type: LaunchType.UserInitiated,
+              })
             }
           />
         </MenuBarExtra.Section>
@@ -416,7 +492,10 @@ export default function Command() {
           title="Open Status"
           icon={Icon.AppWindowList}
           onAction={() =>
-            launchCommand({ name: "status", type: LaunchType.UserInitiated })
+            launchCommandWithHud({
+              name: "status",
+              type: LaunchType.UserInitiated,
+            })
           }
         />
         <MenuBarExtra.Item

@@ -74,19 +74,28 @@ export function AcItem({ ac, revalidate }: AcItemProps) {
               title="Change Temperature…"
               icon={Icon.Temperature}
               target={<TemperatureForm acId={ac.id} onDone={revalidate} />}
-              shortcut={{ modifiers: ["cmd"], key: "t" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd"], key: "t" },
+                Windows: { modifiers: ["ctrl"], key: "t" },
+              }}
             />
             <Action.Push
               title="Change Mode…"
               icon={modeIcon(ac.mode)}
               target={<ModeList acId={ac.id} onDone={revalidate} />}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "m" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "m" },
+              }}
             />
             <Action.Push
               title="Change Fan Speed…"
               icon={Icon.Wind}
               target={<FanSpeedList acId={ac.id} onDone={revalidate} />}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "f" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "f" },
+              }}
             />
           </ActionPanel.Section>
           <ActionPanel.Section>
@@ -154,7 +163,10 @@ export function ZoneItem({ zone, revalidate }: ZoneItemProps) {
               title="Set Damper…"
               icon={Icon.SettingsSlider}
               target={<ZoneDamperForm zoneId={zone.id} onDone={revalidate} />}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd"], key: "d" },
+                Windows: { modifiers: ["ctrl"], key: "d" },
+              }}
             />
             <Action
               title="Open Damper Fully (100%)"

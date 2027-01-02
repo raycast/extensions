@@ -7,7 +7,8 @@ import {
   openExtensionPreferences,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useForm } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import {
   AC_SET_MODES,
   formatNumber,
@@ -15,9 +16,10 @@ import {
   setZone,
   type AcMode,
   type AcSetMode,
+  type AcState,
   type ZoneState,
 } from "@oscartbeaumont/airtouch";
-import { runControlAction } from "../lib/actions";
+import { runControlAction, toError } from "../lib/actions";
 import { getConfig, getDefaultAcId } from "../lib/config";
 import { acSubtitle, formatMode, formatTemperature } from "../lib/format";
 import { useAirTouchState } from "../lib/state";
@@ -33,6 +35,22 @@ interface TemperatureFormProps {
   standalone?: boolean;
 }
 
+interface TemperatureFormValues {
+  acId: string;
+  mode: string;
+  temperature: string;
+}
+
+function validateDamper(value: string | undefined): string | undefined {
+  const trimmed = (value ?? "").trim();
+  if (trimmed === "") return "Enter a damper percentage from 0 to 100.";
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
+    return "Enter a whole number from 0 to 100.";
+  }
+  return undefined;
+}
+
 export function TemperatureForm({
   acId,
   onDone,
@@ -40,37 +58,132 @@ export function TemperatureForm({
 }: TemperatureFormProps) {
   const { data, isLoading, error, revalidate } = useAirTouchState();
   const { pop } = useNavigation();
-  const [selectedAcId, setSelectedAcId] = useState("");
-  const [selectedMode, setSelectedMode] = useState("keep");
-  const [temperatureText, setTemperatureText] = useState("");
-  const [touched, setTouched] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [selectionError, setSelectionError] = useState<Error | undefined>();
+  const validationContext = useRef<{
+    ac?: AcState;
+    requestedMode?: AcSetMode;
+  }>({});
+
+  const form = useForm<TemperatureFormValues>({
+    initialValues: { acId: "", mode: "keep", temperature: "" },
+    validation: {
+      temperature: (value) => {
+        const { ac, requestedMode } = validationContext.current;
+        if (!ac) return undefined;
+        const validation = validateSetpointForAc(
+          value ?? "",
+          ac,
+          requestedMode,
+          { required: true },
+        );
+        return validation.ok ? undefined : validation.error;
+      },
+    },
+    onSubmit: async (values) => {
+      const acs = data?.acs ?? [];
+      const ac =
+        acs.find((candidate) => String(candidate.id) === values.acId) ?? acs[0];
+      if (!ac) return false;
+      const requestedMode =
+        values.mode !== "keep" && values.mode !== ""
+          ? (values.mode as AcSetMode)
+          : undefined;
+      const validation = validateSetpointForAc(
+        values.temperature,
+        ac,
+        requestedMode,
+        { required: true },
+      );
+      if (!validation.ok) return false;
+      const setpoint = validation.value;
+      if (setpoint === undefined) return false;
+
+      setSubmitting(true);
+      try {
+        const result = await runControlAction(
+          "Updating temperature…",
+          () =>
+            setAirConditioner(getConfig, {
+              acId: ac.id,
+              mode: requestedMode,
+              setpoint,
+            }),
+          (outcome) =>
+            `${outcome.ac.name} set to ${formatTemperature(outcome.ac.setpoint)}`,
+        );
+        if (!result) return false;
+        await revalidate();
+        onDone?.();
+        if (result.verified) {
+          if (standalone) await closeMainWindow();
+          else pop();
+        }
+        return true;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+  const {
+    handleSubmit,
+    itemProps,
+    reset,
+    setValidationError,
+    setValue,
+    values,
+  } = form;
 
   useEffect(() => {
     if (!data || initialized) return;
-    const preferredId = acId ?? getDefaultAcId();
-    const ac =
-      data.acs.find((candidate) => candidate.id === preferredId) ?? data.acs[0];
-    if (!ac) return;
-    setSelectedAcId(String(ac.id));
-    setTemperatureText(ac.setpoint === null ? "" : formatNumber(ac.setpoint));
-    setSelectedMode("keep");
-    setTouched(false);
+    let preferredId = acId;
+    if (preferredId === undefined) {
+      try {
+        preferredId = getDefaultAcId();
+      } catch (error) {
+        setSelectionError(toError(error));
+        return;
+      }
+    }
+    const ac = data.acs.find((candidate) => candidate.id === preferredId);
+    if (!ac) {
+      setSelectionError(
+        new Error(
+          acId === undefined
+            ? `The configured AC unit (ID ${preferredId}) was not reported by the console.`
+            : `AC unit (ID ${preferredId}) was not reported by the console.`,
+        ),
+      );
+      return;
+    }
+    reset({
+      acId: String(ac.id),
+      mode: "keep",
+      temperature: ac.setpoint === null ? "" : formatNumber(ac.setpoint),
+    });
     setInitialized(true);
-  }, [acId, data, initialized]);
+  }, [acId, data, initialized, reset]);
 
+  if (selectionError) {
+    return <StateErrorView error={selectionError} onRetry={revalidate} />;
+  }
   if (error && !data) {
     return <StateErrorView error={error} onRetry={revalidate} />;
   }
 
   const acs = data?.acs ?? [];
   const ac =
-    acs.find((candidate) => String(candidate.id) === selectedAcId) ?? acs[0];
+    acs.find((candidate) => String(candidate.id) === values.acId) ?? acs[0];
 
   if (!ac) {
     if (isLoading || !data) {
-      return <Form isLoading={true} navigationTitle="Set Temperature" />;
+      return (
+        <Form
+          isLoading={true}
+          navigationTitle={standalone ? undefined : "Set Temperature"}
+        />
+      );
     }
     return (
       <StateErrorView
@@ -81,59 +194,28 @@ export function TemperatureForm({
   }
 
   const requestedMode =
-    selectedMode !== "keep" && selectedMode !== ""
-      ? (selectedMode as AcSetMode)
+    values.mode !== "keep" && values.mode !== ""
+      ? (values.mode as AcSetMode)
       : undefined;
+  validationContext.current = { ac, requestedMode };
   const effectiveMode: AcMode = requestedMode ?? ac.mode;
   const range = setpointRangeForTarget(ac, requestedMode);
-  const validation = validateSetpointForAc(temperatureText, ac, requestedMode, {
-    required: true,
-  });
-  const validationError =
-    touched && !validation.ok ? validation.error : undefined;
   const supportsModeSelection =
     ac.capabilitiesKnown && ac.supportedModes.length > 0;
   const rangeText = range
     ? `${range.min}–${range.max}°C`
     : "cool and heat ranges do not overlap";
 
-  const submit = async () => {
-    setTouched(true);
-    if (!validation.ok) return false;
-    if (validation.value === undefined) return false;
-    setSubmitting(true);
-    const result = await runControlAction(
-      "Updating temperature…",
-      () =>
-        setAirConditioner(getConfig, {
-          acId: ac.id,
-          mode: requestedMode,
-          setpoint: validation.value,
-        }),
-      (outcome) =>
-        `${outcome.ac.name} set to ${formatTemperature(outcome.ac.setpoint)}`,
-    );
-    setSubmitting(false);
-    if (!result) return false;
-    await revalidate();
-    onDone?.();
-    if (result.verified) {
-      if (standalone) await closeMainWindow();
-      else pop();
-    }
-    return true;
-  };
-
   return (
     <Form
       isLoading={isLoading || submitting}
-      navigationTitle="Set Temperature"
+      navigationTitle={standalone ? undefined : "Set Temperature"}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Set Temperature"
             icon={Icon.Temperature}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
           <Action
             title="Open Extension Preferences"
@@ -145,21 +227,21 @@ export function TemperatureForm({
     >
       {acs.length > 1 ? (
         <Form.Dropdown
-          id="ac"
+          {...itemProps.acId}
           title="AC Unit"
-          value={String(ac.id)}
           onChange={(value) => {
             const next = acs.find(
               (candidate) => String(candidate.id) === value,
             );
-            setSelectedAcId(value);
-            setSelectedMode("keep");
-            setTouched(false);
-            if (next) {
-              setTemperatureText(
-                next.setpoint === null ? "" : formatNumber(next.setpoint),
-              );
-            }
+            reset({
+              acId: value,
+              mode: "keep",
+              temperature: next
+                ? next.setpoint === null
+                  ? ""
+                  : formatNumber(next.setpoint)
+                : "",
+            });
           }}
         >
           {acs.map((candidate) => (
@@ -172,12 +254,11 @@ export function TemperatureForm({
         </Form.Dropdown>
       ) : null}
       <Form.Dropdown
-        id="mode"
+        {...itemProps.mode}
         title="Mode"
-        value={selectedMode}
         onChange={(value) => {
-          setSelectedMode(value);
-          setTouched(false);
+          setValue("mode", value);
+          setValidationError("temperature", undefined);
         }}
       >
         <Form.Dropdown.Item
@@ -197,14 +278,10 @@ export function TemperatureForm({
           : null}
       </Form.Dropdown>
       <Form.TextField
-        id="temperature"
+        {...itemProps.temperature}
         title="Target Temperature"
         placeholder="22.5"
         autoFocus={true}
-        value={temperatureText}
-        error={validationError}
-        onChange={(value) => setTemperatureText(value)}
-        onBlur={() => setTouched(true)}
         info={`${formatMode(effectiveMode)} range: ${rangeText}`}
       />
       <Form.Description title="Current" text={acSubtitle(ac)} />
@@ -231,23 +308,63 @@ interface ZoneDamperFormProps {
   onDone?: () => void;
 }
 
+interface ZoneDamperFormValues {
+  damper: string;
+}
+
 export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
   const { data, isLoading, error, revalidate } = useAirTouchState();
   const { pop } = useNavigation();
-  const [damperText, setDamperText] = useState("");
-  const [touched, setTouched] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const form = useForm<ZoneDamperFormValues>({
+    initialValues: { damper: "" },
+    validation: {
+      damper: validateDamper,
+    },
+    onSubmit: async (values) => {
+      const zones = data?.zones ?? [];
+      const zone =
+        zones.find((candidate) => candidate.id === zoneId) ?? zones[0];
+      if (!zone) return false;
+      const parsedDamper = Number(values.damper.trim());
+      if (
+        !Number.isInteger(parsedDamper) ||
+        parsedDamper < 0 ||
+        parsedDamper > 100
+      ) {
+        return false;
+      }
+
+      setSubmitting(true);
+      try {
+        const result = await runControlAction(
+          `Setting ${zone.name} damper…`,
+          () => setZone(getConfig, { zone: zone.id, damper: parsedDamper }),
+          (outcome) =>
+            `${outcome.zone.name} damper set to ${outcome.zone.damper}%`,
+        );
+        if (!result) return false;
+        await revalidate();
+        onDone?.();
+        if (result.verified) pop();
+        return true;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+  const { handleSubmit, itemProps, reset } = form;
 
   useEffect(() => {
     if (!data || initialized) return;
     const zone =
       data.zones.find((candidate) => candidate.id === zoneId) ?? data.zones[0];
     if (!zone) return;
-    setDamperText(String(zone.damper));
-    setTouched(false);
+    reset({ damper: String(zone.damper) });
     setInitialized(true);
-  }, [data, initialized, zoneId]);
+  }, [data, initialized, reset, zoneId]);
 
   if (error && !data) {
     return <StateErrorView error={error} onRetry={revalidate} />;
@@ -269,18 +386,6 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
     );
   }
 
-  const trimmed = damperText.trim();
-  const parsedDamper = Number(trimmed);
-  const validationError =
-    trimmed === ""
-      ? "Enter a damper percentage from 0 to 100."
-      : !Number.isInteger(parsedDamper) ||
-          parsedDamper < 0 ||
-          parsedDamper > 100
-        ? "Enter a whole number from 0 to 100."
-        : undefined;
-  const shownError = touched ? validationError : undefined;
-
   const toggleZone = async () => {
     const target = zone.on ? "off" : "on";
     const result = await runControlAction(
@@ -295,23 +400,6 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
     if (result.verified) pop();
   };
 
-  const submit = async () => {
-    setTouched(true);
-    if (validationError) return false;
-    setSubmitting(true);
-    const result = await runControlAction(
-      `Setting ${zone.name} damper…`,
-      () => setZone(getConfig, { zone: zone.id, damper: parsedDamper }),
-      (outcome) => `${outcome.zone.name} damper set to ${outcome.zone.damper}%`,
-    );
-    setSubmitting(false);
-    if (!result) return false;
-    await revalidate();
-    onDone?.();
-    if (result.verified) pop();
-    return true;
-  };
-
   return (
     <Form
       isLoading={isLoading || submitting}
@@ -321,7 +409,7 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
           <Action.SubmitForm
             title="Set Damper"
             icon={Icon.SettingsSlider}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
           <Action
             title={zone.on ? "Turn Zone off" : "Turn Zone on"}
@@ -337,14 +425,10 @@ export function ZoneDamperForm({ zoneId, onDone }: ZoneDamperFormProps) {
       }
     >
       <Form.TextField
-        id="damper"
+        {...itemProps.damper}
         title="Damper Opening (%)"
         placeholder="0–100"
         autoFocus={true}
-        value={damperText}
-        error={shownError}
-        onChange={(value) => setDamperText(value)}
-        onBlur={() => setTouched(true)}
         info="0 is fully closed, 100 is fully open"
       />
       <Form.Description title="Zone" text={zone.name} />

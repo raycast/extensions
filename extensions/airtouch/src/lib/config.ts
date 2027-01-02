@@ -7,15 +7,6 @@ import {
   type DriverId,
 } from "@oscartbeaumont/airtouch";
 
-interface RawPreferences {
-  host?: string;
-  port?: string;
-  driver?: string;
-  acId?: string;
-  timeoutMs?: string;
-  verifyTimeoutMs?: string;
-}
-
 function parseIntegerPreference(
   raw: string | undefined,
   fallback: number,
@@ -33,8 +24,20 @@ function parseIntegerPreference(
   return value;
 }
 
+function parseDefaultAcId(raw: string | undefined): number {
+  const trimmed = raw?.trim() ?? "";
+  if (trimmed === "") return 0;
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 0 || value >= Limits.MAX_ACS) {
+    throw new AirTouchError(
+      `Default AC Unit ID must be an integer from 0 to ${Limits.MAX_ACS - 1} (got "${raw}"). Check the AirTouch extension preferences.`,
+    );
+  }
+  return value;
+}
+
 export function configFromPreferences(
-  preferences: RawPreferences,
+  preferences: Preferences,
 ): AirTouchConfig {
   const rawHost = preferences.host?.trim();
   const rawPort = preferences.port?.trim();
@@ -77,20 +80,19 @@ export function configFromPreferences(
 }
 
 export function getConfig(): AirTouchConfig {
-  return configFromPreferences(getPreferenceValues<RawPreferences>());
+  const preferences = getPreferenceValues<Preferences>();
+  parseDefaultAcId(preferences.acId);
+  return configFromPreferences(preferences);
 }
 
 export function getDefaultAcId(): number {
-  const preferences = getPreferenceValues<RawPreferences>();
-  const parsed = Number(preferences.acId?.trim() || "0");
-  if (!Number.isInteger(parsed) || parsed < 0 || parsed >= Limits.MAX_ACS)
-    return 0;
-  return parsed;
+  const preferences = getPreferenceValues<Preferences>();
+  return parseDefaultAcId(preferences.acId);
 }
 
 /** Stable cache key for the configured console, without validating numeric fields. */
 export function getConfigKey(): string {
-  const preferences = getPreferenceValues<RawPreferences>();
+  const preferences = getPreferenceValues<Preferences>();
   const host = preferences.host?.trim() || "auto";
   const port = preferences.port?.trim() || "default";
   const driver = preferences.driver?.trim() || "auto";

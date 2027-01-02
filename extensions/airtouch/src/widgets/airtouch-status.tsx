@@ -7,7 +7,6 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useState } from "react";
 import {
   formatNumber,
   setAirConditioner,
@@ -34,7 +33,6 @@ function openStatus() {
 
 export default function AirTouchStatusWidget() {
   const { data, isLoading, error, revalidate } = useAirTouchState();
-  const [busy, setBusy] = useState(false);
   const acs = data?.acs ?? [];
 
   const runAc = async (
@@ -43,17 +41,12 @@ export default function AirTouchStatusWidget() {
     request: AcRequest,
     successTitle: (result: AcState) => string,
   ) => {
-    setBusy(true);
-    try {
-      const result = await runControlAction(
-        pendingTitle,
-        () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
-        (outcome) => successTitle(outcome.ac),
-      );
-      if (result) await revalidate();
-    } finally {
-      setBusy(false);
-    }
+    const result = await runControlAction(
+      pendingTitle,
+      () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
+      (outcome) => successTitle(outcome.ac),
+    );
+    if (result) await revalidate();
   };
 
   const togglePower = (ac: AcState) =>
@@ -74,7 +67,7 @@ export default function AirTouchStatusWidget() {
 
   return (
     <Widget.List
-      isLoading={isLoading || busy}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
@@ -96,89 +89,100 @@ export default function AirTouchStatusWidget() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState
-        title={error ? "Couldn't reach AirTouch" : "No AirTouch state reported"}
-        subtitle={
-          error
-            ? errorMessage(error)
-            : "Check the console is connected on the local network"
-        }
-      />
-      {acs.map((ac) => {
-        const range = ac.capabilitiesKnown ? setpointRangeForTarget(ac) : null;
-        const current = ac.setpoint;
-        const warmer =
-          range && current !== null
-            ? clampTemperature(current + 0.5, range)
-            : null;
-        const cooler =
-          range && current !== null
-            ? clampTemperature(current - 0.5, range)
-            : null;
-        const title =
-          current !== null
-            ? `Target ${formatNumber(current)}°C`
-            : "Air conditioner";
-        const subtitle = `${ac.on ? "On" : "Off"} · ${formatMode(ac.mode)} · Fan ${formatFanSpeed(ac.fanSpeed)}`;
-        const accessories: Widget.Accessory[] = [];
-        if (ac.temperature !== null) {
-          accessories.push({
-            text: `${formatTemperature(ac.temperature)} room`,
-            icon: Icon.Temperature,
-            tooltip: "Room temperature",
-          });
-        }
-
-        return (
-          <Widget.List.Item
-            key={`ac-${ac.id}`}
-            id={`ac-${ac.id}`}
-            title={title}
-            subtitle={subtitle}
-            icon={acIcon(ac)}
-            accessories={accessories}
-            actions={
-              <ActionPanel>
-                <Action
-                  title="Open AirTouch"
-                  icon={Icon.AppWindowList}
-                  onAction={() => openStatus()}
-                />
-                <Action
-                  title={ac.on ? "Turn off" : "Turn on"}
-                  icon={Icon.Power}
-                  onAction={() => togglePower(ac)}
-                />
-                <Action
-                  title="Set Temperature…"
-                  icon={Icon.Temperature}
-                  onAction={() =>
-                    launchCommand({
-                      name: "temperature",
-                      type: LaunchType.UserInitiated,
-                      context: { acId: ac.id },
-                    })
-                  }
-                />
-                {warmer !== null && current !== null && warmer !== current ? (
-                  <Action
-                    title="Warmer"
-                    icon={Icon.ArrowUp}
-                    onAction={() => setSetpoint(ac, warmer)}
-                  />
-                ) : null}
-                {cooler !== null && current !== null && cooler !== current ? (
-                  <Action
-                    title="Cooler"
-                    icon={Icon.ArrowDown}
-                    onAction={() => setSetpoint(ac, cooler)}
-                  />
-                ) : null}
-              </ActionPanel>
+      {error ? (
+        <Widget.EmptyState
+          title="Couldn't reach AirTouch"
+          subtitle={errorMessage(error)}
+        />
+      ) : (
+        <Widget.EmptyState
+          title="No AirTouch state reported"
+          subtitle="Check the console is connected on the local network"
+        />
+      )}
+      {!error
+        ? acs.map((ac) => {
+            const range = ac.capabilitiesKnown
+              ? setpointRangeForTarget(ac)
+              : null;
+            const current = ac.setpoint;
+            const warmer =
+              range && current !== null
+                ? clampTemperature(current + 0.5, range)
+                : null;
+            const cooler =
+              range && current !== null
+                ? clampTemperature(current - 0.5, range)
+                : null;
+            const title =
+              current !== null
+                ? `Target ${formatNumber(current)}°C`
+                : "Air conditioner";
+            const subtitle = `${ac.on ? "On" : "Off"} · ${formatMode(ac.mode)} · Fan ${formatFanSpeed(ac.fanSpeed)}`;
+            const accessories: Widget.Accessory[] = [];
+            if (ac.temperature !== null) {
+              accessories.push({
+                text: `${formatTemperature(ac.temperature)} room`,
+                icon: Icon.Temperature,
+                tooltip: "Room temperature",
+              });
             }
-          />
-        );
-      })}
+
+            return (
+              <Widget.List.Item
+                key={`ac-${ac.id}`}
+                id={`ac-${ac.id}`}
+                title={title}
+                subtitle={subtitle}
+                icon={acIcon(ac)}
+                accessories={accessories}
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Open AirTouch"
+                      icon={Icon.AppWindowList}
+                      onAction={() => openStatus()}
+                    />
+                    <Action
+                      title={ac.on ? "Turn off" : "Turn on"}
+                      icon={Icon.Power}
+                      onAction={() => togglePower(ac)}
+                    />
+                    <Action
+                      title="Set Temperature…"
+                      icon={Icon.Temperature}
+                      onAction={() =>
+                        launchCommand({
+                          name: "temperature",
+                          type: LaunchType.UserInitiated,
+                          context: { acId: ac.id },
+                        })
+                      }
+                    />
+                    {warmer !== null &&
+                    current !== null &&
+                    warmer !== current ? (
+                      <Action
+                        title="Warmer"
+                        icon={Icon.ArrowUp}
+                        onAction={() => setSetpoint(ac, warmer)}
+                      />
+                    ) : null}
+                    {cooler !== null &&
+                    current !== null &&
+                    cooler !== current ? (
+                      <Action
+                        title="Cooler"
+                        icon={Icon.ArrowDown}
+                        onAction={() => setSetpoint(ac, cooler)}
+                      />
+                    ) : null}
+                  </ActionPanel>
+                }
+              />
+            );
+          })
+        : null}
     </Widget.List>
   );
 }
