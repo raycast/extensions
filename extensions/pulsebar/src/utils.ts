@@ -81,17 +81,17 @@ function renderRingsSVG(
       const dash = ((clamped / 100) * circ).toFixed(1);
       const pctText = `${Math.round(clamped)}%`;
       const sub = g.sub
-        ? `<text x="${cx}" y="97" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="9.5" fill="#8E96A4">${escapeXml(g.sub)}</text>`
+        ? `<text x="${cx}" y="97" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="9.5" fill="#E6E9EF">${escapeXml(g.sub)}</text>`
         : "";
       return `
   <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#8E96A4" stroke-opacity="0.22" stroke-width="6.5"/>
   <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${g.color}" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>
-  <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="-apple-system,SF Pro Display,sans-serif" font-size="14" font-weight="700" fill="#8E96A4">${pctText}</text>
-  <text x="${cx}" y="83" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="600" fill="#8E96A4">${escapeXml(g.label)}</text>${sub}`;
+  <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="-apple-system,SF Pro Display,sans-serif" font-size="14" font-weight="700" fill="#E6E9EF">${pctText}</text>
+  <text x="${cx}" y="83" text-anchor="middle" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="600" fill="#E6E9EF">${escapeXml(g.label)}</text>${sub}`;
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w + 24}" height="${h + 16}" viewBox="0 0 ${w + 24} ${h + 16}"><rect width="100%" height="100%" rx="10" fill="#1F2430"/><g transform="translate(12,8)">${nodes}</g></svg>`;
 }
 
 // Pure local vector quota bar chart (<0.05 ms, zero deps/network)
@@ -108,18 +108,18 @@ function renderQuotaBarsSVG(rows: { label: string; pct: number }[]): string {
       const clamped = Math.max(0, Math.min(100, row.pct));
       const fillW = ((clamped / 100) * barW).toFixed(1);
       const color =
-        clamped >= 85 ? "#EF4444" : clamped >= 65 ? "#F59E0B" : "#10B981";
+        clamped >= 85 ? "#F87171" : clamped >= 65 ? "#FBBF24" : "#34D399";
       const lbl =
         row.label.length > 30 ? `${row.label.slice(0, 29)}…` : row.label;
       return `
-  <text x="0" y="${y + 4}" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="500" fill="#8E96A4">${escapeXml(lbl)}</text>
-  <rect x="${barX}" y="${y - 6}" width="${barW}" height="10" rx="5" fill="#8E96A4" fill-opacity="0.22"/>
+  <text x="0" y="${y + 4}" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="500" fill="#E6E9EF">${escapeXml(lbl)}</text>
+  <rect x="${barX}" y="${y - 6}" width="${barW}" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.18"/>
   <rect x="${barX}" y="${y - 6}" width="${fillW}" height="10" rx="5" fill="${color}"/>
   <text x="${w}" y="${y + 4}" text-anchor="end" font-family="-apple-system,SF Pro Text,sans-serif" font-size="11" font-weight="700" fill="${color}">${Math.round(clamped)}%</text>`;
     })
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w + 24}" height="${h + 16}" viewBox="0 0 ${w + 24} ${h + 16}"><rect width="100%" height="100%" rx="10" fill="#1F2430"/><g transform="translate(12,8)">${nodes}</g></svg>`;
 }
 
 function parseStatusMetadata(raw: string): MetadataItem[] {
@@ -283,7 +283,7 @@ function buildStatusChart(raw: string): string {
   if (!Number.isNaN(diskPct))
     gauges.push({ label: "Disk", pct: diskPct, color: "#06B6D4" });
   if (!Number.isNaN(hitPct))
-    gauges.push({ label: "Cache Hit", pct: hitPct, color: "#10B981" });
+    gauges.push({ label: "Cache Hit", pct: hitPct, color: "#34D399" });
   if (gauges.length === 0) return "";
   return `${svgToMarkdown(renderRingsSVG(gauges), "PulseBar Gauges")}\n\n`;
 }
