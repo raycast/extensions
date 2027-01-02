@@ -1,5 +1,11 @@
 # Hypersonic Changelog
 
+## [Fix tasks not loading] - 2027-01-02
+
+#### Updated
+
+- Fixed tasks not loading when the status groups in Notion are renamed or in another language
+
 ## [Create tasks with details] - 2026-08-03
 
 #### New
