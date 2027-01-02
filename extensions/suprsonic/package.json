@@ -1,0 +1,145 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "suprsonic",
+  "title": "Suprsonic",
+  "description": "Scrape webpages to Markdown, pull YouTube and TikTok transcripts, search Google SERP, enrich companies, and verify emails with one API key.",
+  "icon": "extension-icon.png",
+  "author": "suprsonic",
+  "categories": [
+    "Developer Tools",
+    "Productivity",
+    "Web"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "web scraper",
+    "url to markdown",
+    "youtube transcript",
+    "tiktok transcript",
+    "google search",
+    "serp",
+    "email verifier",
+    "company enrichment",
+    "ai agent",
+    "mcp",
+    "suprsonic"
+  ],
+  "commands": [
+    {
+      "name": "scrape-url",
+      "title": "Scrape URL to Markdown",
+      "subtitle": "Suprsonic",
+      "description": "Extract clean LLM-ready Markdown from any webpage, including JavaScript-rendered pages.",
+      "mode": "view",
+      "keywords": [
+        "markdown",
+        "scrape",
+        "webpage",
+        "extract"
+      ]
+    },
+    {
+      "name": "video-transcript",
+      "title": "Get Video Transcript",
+      "subtitle": "Suprsonic",
+      "description": "Fetch captions and transcripts from any public YouTube or TikTok video URL.",
+      "mode": "view",
+      "keywords": [
+        "youtube",
+        "tiktok",
+        "captions",
+        "subtitles",
+        "transcript"
+      ]
+    },
+    {
+      "name": "google-search",
+      "title": "Google Search (SERP)",
+      "subtitle": "Suprsonic",
+      "description": "Run live Google Search queries, copy links, or scrape any result to Markdown.",
+      "mode": "view",
+      "keywords": [
+        "search",
+        "serp",
+        "google",
+        "research"
+      ]
+    },
+    {
+      "name": "enrich-company",
+      "title": "Enrich Company by Domain",
+      "subtitle": "Suprsonic",
+      "description": "Look up company profile, industry, headcount, tech stack, and links from any domain.",
+      "mode": "view",
+      "keywords": [
+        "company",
+        "enrichment",
+        "b2b",
+        "domain",
+        "leads"
+      ]
+    },
+    {
+      "name": "verify-email",
+      "title": "Verify Email Address",
+      "subtitle": "Suprsonic",
+      "description": "Check real-time SMTP deliverability, MX records, and disposable status for any email address.",
+      "mode": "view",
+      "keywords": [
+        "email",
+        "smtp",
+        "deliverability",
+        "verify",
+        "mx"
+      ]
+    },
+    {
+      "name": "account-status",
+      "title": "Account & Credits",
+      "subtitle": "Suprsonic",
+      "description": "Connect your Suprsonic account in one click (25 free credits), check balance, or top up credits.",
+      "mode": "view",
+      "keywords": [
+        "login",
+        "credits",
+        "balance",
+        "api key",
+        "mcp"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Suprsonic API Key",
+      "description": "Leave empty to sign in via browser (25 free credits, no card), or paste an omk_... key from suprsonic.ai/app/api.",
+      "type": "password",
+      "required": false,
+      "placeholder": "omk_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
