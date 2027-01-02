@@ -5,7 +5,7 @@ All notable changes to this extension will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Larger Mouse and Better Contrast] - {PR_MERGE_DATE}
+## [Larger Mouse and Better Contrast] - 2027-01-02
 
 - The larger mouse appears dark gray on light backgrounds and silver on dark backgrounds.
 
