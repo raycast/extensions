@@ -1,0 +1,267 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "automatio",
+  "title": "Automatio",
+  "description": "Give jobs to the Automatio AI agent in plain words, read the results of your tasks, search the web and read web pages as Markdown.",
+  "icon": "icon.png",
+  "author": "automatio",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "automatio",
+    "ai",
+    "agent",
+    "research",
+    "task",
+    "automation",
+    "web search"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "run-task",
+      "title": "Run Task",
+      "subtitle": "Automatio",
+      "description": "Describe a job in plain words, follow the agent's work and get the finished result.",
+      "mode": "view",
+      "keywords": [
+        "agent",
+        "ai",
+        "research",
+        "ask"
+      ]
+    },
+    {
+      "name": "my-tasks",
+      "title": "My Tasks",
+      "subtitle": "Automatio",
+      "description": "See your tasks, read their results and continue their conversations.",
+      "mode": "view",
+      "keywords": [
+        "agent",
+        "results",
+        "history",
+        "jobs"
+      ]
+    },
+    {
+      "name": "search-web",
+      "title": "Search Web",
+      "subtitle": "Automatio",
+      "description": "Search the web, then open, copy or read the results.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "Search Query",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "read-web-page",
+      "title": "Read Web Page",
+      "subtitle": "Automatio",
+      "description": "Read the main text of a web page as Markdown, and copy or paste it.",
+      "mode": "view",
+      "keywords": [
+        "markdown",
+        "url",
+        "article",
+        "extract"
+      ],
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Web Address",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-web",
+      "title": "Search Web",
+      "description": "Search the web. Returns titles, addresses and short previews of the pages, not their full text."
+    },
+    {
+      "name": "read-web-page",
+      "title": "Read Web Page",
+      "description": "Read the main text of one public web page as Markdown."
+    },
+    {
+      "name": "run-task",
+      "title": "Run Task",
+      "description": "Give a job to the Automatio agent, which can use a web browser, do research, and write and run code. A task can take many minutes: the answer holds the result when the task ends within half a minute, and otherwise the task ID to read it with later."
+    },
+    {
+      "name": "get-task",
+      "title": "Get Task",
+      "description": "Get the status and the result of one Automatio task."
+    },
+    {
+      "name": "list-tasks",
+      "title": "List Tasks",
+      "description": "List the user's latest Automatio tasks, newest first, with their IDs, titles and statuses."
+    }
+  ],
+  "ai": {
+    "instructions": "A task spends the user's Automatio credits: start one only when the user asks for a task or for work that a web search and reading a few pages cannot do. When run-task answers with the status running, say that the task goes on and that the result will be in the My Tasks command; do not call get-task again and again. Name the web pages an answer comes from, as Markdown links.",
+    "evals": [
+      {
+        "input": "@automatio search the web for the opening hours of the Tallinn TV Tower",
+        "mocks": {
+          "search-web": {
+            "results": [
+              {
+                "title": "Opening hours - Tallinn TV Tower",
+                "url": "https://example.com/tv-tower/opening-hours",
+                "description": "The tower is open every day from 10:00 to 18:00."
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-web"
+          },
+          {
+            "not": {
+              "callsTool": "run-task"
+            }
+          },
+          {
+            "includes": "10:00"
+          }
+        ]
+      },
+      {
+        "input": "@automatio read https://example.com/heat-pumps and give me its three main points",
+        "mocks": {
+          "read-web-page": {
+            "title": "Heat Pumps in Cold Climates",
+            "url": "https://example.com/heat-pumps",
+            "content": "# Heat Pumps in Cold Climates\n\nThey keep working at -25 °C. They use a third of the energy of direct electric heating. A good installer matters more than the brand.",
+            "truncated": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "read-web-page",
+              "arguments": {
+                "url": {
+                  "includes": "example.com/heat-pumps"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Lists three points about heat pumps taken from the page"
+          }
+        ]
+      },
+      {
+        "input": "@automatio run a task that compares the prices of five standing desks and makes a table",
+        "mocks": {
+          "run-task": {
+            "taskId": "11111111-2222-3333-4444-555555555555",
+            "status": "running",
+            "note": "The task is still running. Its result will be in the My Tasks command."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "run-task",
+              "arguments": {
+                "goal": {
+                  "includes": "desk"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says that the task is still running and where its result can be read"
+          }
+        ]
+      },
+      {
+        "input": "@automatio what did my last task find?",
+        "mocks": {
+          "list-tasks": {
+            "tasks": [
+              {
+                "taskId": "11111111-2222-3333-4444-555555555555",
+                "title": "Compare five standing desks",
+                "status": "completed",
+                "createdAt": "2026-12-01T09:00:00.000Z"
+              }
+            ]
+          },
+          "get-task": {
+            "taskId": "11111111-2222-3333-4444-555555555555",
+            "status": "completed",
+            "result": "The cheapest of the five desks costs $249.",
+            "creditsSpent": 40
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-tasks"
+          },
+          {
+            "callsTool": {
+              "name": "get-task",
+              "arguments": {
+                "taskId": "11111111-2222-3333-4444-555555555555"
+              }
+            }
+          },
+          {
+            "includes": "249"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Make a key at automatio.ai/integrations, in the API Keys tab. Tick Agent runs for tasks, and Data tools for web search and page reading.",
+      "type": "password",
+      "required": true,
+      "placeholder": "aut_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
