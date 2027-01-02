@@ -1,4 +1,5 @@
 import type { BrowserEntry, Profile } from "../types";
+import { browserEntryId } from "./service-types";
 
 type FileSource = "bookmark" | "history";
 interface CacheStore {
@@ -7,6 +8,10 @@ interface CacheStore {
   remove(key: string): void;
   clear(): void;
 }
+
+const previewKey = (source: FileSource, profile: Profile) =>
+  `${profile.browserId ?? "chrome"}:${profile.id}:${source}`;
+const maxBytes = 48 * 1024;
 
 export class StartupPreviewCache {
   constructor(
@@ -20,12 +25,19 @@ export class StartupPreviewCache {
     limit: number,
   ): BrowserEntry[] | undefined {
     try {
-      const raw = this.store.get(`${profile.id}:${source}`);
-      if (!raw) return;
+      const raw = this.store.get(previewKey(source, profile));
+      if (!raw) {
+        // v2 未区分浏览器，不迁移旧结果。
+        if ((profile.browserId ?? "chrome") === "chrome")
+          this.store.remove(`${profile.id}:${source}`);
+        return;
+      }
+      if (Buffer.byteLength(raw) > maxBytes) throw new Error("INVALID_PREVIEW");
       const value = JSON.parse(raw);
       const age = this.now() - value.savedAt;
       if (
-        value.version !== 2 ||
+        value.version !== 3 ||
+        !Number.isFinite(value.savedAt) ||
         !Number.isFinite(age) ||
         age < 0 ||
         age > 5 * 60_000 ||
@@ -36,8 +48,11 @@ export class StartupPreviewCache {
       const entries = value.entries.map((row: unknown) =>
         restoreEntry(row, source, profile),
       );
-      if (entries.some((row: BrowserEntry | undefined) => !row))
-        throw new Error("INVALID_PREVIEW");
+      const ids = new Set<string>();
+      for (const row of entries) {
+        if (!row || ids.has(row.id)) throw new Error("INVALID_PREVIEW");
+        ids.add(row.id);
+      }
       return entries.slice(0, Math.min(100, limit));
     } catch {
       this.remove(source, profile);
@@ -45,41 +60,57 @@ export class StartupPreviewCache {
     }
   }
 
-  write(source: FileSource, profile: Profile, entries: BrowserEntry[]) {
-    const rows = entries
-      .filter(
-        (row) =>
-          row.source === source &&
-          row.profile?.id === profile.id &&
-          !row.incognito,
-      )
-      .slice(0, 100)
-      .map(({ id, title, url, folder, visitedAt }) => ({
-        id,
-        title,
-        url,
-        folder,
-        visitedAt,
-      }));
+  write(
+    source: FileSource,
+    profile: Profile,
+    entries: BrowserEntry[],
+    budget = maxBytes,
+  ) {
+    const browserId = profile.browserId ?? "chrome";
     try {
-      const raw = JSON.stringify({
-        // 旧预览曾把无标题记录回填成完整 URL，不能沿用到默认 host 搜索。
-        version: 2,
-        savedAt: this.now(),
-        entries: rows,
-      });
-      // 单个来源也有字节上限，异常长网址不挤占整个预览缓存。
-      if (Buffer.byteLength(raw, "utf8") > 128 * 1024)
-        this.remove(source, profile);
-      else this.store.set(`${profile.id}:${source}`, raw);
+      const savedAt = this.now();
+      let remaining =
+        Math.min(maxBytes, budget) -
+        Buffer.byteLength(JSON.stringify({ version: 3, savedAt, entries: [] }));
+      const rows = [];
+      for (const row of entries.slice(0, 100)) {
+        if (remaining <= 0) break;
+        if (
+          row.source !== source ||
+          row.incognito ||
+          row.profile?.id !== profile.id ||
+          (row.browserId ?? browserId) !== browserId ||
+          (row.profile.browserId ?? browserId) !== browserId
+        )
+          continue;
+        const { title, url, folder, visitedAt } = row;
+        const data = {
+          id: browserEntryId(browserId, row.id),
+          title,
+          url,
+          folder,
+          visitedAt,
+        };
+        const bytes =
+          Buffer.byteLength(JSON.stringify(data)) + (rows.length ? 1 : 0);
+        if (bytes > remaining) continue;
+        rows.push(data);
+        remaining -= bytes;
+      }
+      if (rows.length)
+        this.store.set(
+          previewKey(source, profile),
+          JSON.stringify({ version: 3, savedAt, entries: rows }),
+        );
+      else this.remove(source, profile);
     } catch {
-      /* 缓存失败不影响实时数据。 */
+      this.remove(source, profile);
     }
   }
 
   remove(source: FileSource, profile: Profile) {
     try {
-      this.store.remove(`${profile.id}:${source}`);
+      this.store.remove(previewKey(source, profile));
     } catch {
       /* 缓存不可用时继续实时读取。 */
     }
@@ -103,8 +134,16 @@ function restoreEntry(
   if (!value || typeof value !== "object") return;
   const row = value as Partial<BrowserEntry>;
   if (
+    row.incognito ||
+    row.tabId !== undefined ||
+    row.spaceId !== undefined ||
+    row.profile !== undefined ||
+    row.browserId !== undefined ||
+    row.source !== undefined ||
     typeof row.id !== "string" ||
-    !row.id.startsWith(`${source}:${profile.id}:`) ||
+    !row.id.startsWith(
+      browserEntryId(profile.browserId ?? "chrome", `${source}:${profile.id}:`),
+    ) ||
     typeof row.title !== "string" ||
     typeof row.url !== "string"
   )
@@ -116,6 +155,7 @@ function restoreEntry(
     return;
   return {
     id: row.id,
+    ...(profile.browserId && { browserId: profile.browserId }),
     title: row.title,
     url: row.url,
     source,

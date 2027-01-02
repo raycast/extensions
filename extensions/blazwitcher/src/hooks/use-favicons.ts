@@ -10,6 +10,7 @@ import type { SearchResult } from "../types";
 export function useFavicons(
   results: SearchResult[] | undefined,
   version: number,
+  allowCompanion = true,
 ) {
   const localIcons = useMemo(() => new ChromePageIconAdapter(), []);
   useEffect(
@@ -20,14 +21,16 @@ export function useFavicons(
   );
   const adapter = useMemo<BrowserIconAdapter>(
     () =>
-      new RaycastBrowserIconAdapter(
-        {
-          isAvailable: () => environment.canAccess(BrowserExtension),
-          getTabs: () => BrowserExtension.getTabs(),
-        },
-        localIcons,
-      ),
-    [localIcons],
+      !allowCompanion
+        ? localIcons
+        : new RaycastBrowserIconAdapter(
+            {
+              isAvailable: () => environment.canAccess(BrowserExtension),
+              getTabs: () => BrowserExtension.getTabs(),
+            },
+            localIcons,
+          ),
+    [localIcons, allowCompanion],
   );
   const [loaded, setLoaded] = useState<{
     urls: ReadonlyMap<string, string>;
