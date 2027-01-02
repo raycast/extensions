@@ -15,7 +15,7 @@ Raycast client for [Polidict](https://polidict.com), the vocabulary app for keep
 Search for words and get definitions from multiple sources:
 
 - **Your Vocabulary** — words you've already saved
-- **Blueprints** — curated definitions from Polidict's database
+- **Dictionary** — curated definitions from Polidict's database
 - **AI Definitions** — generate definitions when no other source has them. Free Polidict accounts get a daily allowance of AI requests; with Raycast Pro, Raycast AI is used instead
 
 ![Lookup](metadata/polidict-5.png)

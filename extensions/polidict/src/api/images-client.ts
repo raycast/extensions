@@ -1,6 +1,6 @@
 import { RestClient } from "./rest-client";
 
-export type ImageSource = "FLICKR" | "PEXELS" | "UNSPLASH";
+export type ImageSource = "PEXELS" | "UNSPLASH";
 export type ImageSize = "thumbnail" | "normal";
 
 export interface ImageSearchRequest {

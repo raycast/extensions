@@ -13,6 +13,7 @@ import { createApiClient } from "../api";
 import { formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { trainingResultItem } from "../utils/training-result";
 
 interface ListeningTrainingProps {
   items: MixedTrainingItem[];
@@ -64,14 +65,14 @@ export function ListeningTraining({
     setShowResult(true);
 
     const correct = isCorrectOption(option);
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definitions?.[0]?.id,
       },
-      answers: correct ? [{ learningItemId: option.learningItemId }] : [],
-      trainingType: TrainingType.LISTENING,
-    };
+      correct,
+      TrainingType.LISTENING,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     if (!correct) {

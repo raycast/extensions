@@ -13,6 +13,7 @@ import { formatRaycastError } from "../utils";
 import { playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { markCorrect, trainingResultItem } from "../utils/training-result";
 
 interface WritingTrainingProps {
   items: MixedTrainingItem[];
@@ -42,14 +43,14 @@ export function WritingTraining({ items, userLanguage, onComplete, progress }: W
     setShowResult(true);
     playSpeech(payload.text, payload.speechUrl);
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definition?.id,
       },
-      answers: correct ? [{ learningItemId: payload.learningItemId }] : [],
-      trainingType: TrainingType.WRITING,
-    };
+      correct,
+      TrainingType.WRITING,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     if (!correct) {
@@ -62,14 +63,14 @@ export function WritingTraining({ items, userLanguage, onComplete, progress }: W
     setIsCorrect(false);
     playSpeech(payload.text, payload.speechUrl);
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definition?.id,
       },
-      answers: [],
-      trainingType: TrainingType.WRITING,
-    };
+      false,
+      TrainingType.WRITING,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     setQueue((prev) => [...prev, prev[currentIndex]]);
@@ -78,10 +79,7 @@ export function WritingTraining({ items, userLanguage, onComplete, progress }: W
   function handleOverride() {
     if (resultsRef.current.length > 0) {
       const lastIndex = resultsRef.current.length - 1;
-      resultsRef.current[lastIndex] = {
-        ...resultsRef.current[lastIndex],
-        answers: [{ learningItemId: payload.learningItemId }],
-      };
+      resultsRef.current[lastIndex] = markCorrect(resultsRef.current[lastIndex]);
       setIsCorrect(true);
       setQueue((prev) => prev.slice(0, -1));
       showToast({ style: Toast.Style.Success, title: "Marked as correct" });

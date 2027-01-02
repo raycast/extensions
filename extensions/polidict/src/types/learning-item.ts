@@ -6,12 +6,16 @@ export interface ItemDefinition {
   examples?: string[];
 }
 
+/** The framing chosen for a picture; kept as the server sent it. */
+export type ImageCrop = Record<string, unknown>;
+
 export interface LearningItem {
   id: string;
   lastModified?: string;
   text: string;
   comment?: string;
   imageUrl?: string;
+  imageCrop?: ImageCrop;
   speechUrl?: string;
   definitions?: ItemDefinition[];
   groupIds?: string[];
@@ -21,6 +25,7 @@ export interface UnsavedLearningItem {
   text: string;
   comment?: string;
   imageUrl?: string;
+  imageCrop?: ImageCrop;
   definitions?: ItemDefinition[];
   groupIds?: string[];
 }

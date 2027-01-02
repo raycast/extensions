@@ -1,4 +1,4 @@
-import type { ItemDefinition } from "./learning-item";
+import type { ImageCrop, ItemDefinition } from "./learning-item";
 
 export type LookupSource = "existing" | "blueprint" | "ai" | "not_found";
 
@@ -6,9 +6,12 @@ export type SuggestedDefinitionsSource = "blueprint" | "ai";
 
 export interface LookupItem {
   id?: string | null;
+  /** The saved word's version; sent back so an edit can't overwrite a newer change. */
+  lastModified?: string | null;
   text: string;
   comment?: string | null;
   imageUrl?: string | null;
+  imageCrop?: ImageCrop | null;
   speechUrl?: string | null;
   definitions: ItemDefinition[];
   groupIds: string[];

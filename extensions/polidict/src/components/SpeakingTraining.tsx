@@ -13,8 +13,10 @@ import type {
 import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatRaycastError, playSpeech } from "../utils";
+import { whisperLanguage } from "../utils/item-edits";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { trainingResultItem } from "../utils/training-result";
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -173,7 +175,7 @@ export function SpeakingTraining({
         "--model",
         modelPath,
         "--language",
-        userLanguage.languageCode,
+        whisperLanguage(userLanguage.languageCode),
         "--file",
         RECORDING_PATH,
       ]);
@@ -207,14 +209,14 @@ export function SpeakingTraining({
   function handleGrade(correct: boolean) {
     setShowResult(true);
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definitions?.[0]?.id,
       },
-      answers: correct ? [{ learningItemId: payload.learningItemId }] : [],
-      trainingType: TrainingType.SPEAKING,
-    };
+      correct,
+      TrainingType.SPEAKING,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     if (!correct) {

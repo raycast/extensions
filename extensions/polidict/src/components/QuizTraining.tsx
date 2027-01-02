@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type {
   GenericTrainingResult,
   GenericTrainingResultItem,
+  LearningItemDefinitionIdentifier,
   MixedTrainingItem,
   QuizOption,
   QuizReverseOption,
@@ -14,6 +15,7 @@ import { formatDefinitionText, formatRaycastError } from "../utils";
 import { playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { quizQuestion, trainingResultItem } from "../utils/training-result";
 
 interface QuizTrainingProps {
   items: MixedTrainingItem[];
@@ -36,21 +38,21 @@ export function QuizTraining({ items, userLanguage, trainingType, onComplete, pr
 
   let options: QuizOption[] | QuizReverseOption[];
   let questionText: string;
-  let payloadLearningItemId: string;
-  let reverseDefinitionId: string | undefined;
+  let question: LearningItemDefinitionIdentifier;
 
   if (currentItem.trainingType === TrainingType.QUIZ) {
     const { payload } = currentItem;
     options = payload.options;
     questionText = payload.text;
-    payloadLearningItemId = payload.learningItemId;
-    reverseDefinitionId = undefined;
+    question = quizQuestion(payload);
   } else if (currentItem.trainingType === TrainingType.QUIZ_REVERSE) {
     const { payload } = currentItem;
     options = payload.options;
     questionText = formatDefinitionText(payload.definition);
-    payloadLearningItemId = payload.learningItemId;
-    reverseDefinitionId = payload.definition?.id;
+    question = {
+      learningItemId: payload.learningItemId,
+      definitionId: payload.definition?.id,
+    };
   } else {
     return null;
   }
@@ -70,14 +72,7 @@ export function QuizTraining({ items, userLanguage, trainingType, onComplete, pr
       }
     }
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
-        learningItemId: payloadLearningItemId,
-        definitionId: reverseDefinitionId,
-      },
-      answers: option.answer ? [{ learningItemId: option.learningItemId }] : [],
-      trainingType,
-    };
+    const resultItem = trainingResultItem(question, option.answer, trainingType);
 
     resultsRef.current = [...resultsRef.current, resultItem];
     if (!option.answer) {
