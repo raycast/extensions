@@ -1,6 +1,6 @@
 # Claude Usage (ccusage) Changelog
 
-## [Fix Usage Limits stuck on old data] - {PR_MERGE_DATE}
+## [Fix Usage Limits stuck on old data] - 2027-01-02
 
 ### Fixed
 
