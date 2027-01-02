@@ -1,0 +1,37 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "web3coverage",
+  "title": "Web3coverage",
+  "description": "View crypto prices, market stats, news, token unlocks and airdrops from web3coverage without an API key.",
+  "platforms": ["macOS", "Windows"],
+  "icon": "icon.png",
+  "author": "web3coverage",
+  "categories": ["Finance", "News"],
+  "license": "MIT",
+  "commands": [
+    { "name": "prices", "title": "Crypto Prices", "subtitle": "web3coverage", "description": "Top 100 coins with price, 24h and 7d change.", "mode": "view" },
+    { "name": "market", "title": "Crypto Market Overview", "subtitle": "web3coverage", "description": "Market cap, volume, dominance, Fear and Greed, top movers.", "mode": "view" },
+    { "name": "news", "title": "Crypto News", "subtitle": "web3coverage", "description": "Latest headlines from 31 outlets with short summaries.", "mode": "view" },
+    { "name": "unlocks", "title": "Token Unlocks", "subtitle": "web3coverage", "description": "Scheduled token unlocks in the next 30 days.", "mode": "view" },
+    { "name": "airdrops", "title": "Crypto Airdrops", "subtitle": "web3coverage", "description": "Open and announced airdrops checked against official sources.", "mode": "view" }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
