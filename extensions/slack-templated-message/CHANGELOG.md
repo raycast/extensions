@@ -1,6 +1,6 @@
 # Slack Templated Message Changelog
 
-## [Light and Dark Slack Icons] - {PR_MERGE_DATE}
+## [Light and Dark Slack Icons] - 2027-01-02
 
 - The Slack icon now uses a light or charcoal background to match the Raycast theme.
 
