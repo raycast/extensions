@@ -11104,6 +11104,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "felizo",
+    title: "Felizo",
+    description:
+      "Find entertainment venues with online booking (VR clubs, PC clubs and others, mainly in Argentina and Brazil), see services, prices and free times, and hold a time for 10 minutes; the person confirms and pays any deposit on the booking page. Official server run by Felizo. Hosted Streamable HTTP server at https://api.felizo.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key. Privacy: https://felizo.app/privacy?lang=en",
+    icon: "https://felizo.app/icons/felizo-journey-192.png",
+    homepage: "https://felizo.app/en/ai-assistants/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.felizo.app/mcp"],
+    },
+    remoteUrl: "https://api.felizo.app/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
