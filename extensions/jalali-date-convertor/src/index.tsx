@@ -6,6 +6,14 @@ import moment from "jalali-moment";
 
 const todayDate = moment();
 
+// Both ranges cover the same period: 1200/01/01 is 1821-03-21, and 1500 ends in March 2122.
+const jalaliYears = yearRange(1200, 1500);
+const gregorianYears = yearRange(1821, 2122);
+
+function yearRange(first: number, last: number): string[] {
+  return Array.from({ length: last - first + 1 }, (_, i) => String(first + i));
+}
+
 export default function Command() {
   const { push } = useNavigation();
   const [convertMode, setConvertMode] = useState<"jalaliToGregorian" | "gregorianToJalali">("jalaliToGregorian");
@@ -33,8 +41,8 @@ export default function Command() {
         {convertMode === "jalaliToGregorian" && (
           <>
             <Form.Dropdown id="jalaliYear" title="Jalali Year" defaultValue={"" + todayDate.jYear()}>
-              {[...Array(100).keys()].map((i) => (
-                <Form.Dropdown.Item key={i} value={"" + (i + 1350)} title={"" + (i + 1350)} />
+              {jalaliYears.map((year) => (
+                <Form.Dropdown.Item key={year} value={year} title={year} />
               ))}
             </Form.Dropdown>
             <Form.Dropdown id="jalaliMonth" title="Jalali Month" defaultValue={"" + (todayDate.jMonth() + 1)}>
@@ -52,8 +60,8 @@ export default function Command() {
         {convertMode === "gregorianToJalali" && (
           <>
             <Form.Dropdown id="gregorianYear" title="Gregorian Year" defaultValue={"" + todayDate.year()}>
-              {[...Array(100).keys()].map((i) => (
-                <Form.Dropdown.Item key={i} value={"" + (i + 1980)} title={"" + (i + 1980)} />
+              {gregorianYears.map((year) => (
+                <Form.Dropdown.Item key={year} value={year} title={year} />
               ))}
             </Form.Dropdown>
             <Form.Dropdown id="gregorianMonth" title="Gregorian Month" defaultValue={"" + (todayDate.month() + 1)}>
