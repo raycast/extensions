@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dumpscrub",
+  "title": "DumpScrub",
+  "description": "Scrub PII, API keys, JWTs, DB passwords, IPs, and credit cards from your clipboard locally with deterministic pseudonymization or masking.",
+  "icon": "command-icon.png",
+  "author": "bearcatty",
+  "categories": [
+    "Developer Tools",
+    "Security"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "scrub-clipboard",
+      "title": "Scrub Clipboard PII",
+      "description": "Scrub PII and secrets from the clipboard locally and copy the redacted result back immediately.",
+      "mode": "no-view"
+    },
+    {
+      "name": "preview-scrub",
+      "title": "Preview & Scrub Clipboard",
+      "description": "Inspect detected PII entity counts, toggle between Pseudonymize and Mask modes, and copy or paste the scrubbed output.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultMode",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Scrub Mode",
+      "description": "Choose whether to replace values with deterministic format-preserving pseudonyms or explicit redacted tags.",
+      "default": "pseudonymize",
+      "data": [
+        {
+          "title": "Pseudonymize (Format-Preserving)",
+          "value": "pseudonymize"
+        },
+        {
+          "title": "Mask ([REDACTED_*])",
+          "value": "mask"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}
