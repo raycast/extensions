@@ -136,7 +136,10 @@ export function AlarmForm({ alarm, query, onSaved }: Props) {
           <Action
             title="Preview Sound"
             icon={Icon.SpeakerOn}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "p" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+            }}
             onAction={() =>
               previewSound(sound || settings.defaultSound, settings.soundVolume)
             }

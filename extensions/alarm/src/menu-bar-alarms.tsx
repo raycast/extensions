@@ -6,7 +6,7 @@ import {
   MenuBarExtra as Menu,
   openExtensionPreferences,
 } from "@raycast/api";
-import { showAlarmHUD } from "swift:../swift/AlarmHUD";
+import { showPlatformAlarmHUD } from "./backend/hud";
 import { useAlarms } from "./lib/use-alarms";
 import {
   alarmTime,
@@ -30,7 +30,7 @@ import {
   quickAdd,
 } from "./lib/preferences";
 export default function Command() {
-  const { rows, refresh, isLoading, error } = useAlarms(showAlarmHUD);
+  const { rows, refresh, isLoading, error } = useAlarms(showPlatformAlarmHUD);
   const s = preferences();
   const next = scheduled(rows).slice(0, 5);
   const ringing = rows.filter((a) => a.status === "ringing");
@@ -85,7 +85,10 @@ export default function Command() {
           <Menu.Item
             icon={Icon.BellDisabled}
             title="Dismiss"
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd"], key: "d" },
+              Windows: { modifiers: ["ctrl"], key: "d" },
+            }}
             onAction={click(() => changeAlarm(ringing[0], dismissAlarm))}
           />
           {[n, 2 * n].map((m) => (
@@ -93,7 +96,14 @@ export default function Command() {
               key={m}
               icon={Icon.Clock}
               title={"Snooze " + m + " min"}
-              shortcut={m === n ? { modifiers: ["cmd"], key: "s" } : undefined}
+              shortcut={
+                m === n
+                  ? {
+                      macOS: { modifiers: ["cmd"], key: "s" },
+                      Windows: { modifiers: ["ctrl"], key: "s" },
+                    }
+                  : undefined
+              }
               onAction={click(() =>
                 changeAlarm(ringing[0], (x) => snoozeAlarm(x, m)),
               )}
@@ -221,7 +231,10 @@ export default function Command() {
         <Menu.Item
           icon={Icon.Gear}
           title="Preferences…"
-          shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "," },
+            Windows: { modifiers: ["ctrl", "shift"], key: "," },
+          }}
           onAction={click(openExtensionPreferences)}
         />
       </Menu.Section>

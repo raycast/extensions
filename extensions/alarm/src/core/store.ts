@@ -11,6 +11,15 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Alarm, StoreData, RunnerLock } from "./types";
 
+const sleepSync = (ms: number) => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+const isTransientFsError = (error: unknown) => {
+  const code = (error as NodeJS.ErrnoException)?.code;
+  return code === "EPERM" || code === "EACCES" || code === "EBUSY";
+};
+
 let supportPath: string | undefined;
 export function setDataDir(path: string) {
   supportPath = path;
@@ -22,20 +31,42 @@ export function getDataDir() {
   return dir;
 }
 function read<T>(file: string, fallback: T): T {
-  try {
-    return JSON.parse(readFileSync(join(getDataDir(), file), "utf8"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
-    throw error;
+  const fullPath = join(getDataDir(), file);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return JSON.parse(readFileSync(fullPath, "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
+      if (isTransientFsError(error) && attempt < 10) {
+        sleepSync(10);
+        continue;
+      }
+      throw error;
+    }
   }
 }
 export function atomicWrite(path: string, text: string | Buffer, mode = 0o600) {
   const tmp = path + "." + randomUUID() + ".tmp";
   try {
     writeFileSync(tmp, text, { mode });
-    renameSync(tmp, path);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        renameSync(tmp, path);
+        break;
+      } catch (error) {
+        if (isTransientFsError(error) && attempt < 12) {
+          sleepSync(12);
+          continue;
+        }
+        throw error;
+      }
+    }
   } finally {
-    rmSync(tmp, { force: true });
+    try {
+      rmSync(tmp, { force: true });
+    } catch {
+      // Best-effort temp cleanup.
+    }
   }
 }
 const write = (file: string, data: unknown) =>
@@ -47,40 +78,59 @@ export function withLock<T>(
   staleMs = 10000,
 ): T {
   const dir = join(getDataDir(), name),
-    deadline = Date.now() + timeoutMs;
+    deadline = Date.now() + timeoutMs,
+    hardStaleMs = Math.max(staleMs * 6, 60000);
   for (;;) {
     try {
       mkdirSync(dir);
       break;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      try {
-        const age = Date.now() - statSync(dir).mtimeMs;
-        if (age > staleMs) {
-          const owner = read<{ pid: number } | null>(
-            join(name, "owner.json"),
-            null,
-          );
-          let alive = !!owner;
-          if (owner)
-            try {
-              process.kill(owner.pid, 0);
-            } catch (e) {
-              alive = (e as NodeJS.ErrnoException).code !== "ESRCH";
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && !isTransientFsError(e)) throw e;
+      if (code === "EEXIST") {
+        try {
+          const age = Date.now() - statSync(dir).mtimeMs;
+          if (age > staleMs) {
+            const owner = read<{ pid: number; timestamp?: number } | null>(
+              join(name, "owner.json"),
+              null,
+            );
+            const ownerAge =
+              owner?.timestamp && Number.isFinite(owner.timestamp)
+                ? Date.now() - owner.timestamp
+                : age;
+            let alive =
+              !!owner && age <= hardStaleMs && ownerAge <= hardStaleMs;
+            if (alive && owner) {
+              try {
+                process.kill(owner.pid, 0);
+              } catch (killErr) {
+                alive = (killErr as NodeJS.ErrnoException).code !== "ESRCH";
+              }
             }
-          if (!alive && Date.now() - statSync(dir).mtimeMs > staleMs) {
-            const stale = dir + "." + randomUUID();
-            renameSync(dir, stale);
-            rmSync(stale, { recursive: true });
-            continue;
+            if (!alive && Date.now() - statSync(dir).mtimeMs > staleMs) {
+              const stale = dir + "." + randomUUID();
+              renameSync(dir, stale);
+              rmSync(stale, { recursive: true, force: true });
+              continue;
+            }
+          }
+        } catch (evictErr) {
+          if (
+            (evictErr as NodeJS.ErrnoException).code === "ENOENT" ||
+            isTransientFsError(evictErr)
+          ) {
+            if (Date.now() < deadline) {
+              sleepSync(15);
+              continue;
+            }
+          } else {
+            throw evictErr;
           }
         }
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
-        throw e;
       }
       if (Date.now() >= deadline) throw Error("Alarm store busy");
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+      sleepSync(15);
     }
   }
   try {
@@ -90,7 +140,11 @@ export function withLock<T>(
     });
     return fn();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Lock directory will expire cleanly if momentarily held by AV scanner.
+    }
   }
 }
 export function readStore() {

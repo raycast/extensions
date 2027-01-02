@@ -1,4 +1,4 @@
-import { environment } from "@raycast/api";
+import { environment, launchCommand, LaunchType } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Alarm } from "../core/types";
 import {
@@ -13,6 +13,7 @@ export function useAlarms(showHud?: ShowHUD) {
   const [error, setError] = useState<Error>();
   const [isLoading, setLoading] = useState(true);
   const active = useRef(false);
+  const lastWake = useRef(0);
   const refresh = useCallback(() => {
     function fail(reason: unknown) {
       const failure = reason instanceof Error ? reason : Error(String(reason));
@@ -38,6 +39,17 @@ export function useAlarms(showHud?: ShowHUD) {
             setRows(reconcileAndCheckDue(settings).rows);
           })
           .catch(fail);
+      } else if (
+        !showHud &&
+        process.platform === "win32" &&
+        current.due.length > 0 &&
+        Date.now() - lastWake.current > 3000
+      ) {
+        lastWake.current = Date.now();
+        void launchCommand({
+          name: "check-alarms",
+          type: LaunchType.Background,
+        }).catch(() => undefined);
       }
     } catch (reason) {
       fail(reason);
