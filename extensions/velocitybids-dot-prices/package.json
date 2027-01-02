@@ -1,0 +1,48 @@
+{
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "velocitybids-dot-prices",
+  "title": "DOT Bid Prices",
+  "description": "Search US state DOT unit prices, annual changes and public bid spreads offline and copy citations for estimates.",
+  "icon": "icon.png",
+  "author": "coltonheil",
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-prices",
+      "title": "Search DOT Bid Prices",
+      "description": "Find winning unit prices, matched annual changes and bid spreads by state or pay item",
+      "mode": "view",
+      "keywords": [
+        "construction",
+        "estimates",
+        "quartiles",
+        "asphalt",
+        "transportation"
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
