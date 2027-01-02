@@ -38,6 +38,12 @@ export function formatMode(mode: AcMode): string {
   return formatLabel(mode);
 }
 
+export function formatDriverName(driver: string, name: string): string {
+  return driver === "airtouch4" || driver === "airtouch5"
+    ? `${name} (Experimental)`
+    : name;
+}
+
 export function formatFanSpeed(fanSpeed: FanSpeed | "unknown"): string {
   return formatLabel(fanSpeed);
 }

@@ -29,6 +29,7 @@ import {
   acIcon,
   acSummary,
   clampTemperature,
+  formatDriverName,
   formatFanSpeed,
   formatMode,
   formatTemperature,
@@ -401,7 +402,7 @@ export default function Command() {
     <MenuBarExtra
       icon={acIcon(preferredAc)}
       title={title}
-      tooltip={`${data?.driverName ?? "AirTouch"} · ${acSummary(preferredAc)}`}
+      tooltip={`${data ? formatDriverName(data.driver, data.driverName) : "AirTouch"} · ${acSummary(preferredAc)}`}
       isLoading={isLoading || busy}
     >
       {error ? (

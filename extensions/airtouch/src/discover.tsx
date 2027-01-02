@@ -9,6 +9,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useRef } from "react";
 import { discoverConsoles } from "@oscartbeaumont/airtouch";
 import { errorMessage } from "./lib/actions";
+import { formatDriverName } from "./lib/format";
 
 export default function Command() {
   const abortable = useRef<AbortController | undefined>(undefined);
@@ -41,7 +42,9 @@ export default function Command() {
           icon={Icon.Globe}
           keywords={[console.driverName, console.host, console.name ?? ""]}
           accessories={[
-            { tag: console.driverName },
+            {
+              tag: formatDriverName(console.driver, console.driverName),
+            },
             { text: console.source.toUpperCase() },
           ]}
           actions={

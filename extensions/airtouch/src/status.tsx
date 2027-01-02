@@ -7,6 +7,7 @@ import {
 } from "@raycast/api";
 import { AcItem, ZoneItem } from "./components/items";
 import { RefreshErrorItem, StateErrorView } from "./components/feedback";
+import { formatDriverName } from "./lib/format";
 import { useAirTouchState } from "./lib/state";
 
 export default function Command() {
@@ -36,7 +37,7 @@ export default function Command() {
         <List.Section
           title={
             data?.driverName
-              ? `Air Conditioner · ${data.driverName}`
+              ? `Air Conditioner · ${formatDriverName(data.driver, data.driverName)}`
               : "Air Conditioner"
           }
         >

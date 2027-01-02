@@ -82,12 +82,14 @@ export function TemperatureForm({
     },
     onSubmit: async (values) => {
       const acs = data?.acs ?? [];
-      const ac = acs.find((candidate) => String(candidate.id) === values.acId);
+      const selectedId =
+        values.acId || (acs.length === 1 ? String(acs[0]!.id) : "");
+      const ac = acs.find((candidate) => String(candidate.id) === selectedId);
       if (!ac) {
         setSelectionError(
           new Error(
-            values.acId
-              ? `AC unit (ID ${values.acId}) was not reported by the console.`
+            selectedId
+              ? `AC unit (ID ${selectedId}) was not reported by the console.`
               : "No AC unit is selected.",
           ),
         );
@@ -189,13 +191,15 @@ export function TemperatureForm({
   }
 
   const acs = data.acs;
-  const ac = acs.find((candidate) => String(candidate.id) === values.acId);
+  const selectedId =
+    values.acId || (acs.length === 1 ? String(acs[0]!.id) : "");
+  const ac = acs.find((candidate) => String(candidate.id) === selectedId);
   if (!ac) {
     return (
       <StateErrorView
         error={
           new Error(
-            `AC unit (ID ${values.acId || "unknown"}) was not reported by the console.`,
+            `AC unit (ID ${selectedId || "unknown"}) was not reported by the console.`,
           )
         }
         onRetry={revalidate}
