@@ -1,5 +1,9 @@
 # Heroicons Changelog
 
+## [v.1.2.4] - {PR_MERGE_DATE}
+
+- Fixed import declaration templates that use a placeholder more than once: every occurrence is now filled in
+
 ## [v.1.2.3] - 2025-04-12
 
 - Fixed 404 error by replacing the repo where we get the name from
