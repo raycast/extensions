@@ -1,5 +1,9 @@
 # IPA Tramslator Changelog
 
+## [Windows support] - 2026-12-30
+
+- Translate and copy phonetic transcriptions on Windows.
+
 ## [Maintenance] - 2025-08-12
 
 - Replace all `\r\n` with `\n` in the codebase to ensure consistent line endings across all files.

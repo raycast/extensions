@@ -1,0 +1,14 @@
+The OpenTodo app icon (assets/extension-icon.png) and the two menu bar marks
+(assets/menubar-light.png and assets/menubar-dark.png) are unmodified images
+from the OpenTodo brand kit. The mark is part of OpenTodo and is licensed
+under AGPL-3.0.
+
+Brand kit and source files
+https://github.com/OpenTodoApp/OpenTodo/tree/main/brand
+https://github.com/OpenTodoApp/OpenTodo/blob/main/web/src/ui/icons/brand.svg
+
+License and brand usage guidance
+https://github.com/OpenTodoApp/OpenTodo/blob/main/LICENSE
+https://open-todo.app/press-kit/
+
+The Raycast extension source code is separately licensed under the MIT License.

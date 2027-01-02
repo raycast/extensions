@@ -1,12 +1,24 @@
-import { PopToRootType, closeMainWindow, popToRoot } from "@raycast/api";
+import { BrowserExtension, PopToRootType, closeMainWindow, environment, popToRoot } from "@raycast/api";
+import { existsSync } from "fs";
 import { SettingsProfileOpenBehaviour, Tab } from "../types/interfaces";
-import { getApplicationName } from "../utils/appUtils";
+import { getAppExecutablePath, getApplicationName, isWindows } from "../utils/appUtils";
 import { geNotInstalledMessage } from "../utils/messageUtils";
 import { DEFAULT_PROFILE_ID } from "../constants";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
+import { activateWindowsTab, getActiveWindowsTabUrl, launchWindowsEdge } from "../utils/windowsUtils";
 
 export async function getOpenTabs(): Promise<Tab[]> {
   await validateAppIsInstalled();
+
+  if (isWindows) {
+    if (!environment.canAccess(BrowserExtension)) return [];
+    // Report the failure as a toast instead of throwing, so New Tab stays usable without the open tabs
+    const tabs = await BrowserExtension.getTabs().catch(async (error) => {
+      await showFailureToast(error, { title: "Could not load open tabs" });
+      return [];
+    });
+    return tabs.map((tab, index) => new Tab(tab.title || tab.url, tab.url, tab.favicon ?? "", 0, index));
+  }
 
   const openTabs = await runAppleScript(`
       set _output to ""
@@ -59,6 +71,17 @@ export async function openNewTab({
     validateAppIsInstalled(),
   ]);
 
+  if (isWindows) {
+    const profile = {
+      [SettingsProfileOpenBehaviour.Default]: undefined, // Edge picks the last used profile window
+      [SettingsProfileOpenBehaviour.ProfileCurrent]: profileCurrent,
+      [SettingsProfileOpenBehaviour.ProfileOriginal]: profileOriginal,
+    }[openTabInProfile];
+    const target = url || (query ? `https://google.com/search?q=${encodeURIComponent(query)}` : "about:blank");
+    await launchWindowsEdge([...(profile ? [`--profile-directory=${profile}`] : []), target]);
+    return true;
+  }
+
   let script = "";
 
   const getOpenInProfileCommand = (profile: string) => `
@@ -83,6 +106,14 @@ export async function openNewTab({
 }
 
 export async function setActiveTab(tab: Tab): Promise<void> {
+  if (isWindows) {
+    const openTabs = await getOpenTabs();
+    return activateWindowsTab(
+      tab.title,
+      openTabs.map((t) => t.title),
+    );
+  }
+
   await runAppleScript(`
     tell application "${getApplicationName()}"
       activate
@@ -122,6 +153,13 @@ export async function setActiveTab(tab: Tab): Promise<void> {
 }
 
 export const validateAppIsInstalled = async () => {
+  if (isWindows) {
+    if (!existsSync(getAppExecutablePath())) {
+      throw new Error(geNotInstalledMessage());
+    }
+    return;
+  }
+
   const appInstalled = await runAppleScript(`
     set isInstalled to false
     try
@@ -138,6 +176,10 @@ export const validateAppIsInstalled = async () => {
 
 export async function getActiveTabUrl(): Promise<string> {
   await validateAppIsInstalled();
+
+  if (isWindows) {
+    return getActiveWindowsTabUrl();
+  }
 
   const activeTabUrl = await runAppleScript(
     `tell application "${getApplicationName()}" to return URL of active tab of front window`,

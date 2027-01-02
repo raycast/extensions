@@ -9,17 +9,30 @@ import {
   Toast,
   Widget,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { completeFocusFor, FOCUS_STILL_RUNNING } from "../../api/focus";
 import {
   editTaskLine,
   groupOf,
   lineEdits,
   listTasks,
+  doingTasks,
+  taskMarkdown,
   TaskListName,
   today,
   MarkdownTask,
   whenOf,
 } from "../../api/tasks.service";
-import { deadlineColor, displayTitle, openTaskUrl, shortDate, showTaskTitle, taskKey, waitingIcon } from "./taskUi";
+import {
+  deadlineColor,
+  displayTitle,
+  openTaskUrl,
+  shortDate,
+  showTaskTitle,
+  taskKey,
+  waitingIcon,
+  doingIcon,
+} from "./taskUi";
 import { useWidgetTasks, WidgetTasks } from "./useWidgetTasks";
 import { launchByName } from "./launch";
 
@@ -71,6 +84,7 @@ function accessories(task: MarkdownTask, now: string): Widget.Accessory[] {
 }
 
 function taskIcon(task: MarkdownTask, now: string): Image.ImageLike {
+  if (task.doing) return doingIcon;
   if (task.waiting) return waitingIcon;
   if (groupOf(task, now) === "overdue") return { source: Icon.Circle, tintColor: Color.Red };
   return Icon.Circle;
@@ -107,12 +121,23 @@ export function TaskListWidget(props: { list: WidgetList }) {
   const meta = LISTS[props.list];
   const now = today();
   // A card shows at most 12 items; the rest are dropped with a warning, so cut them here.
-  const items = error ? [] : listTasks(tasks, props.list, settings.inboxNotePath, now).slice(0, 12);
+  // The doing task leads every task widget, whatever list it is in; counts elsewhere leave it where it is.
+  const items = error
+    ? []
+    : [
+        ...doingTasks(tasks),
+        ...listTasks(tasks, props.list, settings.inboxNotePath, now).filter((t) => !t.doing),
+      ].slice(0, 12);
 
   async function complete(task: MarkdownTask) {
     if (!root) return;
     await editTaskLine(root.path, task, (l) => lineEdits.complete(l, now));
-    await showToast({ style: Toast.Style.Success, title: "Marked as Completed", message: displayTitle(task) });
+    try {
+      await completeFocusFor(task);
+      await showToast({ style: Toast.Style.Success, title: "Marked as Completed", message: displayTitle(task) });
+    } catch (error) {
+      await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+    }
     await reload();
   }
 
@@ -142,7 +167,7 @@ export function TaskListWidget(props: { list: WidgetList }) {
             <ActionPanel>
               {root && <Action.Open title={showTaskTitle()} target={openTaskUrl(root, task)} icon={Icon.Eye} />}
               <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
-              <Action.CopyToClipboard title="Copy Task" content={displayTitle(task)} />
+              <Action.CopyToClipboard title="Copy Task" content={taskMarkdown(task)} />
               <ActionPanel.Section>
                 <CardActions command={meta.command} title={meta.title} reload={reload} />
               </ActionPanel.Section>

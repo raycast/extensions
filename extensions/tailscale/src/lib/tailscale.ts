@@ -150,6 +150,21 @@ export async function getServices(): Promise<Service[]> {
   }));
 }
 
+export async function pingPeer(address: string): Promise<string> {
+  await getStatus(false);
+  try {
+    return firstLine(
+      await tailscale(["ping", "--c=1", "--until-direct=false", "--timeout=5s", address], { timeout: 8_000 }),
+    );
+  } catch (error) {
+    if (error instanceof Error) {
+      const message = error.message.replace(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} /gm, "");
+      if (message !== error.message) throw new Error(message, { cause: error });
+    }
+    throw error;
+  }
+}
+
 export async function getNetcheck(): Promise<NetcheckResponse> {
   return JSON.parse(await tailscale(["netcheck", "--format", "json"])) as NetcheckResponse;
 }

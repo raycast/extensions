@@ -24,13 +24,35 @@
       "title": "Open in Gram",
       "subtitle": "Current Finder selection",
       "description": "Opens the currently selected Finder item in Gram",
-      "mode": "no-view"
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "openInNewWindow",
+          "type": "checkbox",
+          "title": "Window",
+          "required": false,
+          "label": "Open in New Window",
+          "default": false,
+          "description": "Open selected items in a new Gram window"
+        }
+      ]
     },
     {
       "name": "search",
       "title": "Search & Open Recent Projects",
       "description": "Search and open recent projects in Gram",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "openInNewWindow",
+          "type": "checkbox",
+          "title": "Window",
+          "required": false,
+          "label": "Open in New Window",
+          "default": false,
+          "description": "Open local projects in a new Gram window (closed SSH projects always open a new window via URI)"
+        }
+      ]
     },
     {
       "name": "manage-extensions",
@@ -128,19 +150,17 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.24",
-    "@raycast/utils": "^2.3.0",
-    "color-hash": "^2.0.2",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "tildify": "^3.0.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/color-hash": "^2.0.0",
-    "@types/node": "^26.2.0",
-    "eslint": "^10.8.1",
-    "prettier": "^3.9.6",
+    "@types/node": "26.6.5",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "<6.1.0",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "build": "ray build",

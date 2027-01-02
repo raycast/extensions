@@ -9,7 +9,7 @@ import {
   removeHeaderLinks,
   stripPilcrows,
 } from "../utils/html-to-markdown";
-import { showToast, Toast } from "@raycast/api";
+import { environment, LaunchType, showToast, Toast } from "@raycast/api";
 
 interface PageContent {
   url: string;
@@ -101,7 +101,9 @@ export async function fetchDocEntries(version: DjangoVersion): Promise<DocEntry[
       return { url, title, content, headings, prevUrl, nextUrl };
     } catch (error) {
       console.error(`Failed to fetch ${url}:`, error);
-      showToast({ style: Toast.Style.Failure, title: `Failed to fetch ${url}` });
+      if (environment.launchType !== LaunchType.Background) {
+        showToast({ style: Toast.Style.Failure, title: `Failed to fetch ${url}` });
+      }
       throw error;
     }
   });

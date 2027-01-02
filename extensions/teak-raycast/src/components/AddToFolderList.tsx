@@ -6,19 +6,22 @@ import {
   List,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { Effect, Result } from "effect";
+import { useMemo, useState } from "react";
 import {
   addCardToFolder,
   getRecoveryHint,
   getUserFacingErrorMessage,
-  listFolders,
   type RaycastCard,
   type RaycastFolder,
+  runTeak,
 } from "../lib/api";
+import { useTeakRead } from "../lib/atoms";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { folderTint } from "../lib/folderColors";
+import { foldersAtom } from "../lib/reads";
+import { usePushedView } from "../lib/usePushedView";
 
 interface AddToFolderListProps {
   card: RaycastCard;
@@ -26,71 +29,58 @@ interface AddToFolderListProps {
 }
 
 export function AddToFolderList({ card, onCardUpdated }: AddToFolderListProps) {
-  const { pop } = useNavigation();
-  const [folders, setFolders] = useState<RaycastFolder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { openedIn, pop } = usePushedView();
+  const { data, error, isLoading } = useTeakRead(foldersAtom);
+  const folders: RaycastFolder[] = useMemo(() => data?.items ?? [], [data]);
   const [addedTo, setAddedTo] = useState<string[]>(card.folderIds ?? []);
-
-  useEffect(() => {
-    let isMounted = true;
-    listFolders("interactive")
-      .then((response) => {
-        if (isMounted) {
-          setFolders(response.items);
-        }
-      })
-      .catch((requestError) => {
-        if (isMounted) {
-          setError(getUserFacingErrorMessage(requestError));
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   const manualFolders = useMemo(
     () => folders.filter((folder) => folder.kind === "manual"),
     [folders],
   );
 
-  const handleAdd = async (folder: RaycastFolder) => {
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: `Adding to ${folder.name}…`,
-    });
-    try {
-      const result = await addCardToFolder(folder.id, card.id, "interactive");
-      if (result.folderLimitIds.length > 0 || result.failedIds.length > 0) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Couldn't add to folder";
-        toast.message =
-          result.folderLimitIds.length > 0
-            ? "That card is already in the most folders a card can be in."
-            : "Teak couldn't add the card. Try again.";
-        return;
-      }
-      const folderIds = Array.from(new Set([...addedTo, folder.id]));
-      setAddedTo(folderIds);
-      onCardUpdated({ ...card, folderIds });
-      toast.style = Toast.Style.Success;
-      toast.title = `Added to ${folder.name}`;
-      pop();
-    } catch (requestError) {
-      const hint = getRecoveryHint(requestError);
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't add to folder";
-      toast.message = hint
-        ? `${getUserFacingErrorMessage(requestError)} ${hint}`
-        : getUserFacingErrorMessage(requestError);
-    }
-  };
+  const handleAdd = (folder: RaycastFolder) =>
+    runTeak(
+      Effect.gen(function* () {
+        const toast = yield* Effect.promise(() =>
+          showToast({
+            style: Toast.Style.Animated,
+            title: `Adding to ${folder.name}…`,
+          }),
+        );
+        const outcome = yield* Effect.result(
+          addCardToFolder(folder.id, card.id),
+        );
+        if (Result.isSuccess(outcome)) {
+          const result = outcome.success;
+          if (result.folderLimitIds.length > 0 || result.failedIds.length > 0) {
+            toast.style = Toast.Style.Failure;
+            toast.title = "Couldn't add to folder";
+            toast.message =
+              result.folderLimitIds.length > 0
+                ? "That card is already in the most folders a card can be in."
+                : "Teak couldn't add the card. Try again.";
+            return;
+          }
+          const folderIds = Array.from(new Set([...addedTo, folder.id]));
+          setAddedTo(folderIds);
+          onCardUpdated({ ...card, folderIds });
+          toast.style = Toast.Style.Success;
+          toast.title = `Added to ${folder.name}`;
+          pop();
+        } else {
+          const requestError = outcome.failure;
+          const hint = getRecoveryHint(requestError);
+          toast.style = Toast.Style.Failure;
+          toast.title = "Couldn't add to folder";
+          toast.message = hint
+            ? `${getUserFacingErrorMessage(requestError)} ${hint}`
+            : getUserFacingErrorMessage(requestError);
+        }
+      }),
+      "interactive",
+      openedIn,
+    );
 
   return (
     <List

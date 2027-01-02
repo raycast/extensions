@@ -1,4 +1,4 @@
-import { List, ActionPanel, Action, Icon, Color, Alert, confirmAlert, showToast, Toast } from "@raycast/api";
+import { List, ActionPanel, Action, Keyboard, Icon, Color, Alert, confirmAlert, showToast, Toast } from "@raycast/api";
 import { AliasRule } from "../types";
 import { deleteRule } from "../services/cf/rules";
 import { getColorForTag } from "../utils/colors";
@@ -64,25 +64,25 @@ export function AliasItem({ alias, onEdit, onDelete }: AliasItemProps) {
           <Action.CopyToClipboard
             title="Copy Email Address"
             content={alias.email}
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
           />
           <Action
             title="Edit Alias"
             icon={Icon.Pencil}
             onAction={() => onEdit(alias)}
-            shortcut={{ modifiers: ["cmd"], key: "e" }}
+            shortcut={Keyboard.Shortcut.Common.Edit}
           />
           <Action
             title="Delete Alias"
             icon={Icon.Trash}
             style={Action.Style.Destructive}
             onAction={handleDelete}
-            shortcut={{ modifiers: ["cmd"], key: "delete" }}
+            shortcut={Keyboard.Shortcut.Common.Remove}
           />
           <Action.CopyToClipboard
             title="Copy Forwarding Address"
             content={alias.forwardsToEmail}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
         </ActionPanel>
       }

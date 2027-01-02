@@ -23,7 +23,7 @@ export async function write(
   callback: (success: boolean, message?: string) => void,
 ) {
   const token = authToken();
-  if (!token) callback(false, "Auth Token is unset. Please configure auth token first.");
+  if (!token) return callback(false, "Auth Token is unset. Please configure auth token first.");
   try {
     const url = [
       `ia-writer://x-callback-url/write?`,

@@ -1,12 +1,5 @@
-import {
-  Clipboard,
-  PopToRootType,
-  Toast,
-  closeMainWindow,
-  getPreferenceValues,
-  showHUD,
-  showToast,
-} from "@raycast/api";
+import { copyMaskedEmail } from "./copy-masked-email";
+import { PopToRootType, Toast, closeMainWindow, getPreferenceValues, showHUD, showToast } from "@raycast/api";
 import { createMaskedEmail } from "./fastmail";
 
 type Preferences = {
@@ -20,7 +13,7 @@ export default async function Command() {
   try {
     const email = await createMaskedEmail(create_prefix);
 
-    Clipboard.copy(email);
+    if (!(await copyMaskedEmail(email, toast))) return;
     await showHUD("🎉 Masked email copied to clipboard");
     await closeMainWindow({ clearRootSearch: true, popToRootType: PopToRootType.Immediate });
   } catch (error) {

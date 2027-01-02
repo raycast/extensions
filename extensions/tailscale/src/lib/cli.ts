@@ -75,19 +75,20 @@ function maxBufferBytes(): number {
   return (Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_MAX_BUFFER_MB) * 1024 * 1024;
 }
 
-type ExecError = NodeJS.ErrnoException & { stderr?: string | Buffer; killed?: boolean };
+type ExecError = NodeJS.ErrnoException & { stderr?: string | Buffer; stdout?: string | Buffer; killed?: boolean };
 
 function classify(err: unknown, path: string): Error {
   if (!(err instanceof Error)) return new Error(String(err));
-  const { code, stderr, killed } = err as ExecError;
+  const { code, stderr, stdout, killed } = err as ExecError;
   const errText = String(stderr ?? "").trim();
+  const outText = String(stdout ?? "").trim();
   if (code === "ENOENT" || code === "EACCES") return new InvalidPathError(path);
   if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || code === "ENOBUFS") return new BufferTooSmallError();
   if (errText.includes("is Tailscale running?") || errText.includes("failed to connect to local Tailscale")) {
     return new NotRunningError();
   }
   if (killed || code === "ETIMEDOUT") return new TimedOutError({ cause: err });
-  return new Error(errText || err.message, { cause: err });
+  return new Error(errText || outText || err.message, { cause: err });
 }
 
 function fail(err: unknown, path: string, args: string[], level: "warn" | "debug" = "warn"): never {
