@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Stocklake MCP Server] - {PR_MERGE_DATE}
+
+- Add Stocklake to the official registry: prices, daily history, fundamentals, financial statements, technical indicators, insider filings and earnings dates for 3,500+ US, European and Asian stocks and ETFs. Hosted Streamable HTTP server at https://api.stocklake.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. The free tools work without an account; Pro costs $15 a month.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
