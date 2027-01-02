@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "askpull",
+    title: "AskPull",
+    description:
+      "Ask AI platforms a question and read the answers with cited sources and search queries: Doubao, DeepSeek, Yuanbao, Qwen, Kimi, ERNIE, ChatGPT, Gemini, Perplexity, Google AI Overviews and more. Also works out how often a brand is mentioned or a site is cited, compares two periods and repeats questions daily or weekly. Official server run by AskPull. Hosted Streamable HTTP server at https://mcp.askpull.app/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Listing platforms and prices needs no account. Collected answers are charged per valid answer and data lookups per lookup, from a prepaid balance with a required price limit; quotes, reports and failed captures are free, and a few lookups are charged even when they find nothing. Three endpoints (DeepSeek, Claude, Perplexity) call official APIs; the remaining 52 web and app endpoints rely on automated collection via third-party service providers, are not licensed feeds or affiliated with those platforms, and AskPull does not verify each provider's collection methods (see https://askpull.app/en/data-collection). Do not submit confidential or sensitive personal data in questions.",
+    icon: "https://askpull.app/brand/AskPull-icon-180.png",
+    homepage: "https://askpull.app/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.askpull.app/mcp"],
+    },
+    remoteUrl: "https://mcp.askpull.app/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
