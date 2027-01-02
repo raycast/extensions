@@ -188,6 +188,13 @@
       "subtitle": "Dia",
       "description": "Create a new Dia tab.",
       "mode": "no-view"
+    },
+    {
+      "name": "switch-space",
+      "title": "Switch Space",
+      "subtitle": "Dia",
+      "description": "Switch the front Dia window to another space.",
+      "mode": "view"
     }
   ],
   "tools": [
