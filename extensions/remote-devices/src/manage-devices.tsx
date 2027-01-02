@@ -96,7 +96,9 @@ export default function Command() {
   const rdpProfilesState = usePromise((folder?: string) => readRdpProfiles(folder), [rdpFolder], {
     failureToastOptions: { title: "Could Not Read .rdp Folder" },
   });
-  const sshHostsState = usePromise((enabled: boolean) => readSshConfigHosts(enabled), [sshEnabled]);
+  const sshHostsState = usePromise(readSshConfigHosts, [sshEnabled], {
+    failureToastOptions: { title: "Could Not Load SSH Hosts" },
+  });
 
   const devices = devicesState.data ?? [];
   const recents = recentsState.data ?? [];
@@ -105,8 +107,6 @@ export default function Command() {
 
   const isLoading =
     devicesState.isLoading || recentsState.isLoading || rdpProfilesState.isLoading || sshHostsState.isLoading;
-  const rdpFolderError = rdpProfilesState.error;
-  const recentsError = recentsState.error;
 
   const showSaved = filter === "all" || filter === "saved";
   const showRdp = filter === "all" || filter === "rdp";
@@ -477,8 +477,28 @@ export default function Command() {
     );
   }
 
-  if ((rdpFolderError && filter === "rdp") || (recentsError && filter === "recents")) {
-    const recentsFailed = Boolean(recentsError && filter === "recents");
+  const sourceErrors = {
+    rdp: {
+      error: rdpProfilesState.error,
+      title: "Could Not Read .rdp Folder",
+      fallback: "Check the .rdp Files Folder preference and try again.",
+      retry: rdpProfilesState.revalidate,
+    },
+    ssh: {
+      error: sshEnabled ? sshHostsState.error : undefined,
+      title: "Could Not Load SSH Hosts",
+      fallback: "Try loading your SSH config hosts again.",
+      retry: sshHostsState.revalidate,
+    },
+    recents: {
+      error: recentsState.error,
+      title: "Could Not Load Recents",
+      fallback: "Try loading recent connections again.",
+      retry: recentsState.revalidate,
+    },
+  };
+  const sourceError = filter === "all" || filter === "saved" ? undefined : sourceErrors[filter];
+  if (sourceError?.error) {
     return (
       <List
         isLoading={isLoading}
@@ -499,15 +519,11 @@ export default function Command() {
       >
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title={recentsFailed ? "Could Not Load Recents" : "Could Not Read .rdp Folder"}
-          description={
-            recentsFailed
-              ? loadErrorDescription(recentsError, "Try loading recent connections again.")
-              : loadErrorDescription(rdpFolderError, "Check the .rdp Files Folder preference and try again.")
-          }
+          title={sourceError.title}
+          description={loadErrorDescription(sourceError.error, sourceError.fallback)}
           actions={
             <ActionPanel>
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateAll} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => sourceError.retry()} />
             </ActionPanel>
           }
         />
