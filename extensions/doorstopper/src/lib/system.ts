@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import os from "node:os";
 import { promisify } from "node:util";
 import { Battery, parseBattery, parseBootId, parseSleepDisabled } from "./parse";
@@ -71,7 +72,11 @@ export async function setSleepDisabled(on: boolean, options: { allowPrompt?: boo
 
 export async function isRuleInstalled(): Promise<boolean> {
   try {
-    // -k ignores cached credentials, so this only passes when the NOPASSWD rule applies.
+    // sudo -l also passes without the rule when any other NOPASSWD entry exists, so check for the rule's own file too.
+    if (!existsSync(sudoersPathFor(os.userInfo().username))) {
+      return false;
+    }
+    // -k ignores cached credentials, so a cached password does not count as the rule.
     await execFileAsync(SUDO, ["-k", "-n", "-l", PMSET, "-a", "disablesleep", "1"]);
     return true;
   } catch {
