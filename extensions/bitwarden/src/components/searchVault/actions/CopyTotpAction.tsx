@@ -27,7 +27,7 @@ function CopyTotpAction({ skipReprompt, shortcut }: CopyTotpActionProps) {
       if (error) throw error;
 
       await toast?.hide();
-      await Clipboard.copy(totp, { concealed: getTransientCopyPreference("other") });
+      await Clipboard.copy(totp, { concealed: getTransientCopyPreference("password") });
       await showCopySuccessMessage("Copied code to clipboard");
     } catch (error) {
       toast.message = "Failed to get TOTP";
@@ -43,7 +43,7 @@ function CopyTotpAction({ skipReprompt, shortcut }: CopyTotpActionProps) {
     shortcut:
       shortcut === null
         ? undefined
-        : shortcut ?? { macOS: { key: "t", modifiers: ["opt"] }, Windows: { key: "t", modifiers: ["alt"] } },
+        : (shortcut ?? { macOS: { key: "t", modifiers: ["opt"] }, Windows: { key: "t", modifiers: ["alt"] } }),
   };
 
   return skipReprompt ? (

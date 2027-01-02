@@ -1,9 +1,10 @@
-import { LocalStorage } from "@raycast/api";
+import { LocalStorage, showToast, Toast } from "@raycast/api";
 import { useEffect, useReducer } from "react";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
-import { PasswordGeneratorOptions } from "~/types/passwords";
+import { PasswordGeneratorOptions, PasswordType } from "~/types/passwords";
 import useAbortController from "~/utils/hooks/useAbortController";
 import { useBitwarden } from "~/context/bitwarden";
+import { captureException } from "~/utils/development";
 import { getPasswordGeneratorOptions } from "~/utils/passwords";
 import { DEFAULT_PASSWORD_OPTIONS } from "~/constants/passwords";
 
@@ -19,21 +20,18 @@ type GeneratorActions =
   | { type: "generate" }
   | { type: "setPassword"; password: string }
   | { type: "setOptions"; options: PasswordGeneratorOptions }
-  | { type: "cancelGenerate" }
-  | { type: "clearPassword"; password: string };
+  | { type: "generationFailed" };
 
 const passwordReducer = (state: GeneratorState, action: GeneratorActions): GeneratorState => {
   switch (action.type) {
     case "generate":
-      return { ...state, isGenerating: true };
+      return { ...state, password: undefined, isGenerating: true };
     case "setPassword":
       return { ...state, password: action.password, isGenerating: false };
     case "setOptions":
       return { ...state, options: action.options };
-    case "cancelGenerate":
+    case "generationFailed":
       return { ...state, isGenerating: false };
-    case "clearPassword":
-      return { ...state, isGenerating: false, password: undefined };
   }
 };
 
@@ -54,13 +52,20 @@ const prepareOptions = (options: PasswordGeneratorOptions): Required<PasswordGen
 
 export type UsePasswordGeneratorResult = ReturnType<typeof usePasswordGenerator>;
 
-function usePasswordGenerator() {
+function usePasswordGenerator(request?: { generator: PasswordType; size: number }) {
   const bitwarden = useBitwarden();
   const [{ options, ...state }, dispatch] = useReducer(passwordReducer, initialPasswordGeneratorState);
   const { abortControllerRef, renew: renewAbortController, abort: abortPreviousGenerate } = useAbortController();
 
   const restoreStoredOptions = async () => {
     const restoredOptions = await getPasswordGeneratorOptions();
+    if (request?.generator === "password") {
+      restoredOptions.passphrase = false;
+      restoredOptions.length = String(request.size);
+    } else if (request?.generator === "passphrase") {
+      restoredOptions.passphrase = true;
+      restoredOptions.words = String(request.size);
+    }
     dispatch({ type: "setOptions", options: restoredOptions });
     await generatePassword(restoredOptions);
   };
@@ -68,32 +73,34 @@ function usePasswordGenerator() {
   useEffect(() => void restoreStoredOptions(), []);
 
   const generatePassword = async (newOptions = options) => {
-    try {
-      if (state.isGenerating) abortPreviousGenerate();
-      renewAbortController();
+    abortPreviousGenerate();
+    renewAbortController();
+    const controller = abortControllerRef.current;
+    dispatch({ type: "generate" });
 
-      dispatch({ type: "generate" });
-      const password = await bitwarden.generatePassword(newOptions, abortControllerRef?.current);
-      dispatch({ type: "setPassword", password });
+    try {
+      const password = await bitwarden.generatePassword(newOptions, controller);
+      if (!controller.signal.aborted) dispatch({ type: "setPassword", password });
     } catch (error) {
-      // generate password was likely aborted
-      if (abortControllerRef?.current.signal.aborted) {
-        dispatch({ type: "cancelGenerate" });
-      }
+      if (controller.signal.aborted) return;
+      dispatch({ type: "generationFailed" });
+      captureException("Failed to generate password", error);
+      await showToast(Toast.Style.Failure, "Failed to generate password");
     }
   };
 
   const regeneratePassword = async (newOptions?: PasswordGeneratorOptions) => {
-    if (newOptions) {
-      dispatch({ type: "setOptions", options: newOptions });
-      const preparedOptions = prepareOptions(newOptions);
-      await Promise.all([
-        generatePassword(preparedOptions),
-        LocalStorage.setItem(LOCAL_STORAGE_KEY.PASSWORD_OPTIONS, JSON.stringify(preparedOptions)),
-      ]);
-    } else {
-      await generatePassword();
-    }
+    if (!newOptions) return generatePassword();
+
+    dispatch({ type: "setOptions", options: newOptions });
+    const preparedOptions = prepareOptions(newOptions);
+    // The form submits on mount. AI requests and subsequent edits belong only to this view.
+    if (request?.generator) return generatePassword(preparedOptions);
+
+    await Promise.all([
+      generatePassword(preparedOptions),
+      LocalStorage.setItem(LOCAL_STORAGE_KEY.PASSWORD_OPTIONS, JSON.stringify(preparedOptions)),
+    ]);
   };
 
   return { ...state, regeneratePassword, options };

@@ -39,7 +39,7 @@ const TroubleshootingGuide = ({ error }: TroubleshootingGuideProps) => {
       `We couldn't find the [Bitwarden CLI](${CLI_INSTALLATION_HELP_URL}) installed on your machine${cliPathString}.`
     );
   } else {
-    messages.push(`The \`${environment.commandName}\` command crashed when we were not expecting it to.`);
+    messages.push(`The \`${environment.entryPointName}\` command crashed when we were not expecting it to.`);
   }
 
   messages.push(
