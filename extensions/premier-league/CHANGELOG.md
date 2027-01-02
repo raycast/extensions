@@ -1,6 +1,6 @@
 # Premier League Changelog
 
-## [Improve UE] - {PR_MERGE_DATE}
+## [Improve UX] - {PR_MERGE_DATE}
 
 - Optimize the icon color of Fixtures to reduce its attention
 
