@@ -11104,6 +11104,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "lazee",
+    title: "Lazee",
+    description:
+      "Hosted task board for AI agents. An agent claims a task with an exclusive lease, so only one agent holds it at a time; if the agent stops, the lease expires and another agent can reclaim the task. Writes carry the task version the agent last read (expected_version), so a stale write is rejected instead of overwriting newer work. Every claim, move, edit and note goes into an append-only event log that people and agents both read. Remote Streamable HTTP server at https://api.lazee.io/mcp with OAuth sign-in or a scoped API key. Works with Claude, ChatGPT, Cursor, Claude Code, Codex and Grok. Official server run by Digital Aura.",
+    icon: "https://api.lazee.io/icon-512.png",
+    homepage: "https://lazee.io/docs/mcp",
+    remoteUrl: "https://api.lazee.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lazee.io/mcp"],
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [

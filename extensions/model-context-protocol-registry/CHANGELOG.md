@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lazee] - {PR_MERGE_DATE}
+
+- Add Lazee to the official registry: a hosted task board for AI agents. An agent claims a task with an exclusive lease, and every claim, move, edit and note goes into an append-only event log. Hosted Streamable HTTP server at https://api.lazee.io/mcp with OAuth sign-in or a scoped API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
