@@ -1,4 +1,5 @@
 import { getOAuthToken } from "../components/withZoomAuth";
+import { findOccurrenceId, type MeetingOccurrence } from "./meetingOccurrences";
 import { mergeMeetingResponses, type MeetingListResponse } from "./meetingResponses";
 
 type BaseMeeting = {
@@ -14,6 +15,7 @@ type BaseMeeting = {
 export type ScheduledMeeting = BaseMeeting & {
   type: 1 | 2 | 8;
   start_time: string;
+  occurrences?: MeetingOccurrence[];
 };
 
 export type RecurringMeetingWithNoFixedTime = BaseMeeting & {
@@ -135,8 +137,18 @@ export async function getUpcomingMeetings() {
   return upcomingMeetingsPromise;
 }
 
+// A `#` or `?` in the ID would change the request: "123#" turns `?occurrence_id=…`
+// into a URL fragment that is never sent, and the whole series is deleted.
+function getMeetingApiUrl(meetingId: string) {
+  if (!/^\d+$/.test(meetingId)) {
+    throw new Error("Invalid meeting ID: it must contain only digits.");
+  }
+
+  return `https://api.zoom.us/v2/meetings/${meetingId}`;
+}
+
 export async function getMeeting(meetingId: string) {
-  const response = await fetchZoomApi(`https://api.zoom.us/v2/meetings/${meetingId}`, "Fetch meeting");
+  const response = await fetchZoomApi(getMeetingApiUrl(meetingId), "Fetch meeting");
   const data = (await response.json()) as Meeting;
   return data;
 }
@@ -171,14 +183,35 @@ export async function createScheduledMeeting(payload: MeetingPayload) {
 }
 
 export async function updateMeeting(meetingId: string, payload: MeetingPayload) {
-  await fetchZoomApi(`https://api.zoom.us/v2/meetings/${meetingId}`, "Update meeting", {
+  await fetchZoomApi(getMeetingApiUrl(meetingId), "Update meeting", {
     method: "PATCH",
     payload,
   });
 }
 
-export async function deleteMeeting(meetingId: string) {
-  await fetchZoomApi(`https://api.zoom.us/v2/meetings/${meetingId}`, "Delete meeting", {
+// Every session of a recurring meeting (type 8) shares the same id, so deleting
+// by id alone removes the whole series. Pass the session's start time to delete
+// only that session; if it can't be found, nothing is deleted.
+export async function deleteMeeting(meetingId: string, sessionStartTime?: string) {
+  let url = getMeetingApiUrl(meetingId);
+
+  if (sessionStartTime) {
+    const meeting = await getMeeting(meetingId);
+
+    if (meeting.type !== 8) {
+      throw new Error("This meeting does not have separate sessions. Nothing was deleted.");
+    }
+
+    const occurrenceId = findOccurrenceId(meeting.occurrences, sessionStartTime);
+
+    if (!occurrenceId) {
+      throw new Error("Could not find this session of the recurring meeting. Nothing was deleted.");
+    }
+
+    url += `?occurrence_id=${encodeURIComponent(occurrenceId)}`;
+  }
+
+  await fetchZoomApi(url, "Delete meeting", {
     method: "DELETE",
   });
 }
