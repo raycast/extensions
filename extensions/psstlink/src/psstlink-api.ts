@@ -17,9 +17,9 @@ export class PsstlinkError extends Error {
   }
 }
 
-export function buildShareUrl(baseUrl: string, slipId: string, linkKey: string): string {
+export function buildShareUrl(baseUrl: string, secretId: string, linkKey: string): string {
   const origin = baseUrl.replace(/\/$/, "");
-  return `${origin}/s/${slipId}#${linkKey}`;
+  return `${origin}/s/${secretId}#${linkKey}`;
 }
 
 type CreateSlipResponse = {
