@@ -1,0 +1,159 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lull",
+  "title": "Lull",
+  "description": "Blur distracting windows, switch focus modes, and manage app groups with Lull for macOS.",
+  "icon": "extension-icon.png",
+  "author": "drew_levinson",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "commands": [
+    {
+      "name": "control-lull",
+      "title": "Control Lull",
+      "subtitle": "Lull",
+      "description": "Adjust focus, background effects, gestures, and app groups.",
+      "mode": "view",
+      "keywords": [
+        "dashboard",
+        "blur",
+        "tint",
+        "grain",
+        "groups",
+        "settings",
+        "diagnostics"
+      ]
+    },
+    {
+      "name": "toggle-lull",
+      "title": "Toggle Lull",
+      "subtitle": "Lull",
+      "description": "Turn background dimming and blur on or off.",
+      "mode": "no-view",
+      "keywords": [
+        "focus",
+        "dim",
+        "blur"
+      ]
+    },
+    {
+      "name": "turn-lull-on",
+      "title": "Turn Lull on",
+      "subtitle": "Lull",
+      "description": "Enable focus effects for the active window.",
+      "mode": "no-view",
+      "keywords": [
+        "enable",
+        "focus"
+      ]
+    },
+    {
+      "name": "turn-lull-off",
+      "title": "Turn Lull off",
+      "subtitle": "Lull",
+      "description": "Disable focus effects and reveal the desktop.",
+      "mode": "no-view",
+      "keywords": [
+        "disable",
+        "focus"
+      ]
+    },
+    {
+      "name": "switch-mode",
+      "title": "Switch Mode",
+      "subtitle": "Lull",
+      "description": "Switch between Ambient and Deep focus.",
+      "mode": "no-view",
+      "keywords": [
+        "ambient",
+        "deep",
+        "focus"
+      ],
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Toggle Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "Toggle",
+              "value": "toggle"
+            },
+            {
+              "title": "Ambient",
+              "value": "ambient"
+            },
+            {
+              "title": "Deep",
+              "value": "deep"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "toggle-peek",
+      "title": "Toggle Peek",
+      "subtitle": "Lull",
+      "description": "Temporarily reveal other windows or return to focus.",
+      "mode": "no-view",
+      "keywords": [
+        "reveal",
+        "desktop",
+        "preview"
+      ]
+    },
+    {
+      "name": "ignore-front-app",
+      "title": "Ignore Front App",
+      "subtitle": "Lull",
+      "description": "Add the front app to ignored apps or remove it from the list.",
+      "mode": "no-view",
+      "keywords": [
+        "exclude",
+        "include",
+        "unignore",
+        "frontmost"
+      ]
+    },
+    {
+      "name": "manage-ignored-apps",
+      "title": "Manage Ignored Apps",
+      "subtitle": "Lull",
+      "description": "Search installed apps and choose which ones pause focus effects.",
+      "mode": "view",
+      "keywords": [
+        "exceptions",
+        "exclude",
+        "include",
+        "unignore"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.16.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
