@@ -1,4 +1,5 @@
 import { Status } from '@/types/status'
+import { Icon } from '@raycast/api'
 import { notionColorToStatusColor } from './notion-color-to-status-color'
 
 const ICONS = {
@@ -12,7 +13,8 @@ export const normalizeStatus = (
   statusIdWithGroupName: Record<string, { name: string; index: number }>
 ): Status => {
   const group = statusIdWithGroupName[status.id].name as keyof typeof ICONS
-  const groupIcons = ICONS[group]
+  // Groups can be renamed or translated in Notion, so their progress is unknown
+  const groupIcons = ICONS[group] ?? [Icon.Dot]
   let icon =
     groupIcons[statusIdWithGroupName[status.id].index] ||
     groupIcons[groupIcons.length - 1]
