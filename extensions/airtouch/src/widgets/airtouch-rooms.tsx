@@ -7,6 +7,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
   formatNumber,
@@ -25,26 +26,13 @@ import {
   formatMode,
   formatTemperatureShort,
 } from "../lib/format";
+import { getRoomIconOverrides, resolveRoomIcons } from "../lib/room-icons";
 import { useAirTouchState } from "../lib/state";
 import { setpointRangeForTarget } from "../lib/temperature";
 
 const BLANK_LABEL = "\u00a0";
 const RING_RADIUS = 10;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-const ROOM_LOGOS: Array<[RegExp, string]> = [
-  [/kids|child|nursery|toy/i, "🧸"],
-  [/living|lounge|family|rumpus|theatre|theater|media/i, "🛋️"],
-  [/kitchen|dining|meal|pantry/i, "🍳"],
-  [/study|office|desk|computer|work/i, "💻"],
-  [/bed|master|ensuite|guest/i, "🛏️"],
-  [/bath|toilet|powder|wc/i, "🛁"],
-  [/laundry|utility|l.?dry/i, "🧺"],
-  [/garage|car/i, "🚗"],
-  [/outdoor|patio|alfresco|garden/i, "🌿"],
-  [/hall|entry|foyer/i, "🚪"],
-];
-const FALLBACK_LOGOS = ["🏠", "🚪", "🪟", "🛏️", "🛋️", "🍽️", "🌿", "🧸"];
 
 function openStatus() {
   return launchCommand({ name: "status", type: LaunchType.UserInitiated });
@@ -54,11 +42,8 @@ function openZones() {
   return launchCommand({ name: "zones", type: LaunchType.UserInitiated });
 }
 
-function roomLogo(zone: ZoneState): string {
-  for (const [pattern, logo] of ROOM_LOGOS) {
-    if (pattern.test(zone.name)) return logo;
-  }
-  return FALLBACK_LOGOS[zone.id % FALLBACK_LOGOS.length]!;
+function openRoomIcons() {
+  return launchCommand({ name: "room-icons", type: LaunchType.UserInitiated });
 }
 
 function zoneColor(zone: ZoneState): string {
@@ -74,11 +59,10 @@ function zoneTooltip(zone: ZoneState): string {
   return parts.join(" · ");
 }
 
-function ringIconSource(zone: ZoneState): string {
+function ringIconSource(zone: ZoneState, logo: string): string {
   const fraction = Math.max(0, Math.min(1, zone.damper / 100));
   const dash = `${(fraction * RING_CIRCUMFERENCE).toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`;
   const color = zoneColor(zone);
-  const logo = roomLogo(zone);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">` +
     `<circle cx="12" cy="12" r="${RING_RADIUS}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3"/>` +
@@ -111,9 +95,12 @@ type AcRequest = Omit<SetAirconRequest, "acId">;
 
 export default function AirTouchRoomsWidget() {
   const { data, isLoading, error, revalidate } = useAirTouchState();
+  const { data: iconOverrides, isLoading: loadingIcons } =
+    usePromise(getRoomIconOverrides);
   const [busy, setBusy] = useState(false);
   const zones = data?.zones ?? [];
   const thermostat = pickThermostat(data?.acs ?? []);
+  const roomIcons = resolveRoomIcons(zones, iconOverrides ?? {});
   const roomGroups = chunkZones(zones);
 
   const toggleZone = async (zone: ZoneState) => {
@@ -252,11 +239,15 @@ export default function AirTouchRoomsWidget() {
         id={`zone-group-${groupIndex}`}
         title={BLANK_LABEL}
         icon={{
-          value: { source: ringIconSource(lead) },
+          value: {
+            source: ringIconSource(lead, roomIcons.get(lead.id) ?? "🏠"),
+          },
           tooltip: zoneTooltip(lead),
         }}
         accessories={rest.map((zone) => ({
-          icon: { source: ringIconSource(zone) },
+          icon: {
+            source: ringIconSource(zone, roomIcons.get(zone.id) ?? "🏠"),
+          },
           tooltip: zoneTooltip(zone),
         }))}
         actions={
@@ -281,6 +272,11 @@ export default function AirTouchRoomsWidget() {
               icon={Icon.House}
               onAction={() => openZones()}
             />
+            <Action
+              title="Customize Room Icons…"
+              icon={Icon.Emoji}
+              onAction={() => openRoomIcons()}
+            />
           </ActionPanel>
         }
       />
@@ -289,7 +285,7 @@ export default function AirTouchRoomsWidget() {
 
   return (
     <Widget.List
-      isLoading={isLoading || busy}
+      isLoading={isLoading || busy || loadingIcons}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
@@ -302,6 +298,11 @@ export default function AirTouchRoomsWidget() {
             title="Open Zone Controls"
             icon={Icon.House}
             onAction={() => openZones()}
+          />
+          <Action
+            title="Customize Room Icons…"
+            icon={Icon.Emoji}
+            onAction={() => openRoomIcons()}
           />
           <Action
             title="Refresh"

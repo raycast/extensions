@@ -89,6 +89,21 @@
       "mode": "view"
     },
     {
+      "name": "room-icons",
+      "title": "Customize Room Icons",
+      "subtitle": "AirTouch",
+      "description": "Choose emojis for the rooms shown on the AirTouch Rooms widget.",
+      "keywords": [
+        "airtouch",
+        "rooms",
+        "zones",
+        "icons",
+        "emojis",
+        "customize"
+      ],
+      "mode": "view"
+    },
+    {
       "name": "discover",
       "title": "Discover Consoles",
       "subtitle": "AirTouch",
@@ -143,7 +158,7 @@
     {
       "name": "airtouch-rooms",
       "title": "AirTouch Rooms",
-      "description": "Show every room as a status ring with hover details and quick zone controls.",
+      "description": "Show every room and the thermostat as a compact status grid with hover details and quick controls.",
       "interval": "5m"
     }
   ],
