@@ -1,8 +1,11 @@
-import { homedir } from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BASE_PATH,
   ENV_TTL_MS,
+  loginShellProbe,
   parseProbeOutput,
   PROBE_BACKOFF_MS,
   PROBE_LABEL,
@@ -101,6 +104,43 @@ describe("resolveMise", () => {
     expect(result).toMatchObject({ env: { CARGO_HOME: "/y/cargo" } });
   });
 
+  it("keeps the last env it read when a later probe fails, and while backing off", async () => {
+    const storage = memoryStorage();
+    let clock = 1_000_000;
+    const now = () => clock;
+    const exists = existsAt(LOCAL);
+    await resolveMise({ storage, exists, probe: async () => PROBED, now });
+    clock += ENV_TTL_MS;
+    const probe = vi.fn().mockResolvedValue(undefined);
+    expect(await resolveMise({ storage, exists, probe, now })).toEqual({ path: LOCAL, env: PROBED_ENV });
+    expect(await resolveMise({ storage, exists, probe, now })).toEqual({ path: LOCAL, env: PROBED_ENV });
+    expect(probe).toHaveBeenCalledTimes(1);
+    clock += PROBE_BACKOFF_MS;
+    await resolveMise({ storage, exists, probe, now });
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a mise only the login shell finds when a later probe fails, and while backing off", async () => {
+    const storage = memoryStorage();
+    let clock = 1_000_000;
+    const now = () => clock;
+    const exists = existsAt(`${HOME_BIN}/mise`);
+    const found = await resolveMise({ storage, exists, probe: async () => PROBED, now });
+    expect(found).toEqual({ path: `${HOME_BIN}/mise`, env: PROBED_ENV });
+    clock += ENV_TTL_MS;
+    const probe = vi.fn().mockResolvedValue(undefined);
+    expect(await resolveMise({ storage, exists, probe, now })).toEqual(found);
+    expect(await resolveMise({ storage, exists, probe, now })).toEqual(found);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not return a mise that has gone when the probe for a new one fails", async () => {
+    const storage = memoryStorage();
+    await resolveMise({ storage, exists: existsAt(`${HOME_BIN}/mise`), probe: async () => PROBED });
+    const result = await resolveMise({ storage, exists: () => false, probe: async () => undefined });
+    expect(result).toMatchObject({ searched: expect.arrayContaining([PROBE_LABEL]) });
+  });
+
   it("re-probes when the mise the cached PATH held has gone", async () => {
     const storage = memoryStorage();
     await resolveMise({ storage, exists: existsAt(`${HOME_BIN}/mise`), probe: vi.fn().mockResolvedValue(PROBED) });
@@ -197,6 +237,37 @@ describe("resolveMise", () => {
     }
     expect(probe).toHaveBeenCalledTimes(2);
   });
+});
+
+describe("loginShellProbe", () => {
+  let dir: string | undefined;
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    if (dir) await rm(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  async function fakeShell(script: string) {
+    dir = await mkdtemp(join(tmpdir(), "mise-shell-"));
+    const shell = join(dir, "zsh");
+    await writeFile(shell, `#!/bin/sh\n${script}\n`);
+    await chmod(shell, 0o755);
+    vi.stubEnv("SHELL", shell);
+  }
+
+  it("reads what the shell exports", async () => {
+    await fakeShell(`export FROM_RC=1; eval "$2"`);
+    expect(await loginShellProbe()).toMatchObject({ env: { FROM_RC: "1" } });
+  });
+
+  // An interactive zsh ignores SIGTERM, and can then deadlock when it writes to the pipe the timeout closed.
+  it("gives up on a shell that is too slow and ignores SIGTERM", async () => {
+    // Ends by itself after the test's limit, so a failing run leaves nothing behind.
+    await fakeShell("trap '' TERM PIPE; i=0; while [ $i -lt 70 ]; do sleep 0.1; i=$((i+1)); done");
+    const started = Date.now();
+    expect(await loginShellProbe(300)).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(3000);
+  }, 5000);
 });
 
 describe("parseProbeOutput", () => {

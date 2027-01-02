@@ -23,7 +23,7 @@ export function AskQuestionView({ initialQuestion = "", addConversation, updateC
   const { push, pop } = useNavigation();
 
   const generateResponse = useCallback(
-    async (question: string, selectedModel?: string) => {
+    async (question: string, selectedModel: string, effort?: string) => {
       const toast = await showToast({
         style: Toast.Style.Animated,
         title: "Generating response...",
@@ -32,7 +32,7 @@ export function AskQuestionView({ initialQuestion = "", addConversation, updateC
       try {
         const messages: Message[] = [{ role: "user", content: question }];
 
-        const { fullResponse, model } = await streamAIResponse(messages, setStreamingText, selectedModel);
+        const { fullResponse, model } = await streamAIResponse(messages, setStreamingText, selectedModel, effort);
 
         const newConversation: Conversation = {
           id: Date.now().toString(),
@@ -77,7 +77,7 @@ export function AskQuestionView({ initialQuestion = "", addConversation, updateC
       setIsGenerating(true);
       setStreamingText("");
 
-      await generateResponse(question, values.model);
+      await generateResponse(question, values.model, values.effort);
     },
     [generateResponse],
   );

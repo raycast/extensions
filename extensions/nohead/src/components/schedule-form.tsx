@@ -2,7 +2,7 @@ import { ValidationError, type NoheadRecord, type RecordSchedule } from "@nohead
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api"
 import { useForm, usePromise } from "@raycast/utils"
 import { showFailure } from "../lib/data"
-import { nohead, scheduleOf } from "../lib/nohead"
+import { nohead } from "../lib/nohead"
 import { initialTimes, scheduleFailure } from "../lib/schedule"
 import { useBusy } from "../lib/use-busy"
 
@@ -21,7 +21,10 @@ interface Props {
 export function ScheduleForm(props: Props) {
   // The record too: whether it's live now decides what can be scheduled.
   const { data, isLoading, error } = usePromise(
-    (projectId: string, id: string) => Promise.all([nohead(projectId).records.get(id), scheduleOf(projectId, id)]),
+    (projectId: string, id: string) => {
+      const { records } = nohead(projectId)
+      return Promise.all([records.get(id), records.getSchedule(id)])
+    },
     [props.projectId, props.record.id]
   )
   if (error)
@@ -36,11 +39,11 @@ export function ScheduleForm(props: Props) {
 
 type Times = ReturnType<typeof initialTimes>
 
-function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
+function ScheduleFields(props: Props & { schedule: RecordSchedule }) {
   const { pop } = useNavigation()
   const { schedule, record } = props
   const published = Boolean(record.published_at)
-  const scheduled = Boolean(schedule?.publish_at || schedule?.unpublish_at)
+  const scheduled = Boolean(schedule.publish_at || schedule.unpublish_at)
   const [saving, once] = useBusy()
   const records = nohead(props.projectId).records
   // The items are named as the API names the times, so its errors land on them.

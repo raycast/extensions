@@ -5,6 +5,9 @@
   "description": "Jiggle the mouse cursor to keep your Mac awake and your Microsoft Teams status active, with start and stop commands.",
   "icon": "extension-icon.png",
   "author": "stevefrost",
+  "contributors": [
+    "ViGeng"
+  ],
   "platforms": [
     "macOS"
   ],

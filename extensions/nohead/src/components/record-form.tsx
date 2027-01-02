@@ -10,7 +10,6 @@ import {
 import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation, type Image } from "@raycast/api"
 import { useCachedPromise, usePromise } from "@raycast/utils"
 import { useState } from "react"
-import { choosable } from "../lib/assets"
 import { may } from "../lib/auth"
 import { showFailure } from "../lib/data"
 import { coverField, liveFields, recordTitle } from "../lib/fields"
@@ -256,8 +255,7 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
         fields.map(async (field) => {
           const ids = held[field.key] ?? []
           if (field.type === "asset") {
-            const types = typesOf(field)
-            const offered = (assets.get(types.join(",")) ?? []).filter((a) => choosable(a, types))
+            const offered = assets.get(typesOf(field).join(",")) ?? []
             const extra = await Promise.all(
               ids.filter((id) => !offered.some((a) => a.id === id)).map((id) => client.assets.get(id).catch(() => null))
             )

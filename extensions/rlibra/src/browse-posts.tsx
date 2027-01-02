@@ -464,6 +464,12 @@ function BrowsePostsView({ auth }: { auth: AuthState }) {
   const visibleError = isShortQuery || isSearchPending ? undefined : error;
   const listIsLoading = isShortQuery ? false : isLoading || isSearchPending;
   const lastPostId = visiblePosts.at(-1)?.short_id;
+  const paginationPageSize = isFeedMode ? PAGE_SIZE : SEARCH_PAGE_SIZE;
+  const paginationHasMore =
+    hasMore && !isShortQuery && !isSearchPending && visiblePosts.length > 0;
+  const loadMoreForPagination = useCallback(() => {
+    void loadMore();
+  }, [loadMore]);
 
   const handleSelectionChange = useCallback(
     (id: string | null) => {
@@ -486,6 +492,11 @@ function BrowsePostsView({ auth }: { auth: AuthState }) {
   return (
     <List
       isLoading={listIsLoading}
+      pagination={{
+        pageSize: paginationPageSize,
+        hasMore: paginationHasMore,
+        onLoadMore: loadMoreForPagination,
+      }}
       filtering={false}
       searchText={searchText}
       onSearchTextChange={setSearchText}

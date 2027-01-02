@@ -57,7 +57,7 @@ function CreateLoginComponent() {
       toast.message = name;
       reset();
       await showHUD(`Login created: ${name}`, { clearRootSearch: true, popToRootType: PopToRootType.Immediate });
-    } catch (error) {
+    } catch {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to create login";
       toast.message = undefined;
@@ -107,10 +107,10 @@ function CreateLoginComponent() {
       const generatedPassword = await bitwarden.generatePassword(options);
       itemProps.visiblePassword.onChange?.(generatedPassword);
       itemProps.hiddenPassword.onChange?.(generatedPassword);
-      await Clipboard.copy(generatedPassword);
+      await Clipboard.copy(generatedPassword, { concealed: true });
       toast.title = "Password generated and copied";
       toast.style = Toast.Style.Success;
-    } catch (error) {
+    } catch {
       toast.title = "Failed to generate password";
       toast.style = Toast.Style.Failure;
     }

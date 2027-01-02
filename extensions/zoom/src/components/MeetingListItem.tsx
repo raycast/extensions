@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, confirmAlert, Icon, List, open, showToast, 
 import { MutatePromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { Meeting, deleteMeeting as zoomDeleteMeeting } from "../api/meetings";
+import { isSameSession } from "../api/meetingOccurrences";
 import { getErrorMessage } from "../helpers/errors";
 import { getMeetingTitle, isRecurringMeetingWithNoFixedTime, getZoomUrlForPlatform } from "../helpers/meetings";
 import EditMeetingForm from "./EditMeetingForm";
@@ -62,7 +63,7 @@ function MeetingActionPanel({ meeting, mutate }: MeetingListItemProps) {
       try {
         await showToast({ style: Toast.Style.Animated, title: "Deleting meeting" });
 
-        await mutate(zoomDeleteMeeting(meeting.id), {
+        await mutate(zoomDeleteMeeting(meeting.id, meeting.type === 8 ? meeting.start_time : undefined), {
           optimisticUpdate(data) {
             if (!data) {
               return data;
@@ -70,7 +71,7 @@ function MeetingActionPanel({ meeting, mutate }: MeetingListItemProps) {
 
             return {
               ...data,
-              meetings: data?.meetings?.filter((m) => m.id !== meeting.id),
+              meetings: data?.meetings?.filter((m) => !isSameSession(m, meeting)),
             };
           },
           rollbackOnError(data) {

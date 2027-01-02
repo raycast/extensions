@@ -45,6 +45,8 @@ export function scannedAgo(at: number, now = Date.now()): string {
 
 /** Two times this close are one look written twice (a Scan, then its save). */
 const SAME_LOOK_MS = 2 * 60_000;
+/** Mint's time for a Scan is a whole second, and Raycast's is when its answer came. */
+const OWN_COPY_MS = 5_000;
 
 /**
  * When the Scan behind Mint's saved rows ran. `disk.saved` says when its file was written, and Mint writes it again
@@ -70,6 +72,16 @@ export function lastScanAt(times: { shown?: number; mint?: number; raycast?: num
     (at): at is number => at !== undefined && Number.isFinite(at) && at > 0,
   );
   return known.length ? Math.max(...known) : undefined;
+}
+
+/**
+ * Whether Mint has scanned since an answer Raycast kept (`keptAt`), by its menu bar's time (`mintAt`), which only a Scan
+ * moves, never a clean. Then Raycast's own answer is no longer the last Scan, though Mint still holds its review: a Scan
+ * in Mint ten minutes after one in Raycast was not shown for up to 14 minutes (2026-12-22). Mint notes a Scan Raycast
+ * asked for before it answers (3 s before, VM walk 9), so its own time is never later than the answer's.
+ */
+export function mintScannedSince(keptAt: number, mintAt: number | undefined): boolean {
+  return mintAt !== undefined && Number.isFinite(mintAt) && mintAt > keptAt + OWN_COPY_MS;
 }
 
 /** Which of Free Disk's sources its figures come from: Raycast's kept answer, Mint's saved rows, its Disk page. */

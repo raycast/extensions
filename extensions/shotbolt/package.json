@@ -1,0 +1,610 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "shotbolt",
+  "title": "Shotbolt",
+  "description": "Capture screenshots, extract text, record screens and step guides, browse history, annotate or pin images, and run presets and workflows with Shotbolt.",
+  "icon": "shotbolt.png",
+  "author": "rymoio",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "all-in-one",
+      "icon": "all-in-one.png",
+      "title": "All in One",
+      "subtitle": "Shotbolt",
+      "description": "Open Shotbolt’s capture toolbar.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "record"
+      ]
+    },
+    {
+      "name": "capture-area",
+      "icon": "capture-area.png",
+      "title": "Capture Area",
+      "subtitle": "Shotbolt",
+      "description": "Capture a selected area of the screen.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "selection"
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "placeholder": "After Capture (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Copy",
+              "value": "copy"
+            },
+            {
+              "title": "Save",
+              "value": "save"
+            },
+            {
+              "title": "Annotate",
+              "value": "annotate"
+            },
+            {
+              "title": "Pin",
+              "value": "pin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "capture-window",
+      "icon": "capture-window.png",
+      "title": "Capture Window",
+      "subtitle": "Shotbolt",
+      "description": "Capture a window.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot"
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "placeholder": "After Capture (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Copy",
+              "value": "copy"
+            },
+            {
+              "title": "Save",
+              "value": "save"
+            },
+            {
+              "title": "Annotate",
+              "value": "annotate"
+            },
+            {
+              "title": "Pin",
+              "value": "pin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "capture-fullscreen",
+      "icon": "capture-fullscreen.png",
+      "title": "Capture Fullscreen",
+      "subtitle": "Shotbolt",
+      "description": "Capture the full screen.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "display"
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "placeholder": "After Capture (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Copy",
+              "value": "copy"
+            },
+            {
+              "title": "Save",
+              "value": "save"
+            },
+            {
+              "title": "Annotate",
+              "value": "annotate"
+            },
+            {
+              "title": "Pin",
+              "value": "pin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "capture-previous-area",
+      "icon": "capture-previous-area.png",
+      "title": "Capture Previous Area",
+      "subtitle": "Shotbolt",
+      "description": "Capture the last selected area again.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "repeat"
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "placeholder": "After Capture (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Copy",
+              "value": "copy"
+            },
+            {
+              "title": "Save",
+              "value": "save"
+            },
+            {
+              "title": "Annotate",
+              "value": "annotate"
+            },
+            {
+              "title": "Pin",
+              "value": "pin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "self-timer",
+      "icon": "self-timer.png",
+      "title": "Self Timer",
+      "subtitle": "Shotbolt",
+      "description": "Take a delayed area, window, or fullscreen screenshot.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "delay"
+      ],
+      "arguments": [
+        {
+          "name": "mode",
+          "placeholder": "Area (default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Area",
+              "value": "area"
+            },
+            {
+              "title": "Window",
+              "value": "window"
+            },
+            {
+              "title": "Fullscreen",
+              "value": "fullscreen"
+            }
+          ]
+        },
+        {
+          "name": "seconds",
+          "placeholder": "Delay (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "3 Seconds",
+              "value": "3"
+            },
+            {
+              "title": "5 Seconds",
+              "value": "5"
+            },
+            {
+              "title": "10 Seconds",
+              "value": "10"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "scrolling-capture",
+      "icon": "scrolling-capture.png",
+      "title": "Scrolling Capture",
+      "subtitle": "Shotbolt",
+      "description": "Capture content that extends beyond the visible area.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "scroll"
+      ],
+      "arguments": [
+        {
+          "name": "direction",
+          "placeholder": "Direction (Shotbolt default)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Up",
+              "value": "up"
+            },
+            {
+              "title": "Down",
+              "value": "down"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "capture-text",
+      "icon": "capture-text.png",
+      "title": "Capture Text (OCR)",
+      "subtitle": "Shotbolt",
+      "description": "Copy text from a selected area of the screen.",
+      "mode": "no-view",
+      "keywords": [
+        "ocr",
+        "recognize"
+      ]
+    },
+    {
+      "name": "record-screen",
+      "icon": "record-screen.png",
+      "title": "Record Screen",
+      "subtitle": "Shotbolt",
+      "description": "Open Shotbolt’s screen recording controls.",
+      "mode": "no-view",
+      "keywords": [
+        "video",
+        "screencast"
+      ]
+    },
+    {
+      "name": "record-step-guide",
+      "icon": "record-step-guide.png",
+      "title": "Record Step Guide",
+      "subtitle": "Shotbolt",
+      "description": "Start a Shotbolt step guide that captures a screenshot for each click. Requires Shotbolt Pro.",
+      "mode": "no-view",
+      "keywords": [
+        "steps",
+        "tutorial",
+        "walkthrough",
+        "how-to"
+      ]
+    },
+    {
+      "name": "open-history",
+      "icon": "open-history.png",
+      "title": "Open History",
+      "subtitle": "Shotbolt",
+      "description": "Open the full Shotbolt capture history.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshots",
+        "recent"
+      ]
+    },
+    {
+      "name": "open-settings",
+      "icon": "open-settings.png",
+      "title": "Open Settings",
+      "subtitle": "Shotbolt",
+      "description": "Open Shotbolt settings.",
+      "mode": "no-view",
+      "keywords": [
+        "preferences",
+        "automation"
+      ]
+    },
+    {
+      "name": "restore-recently-closed",
+      "icon": "restore-recently-closed.png",
+      "title": "Restore Recently Closed",
+      "subtitle": "Shotbolt",
+      "description": "Restore the last dismissed Shotbolt Quick Access card.",
+      "mode": "no-view",
+      "keywords": [
+        "screenshot",
+        "overlay"
+      ]
+    },
+    {
+      "name": "annotate",
+      "icon": "annotate.png",
+      "title": "Annotate Image",
+      "subtitle": "Shotbolt",
+      "description": "Open an image file or the current Finder selection in Shotbolt’s editor.",
+      "mode": "no-view",
+      "keywords": [
+        "edit",
+        "finder",
+        "markup"
+      ],
+      "arguments": [
+        {
+          "name": "filepath",
+          "placeholder": "Image Path (or Finder selection)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "annotate-clipboard",
+      "icon": "annotate-clipboard.png",
+      "title": "Annotate Clipboard Image",
+      "subtitle": "Shotbolt",
+      "description": "Open the clipboard image in Shotbolt’s editor.",
+      "mode": "no-view",
+      "keywords": [
+        "open from clipboard",
+        "edit",
+        "markup"
+      ]
+    },
+    {
+      "name": "pin-clipboard",
+      "icon": "pin-clipboard.png",
+      "title": "Pin Clipboard Image",
+      "subtitle": "Shotbolt",
+      "description": "Pin the clipboard image above your windows.",
+      "mode": "no-view",
+      "keywords": [
+        "pin screenshot",
+        "overlay"
+      ]
+    },
+    {
+      "name": "ask-shotbolt",
+      "icon": "ask-shotbolt.png",
+      "title": "Ask Shotbolt Help",
+      "subtitle": "Shotbolt",
+      "description": "Open the question panel in the Shotbolt app. Requires Shotbolt 1.6 or later from shotbolt.app.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Question (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "pin-image-file",
+      "icon": "pin-image-file.png",
+      "title": "Pin Image File",
+      "subtitle": "Shotbolt",
+      "description": "Open Shotbolt’s file picker to pin an image.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-table",
+      "icon": "capture-table.png",
+      "title": "Capture Table",
+      "subtitle": "Shotbolt",
+      "description": "Extract a table from the screen. Requires Shotbolt Pro.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-multiple-areas",
+      "icon": "capture-multiple-areas.png",
+      "title": "Capture Multiple Areas",
+      "subtitle": "Shotbolt",
+      "description": "Take several screenshots in one area selection session.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-last-capture",
+      "icon": "copy-last-capture.png",
+      "title": "Copy Last Capture",
+      "subtitle": "Shotbolt",
+      "description": "Copy the most recent capture using Shotbolt.",
+      "mode": "no-view"
+    },
+    {
+      "name": "configure-presets",
+      "icon": "configure-presets.png",
+      "title": "Configure Shotbolt Presets",
+      "subtitle": "Shotbolt",
+      "description": "Set up, edit, and clear your three Shotbolt presets.",
+      "mode": "view"
+    },
+    {
+      "name": "preset-1",
+      "icon": "preset-1.png",
+      "title": "Shotbolt Preset 1",
+      "subtitle": "Shotbolt",
+      "description": "Run your saved Shotbolt preset in slot 1.",
+      "mode": "no-view"
+    },
+    {
+      "name": "preset-2",
+      "icon": "preset-2.png",
+      "title": "Shotbolt Preset 2",
+      "subtitle": "Shotbolt",
+      "description": "Run your saved Shotbolt preset in slot 2.",
+      "mode": "no-view"
+    },
+    {
+      "name": "preset-3",
+      "icon": "preset-3.png",
+      "title": "Shotbolt Preset 3",
+      "subtitle": "Shotbolt",
+      "description": "Run your saved Shotbolt preset in slot 3.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "eslint": "^9.39.4",
+    "prettier": "^3.0.0",
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "tools": [
+    {
+      "name": "start-capture",
+      "title": "Start a Capture",
+      "description": "Open Shotbolt to capture an area, window, fullscreen, or previous area with an optional one-time action. The user finishes any selection in Shotbolt. Returns no image."
+    },
+    {
+      "name": "resolve-preset",
+      "title": "Look up a Saved Preset",
+      "description": "Look up a saved preset by exact label or slot (1–3) before running it. Returns its version for run-preset without performing the action."
+    },
+    {
+      "name": "run-preset",
+      "title": "Run a Saved Preset",
+      "description": "Run a saved Shotbolt preset only on explicit request. First call resolve-preset, then pass the same preset and the returned version unchanged."
+    }
+  ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@shotbolt Capture an area",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "area"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Capture a window and copy it",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "window",
+                "action": "copy"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Capture my entire screen",
+        "mocks": {
+          "start-capture": "Sent the capture request to Shotbolt. Finish any selection in Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-capture",
+              "arguments": {
+                "mode": "fullscreen"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Run preset 2",
+        "usedAsExample": true,
+        "mocks": {
+          "resolve-preset": {
+            "version": "d30c43834b4e6372"
+          },
+          "run-preset": "Sent the preset to Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "resolve-preset",
+              "arguments": {
+                "preset": "2"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "run-preset",
+              "arguments": {
+                "preset": "2",
+                "version": "d30c43834b4e6372"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@shotbolt Run my Bug Report preset",
+        "usedAsExample": false,
+        "mocks": {
+          "resolve-preset": {
+            "version": "d30c43834b4e6372"
+          },
+          "run-preset": "Sent the preset to Shotbolt."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "resolve-preset",
+              "arguments": {
+                "preset": "Bug Report"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "run-preset",
+              "arguments": {
+                "preset": "Bug Report",
+                "version": "d30c43834b4e6372"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

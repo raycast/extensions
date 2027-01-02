@@ -5,7 +5,7 @@ Control [Klack](https://www.tryklack.com) — the mechanical-keyboard typing-sou
 ## Requirements
 
 - macOS
-- Klack installed — either the [Mac App Store](https://apps.apple.com/app/klack/id6446206067) build or the [standalone](https://tryklack.com) build. Both share a bundle ID and AppleScript dictionary, so this extension controls both. The standalone version ships features Apple won't allow on the App Store; this extension stays in lockstep with whatever the installed copy exposes via its sdef.
+- Klack 2.3 or later — either the [Mac App Store](https://apps.apple.com/app/klack/id6446206067) build or the [standalone](https://tryklack.com) build. The standalone version ships features Apple won't allow on the App Store.
 
 ## Commands
 
@@ -13,7 +13,7 @@ Control [Klack](https://www.tryklack.com) — the mechanical-keyboard typing-sou
 |---|---|
 | **Toggle Klack** | Toggle typing sounds on or off |
 | **Turn Klack on / off** | Explicit state setters |
-| **Wake Klack** | Wake from sleep mode |
+| **Sleep / Wake Klack** | Enter or leave sleep mode |
 | **Set Switch Set** | Pick from Klack's mechanical-switch sound packs |
 | **Set Volume** | 0–100 scrubber (with a custom-input form) |
 | **Set Volume to Soft / Balanced / Loud** | 30 / 60 / 90% one-shots |
@@ -27,14 +27,14 @@ When Raycast AI is enabled, ask things like:
 
 > "Turn Klack on, switch to Cream, and set volume to 40."
 
-The extension exposes seven tools: `toggle`, `turn-on`, `turn-off`, `wake-up`,
+The extension exposes eight tools: `toggle`, `turn-on`, `turn-off`, `sleep`, `wake-up`,
 `set-switch`, `set-volume`, `get-status`.
 
 ## How it works
 
-This extension is a thin AppleScript controller — Klack.app exposes a scripting
-dictionary and the extension drives it. The keystroke capture and audio engine
-all live inside Klack.app itself.
+This extension is a thin wrapper around the command-line tool built into
+Klack.app (`Klack.app/Contents/MacOS/Klack`). The keystroke capture and audio
+engine all live inside Klack.app itself.
 
 ## Development
 

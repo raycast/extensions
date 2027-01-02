@@ -1,7 +1,7 @@
 import { List } from "@raycast/api";
 import { StorySlim } from "@useshortcut/client";
 import { useMemo } from "react";
-import { useProjectMap, useWorkflowMap } from "../hooks";
+import { useProjectMap, useWorkspace } from "../hooks";
 import StoryListItem from "./StoryListItem";
 
 export default function StoriesList({
@@ -16,7 +16,8 @@ export default function StoriesList({
   error: Error | undefined;
 }) {
   const projectIdMap = useProjectMap();
-  const workflowMap = useWorkflowMap();
+  const workspace = useWorkspace();
+  const { workflowMap } = workspace;
 
   const possibleWorkflowIdsFromStories = useMemo(() => {
     const workflowIds = (stories ?? []).map((story) => story.workflow_id);
@@ -53,6 +54,7 @@ export default function StoriesList({
                       story={story}
                       project={projectIdMap[story.project_id!]}
                       key={story.id}
+                      workspace={workspace}
                       mutate={mutate}
                     />
                   );

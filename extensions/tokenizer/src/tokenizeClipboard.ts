@@ -1,17 +1,7 @@
 import { Clipboard, getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { TiktokenEncoding } from "tiktoken";
-import { get_encoding, init } from "tiktoken/init";
-import wasm from "tiktoken/tiktoken_bg.wasm?module";
-
-let initialized = false;
-async function initialize() {
-  if (initialized) {
-    return;
-  }
-
-  await init((imports) => WebAssembly.instantiate(wasm, imports));
-  initialized = true;
-}
+import { get_encoding } from "tiktoken/init";
+import { initialize } from "./initialize";
 
 const getModelInfo = (encoding: TiktokenEncoding): string => {
   switch (encoding) {

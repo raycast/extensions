@@ -10,11 +10,12 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import type { FolnaroApi } from "./lib/folnaro";
-import { TAX_RATES, UNITS, buildLines, type FormValues, type LineState } from "./lib/draft";
+import { TAX_RATES, UNITS, buildLines, lineDefaults, lineValidation, type LineState } from "./lib/draft";
 import { isoDay } from "./lib/format";
+import { LoadErrorView, LockedView } from "./lib/load-error";
 import { t, type StringKey } from "./lib/text";
 import { openFolnaro, showError, useFolnaro } from "./lib/raycast";
 import { recordLink } from "./lib/search";
@@ -40,45 +41,67 @@ async function load(api: FolnaroApi): Promise<{ canCreate: boolean; customers: C
 
 export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const api = useFolnaro();
-  const { data, isLoading } = usePromise(() => load(api), [], { onError: (error) => void showError(error) });
-  const [customerId, setCustomerId] = useState<string>(props.launchContext?.customerId ?? "");
+  const { data, error, isLoading, revalidate } = usePromise(() => load(api), [], {
+    // The view itself says what went wrong (LoadErrorView), so there is no toast.
+    onError: () => undefined,
+  });
   const [lines, setLines] = useState<LineState[]>([{ key: 0 }]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const findCustomer = (id: unknown) => data?.customers.find((item) => item.id === id);
 
-  if (data && !data.canCreate) {
+  // The line items come and go, so the field names are not known up front (`title-0`, `title-1`, …).
+  const { handleSubmit, itemProps, setValue, setValidationError, values } = useForm<Form.Values>({
+    initialValues: {
+      customer: props.launchContext?.customerId ?? "",
+      project: "",
+      title: "",
+      serviceStart: null,
+      serviceEnd: null,
+      ...lineDefaults(0),
+    },
+    validation: {
+      customer: (value) => (findCustomer(value) ? undefined : t("draft.validation.customer")),
+      ...lineValidation(lines),
+    },
+    onSubmit: submit,
+  });
+
+  // Leaving the preselected customer before the list has loaded marks it as missing; take that back.
+  useEffect(() => {
+    if (findCustomer(values.customer)) setValidationError("customer", undefined);
+  }, [data]);
+
+  const addLine = () => {
+    const key = (lines.at(-1)?.key ?? 0) + 1;
+    // The key may have belonged to a removed line; the new one starts clean.
+    for (const [id, value] of Object.entries(lineDefaults(key))) {
+      setValue(id, value);
+      setValidationError(id, undefined);
+    }
+    setLines([...lines, { key }]);
+  };
+
+  if (error) {
     return (
-      <List>
-        <List.EmptyView
-          icon={Icon.Lock}
-          title={t("draft.locked.title")}
-          description={t("draft.locked.description")}
-          actions={
-            <ActionPanel>
-              <Action title={t("action.openFolnaro")} icon={Icon.AppWindow} onAction={() => openFolnaro()} />
-            </ActionPanel>
-          }
-        />
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
+        <LoadErrorView api={api} error={error} onRetry={revalidate} />
       </List>
     );
   }
 
-  const projects = (data?.projects ?? []).filter((project) => project.customer_id === customerId);
-  const clearError = (id: string) => () =>
-    errors[id] &&
-    setErrors((current) => {
-      const copy = { ...current };
-      delete copy[id];
-      return copy;
-    });
+  if (data && !data.canCreate) {
+    return (
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
+        <LockedView title={t("draft.locked.title")} description={t("draft.locked.description")} onRetry={revalidate} />
+      </List>
+    );
+  }
 
-  const submit = async (values: FormValues) => {
-    const nextErrors: Record<string, string> = {};
-    const customer = data?.customers.find((item) => item.id === values.customer);
-    if (!customer) nextErrors.customer = t("draft.validation.customer");
+  const projects = (data?.projects ?? []).filter((project) => project.customer_id === values.customer);
+
+  async function submit(values: Form.Values) {
+    const customer = findCustomer(values.customer);
     const built = buildLines(values, lines);
-    Object.assign(nextErrors, built.errors);
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length || !customer || !built.lines) return;
+    if (!customer || !built.lines) return;
 
     const toast = await showToast({ style: Toast.Style.Animated, title: t("draft.creating") });
     try {
@@ -103,19 +126,19 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
       await toast.hide();
       await showError(error);
     }
-  };
+  }
 
   return (
     <Form
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={t("draft.submit")} icon={Icon.NewDocument} onSubmit={submit} />
+          <Action.SubmitForm title={t("draft.submit")} icon={Icon.NewDocument} onSubmit={handleSubmit} />
           <Action
             title={t("draft.addLine")}
             icon={Icon.Plus}
             shortcut={{ modifiers: ["cmd"], key: "l" }}
-            onAction={() => setLines((current) => [...current, { key: (current.at(-1)?.key ?? 0) + 1 }])}
+            onAction={addLine}
           />
           {lines.length > 1 ? (
             <Action
@@ -130,14 +153,13 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
     >
       <Form.Description text={t("draft.info")} />
       <Form.Dropdown
-        id="customer"
+        {...itemProps.customer}
         title={t("draft.customer")}
         placeholder={t("draft.customerPlaceholder")}
-        value={customerId}
-        error={errors.customer}
         onChange={(value) => {
-          setCustomerId(value);
-          clearError("customer")();
+          itemProps.customer.onChange?.(value);
+          // A project belongs to one customer.
+          if (value !== values.customer) setValue("project", "");
         }}
         filtering
       >
@@ -152,18 +174,18 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
         ))}
       </Form.Dropdown>
       {projects.length ? (
-        <Form.Dropdown id="project" title={t("draft.project")} defaultValue="">
+        <Form.Dropdown {...itemProps.project} title={t("draft.project")}>
           <Form.Dropdown.Item value="" title={t("search.noProject")} />
           {projects.map((project) => (
             <Form.Dropdown.Item key={project.id} value={project.id} title={project.name} />
           ))}
         </Form.Dropdown>
       ) : null}
-      <Form.TextField id="title" title={t("draft.title")} placeholder={t("draft.titlePlaceholder")} />
-      <Form.DatePicker id="serviceStart" title={t("draft.serviceStart")} type={Form.DatePicker.Type.Date} />
-      <Form.DatePicker id="serviceEnd" title={t("draft.serviceEnd")} type={Form.DatePicker.Type.Date} />
+      <Form.TextField {...itemProps.title} title={t("draft.title")} placeholder={t("draft.titlePlaceholder")} />
+      <Form.DatePicker {...itemProps.serviceStart} title={t("draft.serviceStart")} type={Form.DatePicker.Type.Date} />
+      <Form.DatePicker {...itemProps.serviceEnd} title={t("draft.serviceEnd")} type={Form.DatePicker.Type.Date} />
       {lines.map(({ key }, index) => (
-        <LineFields key={key} lineKey={key} index={index} errors={errors} clearError={clearError} />
+        <LineFields key={key} lineKey={key} index={index} itemProps={itemProps} />
       ))}
     </Form>
   );
@@ -172,42 +194,30 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
 function LineFields(props: {
   lineKey: number;
   index: number;
-  errors: Record<string, string>;
-  clearError: (id: string) => () => void;
+  itemProps: ReturnType<typeof useForm<Form.Values>>["itemProps"];
 }) {
-  const { lineKey: key, errors } = props;
+  const { lineKey: key, itemProps } = props;
   return (
     <>
       <Form.Separator />
       <Form.Description text={t("draft.line", { index: props.index + 1 })} />
       <Form.TextField
-        id={`title-${key}`}
+        {...itemProps[`title-${key}`]}
         title={t("draft.lineTitle")}
         placeholder={t("draft.lineTitlePlaceholder")}
-        error={errors[`title-${key}`]}
-        onChange={props.clearError(`title-${key}`)}
       />
-      <Form.TextField
-        id={`quantity-${key}`}
-        title={t("draft.quantity")}
-        placeholder="1"
-        defaultValue="1"
-        error={errors[`quantity-${key}`]}
-        onChange={props.clearError(`quantity-${key}`)}
-      />
-      <Form.Dropdown id={`unit-${key}`} title={t("draft.unit")} defaultValue="HUR">
+      <Form.TextField {...itemProps[`quantity-${key}`]} title={t("draft.quantity")} placeholder="1" />
+      <Form.Dropdown {...itemProps[`unit-${key}`]} title={t("draft.unit")}>
         {UNITS.map((unit) => (
           <Form.Dropdown.Item key={unit} value={unit} title={t(`unit.${unit}` as StringKey)} />
         ))}
       </Form.Dropdown>
       <Form.TextField
-        id={`price-${key}`}
+        {...itemProps[`price-${key}`]}
         title={t("draft.unitPrice")}
         placeholder={t("draft.unitPricePlaceholder")}
-        error={errors[`price-${key}`]}
-        onChange={props.clearError(`price-${key}`)}
       />
-      <Form.Dropdown id={`tax-${key}`} title={t("draft.taxRate")} defaultValue="19">
+      <Form.Dropdown {...itemProps[`tax-${key}`]} title={t("draft.taxRate")}>
         {TAX_RATES.map((rate) => (
           <Form.Dropdown.Item key={rate} value={rate} title={`${rate} %`} />
         ))}

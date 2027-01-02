@@ -74,7 +74,7 @@ const FUTURE_START_SCOPES = new Set([
   "focus:deadlines",
   "focus:done",
 ]);
-const hidesFutureStarts = (scope: string) => !FUTURE_START_SCOPES.has(scope) && !scope.startsWith("paused-tag:");
+export const hidesFutureStarts = (scope: string) => !FUTURE_START_SCOPES.has(scope) && !scope.startsWith("paused-tag:");
 
 async function totalCount(args: object): Promise<number> {
   const { total_count } = await twoDo<{ total_count: number }>("query_tasks", { ...args, limit: 1 });

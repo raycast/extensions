@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
-import { buildNewTabUrl, newTabTitle, openHistoryTab, openInNewWindow, openNewTab } from "../actions";
+import { getBrowserApp, buildNewTabUrl, newTabTitle, openHistoryTab, openInNewWindow, openNewTab } from "../actions";
 import { HistoryEntry } from "../interfaces";
 
 function OpenInNewWindowAction({ url }: { url?: string }) {
@@ -58,5 +58,7 @@ export function HistoryItemAction({
 }
 
 function MozillaFirefoxHistoryTab({ url }: { url: string }) {
-  return <Action title="Open in Firefox" icon={{ source: Icon.Eye }} onAction={() => openHistoryTab(url)} />;
+  return (
+    <Action title={`Open in ${getBrowserApp()}`} icon={{ source: Icon.Eye }} onAction={() => openHistoryTab(url)} />
+  );
 }

@@ -16,7 +16,7 @@ import { getExecOptions } from "./exec-options";
 import { describeExecFailure, describeParseFailure } from "./parse-diagnostics";
 import { getCcusageVersionSync } from "./ccusage-version";
 import { stringToJSON } from "./string-to-json-schema";
-import { calculateModelUsage, getRecentSessions, getTopModels } from "./usage-calculator";
+import { calculateModelUsage, getRecentSessions } from "./usage-calculator";
 import { SummarySection } from "./command-sections";
 
 export const REPORT_CACHE_NAMESPACE = "ccusage-reports-v1";
@@ -179,7 +179,8 @@ async function loadSessionReport(): Promise<SessionUsageReport> {
   // cost, token count, and session count; the views display only five recent rows.
   return {
     recentSessions: getRecentSessions(parsed.data.sessions, 5),
-    topModels: getTopModels(calculateModelUsage(parsed.data.sessions), 5),
+    sessionCount: parsed.data.sessions.length,
+    topModels: calculateModelUsage(parsed.data.sessions),
   };
 }
 

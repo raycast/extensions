@@ -1,5 +1,29 @@
 # Bitwarden Changelog
 
+## [Open Bitwarden from Raycast AI] - 2027-01-02
+
+- Show the countdown immediately in Authenticator and refresh codes when a computer wakes after a rollover.
+- Ask Raycast AI to open vault search, the authenticator, a new login form or the local generator. Confirm the view before it opens. Vault data stays out of tool responses. Generating a password or passphrase from AI leaves your saved defaults unchanged.
+- Include verification codes, card numbers, card security codes and SSH private keys in the default temporary copy setting. Keep generated login passwords and Send links out of Raycast Clipboard History.
+- Clear the previous password when generating a new one and show an error if generation fails.
+
+## [Faster Unlock] - 2026-12-29
+
+- Unlocking the vault starts fewer Bitwarden CLI processes, so it finishes sooner
+
+## [Copy Username Shortcut Fix] - 2026-12-29
+
+- Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying
+
+## [CLI Launch Error Fixes] - 2026-12-29
+
+- Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
+- Show an error, instead of a success message, when locking, logging out, syncing Sends, deleting a Send or removing its password fails
+
+## [Update Contributors] - 2026-12-28
+
+- Add `deivi_perdomo` to the contributors
+
 ## [Fix Default Folder] - 2026-12-26
 
 - Fix the `Create Login` and `Edit Item` forms selecting the first folder instead of `No Folder`

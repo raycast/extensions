@@ -13,7 +13,7 @@ export const TypeDropdown = ({
   onChange,
 }: {
   onChange: (types: GenericType[]) => void;
-}): JSX.Element => {
+}): React.JSX.Element => {
   return (
     <List.Dropdown
       tooltip="Select Function Type"
