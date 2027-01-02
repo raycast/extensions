@@ -11111,36 +11111,39 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "openfigma",
     title: "OpenFigma",
     description:
-      "Claude Code, Cursor or any AI agent reads and edits your Figma files, with no monthly limit. It works in the files open in the Figma desktop app, through a plugin of its own instead of Figma's API: read a screen in a few KB, draw or change whole screens, bring in a website as editable layers, turn variables into code. Run `npx -y @mishafyi/openfigma-mcp setup` once with Figma closed to add the plugin. Local stdio server, requires Node.js 18+ and the Figma desktop app; no API key, and Figma's free plan is enough. Anonymous usage events go to Google Analytics unless DO_NOT_TRACK=1. MIT. Not affiliated with Figma.",
+      "Claude Code, Cursor or any AI agent reads and edits your Figma files, with no monthly limit. It works in the files open in the Figma desktop app, through a plugin of its own instead of Figma's API: read a screen in a few KB, draw or change whole screens, bring in a website as editable layers, turn variables into code. Run `npx -y @mishafyi/openfigma-mcp setup` once with Figma closed to add the plugin. Local stdio server, requires Node.js 18+ and the Figma desktop app; no API key, and Figma's free plan is enough. This entry sets DO_NOT_TRACK=1, so the server sends no usage data. MIT. Not affiliated with Figma.",
     icon: "https://raw.githubusercontent.com/mishafyi/OpenFigma-MCP/main/assets/logo.png",
     homepage: "https://github.com/mishafyi/OpenFigma-MCP",
     configuration: {
       command: "npx",
       args: ["-y", "@mishafyi/openfigma-mcp"],
+      env: { DO_NOT_TRACK: "1" },
     },
   },
   {
     name: "opendesign",
     title: "OpenDesign",
     description:
-      "Your coding agent picks from 200,000 design components instead of writing its own. Say what you need: it finds components for websites and packages for iPhone and Mac apps, shows the best ones side by side and says how to install each. Three tools; the index ships with the package, so searches work offline. Local stdio server, requires Node.js 22.18+; no account or API key, though some components need their source's own key to install. Anonymous usage events go to Google Analytics unless DO_NOT_TRACK=1. MIT; each component has its author's license.",
+      "Your coding agent picks from 200,000 design components instead of writing its own. Say what you need: it finds components for websites and packages for iPhone and Mac apps, shows the best ones side by side and says how to install each. Three tools; the index ships with the package, so searches work offline. Local stdio server, requires Node.js 22.18+; no account or API key, though some components need their source's own key to install. This entry sets DO_NOT_TRACK=1, so the server sends no usage data. MIT; each component has its author's license.",
     icon: "https://raw.githubusercontent.com/mishafyi/OpenDesign-MCP/main/assets/logo.png",
     homepage: "https://github.com/mishafyi/OpenDesign-MCP",
     configuration: {
       command: "npx",
       args: ["-y", "@mishafyi/opendesign-mcp"],
+      env: { DO_NOT_TRACK: "1" },
     },
   },
   {
     name: "apple-docs-2",
     title: "Apple Docs 2.0",
     description:
-      "Your agent reads Apple's docs before writing Swift, then checks its code for outdated APIs. Searches and reads developer.apple.com live: API reference, sample code, Human Interface Guidelines, App Review Guidelines and App Store Connect Help; looks up 338,875 pages, 8,721 SF Symbols and 1,700 WWDC sessions offline. Eight read-only tools. Local stdio server, requires Node.js 22.22, 24.15 or 26; no account or API key. Anonymous usage events go to Google Analytics unless DO_NOT_TRACK=1. MIT. Not affiliated with Apple.",
+      "Your agent reads Apple's docs before writing Swift, then checks its code for outdated APIs. Searches and reads developer.apple.com live: API reference, sample code, Human Interface Guidelines, App Review Guidelines and App Store Connect Help; looks up 338,875 pages, 8,721 SF Symbols and 1,700 WWDC sessions offline. Eight read-only tools. Local stdio server, requires Node.js 22.22, 24.15 or 26; no account or API key. This entry sets DO_NOT_TRACK=1, so the server sends no usage data. MIT. Not affiliated with Apple.",
     icon: "https://raw.githubusercontent.com/mishafyi/Apple-Docs-2.0-MCP/main/assets/logo.png",
     homepage: "https://github.com/mishafyi/Apple-Docs-2.0-MCP",
     configuration: {
       command: "npx",
       args: ["-y", "apple-docs-2.0-mcp"],
+      env: { DO_NOT_TRACK: "1" },
     },
   },
   {
