@@ -1,0 +1,86 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "fl-studio",
+  "type": "module",
+  "title": "FL Studio",
+  "description": "Find, open, and organize FL Studio projects across folders, and browse, preview, or paste your audio renders.",
+  "icon": "fl-studio.png",
+  "author": "keshflp",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity"
+  ],
+  "keywords": [
+    "flp",
+    "music production",
+    "daw",
+    "audio",
+    "projects"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "projectsFolder",
+      "title": "FL Studio Projects Folder",
+      "description": "Optional override. Leave empty to automatically use FL Studio's configured Projects folder.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "scanRenders",
+      "title": "Scan Renders Folder",
+      "label": "Include FL Studio Renders subfolders in Browse Audio",
+      "description": "Scan FL Studio's Renders subfolder inside project folders when browsing audio.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "open-latest-project",
+      "title": "Open Latest Project",
+      "subtitle": "FL Studio",
+      "description": "Open the most recently modified FL Studio project across your locations",
+      "mode": "no-view"
+    },
+    {
+      "name": "search-projects",
+      "title": "Search Projects",
+      "subtitle": "FL Studio",
+      "description": "Search, organize, and open FL Studio projects and versions",
+      "mode": "view"
+    },
+    {
+      "name": "browse-audio",
+      "title": "Browse Audio",
+      "subtitle": "FL Studio",
+      "description": "Find, preview, and open audio files from your project locations",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.5",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
