@@ -1,29 +1,27 @@
-import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
-import { Clipboard, getSelectedFinderItems } from "@raycast/api";
-import { isVideo, type Selection, sortSelection } from "./videos.ts";
+import { Clipboard, getFrontmostApplication, getSelectedFinderItems } from "@raycast/api";
+import {
+  automationSettingsURL,
+  FinderAccessError,
+  hasSelectionChanged,
+  resolveSelection,
+  type SelectionSources,
+} from "./resolve-selection.ts";
+import type { Selection } from "./videos.ts";
+
+export { automationSettingsURL, FinderAccessError };
+
+const raycastSources: SelectionSources = {
+  getFinderItems: () => getSelectedFinderItems(),
+  getFrontmostBundleId: async () => (await getFrontmostApplication()).bundleId,
+  readClipboardFile: async () => (await Clipboard.read()).file,
+};
 
 /** The files selected in Finder. If there are none, a video copied to the clipboard. */
 export async function readSelection(): Promise<Selection> {
-  const selected = await readFinder();
-  if (selected.length > 0) return sortSelection(selected);
-
-  const { file } = await Clipboard.read();
-  const copied = file?.startsWith("file://") ? fileURLToPath(file) : file;
-  return copied && isVideo(copied) ? sortSelection([copied], true) : sortSelection([]);
+  return resolveSelection(raycastSources);
 }
 
-/** Whether different videos have been selected in Finder since `selection` was read. */
+/** Whether the Finder selection or copied video has changed since `selection` was read. */
 export async function hasChanged(selection: Selection): Promise<boolean> {
-  const { videos } = sortSelection(await readFinder());
-  return videos.length > 0 && !isDeepStrictEqual(videos, selection.videos);
-}
-
-async function readFinder(): Promise<string[]> {
-  try {
-    return (await getSelectedFinderItems()).map((item) => item.path);
-  } catch {
-    // Raycast rejects when Finder isn't the frontmost app.
-    return [];
-  }
+  return hasSelectionChanged(selection, raycastSources);
 }

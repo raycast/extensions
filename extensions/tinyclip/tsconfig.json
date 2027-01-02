@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "include": ["src/**/*", "test/**/*", "raycast-env.d.ts"],
+  "include": ["src/**/*", "raycast-env.d.ts"],
   "compilerOptions": {
     "lib": ["ES2023"],
     "module": "esnext",
@@ -10,7 +10,6 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
-    // Lets `node --test` run the TypeScript files as they are.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "esModuleInterop": true,

@@ -1,7 +1,7 @@
 import { open, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { explainEmpty } from "./describe.ts";
-import { readSelection } from "./selection.ts";
+import { automationSettingsURL, FinderAccessError, readSelection } from "./selection.ts";
 import { convert, downloadURL, findTinyClip, notInstalled } from "./tinyclip.ts";
 import { commonServices } from "./targets.ts";
 
@@ -26,6 +26,13 @@ export async function convertSelection(id: keyof typeof commonServices): Promise
 
     await convert(tinyclip, selection, commonServices[id]);
   } catch (error) {
+    if (error instanceof FinderAccessError) {
+      await showFailureToast(error, {
+        title: error.title,
+        primaryAction: { title: "Open Automation Settings", onAction: () => open(automationSettingsURL) },
+      });
+      return;
+    }
     await showFailureToast(error, { title: "Couldn't send the video to TinyClip" });
   }
 }

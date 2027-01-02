@@ -24,12 +24,3 @@ TinyClip reads the videos macOS can open. MKV, WebM and AVI are not supported.
 ## Logos
 
 The logos are trademarks of their owners and only show where a video is going. TinyClip isn't affiliated with or endorsed by these services. The logo files come from [Simple Icons](https://simpleicons.org).
-
-## Development
-
-`npm test` skips the tests that run TinyClip's own forecast unless you first run these at the top of the TinyClip repository:
-
-```sh
-swift build -c release --product tinyclip
-scripts/make-clips.sh /tmp/tinyclip-clips
-```

@@ -25,7 +25,7 @@ import {
   type Verdict,
 } from "./lib/forecast.ts";
 import { formatDuration } from "./lib/format.ts";
-import { hasChanged, readSelection } from "./lib/selection.ts";
+import { automationSettingsURL, FinderAccessError, hasChanged, readSelection } from "./lib/selection.ts";
 import { targetIcon } from "./lib/logos.ts";
 import { convert, downloadURL, findTinyClip, helperPath, notInstalled, openChooser } from "./lib/tinyclip.ts";
 import {
@@ -51,6 +51,7 @@ export default function CompressVideo() {
   const [searchText, setSearchText] = useState("");
   const {
     data: launch,
+    error: launchError,
     isLoading: isLaunching,
     revalidate,
   } = usePromise(prepare, [], {
@@ -67,12 +68,26 @@ export default function CompressVideo() {
   const sendable = { ...selection, videos: readable };
 
   async function handOff(send: () => Promise<void>) {
-    // Raycast can bring back this view after it was hidden, with a selection from earlier.
-    if (await hasChanged(selection)) {
+    let changed: boolean;
+    try {
+      // Raycast can bring back this view after it was hidden, with a selection from earlier.
+      changed = await hasChanged(selection);
+    } catch (error) {
+      if (error instanceof FinderAccessError) {
+        await showFailureToast(error, {
+          title: error.title,
+          primaryAction: { title: "Open Automation Settings", onAction: () => open(automationSettingsURL) },
+        });
+      } else {
+        await showFailureToast(error, { title: "Couldn't check the current selection" });
+      }
+      return;
+    }
+    if (changed) {
       revalidate();
       await showToast({
         style: Toast.Style.Failure,
-        title: "The Finder selection changed",
+        title: "The selection changed",
         message: "Check the list and choose again.",
       });
       return;
@@ -87,13 +102,27 @@ export default function CompressVideo() {
   function renderEmptyView() {
     if (isLaunching) return null;
     if (!launch) {
+      const isFinderAccess = launchError instanceof FinderAccessError;
       return (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Couldn't look for videos"
-          description="Raycast couldn't read the Finder selection or the clipboard."
+          title={isFinderAccess ? launchError.title : "Couldn't look for videos"}
+          description={
+            isFinderAccess
+              ? launchError.message
+              : launchError instanceof Error && launchError.message
+                ? launchError.message
+                : "Raycast couldn't read the Finder selection or the clipboard."
+          }
           actions={
             <ActionPanel>
+              {isFinderAccess && (
+                <Action
+                  title="Open Automation Settings"
+                  icon={Icon.Gear}
+                  onAction={() => open(automationSettingsURL)}
+                />
+              )}
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
