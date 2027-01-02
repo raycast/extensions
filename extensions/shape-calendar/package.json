@@ -167,6 +167,12 @@
       "title": "Training Load",
       "description": "Your fitness, fatigue, and form",
       "interval": "5m"
+    },
+    {
+      "name": "nutrition",
+      "title": "Nutrition",
+      "description": "Today’s logged calories, protein, carbs, and fat",
+      "interval": "5m"
     }
   ]
 }

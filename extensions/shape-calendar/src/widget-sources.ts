@@ -1,6 +1,7 @@
 import {
   getActivities,
   getHealthMetrics,
+  getNutrition,
   getWidgetTrainingStatus,
 } from "./api/client";
 import { useWidgetData } from "./widget-data";
@@ -41,6 +42,17 @@ export function useTodayWorkouts() {
       // slow requests finish before Raycast's 30-second widget timeout.
       const signal = AbortSignal.timeout(20_000);
       return loadWorkoutAgenda(day, (params) => getActivities(params, signal));
+    },
+    WIDGET_REFRESH_MS,
+  );
+}
+
+export function useNutritionSnapshot() {
+  return useWidgetData(
+    "nutrition-snapshot",
+    async (date) => {
+      const result = await getNutrition(date);
+      return { day: result.days.find((day) => day.date === date) };
     },
     WIDGET_REFRESH_MS,
   );
