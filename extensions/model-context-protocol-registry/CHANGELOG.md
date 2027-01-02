@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lumen Money MCP Server] - {PR_MERGE_DATE}
+
+- Add Lumen Money to the official registry: ask about your own bank balances, spending, recurring bills, investments, budgets and goals. Bank access is read only; it saves your own categories, labels, rules, budgets, goals and notes in Lumen. Hosted Streamable HTTP server at https://mcp.lumenmoney.io with OAuth 2.1 sign in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
