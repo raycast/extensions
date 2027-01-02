@@ -1,0 +1,259 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "model-usage",
+  "description": "Track quotas across AI coding agents like Claude Code, Codex, and Cursor and see whether you’ll run out before your next reset.",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "author": "yonghee",
+  "type": "module",
+  "scripts": {
+    "build": "ray build -e dist -o ./dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier --write .",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.2",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.20.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3"
+  },
+  "icon": "model-usage.png",
+  "allowScripts": {
+    "esbuild": true
+  },
+  "commands": [
+    {
+      "name": "model-usage",
+      "title": "Model Usage",
+      "description": "Compare usage, remaining quotas, and reset times across agents and accounts.",
+      "keywords": [
+        "ai usage",
+        "quota",
+        "rate limit"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "model-usage-menubar",
+      "title": "Show Model Usage in Menu Bar",
+      "description": "Check usage and reset times at a glance from your menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "refresh-model-usage",
+      "title": "Refresh Model Usage",
+      "description": "Refresh all connected agents manually or in the background.",
+      "mode": "no-view",
+      "interval": "1m"
+    }
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "percentageDisplayMode",
+      "type": "dropdown",
+      "title": "Percentage Display",
+      "description": "Show quotas as the percentage left or used. Warning colors and balances stay the same.",
+      "default": "remaining",
+      "required": false,
+      "data": [
+        {
+          "title": "Remaining",
+          "value": "remaining"
+        },
+        {
+          "title": "Used",
+          "value": "used"
+        }
+      ]
+    },
+    {
+      "name": "menuBarDisplay",
+      "type": "dropdown",
+      "required": false,
+      "title": "Menu Bar Shows",
+      "description": "On macOS, show the Bot icon, pin an agent’s logo and usage, or hide the menu bar item.",
+      "default": "icon",
+      "data": [
+        {
+          "title": "Do Not Show",
+          "value": "hidden"
+        },
+        {
+          "title": "Bot Icon",
+          "value": "icon"
+        },
+        {
+          "title": "Claude Code",
+          "value": "claude"
+        },
+        {
+          "title": "Codex",
+          "value": "codex"
+        },
+        {
+          "title": "Antigravity",
+          "value": "antigravity"
+        },
+        {
+          "title": "Cursor",
+          "value": "cursor"
+        },
+        {
+          "title": "Devin",
+          "value": "devin"
+        },
+        {
+          "title": "OpenCode Go",
+          "value": "opencode-go"
+        },
+        {
+          "title": "Muse Code",
+          "value": "muse"
+        },
+        {
+          "title": "OpenRouter",
+          "value": "openrouter"
+        },
+        {
+          "title": "Ollama",
+          "value": "ollama"
+        },
+        {
+          "title": "GitHub Copilot",
+          "value": "copilot"
+        }
+      ]
+    },
+    {
+      "name": "localTokenAnalytics",
+      "type": "checkbox",
+      "label": "Count Local Claude Code and Codex Tokens",
+      "description": "Count tokens from the last 30 days of session logs on this device. Model Usage saves totals by day and model. Logs stay on your device.",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "backgroundRefreshInterval",
+      "type": "dropdown",
+      "title": "Background Refresh Interval",
+      "description": "How often usage updates in the background. Timing is approximate.",
+      "default": "3",
+      "required": false,
+      "data": [
+        {
+          "title": "3 Minutes",
+          "value": "3"
+        },
+        {
+          "title": "5 Minutes",
+          "value": "5"
+        },
+        {
+          "title": "15 Minutes",
+          "value": "15"
+        },
+        {
+          "title": "30 Minutes",
+          "value": "30"
+        },
+        {
+          "title": "1 Hour",
+          "value": "60"
+        }
+      ]
+    },
+    {
+      "name": "additionalClaudeHomes",
+      "type": "textfield",
+      "title": "Additional Claude Homes (Optional)",
+      "placeholder": "~/.claude-personal, ~/.claude-work",
+      "description": "More CLAUDE_CONFIG_DIR folders to track, separated by commas. ~/.claude is always included.",
+      "required": false
+    },
+    {
+      "name": "additionalCodexHomes",
+      "type": "textfield",
+      "title": "Additional Codex Homes (Optional)",
+      "placeholder": "~/.codex-personal, ~/.codex-work",
+      "description": "Enter extra Codex folders, separated by commas. Model Usage checks CODEX_HOME if set, otherwise ~/.codex.",
+      "required": false
+    },
+    {
+      "name": "cursorCookieHeader",
+      "type": "password",
+      "title": "Cursor Cookie Header (Optional)",
+      "description": "Only needed if your Cursor sign-in isn't found. Paste the Cookie header from a signed-in request to cursor.com.",
+      "required": false,
+      "placeholder": "WorkosCursorSessionToken=…"
+    },
+    {
+      "name": "devinToken",
+      "type": "password",
+      "title": "Devin Token (Optional)",
+      "placeholder": "Devin CLI sign-in token",
+      "description": "Only needed if your Devin CLI sign-in isn't found. It's normally read after `devin auth login`.",
+      "required": false
+    },
+    {
+      "name": "opencodegoApiKey",
+      "type": "password",
+      "title": "OpenCode Go API Key (Optional)",
+      "description": "Only needed if your OpenCode sign-in isn't found. Get a key at https://opencode.ai/settings.",
+      "required": false,
+      "placeholder": "OpenCode Go API key"
+    },
+    {
+      "name": "museAccessToken",
+      "type": "password",
+      "title": "Muse Code Login Token (Optional)",
+      "placeholder": "dca:...",
+      "description": "A device-code login token. Leave blank to use the Muse CLI auth.json file.",
+      "required": false
+    },
+    {
+      "name": "openrouterApiKey",
+      "type": "password",
+      "title": "OpenRouter API Key (Optional)",
+      "description": "Only needed if no key is found in OpenCode, OPENROUTER_API_KEY or OPENROUTER_KEY. Get one at https://openrouter.ai/settings/keys. A provisioning key shows account credits; a regular key shows its own limit.",
+      "required": false,
+      "placeholder": "OpenRouter API or provisioning key"
+    },
+    {
+      "name": "ollamaApiKey",
+      "type": "password",
+      "title": "Ollama Cloud API Key (Optional)",
+      "description": "For Ollama Cloud credits. Uses OLLAMA_API_KEY if set; get a key at https://ollama.com/settings/keys. Without a key, shows the models loaded on your local Ollama.",
+      "required": false,
+      "placeholder": "Ollama Cloud API key"
+    },
+    {
+      "name": "copilotAuthToken",
+      "type": "password",
+      "title": "GitHub Copilot Token (Optional)",
+      "description": "Only needed if your sign-in isn't found in OpenCode, GH_TOKEN, GITHUB_TOKEN or `gh auth login`. A token here is used first.",
+      "required": false,
+      "placeholder": "GitHub token with Copilot access"
+    }
+  ],
+  "title": "Model Usage"
+}
