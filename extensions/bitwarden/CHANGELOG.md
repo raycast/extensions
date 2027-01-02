@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Open Bitwarden from Raycast AI] - {PR_MERGE_DATE}
+## [Open Bitwarden from Raycast AI] - 2027-01-02
 
 - Show the countdown immediately in Authenticator and refresh codes when a computer wakes after a rollover.
 - Ask Raycast AI to open vault search, the authenticator, a new login form or the local generator. Confirm the view before it opens. Vault data stays out of tool responses. Generating a password or passphrase from AI leaves your saved defaults unchanged.
