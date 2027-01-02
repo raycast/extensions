@@ -1,5 +1,9 @@
 # ghq plus Changelog
 
+## [Raycast API 2] - 2026-12-31
+
+- Update to Raycast API 2.18, with no changes to the commands
+
 ## [Initial Version] - 2026-10-05
 
 - Add List Repositories to search every repository `ghq list` reports and open it in an editor or terminal

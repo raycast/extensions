@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, Toast, showHUD, showToast } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { hostFromInput, normalizePattern } from "../lib/host";
@@ -6,6 +7,13 @@ import { reportFailure } from "../lib/toast";
 import type { Target } from "../lib/types";
 
 type Values = { pattern: string; enabled: boolean };
+
+function patternError(value: string | undefined): string | undefined {
+  // Accept what people actually paste: a full URL, not just a bare host.
+  if (hostFromInput(value)) return undefined;
+  const detail = normalizePattern(value ?? "");
+  return detail.ok ? "Enter a host or paste a URL" : detail.error;
+}
 
 /**
  * The one place a target is created or edited, shared by the dashboard (pushed)
@@ -28,13 +36,19 @@ export function TargetForm({
   onSaved?: (kind: "added" | "updated", pattern: string) => void | Promise<void>;
 }) {
   const initial = target?.pattern ?? initialPattern ?? "";
-  const [pattern, setPattern] = useState(initial);
-  const [enabled, setEnabled] = useState(target?.enabled ?? true);
-  const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
   const editing = target !== undefined;
   const prefilled = useRef(false);
+  // `handleSubmit` only carries the values, so the pressed action is noted here.
+  const addAnother = useRef(false);
+
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<Values>({
+    initialValues: { pattern: initial, enabled: target?.enabled ?? true },
+    validation: { pattern: patternError },
+    onSubmit: (submitted) => submit(submitted, addAnother.current),
+  });
+  const { pattern } = values;
 
   // Raycast's TextField fires onChange once on mount, so "did the user type?" is
   // measured against the initial value, not against a change counter.
@@ -42,21 +56,16 @@ export function TargetForm({
     if (!prefill || editing || prefilled.current) return;
     if (pattern !== initial) return;
     prefilled.current = true;
-    setPattern(prefill);
-  }, [prefill, editing, pattern, initial]);
+    setValue("pattern", prefill);
+    setValidationError("pattern", undefined);
+  }, [prefill, editing, pattern, initial, setValue, setValidationError]);
 
   async function submit(values: Values, keepOpen: boolean) {
     if (busy) return;
 
-    // Accept what people actually paste: a full URL, not just a bare host.
     const parsed = hostFromInput(values.pattern);
-    if (!parsed) {
-      const detail = normalizePattern(values.pattern);
-      setError(detail.ok ? "Enter a host or paste a URL" : detail.error);
-      return;
-    }
+    if (!parsed) return;
 
-    setError(undefined);
     setBusy(true);
     let storedNote: string | undefined;
     try {
@@ -74,7 +83,7 @@ export function TargetForm({
       if (keepOpen) {
         // A HUD closes Raycast; a toast keeps the form open for the next target.
         await showToast({ style: Toast.Style.Success, title, message: storedNote });
-        setPattern("");
+        setValue("pattern", "");
       } else {
         await showHUD(storedNote ? `${title} · ${storedNote}` : title);
         await onSaved?.(target ? "updated" : "added", parsed);
@@ -95,37 +104,27 @@ export function TargetForm({
             <Action.SubmitForm<Values>
               title={editing ? "Save Target" : "Add Target"}
               icon={Icon.CheckCircle}
-              onSubmit={(values) => submit(values, false)}
+              onSubmit={(submitted) => {
+                addAnother.current = false;
+                return handleSubmit(submitted);
+              }}
             />
             {!editing ? (
               <Action.SubmitForm<Values>
                 title="Add and Add Another"
                 icon={Icon.Plus}
-                onSubmit={(values) => submit(values, true)}
+                onSubmit={(submitted) => {
+                  addAnother.current = true;
+                  return handleSubmit(submitted);
+                }}
               />
             ) : null}
           </ActionPanel.Section>
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="pattern"
-        title="Host"
-        placeholder="api.example.com or *.example.com"
-        value={pattern}
-        error={error}
-        onChange={(value) => {
-          setPattern(value);
-          if (error) setError(undefined);
-        }}
-      />
-      <Form.Checkbox
-        id="enabled"
-        title="Routing"
-        label="Route this host through the tunnel"
-        value={enabled}
-        onChange={setEnabled}
-      />
+      <Form.TextField title="Host" placeholder="api.example.com or *.example.com" {...itemProps.pattern} />
+      <Form.Checkbox title="Routing" label="Route this host through the tunnel" {...itemProps.enabled} />
       <Form.Description text="Only the host is stored — scheme, port and path are dropped. Use *.example.com to cover every subdomain." />
     </Form>
   );

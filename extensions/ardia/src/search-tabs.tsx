@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Color, Icon, List, Alert, confirmAlert, Keyboard, closeMainWindow } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
 import { SendToDevice } from "./send-to-device";
+import { isBlank, tabLocation, TabLocation, tabLocations, Workspace } from "./tab-location";
 
 type Tab = {
   id: string;
@@ -19,14 +21,33 @@ type Tab = {
   playingAudio: boolean;
 };
 
+const FILTERS: { value: TabLocation; title: string }[] = [
+  { value: "topApp", title: "Top Apps" },
+  { value: "pinned", title: "Pinned" },
+  { value: "unpinned", title: "Unpinned" },
+];
+
 export default function Command() {
+  const [filter, setFilter] = useState("all");
   const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
-    const [tabs, profiles] = await Promise.all([call<Tab[]>("tabs.list"), call<Profile[]>("profiles.list")]);
-    return { tabs, profiles };
+    const [tabs, profiles, locations] = await Promise.all([
+      call<Tab[]>("tabs.list"),
+      call<Profile[]>("profiles.list"),
+      // Optional: without the sidebar, each tab falls back to its own pin.
+      call<Workspace>("workspace")
+        .then(tabLocations)
+        .catch(() => new Map<string, TabLocation>()),
+    ]);
+    return {
+      tabs: tabs.filter((t) => !isBlank(t)).map((t) => ({ ...t, location: tabLocation(t, locations) })),
+      profiles,
+    };
   });
   const names = new Map((data?.profiles ?? []).map((p) => [p.id, p.name]));
   const byProfile = new Map<string, Tab[]>();
-  for (const t of data?.tabs ?? []) byProfile.set(t.profile, [...(byProfile.get(t.profile) ?? []), t]);
+  const allTabs = data?.tabs ?? [];
+  const shown = allTabs.filter((t) => filter === "all" || t.location === filter);
+  for (const t of shown) byProfile.set(t.profile, [...(byProfile.get(t.profile) ?? []), t]);
 
   const run = (title: string, args: string[]) => act(title, () => ardia(args), revalidate);
 
@@ -38,7 +59,22 @@ export default function Command() {
     );
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search tabs across all profiles">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search tabs across all profiles"
+      searchBarAccessory={
+        <List.Dropdown tooltip="Filter Tabs" storeValue onChange={setFilter}>
+          <List.Dropdown.Item title={`All Tabs (${allTabs.length})`} value="all" />
+          {FILTERS.map(({ value, title }) => (
+            <List.Dropdown.Item
+              key={value}
+              title={`${title} (${allTabs.filter((t) => t.location === value).length})`}
+              value={value}
+            />
+          ))}
+        </List.Dropdown>
+      }
+    >
       {[...byProfile.entries()].map(([profile, tabs]) => (
         <List.Section key={profile} title={names.get(profile) ?? profile} subtitle={`${tabs.length}`}>
           {tabs.map((t) => (

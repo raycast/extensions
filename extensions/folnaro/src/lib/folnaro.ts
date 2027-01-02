@@ -120,7 +120,8 @@ export class FolnaroApi {
   /**
    * Records a receipt: creates the expense in the inbox, then stores the file with it. When the
    * file is refused (a duplicate, say), the new inbox expense is deleted again so nothing half
-   * done stays behind; inbox expenses may be deleted (expenses_delete).
+   * done stays behind; inbox expenses may be deleted (expenses_delete). When that fails too, the
+   * error says that the entry is still there.
    */
   async captureReceipt(input: CreateExpenseInput, file: { name: string; bytes: Buffer }): Promise<Expense> {
     const { data: created } = await this.client.callTool<ExpenseResult>("expenses_create", {
@@ -135,7 +136,14 @@ export class FolnaroApi {
       );
       return data.expense;
     } catch (error) {
-      await this.client.callTool("expenses_delete", { id: created.expense.id }).catch(() => undefined);
+      try {
+        await this.client.callTool("expenses_delete", { id: created.expense.id });
+      } catch {
+        throw new FolnaroError("receiptLeftBehind", "The new inbox expense could not be deleted again.", {
+          vendor: created.expense.vendor,
+          cause: error,
+        });
+      }
       throw error;
     }
   }

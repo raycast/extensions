@@ -1,9 +1,17 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import { act, createElement, type ReactNode } from "react";
-import { createRaycastApiMock } from "./raycastApiMock";
+import { isolatedRoot } from "./atomRoot";
+import {
+  createRaycastApiMock,
+  raycastLocalStorageMock,
+  seedTeakSignIn,
+} from "./raycastApiMock";
 
 const transportGlobals = {
+  AbortController,
+  AbortSignal,
   Response,
   Request,
   Headers,
@@ -33,18 +41,12 @@ Object.assign(Action, {
 mock.module("@raycast/api", () => ({
   ...createRaycastApiMock(false, {
     oauthClient: class {
-      getTokens() {
-        return Promise.resolve({
-          accessToken: "saved",
-          isExpired: () => false,
-        });
+      authorizationRequest() {
+        return Promise.resolve({ redirectURI: "https://raycast.com/redirect" });
       }
       authorize() {
         browserCount += 1;
         throw new Error("Unexpected browser");
-      }
-      removeTokens() {
-        return Promise.resolve();
       }
     },
   }),
@@ -63,13 +65,17 @@ const { useTeakAuth } = await import("../lib/useTeakAuth");
 const { SignOutAction } = await import("../components/SignOutAction");
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-beforeEach(() => {
+beforeEach(async () => {
+  await seedTeakSignIn();
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
   browserCount = 0;
 });
 afterEach(async () => {
+  for (const key of Object.keys(await raycastLocalStorageMock.allItems())) {
+    await raycastLocalStorageMock.removeItem(key);
+  }
   await act(async () => root.unmount());
   container.remove();
   globalThis.fetch = originalFetch;
@@ -95,6 +101,7 @@ function AuthView() {
 }
 
 test("real auth hook reports discovery failure and Retry recovers saved credentials", async () => {
+  await seedTeakSignIn({ expired: true });
   let available = false as boolean;
   let discoveryRequests = 0;
   const issuer = "https://scholarly-hay-77.authkit.app";
@@ -104,6 +111,15 @@ test("real auth hook reports discovery failure and Retry recovers saved credenti
       return Promise.resolve(new Response(null, { status: 503 }));
     }
     const url = String(input);
+    if (url.endsWith("/oauth2/token")) {
+      return Promise.resolve(
+        Response.json({
+          access_token: "refreshed",
+          refresh_token: "rotated",
+          expires_in: 300,
+        }),
+      );
+    }
     const discoveryBody = () => {
       if (url.includes("oauth-protected-resource")) {
         return {
@@ -223,10 +239,11 @@ test("after Sign Out, the signed-out view waits instead of opening sign-in", asy
   await act(() => {
     root.render(
       createElement(SignOutAction, {
-        beforeSignOut: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 5));
-          steps.push("before");
-        },
+        beforeSignOut: () =>
+          Effect.andThen(
+            Effect.sleep(5),
+            Effect.sync(() => steps.push("before")),
+          ),
         onSignedOut: () => {
           signedOut += 1;
         },
