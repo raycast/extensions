@@ -65,6 +65,7 @@ export interface Country {
 export interface MovieDetails extends Pick<Movie, "id" | "director" | "title"> {
   directorDetailsPageUrl: string;
   posterUrl?: string;
+  trailerUrl?: string;
   description: string;
   released: string;
   releaseDate?: string;
