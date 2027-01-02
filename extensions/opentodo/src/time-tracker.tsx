@@ -374,7 +374,7 @@ export default function TimeTrackerCommand() {
       ) : (
         <>
           <List.Section title="Active Timer / Focus Session">
-            {localFocus ? (
+            {localFocus || (focusEnabled && timer.error) ? (
               <FocusRow
                 timer={timer}
                 task={localFocus}

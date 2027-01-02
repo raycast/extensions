@@ -39,7 +39,7 @@ type PlanProps = {
   workspace: Workspace;
   scope: string;
   onRefresh: () => Promise<void>;
-  onPlanSaved?: (plan: ReturnType<typeof planChange>) => void;
+  onPlanSaved?: (saved: Task) => void;
   optimisticMutate?: OptimisticMutator;
 };
 
@@ -56,16 +56,16 @@ async function savePlan(
 ) {
   await checkPlan(getOpenTodoClient(scope), task, workspace.id);
   const request = getOpenTodoClient(scope).updateTask(task.id, patch);
-  if (optimisticMutate) {
-    await optimisticMutate(request, (prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => (t.id === task.id ? { ...t, ...patch } : t)),
-    }));
-  } else {
-    await request;
-    void onRefresh();
-  }
-  onPlanSaved?.(patch);
+  const saved = optimisticMutate
+    ? await optimisticMutate(request, (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === task.id ? { ...t, ...patch } : t,
+        ),
+      }))
+    : await request;
+  onPlanSaved?.(saved);
+  if (!optimisticMutate) void onRefresh();
 }
 
 function suggestedStart(task: Task, editing?: TimeBlock) {

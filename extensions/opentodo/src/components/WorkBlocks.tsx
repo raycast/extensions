@@ -9,6 +9,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { formatErrorMessage } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import type { Task, Workspace } from "../api/types";
 import { useFocusTimer } from "../hooks/useFocusTimer";
@@ -57,12 +58,31 @@ export function FocusRow({
   switcher,
 }: {
   timer: Timer;
-  task: Task;
+  task?: Task;
   onRefresh: () => Promise<void>;
   switcher: React.ReactNode;
 }) {
   const { block, entry, offset } = timer;
-  if (!block) return null;
+  if (timer.error)
+    return (
+      <List.Item
+        title="Could not load Focus timer"
+        subtitle={safeText(formatErrorMessage(timer.error))}
+        icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
+        actions={
+          <ActionPanel>
+            <Action
+              title="Retry Focus Timer"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={onRefresh}
+            />
+            {switcher}
+          </ActionPanel>
+        }
+      />
+    );
+  if (!block || !task) return null;
   const paused = block.entryId === null;
   const end = entry && blockEnd(block, entry);
   const remaining = end ? Math.ceil((end - Date.now() - offset) / 60000) : null;
@@ -159,13 +179,16 @@ export function WorkBlockSections(
     />
   );
   const canFocus = focusAllowed(workspace) && !client.isWorkspaceScopedToken;
-  const canStart = canFocus && timer.ready && !timer.entry && !timer.block;
+  const canStart =
+    canFocus && timer.ready && !timer.error && !timer.entry && !timer.block;
   const active =
     !todayOnly && canFocus && timer.block
       ? tasks.find((t) => t.id === timer.block?.taskId)
       : undefined;
   const refresh = refreshAction(onRefresh);
-  if (!blocks.length && !active && !todayOnly)
+  // Time Tracking renders its own timer row above today's blocks.
+  const showFocus = !todayOnly && canFocus && Boolean(active || timer.error);
+  if (!blocks.length && !showFocus && !todayOnly)
     return (
       <List.EmptyView
         icon={Icon.Calendar}
@@ -181,7 +204,7 @@ export function WorkBlockSections(
     );
   return (
     <>
-      {active && (
+      {showFocus && (
         <List.Section title="Focus">
           <FocusRow
             timer={timer}
@@ -202,7 +225,6 @@ export function WorkBlockSections(
           {items.map(({ task, block }, i) => {
             async function start() {
               try {
-                if (timer.error) throw timer.error;
                 await checkPlan(
                   getOpenTodoClient(scope),
                   task,

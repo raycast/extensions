@@ -712,26 +712,32 @@ function TaskSubtasksView({
 
 export function TaskDetail({
   task: original,
-  allTasks,
+  allTasks: initialTasks,
   workspaces,
   projects,
   sections,
   labels,
   fields,
   runningEntry,
-  partitioner,
+  partitioner: initialPartitioner,
   onRefresh,
 }: TaskDetailProps) {
   const { pop } = useNavigation();
   // Raycast keeps the props of a pushed detail even after its list refreshes.
-  const [schedule, setSchedule] =
-    useState<
-      Pick<Task, "due" | "estimate_minutes" | "time_blocks" | "completed_at">
-    >();
-  const task = useMemo(
-    () => (schedule ? { ...original, ...schedule } : original),
-    [original, schedule],
-  );
+  const [detail, setDetail] = useState({
+    task: original,
+    allTasks: initialTasks,
+    partitioner: initialPartitioner,
+  });
+  const { task, allTasks, partitioner } = detail;
+  function showSavedTask(saved: Task) {
+    // PATCH returns the full task, omitting cleared fields. Only carry over
+    // the list's workspace state if its placement still matches.
+    setDetail({
+      ...detail,
+      task: { ...saved, task_state: partitioner.getTaskState(saved) },
+    });
+  }
   const prefs = getExtensionPreferences();
   const client = getOpenTodoClient();
 
@@ -754,6 +760,40 @@ export function TaskDetail({
 
   const wsId = partitioner.getTaskWorkspaceId(task);
   const workspace = partitioner.getWorkspaceById(wsId);
+
+  async function afterEdit(saved: Task, selectedId = wsId) {
+    void onRefresh();
+    if (
+      !selectedId ||
+      partitioner.getTaskState(saved)?.workspace_id === selectedId
+    ) {
+      showSavedTask(saved);
+      return;
+    }
+    // A project or workspace move invalidates both the task's state and
+    // the set of other tasks we can use for overlap warnings.
+    let rows: Task[] = [];
+    let current: Task | undefined;
+    try {
+      rows = await getOpenTodoClient(client.scope).listTasks({
+        workspace_id: selectedId,
+      });
+      current = rows.find((t) => t.id === saved.id);
+      if (!current)
+        throw new Error("Reopen the task in its current workspace.");
+    } catch (error) {
+      rows = [];
+      await showFailureToast(error, {
+        title: "Task saved but workspace unavailable",
+      });
+    }
+    setDetail({
+      task: current ?? { ...saved, task_state: undefined },
+      allTasks: rows,
+      partitioner: new WorkspacePartitioner(workspaces, projects, rows),
+    });
+  }
+
   const project = task.project_id
     ? projects.find((p) => p.id === task.project_id)
     : undefined;
@@ -779,10 +819,8 @@ export function TaskDetail({
     return sum + Math.max(0, Math.round((end - e.startedAt) / 60_000));
   }, 0);
 
-  const timeTrackingEnabled = isWorkspaceFeatureEnabled(
-    workspace,
-    "time-tracking",
-  );
+  const timeTrackingEnabled =
+    !!workspace && isWorkspaceFeatureEnabled(workspace, "time-tracking");
 
   const markdown = useMemo(() => {
     const blocks: string[] = [`# ${safeText(task.title, "Untitled Task")}`];
@@ -790,6 +828,7 @@ export function TaskDetail({
     if (body) blocks.push(body);
     if (
       task.time_blocks?.length &&
+      workspace &&
       isWorkspaceFeatureEnabled(workspace, "calendar")
     ) {
       const plan = workBlocks(task);
@@ -867,12 +906,7 @@ export function TaskDetail({
         task,
         completing ? Date.now() : null,
       );
-      setSchedule({
-        due: saved.due,
-        estimate_minutes: saved.estimate_minutes,
-        time_blocks: saved.time_blocks,
-        completed_at: saved.completed_at,
-      });
+      showSavedTask(saved);
       if (completing) await celebrateIfEnabled();
       await showToast({
         style: Toast.Style.Success,
@@ -1120,7 +1154,7 @@ export function TaskDetail({
                   sections={sections}
                   labels={labels}
                   partitioner={partitioner}
-                  onSaved={onRefresh}
+                  onSaved={afterEdit}
                 />
               }
             />
@@ -1135,9 +1169,7 @@ export function TaskDetail({
               allTasks={allTasks}
               workspace={workspace}
               scope={client.scope}
-              onPlanSaved={(plan) =>
-                setSchedule((previous) => ({ ...previous, ...plan }))
-              }
+              onPlanSaved={showSavedTask}
               onRefresh={onRefresh}
             />
             {timeTrackingEnabled && (

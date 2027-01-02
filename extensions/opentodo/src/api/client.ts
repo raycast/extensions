@@ -297,7 +297,16 @@ export class OpenTodoClient {
                 400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 150),
                 3_000,
               );
-        await sleep(delayMs, undefined, { signal });
+        try {
+          await sleep(delayMs, undefined, { signal });
+        } catch (error) {
+          // Node wraps an expired deadline in AbortError during backoff.
+          // Raycast suppresses cancellations, but a timeout needs a retry.
+          const reason: unknown = signal.reason;
+          if (reason instanceof Error && reason.name === "TimeoutError")
+            throw reason;
+          throw error;
+        }
         continue;
       }
 
