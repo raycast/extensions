@@ -193,15 +193,6 @@ export default function SimpleDictateCommand() {
   }, [state]);
 
   useEffect(() => {
-    if (state === "transcribing") {
-      const timer = setTimeout(() => {
-        startTranscription();
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [state, startTranscription]);
-
-  useEffect(() => {
     return () => {
       const currentProcess = soxProcessRef.current;
       if (currentProcess && !currentProcess.killed) {
