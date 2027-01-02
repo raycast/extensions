@@ -1,4 +1,4 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List, open } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { join } from "path";
 import { useMemo, useState } from "react";
@@ -32,6 +32,12 @@ function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | un
   return favicon ? { source: favicon, fallback: Icon.Globe } : Icon.Globe;
 }
 
+function OpenAccessSettingsAction() {
+  if (process.platform !== "darwin") return null;
+  const settings = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+  return <Action title="Open Full Disk Access Settings" icon={Icon.Gear} onAction={() => open(settings)} />;
+}
+
 export default function Command() {
   const { searchEngine } = getPreferenceValues<Preferences.OpenSite>();
   const [searchText, setSearchText] = useState("");
@@ -58,6 +64,11 @@ export default function Command() {
         <List.EmptyView
           title="No Chromium browser history found"
           description={`${ACCESS_HINT}Supported: ${supportedBrowserNames.join(", ")}`}
+          actions={
+            <ActionPanel>
+              <OpenAccessSettingsAction />
+            </ActionPanel>
+          }
         />
       )}
       {/* Keyed by position: the selection stays on the best guess when history loads above the search item. */}
@@ -93,6 +104,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <OpenAccessSettingsAction />
               <Action.CopyToClipboard title="Copy Error" icon={Icon.Clipboard} content={error.message} />
             </ActionPanel>
           }

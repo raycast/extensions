@@ -137,17 +137,18 @@ const isStrong = ({ match }: RankedPage) => match >= WORD_PREFIX_MATCH;
 /** Equal matches are already in order, so only the first ones of each match level can make it into the list. */
 function rank(query: string, pages: HistoryPage[]): RankedPage[] {
   const matchOf = createMatcher(query);
-  const countByMatch = new Map<number, number>();
+  const urlsByMatch = new Map<number, Set<string>>();
   const ranked: RankedPage[] = [];
   for (const page of pages) {
     const match = matchOf(page);
-    const count = countByMatch.get(match) ?? 0;
-    if (match === 0 || count === MAX_HISTORY_SUGGESTIONS) continue;
-    countByMatch.set(match, count + 1);
+    const urls = urlsByMatch.get(match) ?? new Set();
+    // A visited home page is there twice: with the visits of the whole site and with its own.
+    if (match === 0 || urls.size === MAX_HISTORY_SUGGESTIONS || urls.has(page.url)) continue;
+    urlsByMatch.set(match, urls.add(page.url));
     ranked.push({ page, match, score: match + 10 * page.popularity });
   }
   ranked.sort((a, b) => Number(isStrong(b)) - Number(isStrong(a)) || b.score - a.score);
-  // A visited home page is there twice: with its own visits and with those of the whole site.
+  // The two can also match differently: one by its address, the other by its title.
   const seenUrls = new Set<string>();
   return ranked
     .filter(({ page: { url } }) => !seenUrls.has(url) && seenUrls.add(url))
