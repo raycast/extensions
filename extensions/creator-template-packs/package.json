@@ -1,0 +1,44 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "author": "danielenglish19960118",
+  "categories": [
+    "Media",
+    "Design Tools",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "description": "Search 58 creator templates and copy animated HTML or a creator-card block.",
+      "mode": "view",
+      "name": "search-templates",
+      "title": "Search Templates"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2"
+  },
+  "description": "Search 58 animated creator card templates and copy ready-to-record HTML for lessons, short-video hooks, charts, and timelines.",
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0"
+  },
+  "icon": "extension-icon.png",
+  "license": "MIT",
+  "name": "creator-template-packs",
+  "platforms": [
+    "macOS"
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test tests/render.test.mjs"
+  },
+  "title": "Creator Template Packs"
+}

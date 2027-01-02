@@ -1,0 +1,915 @@
+[
+  {
+    "id": "a-kinetic-word",
+    "pack": "A",
+    "category": "Kinetic Typography",
+    "type": "kinetic",
+    "name": "Kinetic Word Pop",
+    "description": "Emphasize a word or term with a word-by-word pop-in and a sound placeholder.",
+    "animation": "pop",
+    "fields": {
+      "title": "One Key Word",
+      "body": "Say it once, and make it stick.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "a-kinetic-quote",
+    "pack": "A",
+    "category": "Kinetic Typography",
+    "type": "kinetic",
+    "name": "Kinetic Quote",
+    "description": "Reveal a quote line by line with the key words highlighted in color.",
+    "animation": "rise",
+    "fields": {
+      "title": "Words Worth Remembering",
+      "body": "One line your audience will quote back to you.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "a-kinetic-concept",
+    "pack": "A",
+    "category": "Kinetic Typography",
+    "type": "kinetic",
+    "name": "Core Concept Card",
+    "description": "Explain one concept in a single clear sentence.",
+    "animation": "pop",
+    "fields": {
+      "title": "The Core Idea",
+      "body": "One concept, explained in one sentence.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "a-kinetic-number",
+    "pack": "A",
+    "category": "Kinetic Typography",
+    "type": "kinetic",
+    "name": "Big Number Reveal",
+    "description": "Introduce a big number with a counting reveal.",
+    "animation": "count",
+    "fields": {
+      "title": "10x Faster",
+      "body": "The number that makes people stop and look.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "a-kinetic-term-en",
+    "pack": "A",
+    "category": "Kinetic Typography",
+    "type": "kinetic",
+    "name": "English Vocab Card",
+    "description": "Vocabulary layout with pronunciation-style type and an example sentence for English teaching.",
+    "animation": "flip",
+    "fields": {
+      "title": "Serendipity",
+      "body": "Finding something good when you were not looking for it.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "a-compare-before-after",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "comparison",
+    "name": "Before vs After",
+    "description": "Side-by-side comparison: the old way vs. the new way.",
+    "animation": "slide",
+    "fields": {
+      "title": "Before vs. After",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "leftTitle": "Before",
+      "leftBody": "The old way: slow, messy, easy to give up on",
+      "rightTitle": "After",
+      "rightBody": "The new way: fast, clear, and keeps viewers watching"
+    }
+  },
+  {
+    "id": "a-compare-myth-fact",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "comparison",
+    "name": "Myth vs Fact",
+    "description": "A myth-busting comparison table.",
+    "animation": "slide",
+    "fields": {
+      "title": "Myth vs. Fact",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "leftTitle": "Before",
+      "leftBody": "The old way: slow, messy, easy to give up on",
+      "rightTitle": "After",
+      "rightBody": "The new way: fast, clear, and keeps viewers watching"
+    }
+  },
+  {
+    "id": "a-compare-two-options",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "comparison",
+    "name": "Two Options Compare",
+    "description": "Compare the pros and cons of Option A vs. Option B.",
+    "animation": "slide",
+    "fields": {
+      "title": "Option A vs. Option B",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "leftTitle": "Before",
+      "leftBody": "The old way: slow, messy, easy to give up on",
+      "rightTitle": "After",
+      "rightBody": "The new way: fast, clear, and keeps viewers watching"
+    }
+  },
+  {
+    "id": "a-compare-wrong-right",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "comparison",
+    "name": "Wrong vs Right",
+    "description": "Teaching comparison: wrong example vs. correct example.",
+    "animation": "shake-check",
+    "fields": {
+      "title": "Wrong vs. Right",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "leftTitle": "Before",
+      "leftBody": "The old way: slow, messy, easy to give up on",
+      "rightTitle": "After",
+      "rightBody": "The new way: fast, clear, and keeps viewers watching"
+    }
+  },
+  {
+    "id": "a-steps-3",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "steps",
+    "name": "3-Step Breakdown",
+    "description": "Light up three steps in sequence.",
+    "animation": "stagger",
+    "fields": {
+      "title": "3-Step Breakdown",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "Step 1: Start with the conclusion",
+        "Step 2: Break down how it works",
+        "Step 3: Show an example and wrap up"
+      ]
+    }
+  },
+  {
+    "id": "a-steps-5",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "steps",
+    "name": "5-Step Process",
+    "description": "A five-step process diagram.",
+    "animation": "stagger",
+    "fields": {
+      "title": "5-Step Process",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "Step 1: Start with the conclusion",
+        "Step 2: Break down how it works",
+        "Step 3: Show an example and wrap up"
+      ]
+    }
+  },
+  {
+    "id": "a-checklist",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "checklist",
+    "name": "Checklist Tick",
+    "description": "Checklist items tick off one by one.",
+    "animation": "tick",
+    "fields": {
+      "title": "Key Points Checklist",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "Step 1: Start with the conclusion",
+        "Step 2: Break down how it works",
+        "Step 3: Show an example and wrap up"
+      ]
+    }
+  },
+  {
+    "id": "a-checklist-recap",
+    "pack": "A",
+    "category": "Comparisons & Steps",
+    "type": "checklist",
+    "name": "Episode Recap Checklist",
+    "description": "End-of-video recap checklist.",
+    "animation": "tick",
+    "fields": {
+      "title": "Episode Recap",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "Step 1: Start with the conclusion",
+        "Step 2: Break down how it works",
+        "Step 3: Show an example and wrap up"
+      ]
+    }
+  },
+  {
+    "id": "a-mockup-browser",
+    "pack": "A",
+    "category": "Screen Recording Frames",
+    "type": "mockup",
+    "name": "Browser Mockup Frame",
+    "description": "Add a rounded browser frame with shadow around a screen recording.",
+    "animation": "zoom",
+    "fields": {
+      "title": "Browser Frame",
+      "body": "Place your screen recording or screenshot here.",
+      "accent": "#f59e0b",
+      "url": "your-product.com"
+    }
+  },
+  {
+    "id": "a-mockup-app",
+    "pack": "A",
+    "category": "Screen Recording Frames",
+    "type": "mockup",
+    "name": "App Phone Frame",
+    "description": "Phone frame for showcasing an app.",
+    "animation": "zoom",
+    "fields": {
+      "title": "App Phone Frame",
+      "body": "Place your screen recording or screenshot here.",
+      "accent": "#f59e0b",
+      "url": "your-product.com"
+    }
+  },
+  {
+    "id": "a-mockup-zoom-callout",
+    "pack": "A",
+    "category": "Screen Recording Frames",
+    "type": "mockup",
+    "name": "Cursor Zoom Callout",
+    "description": "Zoom in and annotate the click location.",
+    "animation": "callout",
+    "fields": {
+      "title": "Cursor Zoom Callout",
+      "body": "Place your screen recording or screenshot here.",
+      "accent": "#f59e0b",
+      "url": "your-product.com"
+    }
+  },
+  {
+    "id": "a-mockup-dashboard",
+    "pack": "A",
+    "category": "Screen Recording Frames",
+    "type": "mockup",
+    "name": "SaaS Dashboard Frame",
+    "description": "Frame with labels for showcasing product features.",
+    "animation": "zoom",
+    "fields": {
+      "title": "SaaS Dashboard Frame",
+      "body": "Place your screen recording or screenshot here.",
+      "accent": "#f59e0b",
+      "url": "your-product.com"
+    }
+  },
+  {
+    "id": "a-mockup-feature-tag",
+    "pack": "A",
+    "category": "Screen Recording Frames",
+    "type": "mockup",
+    "name": "Feature Tag Frame",
+    "description": "Screen frame with feature benefit tags.",
+    "animation": "callout",
+    "fields": {
+      "title": "Feature Tag Frame",
+      "body": "Place your screen recording or screenshot here.",
+      "accent": "#f59e0b",
+      "url": "your-product.com"
+    }
+  },
+  {
+    "id": "b-hook-contrast",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "High-Contrast Hook",
+    "description": "A bold opening title that grabs attention in the first 3 seconds.",
+    "animation": "slam",
+    "fields": {
+      "title": "Stop! Watch These 3 Seconds",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-highlighter",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Highlighter Hook",
+    "description": "A highlighter stroke sweeps across the key words.",
+    "animation": "highlight",
+    "fields": {
+      "title": "Stop! Watch These 3 Seconds",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-magnifier",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Magnifier Focus Hook",
+    "description": "Magnify and focus on the key point.",
+    "animation": "zoom",
+    "fields": {
+      "title": "Stop! Watch These 3 Seconds",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-question",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Question Hook",
+    "description": "Open with a question: 'Are you still doing this?'",
+    "animation": "pop",
+    "fields": {
+      "title": "Still Doing It This Way?",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-number",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Number List Hook",
+    "description": "Number hook: 3 methods, 5 mistakes, and more.",
+    "animation": "count",
+    "fields": {
+      "title": "3 Methods That Actually Work",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-warning",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Warning Hook",
+    "description": "Warning hook: never do it this way.",
+    "animation": "shake",
+    "fields": {
+      "title": "Never Do This",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-result",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Result-First Hook",
+    "description": "Show the result first, then explain the method.",
+    "animation": "rise",
+    "fields": {
+      "title": "Here Is the Result First",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-hook-subtitle",
+    "pack": "B",
+    "category": "First-3-Seconds Hooks",
+    "type": "hook",
+    "name": "Word-by-Word Subtitle",
+    "description": "Word-by-word subtitle feel for talking-head videos.",
+    "animation": "stagger",
+    "fields": {
+      "title": "Stop! Watch These 3 Seconds",
+      "body": "The one step you keep getting wrong, explained clearly today.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-note",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Key Note Badge",
+    "description": "Small pop-up for key notes.",
+    "animation": "pop",
+    "fields": {
+      "title": "📌 Key Note",
+      "body": "Screenshot and save this page.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-wrong-right",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Wrong vs Right Badge",
+    "description": "Wrong example vs. correct approach.",
+    "animation": "pop",
+    "fields": {
+      "title": "❌ Wrong → ✅ Right",
+      "body": "Screenshot and save this page.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-progress",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "progress",
+    "name": "Progress Bar",
+    "description": "Video progress or step progress bar.",
+    "animation": "progress",
+    "fields": {
+      "title": "Progress",
+      "body": "68% — almost there.",
+      "accent": "#f59e0b",
+      "percent": 68
+    }
+  },
+  {
+    "id": "b-badge-tip",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Pro Tip Badge",
+    "description": "Pro tip pop-up badge.",
+    "animation": "pop",
+    "fields": {
+      "title": "📌 Pro Tip",
+      "body": "Screenshot and save this page.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-save",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Save This Badge",
+    "description": "Remind viewers to save or screenshot this.",
+    "animation": "pulse",
+    "fields": {
+      "title": "📌 Save This",
+      "body": "Screenshot and save this page.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-comment",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Comment Prompt Badge",
+    "description": "Prompt viewers to comment and engage.",
+    "animation": "pop",
+    "fields": {
+      "title": "📌 Your Turn",
+      "body": "Tell me in the comments.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-price",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "badge",
+    "name": "Price Tag Badge",
+    "description": "Price or offer tag badge.",
+    "animation": "slam",
+    "fields": {
+      "title": "📌 Special Offer",
+      "body": "Screenshot and save this page.",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-badge-countdown",
+    "pack": "B",
+    "category": "Pop-up Badges",
+    "type": "progress",
+    "name": "Countdown Badge",
+    "description": "Countdown or limited-time prompt.",
+    "animation": "progress",
+    "fields": {
+      "title": "Countdown",
+      "body": "68% — almost there.",
+      "accent": "#f59e0b",
+      "percent": 68
+    }
+  },
+  {
+    "id": "b-trans-whip",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Whip Transition",
+    "description": "Fast sliding switch preview.",
+    "animation": "whip",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-zoom-in",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Zoom-In Transition",
+    "description": "Push-in transition.",
+    "animation": "zoom",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-zoom-out",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Zoom-Out Transition",
+    "description": "Pull-back transition.",
+    "animation": "zoom-out",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-spin",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Spin Transition",
+    "description": "Light spin transition.",
+    "animation": "spin",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-slide-up",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Slide-Up Transition",
+    "description": "Content slides up to switch scenes.",
+    "animation": "slide-up",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-glitch",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Glitch Transition",
+    "description": "Glitch-style transition.",
+    "animation": "glitch",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-flash",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Flash Transition",
+    "description": "White flash on the beat.",
+    "animation": "flash",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "b-trans-blur",
+    "pack": "B",
+    "category": "Transitions",
+    "type": "transition",
+    "name": "Blur Focus Transition",
+    "description": "Blur-to-sharp focus transition.",
+    "animation": "blur",
+    "fields": {
+      "title": "Next Section →",
+      "body": "Transition preview: place it on your edit point (HTML/CSS animation).",
+      "accent": "#f59e0b"
+    }
+  },
+  {
+    "id": "c-article-highlight",
+    "pack": "C",
+    "category": "Article Highlights",
+    "type": "article",
+    "name": "Article Highlight Reveal",
+    "description": "Article screenshot with yellow highlighting and a slow push-in.",
+    "animation": "highlight",
+    "fields": {
+      "title": "Article Highlight",
+      "body": "Some context first… this is the most important sentence in the whole article, followed by supporting detail.",
+      "accent": "#f59e0b",
+      "source": "Source: Example news / report",
+      "highlight": "this is the most important sentence in the whole article"
+    }
+  },
+  {
+    "id": "c-article-news",
+    "pack": "C",
+    "category": "Article Highlights",
+    "type": "article",
+    "name": "News Headline Frame",
+    "description": "News headline quote frame.",
+    "animation": "rise",
+    "fields": {
+      "title": "News Headline",
+      "body": "Some context first… this is the most important sentence in the whole article, followed by supporting detail.",
+      "accent": "#f59e0b",
+      "source": "Source: Example news / report",
+      "highlight": "this is the most important sentence in the whole article"
+    }
+  },
+  {
+    "id": "c-article-quote",
+    "pack": "C",
+    "category": "Article Highlights",
+    "type": "article",
+    "name": "Quote Screenshot Frame",
+    "description": "Quote frame for a person or report.",
+    "animation": "highlight",
+    "fields": {
+      "title": "Quote Frame",
+      "body": "Some context first… this is the most important sentence in the whole article, followed by supporting detail.",
+      "accent": "#f59e0b",
+      "source": "Source: Example news / report",
+      "highlight": "this is the most important sentence in the whole article"
+    }
+  },
+  {
+    "id": "c-article-source",
+    "pack": "C",
+    "category": "Article Highlights",
+    "type": "article",
+    "name": "Source Citation Frame",
+    "description": "Data source citation frame.",
+    "animation": "rise",
+    "fields": {
+      "title": "Source Citation",
+      "body": "Some context first… this is the most important sentence in the whole article, followed by supporting detail.",
+      "accent": "#f59e0b",
+      "source": "Source: Example news / report",
+      "highlight": "this is the most important sentence in the whole article"
+    }
+  },
+  {
+    "id": "c-article-redact",
+    "pack": "C",
+    "category": "Article Highlights",
+    "type": "article",
+    "name": "Key Sentence Reveal",
+    "description": "Reveal the key sentence step by step.",
+    "animation": "stagger",
+    "fields": {
+      "title": "Key Sentence Reveal",
+      "body": "Some context first… this is the most important sentence in the whole article, followed by supporting detail.",
+      "accent": "#f59e0b",
+      "source": "Source: Example news / report",
+      "highlight": "this is the most important sentence in the whole article"
+    }
+  },
+  {
+    "id": "c-chart-bar",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "bar",
+    "name": "Animated Bar Chart",
+    "description": "Enter numbers and the bars grow automatically.",
+    "animation": "grow",
+    "fields": {
+      "title": "Animated Bar Chart",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-chart-bar-compare",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "bar",
+    "name": "Bar Chart Comparison",
+    "description": "Compare values across multiple items.",
+    "animation": "grow",
+    "fields": {
+      "title": "Bar Chart Comparison",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-chart-line",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "line",
+    "name": "Animated Line Chart",
+    "description": "Animated trend line drawing.",
+    "animation": "draw",
+    "fields": {
+      "title": "Animated Line Chart",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-chart-growth",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "line",
+    "name": "Growth Curve",
+    "description": "Revenue or user growth curve.",
+    "animation": "draw",
+    "fields": {
+      "title": "Growth Curve",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-chart-donut-note",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "bar",
+    "name": "Share Bar Chart",
+    "description": "Percentage share bar.",
+    "animation": "grow",
+    "fields": {
+      "title": "Share Bar Chart",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-chart-ranking",
+    "pack": "C",
+    "category": "Data Charts",
+    "type": "bar",
+    "name": "Ranking Bars",
+    "description": "Top N ranking bars.",
+    "animation": "grow",
+    "fields": {
+      "title": "Ranking Bars",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "labels": ["2022", "2023", "2024", "2025", "2026"],
+      "numbers": [20, 38, 55, 82, 120],
+      "unit": ""
+    }
+  },
+  {
+    "id": "c-timeline-history",
+    "pack": "C",
+    "category": "Timelines",
+    "type": "timeline",
+    "name": "History Timeline",
+    "description": "Historical events appear in order.",
+    "animation": "scroll",
+    "fields": {
+      "title": "History Timeline",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "2020 | The start: the problem appears",
+        "2022 | The turning point: a new method is born",
+        "2024 | Growth: users increase fast",
+        "2026 | Today: it becomes mainstream"
+      ]
+    }
+  },
+  {
+    "id": "c-timeline-company",
+    "pack": "C",
+    "category": "Timelines",
+    "type": "timeline",
+    "name": "Company Timeline",
+    "description": "Journey from founding to going public.",
+    "animation": "scroll",
+    "fields": {
+      "title": "Company Timeline",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "2020 | The start: the problem appears",
+        "2022 | The turning point: a new method is born",
+        "2024 | Growth: users increase fast",
+        "2026 | Today: it becomes mainstream"
+      ]
+    }
+  },
+  {
+    "id": "c-timeline-event",
+    "pack": "C",
+    "category": "Timelines",
+    "type": "timeline",
+    "name": "Event Timeline",
+    "description": "The full story of a news event.",
+    "animation": "scroll",
+    "fields": {
+      "title": "Event Timeline",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "2020 | The start: the problem appears",
+        "2022 | The turning point: a new method is born",
+        "2024 | Growth: users increase fast",
+        "2026 | Today: it becomes mainstream"
+      ]
+    }
+  },
+  {
+    "id": "c-timeline-roadmap",
+    "pack": "C",
+    "category": "Timelines",
+    "type": "timeline",
+    "name": "Product Roadmap Timeline",
+    "description": "Roadmap milestones.",
+    "animation": "scroll",
+    "fields": {
+      "title": "Product Roadmap",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "2020 | The start: the problem appears",
+        "2022 | The turning point: a new method is born",
+        "2024 | Growth: users increase fast",
+        "2026 | Today: it becomes mainstream"
+      ]
+    }
+  },
+  {
+    "id": "c-timeline-biography",
+    "pack": "C",
+    "category": "Timelines",
+    "type": "timeline",
+    "name": "Biography Timeline",
+    "description": "Key moments in a person's life.",
+    "animation": "scroll",
+    "fields": {
+      "title": "Biography Timeline",
+      "body": "Replace this with your product, course, or story.",
+      "accent": "#f59e0b",
+      "items": [
+        "2020 | The start: the problem appears",
+        "2022 | The turning point: a new method is born",
+        "2024 | Growth: users increase fast",
+        "2026 | Today: it becomes mainstream"
+      ]
+    }
+  }
+]
