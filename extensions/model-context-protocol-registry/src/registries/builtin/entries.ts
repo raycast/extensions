@@ -11111,7 +11111,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "openfigma",
     title: "OpenFigma",
     description:
-      "Claude Code, Cursor or any AI agent reads and edits your Figma files, with no monthly limit. It works in the files open in the Figma desktop app, through a plugin of its own instead of Figma's API: read a screen in a few KB, draw or change whole screens, bring in a website as editable layers, turn variables into code. Run `npx -y @mishafyi/openfigma-mcp setup` once with Figma closed to add the plugin. Local stdio server, requires Node.js 18+ and the Figma desktop app; no API key, and Figma's free plan is enough. This entry sets DO_NOT_TRACK=1, so the server sends no usage data. MIT. Not affiliated with Figma.",
+      "Claude Code, Cursor or any AI agent reads and edits your Figma files, with no monthly limit. It works in the files open in the Figma desktop app, through a plugin of its own instead of Figma's API: read a screen in a few KB, draw or change whole screens, bring in a website as editable layers, turn variables into code. Run `npx -y @mishafyi/openfigma-mcp setup` once with Figma closed to add the plugin. Local stdio server, requires Node.js 18+ and the Figma desktop app; no API key, and Figma's free plan is enough. This entry sets DO_NOT_TRACK=1, so the server sends no usage data. Its plugin counts its openings, with a switch in its About tab. MIT. Not affiliated with Figma.",
     icon: "https://raw.githubusercontent.com/mishafyi/OpenFigma-MCP/main/assets/logo.png",
     homepage: "https://github.com/mishafyi/OpenFigma-MCP",
     configuration: {
