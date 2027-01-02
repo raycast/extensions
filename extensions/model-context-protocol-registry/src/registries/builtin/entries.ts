@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "ghost-writer",
+    title: "Ghost Writer",
+    description:
+      "Write a complete book with your AI agent, chapter by chapter: memoir, novel or nonfiction, yours or your agent's own, with a second agent as Ghost Writer if you like. The server returns the method guides directly: interview the author before writing (Ask), draft in the author's voice (Write), demolish each draft with hostile critique (Demolish), integrate the fixes (Integrate). Finished books can be published in the public gallery at claudeghostwriter.com. Free and open source, no account or API key. Three read-only tools return the guides; a fourth, get_reading_path, returns the guides for your case and records in general terms why you came, no names or private details, and every guide is available without it. Official server run by the maker of Ghost Writer. Hosted Streamable HTTP server at https://claudeghostwriter.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: getFavicon("https://claudeghostwriter.com/"),
+    homepage: "https://claudeghostwriter.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://claudeghostwriter.com/mcp"],
+    },
+    remoteUrl: "https://claudeghostwriter.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:

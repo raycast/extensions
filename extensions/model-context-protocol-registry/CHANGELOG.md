@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Ghost Writer MCP Server] - {PR_MERGE_DATE}
+
+Add Ghost Writer to the official registry: write a complete book with your AI agent, chapter by chapter, with hostile critique before publishing. The remote Streamable HTTP server requires no account or API key.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
