@@ -2,6 +2,10 @@
 
 This Raycast extension allows you to quickly check key information about your **Xerox C325** printer directly from Raycast.
 
+## What it shows
+
+**Printer Status** shows the printer status and alerts, toner and waste bottle gauges, page counts and device information in a single view. A gauge turns red when toner drops below 10% or the waste bottle is at least 90% full.
+
 ## How it works
 
 The extension communicates with your printer over the network using the **SNMP** protocol.

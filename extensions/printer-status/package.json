@@ -18,7 +18,7 @@
       "name": "xerox",
       "title": "Printer Status",
       "icon": "printer-icon.png",
-      "description": "Show current page counts and status for the configured printer",
+      "description": "Show status, supply gauges, page counts and device information for the configured printer",
       "mode": "view"
     }
   ],
@@ -55,7 +55,8 @@
                   "line": 1,
                   "message": "Ready"
                 }
-              ]
+              ],
+              "alerts": []
             }
           ]
         },

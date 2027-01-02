@@ -1,5 +1,5 @@
 import snmp from "net-snmp";
-import { DEFAULT_OIDS, OidConfig } from "./constants";
+import { DEFAULT_OIDS, getDetectedErrorStateOid, OidConfig } from "./constants";
 
 export interface PrinterStats {
   pageCount: string | null;
@@ -17,6 +17,8 @@ export interface PrinterStats {
   printerGeneralStatus: string | null;
   wasteTonerBottle: string | null;
   displayMessages: { line: number; message: string }[];
+  /** Problems the printer reports itself, such as "Paper jam". */
+  alerts: string[];
 }
 
 const MAX_SUPPLY_ROWS = 40;
@@ -73,7 +75,33 @@ const formatPrinterGeneralStatus = (vb: snmp.Varbind | undefined): string | null
     "5": "warmup",
   };
 
-  return statuses[value] || value;
+  return Object.hasOwn(statuses, value) ? statuses[value] : value;
+};
+
+// Host Resources MIB hrPrinterDetectedErrorState, a bit string whose bytes each start at the most significant bit.
+const DETECTED_ERRORS = [
+  "Low on paper",
+  "Out of paper",
+  "Low on toner",
+  "Out of toner",
+  "Door open",
+  "Paper jam",
+  "Offline",
+  "Service requested",
+  "Input tray missing",
+  "Output tray missing",
+  "Supply missing",
+  "Output tray almost full",
+  "Output tray full",
+  "Input tray empty",
+  "Maintenance overdue",
+];
+
+const parseDetectedErrors = (vb: snmp.Varbind | undefined): string[] => {
+  if (!vb || snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value)) return [];
+  const bytes = vb.value;
+  // Printers may send only the first byte. A missing byte reads as no flags.
+  return DETECTED_ERRORS.filter((_, index) => bytes[index >> 3] & (0x80 >> (index & 7)));
 };
 
 const formatWasteTonerBottleUsed = (
@@ -242,6 +270,7 @@ export async function fetchPrinterStats(
     oidConfig.displayMessage2Oid,
     oidConfig.displayMessage3Oid,
     oidConfig.displayMessage4Oid,
+    getDetectedErrorStateOid(oidConfig.printerGeneralStatusOid),
   ];
 
   try {
@@ -274,6 +303,7 @@ export async function fetchPrinterStats(
         .slice(7, 11)
         .map((vb, index) => ({ line: index + 1, message: getValueString(vb)?.trim() }))
         .filter((entry): entry is { line: number; message: string } => Boolean(entry.message)),
+      alerts: parseDetectedErrors(generalVarbinds[11]),
     };
   } finally {
     session.close();
