@@ -31,6 +31,12 @@ const ADDRESS = new RegExp(
 /** "email=jane@example.com" in a query string or a config file: the label is not part of the address. */
 const LABEL = /^(?:.*&)?(?:e-?mail|mail|to|cc|bcc|from|address|user|username|login)=|^.*='/i;
 
+/**
+ * A mailto link inside text. Characters a link cannot contain end it, and so does a closing bracket or
+ * quote that belongs to the text around it: "[Email](mailto:a@b.com?subject=Hi),c@d.com" has two addresses.
+ */
+const MAILTO_LINK = /mailto:(?:[^\s<>"'`()[\]{}|\\]|\([^\s<>"'`()[\]{}|\\]*\)|'(?![,;)\]]))*/gi;
+
 function decode(text: string): string {
   try {
     return decodeURIComponent(text);
@@ -78,7 +84,7 @@ export function extractEmails(text: string, limit = Infinity): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   // Reduce mailto links to their recipient first, so nothing is picked out of a subject or body.
-  const cleaned = text.replace(/mailto:[^\s<>"]*/gi, (link) => ` ${mailtoRecipient(link)} `);
+  const cleaned = text.replace(MAILTO_LINK, (link) => ` ${mailtoRecipient(link)} `);
   for (const [token] of cleaned.matchAll(TOKEN)) {
     if (!token.includes("@")) continue;
     for (const email of addressesInToken(token)) {
