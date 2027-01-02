@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "marketcrew",
     title: "MarketCrew",
     description:
-      "Ask about a US stock, fund or major crypto coin and get an answer built on current market data: price and trend, RSI, MACD and moving averages, support and resistance, next earnings date, and recent news with links to the sources. Also screens stocks by numbers, compares two tickers and shows how the whole market is doing. Covers about 1,000 US stocks and 250 funds, plus indices, futures and five crypto coins. 16 read-only tools; it places no trades and does not connect to brokerage accounts. Official server run by MarketCrew. Hosted Streamable HTTP server at https://marketcrew.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key needed.",
+      "Ask about a US stock, fund or major crypto coin and get an answer built on current market data: price and trend, RSI, MACD and moving averages, support and resistance, next earnings date, and recent news with links to the original articles. News comes from NewsAPI.ai and company press releases from SEC EDGAR. Also screens stocks by numbers, compares two tickers and shows how the whole market is doing. Covers about 1,000 US stocks and 250 funds, plus indices, futures and five crypto coins. 16 read-only tools; it places no trades and does not connect to brokerage accounts. Official server run by MarketCrew. Hosted Streamable HTTP server at https://marketcrew.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key needed.",
     icon: "https://marketcrew.ai/static/marketcrew/icon-512.png",
     homepage: "https://marketcrew.ai/connect",
     configuration: {
