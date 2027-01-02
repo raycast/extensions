@@ -16,7 +16,7 @@ import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { useEffect, useRef, useState } from "react";
 import { openMint, plural, runMintSurface, shortPath } from "./mint-cli";
-import { AutoCareJSON, folderCare, folderStatus, organizeCount } from "./mint-model";
+import { AutoCareJSON, actablePreview, folderCare, folderStatus, organizeCount } from "./mint-model";
 import { savedFolderProgress } from "./mint-saved";
 import { noteOrganized, organizedFolders } from "./recent-store";
 
@@ -26,8 +26,9 @@ import { runConfirmedInMint } from "./confirm-in-mint";
 import { NATIVE_APPROVAL_CAPABILITY, hasCapability } from "./mint-parity";
 import { useMintCLI } from "./use-mint-cli";
 import { usePlanWall } from "./plan-wall";
-import { Folder, SortResult, TEMPLATES, Template, destinationsPicture, templateTitle } from "./mint-panes";
+import { Folder, SortResult, TEMPLATES, Template, templateTitle } from "./mint-panes";
 import { accent } from "./mint-visuals";
+import { organizePicture } from "./organize-figures";
 import { useStrike } from "./use-strike";
 
 // Topics needs rules set up in Mint, so Raycast offers the other three.
@@ -61,7 +62,7 @@ function FolderList({ cli, canStop, asked }: { cli: string; canStop: boolean; as
         (folder) => folder.enabled !== false,
       ),
     [cli],
-    { failureToastOptions: { title: "Mint could not list its folders" } },
+    { failureToastOptions: { title: "Folders not loaded yet" } },
   );
   const careList = useCachedPromise(
     async (path: string) =>
@@ -114,7 +115,7 @@ function FolderList({ cli, canStop, asked }: { cli: string; canStop: boolean; as
       {folders.error ? (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Mint could not list its folders"
+          title="Folders not loaded yet"
           description={folders.error.message}
           actions={
             <ActionPanel>
@@ -200,11 +201,13 @@ function FolderRow({
   );
   // The plan the pane drew stays on screen through a run, so its rows can be struck.
   const [plan, setPlan] = useState<SortResult | undefined>();
-  // The preview the last run used: after a run, its count is no longer the folder's (round 15, VM walk 6 A1).
+  // The preview the last run used: after a run, its count is no longer the folder's (round 15, VM walk 6 A1). Nor, once
+  // the template changed, is where it puts the files.
   const [spent, setSpent] = useState<SortResult | undefined>();
   const counted = organizeCount({ plan, preview: preview.data?.result, spent, saved });
   const result = counted.result;
   const toSort = counted.toSort;
+  const ready = actablePreview(preview, spent);
   const appearance = appearanceNow();
   const busy = Boolean(run) || strike.active;
 
@@ -213,10 +216,9 @@ function FolderRow({
    * stays open with the result where the plan was. It used to close with a
    * HUD, which read as Raycast quitting (Yukun's recording, 2026-09-30).
    */
-  async function organize() {
+  async function organize(planned: SortResult) {
     if (busy) return;
-    const planned = preview.data?.result;
-    const categories = Object.entries(planned?.categoryCounts ?? {})
+    const categories = Object.entries(planned.categoryCounts ?? {})
       .filter(([, count]) => count > 0)
       .map(([category]) => category);
     setPlan(planned);
@@ -246,7 +248,7 @@ function FolderRow({
             moved === 0 && !held
               ? "already tidy"
               : failed
-                ? `${plural(moved, "file")} sorted · ${failed} could not move`
+                ? `${plural(moved, "file")} sorted · ${failed} left in place`
                 : `${plural(moved, "file")} sorted into ${plural(folders, "folder")}`,
         });
         setSpent(planned);
@@ -258,7 +260,7 @@ function FolderRow({
       if (failed) {
         await showToast({
           style: Toast.Style.Failure,
-          title: `${failed} could not move`,
+          title: `${failed} left in place`,
           message:
             response.result.organizeFailures?.[0]?.message ?? response.result.errors?.[0] ?? "macOS refused the move.",
         });
@@ -270,7 +272,7 @@ function FolderRow({
       });
       await showToast({
         style: Toast.Style.Failure,
-        title: `Mint could not organize ${name}`,
+        title: `${name} not organized`,
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -278,6 +280,9 @@ function FolderRow({
 
   async function setTemplate(mode: Template) {
     setReceipt(undefined);
+    // Where its files go changes with the template: from here on the old one's folders are not shown as the new one's.
+    const before = spent;
+    setSpent(preview.data?.result ?? { filesMoved: 0 });
     const toast = await showToast({ style: Toast.Style.Animated, title: "Changing the template…" });
     try {
       await runMintSurface(cli, { action: "organize.configure", path: folder.path, mode, confirmed: true }, 60_000);
@@ -287,7 +292,8 @@ function FolderRow({
       preview.revalidate();
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint could not change the template";
+      setSpent(before);
+      toast.title = "Template not changed";
       toast.message = error instanceof Error ? error.message : String(error);
     }
   }
@@ -310,25 +316,31 @@ function FolderRow({
       detail={
         <List.Item.Detail
           isLoading={preview.isLoading}
-          markdown={`${destinationsPicture(folder, care, result, toSort, appearance, {
+          markdown={`${organizePicture(folder, care, result, toSort, appearance, {
             struck: strike.struck,
             gone: strike.gone,
             running: run
-              ? `Organizing · ${run.categories.filter((category) => strike.struck.has(category)).length} of ${run.categories.length} folders`
+              ? `Organizing · ${run.categories.filter((category) => strike.struck.has(category)).length} of ${plural(run.categories.length, "folder")}`
               : undefined,
             receipt: receipt && !busy ? { bytes: 0, text: receipt.text } : undefined,
-          })}${preview.isLoading && !result && !busy ? `\n\nLooking at where ${name}'s loose files would go…` : ""}`}
+          })}`}
         />
       }
       actions={
         <ActionPanel>
-          {!busy && (toSort ?? 1) > 0 && result ? (
-            <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={organize} />
+          {!busy && ready && ready.filesMoved > 0 ? (
+            <Action
+              title={`Organize ${plural(ready.filesMoved, "File")}`}
+              icon={Icon.Wand}
+              onAction={() => organize(ready)}
+            />
           ) : null}
           <Action.Push
             title="See Every File"
             icon={Icon.List}
-            target={<OrganizePreview cli={cli} folder={folder} onOrganize={organize} />}
+            target={
+              <OrganizePreview cli={cli} folder={folder} known={busy ? undefined : result} onOrganize={organize} />
+            }
           />
           <Action.ShowInFinder path={folder.path} />
           <ActionPanel.Submenu
@@ -366,7 +378,7 @@ function FolderRow({
                   const stopped = await runConfirmedInMint(
                     cli,
                     { action: "organize.remove", path: folder.path },
-                    { done: () => `Mint no longer manages ${name}`, failed: `Mint could not stop managing ${name}` },
+                    { done: () => `Mint no longer manages ${name}`, failed: `${name} is still managed` },
                   );
                   if (stopped) onChanged();
                 }}
@@ -380,7 +392,18 @@ function FolderRow({
   );
 }
 
-function OrganizePreview({ cli, folder, onOrganize }: { cli: string; folder: Folder; onOrganize: () => void }) {
+function OrganizePreview({
+  cli,
+  folder,
+  known,
+  onOrganize,
+}: {
+  cli: string;
+  folder: Folder;
+  /** The row's own preview, listed at once while Mint looks again: the page was blank until then. */
+  known: SortResult | undefined;
+  onOrganize: (planned: SortResult) => void;
+}) {
   const { pop } = useNavigation();
   const name = folderName(folder.path);
   const previewEnd = useRef<AbortController>(undefined);
@@ -393,32 +416,38 @@ function OrganizePreview({ cli, folder, onOrganize }: { cli: string; folder: Fol
         previewEnd.current?.signal,
       ),
     [cli, folder.path],
-    { abortable: previewEnd, failureToastOptions: { title: "Mint could not preview this folder" } },
+    { abortable: previewEnd, failureToastOptions: { title: "Preview not ready yet" } },
   );
-  const result = preview.data?.result;
+  // What is on screen while Mint looks; what ↵ organizes by is only its last answer. A failed look shows neither.
+  const result = preview.error ? undefined : (preview.data?.result ?? known);
+  const ready = actablePreview(preview);
   const groups = Object.entries(result?.categoryCounts ?? {})
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);
   const kept = result?.needsReviewPaths ?? [];
 
   // Back to the folder first, so its destinations are struck where the person is looking.
-  const organize = () => {
+  const organize = (planned: SortResult) => {
     pop();
-    onOrganize();
+    onOrganize(planned);
   };
 
+  const failed = Boolean(preview.error) && !preview.isLoading;
   const actions = (
     <ActionPanel>
-      {result && result.filesMoved > 0 ? (
-        <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={organize} />
+      {failed ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={preview.revalidate} /> : null}
+      {ready && ready.filesMoved > 0 ? (
+        <Action title={`Organize ${name}`} icon={Icon.Wand} onAction={() => organize(ready)} />
       ) : null}
       <Action.ShowInFinder path={folder.path} />
-      <Action
-        title="Preview Again"
-        icon={Icon.ArrowClockwise}
-        shortcut={ownKey(result && result.filesMoved > 0 ? 2 : 1, Keyboard.Shortcut.Common.Refresh)}
-        onAction={preview.revalidate}
-      />
+      {failed ? null : (
+        <Action
+          title="Preview Again"
+          icon={Icon.ArrowClockwise}
+          shortcut={ownKey(ready && ready.filesMoved > 0 ? 2 : 1, Keyboard.Shortcut.Common.Refresh)}
+          onAction={preview.revalidate}
+        />
+      )}
     </ActionPanel>
   );
 
@@ -426,15 +455,25 @@ function OrganizePreview({ cli, folder, onOrganize }: { cli: string; folder: Fol
     <List
       isLoading={preview.isLoading}
       navigationTitle={`Organize ${name} ${templateTitle(folder.organizeTemplate).toLowerCase()}`}
+      searchBarPlaceholder={`Search ${name}…`}
     >
       {!preview.isLoading && result && result.filesMoved === 0 ? (
         <List.EmptyView
           icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
           title={`${name} is tidy`}
-          description={`Every loose file is already where ${templateTitle(folder.organizeTemplate).toLowerCase()} puts it.`}
+          description={`Every loose file is already sorted ${templateTitle(folder.organizeTemplate).toLowerCase()}.`}
           actions={actions}
         />
       ) : null}
+      {failed ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Preview not ready yet"
+          description={preview.error?.message}
+          actions={actions}
+        />
+      ) : null}
+      {preview.isLoading && !result ? <AskingMintRow title={`Looking at where ${name}'s files go…`} /> : null}
       {groups.map(([category, count]) => {
         const samples = result?.plannedSamples?.[category] ?? [];
         return (
@@ -497,7 +536,7 @@ function AddFolder({ cli, onAdded }: { cli: string; onAdded: () => void }) {
       await runMintSurface(cli, { action: "organize.add", path, confirmed: true }, 60_000);
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint could not add this folder";
+      toast.title = "Folder not added";
       toast.message = error instanceof Error ? error.message : String(error);
       return;
     }

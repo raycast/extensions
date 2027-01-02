@@ -12,7 +12,7 @@
 // `ROWS_PER_PAGE` to an image, so no image is taller than `PAGE_MOST` (Yours had 977 rows on 2026-11-23). The pages are written compactly: one group per
 // column, each row only its coordinates and words. Pure, so the tests measure exactly what the command draws.
 
-import { formatCompact, plural, shortPath } from "./mint-cli";
+import { formatCompact, plural, whyAndWhere } from "./mint-cli";
 import { chipsOf, keepRemovable } from "./mint-panes";
 import type { BucketKey, Entry } from "./mint-panes";
 import { scannedAgo } from "./recent-answer";
@@ -138,7 +138,13 @@ export function removableCount(section: Pick<Section, "key" | "rows">): number {
  * The Disk page's Optimizable figure (`bytes`), when the page drew it (`at`) and when Mint last looked at copies
  * (`copiesAt`): Optimizable's part of the Disk total until Free Disk lists a copies look of its own (`diskTotal`).
  */
-export type PageFigure = { bytes?: number; at?: number; copiesAt?: number };
+export type PageFigure = {
+  bytes?: number;
+  at?: number;
+  copiesAt?: number;
+  /** The figure is what the last Optimize from Raycast left, not the page's (`optimizableFigure`). */
+  left?: boolean;
+};
 
 /** A bucket's part of the Disk total: its listed rows (none after a look that found none, or a run that took all). */
 const listedPart = (section: Section | undefined) =>
@@ -295,7 +301,11 @@ export function bucketMessage(
   const look = input.scanning !== undefined ? `Scanning ${percent(input.scanning)}%…` : undefined;
   const wait = input.busy ? "Ready when the run under way is done." : undefined;
   if (section.state === "freed") {
-    const items = plural(input.gone ?? 0, "item");
+    // Optimize deletes nothing, so its files are never "gone" (2026-12-30; the words are a draft for Yukun).
+    const came =
+      input.how === "optimize"
+        ? `${plural(input.gone ?? 0, "file")} ${input.gone === 1 ? "takes" : "take"} less space.`
+        : `${plural(input.gone ?? 0, "item")} gone.`;
     const gone = input.receipt ? input.receipt : { bytes: 0, text: "freed" };
     const what =
       input.how === "trash"
@@ -308,7 +318,7 @@ export function bucketMessage(
       title: section.title,
       figure: formatCompact(gone.bytes),
       caption: gone.text,
-      lines: [input.gone ? `${items} gone. ${what}` : what],
+      lines: [input.gone ? `${came} ${what}` : what],
       hint: input.more ? moreHint(input.more) : undefined,
     };
   }
@@ -426,7 +436,9 @@ export function scanSummary(input: {
               : section.state === "nothing"
                 ? "nothing found"
                 : counted
-                  ? "from Mint's Disk page"
+                  ? input.page?.left
+                    ? "left after the last run"
+                    : "from Mint's Disk page"
                   : "not scanned yet";
     return {
       title: section.title,
@@ -536,7 +548,17 @@ export function paneFacts(
 // ---------------------------------------------------------------------------
 
 export type ActionKind =
-  "free" | "deletePermanently" | "choose" | "tickAll" | "scanGroup" | "rescan" | "autoCare" | "openMint" | "showItems";
+  | "free"
+  | "parts"
+  | "conversations"
+  | "deletePermanently"
+  | "choose"
+  | "tickAll"
+  | "scanGroup"
+  | "rescan"
+  | "autoCare"
+  | "openMint"
+  | "showItems";
 export type PaneAction = { kind: ActionKind; title: string };
 
 /** What ↵ scans, in a bucket's own words (Title Case for the action). */
@@ -689,7 +711,7 @@ export function wrapLines(value: string, room: number, size: number, most = 3): 
   return kept;
 }
 
-function bannerPart(banner: Banner, y: number, p: Ink, appearance: Appearance): { svg: string; height: number } {
+export function bannerPart(banner: Banner, y: number, p: Ink, appearance: Appearance): { svg: string; height: number } {
   const bar = banner.share !== undefined;
   // Two lines when it needs them: a run's line can be wider than the pane at 13 pt (the weight's extra width taken off
   // the room). "Scanning 100% · showing the last Scan meanwhile" (12-03 words) fits one.
@@ -1021,7 +1043,7 @@ export function scanPicture(
 export type Mark = "on" | "off" | "done" | "lock";
 
 /** The rows a bucket's pane lists: its key, colour and rows (`Section` has them). */
-export type Listed = Pick<Section, "key" | "color" | "rows">;
+export type Listed = Pick<Section, "key" | "color" | "rows" | "source">;
 
 /** Each listed row's mark: struck by a run, Keep's lock, else its tick. */
 export function marksOf(section: Listed, struck: ReadonlySet<string>): Mark[] {
@@ -1141,7 +1163,8 @@ export function rowsMarkdown(
   const shows = [alt, more, options.after ?? "", ...keys].join("\u0000");
   const panes = joinedPanes.get(cache) ?? new Map<string, { shows: string; markdown: string }>();
   joinedPanes.set(cache, panes);
-  const last = panes.get(section.key);
+  const pane = section.source ? `${section.key}:${section.source.key}` : section.key;
+  const last = panes.get(pane);
   if (last?.shows === shows && keys.every((key) => cache.has(key))) {
     for (const key of keys) {
       const image = cache.get(key)!;
@@ -1177,11 +1200,18 @@ export function rowsMarkdown(
   if (more) images.push(more);
   if (options.after) images.push(options.after);
   const markdown = images.join("\n\n");
-  panes.set(section.key, { shows, markdown });
+  panes.delete(pane);
+  panes.set(pane, { shows, markdown });
+  for (const key of panes.keys()) {
+    if (panes.size <= PANES_KEPT) break;
+    panes.delete(key);
+  }
   return markdown;
 }
 
-/** The last markdown `rowsMarkdown` gave each bucket, by the page cache it drew with: one per bucket, replaced. */
+/** Whole panes kept, the last shown last: a bucket's sources would each hold up to half a megabyte. */
+const PANES_KEPT = 5;
+/** The last markdown `rowsMarkdown` gave each row of the list, by the page cache it drew with, `PANES_KEPT` of them. */
 const joinedPanes = new WeakMap<Map<string, string>, Map<string, { shows: string; markdown: string }>>();
 
 /** The glyph a row wears until macOS has drawn its icon: an app's tile, a folder, or a page. */
@@ -1257,7 +1287,7 @@ function rowPage(
     const room = W - 50 - textWidth(shown, 13) - 14;
     (mark === "done" ? faint : names).push(words(50, y + 15, fitMiddle(entry.title, room, 13)));
     const why = section.key === "keep" ? entry.item?.blockedReason?.trim() : undefined;
-    const where = why ? `${why} · ${shortPath(entry.path)}` : shortPath(entry.path);
+    const where = whyAndWhere(why, entry.path);
     paths.push(words(50, y + 29.5, fitMiddle(where, room, 11)));
     (mark === "done" ? doneSizes : sizes).push(words(W, mid + 4.5, shown));
   });

@@ -59,6 +59,26 @@ export function forgetRecent(key: string): void {
   cache.remove(key);
 }
 
+/** What the last Optimize from Raycast left of its look (`optimizableFigure`). */
+const OPTIMIZABLE_LEFT = "optimizable-left";
+
+/** Notes what is left to optimize (`optimizeCopies`, the one place every Raycast Optimize runs); nothing left, no note. */
+export function noteOptimizableLeft(bytes: number, at = Date.now()): void {
+  if (bytes > 0) keepRecent(OPTIMIZABLE_LEFT, { at, data: { bytes } });
+  else forgetOptimizableLeft();
+}
+
+export function forgetOptimizableLeft(): void {
+  cache.remove(OPTIMIZABLE_LEFT);
+}
+
+export function optimizableLeft(now = Date.now()): { bytes: number; at: number } | undefined {
+  const left = readRecent<{ bytes: number }>(OPTIMIZABLE_LEFT);
+  if (!left || !Number.isFinite(left.data.bytes) || left.data.bytes <= 0) return undefined;
+  // A note from a clock that was ahead would stand before every later one.
+  return left.at <= now + 60_000 ? { at: left.at, bytes: left.data.bytes } : undefined;
+}
+
 /** When a Scan Raycast asked for last finished (round 15): every command's "Last Scan" counts it (`lastScanAt`). */
 const RAYCAST_SCAN_AT = "raycast-scan-at";
 

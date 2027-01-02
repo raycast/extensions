@@ -237,7 +237,7 @@ function InstalledApps({ cli, version }: { cli: string; version?: string }) {
         await toast.hide();
       } catch (scanError) {
         toast.style = Toast.Style.Failure;
-        toast.title = `Mint could not look at ${app.name}`;
+        toast.title = `${app.name} not checked yet`;
         toast.message = scanError instanceof Error ? scanError.message : String(scanError);
         return;
       }
@@ -402,7 +402,7 @@ function InstalledApps({ cli, version }: { cli: string; version?: string }) {
       if (await wall.refused(bytes)) return;
       await showToast({
         style: Toast.Style.Failure,
-        title: `Mint could not uninstall ${app.name}`,
+        title: `${app.name} not uninstalled`,
         message: executeError instanceof Error ? executeError.message : String(executeError),
       });
     }
@@ -420,7 +420,7 @@ function InstalledApps({ cli, version }: { cli: string; version?: string }) {
     >
       {error ? (
         <List.EmptyView
-          title="Mint could not list your apps"
+          title="Apps not loaded yet"
           description={error.message}
           icon={Icon.Warning}
           actions={<RetryActions onRetry={revalidate} />}
@@ -485,7 +485,7 @@ function InstalledApps({ cli, version }: { cli: string; version?: string }) {
                 isLoading={!result}
                 markdown={
                   result?.error
-                    ? `Mint could not look at ${app.name}.\n\n${result.error}`
+                    ? `${app.name} not checked yet.\n\n${result.error}`
                     : scan
                       ? appPicture(scan, appearance, {
                           struck: strike.struck,
@@ -745,14 +745,14 @@ function LastUninstall({
         confirmed: true,
       });
       toast.style = result.restoredCount ? Toast.Style.Success : Toast.Style.Failure;
-      toast.title = result.restoredCount ? `${last.data.name} is back` : "Mint could not put it back";
+      toast.title = result.restoredCount ? `${last.data.name} is back` : "Not put back yet";
       // Part of it stayed in the Trash: Mint's own sentence, and Open Mint when its Log can finish it.
       if (result.failedCount) toast.message = result.nextStep;
       if (refusedHere(result)) toast.primaryAction = { title: "Open Mint", onAction: () => openMint() };
       if (result.restoredCount) onDone();
     } catch (undoError) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint could not put it back";
+      toast.title = "Not put back yet";
       toast.message = undoError instanceof Error ? undoError.message : String(undoError);
       if (refusedHere(undoError)) toast.primaryAction = { title: "Open Mint", onAction: () => openMint() };
     }

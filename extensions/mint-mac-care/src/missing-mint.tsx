@@ -252,7 +252,7 @@ const INTRO = `## Mint for Raycast works with the Mint app
 
 Mint does the scanning, cleaning and organizing on your Mac. These commands are its shortcuts in Raycast.`;
 
-const ALLOWANCE = "Free to start: scan and free memory anytime, plus 1 GB a week to clean and organize.";
+const ALLOWANCE = "Free to start: scan and free memory anytime, plus 1 GB a week to optimize, clean and organize.";
 
 const EDITIONS =
   "This extension works with Mint Direct. Mint from the Mac App Store or Setapp does not include its command-line tool, and those editions have their own features and access.";
@@ -302,7 +302,7 @@ function MintBusy({ onRetry }: { onRetry: () => void }) {
     <Detail
       navigationTitle="Mint"
       isLoading={quiet}
-      markdown={`${IMAGE}\n\n## Mint didn't answer in time${quiet ? "" : "\n\nYour Mac is busy right now. Try again in a moment."}`}
+      markdown={`${IMAGE}\n\n## Taking longer than usual${quiet ? "" : "\n\nYour Mac is busy right now. Try again in a moment."}`}
       actions={
         <ActionPanel>
           <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={onRetry} />

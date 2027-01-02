@@ -37,7 +37,7 @@ export function AutoCareAction({ context, before = 2 }: { context: AutoCareLaunc
           await launchCommand({ name: "mint-status", type: LaunchType.UserInitiated, context });
         } catch (error) {
           // Raycast refuses when Mac Status is turned off in its settings.
-          await showFailureToast(error, { title: "Could not open Mac Status" });
+          await showFailureToast(error, { title: "Mac Status did not open" });
         }
       }}
     />

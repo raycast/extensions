@@ -34,7 +34,14 @@ function keepRow(
   label: string,
   path: string,
   size: number,
-  removal: { removable: boolean; held?: boolean; reason?: string; kind: string; bytes?: number; goes?: [string, number] },
+  removal: {
+    removable: boolean;
+    held?: boolean;
+    reason?: string;
+    kind: string;
+    bytes?: number;
+    goes?: [string, number];
+  },
 ): DiskItem {
   const reason = removal.removable ? null : (removal.reason ?? "macOS or developer tools need this");
   return {
@@ -71,9 +78,36 @@ const before: DiskScan = {
       id: "d",
       title: "Developer junk",
       items: [
-        { id: "A", label: "cache", path: `${HOME}/.cache/a`, sizeBytes: 2 * GB, defaultSelected: true, tier: "recommended", group: "rebuildable", chip: "Caches" },
-        { id: "B", label: "old.zip", path: `${HOME}/Downloads/old.zip`, sizeBytes: 1 * GB, defaultSelected: false, tier: "needs-review", group: "clutter", chip: "Downloads" },
-        { id: "W", label: "worktree app-wt", path: WORKTREE, sizeBytes: 3 * GB, defaultSelected: false, tier: "needs-review", group: "retained", chip: "In use" },
+        {
+          id: "A",
+          label: "cache",
+          path: `${HOME}/.cache/a`,
+          sizeBytes: 2 * GB,
+          defaultSelected: true,
+          tier: "recommended",
+          group: "rebuildable",
+          chip: "Caches",
+        },
+        {
+          id: "B",
+          label: "old.zip",
+          path: `${HOME}/Downloads/old.zip`,
+          sizeBytes: 1 * GB,
+          defaultSelected: false,
+          tier: "needs-review",
+          group: "clutter",
+          chip: "Downloads",
+        },
+        {
+          id: "W",
+          label: "worktree app-wt",
+          path: WORKTREE,
+          sizeBytes: 3 * GB,
+          defaultSelected: false,
+          tier: "needs-review",
+          group: "retained",
+          chip: "In use",
+        },
       ],
     },
   ],
@@ -85,12 +119,26 @@ const now: DiskScan = {
   sessionID: "S-128",
   keep: {
     rows: [
-      keepRow("W", "worktree app-wt", WORKTREE, 3 * GB, { removable: true, kind: "git_repository", goes: [HISTORY, 0] }),
-      keepRow("K1", "com.example.notes", CONTAINER, 4 * GB, { removable: true, kind: "container", bytes: 5 * GB, goes: [STARTS_FRESH, 3] }),
+      keepRow("W", "worktree app-wt", WORKTREE, 3 * GB, {
+        removable: true,
+        kind: "git_repository",
+        goes: [HISTORY, 0],
+      }),
+      keepRow("K1", "com.example.notes", CONTAINER, 4 * GB, {
+        removable: true,
+        kind: "container",
+        bytes: 5 * GB,
+        goes: [STARTS_FRESH, 3],
+      }),
       keepRow("K2", ".examplerc", DOTFILE, 0.1 * GB, { removable: true, kind: "dotfile", goes: [SETTINGS, 4] }),
       keepRow("K3", "session-1", SESSION, 0.5 * GB, { removable: true, kind: "session_temp" }),
       keepRow("K4", "com.apple.mail", MAIL, 6 * GB, { removable: false, kind: "macos" }),
-      keepRow("K5", "Helper", HELD, 0.2 * GB, { removable: false, held: true, reason: "Quit Helper first", kind: "app_support" }),
+      keepRow("K5", "Helper", HELD, 0.2 * GB, {
+        removable: false,
+        held: true,
+        reason: "Quit Helper first",
+        kind: "app_support",
+      }),
     ],
     omittedCount: 0,
     omittedBytes: 0,
@@ -134,7 +182,10 @@ test("Keep lists the Disk page's Keep: its rows once each, largest first, a Scan
 
 test("a row Mint says can go is ticked by the person only; a macOS or held row never is", () => {
   const keep = keepOf(now);
-  assert.ok(keep.rows.every((row) => !row.ticked), "nothing in Keep starts ticked");
+  assert.ok(
+    keep.rows.every((row) => !row.ticked),
+    "nothing in Keep starts ticked",
+  );
   const container = pathOf(now, CONTAINER);
   const mail = pathOf(now, MAIL);
   const held = pathOf(now, HELD);
@@ -142,13 +193,22 @@ test("a row Mint says can go is ticked by the person only; a macOS or held row n
   ticks = toggleTick("keep", mail, ticks);
   ticks = toggleTick("keep", held, ticks);
   assert.deepEqual(
-    keepOf(now, ticks).rows.filter((row) => row.ticked).map((row) => row.entry.path),
+    keepOf(now, ticks)
+      .rows.filter((row) => row.ticked)
+      .map((row) => row.entry.path),
     [CONTAINER],
   );
   // Choose All takes the rows that can go, never a locked or held one.
-  const all = tickAll("keep", keep.rows.map((row) => row.entry), true, new Map());
+  const all = tickAll(
+    "keep",
+    keep.rows.map((row) => row.entry),
+    true,
+    new Map(),
+  );
   assert.deepEqual(
-    keepOf(now, all).rows.filter((row) => row.ticked).map((row) => row.entry.path),
+    keepOf(now, all)
+      .rows.filter((row) => row.ticked)
+      .map((row) => row.entry.path),
     [CONTAINER, WORKTREE, SESSION, DOTFILE],
   );
   // Each row's mark: its box, ticked or not, or Keep's lock.
@@ -156,7 +216,12 @@ test("a row Mint says can go is ticked by the person only; a macOS or held row n
 });
 
 test("↵ in Keep moves the chosen rows to the Trash, one request, never Delete Permanently", () => {
-  const ticks = tickAll("keep", keepOf(now).rows.map((row) => row.entry), true, new Map());
+  const ticks = tickAll(
+    "keep",
+    keepOf(now).rows.map((row) => row.entry),
+    true,
+    new Map(),
+  );
   const keep = keepOf(now, ticks);
   const [part] = cleanPlan([keep]);
   assert.equal(part.key, "keep");
@@ -172,7 +237,10 @@ test("↵ in Keep moves the chosen rows to the Trash, one request, never Delete 
   // A tick kept for a row Mint no longer says can go (a new answer locks it) frees nothing.
   const locked: DiskScan = {
     ...now,
-    keep: { ...now.keep!, rows: now.keep!.rows.map((row) => ({ ...row, keepRemoval: { ...row.keepRemoval!, removable: false } })) },
+    keep: {
+      ...now.keep!,
+      rows: now.keep!.rows.map((row) => ({ ...row, keepRemoval: { ...row.keepRemoval!, removable: false } })),
+    },
   };
   assert.deepEqual(cleanPlan([keepOf(locked, ticks)]), []);
   // The left row and the pane's line count what is chosen out of what can go.
@@ -186,16 +254,29 @@ test("with a Mint before 1.2.8 Keep stays read-only, exactly as today", () => {
     keep.rows.map((row) => row.entry.id),
     ["W"],
   );
-  const ticks = tickAll("keep", keep.rows.map((row) => row.entry), true, toggleTick("keep", keep.rows[0].entry, new Map()));
+  const ticks = tickAll(
+    "keep",
+    keep.rows.map((row) => row.entry),
+    true,
+    toggleTick("keep", keep.rows[0].entry, new Map()),
+  );
   assert.ok(keepOf(before, ticks).rows.every((row) => !row.ticked));
-  assert.deepEqual(cleanPlan(sectionsOf(groupsOf(before), "all", ticks)).map((part) => part.key), ["safeToClean"]);
+  assert.deepEqual(
+    cleanPlan(sectionsOf(groupsOf(before), "all", ticks)).map((part) => part.key),
+    ["safeToClean"],
+  );
   assert.deepEqual(marksOf(keep, new Set()), ["lock"]);
   assert.deepEqual(actionKinds(keep), ["openMint", "showItems", "rescan"]);
   assert.equal(headCaption(keep), "3.0 GB · 1 stay as they are");
 });
 
 test("Keep's question says what goes with the chosen rows in Mint's words, and moves them to the Trash", () => {
-  const ticks = tickAll("keep", keepOf(now).rows.map((row) => row.entry), true, new Map());
+  const ticks = tickAll(
+    "keep",
+    keepOf(now).rows.map((row) => row.entry),
+    true,
+    new Map(),
+  );
   const [part] = cleanPlan([keepOf(now, ticks)]);
   // The Disk page's dialog (`KeepRemovalConfirmation`): the whole size of what goes, its sentence, then each line of
   // what goes with the chosen rows once, in the page's order; the button moves to the Trash and is not destructive.
@@ -221,10 +302,7 @@ test("Keep's question says what goes with the chosen rows in Mint's words, and m
   const sections = sectionsOf(groupsOf(now), "all", new Map());
   const [safe] = cleanPlan(sections);
   assert.equal(safe.key, "safeToClean");
-  assert.deepEqual(
-    [planQuestion([safe])?.confirm, planQuestion([safe])?.destructive],
-    ["Delete Permanently", true],
-  );
+  assert.deepEqual([planQuestion([safe])?.confirm, planQuestion([safe])?.destructive], ["Delete Permanently", true]);
   // Both in one step: the delete's question, and still what goes with the kept rows.
   const both = planQuestion([safe, part])!;
   assert.equal(both.confirm, "Delete Permanently");
@@ -310,4 +388,11 @@ test("a Keep move kept past a reopen is read back, and what it moved leaves the 
     refused.data.disk.sections[0].items.map((item) => item.id),
     ["A", "B", "W", "N"],
   );
+});
+
+test("the walk of 12-31: a Keep row with no place of its own ends at its reason, with no dot after it", async () => {
+  const { whyAndWhere } = await import("../src/mint-cli.ts");
+  assert.equal(whyAndWhere("Many folders together", ""), "Many folders together");
+  assert.equal(whyAndWhere("In use", "/Applications/Mint.app"), "In use · /Applications/Mint.app");
+  assert.equal(whyAndWhere(undefined, "/Applications/Mint.app"), "/Applications/Mint.app");
 });

@@ -593,6 +593,9 @@ export function runMintSurface<T extends object>(
   return operation;
 }
 
+/** For a request that ended with no word of Mint's own about it. */
+const NOT_FINISHED_WORDS = "This did not finish. Try again in a moment.";
+
 /**
  * What one `mint-cli surface` printed, read as the request's answer: Mint's answer, a blocker's page (`mint-blocker`),
  * or Mint's own words for a failure.
@@ -612,7 +615,7 @@ function settleSurfaceAnswer<T extends object>(
       // intact, no Mint): the command's page becomes that blocker's one proposal (`mint-blocker.ts`).
       const blocker = blockerFor(response.error, cliPath);
       if (blocker) reject(blockedError(blocker, reportMintBlocked(blocker)));
-      else reject(new Error(response.error || "Mint could not complete this action."));
+      else reject(new Error(response.error || NOT_FINISHED_WORDS));
     } else {
       resolve(response);
     }
@@ -620,8 +623,7 @@ function settleSurfaceAnswer<T extends object>(
   }
   // Mint's own words when it wrote any. Node's message for a killed or failed run repeats the whole command
   // line, the request's base64 included, so a person sees the generic sentence instead.
-  const detail =
-    stderr?.trim() || (failed ? "Mint could not complete this action." : "Mint returned an invalid surface response.");
+  const detail = stderr?.trim() || NOT_FINISHED_WORDS;
   reject(new Error(detail));
 }
 
@@ -639,7 +641,7 @@ export function savedSurfaceAnswer<T extends object>(text: string | undefined): 
   if (!response) return { status: "pending" };
   return response.ok
     ? { status: "answered", response }
-    : { status: "refused", message: response.error || "Mint could not complete this action." };
+    : { status: "refused", message: response.error || NOT_FINISHED_WORDS };
 }
 
 /**
@@ -776,6 +778,11 @@ export function shortPath(path: string, home = homedir()): string {
   if (!home) return path;
   if (path === home) return "~";
   return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+/** A row's reason and its place, or the one there is: a row that stands for many folders has no place of its own. */
+export function whyAndWhere(why: string | undefined, path: string): string {
+  return [why, shortPath(path)].filter(Boolean).join(" · ");
 }
 
 export function plural(count: number, one: string, many = `${one}s`): string {

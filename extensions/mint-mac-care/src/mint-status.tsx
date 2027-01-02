@@ -63,11 +63,12 @@ import { MissingMint } from "./missing-mint";
 import { PlanWall } from "./plan-wall";
 import { readListedBefore, readOlderScan, savedPastItsDay } from "./older-scan";
 import type { OlderScan } from "./older-scan";
-import { lastScanAt, mintScannedSince, scanTimeOf, scannedAgo } from "./recent-answer";
+import { lastScanAt, mintScannedSince, optimizableFigure, scanTimeOf, scannedAgo } from "./recent-answer";
 import {
   FREE_DISK_ANSWER,
   keepSaved,
   lastRunEnded,
+  optimizableLeft,
   organizedFolders,
   raycastScanAt,
   readDiskRun,
@@ -354,6 +355,8 @@ function MacStatus({
   const shownLook = freshLook ?? olderLook ?? heldLook;
   // When Mint last looked at copies: the Disk page's Optimizable figure counts only while it is newer.
   const [copiesAt] = useState(() => lastCopiesLook());
+  const [leftThere] = useState(() => optimizableLeft());
+  const counted = optimizableFigure({ bytes: groups?.optimizableBytes, at: pageAt ?? saved?.at }, leftThere);
   // Safe to clean is the figure Free Disk lists (round 11, VM walk 5 F1): Mint's last Scan or Free Disk's kept answer;
   // while Mint's last Scan is on its way, none; the Disk page's figure only on a Mint without `disk.saved`.
   const safe = statusSafeToClean({
@@ -370,8 +373,8 @@ function MacStatus({
   // else not known ("—"), counting nothing; Safe to clean still counts.
   const { getBack, optimizable, optimizableUnknown, safeToCleanUnknown, known, totalUnknown } = diskTotal({
     looked: freeDiskLook.optimizable,
-    page: groups?.optimizableBytes,
-    pageAt: pageAt ?? saved?.at,
+    page: counted.bytes,
+    pageAt: counted.at,
     copiesAt,
     safeToClean,
     waiting: safe.from === "asking",
@@ -438,7 +441,7 @@ function MacStatus({
       await launchCommand({ name, type: LaunchType.UserInitiated, context });
     } catch (error) {
       // Raycast refuses when that command is turned off in its settings.
-      await showFailureToast(error, { title: `Could not open ${title}` });
+      await showFailureToast(error, { title: `${title} did not open` });
     }
   };
   const refresh = () => {

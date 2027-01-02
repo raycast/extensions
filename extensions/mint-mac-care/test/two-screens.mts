@@ -185,6 +185,7 @@ export function freeDisk(m: Mac, copiesAt: number | undefined, o: FreeDiskOpenin
     ticks: new Map(),
     page: m.page,
     copiesAt,
+    leftThere: store.optimizableLeft(),
     copiesDoneAt: { current: o.copiesDoneAt ?? 0 },
     scanDoneAt: { current: 0 },
     copiesSpent: o.copiesSpent,
@@ -222,8 +223,8 @@ export function freeDisk(m: Mac, copiesAt: number | undefined, o: FreeDiskOpenin
     total: ReturnType<typeof mintSaved.diskTotal>;
     status: list.Status;
   };
-  // The Disk section's subtitle, as the view writes it.
-  const opening = '<List.Section title="Disk" subtitle=';
+  // The Scan section's subtitle, as the view writes it: the total over both buckets listed by source (2026-12-30).
+  const opening = '<List.Section title="Scan" subtitle=';
   const at = scanView.indexOf(opening, FREE_DISK_BODY);
   const diskLine = evaluate<string | undefined>(js(`(${balanced(scanView, at + opening.length, "{")})`), values);
   return { ...values, diskLine, search: values.status.placeholder };
@@ -268,6 +269,7 @@ export function macStatus(m: Mac, copiesAt: number | undefined, o: StatusOpening
     diskRun: undefined,
     runEnded: store.lastRunEnded(),
     copiesAt,
+    leftThere: store.optimizableLeft(),
     onFor: [],
     drawn: { current: o.before },
     FREE_DISK_ANSWER: store.FREE_DISK_ANSWER,
@@ -283,7 +285,7 @@ export function macStatus(m: Mac, copiesAt: number | undefined, o: StatusOpening
     saved: m.page,
     savedWhere: { scannedAt, places: m.places },
   };
-  values = { ...values, ...render(statusView, MAC_STATUS_BODY, ["groups", "pageAt"], values) };
+  values = { ...values, ...render(statusView, MAC_STATUS_BODY, ["groups", "pageAt", "counted"], values) };
   const lookState = maybeState<unknown>(statusView, "freeDiskLook", values, MAC_STATUS_BODY);
   if (lookState) values.freeDiskLook = lookState;
   values = {

@@ -29,17 +29,26 @@ const view = (await import("../src/mint-status.tsx" as string)) as { default: (p
 
 type Element = { type: ((props: any) => Element) & { name: string }; props: Record<string, any> };
 type Read = { data?: unknown; error?: Error; isLoading: boolean; revalidate?: () => void };
-type Call = { fn: (...args: unknown[]) => Promise<unknown>; args: unknown[]; options?: { onError?: (e: Error) => void; execute?: boolean } };
+type Call = {
+  fn: (...args: unknown[]) => Promise<unknown>;
+  args: unknown[];
+  options?: { onError?: (e: Error) => void; execute?: boolean };
+};
 type Scene = {
   reads: Record<string, Read[]>;
   all: Record<string, Call[]>;
-  toasts: Array<{ title?: string; message?: string; style?: string; primaryAction?: { title: string; onAction: (toast: { hide: () => void }) => void } }>;
+  toasts: Array<{
+    title?: string;
+    message?: string;
+    style?: string;
+    primaryAction?: { title: string; onAction: (toast: { hide: () => void }) => void };
+  }>;
   cli: string;
   version: unknown;
 };
 
 const GB = 1e9;
-const I21 = "Mint didn't answer in time";
+const I21 = "Taking longer than usual";
 const RAYCAST_DEFAULT = "Failed to fetch latest data";
 const VERSION = {
   appVersion: "1.2.7",
@@ -112,7 +121,9 @@ function walk(node: unknown, screen: Screen) {
   }
   if (name === "List.Item") {
     const accessories = element.props.accessories as Array<{ text?: string }> | undefined;
-    screen.sections.at(-1)?.rows.push({ id: element.props.id, title: element.props.title, accessory: accessories?.[0]?.text });
+    screen.sections
+      .at(-1)
+      ?.rows.push({ id: element.props.id, title: element.props.title, accessory: accessories?.[0]?.text });
     return;
   }
   if (name === "List" || typeof element.type === "symbol") return walk(element.props.children, screen);
@@ -166,7 +177,8 @@ const disk = (screen: Screen) => screen.sections.find((section) => section.title
 const rowOf = (screen: Screen, id: string) => disk(screen).rows.find((row) => row.id === id);
 
 function freshRaycast() {
-  for (const name of ["mint-recent", ""]) new (stub as unknown as { Cache: new (o: object) => { clear(): void } }).Cache({ namespace: name }).clear();
+  for (const name of ["mint-recent", ""])
+    new (stub as unknown as { Cache: new (o: object) => { clear(): void } }).Cache({ namespace: name }).clear();
 }
 
 test("F4 (W6): every read fails on a cold Mint: one toast, in Mac Status's words (I21 and the busy line), with Retry", async () => {

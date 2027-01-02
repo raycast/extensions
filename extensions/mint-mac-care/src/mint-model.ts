@@ -225,6 +225,18 @@ export function organizeCount<T extends { filesMoved: number }>(input: {
 }
 
 /**
+ * The preview ↵ may organize by: Mint's answer to the last question. While it is asked again, or when that failed, the
+ * one before only stays on screen (Raycast's review of #36375). Nor the one a run already used (`spent`).
+ */
+export function actablePreview<T>(
+  read: { data?: { result: T }; error?: Error; isLoading: boolean },
+  spent?: T,
+): T | undefined {
+  if (read.isLoading || read.error) return undefined;
+  return read.data?.result === spent ? undefined : read.data?.result;
+}
+
+/**
  * The Files section's count over every folder (round 15, VM walk 6: "0 to sort" for about 45 s while Mint's dry runs
  * were on their way): "…" while a folder's count is on its way, as its row says; "—" when one ended without an answer;
  * the sum once every folder's is known. A folder not yet counted never counts as 0. None for no folders.
@@ -257,19 +269,31 @@ export function waitingText(phase: ReadPhase): string {
   return phase === "failed" ? "—" : "…";
 }
 
-/** Mac Status's words when a read ends without an answer (drafts for Yukun, but `busy`, approved 2026-11-13). */
+/**
+ * Mac Status's words when a read ends without an answer (drafts for Yukun, but `busy`, approved 2026-11-13). Every phrase
+ * about something that did not work, here and on the other pages, names the thing and how it stands now, never what Mint
+ * or the Mac cannot do (Yukun, 2027-01-01: "不要破坏信任"). Mint's own reason and the next step stand under it.
+ */
 export const STATUS_WORDS = {
   /** mint-cli's own words when it could not finish checking Mint (`couldNotCheckMessage`) and MintBusy's. */
   busy: "Your Mac is busy right now. Try again in a moment.",
   /** Organize a Folder's and Free Memory's titles for the same failure. */
-  folders: "Mint could not list its folders",
-  memory: "Mint could not read memory",
+  folders: "Folders not loaded yet",
+  memory: "Memory not loaded yet",
+  /** Mint Insights: its Auto Care rows, and what the AI tools added. */
+  care: "Auto Care not loaded yet",
+  agents: "Not measured yet",
+  /** While a first look goes on by itself (Yukun, 2027-01-01: "就 still measuring 就行了"). */
+  still: "Still measuring…",
   /** The detail's last line, beside its key, in place of ⌘⇧A, which needs Mint's answer. */
   tryAgain: "Try again",
 };
 
 /** The heading when Mint did not finish what was asked, with Mint's own words under it (Get Back Space, Free Disk). */
-export const COULD_NOT_FINISH = "Mint could not finish";
+export const COULD_NOT_FINISH = "Not finished";
+
+/** Under "Still measuring…", when the AI tools' first look takes longer than a moment. */
+export const STILL_MEASURING = "Adding up what your AI tools keep. The first time can take a few minutes.";
 
 /**
  * What stands in for a section's rows when its read ended without an answer: a title and the sentence under it. A read
@@ -277,7 +301,7 @@ export const COULD_NOT_FINISH = "Mint could not finish";
  * once it answered.
  */
 export function statusPlaceholder<T>(
-  what: "folders" | "memory",
+  what: "folders" | "memory" | "care" | "agents",
   read: StatusRead<T>,
   timedOut: boolean,
 ): { title: string; text: string } | undefined {
@@ -305,7 +329,7 @@ export function folderCards(
 // --- Optimize sources, as the app's chips name them (OptimizableOwner) ---
 
 /** Each AI tool's storage roots under the home folder (AIWorkspaceTool.relativeRoots). */
-const AGENT_ROOTS: Array<[string, string[]]> = [
+export const AGENT_ROOTS: Array<[string, string[]]> = [
   [
     "codex",
     [
@@ -376,6 +400,14 @@ const AGENT_TITLES: Record<string, string> = {
  * as the app's chips group them (filterOwner).
  */
 export function sourceOf(path: string, home: string): string {
+  const agent = agentOf(path, home);
+  if (agent) return displaySource(`agent:${agent}`);
+  if (path.startsWith("/private/tmp/") || path.startsWith("/tmp/")) return "tmp";
+  return path.startsWith(`${home}/Library/`) ? "apps" : "files";
+}
+
+/** The AI tool whose storage a path is in, by its own key (Claude Desktop is not joined to Claude Code here). */
+export function agentOf(path: string, home: string): string | undefined {
   let best: [number, string] | undefined;
   for (const [tool, roots] of AGENT_ROOTS) {
     for (const root of roots) {
@@ -383,9 +415,7 @@ export function sourceOf(path: string, home: string): string {
       if (path.startsWith(prefix) && (!best || prefix.length > best[0])) best = [prefix.length, tool];
     }
   }
-  if (best) return displaySource(`agent:${best[1]}`);
-  if (path.startsWith("/private/tmp/") || path.startsWith("/tmp/")) return "tmp";
-  return path.startsWith(`${home}/Library/`) ? "apps" : "files";
+  return best?.[1];
 }
 
 export function displaySource(key: string): string {

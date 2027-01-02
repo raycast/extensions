@@ -254,3 +254,10 @@ export function renderIcons(jobs: IconJob[]): Promise<void> {
     execFile("/usr/bin/osascript", args, { timeout: 15_000 }, (error) => (error ? reject(error) : resolve()));
   });
 }
+
+const oneProbe = diskProbe();
+/** The installed app a named owner belongs to ("Claude Code": Claude), for a row whose storage is not in it. */
+export function appFor(title: string): string | undefined {
+  const names = ownerNames({ title });
+  return names ? oneProbe.app(names) : undefined;
+}

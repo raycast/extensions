@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mint-mac-care",
-  "title": "Mint - Smart Disk and Memory for You and Your Agents",
-  "description": "Free up disk space and RAM on your Mac: optimize storage, clean caches, uninstall apps, and clear what AI agents like Codex, Claude Code and Cursor leave.",
+  "title": "Mint - Lossless Space for AI Agents",
+  "description": "Free up disk space on your Mac losslessly, see what AI agents like Codex, Claude Code and Cursor keep, clean caches, uninstall apps and free memory.",
   "icon": "extension-icon.png",
   "author": "dzg-studio",
   "categories": [
@@ -15,15 +15,15 @@
   ],
   "keywords": [
     "mac cleaner",
-    "cleaner",
+    "clean up",
     "cache",
     "uninstall",
     "disk cleanup",
     "disk space",
     "ai agents",
     "ram",
-    "xcode",
-    "docker",
+    "cleanup",
+    "storage",
     "codex",
     "claude code"
   ],
@@ -33,7 +33,7 @@
       "name": "mint-status",
       "title": "Mac Status",
       "subtitle": "Mint",
-      "description": "Space and memory you can get back right now",
+      "description": "What can come back right now, and what Auto Care does by itself",
       "mode": "view",
       "keywords": [
         "disk usage",
@@ -54,42 +54,63 @@
       "name": "mint-scan",
       "title": "Free Disk",
       "subtitle": "Mint",
-      "description": "Get disk space back from caches, AI tools and duplicates",
+      "description": "Get disk space back: first with nothing deleted, then from what your apps make again",
       "mode": "view",
       "keywords": [
         "cleanup",
         "clean up",
+        "cache cleaner",
+        "caches",
+        "junk",
+        "safe to clean",
+        "quick clean",
         "derived data",
         "build cache",
-        "worktrees",
         "xcode",
         "node_modules",
-        "docker",
-        "cursor",
-        "system data",
-        "duplicates",
-        "optimize storage"
+        "docker"
       ]
     },
     {
       "name": "mint-get-back-space",
       "title": "Get Back Space",
       "subtitle": "Mint",
-      "description": "Get space back from caches and duplicate copies in one step. Your files and apps stay.",
+      "description": "Get space back in one step, with nothing deleted. Your files and apps stay.",
       "mode": "no-view",
       "keywords": [
         "free space",
         "clean up",
-        "quick clean",
         "one step",
-        "cache cleaner",
-        "safe to clean",
         "optimizable",
-        "caches",
         "duplicates",
         "disk cleanup",
-        "junk",
-        "storage optimizer"
+        "storage optimizer",
+        "optimize storage",
+        "disk full",
+        "storage full",
+        "startup disk full",
+        "free up space"
+      ]
+    },
+    {
+      "name": "mint-insights",
+      "title": "Mint Insights",
+      "subtitle": "Mint",
+      "description": "What came back by itself, what your AI tools added this week, and memory before it runs out",
+      "mode": "view",
+      "keywords": [
+        "insights",
+        "auto care",
+        "automatic cleanup",
+        "storage insights",
+        "weekly report",
+        "disk usage",
+        "ai agents",
+        "claude code",
+        "codex",
+        "memory usage",
+        "memory pressure",
+        "trends"
       ]
     },
     {
@@ -109,7 +130,8 @@
         "memory usage",
         "memory pressure",
         "free memory",
-        "clear ram"
+        "clear ram",
+        "mac freezing"
       ]
     },
     {
@@ -135,7 +157,7 @@
       "name": "mint-why",
       "title": "Show Disk Growth",
       "subtitle": "Mint",
-      "description": "What grew on your disk this week, in Optimizable, Safe to clean, Yours and Keep",
+      "description": "What is growing on your disk and what is behind it, in Optimizable, Safe to clean, Yours and Keep",
       "mode": "view",
       "keywords": [
         "disk growth",
@@ -173,6 +195,27 @@
       ]
     },
     {
+      "name": "mint-agents",
+      "title": "AI Agents",
+      "subtitle": "Mint",
+      "description": "What Claude Code, Codex, Cursor and others keep on this Mac, worktrees included, and how to get it back",
+      "mode": "view",
+      "keywords": [
+        "ai agents",
+        "coding agents",
+        "agent storage",
+        "worktrees",
+        "claude code",
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot",
+        "ollama",
+        "llm"
+      ]
+    },
+    {
       "name": "mint-conversations",
       "title": "AI Conversations",
       "subtitle": "Mint",
@@ -185,9 +228,9 @@
         "chat history",
         "pictures",
         "screenshots",
-        "ai agents",
-        "agent storage",
-        "archives"
+        "archives",
+        "claude sessions",
+        "sessions"
       ]
     },
     {
@@ -206,6 +249,14 @@
         "restore",
         "put back"
       ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "ai-agents",
+      "title": "AI on This Mac",
+      "description": "How much your AI tools keep, what they added this week, and what can come back",
+      "interval": "6h"
     }
   ],
   "tools": [
@@ -382,13 +433,13 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.2.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

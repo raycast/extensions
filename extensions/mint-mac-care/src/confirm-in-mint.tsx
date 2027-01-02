@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, open, showToast } from "@raycast/api";
 import { useState } from "react";
 import { openMint } from "./mint-cli";
 import { notApprovedText, runParity } from "./mint-parity";
@@ -34,6 +34,8 @@ export async function runConfirmedInMint<T extends object>(
     gate?: PlanGate;
     /** What each item Mint left as it was asked of the week (`keptSizes`): the wall when the week held one. */
     kept?: (result: T & NotRun) => number[];
+    /** Whether Raycast opens again on this page once Mint has done it. */
+    comesBack?: boolean;
   },
   /** The plan wall (2026-11-10): shown when the week held something back or refused the run. */
   wall?: PlanWallPush,
@@ -52,6 +54,9 @@ export async function runConfirmedInMint<T extends object>(
       toast.message = undefined;
       return undefined;
     }
+    // Mint's window closed Raycast's, and a view's toast shows nowhere then (VM walk 11, Raycast 2.18.1): the page comes
+    // back as it was, for the person to see what went.
+    if (words.comesBack) await open("raycast://").catch(() => undefined);
     toast.style = Toast.Style.Success;
     toast.title = words.done(result);
     toast.message = undefined;

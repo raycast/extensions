@@ -300,7 +300,12 @@ test("keywords fit the Store's limits: at most 12 a list, 25 characters each, no
 // and "node_modules" make room: Free Disk keeps both, and "system data" was 1st from command keywords alone.
 // 2026-12-22: "derived data" and "build cache" (3rd each until #35571) had left every list and stopped finding Mint;
 // a command's own keywords had been enough for both, so they are Free Disk's again, with "cursor" and "clean up".
-// The four words that made room ("cleaner", "cache", "disk cleanup", "junk") are still the extension's or Get Back Space's.
+// The words that made room ("cleaner", "cache", "disk cleanup") are still the extension's or Get Back Space's.
+// 2026-12-30: the swap Yukun approved on 12-26 (`2026-12-26-search-words-plan.md`): docker, xcode and cleaner leave the
+// 12 for storage, cleanup and "clean up" (6th today without a slot, so not "clear cache"). docker and xcode stay below.
+// 2026-12-30: Get Back Space deletes nothing any more, so the words for cleaning caches are Free Disk's (Yukun: "移过去").
+// "worktrees" and "cursor" made room (AI Agents has both), with "system data" (Show Disk Growth), "duplicates" and
+// "optimize storage" (Get Back Space).
 test("keywords: the searches people make, and none the listing already wins is lost", () => {
   const all = [
     manifest.keywords,
@@ -310,17 +315,19 @@ test("keywords: the searches people make, and none the listing already wins is l
     .map((keyword: string) => keyword.toLowerCase());
   for (const wanted of [
     "mac cleaner",
-    "cleaner",
+    "clean up",
     "cache",
     "uninstall",
-    "xcode",
-    "docker",
+    "cleanup",
+    "storage",
     "claude code",
     "ai agents",
     "codex",
   ])
     assert.ok(manifest.keywords.includes(wanted), wanted);
   assert.match(manifest.description, /\bagents\b/i);
+  // 2026-12-31: "Disk" and "Memory" left the title, so the description keeps both words.
+  for (const word of [/\bdisk\b/i, /\bmemory\b/i]) assert.match(manifest.description, word);
   // Raycast's review rules: a Store description is about 50 to 155 characters (Greptile on #35624: 164 was too long).
   assert.ok(
     manifest.description.length >= 50 && manifest.description.length <= 155,
@@ -347,4 +354,30 @@ test("keywords: the searches people make, and none the listing already wins is l
   ])
     assert.ok(all.includes(kept), kept);
   for (const name of ["cleanmymac", "appcleaner", "daisydisk"]) assert.ok(!all.includes(name), name);
+});
+
+test("keywords: a full disk finds Get Back Space and a freezing Mac finds Free Memory (Yukun, 2026-12-31)", () => {
+  const wordsOf = (name: string): string[] =>
+    manifest.commands.find((command: { name: string }) => command.name === name).keywords;
+  for (const word of ["disk full", "storage full", "startup disk full", "free up space"])
+    assert.ok(wordsOf("mint-get-back-space").includes(word), word);
+  assert.ok(wordsOf("mint-memory").includes("mac freezing"));
+});
+
+test("keywords: a search for cleaning caches opens Free Disk, which cleans them, never Get Back Space", () => {
+  const wordsOf = (name: string): string[] =>
+    manifest.commands.find((command: { name: string }) => command.name === name).keywords;
+  for (const word of ["cache cleaner", "caches", "junk", "safe to clean", "quick clean"]) {
+    assert.ok(wordsOf("mint-scan").includes(word), word);
+    assert.ok(!wordsOf("mint-get-back-space").includes(word), word);
+  }
+  // What left Free Disk to make room is still a word of the command that answers it.
+  for (const [word, command] of [
+    ["worktrees", "mint-agents"],
+    ["cursor", "mint-agents"],
+    ["system data", "mint-why"],
+    ["duplicates", "mint-get-back-space"],
+    ["optimize storage", "mint-get-back-space"],
+  ])
+    assert.ok(wordsOf(command).includes(word), word);
 });

@@ -1,11 +1,11 @@
-// Round 13, part 2 (Yukun, 2026-12-04: "一个就是只是清理这个 safe to clean 和 optimizable…Yes, both now"): Get Back Space,
-// one press with no view. Each test runs the real command (`src/mint-get-back-space.ts`) against a stand-in mint-cli:
+// Get Back Space, one press with no view (round 13, 2026-12-04). It takes Optimizable and nothing else (Yukun,
+// 2026-12-30: "只拿不删的", then "一起改"): the stand-in would answer a clean, so a clean sent is seen. Each test runs the real command (`src/mint-get-back-space.ts`) against a stand-in mint-cli:
 // a script that writes down every request it is sent and answers as the case's Mac would. What is asserted is what was
 // sent, in what order, and the toast the person reads; then what Free Disk and Mac Status read after the run.
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { register } from "node:module";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { BLOCKER_WORDS } from "../src/mint-blocker.ts";
@@ -25,7 +25,13 @@ const api = (await import("./raycast-api-stub.mjs")) as unknown as {
   reset: () => void;
 };
 /** What the person saw: a toast as Raycast drew it, a HUD, or nothing. */
-type Seen = { kind: "toast" | "hud" | "none"; style?: string; title?: string; message?: string; primaryAction?: string };
+type Seen = {
+  kind: "toast" | "hud" | "none";
+  style?: string;
+  title?: string;
+  message?: string;
+  primaryAction?: string;
+};
 // The command names itself in every request, as Raycast's entry point does (`command-name.ts`).
 api.environment.entryPointName = "mint-get-back-space";
 const store = await import("../src/recent-store.ts");
@@ -46,6 +52,15 @@ const VERSION = {
   capabilities: ["surface.v1", "surface.groups.v1", "surface.optimizable.v1", "surface.saved.v1"],
 };
 const NOT_SENT = ["keepRemoval"];
+/** All this press may ask of Mint: reads, looks, and the Optimize. */
+const ASKED = [
+  "disk.saved",
+  "disk.scan",
+  "disk.optimize.scan",
+  "disk.optimize.present",
+  "disk.optimize",
+  "access.check",
+];
 
 const item = (id: string, path: string, bytes: number, group: string, extra: Partial<DiskItem> = {}): DiskItem => ({
   id,
@@ -84,8 +99,8 @@ const scanOf = (sessionID: string): DiskScan => ({
     },
   ],
 });
+/** Safe to clean's rows that could go: listed for Free Disk, never sent by this press. */
 const SAFE_IDS = ["S1", "S2"];
-const NEVER_IDS = ["S3", "Y1", "K1"];
 const copiesOf = (sessionID: string): OptimizeScan => ({
   sessionID,
   includesCompressions: true,
@@ -110,6 +125,10 @@ const CLEANED = {
   nextSessionID: "NEXT",
 };
 const OPTIMIZED = { reclaimedBytes: 1.5 * GB, cancelled: false, failures: [] };
+const BACK = "1.5 GB back · nothing deleted";
+
+/** A file Mint left as it was because the week cannot cover it (`Refusal.allowanceExceeded`, `disk.optimize`). */
+const WEEK_LEFT = (name: string) => ({ name, reason: "the remaining cleanup allowance cannot cover this file" });
 
 /** One answer of the stand-in: Mint's fields, a refusal in Mint's words, or mint-cli's own failure on stderr. */
 type Reply = { data?: Record<string, unknown>; refuse?: string; stderr?: string; exit?: number; sleepMs?: number };
@@ -173,20 +192,14 @@ async function press(cli: { path: string; sent: () => Sent[] }, resolve?: () => 
 
 const actions = (sent: Sent[]) => sent.map((request) => request.action);
 
-/** Every request: none carries Keep's mark; each clean and Optimize sends only Safe to clean's or Optimizable's ids. */
-function onlyTheTwoGroups(sent: Sent[]) {
+/** Every request: none carries Keep's mark, none is a clean, and only Optimizable's ids are ever sent. */
+function onlyOptimizable(sent: Sent[]) {
   for (const request of sent) {
     for (const field of NOT_SENT) assert.equal(request[field], undefined, `${request.action} sent ${field}`);
     assert.equal(request.command, "mint-get-back-space");
-    if (request.action === "disk.clean") {
-      assert.equal(request.permanent, true);
-      assert.equal(request.confirmed, true);
-      for (const id of request.itemIDs ?? []) assert.ok(SAFE_IDS.includes(id), `disk.clean sent ${id}`);
-    }
-    if (request.action === "disk.optimize") {
-      for (const id of request.itemIDs ?? []) assert.ok(["C1", "Z1"].includes(id), `disk.optimize sent ${id}`);
-    }
-    for (const id of request.itemIDs ?? []) assert.ok(!NEVER_IDS.includes(id), `${request.action} sent ${id}`);
+    assert.ok(ASKED.includes(request.action), `sent ${request.action}`);
+    if (request.action !== "disk.optimize") assert.equal(request.itemIDs, undefined, `${request.action} sent ids`);
+    for (const id of request.itemIDs ?? []) assert.ok(["C1", "Z1"].includes(id), `${request.action} sent ${id}`);
   }
 }
 
@@ -211,23 +224,21 @@ const ALL_GOOD: Record<string, Reply> = {
   "access.check": { data: { allowed: true, plan: false, remainingCleanupBytes: 5 * GB } },
 };
 
-test("fresh: Free Disk's answer Mint still holds is acted on at once, no Scan; the clean, then the Optimize", async () => {
+test("fresh: Free Disk's answer Mint still holds is acted on at once, no Scan, and only Optimizable goes", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
   const cli = standIn(ALL_GOOD);
   try {
     const { sent, last, toasts } = await press(cli);
-    assert.deepEqual(actions(sent), ["disk.clean", "disk.optimize"]);
-    assert.equal(sent[0].sessionID, "KEPT");
-    assert.deepEqual([...(sent[0].itemIDs ?? [])].sort(), SAFE_IDS);
-    assert.equal(sent[1].sessionID, "KEPT-COPIES");
-    assert.deepEqual(sent[1].itemIDs, ["C1", "Z1"]);
-    onlyTheTwoGroups(sent);
+    assert.deepEqual(actions(sent), ["disk.optimize"]);
+    assert.equal(sent[0].sessionID, "KEPT-COPIES");
+    assert.deepEqual(sent[0].itemIDs, ["C1", "Z1"]);
+    onlyOptimizable(sent);
     // One toast, animated while it runs, then Mint's figures in Free Disk's words.
     assert.equal(toasts.length, 1);
     assert.equal(toasts[0].states[0].style, "ANIMATED");
     assert.equal(last?.style, "SUCCESS");
-    assert.equal(last?.title, "9.0 GB freed · 1.5 GB back · nothing deleted");
+    assert.equal(last?.title, BACK);
   } finally {
     cli.done();
   }
@@ -243,18 +254,11 @@ test("Mint's last Scan from the last day is acted on; Optimizable, not looked at
   });
   try {
     const { sent, last } = await press(cli);
-    assert.deepEqual(actions(sent), [
-      "disk.saved",
-      "disk.optimize.scan",
-      "disk.optimize.present",
-      "disk.clean",
-      "disk.optimize",
-    ]);
+    assert.deepEqual(actions(sent), ["disk.saved", "disk.optimize.scan", "disk.optimize.present", "disk.optimize"]);
     assert.equal(sent[2].diskSessionID, "SAVED");
-    assert.equal(sent[3].sessionID, "SAVED");
-    assert.equal(sent[4].sessionID, "COPIES");
-    onlyTheTwoGroups(sent);
-    assert.equal(last?.title, "9.0 GB freed · 1.5 GB back · nothing deleted");
+    assert.equal(sent[3].sessionID, "COPIES");
+    onlyOptimizable(sent);
+    assert.equal(last?.title, BACK);
   } finally {
     cli.done();
   }
@@ -269,13 +273,12 @@ test("stale: past Mint's 14 minutes and no last Scan, it scans first, both looks
     const order = actions(sent);
     assert.deepEqual(order.slice(0, 1), ["disk.saved"]);
     assert.deepEqual(new Set(order.slice(1, 3)), new Set(["disk.scan", "disk.optimize.scan"]));
-    assert.deepEqual(order.slice(3), ["disk.optimize.present", "disk.clean", "disk.optimize"]);
-    assert.equal(sent.find((one) => one.action === "disk.clean")?.sessionID, "SCAN");
+    assert.deepEqual(order.slice(3), ["disk.optimize.present", "disk.optimize"]);
     assert.equal(sent.find((one) => one.action === "disk.optimize.present")?.diskSessionID, "SCAN");
     // Free Disk's page options for the Scan (the Disk page's own).
     assert.equal(sent.find((one) => one.action === "disk.scan")?.includeSimilarPhotos, true);
-    onlyTheTwoGroups(sent);
-    assert.equal(last?.title, "9.0 GB freed · 1.5 GB back · nothing deleted");
+    onlyOptimizable(sent);
+    assert.equal(last?.title, BACK);
     // The toast said each step in Free Disk's words while it went.
     const titles = toasts[0].states.map((state) => state.title);
     assert.ok(titles.includes("Reading Mint's last Scan…"));
@@ -294,65 +297,67 @@ test("copies not looked at: Free Disk's answer is used, and only Optimizable is 
   const cli = standIn(ALL_GOOD);
   try {
     const { sent, last } = await press(cli);
-    assert.deepEqual(actions(sent), ["disk.optimize.scan", "disk.optimize.present", "disk.clean", "disk.optimize"]);
+    assert.deepEqual(actions(sent), ["disk.optimize.scan", "disk.optimize.present", "disk.optimize"]);
     // Kept rows: Mint reads its own last Scan for the copies, as Free Disk does for a kept answer.
     assert.equal(sent[1].diskSessionID, undefined);
-    assert.equal(sent[2].sessionID, "KEPT");
-    onlyTheTwoGroups(sent);
+    assert.equal(sent[2].sessionID, "COPIES");
+    onlyOptimizable(sent);
     assert.equal(last?.style, "SUCCESS");
   } finally {
     cli.done();
   }
 });
 
-test("nothing to get back: Safe to clean and Optimizable looked at and empty; nothing is sent to remove", async () => {
-  freshRaycast();
+test("nothing to optimize: said of Optimizable alone, with caches ready or not, and nothing is sent to change", async () => {
   const empty: DiskScan = { sessionID: "SCAN", sections: [scanOf("SCAN").sections[1], scanOf("SCAN").sections[2]] };
-  const cli = standIn({
-    ...ALL_GOOD,
-    "disk.scan": { data: empty as unknown as Record<string, unknown> },
-    "disk.optimize.scan": { data: { sessionID: "COPIES", includesCompressions: true, items: [] } },
-    "disk.optimize.present": { data: { offeredItemIDs: [], supersededDiskItemIDs: [] } },
-  });
-  try {
-    const { sent, last } = await press(cli);
-    assert.ok(!actions(sent).includes("disk.clean") && !actions(sent).includes("disk.optimize"), actions(sent).join());
-    assert.equal(last?.title, "Nothing to free at this Scan");
-    assert.equal(last?.style, "SUCCESS");
-  } finally {
-    cli.done();
+  for (const disk of [scanOf("SCAN"), empty]) {
+    freshRaycast();
+    const cli = standIn({
+      ...ALL_GOOD,
+      "disk.scan": { data: disk as unknown as Record<string, unknown> },
+      "disk.optimize.scan": { data: { sessionID: "COPIES", includesCompressions: true, items: [] } },
+      "disk.optimize.present": { data: { offeredItemIDs: [], supersededDiskItemIDs: [] } },
+    });
+    try {
+      const { sent, last } = await press(cli);
+      onlyOptimizable(sent);
+      assert.ok(!actions(sent).includes("disk.optimize"), actions(sent).join());
+      assert.equal(last?.title, "Nothing to optimize right now");
+      assert.equal(last?.style, "SUCCESS");
+    } finally {
+      cli.done();
+    }
   }
 });
 
-test("a look at copies that fails is never called nothing to free: Mint's words say why", async () => {
+test("a look at Optimizable that fails is never called nothing: Mint's words say why, and no cache goes instead", async () => {
   freshRaycast();
-  const empty: DiskScan = { sessionID: "SCAN", sections: [scanOf("SCAN").sections[1]] };
   const cli = standIn({
     ...ALL_GOOD,
-    "disk.scan": { data: empty as unknown as Record<string, unknown> },
     "disk.optimize.scan": { refuse: "Mint could not read this folder." },
   });
   try {
     const { sent, last } = await press(cli);
-    assert.ok(!actions(sent).includes("disk.clean"));
-    assert.equal(last?.title, "Mint could not finish");
+    onlyOptimizable(sent);
+    assert.ok(!actions(sent).includes("disk.optimize"));
+    assert.equal(last?.title, "Not finished");
     assert.equal(last?.message, "Mint could not read this folder.");
   } finally {
     cli.done();
   }
 });
 
-test("free week used: Mint refuses the clean for the week; nothing more is sent, and the week's words say when", async () => {
+test("free week used: Mint refuses the Optimize for the week; nothing more is sent, and the week's words say when", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
   const cli = standIn({
     ...ALL_GOOD,
-    "disk.clean": { refuse: "The free plan's weekly allowance is used up." },
+    "disk.optimize": { refuse: "The free plan's weekly allowance is used up." },
     "access.check": { data: { allowed: false, plan: false, remainingCleanupBytes: 0 } },
   });
   try {
     const { sent, last, lastToast } = await press(cli);
-    assert.deepEqual(actions(sent), ["disk.clean", "access.check"]);
+    assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
     assert.equal(last?.style, "FAILURE");
     assert.equal(last?.title, WORDS.reason);
     assert.equal(last?.message, WORDS.reset);
@@ -362,33 +367,49 @@ test("free week used: Mint refuses the clean for the week; nothing more is sent,
   }
 });
 
-test("free week runs out during the clean: what came back, the week's words, and no Optimize after it", async () => {
+test("free week runs out during the Optimize: what came back, and the week's words", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
   const cli = standIn({
     ...ALL_GOOD,
-    "disk.clean": {
-      data: {
-        ...CLEANED,
-        cleanedCount: 1,
-        permanentlyDeletedBytes: 1 * GB,
-        physicallyReclaimedBytes: 1 * GB,
-        blockedCount: 1,
-        blockedBytes: 6 * GB,
-      },
-    },
+    "disk.optimize": { data: { reclaimedBytes: 0.5 * GB, cancelled: false, failures: [WEEK_LEFT("clip copy.mov")] } },
+    "access.check": { data: { allowed: true, plan: false, remainingCleanupBytes: 0.1 * GB } },
   });
   try {
     const { sent, last } = await press(cli);
-    assert.deepEqual(actions(sent), ["disk.clean"]);
-    assert.equal(last?.title, "1.0 GB freed");
+    assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
+    assert.equal(last?.title, "500 MB back · nothing deleted");
     assert.equal(last?.message, `${WORDS.reason} · ${WORDS.reset}`);
   } finally {
     cli.done();
   }
 });
 
-test("one part done, the other failed: what came back, and Mint's words for the part that did not", async () => {
+test("files Mint left as they were: what came back and why; when none came back, never called nothing to optimize", async () => {
+  const left = [{ name: "clip copy.mov", reason: "the file is in use" }];
+  for (const [bytes, title] of [
+    [0.5 * GB, "500 MB back · nothing deleted"],
+    [0, "Not finished"],
+  ] as const) {
+    freshRaycast();
+    keepFreeDiskAnswer(5, true);
+    const cli = standIn({
+      ...ALL_GOOD,
+      "disk.optimize": { data: { reclaimedBytes: bytes, cancelled: false, failures: left } },
+    });
+    try {
+      const { sent, last } = await press(cli);
+      onlyOptimizable(sent);
+      assert.equal(last?.style, "FAILURE");
+      assert.equal(last?.title, title);
+      assert.equal(last?.message, "1 file left as it was: the file is in use");
+    } finally {
+      cli.done();
+    }
+  }
+});
+
+test("Mint refuses the Optimize: Mint's words, and nothing sent in its place", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
   const cli = standIn({
@@ -397,10 +418,10 @@ test("one part done, the other failed: what came back, and Mint's words for the 
   });
   try {
     const { sent, last } = await press(cli);
-    assert.deepEqual(actions(sent), ["disk.clean", "disk.optimize", "access.check"]);
+    assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
     assert.equal(last?.style, "FAILURE");
-    assert.equal(last?.title, "Mint could not finish");
-    assert.equal(last?.message, "9.0 GB freed · Scan again. Mint's answer about these copies has expired.");
+    assert.equal(last?.title, "Not finished");
+    assert.equal(last?.message, "Scan again. Mint's answer about these copies has expired.");
   } finally {
     cli.done();
   }
@@ -409,12 +430,12 @@ test("one part done, the other failed: what came back, and Mint's words for the 
 test("busy: mint-cli could not finish checking Mint; its approved words, and no retry", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
-  const cli = standIn({ ...ALL_GOOD, "disk.clean": { stderr: STATUS_WORDS.busy, exit: 5 } });
+  const cli = standIn({ ...ALL_GOOD, "disk.optimize": { stderr: STATUS_WORDS.busy, exit: 5 } });
   try {
     const { sent, last } = await press(cli);
-    // The clean once, the week asked once, nothing sent again.
-    assert.equal(actions(sent).filter((action) => action === "disk.clean").length, 1);
-    assert.equal(last?.title, "Mint didn't answer in time");
+    // The Optimize once, the week asked once, nothing sent again.
+    assert.deepEqual(actions(sent), ["disk.optimize", "access.check"]);
+    assert.equal(last?.title, "Taking longer than usual");
     assert.equal(last?.message, STATUS_WORDS.busy);
   } finally {
     cli.done();
@@ -433,7 +454,7 @@ test("a request that runs out of time says Mint did not answer in time, with the
     );
     assert.deepEqual(command.failureWords(error), {
       style: "FAILURE",
-      title: "Mint didn't answer in time",
+      title: "Taking longer than usual",
       message: STATUS_WORDS.busy,
     });
   } finally {
@@ -444,7 +465,7 @@ test("a request that runs out of time says Mint did not answer in time, with the
 test("one run at a time: a second press while one runs says so and sends nothing", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
-  const cli = standIn({ ...ALL_GOOD, "disk.clean": { data: CLEANED, sleepMs: 0 } });
+  const cli = standIn(ALL_GOOD);
   try {
     // The first press holds the latch while it runs; the second comes in meanwhile.
     const first = command.getBackSpace({
@@ -459,8 +480,7 @@ test("one run at a time: a second press while one runs says so and sends nothing
     });
     await Promise.all([first, second]);
     const sent = cli.sent();
-    assert.equal(actions(sent).filter((action) => action === "disk.clean").length, 1);
-    assert.equal(actions(sent).filter((action) => action === "disk.optimize").length, 1);
+    assert.deepEqual(actions(sent), ["disk.optimize"]);
     const said = api.shown.toasts.map((toast) => toast.states.at(-1)?.title);
     assert.ok(said.includes("Already on its way back"), said.join("\n"));
     // Once the first has let go, the next press runs again.
@@ -506,7 +526,7 @@ test("Mint missing, refused or too old: Free Disk opens on its page for it; its 
       api.reset();
       api.shown.launchFails = true;
       const again = await press(cli, async () => ({ status }));
-      assert.equal(again.last?.title, "Mint could not finish");
+      assert.equal(again.last?.title, "Not finished");
       assert.equal(
         again.last?.message,
         status === "incompatible"
@@ -522,7 +542,7 @@ test("Mint missing, refused or too old: Free Disk opens on its page for it; its 
   try {
     const { sent, last } = await press(cli, async () => ({ status: "slow" }));
     assert.deepEqual(sent, []);
-    assert.equal(last?.title, "Mint didn't answer in time");
+    assert.equal(last?.title, "Taking longer than usual");
     assert.equal(last?.message, STATUS_WORDS.busy);
   } finally {
     cli.done();
@@ -539,40 +559,67 @@ test("after the run: Free Disk and Mac Status read what is left, Yours never in 
     cli.done();
   }
   const now = Date.now();
-  // Free Disk's next opening: the Scan this press made, less what went, acted on with Mint's next session.
+  // Free Disk's next opening: the Scan this press made, whole (an Optimize removes no file), with its own session.
   const kept = list.keptOnOpen(store.readRecent(KEPT_KEY), store.lastRunEnded(), undefined, now);
   assert.ok(kept, "Free Disk lists the Scan the press left");
   const ids = kept.data.disk.sections.flatMap((section) => section.items.map((one) => one.id));
-  assert.deepEqual(ids.sort(), ["K1", "S3", "Y1"]);
-  assert.equal(kept.data.disk.sessionID, "NEXT");
+  assert.deepEqual(ids.sort(), ["K1", ...SAFE_IDS, "S3", "Y1"]);
+  assert.equal(kept.data.disk.sessionID, "SCAN");
   // The copies were spent by the Optimize: neither screen counts Optimizable from them (`copiesSpent`).
   assert.equal(kept.data.copies, undefined);
   assert.equal(store.readRecent(COPIES_KEY), undefined);
   assert.equal(list.keptCopies({ kept, alone: undefined, now }), undefined);
-  // Mac Status's Safe to clean figure: the row Mint blocked, and never Yours (7 GB) or Keep.
-  assert.equal(list.freeDiskFigures(kept, true)?.safeToCleanBytes, 2 * GB);
-  // The run is settled once: nothing for the next opening to follow.
+  // Mac Status's Safe to clean figure: its three caches, all still there, and never Yours (7 GB) or Keep.
+  assert.equal(list.freeDiskFigures(kept, true)?.safeToCleanBytes, 11 * GB);
+  // No clean was started: nothing for the next opening to follow.
   assert.equal(store.readDiskRun(), undefined);
-  assert.ok(store.lastRunEnded()! >= now - 60_000);
 });
 
-test("which rows one press takes: Free Disk's ticks at the start, Safe to clean and Optimizable only", () => {
-  const parts = command.planOf({ disk: scanOf("S"), copies: copiesOf("C"), present: PRESENT }, true);
+test("no clean is ever sent, whichever answer it acts on, though caches are ready", async () => {
+  const saved = { available: true, savedAt: new Date(Date.now() - 3 * 3600_000).toISOString(), ...scanOf("SAVED") };
+  const cases: Array<[string, () => void, Record<string, Reply>]> = [
+    ["kept", () => keepFreeDiskAnswer(5, true), ALL_GOOD],
+    ["Mint's last Scan", () => undefined, { ...ALL_GOOD, "disk.saved": { data: saved } }],
+    ["a Scan of its own", () => undefined, ALL_GOOD],
+  ];
+  for (const [name, prepare, replies] of cases) {
+    freshRaycast();
+    prepare();
+    const cli = standIn(replies);
+    try {
+      const { sent, last } = await press(cli);
+      onlyOptimizable(sent);
+      assert.deepEqual(
+        sent.filter((request) => request.action === "disk.optimize").map((request) => request.itemIDs),
+        [["C1", "Z1"]],
+        name,
+      );
+      assert.equal(last?.style, "SUCCESS", name);
+      assert.equal(last?.title, BACK, name);
+    } finally {
+      cli.done();
+    }
+  }
+  // And nothing in the command's own source can send one.
+  const source = readFileSync(new URL("../src/mint-get-back-space.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /disk\.clean|sendClean|permanent/);
+});
+
+test("which rows one press takes: Optimizable's, as Free Disk ticks them at the start, and none without a look", () => {
+  const part = command.planOf({ disk: scanOf("S"), copies: copiesOf("C"), present: PRESENT }, true);
   assert.deepEqual(
-    parts.map((part) => [part.key, part.how, part.entries.flatMap((entry) => entry.ids).sort()]),
-    [
-      ["safeToClean", "clean", SAFE_IDS],
-      ["optimizable", "optimize", ["C1", "Z1"]],
-    ],
+    [part?.key, part?.how, part?.entries.flatMap((entry) => entry.ids).sort()],
+    ["optimizable", "optimize", ["C1", "Z1"]],
   );
+  assert.equal(command.planOf({ disk: scanOf("S") }, true), undefined);
 });
 
-test("a clean is settled once: Free Disk following it after Get Back Space settled it keeps what the first settle left", async () => {
+test("a clean is settled once: a second Free Disk following it keeps what the first settle left", async () => {
   freshRaycast();
   const steps = await import("../src/free-disk-steps.ts");
   keepFreeDiskAnswer(5, false);
   const run = {
-    token: "GET-BACK",
+    token: "FIRST",
     key: "safeToClean" as const,
     verb: "Deleting",
     rows: SAFE_IDS.map((id) => ({
@@ -582,18 +629,18 @@ test("a clean is settled once: Free Disk following it after Get Back Space settl
     })),
     permanent: true,
     startedAt: Date.now() - 5_000,
-    answerFile: store.runAnswerFile("GET-BACK"),
+    answerFile: store.runAnswerFile("FIRST"),
     sessionID: "KEPT",
   };
   store.keepDiskRun(run);
-  // Get Back Space has Mint's answer and settles: the kept answer loses the two rows, with Mint's next session.
+  // The one that sent it has Mint's answer and settles: the kept answer loses the two rows, with Mint's next session.
   steps.settleOnce(run, () => ({ phase: "ended", answer: CLEANED }));
   const pruned = store.readRecent<{ disk: DiskScan }>(KEPT_KEY);
   assert.deepEqual(
     pruned?.data.disk.sections[0].items.map((one) => one.id),
     ["S3"],
   );
-  // Free Disk, open meanwhile, sees the run's file gone (a lost answer) and settles too: nothing changes.
+  // The other, open meanwhile, sees the run's file gone (a lost answer) and settles too: nothing changes.
   steps.settleOnce(run, () => ({ phase: "lost" }));
   assert.deepEqual(store.readRecent(KEPT_KEY), pruned);
 });
@@ -605,46 +652,31 @@ test("a clean is settled once: Free Disk following it after Get Back Space settl
 // toast and ends a command with no view (`raycast-api-stub.mjs`, `host`); what is asserted is what the person saw last.
 
 /** Mint 1.2.7's and 1.2.8's words when the week is used (`DirectTrialCopy.accessNotice`, English), exit 3. */
-const WEEK_NOTICE = "This week’s free cleanup is used up. It resets next week. To clean more now, choose a plan in Mint.";
+const WEEK_NOTICE =
+  "This week’s free cleanup is used up. It resets next week. To clean more now, choose a plan in Mint.";
 /**
- * `disk.clean` when the week is used: `RaycastSurfaceCommand.perform` refuses before anything runs
+ * `disk.optimize` when the week is used: `RaycastSurfaceCommand.perform` refuses before anything runs
  * (`DirectAccessPolicy.allowsSurfaceAction`, `failure(…, accessRequiredNotice, code: 3)`), the same at `v1.2.7`
  * and `origin/integrate/1.2.8`; access.check then says `allowed` false.
  */
 const WEEK_USED: Record<string, Reply> = {
   ...ALL_GOOD,
-  "disk.clean": { refuse: WEEK_NOTICE, exit: 3 },
+  "disk.optimize": { refuse: WEEK_NOTICE, exit: 3 },
   "access.check": { data: { allowed: false, plan: false, remainingCleanupBytes: 0 } },
 };
 /**
- * `disk.clean` when the week runs out before the rows (the walk: 19,244,204 B left for 21 rows of 17.8 GB): the gate
- * lets it in (`isAllowed` while some is left), `CleanupAllowance.reserve` blocks every row it cannot cover, and the
- * answer is the receipt's fields with every row blocked (`cleanDisk`, the same keys at `v1.2.7` and 1.2.8).
+ * `disk.optimize` when the week cannot cover any file (19,244,204 B left, the walk's figure): the gate lets it in
+ * (`isAllowed` while some is left), and every file is left as it was with the week's reason (`NativeDiskAction`).
  */
 const WEEK_SHORT: Record<string, Reply> = {
   ...ALL_GOOD,
-  "disk.clean": {
+  "disk.optimize": {
     data: {
-      nextSessionID: "NEXT",
-      batchIds: [],
-      undoAvailable: false,
-      undoUnavailableCount: 0,
-      cleanedCount: 0,
-      failedCount: 0,
-      keptCount: 0,
-      changedCount: 0,
-      alreadyGoneCount: 0,
-      inKeepCount: 0,
-      processedBytes: 0,
-      physicallyReclaimedBytes: 0,
-      movedToTrashBytes: 0,
-      permanentlyDeletedBytes: 0,
-      blockedCount: 2,
-      blockedBytes: 9 * GB,
-      movedToTrash: false,
-      permanentlyDeleted: false,
-      notice: null,
-      failures: [],
+      sharedFiles: 0,
+      compressedFiles: 0,
+      reclaimedBytes: 0,
+      cancelled: false,
+      failures: [WEEK_LEFT("clip copy.mov"), WEEK_LEFT("old.pages")],
     },
   },
   "access.check": { data: { allowed: true, plan: false, remainingCleanupBytes: 19_244_204 } },
@@ -654,7 +686,11 @@ const WEEK_SHORT: Record<string, Reply> = {
  * One press as Raycast runs it: the window open or closed (Esc right after ↵), each request to Raycast answered after
  * a few milliseconds, and the command ended once its function returned (a command with no view).
  */
-async function pressToEnd(cli: { path: string; sent: () => Sent[] }, window: "open" | "closed", resolve?: () => Promise<unknown>) {
+async function pressToEnd(
+  cli: { path: string; sent: () => Sent[] },
+  window: "open" | "closed",
+  resolve?: () => Promise<unknown>,
+) {
   api.host.windowOpen = window === "open";
   api.host.latencyMs = 5;
   await command.getBackSpace({
@@ -680,21 +716,18 @@ const ENDINGS: Array<{
   {
     name: "done",
     setup: () => (keepFreeDiskAnswer(5, true), ALL_GOOD),
-    title: "9.0 GB freed · 1.5 GB back · nothing deleted",
+    title: BACK,
     style: "SUCCESS",
-    sent: ["disk.clean", "disk.optimize"],
+    sent: ["disk.optimize"],
   },
   {
     name: "nothing to get back",
     setup: () => ({
       ...ALL_GOOD,
-      "disk.scan": {
-        data: { sessionID: "SCAN", sections: [scanOf("SCAN").sections[1], scanOf("SCAN").sections[2]] },
-      },
       "disk.optimize.scan": { data: { sessionID: "COPIES", includesCompressions: true, items: [] } },
       "disk.optimize.present": { data: { offeredItemIDs: [], supersededDiskItemIDs: [] } },
     }),
-    title: "Nothing to free at this Scan",
+    title: "Nothing to optimize right now",
     style: "SUCCESS",
   },
   {
@@ -704,21 +737,24 @@ const ENDINGS: Array<{
     message: WORDS.reset,
     style: "FAILURE",
     action: "Open Mint",
-    sent: ["disk.clean", "access.check"],
+    sent: ["disk.optimize", "access.check"],
   },
   {
-    name: "week runs out before the rows (1.2.7 and 1.2.8: every row blocked)",
+    name: "week runs out before the files (every file left as it was)",
     setup: () => (keepFreeDiskAnswer(5, true), WEEK_SHORT),
     title: WORDS.reason,
     message: WORDS.reset,
     style: "FAILURE",
     action: "Open Mint",
-    sent: ["disk.clean"],
+    sent: ["disk.optimize", "access.check"],
   },
   {
     name: "busy (mint-cli could not finish checking Mint)",
-    setup: () => (keepFreeDiskAnswer(5, true), { ...ALL_GOOD, "disk.clean": { stderr: STATUS_WORDS.busy, exit: 5 } }),
-    title: "Mint didn't answer in time",
+    setup: () => (
+      keepFreeDiskAnswer(5, true),
+      { ...ALL_GOOD, "disk.optimize": { stderr: STATUS_WORDS.busy, exit: 5 } }
+    ),
+    title: "Taking longer than usual",
     message: STATUS_WORDS.busy,
     style: "FAILURE",
   },
@@ -726,9 +762,13 @@ const ENDINGS: Array<{
     name: "failed (Mint's own words)",
     setup: () => (
       keepFreeDiskAnswer(5, true),
-      { ...ALL_GOOD, "disk.clean": { refuse: "Mint could not read this folder." }, "access.check": ALL_GOOD["access.check"] }
+      {
+        ...ALL_GOOD,
+        "disk.optimize": { refuse: "Mint could not read this folder." },
+        "access.check": ALL_GOOD["access.check"],
+      }
     ),
-    title: "Mint could not finish",
+    title: "Not finished",
     message: "Mint could not read this folder.",
     style: "FAILURE",
   },
@@ -743,7 +783,7 @@ for (const window of ["open", "closed"] as const) {
         const { sent, seen, screen } = await pressToEnd(cli, window);
         const said = JSON.stringify(screen.slice(-3));
         if (ending.sent) assert.deepEqual(actions(sent), ending.sent);
-        onlyTheTwoGroups(sent);
+        onlyOptimizable(sent);
         if (window === "open") {
           // The toast stays, with the ending's words and its action.
           assert.equal(seen?.kind, "toast", said);
@@ -769,7 +809,7 @@ for (const window of ["open", "closed"] as const) {
 test("F3: a second press while one runs: its words are seen with the window closed (walk H3)", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
-  const cli = standIn({ ...ALL_GOOD, "disk.clean": { data: CLEANED, sleepMs: 400 } });
+  const cli = standIn({ ...ALL_GOOD, "disk.optimize": { data: OPTIMIZED, sleepMs: 400 } });
   try {
     api.host.windowOpen = false;
     api.host.latencyMs = 5;
@@ -785,7 +825,7 @@ test("F3: a second press while one runs: its words are seen with the window clos
     });
     assert.deepEqual(api.host.screen.at(-1), { kind: "hud", title: "Already on its way back" });
     await first;
-    assert.deepEqual(api.host.screen.at(-1), { kind: "hud", title: "9.0 GB freed · 1.5 GB back · nothing deleted" });
+    assert.deepEqual(api.host.screen.at(-1), { kind: "hud", title: BACK });
   } finally {
     cli.done();
   }
@@ -794,13 +834,13 @@ test("F3: a second press while one runs: its words are seen with the window clos
 test("F2: while it runs, the toast says how far, never a size the free week may not cover", async () => {
   freshRaycast();
   keepFreeDiskAnswer(5, true);
-  const cli = standIn({ ...WEEK_SHORT, "disk.clean": { ...WEEK_SHORT["disk.clean"], sleepMs: 300 } });
+  const cli = standIn({ ...WEEK_SHORT, "disk.optimize": { ...WEEK_SHORT["disk.optimize"], sleepMs: 300 } });
   try {
     const { screen } = await pressToEnd(cli, "open");
-    const running = screen.filter((one) => one.kind === "toast" && one.title?.startsWith("Deleting · "));
+    const running = screen.filter((one) => one.kind === "toast" && one.title?.startsWith("Optimizing · "));
     assert.ok(running.length > 0, JSON.stringify(screen));
     for (const one of running) {
-      assert.match(one.title!, /^Deleting · 0 of 2$/);
+      assert.match(one.title!, /^Optimizing · 0 of 2$/);
       // Each change is its own request: the title can reach the screen before its line does.
       if (one.message !== undefined) assert.match(one.message, /^\d+%$/, `"${one.message}" names a size`);
     }
@@ -810,5 +850,67 @@ test("F2: while it runs, the toast says how far, never a size the free week may 
     );
   } finally {
     cli.done();
+  }
+});
+
+test("the walk of 12-31: a press answers how it ended, and each AI tool's amount follows the look and the run", async () => {
+  const { keptLook } = await import("../src/agents-read.ts");
+  const { optimizableLeft } = await import("../src/recent-store.ts");
+  const codex = (name: string) => join(homedir(), ".codex", "sessions", name);
+  const item = (id: string, gb: number) => ({
+    id,
+    path: codex(id),
+    estimatedSavingBytes: gb * GB,
+    kind: "compression",
+  });
+  const looked = {
+    "disk.optimize.scan": {
+      data: { sessionID: "COPIES", includesCompressions: true, items: [item("A", 1), item("B", 3)] },
+    },
+    "disk.optimize.present": { data: { offeredItemIDs: ["A", "B"], supersededDiskItemIDs: [] } },
+  };
+  const ends: Array<[string, Record<string, Reply>, object | undefined, number]> = [
+    [
+      "all of it",
+      { "disk.optimize": { data: { ...OPTIMIZED, reclaimedBytes: 4 * GB } } },
+      { bytes: 4 * GB, left: 0, held: false },
+      0,
+    ],
+    [
+      "the week held the larger file",
+      {
+        "disk.optimize": { data: { reclaimedBytes: 1 * GB, cancelled: false, failures: [WEEK_LEFT("B")] } },
+        "access.check": { data: { allowed: true, plan: false, remainingCleanupBytes: 1000 } },
+      },
+      { bytes: 1 * GB, left: 3 * GB, held: true },
+      3 * GB,
+    ],
+    [
+      "the week refused it",
+      { "disk.optimize": WEEK_USED["disk.optimize"], "access.check": WEEK_USED["access.check"] },
+      { bytes: 0, left: 4 * GB, held: true },
+      4 * GB,
+    ],
+    ["it failed", { "disk.optimize": { refuse: "Mint could not read this folder." } }, undefined, 4 * GB],
+  ];
+  for (const [name, replies, expected, left] of ends) {
+    freshRaycast();
+    new api.Cache({ namespace: "mint-agents" }).clear();
+    const cli = standIn({ ...ALL_GOOD, ...looked, ...replies });
+    try {
+      const end = await command.getBackSpace({
+        resolve: (async () => ({ status: "ready", path: cli.path, version: VERSION })) as never,
+        verify: async () => true,
+        beatMs: 20,
+      });
+      const { at, ...rest } = end ?? { at: Date.now() };
+      assert.deepEqual(end && rest, expected, name);
+      assert.ok(Date.now() - at < 60_000, name);
+      assert.equal(keptLook()?.back.codex?.bytes ?? 0, left, `${name}: Codex's amount`);
+      // What Free Disk, Mac Status and Mint Insights say is left, opened next (2027-01-01: "—" on all three).
+      assert.equal(optimizableLeft()?.bytes ?? 0, left, `${name}: what is left`);
+    } finally {
+      cli.done();
+    }
   }
 });

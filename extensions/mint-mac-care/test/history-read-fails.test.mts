@@ -37,8 +37,8 @@ type Row = { id?: string; section?: string; title: string; subtitle?: string; en
 type Screen = { rows: Row[]; empty?: { title: string; description?: string; enter?: Action }; enter?: Action };
 
 /** I21 (`output/raycast-release-2026-12/WORDS-FOR-YUKUN.md`), the approved heading of a read Mint did not answer in time. */
-const I21 = "Mint didn't answer in time";
-const HISTORY_FAILED = "Mint could not read its history";
+const I21 = "Taking longer than usual";
+const HISTORY_FAILED = "History not loaded yet";
 const RAYCAST_DEFAULT = "Failed to fetch latest data";
 
 // --- What Raycast draws from History's elements ------------------------------------------------------------------
@@ -315,9 +315,9 @@ test("F3 bounds: each way a read fails says its own words, on the row and on His
       "mint-cli said nothing",
       "exit 1",
       5_000,
-      "Mint could not complete this action.",
+      "This did not finish. Try again in a moment.",
       HISTORY_FAILED,
-      "Mint could not complete this action.",
+      "This did not finish. Try again in a moment.",
     ],
   ] as const;
   for (const [how, body, timeout, rowWords, heading, line] of ways) {

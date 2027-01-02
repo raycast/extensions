@@ -51,7 +51,12 @@ test("a Mint Direct that fails its check is reinstalled; no app at all is instal
 });
 
 test("any other error is not a blocker: it keeps its own words", () => {
-  for (const message of [undefined, "", "Mint could not complete this action.", "Your Mac is busy right now. Try again in a moment."]) {
+  for (const message of [
+    undefined,
+    "",
+    "This did not finish. Try again in a moment.",
+    "Your Mac is busy right now. Try again in a moment.",
+  ]) {
     assert.equal(blockerFor(message, "/nowhere/mint-cli", { paths: [] }), undefined);
   }
 });

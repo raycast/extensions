@@ -54,10 +54,15 @@ test("Free Disk is two panes: the Scan row and the buckets on the left, the sele
   assert.match(scan, /selectedItemId=\{launch\?\.bucket\}/);
   assert.match(scan, /<List\s+isShowingDetail/);
   assert.doesNotMatch(scan, /List\.Dropdown|function ReviewGroup\(|function rowItem|function stateItem/);
-  assert.match(scan, /<List\.Section title="Scan">\{scanItem\(\)\}<\/List\.Section>/);
   assert.match(
     scan,
-    /<List\.Section title="Disk" subtitle=\{diskLine\(sections, pageFigure\)\}>\s*\{sections\.map\(\(section\) => bucketItem\(section\)\)\}/,
+    /<List\.Section title="Scan" subtitle=\{diskLine\(sections, pageFigure\)\}>\s*\{scanItem\(\)\}\s*<\/List\.Section>/,
+  );
+  // Optimizable and Safe to clean by source, the bucket's own row first; Yours and Keep one row each (2026-12-30).
+  assert.match(scan, /\{\[section, \.\.\.sourceSections\(section\)\]\.map\(\(row\) => bucketItem\(row, section\)\)\}/);
+  assert.match(
+    scan,
+    /sections\.filter\(\(section\) => !SPLIT\.includes\(section\.key\)\)\.map\(\(section\) => bucketItem\(section\)\)/,
   );
   // Every row Mint answered: Keep's too, read-only (Show Items… lists it, never ticked).
   assert.match(scan, /bucketsOf\(disk, copiesAnswer, grouped, partition, true\)/);
@@ -84,7 +89,7 @@ test("Free Disk is two panes: the Scan row and the buckets on the left, the sele
   // change, and no Metadata pushing them out of view.
   assert.match(
     scan,
-    /rowsMarkdown\(\s*section,\s*marksOf\(section, strike\.struck\),\s*appearance,\s*pageCache\.current,\s*\{\s*icons: rowIcons,\s*head: paneHead\(section, banner\),\s*pages: selectedHere \? undefined : 1,\s*after: selectedHere/,
+    /rowsMarkdown\(\s*section,\s*marksOf\(section, strike\.struck\),\s*appearance,\s*pageCache\.current,\s*\{\s*icons: rowIcons,\s*head: paneHead\(section, drawn \? undefined : banner\),\s*pages: selectedHere \? undefined : drawn \? 0 : 1,\s*after: selectedHere/,
   );
   assert.doesNotMatch(scan, /metadata=|Detail\.Metadata/);
   assert.doesNotMatch(scan, /Mint would not choose\?/);

@@ -1,20 +1,22 @@
-// Free Disk's steps without React (round 13, 2026-12-04; Yukun: "Yes, both now"): a look followed or started, an
-// Optimize of chosen copies, a clean of chosen rows, each as Free Disk runs it. Free Disk's view and Get Back Space,
-// which has no view, call these same functions, so a run from either leaves the same records behind: the kept answer
-// less what went, the clean the next opening follows, and the durations each bar forecasts from.
+// Free Disk's steps without React (round 13, 2026-12-04): a look followed or started, an Optimize of chosen copies, a
+// clean of chosen rows, each as Free Disk runs it. Get Back Space, which has no view, calls the same look and Optimize
+// (never the clean, 2026-12-30), so a run from either leaves the same records behind: the kept answer less what went,
+// the clean the next opening follows, and the durations each bar forecasts from.
 
 import { plural, processRuns, runMintSurface, runMintSurfaceToFile } from "./mint-cli";
 import type { MintSurfaceRequest, MintSurfaceResponse } from "./mint-cli";
-import { baseName } from "./mint-panes";
-import type { OptimizeScan } from "./mint-panes";
+import { baseName, presented } from "./mint-panes";
+import type { OptimizePresent, OptimizeScan } from "./mint-panes";
 import { ACTIONABLE_MS } from "./recent-answer";
 import {
   dropKeptCopies,
   forgetLookRun,
+  forgetOptimizableLeft,
   forgetRecent,
   keepDiskRun,
   keepLookRun,
   lookAnswerFile,
+  noteOptimizableLeft,
   noteScanFinished,
   readDiskRun,
   readLookRun,
@@ -129,7 +131,7 @@ export function alreadyGoing(entries: Array<{ id: string; path: string }>): bool
 
 /**
  * A clean is over: the kept answer loses what went (`settleDiskRun`). Once only: an opening that followed the run,
- * or the command that sent it, may have settled it first, and the run's file is gone then, which reads as a lost
+ * or the one that sent it, may have settled it first, and the run's file is gone then, which reads as a lost
  * answer and would forget the kept answer the first settle had just pruned.
  */
 export function settleOnce(run: DiskRun, phase: () => RunPhase<DiskClean>): void {
@@ -182,7 +184,15 @@ export async function sendClean(
  * Mint's requests (a test gives its own).
  */
 export async function optimizeCopies(
-  input: { cli: string; copies: OptimizeScan; itemIDs: string[]; progressToken: string; copiesKey: string },
+  input: {
+    cli: string;
+    copies: OptimizeScan;
+    /** Which of `copies` Mint's page offers; all of them when Mint did not say. */
+    present?: OptimizePresent;
+    itemIDs: string[];
+    progressToken: string;
+    copiesKey: string;
+  },
   deps: {
     verify?: Verify;
     run?: (cli: string, request: Request) => Promise<OptimizeResult>;
@@ -196,8 +206,14 @@ export async function optimizeCopies(
       runMintSurface<OptimizeResult>(path, request, 30 * 60_000, undefined, deps.verify));
   const held = deps.held ?? ((path: string, keptBytes: number[]) => planHeld(path, keptBytes, deps.verify));
   const started = Date.now();
+  const leftAfter = (done: ReadonlySet<string>) =>
+    presented(copies, input.present)
+      .filter((copy) => !done.has(copy.id))
+      .reduce((sum, copy) => sum + Math.max(0, copy.estimatedSavingBytes), 0);
   dropKeptCopies();
   forgetRecent(copiesKey);
+  // Also what stands when Mint refuses the run (the free week used up): nothing went.
+  noteOptimizableLeft(leftAfter(new Set()));
   const result = await run(cli, {
     action: "disk.optimize",
     sessionID: copies.sessionID,
@@ -215,6 +231,9 @@ export async function optimizeCopies(
         .filter((copy) => chosen.has(copy.id))
         .filter((copy) => !refused.has(copy.path) && !refused.has(baseName(copy.path)))
         .map((copy) => copy.id);
+  // Stopped part way, Mint does not say which files went: the pages look again.
+  if (result.cancelled) forgetOptimizableLeft();
+  else noteOptimizableLeft(leftAfter(new Set(done)));
   const leftSizes = keptSizes(
     failures,
     copies.items.filter((copy) => chosen.has(copy.id)),
@@ -228,7 +247,7 @@ export async function optimizeCopies(
     done,
     receipt: { bytes: result.reclaimedBytes, text: "back · nothing deleted" },
     problem: failures.length
-      ? `${plural(failures.length, "file")} left as they were: ${failures[0].reason}`
+      ? `${plural(failures.length, "file")} left as ${failures.length === 1 ? "it was" : "they were"}: ${failures[0].reason}`
       : undefined,
     held: weekHeld,
     ...(weekHeld && leftBytes > 0 ? { heldBytes: leftBytes } : {}),

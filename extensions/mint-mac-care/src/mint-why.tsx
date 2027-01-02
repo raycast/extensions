@@ -67,7 +67,7 @@ async function openFreeDisk(context?: { bucket: string }): Promise<void> {
   try {
     await launchCommand({ name: "mint-scan", type: LaunchType.UserInitiated, context });
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open Free Disk" });
+    await showFailureToast(error, { title: "Free Disk did not open" });
   }
 }
 
@@ -533,7 +533,7 @@ function ByApp({ notice }: { notice: { title: string; description: string } }) {
         <List.Section title="By app">
           <List.Item
             icon={Icon.Warning}
-            title="Mint's disk history could not be read"
+            title="Disk history not loaded yet"
             detail={<List.Item.Detail markdown={growth.error.message} />}
             actions={actionsFor()}
           />

@@ -23,6 +23,19 @@ export function progressFile(token: string): string {
   return join(homedir(), "Library", "Application Support", "Mint", "RaycastSessions", `progress-${token}.json`);
 }
 
+/** The rows Mint has named as done in the run's progress file (Mint 1.0.81). */
+export function settledRows(token: string): string[] {
+  try {
+    const report = JSON.parse(readFileSync(progressFile(token), "utf8")) as { settled?: unknown };
+    return Array.isArray(report.settled) ? report.settled.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    // Not written yet, already removed, or a Mint that does not name rows.
+    return [];
+  }
+}
+
+export const settledCount = (token: string): number => settledRows(token).length;
+
 /**
  * Mint 1.0.81 writes a scan's progress to a small file named by the token the
  * request carries; this reads it four times a second for Mint's phase and

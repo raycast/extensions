@@ -1,22 +1,65 @@
 # Mint for Raycast
 
-Smart disk and memory for you and your agents, from Raycast. [Mint](https://mintstorage.app/r/raycast) keeps your Mac's disk and memory healthy, and judges each item before it offers it: what it is, where it came from, whether it is in use and whether it comes back on its own. It finds what coding agents leave behind (the data Codex, Claude Code and Cursor keep, worktrees that can be made again, old app builds and simulator copies), gets space back without deleting a file by sharing identical copies and compressing idle files in place, cleans what apps make again after one question, and quits idle apps to free memory. Your own files are chosen one by one, and Auto Care can keep doing it on its own. Raycast sends each request to the signed Mint app, which applies the same rules and records as its own window.
+**Get disk space back and use your Mac as usual. Mint finds what can take less space, app by app, and tells you how much before you press ↵.**
+
+[Mint](https://mintstorage.app/r/raycast) is the storage expert for your Mac. It starts with the space you can have back with nothing deleted, and only then offers what your apps can make again.
+
+Free to start: scan and free memory anytime, plus 1 GB a week to optimize, clean and organize.
+
+## Same files, less space
+
+**It works across all your apps and files.** Mint finds what can take less space and compresses it transparently: it stays where it is and opens as before. Nothing is deleted. In Free Disk this is **Optimizable**, with what each app can give back. On one Mac, 3,247 conversation files went from 9.7 GB to 3.8 GB this way: 61% less.
+
+**AI conversations gain once more.** Mint has its own algorithms for them, on top of compression. In [a published test](https://mintstorage.app/guides/codex-optimization-case-study/), eight archived Codex conversations took 35% less space, and all 135 turns still matched. **AI Agents** shows what each tool can give back.
+
+## It keeps up by itself
+
+Mint looks about once an hour while your Mac is idle and plugged in, so what it found is ready when you open Raycast: press ↵ to get it back. Or turn on **Auto Care** in Mac Status, group by group, and Mint does it by itself. In Yours it takes only the types you name yourself, and it never deletes a conversation. After a Scan, a small capsule on your screen says what Mint found and how fast it is growing.
+
+![Mint's capsule after a Scan: 7.1 GB found, up 5.8 GB in 30 days, with Xcode, Google Chrome and npm behind it](media/capsule-found.png)
+
+![Mint's daily capsule: 3.6 GB of space back in the last 24 hours, with Auto Care on](media/capsule-auto-care.png)
+
+## It says who, what and why
+
+Every item says which app it comes from and what it is, so you decide with facts. **Show Disk Growth** says what grew this week in each group and what is behind it, with a line over 30 days.
+
+## It warns you when memory is about to run out
+
+When one app is taking too much, Mint tells you. One click quits it. This runs in the Mint app, from version 1.3. **Free Memory** shows what every app holds right now.
+
+## What Mint may touch
+
+| Group         | What it is                                             | What Mint does                                                 |
+| ------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| Optimizable   | Files that can take less space                         | Shrinks them. Nothing is deleted.                              |
+| Safe to clean | Caches, build files and leftovers your apps make again | Cleans them after one question, or by itself with Auto Care on |
+| Yours         | Your own files, apps and conversations                 | Nothing until you choose. Then it goes to the Trash.           |
+| Keep          | What is in use, or better left alone                   | Leaves it as it is, unless you choose otherwise                |
+
+In our lab we deleted what Mint picks for Cursor and VS Code, then opened each app again. Both worked, and made their caches again.
 
 ## Commands
 
 Every command is a list with a picture beside it: groups on the left, what is in the selected one on the right, and ↵ doing the obvious thing for that group.
 
 - **Mac Status**: what can come back on your Mac, in three groups. Disk: Optimizable and Safe to clean. Memory: idle apps. Files: each organized folder with how many loose files it would sort. Each row shows its Auto Care, on or off. ↵ opens that row in Free Disk, Free Memory or Organize a Folder; ⌘⇧A turns its Auto Care on or off, and asks first for anything that deletes files, quits apps or moves files. Nothing is cleaned from this page.
-- **Free Disk**: Mint's groups with what is in each: Optimizable, Safe to clean, Yours and Keep. Optimizable gets space back by storing duplicate files and idle files smaller, nothing deleted. Safe to clean is deleted after one question. Yours starts with nothing chosen and goes to the Trash, so it can come back. Keep is listed and left as it is. While Mint scans, an estimated bar shows how far it is, and the last answer shows at once the next time you open it.
-- **Get Back Space**: Get space back from caches and duplicate copies in one step. Your files and apps stay.
+- **Free Disk**: Mint's groups with what is in each: Optimizable, Safe to clean, Yours and Keep. Optimizable gets space back with nothing deleted. Safe to clean is deleted after one question. Yours starts with nothing chosen and goes to the Trash, so it can come back. Keep is listed and left as it is. While Mint scans, an estimated bar shows how far it is, and the last answer shows at once the next time you open it. Optimizable and Safe to clean are also listed by app and tool, such as Codex, Xcode or npm, each with how much comes back: ↵ takes that one alone, and ⌘↵ opens its parts so you choose which.
+- **Get Back Space**: Get space back in one step, with nothing deleted. Your files and apps stay. Caches are cleaned in Free Disk, after one question.
+- **Mint Insights**: a list of what your Mac shows, each row with one step and its amount. What files can give back with nothing deleted, in one step, and what your apps make again, on a row of its own that opens the list first; both from Mint's last hourly Scan. Auto Care for Optimizable and Safe to clean, each turned on or off by itself. Each AI tool that grew this week, and what can come back from it. Your memory day by day, and each idle app you can quit.
 - **Free Memory**: Idle, In use and Ask first, each with its apps. ↵ on an app chooses it, and one Quit then frees what the chosen apps hold; apps Mint leaves running show a lock. Releasing memory quits apps: review any ongoing work before confirming.
-- **Organize a Folder**: each folder with how many loose files it would sort and where they go. ↵ organizes it.
+- **Organize a Folder**: each folder with how many loose files it would sort and where they go. ⌘T sorts by type, date or source, and shows the new folders before anything moves. ↵ organizes it.
 - **Show Disk Growth**: what grew most this week, in Free Disk's groups (Optimizable, Safe to clean, Yours, Keep), each with its line over the last 30 days. Until Mint has a Scan and a few days of records, it shows what grew by app and folder.
 - **Uninstall App**: the selected app and everything it left behind, with the total. ↵ moves them to the Trash after one question.
+- **AI Agents**: what Claude Code, Codex, Cursor and your other AI tools keep on this Mac, their worktrees included, by how it comes back. Optimizable takes less space with nothing deleted, and every conversation still opens. Safe to clean is caches they make again and finished worktrees. Yours is for you to decide: other worktrees, virtual machines, archived conversations. Keep stays. ↵ takes the next step and shows the space coming back; ⌘T lists the files, so you choose what goes. The sizes are there even before you install Mint.
 - **AI Conversations**: optimize Codex conversations and archived ones so they take less space, remove pictures from Codex and Claude Code conversations and keep the text, or delete Codex conversations.
 - **Mint History**: everything Mint cleaned, freed, organized or uninstalled, by you or by Auto Care. On top, what Mint can still put back, each with Put It Back. See the recovery limits below.
 
 AI Conversations needs Mint 1.2; with an older Mint, ↵ updates it.
+
+## On Raycast's home screen
+
+**AI on This Mac** is a widget: how much your AI tools keep, what they added this week, what can come back, and what already has. Add it from Raycast's Manage Widgets. A click opens AI Agents.
 
 ## Ask Mint in Raycast AI
 

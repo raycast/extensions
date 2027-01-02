@@ -1,20 +1,23 @@
-// Get Back Space (round 13; Yukun, 2026-12-04: "一个就是只是清理这个 safe to clean 和 optimizable，其实就相当于和下拉菜单的
-// 1.2.8 那个它的设计对应上了…Yes, both now"): one press, no view. It takes Safe to clean's and Optimizable's rows as
-// Free Disk ticks them at the start, never Yours, Needs a look or Keep, and runs them with Free Disk's own steps
-// (`free-disk-steps.ts`): the freshest answer Mint lets it act on, else a Scan first; a look at copies when Optimizable
-// was not looked at; then the clean, then the Optimize. One toast says where it is and, at the end, what came back in
-// Mint's own figures, or what stopped it and what to do next. Free Disk, Mac Status and History read what it leaves.
+// Get Back Space (round 13; Yukun, 2026-12-04): one press, no view. It takes what Mint can make smaller with nothing
+// deleted, and only that (Yukun, 2026-12-30: "只拿不删的", then "一起改" for this command; until then it also deleted
+// Safe to clean's rows). Safe to clean is Free Disk's, which lists it and asks before it deletes: nothing here can send
+// a clean. It takes Optimizable's rows as Free Disk ticks them at the start and runs them with Free Disk's own step
+// (`free-disk-steps.ts`): the freshest answer Mint lets it act on, else a Scan first; a look at Optimizable when it was
+// not looked at; then the Optimize. One toast says where it is and, at the end, what came back in Mint's own figures,
+// or what stopped it and what to do next. Free Disk, Mac Status, History and Mint Insights read what it leaves.
 
 import { LaunchType, Toast, environment, launchCommand, showToast } from "@raycast/api";
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, rmSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { keepLookAfter, keepLookOf } from "./agents-optimize";
+import type { AgentCopies } from "./agents-optimize";
 import "./command-name";
 import { BLOCKER_WORDS, onMintBlocked } from "./mint-blocker";
 import type { MintAppBlocker } from "./mint-blocker";
 import { openMint, ranOutOfTime, runMintSurface } from "./mint-cli";
 import type { MintCLIResolution, MintCLIVersion } from "./mint-cli";
 import { bucketsOf } from "./mint-panes";
-import type { Bucket, DiskScan, Entry, OptimizePresent, OptimizeScan } from "./mint-panes";
+import type { DiskScan, OptimizePresent, OptimizeScan } from "./mint-panes";
 import { COULD_NOT_FINISH, STATUS_WORDS } from "./mint-model";
 import { WORDS } from "./mint-plan";
 import { NO_ANSWER_IN_TIME } from "./put-back-guard";
@@ -25,20 +28,15 @@ import {
   dropKeptCopies,
   forgetLookRun,
   forgetRecent,
-  keepDiskRun,
   keepRecent,
   lastRunEnded,
   lookAnswerFile,
   readRecent,
-  runAnswerFile,
   writtenAt,
 } from "./recent-store";
 import { cleanPlan, copiesLookKey, freeDiskStatus, keptCopies, keptOnOpen, sectionsOf } from "./free-disk-list";
 import type { CopiesLook, FreeDiskAnswer, KeptAnswer, Part } from "./free-disk-list";
-import { expectedCleanSeconds } from "./disk-run";
-import type { DiskRun, RunOutcome } from "./disk-run";
 import {
-  CLEAN_PACE_KEY,
   OPTIMIZE_KEY,
   OPTIMIZE_RUN_KEY,
   SCAN_KEY,
@@ -46,17 +44,14 @@ import {
   lookRequest,
   optimizeCopies,
   runningClean,
-  sendClean,
 } from "./free-disk-steps";
 import type { Verify } from "./free-disk-steps";
 import { planRefused } from "./plan-gate";
 import { runFraction, scanEstimatedFraction } from "./progress-estimate";
-import { newProgressToken, progressFile } from "./use-progress";
+import { newProgressToken, settledCount } from "./use-progress";
 import { expectedDuration } from "./use-wait";
 import { keepBlocker, mintCLIForRun } from "./use-mint-cli";
 
-/** The only groups it runs, in Free Disk's order of parts: Safe to clean deleted, Optimizable optimized. */
-const GROUPS = new Set(["safeToClean", "optimizable"]);
 /** Free Disk's words while a run already goes (`mint-scan.tsx`). */
 const ALREADY = "Already on its way back";
 const READING = "Reading Mint's last Scan…";
@@ -83,14 +78,28 @@ export type GetBackOptions = {
   beatMs?: number;
 };
 
+/** How a press that reached Mint's Optimize ended, for a page that shows it (Mint Insights): the toast is gone in 3 s. */
+export type GetBackEnd = {
+  at: number;
+  /** What came back. */
+  bytes: number;
+  /** What is left of what this press was to take; none when Mint does not say. */
+  left?: number;
+  /** The week's free allowance stopped it. */
+  held: boolean;
+};
+
 type Say = (fields: { title: string; message?: string; style?: Toast.Style }) => void;
 
 export default async function Command() {
   await getBackSpace();
 }
 
-/** One press of Get Back Space, start to end. Never throws: every way it ends is said in its toast. */
-export async function getBackSpace(options: GetBackOptions = {}): Promise<void> {
+/**
+ * One press of Get Back Space, start to end. Never throws: every way it ends is said in its toast. Answers how the
+ * Optimize ended, or nothing when none was sent or it failed.
+ */
+export async function getBackSpace(options: GetBackOptions = {}): Promise<GetBackEnd | undefined> {
   const latch = takeLatch(Date.now());
   if (latch === "busy") {
     await showToast({ style: Toast.Style.Success, title: ALREADY });
@@ -126,7 +135,7 @@ export async function getBackSpace(options: GetBackOptions = {}): Promise<void> 
       handedOver = await showBlocker(resolution.status, toast, say);
       return;
     }
-    await run(resolution.path, resolution.version, say, toast, options);
+    return await run(resolution.path, resolution.version, say, toast, options);
   } catch (error) {
     if (blocked) {
       handedOver = await showBlocker(blocked, toast, say);
@@ -141,15 +150,15 @@ export async function getBackSpace(options: GetBackOptions = {}): Promise<void> 
 }
 
 /** What a request that failed says: Mint's own words, or, when it ran out of time or mint-cli could not check Mint, I21. */
-export function failureWords(error: unknown, before?: string): { title: string; message?: string; style: Toast.Style } {
+export function failureWords(error: unknown): { title: string; message?: string; style: Toast.Style } {
   const said = error instanceof Error ? error.message.trim() : String(error ?? "").trim();
   if (ranOutOfTime(error) || !said || said === STATUS_WORDS.busy)
-    return { style: Toast.Style.Failure, title: NO_ANSWER_IN_TIME, message: join2(before, STATUS_WORDS.busy) };
-  return { style: Toast.Style.Failure, title: COULD_NOT_FINISH, message: join2(before, said) };
+    return { style: Toast.Style.Failure, title: NO_ANSWER_IN_TIME, message: STATUS_WORDS.busy };
+  return { style: Toast.Style.Failure, title: COULD_NOT_FINISH, message: said };
 }
 
-const join2 = (first: string | undefined, second: string | undefined) =>
-  [first, second].filter((part) => part).join(" · ") || undefined;
+/** Nothing in what this press takes. Never said of the disk as a whole: caches may be ready in Free Disk. */
+const NOTHING_LEFT = "Nothing to optimize right now";
 
 /**
  * No Mint to ask: Free Disk opens on its page for it (install, reinstall, update); its words when that cannot open.
@@ -209,7 +218,13 @@ type Answer = {
   partitioned: boolean;
 };
 
-async function run(cli: string, version: MintCLIVersion, say: Say, toast: Toast, options: GetBackOptions) {
+async function run(
+  cli: string,
+  version: MintCLIVersion,
+  say: Say,
+  toast: Toast,
+  options: GetBackOptions,
+): Promise<GetBackEnd | undefined> {
   const verify = options.verify;
   const grouped = version.capabilities?.includes("surface.groups.v1") ?? false;
   const bothHalves = version.capabilities?.includes("surface.optimizable.v1") ?? false;
@@ -221,14 +236,22 @@ async function run(cli: string, version: MintCLIVersion, say: Say, toast: Toast,
     const answer = await freshAnswer({ cli, verify, bothHalves, savedRows, keptKey, copiesKey, say, looks, options });
     if (!answer) return;
     keepAnswer(answer, keptKey, copiesKey);
-    const parts = planOf(answer, grouped);
-    if (!parts.length) {
-      // Both parts looked at and nothing to free; a part not looked at is never called nothing (`freeDiskStatus`).
+    const part = planOf(answer, grouped);
+    if (!part || !answer.copies) {
+      // Optimizable not looked at is never called nothing (`freeDiskStatus`).
       if (answer.copiesError !== undefined) say(failureWords(answer.copiesError));
-      else say({ style: Toast.Style.Success, title: "Nothing to free at this Scan" });
+      else say({ style: Toast.Style.Success, title: NOTHING_LEFT });
       return;
     }
-    await runParts(cli, answer, parts, copiesKey, say, toast, options, verify);
+    return await optimize(
+      cli,
+      { copies: answer.copies, present: answer.present, at: answer.copiesAt ?? Date.now() },
+      part,
+      copiesKey,
+      say,
+      toast,
+      options,
+    );
   } finally {
     // This press's looks were read here: no opening follows them again.
     for (const token of looks) {
@@ -418,6 +441,8 @@ async function freshAnswer(input: {
 /** What the next opening of Free Disk and Mac Status read, kept as Free Disk keeps its own looks. */
 function keepAnswer(answer: Answer, keptKey: string, copiesKey: string) {
   const copiesNew = answer.copiesFrom === "scan";
+  if (copiesNew && answer.copies && answer.copiesAt)
+    keepLookOf({ copies: answer.copies, present: answer.present, at: answer.copiesAt });
   if (answer.diskFrom === "scan") {
     const next = answerToKeep({
       at: answer.diskAt,
@@ -453,164 +478,97 @@ function keepAnswer(answer: Answer, keptKey: string, copiesKey: string) {
 }
 
 /**
- * What one press takes: Free Disk's ticks at the start (`sectionsOf` with no tick of the person's), its parts
- * (`cleanPlan`), Safe to clean's and Optimizable's only. Yours, Needs a look and Keep start unticked there and are
- * dropped here as well.
+ * What one press takes: Optimizable's rows as Free Disk ticks them at the start (`sectionsOf` with no tick of the
+ * person's, `cleanPlan`), and no other group's. Undefined when there is nothing to take.
  */
-export function planOf(answer: Pick<Answer, "disk" | "copies" | "present">, grouped: boolean): Part[] {
-  const buckets: Bucket[] = bucketsOf(answer.disk, answer.copies, grouped, answer.present, true);
-  const groups = buckets.map((bucket) => ({
-    bucket,
-    gone: new Set<string>(),
-    reading: false,
-    scanning: false,
-    answered: bucket.key === "optimizable" ? Boolean(answer.copies) : true,
-    receipt: false,
-  }));
-  return cleanPlan(sectionsOf(groups, "all", new Map())).filter(
-    (part) =>
-      GROUPS.has(part.key) &&
-      ((part.key === "safeToClean" && part.how === "clean") || (part.key === "optimizable" && part.how === "optimize")),
-  );
+export function planOf(answer: Pick<Answer, "disk" | "copies" | "present">, grouped: boolean): Part | undefined {
+  const groups = bucketsOf(answer.disk, answer.copies, grouped, answer.present, true)
+    .filter((bucket) => bucket.key === "optimizable")
+    .map((bucket) => ({
+      bucket,
+      gone: new Set<string>(),
+      reading: false,
+      scanning: false,
+      answered: Boolean(answer.copies),
+      receipt: false,
+    }));
+  return cleanPlan(sectionsOf(groups, "all", new Map())).find((part) => part.how === "optimize");
 }
 
-/** The clean, then the Optimize, each said as Free Disk says its run; at the end, what came back or what stopped it. */
-async function runParts(
+/** The Optimize, said as Free Disk says its run; at the end, what came back or what stopped it. */
+async function optimize(
   cli: string,
-  answer: Answer,
-  parts: Part[],
+  look: AgentCopies,
+  part: Part,
   copiesKey: string,
   say: Say,
   toast: Toast,
   options: GetBackOptions,
-  verify: Verify | undefined,
-) {
-  const receipts: Array<{ bytes: number; text: string }> = [];
-  const problems: string[] = [];
-  let failure: unknown;
-  let week = false;
-  for (const part of parts) {
-    const token = newProgressToken();
-    const verb = part.how === "optimize" ? "Optimizing" : "Deleting";
-    const total = part.entries.length;
-    const startedAt = Date.now();
-    // Each bar's forecast, as Free Disk's (`cleanExpected`, `optimizeEntries`).
-    const expected =
-      part.how === "optimize"
-        ? expectedDuration(OPTIMIZE_RUN_KEY, 30)
-        : expectedCleanSeconds(total, expectedDuration(CLEAN_PACE_KEY, 45));
-    const beat = setInterval(() => {
-      const settled = settledCount(token);
-      const share = runFraction(settled, total, (Date.now() - startedAt) / 1000, expected);
-      // No size while it runs (round 15, VM walk 6 F2): with 19.2 MB of the free week left, "17.8 GB" promised what
-      // Mint would not take. What came back is said at the end, in Mint's figures.
-      const status = freeDiskStatus({
-        now: Date.now(),
-        reading: false,
-        receipts: [],
-        listed: false,
-        run: { verb, done: settled, total, share },
-      });
-      say({ title: status.title, message: status.subtitle });
-    }, options.beatMs ?? 500);
-    try {
-      const outcome: RunOutcome =
-        part.how === "optimize"
-          ? await optimizeCopies(
-              {
-                cli,
-                copies: answer.copies!,
-                itemIDs: part.entries.flatMap((entry) => entry.ids),
-                progressToken: token,
-                copiesKey,
-              },
-              { verify },
-            )
-          : await clean(cli, answer.disk.sessionID, part.entries, token, verify);
-      receipts.push(outcome.receipt);
-      if (outcome.problem) problems.push(outcome.problem);
-      if (outcome.held) {
-        week = true;
-        break;
-      }
-    } catch (error) {
-      // The week's free allowance refused the run: nothing more is sent (never a way around it).
-      if (await planRefused(cli, "week", verify)) {
-        week = true;
-        break;
-      }
-      // Free Disk's ↵ stops at the first part that fails (`free`): nothing is sent after it, nothing again.
-      failure = error;
-      break;
-    } finally {
-      clearInterval(beat);
-    }
-  }
-  const back = receipts.filter((receipt) => receipt.bytes > 0);
-  const title = back.length
-    ? freeDiskStatus({ now: Date.now(), reading: false, receipts: back, listed: false }).title
-    : undefined;
-  if (week) {
+): Promise<GetBackEnd | undefined> {
+  const token = newProgressToken();
+  const total = part.entries.length;
+  const startedAt = Date.now();
+  // The bar's forecast, as Free Disk's (`optimizeEntries`).
+  const expected = expectedDuration(OPTIMIZE_RUN_KEY, 30);
+  const beat = setInterval(() => {
+    const settled = settledCount(token);
+    const share = runFraction(settled, total, (Date.now() - startedAt) / 1000, expected);
+    // No size while it runs (round 15, VM walk 6 F2): with 19.2 MB of the free week left, "17.8 GB" promised what
+    // Mint would not take. What came back is said at the end, in Mint's figures.
+    const status = freeDiskStatus({
+      now: Date.now(),
+      reading: false,
+      receipts: [],
+      listed: false,
+      run: { verb: "Optimizing", done: settled, total, share },
+    });
+    say({ title: status.title, message: status.subtitle });
+  }, options.beatMs ?? 500);
+  const weekUsed = (title?: string) => {
     toast.primaryAction = { title: "Open Mint", onAction: () => openMint() };
     say({
       style: Toast.Style.Failure,
       title: title ?? WORDS.reason,
-      message: title ? join2(WORDS.reason, WORDS.reset) : WORDS.reset,
+      message: title ? `${WORDS.reason} · ${WORDS.reset}` : WORDS.reset,
     });
-    return;
-  }
-  if (failure !== undefined) {
-    say(failureWords(failure, title));
-    return;
-  }
-  // A look at copies that failed beside a clean that went: what came back, and Mint's words for the look.
-  if (answer.copiesError !== undefined) {
-    say(failureWords(answer.copiesError, title));
-    return;
-  }
-  say({
-    style: problems.length ? Toast.Style.Failure : Toast.Style.Success,
-    title: title ?? "Nothing to free at this Scan",
-    message: problems[0],
-  });
-}
-
-/** Free Disk's clean of Safe to clean's rows, deleted, with the session they were listed with. */
-async function clean(cli: string, sessionID: string, entries: Entry[], token: string, verify: Verify | undefined) {
-  const record: DiskRun = {
-    token,
-    key: "safeToClean",
-    verb: "Deleting",
-    rows: entries.map((entry) => ({ id: entry.id, path: entry.path, bytes: entry.bytes })),
-    permanent: true,
-    startedAt: Date.now(),
-    sessionID,
-    answerFile: runAnswerFile(token),
   };
-  // Kept until its answer is settled: Free Disk opened meanwhile follows it and offers none of its rows.
-  keepDiskRun(record);
-  return sendClean(
-    cli,
-    record,
-    {
-      action: "disk.clean",
-      sessionID,
-      itemIDs: entries.map((entry) => entry.id),
-      confirmed: true,
-      permanent: true,
-      progressToken: token,
-    },
-    { verify },
-  );
-}
-
-/** How many rows Mint has named as done in the run's progress file (Mint 1.0.81). */
-function settledCount(token: string): number {
   try {
-    const report = JSON.parse(readFileSync(progressFile(token), "utf8")) as { settled?: unknown };
-    return Array.isArray(report.settled) ? report.settled.length : 0;
-  } catch {
-    return 0;
+    const outcome = await optimizeCopies(
+      {
+        cli,
+        copies: look.copies,
+        present: look.present,
+        itemIDs: part.entries.flatMap((entry) => entry.ids),
+        progressToken: token,
+        copiesKey,
+      },
+      { verify: options.verify },
+    );
+    const title =
+      outcome.receipt.bytes > 0
+        ? freeDiskStatus({ now: Date.now(), reading: false, receipts: [outcome.receipt], listed: false }).title
+        : undefined;
+    keepLookAfter(look, outcome.done);
+    const end = { at: Date.now(), bytes: outcome.receipt.bytes, held: outcome.held };
+    if (outcome.held) {
+      weekUsed(title);
+      return { ...end, left: outcome.heldBytes };
+    }
+    say({
+      style: outcome.problem ? Toast.Style.Failure : Toast.Style.Success,
+      title: title ?? (outcome.problem ? COULD_NOT_FINISH : NOTHING_LEFT),
+      message: outcome.problem,
+    });
+    return { ...end, left: outcome.problem ? undefined : 0 };
+  } catch (error) {
+    // The week's free allowance refused the run: nothing more is sent (never a way around it).
+    if (await planRefused(cli, "week", options.verify)) {
+      weekUsed();
+      return { at: Date.now(), bytes: 0, left: part.entries.reduce((sum, entry) => sum + entry.bytes, 0), held: true };
+    }
+    say(failureWords(error));
+  } finally {
+    clearInterval(beat);
   }
 }
 

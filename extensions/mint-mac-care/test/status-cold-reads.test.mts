@@ -117,11 +117,11 @@ test("V-F1: a read Mint never answers ends with what to do next, not '…' for e
     // The Files section: a row that says it, and what to do next.
     const files = statusPlaceholder!("folders", failed, true);
     assert.deepEqual(files, {
-      title: "Mint could not list its folders",
+      title: "Folders not loaded yet",
       text: "Your Mac is busy right now. Try again in a moment.",
     });
     assert.deepEqual(statusPlaceholder!("memory", failed, true), {
-      title: "Mint could not read memory",
+      title: "Memory not loaded yet",
       text: "Your Mac is busy right now. Try again in a moment.",
     });
 
@@ -155,7 +155,7 @@ test("V-F1: Mint's own words when it gave up checking are what the row says", as
       timedOut: boolean,
     ) => { title: string; text: string } | undefined;
     assert.deepEqual(statusPlaceholder("memory", { data: undefined, error, isLoading: false }, false), {
-      title: "Mint could not read memory",
+      title: "Memory not loaded yet",
       text: "Your Mac is busy right now. Try again in a moment.",
     });
   } finally {

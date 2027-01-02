@@ -47,7 +47,7 @@ export function useCareWrite(cli: string, reread: () => unknown): { write: CareW
         return false;
       }
       toast.style = Toast.Style.Failure;
-      toast.title = "Mint did not change Auto Care";
+      toast.title = "Auto Care not changed";
       toast.message = error instanceof Error ? error.message : String(error);
       toast.primaryAction = { title: "Open Mint", onAction: () => openMint() };
       return false;

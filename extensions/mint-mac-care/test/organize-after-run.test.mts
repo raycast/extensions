@@ -20,8 +20,12 @@ const before: Result = { filesMoved: 14, categoryCounts: { Other: 8, Screenshots
 const after: Result = { filesMoved: 0, categoryCounts: {} };
 
 /** FolderRow's count, and whether it offers ↵ Organize (its own condition), in one state. */
-function row(state: { plan?: Result; spent?: Result; preview: { data?: { result: Result }; isLoading: boolean } }) {
-  const values = render(view, ROW, ["counted", "result", "toSort", "busy"], {
+function row(state: {
+  plan?: Result;
+  spent?: Result;
+  preview: { data?: { result: Result }; error?: Error; isLoading: boolean };
+}) {
+  const values = render(view, ROW, ["counted", "result", "toSort", "ready", "busy"], {
     ...model,
     saved: 14,
     plan: state.plan,
@@ -30,7 +34,7 @@ function row(state: { plan?: Result; spent?: Result; preview: { data?: { result:
     run: undefined,
     strike: { active: false },
   });
-  const offer = /\{(!busy && \(toSort \?\? 1\) > 0 && [^?]+) \? \(\s*<Action title=\{`Organize/.exec(view)?.[1];
+  const offer = /\{(!busy && ready && [^?]+) \? \(\s*<Action\s+title=\{`Organize/.exec(view)?.[1];
   assert.ok(offer, "the row's ↵ Organize condition");
   return { toSort: values.toSort as number | undefined, offers: Boolean(evaluate(js(`(${offer})`), values)) };
 }
@@ -48,6 +52,13 @@ test("walk 6 A1: after Organize, the row never shows the count from before the r
     toSort: 0,
     offers: false,
   });
+  // Looked at again, by hand or after a change: the count stays drawn, and ↵ waits for the answer.
+  assert.deepEqual(row({ preview: { data: { result: before }, isLoading: true } }), { toSort: 14, offers: false });
+  const error = new Error("no answer");
+  assert.deepEqual(row({ preview: { data: { result: before }, error, isLoading: false } }), {
+    toSort: 14,
+    offers: false,
+  });
   // Files arrived since: a fresh count is offered again.
   const more = { filesMoved: 3, categoryCounts: { Other: 3 } };
   assert.deepEqual(row({ spent: before, preview: { data: { result: more }, isLoading: false } }), {
@@ -60,4 +71,43 @@ test("through the run, the plan on screen stays the count", () => {
   assert.equal(model.organizeCount({ plan: before, preview: before, saved: 14 }).toSort, 14);
   assert.equal(model.organizeCount({ saved: 9 }).toSort, 9);
   assert.equal(model.organizeCount({ spent: before, saved: 14 }).toSort, undefined);
+});
+
+test("the walk of 12-31: a template's change clears the old folders at once, and Every File is never blank", () => {
+  const change = view.slice(
+    view.indexOf("async function setTemplate("),
+    view.indexOf("return (", view.indexOf("async function setTemplate(")),
+  );
+  const cleared = change.indexOf("setSpent(preview.data?.result");
+  assert.ok(cleared > 0 && cleared < change.indexOf("organize.configure"), "cleared before Mint is asked");
+  assert.ok(change.indexOf("setSpent(before)") > change.indexOf("catch"), "a change Mint refused brings them back");
+  // While Mint answers: neither the old folders nor the count kept from before.
+  assert.deepEqual(model.organizeCount({ preview: before, spent: before, saved: 14 }), {
+    result: undefined,
+    toSort: undefined,
+  });
+  // Every File lists the row's own preview meanwhile, and says so when there is none.
+  assert.match(view, /known=\{busy \? undefined : result\}/);
+  assert.match(view, /const result = preview\.error \? undefined : \(preview\.data\?\.result \?\? known\);/);
+  assert.match(view, /preview\.isLoading && !result \? <AskingMintRow/);
+});
+
+test("↵ Organize goes only by the preview Mint just answered (Raycast's review of #36375)", () => {
+  const data = { result: before };
+  assert.equal(model.actablePreview({ data, isLoading: false }), before);
+  assert.equal(model.actablePreview({ data, isLoading: true }), undefined, "asked again: the old one only stays drawn");
+  assert.equal(model.actablePreview({ data, error: new Error("no answer"), isLoading: false }), undefined);
+  assert.equal(model.actablePreview({ isLoading: false }), undefined, "the row's own preview, drawn meanwhile");
+  assert.equal(model.actablePreview({ data, isLoading: false }, before), undefined, "a run already used it");
+  // Both places that offer it ask this, and hand over the very preview it is offered for.
+  assert.equal(view.match(/onAction=\{\(\) => organize\(ready\)\}/g)?.length, 2);
+  assert.match(view, /const ready = actablePreview\(preview, spent\);/);
+  assert.match(view, /const ready = actablePreview\(preview\);/);
+  assert.doesNotMatch(view, /onAction=\{organize\}/);
+});
+
+test("a preview that failed offers Try Again on ↵ (the walk of 2027-01-01)", () => {
+  const page = view.slice(view.indexOf("function OrganizePreview("));
+  assert.match(page, /const failed = Boolean\(preview\.error\) && !preview\.isLoading;/);
+  assert.match(page, /<ActionPanel>\s*\{failed \? <Action title="Try Again"/);
 });

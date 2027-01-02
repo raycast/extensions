@@ -900,6 +900,195 @@ ${caption(w, bottom + 18, input.endLabel, p.tertiary, "end")}
 }
 
 // ---------------------------------------------------------------------------
+// AI Agents (2026-12-23, Yukun: "就按这版做"): one tool's space as a field of dots, each colour one way it comes back.
+// A colour's width is its share, the rows under the field say what it is, and what came back is where dots are gone.
+// ---------------------------------------------------------------------------
+
+export const FIELD_COLUMNS = 42;
+export const FIELD_ROWS = 7;
+const FIELD_TOP = 56;
+/** The baseline of the first row under the field, and from one row to the next. */
+const FIELD_LIST = 166;
+const FIELD_STEP = 49;
+/** Four ways and a line under them, still above Raycast's bar (it floats over the pane's last 12 pt). */
+const FIELD_STEP_TIGHT = 44;
+const FIELD_FLOOR = 342;
+/** The groups' colours on paper: the app's own are too pale for a dot on Raycast's light window. */
+const PAPER_INK: Record<GroupKey, string | undefined> = {
+  optimizable: "#12A150",
+  safeToClean: "#2F7BEA",
+  yours: "#D08A00",
+  keep: undefined,
+};
+export const wayInk = (way: GroupKey, appearance: Appearance): string =>
+  way === "keep"
+    ? palette(appearance).keep
+    : ((appearance === "light" ? PAPER_INK[way] : undefined) ?? GROUPS.find((group) => group.key === way)!.color);
+
+/** Whole columns only, so the colours meet in straight edges; anything there is keeps one. */
+export type FieldBlock = {
+  way: GroupKey;
+  columns: number;
+  /** Keep in more than one tone: what a tool is made of when nothing of it can come back. */
+  shade?: number;
+  /** Dots from its end that are in the Trash: drained, and still there. */
+  dimmed?: number;
+  /** One file of it: these dots stay lit (first, then the one past the last). */
+  lit?: [number, number];
+};
+export type FieldRow = {
+  way: GroupKey;
+  title: string;
+  line?: string;
+  value: string;
+  shade?: number;
+  /** Nothing of it is on the disk any more: its dot is out. */
+  out?: boolean;
+};
+export type FieldInput = {
+  appearance: Appearance;
+  figure: string;
+  label: string;
+  /** On the figure's line, right: what the figure is of. */
+  aside?: string;
+  blocks: FieldBlock[];
+  /** A run: dots of one block that went, from its end; `lead` lights the column that goes next. */
+  gone?: { block: number; dots: number; lead: boolean };
+  /** One file: every other dot is drained. */
+  one?: boolean;
+  rows?: FieldRow[];
+  facts?: Array<{ text: string; title: string; path?: boolean }>;
+  note?: string;
+};
+
+/** What Raycast shows above its bottom bar (measured on 2.18.1): a taller pane hides its last lines under it. */
+export const PANE_ROOM = 362;
+/** A list row beside a pane: Raycast's own margins, icon and gaps leave this much for the name and its figures. */
+const ROW_ROOM = 194;
+/** Whether a row can hold its name, its size and `extra` pt beside them; Raycast cuts what does not fit. */
+export const rowFits = (title: string, figure: string, extra = 0): boolean =>
+  textWidth(title, 13) + textWidth(figure, 13) + extra <= ROW_ROOM;
+
+function fieldDots(input: FieldInput, p: Palette): string {
+  const step = PANE_WIDTH / FIELD_COLUMNS;
+  const out: string[] = [];
+  let column = 0;
+  const dot = (row: number, radius: number, fill: string, opacity = 1) => {
+    const alpha = opacity < 1 ? ` fill-opacity="${Math.round(opacity * 100) / 100}"` : "";
+    out.push(
+      `<circle cx="${round((column + 0.5) * step)}" cy="${round(FIELD_TOP + (row + 0.5) * step)}" r="${radius}" fill="${fill}"${alpha}/>`,
+    );
+  };
+  input.blocks.forEach((block, index) => {
+    const ink = wayInk(block.way, input.appearance);
+    const gone = input.gone?.block === index ? input.gone : undefined;
+    const left = block.columns * FIELD_ROWS - (gone?.dots ?? 0);
+    const columns = Math.ceil(left / FIELD_ROWS);
+    for (let at = 0; at < columns && column < FIELD_COLUMNS; at += 1, column += 1) {
+      const leads = gone?.lead === true && at === columns - 1;
+      for (let row = 0; row < FIELD_ROWS; row += 1) {
+        const id = at * FIELD_ROWS + row;
+        if (id >= left) dot(row, 1.6, p.unlit);
+        else if (leads) dot(row, 3.6, p.primary);
+        else {
+          const drained = id >= left - (block.dimmed ?? 0);
+          const off = input.one && !(block.lit && id >= block.lit[0] && id < block.lit[1]);
+          dot(row, 3, ink, off ? (block.way === "keep" ? 0.3 : 0.2) : drained ? 0.3 : (block.shade ?? 1));
+        }
+      }
+    }
+  });
+  // What came back: where the dots were.
+  for (; column < FIELD_COLUMNS; column += 1) for (let row = 0; row < FIELD_ROWS; row += 1) dot(row, 1.6, p.unlit);
+  return out.join("");
+}
+
+/** Whether a row's second line is drawn whole beside the row's figure. */
+export const lineFits = (line: string): boolean => textWidth(line, 11.5) <= PANE_WIDTH - 20 - 76;
+
+export function agentFieldSVG(input: FieldInput): { svg: string; height: number } {
+  const p = palette(input.appearance);
+  const w = PANE_WIDTH;
+  const out: string[] = [];
+  const match = input.figure.match(/^([\d.,]+)\s*(.*)$/u);
+  const number = match?.[1] ?? input.figure;
+  const words = [match?.[2], input.label].filter(Boolean).join(" ");
+  const wordsX = textWidth(number, 38, 300) * 0.93 + 6;
+  out.push(text(0, 34, number, p.primary, 38, { weight: 300 }));
+  out.push(text(wordsX, 34, words, p.tertiary, 17, { weight: 300 }));
+  if (input.aside && wordsX + textWidth(words, 17, 300) + 14 + textWidth(input.aside, 13) <= w)
+    out.push(text(w, 34, input.aside, p.tertiary, 13, { anchor: "end" }));
+  out.push(fieldDots(input, p));
+  let y = FIELD_LIST;
+  const rows = input.rows ?? [];
+  const lined = input.note && rows.length > 3 ? FIELD_STEP_TIGHT : FIELD_STEP;
+  const step = rows.some((row) => row.line) ? lined : 34;
+  rows.forEach((row, index) => {
+    const at = FIELD_LIST + index * step;
+    const quiet = row.way === "keep" && rows.some((other) => other.way !== "keep");
+    const ink = quiet || row.out ? p.secondary : p.primary;
+    const fill = row.out ? p.faint : wayInk(row.way, input.appearance);
+    const shade = row.shade === undefined || row.out ? "" : ` fill-opacity="${row.shade}"`;
+    out.push(`<circle cx="4" cy="${round(at - 4.6)}" r="3.4" fill="${fill}"${shade}/>`);
+    out.push(text(20, at, row.title, ink, 13.5, { weight: 500 }));
+    out.push(text(w, at + 1, row.value, ink, 17, { anchor: "end", weight: 300 }));
+    if (row.line) out.push(text(20, at + 17, fitText(row.line, w - 20 - 76, 11.5), p.tertiary, 11.5));
+    y = at + (row.line ? 17 : 0);
+  });
+  for (const fact of input.facts ?? []) {
+    const lines = fact.path ? wrapPath(fact.text, w, 11.5) : wrapWords(fact.text, w, 13, 3);
+    lines.forEach((line, index) => {
+      const at = y + index * 18;
+      out.push(fact.path ? text(0, at, line, p.primary, 11.5, { mono: true }) : text(0, at, line, p.primary, 13));
+    });
+    y += (lines.length - 1) * 18 + 17;
+    out.push(text(0, y, fact.title, p.tertiary, 11.5));
+    y += 27;
+  }
+  if (input.facts?.length) y -= 27;
+  if (input.note) {
+    y = Math.min(FIELD_FLOOR, y + 30);
+    out.push(text(0, y, fitText(input.note, w, 11.5), p.tertiary, 11.5));
+  }
+  const height = round(y + 8);
+  return { svg: `${svgOpen(w, height)}\n${out.join("\n")}\n</svg>`, height };
+}
+
+/** Words over at most `most` lines, the last one cut. */
+function wrapWords(value: string, room: number, size: number, most: number): string[] {
+  const lines: string[] = [];
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && (textWidth(`${last} ${word}`, size) <= room || lines.length === most))
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines.map((line) => fitText(line, room, size));
+}
+
+/** A path over at most two lines, broken after a folder; a longer one loses its middle. */
+function wrapPath(path: string, room: number, size: number): string[] {
+  const most = Math.max(8, Math.floor(room / monoWidth("m", size)));
+  const kept = path.length > most * 2 ? `${path.slice(0, most - 1)}…${path.slice(path.length - most + 8)}` : path;
+  if (kept.length <= most) return [kept];
+  const folder = kept.lastIndexOf("/", most - 1) + 1;
+  const at = folder > most / 3 && kept.length - folder <= most ? folder : most;
+  return [kept.slice(0, at), kept.slice(at)];
+}
+
+/** A list row's small dots: which ways the tool's space can come back, without opening it. */
+export function wayDotsIcon(ways: GroupKey[], appearance: Appearance): string {
+  const dots = ways
+    .map((way, index) => {
+      const cx = 13.4 - (ways.length - 1 - index) * 5.2;
+      return `<circle cx="${round(cx)}" cy="8" r="1.9" fill="${wayInk(way, appearance)}"/>`;
+    })
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${dots}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+}
+
+// ---------------------------------------------------------------------------
 // The plan wall (2026-11-10): a small copy of Mint's plan page. Left, on a
 // surface, what Mint has done here and its 3-year value with the page's own
 // chart (Mint sends both lines' points, PlanPageRoomChart.Geometry.lines);
