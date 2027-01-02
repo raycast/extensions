@@ -1,0 +1,110 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tinyclip",
+  "title": "TinyClip",
+  "description": "Shrink videos selected in Finder with the TinyClip app so they fit Discord, WhatsApp, email or any size you type, then paste them into your message.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "Communication"
+  ],
+  "keywords": [
+    "video",
+    "compress",
+    "shrink",
+    "resize",
+    "attachment",
+    "discord",
+    "whatsapp",
+    "email",
+    "mp4",
+    "mov"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "compress-video",
+      "title": "Compress Video",
+      "subtitle": "TinyClip",
+      "description": "Choose where the videos selected in Finder are going and see how they will look there.",
+      "mode": "view",
+      "keywords": [
+        "compress",
+        "shrink",
+        "video"
+      ],
+      "preferences": [
+        {
+          "name": "size",
+          "title": "Your Size Limit",
+          "description": "A size in megabytes to always list, such as 15. Leave this empty to list the last size you typed.",
+          "type": "textfield",
+          "placeholder": "15",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "compress-video-for-email",
+      "title": "Compress Video for Email",
+      "subtitle": "TinyClip",
+      "description": "Make the videos selected in Finder small enough to email.",
+      "mode": "no-view",
+      "keywords": [
+        "compress",
+        "shrink",
+        "video",
+        "gmail"
+      ]
+    },
+    {
+      "name": "compress-video-for-discord",
+      "title": "Compress Video for Discord",
+      "subtitle": "TinyClip",
+      "description": "Make the videos selected in Finder small enough for Discord.",
+      "mode": "no-view",
+      "keywords": [
+        "compress",
+        "shrink",
+        "video"
+      ]
+    },
+    {
+      "name": "compress-video-for-whatsapp",
+      "title": "Compress Video for WhatsApp",
+      "subtitle": "TinyClip",
+      "description": "Make the videos selected in Finder small enough for WhatsApp.",
+      "mode": "no-view",
+      "keywords": [
+        "compress",
+        "shrink",
+        "video"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test",
+    "typecheck": "tsc --noEmit"
+  }
+}
