@@ -74,7 +74,10 @@ export type DeviceServer = http.Server | https.Server;
 export async function createDeviceServer(encrypted: boolean, listener: http.RequestListener): Promise<DeviceServer> {
   if (!encrypted) return http.createServer(listener);
   // LocalSend peers use self-signed identities rather than a shared CA.
-  return https.createServer({ ...(await getClientCertificate()), requestCert: true, rejectUnauthorized: false }, listener);
+  return https.createServer(
+    { ...(await getClientCertificate()), requestCert: true, rejectUnauthorized: false },
+    listener,
+  );
 }
 
 let httpsDeviceDispatcher: Promise<Agent> | undefined;

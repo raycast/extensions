@@ -168,9 +168,10 @@ const handlePrepareUpload = async (req: http.IncomingMessage, res: http.ServerRe
 
     // Get sender info from request
     const senderAlias = request.info?.alias || "Unknown Device";
-    const senderFingerprint = req.socket instanceof TLSSocket
-      ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
-      : request.info?.fingerprint;
+    const senderFingerprint =
+      req.socket instanceof TLSSocket
+        ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
+        : request.info?.fingerprint;
 
     let shouldAccept = false;
 
@@ -178,7 +179,7 @@ const handlePrepareUpload = async (req: http.IncomingMessage, res: http.ServerRe
       // Auto-accept from everyone
       shouldAccept = true;
     } else if (quickSave === "favorites") {
-      shouldAccept = !!senderFingerprint && await isFavoriteDevice(senderFingerprint);
+      shouldAccept = !!senderFingerprint && (await isFavoriteDevice(senderFingerprint));
 
       if (!shouldAccept) {
         // Reject - not a favorite
@@ -324,7 +325,11 @@ const handleInfo = (res: http.ServerResponse, deviceInfo: DeviceInfo): void => {
   res.end(JSON.stringify(deviceInfo));
 };
 
-const handleRegister = async (req: http.IncomingMessage, res: http.ServerResponse, deviceInfo: DeviceInfo): Promise<void> => {
+const handleRegister = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  deviceInfo: DeviceInfo,
+): Promise<void> => {
   const device = await readRegisterRequest(req);
   if (!device) {
     res.writeHead(400);
@@ -333,9 +338,10 @@ const handleRegister = async (req: http.IncomingMessage, res: http.ServerRespons
   }
 
   try {
-    const fingerprint = req.socket instanceof TLSSocket
-      ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
-      : device.data.fingerprint;
+    const fingerprint =
+      req.socket instanceof TLSSocket
+        ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
+        : device.data.fingerprint;
     if (fingerprint) await addDiscoveredDevice({ ...device.data, fingerprint }, device.ip);
   } catch (error) {
     console.error("Error storing registered device:", error);
@@ -383,7 +389,12 @@ async function openReceiveServer(port: number) {
 }
 
 export async function startReceiveServer(port: number) {
-  return server ?? (starting ??= openReceiveServer(port).finally(() => { starting = undefined; }));
+  return (
+    server ??
+    (starting ??= openReceiveServer(port).finally(() => {
+      starting = undefined;
+    }))
+  );
 }
 
 export const stopReceiveServer = async (): Promise<void> => {

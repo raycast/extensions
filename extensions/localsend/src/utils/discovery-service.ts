@@ -1,6 +1,13 @@
 import dgram from "node:dgram";
 import { LocalStorage } from "@raycast/api";
-import { getDeviceInfo, getNetworkDeviceInfo, getLocalIPs, isDeviceInfo, MULTICAST_ADDRESS, MULTICAST_PORT } from "./localsend";
+import {
+  getDeviceInfo,
+  getNetworkDeviceInfo,
+  getLocalIPs,
+  isDeviceInfo,
+  MULTICAST_ADDRESS,
+  MULTICAST_PORT,
+} from "./localsend";
 import { setCachedDevices } from "./device-cache";
 import { DeviceInfo, LocalSendDevice } from "../types";
 
