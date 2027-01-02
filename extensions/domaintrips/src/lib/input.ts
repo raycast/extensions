@@ -24,7 +24,6 @@ export function hostOf(value: string): string {
   return (authority.split(":").length === 2 ? authority.split(":")[0] : authority).replace(/\.$/, "");
 }
 
-/** A host with an optional port; a port that is not 1 to 65535 is an error, never a silent 443. */
 export function checkHost(value: string): Checked<{ host: string; port?: number }> {
   const authority = authorityOf(value);
   const bracketed = /^\[([^\]]+)\](?::(.*))?$/.exec(authority);
@@ -48,7 +47,6 @@ export function checkPort(value: number): Checked<number> {
   return { ok: false, error: PORT_ERROR };
 }
 
-/** An http(s) URL without a user name or password. The #fragment is removed unless `keepFragment` is set. */
 export function checkUrl(value: string, { keepFragment = false } = {}): Checked<string> {
   const text = value.trim();
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1].toLowerCase();
