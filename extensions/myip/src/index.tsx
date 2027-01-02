@@ -1,31 +1,18 @@
-import { Action, ActionPanel, Detail as RaycastDetail, Icon, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { type ComponentProps, type ComponentType } from "react";
-import { formatIpLines, getCopyActions, getLocalIPv4, getPublicIPv4 } from "./ip";
-
-// Detail supports isLoading at runtime; the current 2.x typings omit it.
-type DetailProps = ComponentProps<typeof RaycastDetail> & { isLoading?: boolean };
-const Detail = RaycastDetail as ComponentType<DetailProps>;
+import { getLocalIPv4, getLocalIPv6 } from "./ip";
+import { usePublicIps } from "./use-public-ips";
+import LookUp from "./lookup";
+import { IP_DETAILS_SOURCE } from "./public-ip";
 
 export default function Command() {
   const {
-    data: local = [],
+    data: local = { ipv4: [], ipv6: [] },
     isLoading: isLocalLoading,
     revalidate: revalidateLocal,
-  } = usePromise(async () => getLocalIPv4(), []);
-  const {
-    data: publicIp,
-    isLoading: isPublicLoading,
-    revalidate: revalidatePublic,
-  } = usePromise(getPublicIPv4, [], {
-    failureToastOptions: { title: "Failed to fetch external IP" },
-  });
-
-  const localText = local.map((item) => item.address).join(", ");
-  const copyActions = getCopyActions(localText, publicIp);
-  const lines = formatIpLines(local, publicIp, isPublicLoading);
-  const markdown = lines.map((line) => line.replace(/^([^:]+):/, "**$1**:")).join("\n\n");
-  const isLoading = isLocalLoading || isPublicLoading;
+  } = usePromise(async () => ({ ipv4: getLocalIPv4(), ipv6: getLocalIPv6() }), []);
+  const publicIps = usePublicIps();
+  const isLoading = isLocalLoading || publicIps.isLoading;
 
   const refreshAction = (
     <Action
@@ -34,26 +21,110 @@ export default function Command() {
       shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={() => {
         void revalidateLocal();
-        void revalidatePublic();
+        publicIps.refresh();
       }}
     />
   );
+  const settingsActions = (
+    <ActionPanel.Section title="IP Settings">
+      <Action title="Configure Public IP Provider" icon={Icon.Globe} onAction={openExtensionPreferences} />
+    </ActionPanel.Section>
+  );
+  const rowActions = (title: string, address?: string, isPublic = false) => (
+    <ActionPanel>
+      {address ? (
+        <ActionPanel.Section>
+          <Action.CopyToClipboard title={`Copy ${title}`} content={address} />
+          {isPublic ? <Action.Push title="IP Lookup" icon={Icon.Eye} target={<LookUp ip={address} />} /> : null}
+        </ActionPanel.Section>
+      ) : null}
+      <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
+      {settingsActions}
+    </ActionPanel>
+  );
 
   return (
-    <Detail
-      isLoading={isLoading}
-      markdown={markdown}
-      actions={
-        <ActionPanel>
-          {!publicIp ? <ActionPanel.Section>{refreshAction}</ActionPanel.Section> : null}
-          <ActionPanel.Section title="Copy">
-            {copyActions.map((action) => (
-              <Action.CopyToClipboard key={action.target} title={action.title} content={action.content} />
-            ))}
-          </ActionPanel.Section>
-          {publicIp ? <ActionPanel.Section>{refreshAction}</ActionPanel.Section> : null}
-        </ActionPanel>
-      }
-    />
+    <List isLoading={isLoading} searchBarPlaceholder="Filter IP addresses">
+      <List.Section title="Public IP Addresses">
+        {publicIps.lookupFailed ? (
+          <List.Item
+            title="Couldn't Get Your Public IP"
+            subtitle="Try another IP service in the extension settings"
+            icon={Icon.Warning}
+            actions={
+              <ActionPanel>
+                <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                {refreshAction}
+              </ActionPanel>
+            }
+          />
+        ) : null}
+
+        <List.Item
+          title={publicIps.ipv4 ?? publicIps.ipv4Status}
+          subtitle="Public IPv4"
+          icon={Icon.Globe}
+          actions={rowActions("Public IPv4", publicIps.ipv4, true)}
+        />
+        <List.Item
+          title={publicIps.ipv6 ?? publicIps.ipv6Status}
+          subtitle="Public IPv6"
+          icon={Icon.Globe}
+          actions={rowActions("Public IPv6", publicIps.ipv6, true)}
+        />
+      </List.Section>
+      {publicIps.ipv4 || publicIps.ipv6 ? (
+        <List.Section title="IP Details">
+          {(
+            [
+              ["IPv4", publicIps.ipv4],
+              ["IPv6", publicIps.ipv6],
+            ] as const
+          ).map(([family, ip]) =>
+            ip ? (
+              <List.Item
+                key={family}
+                title={`IP Lookup (${family})`}
+                subtitle={"Details via " + IP_DETAILS_SOURCE}
+                icon={Icon.Eye}
+                accessories={[{ text: ip }]}
+                actions={
+                  <ActionPanel>
+                    <Action.Push title="IP Lookup" icon={Icon.Eye} target={<LookUp ip={ip} />} />
+                  </ActionPanel>
+                }
+              />
+            ) : null,
+          )}
+        </List.Section>
+      ) : null}
+      <List.Section title="Local Network Addresses">
+        {local.ipv4.map((item) => (
+          <List.Item
+            key={`ipv4-${item.interfaceName}-${item.address}`}
+            title={item.address}
+            subtitle={`IPv4 · ${item.interfaceName}`}
+            icon={Icon.Network}
+            actions={rowActions("Local IPv4", item.address)}
+          />
+        ))}
+        {local.ipv6.map((item) => (
+          <List.Item
+            key={`ipv6-${item.interfaceName}-${item.address}`}
+            title={item.address}
+            subtitle={`IPv6 · ${item.interfaceName}`}
+            icon={Icon.Network}
+            actions={rowActions("Local IPv6", item.address)}
+          />
+        ))}
+        {!local.ipv4.length && !local.ipv6.length ? (
+          <List.Item
+            title={isLocalLoading ? "Fetching…" : "No local addresses found"}
+            icon={Icon.Network}
+            actions={rowActions("Local IP")}
+          />
+        ) : null}
+      </List.Section>
+    </List>
   );
 }

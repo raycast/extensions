@@ -1,5 +1,14 @@
 # MyIP Changelog
 
+## [Improve IP lookup and address overview] - {PR_MERGE_DATE}
+
+- Display public and local IPv4 and IPv6 in a native list, with copy actions and clear unavailable states.
+- Choose ipify, IPIP, or a custom HTTPS endpoint for public IP lookup, with guidance when a lookup fails.
+- Respect Raycast proxy settings and improve IPv6-only network support.
+- Refresh public addresses independently using a five-minute cache and one-minute background checks; keep the selected menu bar address family stable and show manual refresh feedback.
+- Restore on-demand IP Lookup for both public address families using ipwho.is, with grouped network and approximate location details and rate-limit handling.
+- View additional adapters and addresses in the Advanced menu.
+
 ## [Rewrite the IP view] - 2026-12-15
 
 - Replace the list view with a two-line Internal IP / External IP view.
