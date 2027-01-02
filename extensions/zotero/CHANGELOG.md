@@ -1,5 +1,10 @@
 # Zotero Changelog
 
+## [Recent Papers Widget] - {PR_MERGE_DATE}
+
+- The optional Recent Papers widget reopens PDFs and items from Search Database in Zotero. You can clear its local history without changing your search order.
+- Search Database now uses Zotero’s red Z in both light and dark themes. The new icons use distinct filenames to avoid reusing the old magnifying glass.
+
 ## [Skip RSS Feeds] - 2026-12-07
 
 - Leave items from subscribed RSS feeds out of the search index. They were listed as My Library items and, with enough feed entries, made Search Zotero hit the 100 MB memory limit on every launch ([#34222](https://github.com/raycast/extensions/issues/34222))

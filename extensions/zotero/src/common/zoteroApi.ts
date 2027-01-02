@@ -1,5 +1,7 @@
 import { stat, readFile, writeFile, copyFile, rename } from "fs/promises";
-import { getPreferenceValues, environment, showToast, Toast, LocalStorage } from "@raycast/api";
+import { getPreferenceValues, environment, showToast, Toast } from "@raycast/api";
+import { getIncludedGroupLibraries } from "./groupLibraries";
+import { createHash } from "crypto";
 import type { LibraryRef } from "./library";
 import { USER_LIBRARY_NAME } from "./library";
 import type { CollectionRef } from "./collections";
@@ -196,11 +198,6 @@ WHERE itemNotes.parentItemID = :id
 const cachePath = utils.cachePath("zotero.json");
 const CACHE_VERSION = 9;
 
-// LocalStorage key holding the JSON array of group libraryIDs the user opted
-// into searching. The personal library is always searched; group libraries are
-// opt-in (default none) so a paper shared to a group no longer double-lists.
-const INCLUDED_GROUPS_KEY = "included_group_libraries";
-
 function stripNoteHtml(note?: string): string {
   if (!note) {
     return "";
@@ -276,11 +273,16 @@ const SLIM_INDEXES = [
 // sqlite3 missing) so the caller can fall back. Both paths are extension-owned
 // (never user-controlled), so the single-quote escaping below is only
 // defence-in-depth.
-export function buildSlimDb(sourcePath: string, slimPath: string): Buffer | null {
+export function buildSlimDb(sourcePath: string, slimPath: string, includeUserID = false): Buffer | null {
   try {
     const script = [
       `ATTACH '${sourcePath.replace(/'/g, "''")}' AS src;`,
       ...SLIM_TABLES.map(([t, where]) => `CREATE TABLE "${t}" AS SELECT * FROM src."${t}" ${where};`),
+      ...(includeUserID
+        ? [
+            "CREATE TABLE settings AS SELECT setting, key, value FROM src.settings WHERE setting='account' AND key='userID';",
+          ]
+        : []),
       ...SLIM_INDEXES.map((s) => `${s};`),
     ].join("\n");
     execFileSync("/usr/bin/sqlite3", [slimPath, script], { timeout: 30000 });
@@ -299,13 +301,13 @@ let dbSeq = 0;
 // Each ~471 MB library copied + loaded in parallel is what pushes the Raycast
 // worker over its memory limit; running them one at a time caps the footprint.
 let openChain: Promise<unknown> = Promise.resolve();
-function openDb(): Promise<SqlJsDatabase> {
-  const run = openChain.then(openDbImpl, openDbImpl);
+function openDb(includeUserID = false): Promise<SqlJsDatabase> {
+  const run = openChain.then(() => openDbImpl(includeUserID));
   openChain = run.catch(() => undefined);
   return run;
 }
 
-async function openDbImpl(): Promise<SqlJsDatabase> {
+async function openDbImpl(includeUserID: boolean): Promise<SqlJsDatabase> {
   const preferences: Preferences = getPreferenceValues();
   const f_path = resolveHome(preferences.zotero_path);
 
@@ -326,7 +328,7 @@ async function openDbImpl(): Promise<SqlJsDatabase> {
     const SQL = await initSqlJs({ wasmBinary });
 
     // Prefer the slim copy; fall back to the full database if slimming failed.
-    const slim = buildSlimDb(copyPath, slimPath);
+    const slim = buildSlimDb(copyPath, slimPath, includeUserID);
     return new SQL.Database(slim ?? readFileSync(copyPath));
   } finally {
     // The temp files are only needed while we read them into memory above.
@@ -408,33 +410,30 @@ function readLibraries(db: SqlJsDatabase): Map<number, LibraryRef> {
 
 // All libraries (personal + groups) in the database. Used by the UI to offer the
 // group libraries the user can opt into searching.
-export const getLibraries = async (): Promise<LibraryRef[]> => {
-  const db = await openDb();
-  const libs = [...readLibraries(db).values()];
-  db.close();
-  return libs;
-};
-
-export const getGroupLibraries = async (): Promise<LibraryRef[]> => {
-  return (await getLibraries()).filter((l) => l.type === "group");
-};
-
-// The set of group libraryIDs the user opted into searching (personal library is
-// always included; groups default to none).
-export const getIncludedGroupLibraries = async (): Promise<number[]> => {
-  const raw = await LocalStorage.getItem<string>(INCLUDED_GROUPS_KEY);
-  if (!raw) return [];
+export async function getLibraryContext() {
+  const preferences = getPreferenceValues<Preferences>();
+  const db = await openDb(preferences.recent_papers);
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(Number).filter((n) => !Number.isNaN(n)) : [];
-  } catch {
-    return [];
+    const libraries = [...readLibraries(db).values()];
+    let account: string | undefined;
+    if (preferences.recent_papers) {
+      // Only Search Database can detect a replacement database or account at the same path.
+      try {
+        const user = db.exec("SELECT value FROM settings WHERE setting='account' AND key='userID'")[0]?.values[0][0];
+        const { dev, ino, birthtimeMs } = await stat(resolveHome(preferences.zotero_path));
+        account = createHash("sha256")
+          .update(JSON.stringify([dev, ino, birthtimeMs, user]))
+          .digest("hex");
+      } catch {
+        // If identification fails, search still works and the recorder discards the previous snapshot.
+        console.warn("Could not identify the library for Recent Papers");
+      }
+    }
+    return { libraries, account };
+  } finally {
+    db.close();
   }
-};
-
-export const setIncludedGroupLibraries = async (ids: number[]): Promise<void> => {
-  await LocalStorage.setItem(INCLUDED_GROUPS_KEY, JSON.stringify(ids));
-};
+}
 
 export const getCollections = async (): Promise<CollectionRef[]> => {
   const db = await openDb();
@@ -611,7 +610,7 @@ async function getDataImpl(): Promise<RefData[]> {
 // 100 is far more than a user scans and keeps the render footprint bounded.
 export const MAX_RENDER_RESULTS = 100;
 
-export const searchResources = async (q: string, collection?: string): Promise<RefData[]> => {
+export const searchResources = async (q: string, collection?: string, account?: string): Promise<RefData[]> => {
   const preferences: Preferences = getPreferenceValues();
 
   async function updateCache(): Promise<RefData[]> {
@@ -626,6 +625,7 @@ export const searchResources = async (q: string, collection?: string): Promise<R
       const data = await getData();
       const fData = {
         version: CACHE_VERSION,
+        account,
         zotero_path: preferences.zotero_path,
         use_bibtex: preferences.use_bibtex,
         bibtex_search: preferences.bibtex_search,
@@ -656,17 +656,15 @@ export const searchResources = async (q: string, collection?: string): Promise<R
     const diffTime = Math.abs(now.getTime() - cacheTime.getTime());
 
     if (diffTime < 60000 * Number(preferences.cache_period)) {
-      // The cache is valid as long as the Zotero database has not been written
-      // since the cache was built. Comparing the source file's mtime is far
-      // cheaper than opening the database (a copy + slim rebuild) on every
-      // keystroke, and Zotero rewrites the file on any change so it never serves
-      // stale data.
+      // A replacement database can have an older mtime. When Recent Papers is enabled,
+      // only reuse results from the database and account identified at command startup.
       const sourceTime = await mtime(resolveHome(preferences.zotero_path));
       if (sourceTime < cacheTime) {
         const cacheBuffer = await readFile(cachePath);
         const fData = JSON.parse(cacheBuffer.toString());
         if (
           fData.version === CACHE_VERSION &&
+          (!preferences.recent_papers || (account && fData.account === account)) &&
           fData.zotero_path === preferences.zotero_path &&
           fData.use_bibtex === preferences.use_bibtex &&
           fData.bibtex_search === preferences.bibtex_search

@@ -36,6 +36,7 @@ type Props = {
   onCollectionChange: (value: string) => void;
   groupLibraries: LibraryRef[];
   includedGroups: number[];
+  onOpenPaper: (item: RefData, pdf?: string) => Promise<void>;
   onSaveGroups: (ids: number[]) => void;
   queryResults: RefData[][];
   isLoading: boolean;
@@ -232,11 +233,12 @@ export const View = ({
   groupLibraries,
   includedGroups,
   onSaveGroups,
+  onOpenPaper,
   queryResults,
   isLoading,
   onSearchTextChange,
   throttle,
-}: Props): JSX.Element => {
+}: Props) => {
   const [urls, onOpen] = useVisitedUrls();
   const preferences: Preferences = getPreferenceValues();
   return (
@@ -267,10 +269,11 @@ export const View = ({
             // Opens mark an entry as interacted for the "order by last opened"
             // preference; tracked regardless of the preference so history
             // exists as soon as it is turned on.
-            const trackOpen = () => recordInteraction(itemIdentity(item));
+            const trackOpen = (pdf?: string) =>
+              Promise.all([recordInteraction(itemIdentity(item)), onOpenPaper(item, pdf)]);
             const onOpenTracked = (url: string) => {
               onOpen(url);
-              trackOpen();
+              return trackOpen();
             };
             return (
               <List.Item
@@ -302,7 +305,7 @@ export const View = ({
                       <OpenPdfInSystemViewerAction
                         path={attachmentFilePath}
                         title="Open PDF in System Viewer"
-                        onTracked={trackOpen}
+                        onTracked={() => trackOpen()}
                       />
                     )}
                     {item.attachment?.key &&
@@ -312,11 +315,16 @@ export const View = ({
                         <Action.ShowInFinder
                           path={attachmentFilePath}
                           title="Show PDF in Finder"
-                          onShow={() => trackOpen()}
+                          onShow={() => recordInteraction(itemIdentity(item))}
                         />
                       )}
                     {secondaryAttachments(item).length > 0 && (
-                      <SecondaryPdfAction item={item} zoteroPath={preferences.zotero_path} onOpen={onOpen} />
+                      <SecondaryPdfAction
+                        item={item}
+                        zoteroPath={preferences.zotero_path}
+                        onOpen={onOpen}
+                        trackOpen={trackOpen}
+                      />
                     )}
                     <Action.OpenInBrowser
                       icon={Icon.Link}
@@ -389,7 +397,7 @@ function OpenPdfInSystemViewerAction({
 }: {
   path: string;
   title: string;
-  onTracked?: () => void;
+  onTracked: () => Promise<unknown>;
 }) {
   return (
     <Action
@@ -398,7 +406,7 @@ function OpenPdfInSystemViewerAction({
       onAction={async () => {
         try {
           await open(path);
-          onTracked?.();
+          await onTracked();
           closeMainWindow();
         } catch {
           await showHUD("Failed to open attachment");
@@ -414,18 +422,15 @@ function SecondaryPdfAction({
   item,
   zoteroPath,
   onOpen,
+  trackOpen,
 }: {
   item: RefData;
   zoteroPath: string;
   onOpen: (url: string) => void;
+  trackOpen: (pdf: string) => Promise<unknown>;
 }) {
   const { push } = useNavigation();
   const secondaries = secondaryAttachments(item);
-  const trackOpen = () => recordInteraction(itemIdentity(item));
-  const onOpenTracked = (url: string) => {
-    onOpen(url);
-    trackOpen();
-  };
   if (secondaries.length === 1) {
     const s = secondaries[0];
     const p = attachmentPath(s, zoteroPath);
@@ -436,13 +441,24 @@ function SecondaryPdfAction({
           title="Open Secondary PDF"
           shortcut={openSecondaryPdfShortcut}
           url={zoteroOpenPdfUri(item, s.key)}
-          onOpen={onOpenTracked}
+          onOpen={(url) => {
+            onOpen(url);
+            return trackOpen(s.key);
+          }}
         />
         {p && (
-          <OpenPdfInSystemViewerAction path={p} title="Open Secondary PDF in System Viewer" onTracked={trackOpen} />
+          <OpenPdfInSystemViewerAction
+            path={p}
+            title="Open Secondary PDF in System Viewer"
+            onTracked={() => trackOpen(s.key)}
+          />
         )}
         {p && isAbsolute(p) && (
-          <Action.ShowInFinder path={p} title="Show Secondary PDF in Finder" onShow={() => trackOpen()} />
+          <Action.ShowInFinder
+            path={p}
+            title="Show Secondary PDF in Finder"
+            onShow={() => recordInteraction(itemIdentity(item))}
+          />
         )}
       </>
     );
@@ -453,7 +469,15 @@ function SecondaryPdfAction({
       title="Open Secondary PDF"
       shortcut={openSecondaryPdfShortcut}
       onAction={() =>
-        push(<SecondaryPdfList item={item} secondaries={secondaries} zoteroPath={zoteroPath} onOpen={onOpen} />)
+        push(
+          <SecondaryPdfList
+            item={item}
+            secondaries={secondaries}
+            zoteroPath={zoteroPath}
+            onOpen={onOpen}
+            trackOpen={trackOpen}
+          />,
+        )
       }
     />
   );
@@ -464,17 +488,14 @@ function SecondaryPdfList({
   secondaries,
   zoteroPath,
   onOpen,
+  trackOpen,
 }: {
   item: RefData;
   secondaries: Attachment[];
   zoteroPath: string;
   onOpen: (url: string) => void;
+  trackOpen: (pdf: string) => Promise<unknown>;
 }) {
-  const trackOpen = () => recordInteraction(itemIdentity(item));
-  const onOpenTracked = (url: string) => {
-    onOpen(url);
-    trackOpen();
-  };
   return (
     <List searchBarPlaceholder="Search PDFs...">
       {secondaries.map((s) => {
@@ -491,11 +512,24 @@ function SecondaryPdfList({
                   icon={Icon.ArrowRightCircleFilled}
                   title="Open PDF"
                   url={zoteroOpenPdfUri(item, s.key)}
-                  onOpen={onOpenTracked}
+                  onOpen={(url) => {
+                    onOpen(url);
+                    return trackOpen(s.key);
+                  }}
                 />
-                {p && <OpenPdfInSystemViewerAction path={p} title="Open PDF in System Viewer" onTracked={trackOpen} />}
+                {p && (
+                  <OpenPdfInSystemViewerAction
+                    path={p}
+                    title="Open PDF in System Viewer"
+                    onTracked={() => trackOpen(s.key)}
+                  />
+                )}
                 {p && isAbsolute(p) && (
-                  <Action.ShowInFinder path={p} title="Show PDF in Finder" onShow={() => trackOpen()} />
+                  <Action.ShowInFinder
+                    path={p}
+                    title="Show PDF in Finder"
+                    onShow={() => recordInteraction(itemIdentity(item))}
+                  />
                 )}
               </ActionPanel>
             }

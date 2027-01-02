@@ -1,6 +1,6 @@
 # Raycast Search Zotero
 
-This extension brings [Zotero](https://www.zotero.org/) search to raycast!
+This community extension lets you search your local [Zotero](https://www.zotero.org/) library in Raycast.
 
 ![A screenshot of searching via raycast](./media/menu.png)
 
@@ -159,6 +159,18 @@ PDF file will be opened, matching Zotero's native behavior. The remaining pdfs o
 "Open Secondary PDF" action (`⌘⇧↵`): with exactly two pdfs it opens the secondary one directly,
 with more it shows a list of them.
 
+## Recent Papers widget
+
+Enable **Recent Papers** in the extension preferences and add the widget in **Manage Widgets**. Open a paper in **Search Database** to add it. The widget starts empty, even if you already use **Order by Last Opened**.
+
+Click a row to reopen the PDF in Zotero. If you opened a secondary PDF, the row returns to that attachment. Opening a Zotero item or its original link saves the primary PDF when available. If there is no PDF, the row selects the item in Zotero. Opening a PDF in the system viewer also counts. Copying a citation or revealing a file in Finder leaves the widget unchanged.
+
+The widget keeps the last 12 distinct papers opened from **Search Database**, newest first. It stores shortened titles, Zotero identifiers and hashes that distinguish the database and account locally. It reads only this snapshot and your library preferences. It never scans the library or checks whether an attachment still exists. Raycast can briefly show the previous card while it refreshes. Use **Refresh Recent Papers** to reload it.
+
+Excluding a group removes its papers. Changing **Zotero Path** or disabling **Recent Papers** hides the list on refresh. The next successful **Search Database** launch with those settings discards the old snapshot. If you switch accounts or replace the database at the same path, run **Search Database** before using the widget so it can detect the change.
+
+Choose **Clear Recent Papers** in the widget actions to remove the snapshot immediately, even when recording is off. This leaves Zotero and **Order by Last Opened** unchanged.
+
 ## Group libraries
 
 By default, only your personal library is searched, so a reference shared to a group does not
@@ -173,3 +185,7 @@ action opens them in the Zotero app.
 ## Relative Linked Attachments
 
 PDFs stored relative to Zotero’s **Linked Attachment Base Directory** are resolved automatically for both primary and secondary attachments. The extension reads that setting from the Zotero profile matching the configured Zotero data directory. If no matching profile is available, or matching profiles specify conflicting base directories, the relative file remains unresolved. Imported `storage:` attachments and absolute linked paths retain their existing behavior.
+
+## Icon
+
+In Root Search, look for **Search Database** with the Zotero subtitle and a red Z. Raycast selects the light or dark version of the [Zotero macOS icon](https://github.com/zotero/zotero/blob/3461bb6be9bcbb428a6ebb39b7da027ae571be7c/app/mac/Contents/Resources/Assets.car) to match your Raycast theme. Zotero is a registered trademark of the [Corporation for Digital Scholarship](https://www.zotero.org/support/terms/trademark).

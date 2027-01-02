@@ -1,10 +1,7 @@
-import {
-  searchResources,
-  getCollections,
-  getLibraries,
-  getIncludedGroupLibraries,
-  setIncludedGroupLibraries,
-} from "./common/zoteroApi";
+import { getPreferenceValues } from "@raycast/api";
+import { searchResources, getCollections, getLibraryContext } from "./common/zoteroApi";
+import { getIncludedGroupLibraries, setIncludedGroupLibraries } from "./common/groupLibraries";
+import { createRecorder } from "./common/recentPapers";
 import type { LibraryRef } from "./common/library";
 import { visibleCollectionOptions, type CollectionRef, type CollectionOption } from "./common/collections";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +20,13 @@ export default function MyView() {
   // searchResources (before the render cap), not by post-filtering the results.
   const textRef = useRef("");
   const collectionRef = useRef("All");
-  const store = useStore(["results"], (_, q) => searchResources(q as string, collectionRef.current), true);
+  const { recent_papers } = getPreferenceValues<Preferences>();
+  const recorder = useRef<ReturnType<typeof createRecorder>>(undefined);
+  const store = useStore(
+    ["results"],
+    (_, q) => searchResources(q as string, collectionRef.current, recorder.current?.account),
+    true,
+  );
   const [collectionOptions, setCollectionOptions] = useState<CollectionOption[]>([]);
   const [collection, setCollection] = useState("All");
   const [groupLibraries, setGroupLibraries] = useState<LibraryRef[]>([]);
@@ -36,18 +39,20 @@ export default function MyView() {
 
   useEffect(() => {
     const init = async () => {
-      const [cols, libraries, included] = await Promise.all([
+      const [cols, { libraries, account }, included] = await Promise.all([
         getCollections(),
-        getLibraries(),
+        getLibraryContext(),
         getIncludedGroupLibraries(),
       ]);
+      recorder.current = createRecorder(libraries, account);
+      await recorder.current.prune();
       allCollectionsRef.current = cols;
       librariesRef.current = libraries;
       const names = new Map(libraries.map((l) => [l.id, l.name]));
       setCollectionOptions(visibleCollectionOptions(cols, allowedLibraryIds(libraries, included), names));
       setGroupLibraries(libraries.filter((l) => l.type === "group"));
       setIncludedGroups(included);
-      await store.runQuery("");
+      await store.runQuery(textRef.current);
     };
 
     init();
@@ -67,8 +72,10 @@ export default function MyView() {
       }}
       groupLibraries={groupLibraries}
       includedGroups={includedGroups}
+      onOpenPaper={(item, pdf) => recorder.current?.record(item, pdf)}
       onSaveGroups={async (ids) => {
         await setIncludedGroupLibraries(ids);
+        await recorder.current?.prune();
         const libraries = librariesRef.current;
         const names = new Map(libraries.map((l) => [l.id, l.name]));
         const options = visibleCollectionOptions(allCollectionsRef.current, allowedLibraryIds(libraries, ids), names);
@@ -84,7 +91,8 @@ export default function MyView() {
       }}
       onSearchTextChange={(text) => {
         textRef.current = text;
-        store.runQuery(text);
+        // Early keystrokes must wait for the account before consulting the search cache.
+        if (!recent_papers || recorder.current) store.runQuery(text);
       }}
       throttle
     />
