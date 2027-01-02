@@ -44,16 +44,17 @@ describe("replaceFirstScoped", () => {
     expect(updated).toContain("alias gs='git stash'");
   });
 
-  it("falls back to a unique whole-file match when the section cannot be located", () => {
-    const { content: updated, found } = replaceFirstScoped(
-      content,
-      "Nonexistent",
-      aliasPattern("ll"),
-      () => "",
-      aliasLine("ll"),
-    );
-    expect(found).toBe(true);
-    expect(updated).not.toContain("alias ll='ls -la'");
+  it("refuses to silently target another section when the named section cannot be located", () => {
+    const {
+      content: updated,
+      found,
+      reason,
+      candidates,
+    } = replaceFirstScoped(content, "Nonexistent", aliasPattern("ll"), () => "", aliasLine("ll"));
+    expect(found).toBe(false);
+    expect(reason).toBe("stale");
+    expect(updated).toBe(content);
+    expect(candidates).toEqual([{ lineNumber: 6, section: "Second", rawLine: "alias ll='ls -la'" }]);
   });
 
   it("reports found: false without altering content when nothing matches", () => {

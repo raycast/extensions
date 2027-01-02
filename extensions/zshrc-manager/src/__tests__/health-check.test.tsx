@@ -1,6 +1,7 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { showToast, Toast } from "@raycast/api";
 import HealthCheck from "../health-check";
 import type { LogicalSection } from "../lib/parse-zshrc";
 
@@ -24,15 +25,17 @@ vi.mock("../lib/zsh", () => ({
 // Mock validation module
 vi.mock("../utils/validation", () => ({
   detectDuplicates: vi.fn(() => ({ duplicates: [], totalDuplicates: 0 })),
+  detectDuplicateExports: vi.fn(() => ({ duplicates: [], totalDuplicates: 0 })),
   detectBrokenSources: vi.fn(() => Promise.resolve({ brokenSources: [], totalBroken: 0 })),
 }));
 
 // Import after mocks
 import { useZshrcLoader } from "../hooks/useZshrcLoader";
-import { detectDuplicates, detectBrokenSources } from "../utils/validation";
+import { detectDuplicates, detectDuplicateExports, detectBrokenSources } from "../utils/validation";
 
 const mockUseZshrcLoader = vi.mocked(useZshrcLoader);
 const mockDetectDuplicates = vi.mocked(detectDuplicates);
+const mockDetectDuplicateExports = vi.mocked(detectDuplicateExports);
 const mockDetectBrokenSources = vi.mocked(detectBrokenSources);
 
 // Helper to create mock sections
@@ -91,6 +94,7 @@ describe("HealthCheck", () => {
     });
 
     mockDetectDuplicates.mockReturnValue({ duplicates: [], totalDuplicates: 0 });
+    mockDetectDuplicateExports.mockReturnValue({ duplicates: [], totalDuplicates: 0 });
     mockDetectBrokenSources.mockResolvedValue({ brokenSources: [], totalBroken: 0 });
   });
 
@@ -420,7 +424,39 @@ describe("HealthCheck", () => {
   });
 
   describe("refresh functionality", () => {
-    it("should provide refresh function from hook", async () => {
+    it("should transition the refresh toast from Animated to Success and Failure after loading completes", async () => {
+      const toastHandle = {
+        style: Toast.Style.Animated,
+        title: "Running health check...",
+        message: undefined as string | undefined,
+      };
+      vi.mocked(showToast).mockResolvedValue(toastHandle as unknown as Toast);
+
+      // Start on a load error row so Retry Health Check triggers handleRefresh
+      mockUseZshrcLoader.mockReturnValue({
+        sections: [],
+        isLoading: false,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: new Error("Initial error"),
+      });
+
+      const { rerender } = render(<HealthCheck />);
+
+      const retryButton = await screen.findByText("Retry Health Check");
+      fireEvent.click(retryButton);
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
+
+      // Transition through loading -> settled healthy
+      mockUseZshrcLoader.mockReturnValue({
+        sections: mockSections,
+        isLoading: true,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: null,
+      });
+      rerender(<HealthCheck />);
+
       mockUseZshrcLoader.mockReturnValue({
         sections: mockSections,
         isLoading: false,
@@ -428,13 +464,59 @@ describe("HealthCheck", () => {
         isFromCache: false,
         lastError: null,
       });
+      rerender(<HealthCheck />);
 
-      render(<HealthCheck />);
+      await waitFor(() => {
+        expect(toastHandle.style).toBe(Toast.Style.Success);
+        expect(toastHandle.title).toBe("Health check complete");
+        expect(toastHandle.message).toBe("No issues found");
+      });
 
-      // Verify component renders and refresh function is available
-      expect(screen.getByText("Health Check")).toBeInTheDocument();
-      expect(mockRefresh).toBeDefined();
-      expect(typeof mockRefresh).toBe("function");
+      // Now trigger Refresh from an issue row and fail on reload
+      mockDetectDuplicates.mockReturnValue({
+        duplicates: [{ name: "ll", count: 2, sections: ["General"] }],
+        totalDuplicates: 1,
+      });
+      mockUseZshrcLoader.mockReturnValue({
+        sections: [createMockSection("General", 1, 10, "alias ll='ls -la'\nalias ll='ls -l'", { aliasCount: 2 })],
+        isLoading: false,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: null,
+      });
+      rerender(<HealthCheck />);
+
+      toastHandle.style = Toast.Style.Animated;
+      toastHandle.title = "Running health check...";
+      toastHandle.message = undefined;
+
+      const refreshButton = await screen.findByText("Refresh");
+      fireEvent.click(refreshButton);
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(2));
+
+      mockUseZshrcLoader.mockReturnValue({
+        sections: [],
+        isLoading: true,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: null,
+      });
+      rerender(<HealthCheck />);
+
+      mockUseZshrcLoader.mockReturnValue({
+        sections: [],
+        isLoading: false,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: new Error("Disk read failed"),
+      });
+      rerender(<HealthCheck />);
+
+      await waitFor(() => {
+        expect(toastHandle.style).toBe(Toast.Style.Failure);
+        expect(toastHandle.title).toBe("Health check incomplete");
+        expect(toastHandle.message).toBe("Disk read failed");
+      });
     });
   });
 
@@ -476,7 +558,7 @@ describe("HealthCheck", () => {
       });
     });
 
-    it("should handle error in broken source detection", async () => {
+    it("should surface an error state rather than All Clear when broken source detection fails", async () => {
       mockDetectBrokenSources.mockRejectedValue(new Error("Detection failed"));
 
       mockUseZshrcLoader.mockReturnValue({
@@ -489,9 +571,26 @@ describe("HealthCheck", () => {
 
       render(<HealthCheck />);
 
-      // Should still render without crashing
       await waitFor(() => {
-        expect(screen.getByText("Health Check")).toBeInTheDocument();
+        expect(screen.getByText("Could not complete health check")).toBeInTheDocument();
+        expect(screen.queryByText("Your configuration looks healthy!")).not.toBeInTheDocument();
+      });
+    });
+
+    it("should surface loader errors rather than All Clear", async () => {
+      mockUseZshrcLoader.mockReturnValue({
+        sections: [],
+        isLoading: false,
+        refresh: mockRefresh,
+        isFromCache: false,
+        lastError: new Error("Permission denied"),
+      });
+
+      render(<HealthCheck />);
+
+      await waitFor(() => {
+        expect(screen.getByText("Could not complete health check")).toBeInTheDocument();
+        expect(screen.queryByText("Your configuration looks healthy!")).not.toBeInTheDocument();
       });
     });
   });

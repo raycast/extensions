@@ -6,15 +6,15 @@
  * surfaces cannot drift apart in actions or secret handling again.
  */
 
-import { List, Icon, Color, ActionPanel } from "@raycast/api";
+import { List, Icon, Color, ActionPanel, useNavigation } from "@raycast/api";
 import { MODERN_COLORS } from "../constants";
-import type { LogicalSection } from "./parse-zshrc";
+import { resolvePhysicalLine, type LogicalSection } from "./parse-zshrc";
 import { truncateValueMiddle } from "../utils/formatters";
 import { shellQuoteSingle, stripSurroundingQuotes } from "../utils/shell-escape";
 import { isSecretName, maskValue } from "../utils/secrets";
 import {
-  parseAliases,
-  parseExports,
+  parseAliasesWithLocation,
+  parseExportsWithLocation,
   parseFunctions,
   parsePlugins,
   parseSources,
@@ -26,6 +26,7 @@ import {
 } from "../utils/parsers";
 import { SharedActionsSection } from "./shared-actions";
 import { deleteItem } from "./delete-item";
+import { DisambiguateTargetView } from "./disambiguate";
 import { deriveLabel, disambiguate } from "./labels";
 import EditAlias, { aliasConfig } from "../edit-alias";
 import EditExport, { exportConfig } from "../edit-export";
@@ -54,6 +55,10 @@ export interface SearchResult {
   section: string;
   /** 0-based instance of the section label (labels are not unique) */
   sectionOccurrence: number;
+  /** Exact 1-based physical line number in the file (aliases & exports) */
+  lineNumber?: number | undefined;
+  /** SHA-256 content revision when this result was parsed */
+  fileRevision?: string | undefined;
   /** Whether the value should be masked in the list */
   isSecret: boolean;
 }
@@ -83,7 +88,8 @@ export function createSearchResults(sections: readonly LogicalSection[]): Search
   sections.forEach((section) => {
     currentSectionOccurrence = labelInstances.get(section.label) ?? 0;
     labelInstances.set(section.label, currentSectionOccurrence + 1);
-    parseAliases(section.content).forEach((alias) => {
+    parseAliasesWithLocation(section.content).forEach((alias) => {
+      const physicalLine = resolvePhysicalLine(section, alias.line);
       results.push({
         ...makeIdentity("alias", section.label, alias.name),
         type: "alias",
@@ -96,15 +102,18 @@ export function createSearchResults(sections: readonly LogicalSection[]): Search
         value: alias.command,
         rawValue: alias.command,
         section: section.label,
+        ...(physicalLine !== undefined ? { lineNumber: physicalLine } : {}),
+        ...(section.revision !== undefined ? { fileRevision: section.revision } : {}),
         isSecret: false,
       });
     });
 
-    parseExports(section.content).forEach((exp) => {
+    parseExportsWithLocation(section.content).forEach((exp) => {
       const secret = isSecretName(exp.variable);
       // The parser keeps the raw right-hand side verbatim (quotes included);
       // display, masking and Copy Value want the value itself
       const value = stripSurroundingQuotes(exp.value);
+      const physicalLine = resolvePhysicalLine(section, exp.line);
       results.push({
         ...makeIdentity("export", section.label, exp.variable),
         type: "export",
@@ -122,6 +131,8 @@ export function createSearchResults(sections: readonly LogicalSection[]): Search
         value,
         rawValue: exp.value,
         section: section.label,
+        ...(physicalLine !== undefined ? { lineNumber: physicalLine } : {}),
+        ...(section.revision !== undefined ? { fileRevision: section.revision } : {}),
         isSecret: secret,
       });
     });
@@ -392,6 +403,7 @@ export function SearchResultListItem({
   showSubtitle = true,
   onVisit,
 }: SearchResultListItemProps) {
+  const { push } = useNavigation();
   const displaySubtitle =
     result.isSecret && !revealed ? maskValue(result.subtitle) : truncateValueMiddle(result.subtitle, 50);
   // Section appears exactly once: in the pane's metadata when it is
@@ -411,6 +423,8 @@ export function SearchResultListItem({
         existingCommand={result.value}
         sectionLabel={result.section}
         sectionOccurrence={result.sectionOccurrence}
+        lineNumber={result.lineNumber}
+        fileRevision={result.fileRevision}
         onSave={refresh}
       />
     ) : result.type === "export" ? (
@@ -419,6 +433,8 @@ export function SearchResultListItem({
         existingValue={result.rawValue}
         sectionLabel={result.section}
         sectionOccurrence={result.sectionOccurrence}
+        lineNumber={result.lineNumber}
+        fileRevision={result.fileRevision}
         onSave={refresh}
       />
     ) : undefined;
@@ -427,10 +443,38 @@ export function SearchResultListItem({
   const onDelete = deleteConfig
     ? async () => {
         try {
-          await deleteItem(result.name, deleteConfig, false, result.section, result.sectionOccurrence);
-          refresh();
+          const deleted = await deleteItem(result.name, deleteConfig, false, result.section, result.sectionOccurrence, {
+            lineNumber: result.lineNumber,
+            expectedRevision: result.fileRevision,
+            onDisambiguate: (ctx) => {
+              refresh();
+              push(
+                <DisambiguateTargetView
+                  title={`Choose ${deleteConfig.itemTypeCapitalized} to Delete: ${result.name}`}
+                  actionLabel={`Delete This ${deleteConfig.itemTypeCapitalized}`}
+                  destructive={true}
+                  reason={ctx.reason}
+                  itemName={result.name}
+                  itemType={result.type === "export" ? "export" : "alias"}
+                  candidates={ctx.candidates}
+                  freshRevision={ctx.freshRevision}
+                  onRefresh={refresh}
+                  onSelect={async (candidate, freshRevision) => {
+                    const ok = await deleteItem(result.name, deleteConfig, true, candidate.section, 0, {
+                      lineNumber: candidate.lineNumber,
+                      expectedRevision: freshRevision,
+                      suppressErrorToast: true,
+                    });
+                    if (ok) refresh();
+                  }}
+                />,
+              );
+            },
+          });
+          if (deleted) refresh();
         } catch {
-          // Error already shown in deleteItem
+          // Refresh in case the failure was a stale file revision
+          refresh();
         }
       }
     : undefined;

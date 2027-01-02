@@ -1,14 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import type { ReactElement } from "react";
-import { parseAliases } from "./utils/parsers";
+import { parseAliasesWithLocation } from "./utils/parsers";
 import { truncateValueMiddle } from "./utils/formatters";
 import EditAlias, { aliasConfig } from "./edit-alias";
 import { MODERN_COLORS } from "./constants";
 import { ListViewController, type FilterableItem, type ItemWarning } from "./lib/list-view-controller";
 import { deleteItem } from "./lib/delete-item";
+import { DisambiguateTargetView } from "./lib/disambiguate";
 import { findShadowedExecutable } from "./lib/resolve";
 import { SharedActionsSection } from "./lib/shared-actions";
 import { shellQuoteSingle } from "./utils/shell-escape";
+import { areMutuallyExclusiveBranches } from "./utils/validation";
 
 /**
  * Alias item interface
@@ -16,6 +18,7 @@ import { shellQuoteSingle } from "./utils/shell-escape";
 interface AliasItem extends FilterableItem {
   name: string;
   command: string;
+  conditionalBranch?: string | undefined;
 }
 
 interface AliasesProps {
@@ -28,13 +31,15 @@ interface AliasesProps {
  * shadow a real executable on PATH
  */
 export function generateAliasWarning(alias: AliasItem, allAliases: AliasItem[]): ItemWarning | null {
-  // Check for duplicates
-  const duplicates = allAliases.filter((a) => a.name === alias.name);
-  if (duplicates.length > 1) {
-    const otherSections = duplicates
-      .filter((d) => d !== alias)
-      .map((d) => d.section)
-      .join(", ");
+  // Check for duplicates (excluding definitions in opposing branches of the same conditional)
+  const conflicting = allAliases.filter(
+    (a) =>
+      a !== alias &&
+      a.name === alias.name &&
+      !areMutuallyExclusiveBranches(alias.conditionalBranch, a.conditionalBranch),
+  );
+  if (conflicting.length > 0) {
+    const otherSections = Array.from(new Set(conflicting.map((d) => d.section))).join(", ");
     return {
       type: "duplicate",
       message: `Duplicate alias: also defined in ${otherSections}`,
@@ -61,6 +66,8 @@ export function generateAliasWarning(alias: AliasItem, allAliases: AliasItem[]):
  * Aliases management command for zshrc content
  */
 export default function Aliases({ searchBarAccessory }: AliasesProps) {
+  const { push } = useNavigation();
+
   return (
     <ListViewController<AliasItem>
       commandName="Aliases"
@@ -70,7 +77,7 @@ export default function Aliases({ searchBarAccessory }: AliasesProps) {
       tintColor={MODERN_COLORS.success}
       itemType="alias"
       itemTypePlural="aliases"
-      parser={parseAliases}
+      parser={parseAliasesWithLocation}
       searchFields={["name", "command", "section"]}
       searchBarAccessory={searchBarAccessory}
       warningGenerator={generateAliasWarning}
@@ -160,6 +167,8 @@ Aliases are shortcuts that allow you to run longer commands with shorter names. 
                   existingCommand={alias.command}
                   sectionLabel={alias.section}
                   sectionOccurrence={alias._sectionOccurrence}
+                  lineNumber={alias.lineNumber}
+                  fileRevision={alias.fileRevision}
                   onSave={() => {
                     visitItem?.(alias);
                     refresh();
@@ -169,10 +178,45 @@ Aliases are shortcuts that allow you to run longer commands with shorter names. 
               deleteTitle: "Delete Alias",
               onDelete: async () => {
                 try {
-                  await deleteItem(alias.name, aliasConfig, false, alias.section, alias._sectionOccurrence);
-                  refresh();
+                  const deleted = await deleteItem(
+                    alias.name,
+                    aliasConfig,
+                    false,
+                    alias.section,
+                    alias._sectionOccurrence,
+                    {
+                      lineNumber: alias.lineNumber,
+                      expectedRevision: alias.fileRevision,
+                      onDisambiguate: (ctx) => {
+                        refresh();
+                        push(
+                          <DisambiguateTargetView
+                            title={`Choose Alias to Delete: ${alias.name}`}
+                            actionLabel="Delete This Alias"
+                            destructive={true}
+                            reason={ctx.reason}
+                            itemName={alias.name}
+                            itemType="alias"
+                            candidates={ctx.candidates}
+                            freshRevision={ctx.freshRevision}
+                            onRefresh={refresh}
+                            onSelect={async (candidate, freshRevision) => {
+                              const ok = await deleteItem(alias.name, aliasConfig, true, candidate.section, 0, {
+                                lineNumber: candidate.lineNumber,
+                                expectedRevision: freshRevision,
+                                suppressErrorToast: true,
+                              });
+                              if (ok) refresh();
+                            }}
+                          />,
+                        );
+                      },
+                    },
+                  );
+                  if (deleted) refresh();
                 } catch {
-                  // Error already shown in deleteItem
+                  // Refresh in case the failure was a stale file revision
+                  refresh();
                 }
               },
               copyName: alias.name,

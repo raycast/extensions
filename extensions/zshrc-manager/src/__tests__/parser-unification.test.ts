@@ -148,15 +148,13 @@ describe("parser unification", () => {
       expect(wholeFile.autoloads.map((a) => a.function)).toEqual(["compinit"]);
     });
 
-    it("top-level function definitions become sections, not view entries", () => {
-      // Deliberate, pre-existing behavior kept by the unification:
-      // `my_func() {` at section level is a function-style section marker.
-      // No view lists it as an entry; it navigates as a section instead.
+    it("top-level function definitions remain visible as function entries in their enclosing section", () => {
+      // Normal multiline functions (`my_func() { ... }`) are parsed as function
+      // entries rather than swallowed as section dividers, so Functions view,
+      // section counts, and whole-file extraction all agree.
       const labels = sections.map((s) => s.label);
-      expect(labels).toContain("my_func");
-      expect(viaSections(parseFunctions).some((f) => f.name === "my_func")).toBe(false);
-      // The registry still extracts it from raw (whole-file) content for
-      // whole-file surfaces:
+      expect(labels).not.toContain("my_func");
+      expect(viaSections(parseFunctions).map((f) => f.name)).toContain("my_func");
       expect(
         extractEntries(CORPUS)
           .functions.map((f) => f.name)

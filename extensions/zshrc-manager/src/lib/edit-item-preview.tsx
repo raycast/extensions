@@ -18,6 +18,8 @@ import { readZshrcFileRaw } from "./zsh";
 export interface DiffPreviewViewProps {
   existingKey?: string | undefined;
   sectionOccurrence?: number | undefined;
+  lineNumber?: number | undefined;
+  fileRevision?: string | undefined;
   currentKey: string;
   currentValue: string;
   currentSection: string;
@@ -34,6 +36,8 @@ export interface DiffPreviewViewProps {
 export function DiffPreviewView({
   existingKey,
   sectionOccurrence,
+  lineNumber,
+  fileRevision,
   currentKey,
   currentValue,
   currentSection,
@@ -84,6 +88,8 @@ Please provide a name for the new section to preview changes.
         existingKey,
         originalSection,
         sectionOccurrence,
+        lineNumber,
+        expectedRevision: fileRevision,
       });
 
       // Compute the diff
@@ -123,6 +129,8 @@ ${error instanceof Error ? error.message : "Unknown error occurred"}
     originalSection,
     existingKey,
     sectionOccurrence,
+    lineNumber,
+    fileRevision,
     config,
     isEditing,
   ]);

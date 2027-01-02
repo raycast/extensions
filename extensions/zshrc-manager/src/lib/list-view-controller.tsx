@@ -12,7 +12,8 @@ import { useFrecencySorting } from "@raycast/utils";
 import { useZshrcLoader } from "../hooks/useZshrcLoader";
 import { useZshrcFilter } from "../hooks/useZshrcFilter";
 import { truncateValueMiddle } from "../utils/formatters";
-import type { LogicalSection } from "./parse-zshrc";
+import { resolvePhysicalLine, type LogicalSection } from "./parse-zshrc";
+import { createConditionalState, type ConditionalState } from "./pattern-registry";
 import { DetailToggleContext, SharedActionsSection } from "./shared-actions";
 
 /**
@@ -40,6 +41,10 @@ export type WarningGenerator<T extends FilterableItem> = (item: T, allItems: T[]
 export interface FilterableItem {
   section: string;
   sectionStartLine: number;
+  /** Exact 1-based physical line number in the file (when supplied by parser) */
+  lineNumber?: number | undefined;
+  /** SHA-256 content revision of the file when this item was loaded */
+  fileRevision?: string | undefined;
   /** Stable unique ID assigned during parsing (used for React keys) */
   _stableId?: number;
   /** 0-based instance of the section label (labels are not unique) */
@@ -97,7 +102,7 @@ export interface ListViewConfig<T extends FilterableItem> {
   /** Item type name (plural) */
   itemTypePlural: string;
   /** Parser function to extract items from section content */
-  parser: (content: string) => ReadonlyArray<Partial<T>> | Array<Partial<T>>;
+  parser: (content: string, conditionalState?: ConditionalState) => ReadonlyArray<Partial<T>> | Array<Partial<T>>;
   /** Fields to search on */
   searchFields: string[];
   /** Generate markdown for overview section */
@@ -168,21 +173,26 @@ export function ListViewController<T extends FilterableItem>(config: ListViewCon
   const postProcessedItems = useMemo(() => {
     let stableIdCounter = 0;
     const labelInstances = new Map<string, number>();
+    const conditionalState = createConditionalState();
     const allItemsRaw = (sections || []).flatMap((section: LogicalSection) => {
       // Labels are not unique: track which same-labeled instance this is so
       // edit/delete can resolve the exact section the item came from
       const sectionOccurrence = labelInstances.get(section.label) ?? 0;
       labelInstances.set(section.label, sectionOccurrence + 1);
-      return parser(section.content).map(
-        (item) =>
-          ({
-            ...item,
-            section: section.label,
-            sectionStartLine: section.startLine,
-            _stableId: stableIdCounter++,
-            _sectionOccurrence: sectionOccurrence,
-          }) as T,
-      );
+      return parser(section.content, conditionalState).map((item) => {
+        const rawLine = (item as { line?: unknown }).line;
+        const localLine = typeof rawLine === "number" ? rawLine : undefined;
+        const physicalLine = localLine !== undefined ? resolvePhysicalLine(section, localLine) : undefined;
+        return {
+          ...item,
+          section: section.label,
+          sectionStartLine: section.startLine,
+          ...(physicalLine !== undefined ? { lineNumber: physicalLine } : {}),
+          ...(section.revision !== undefined ? { fileRevision: section.revision } : {}),
+          _stableId: stableIdCounter++,
+          _sectionOccurrence: sectionOccurrence,
+        } as T;
+      });
     });
     return postProcessItems ? postProcessItems(allItemsRaw) : allItemsRaw;
   }, [sections, parser, postProcessItems]);

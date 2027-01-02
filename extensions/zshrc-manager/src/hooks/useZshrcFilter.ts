@@ -71,18 +71,22 @@ export function useZshrcFilter<T extends FilterableItem>(items: T[], searchField
   }, [items, searchText, searchFields]);
 
   const grouped = useMemo(() => {
-    const result: Record<string, T[]> = {};
+    const bucketMap = new Map<string, T[]>();
     filtered.forEach((item) => {
       const section = item.section;
-      if (!result[section]) {
-        result[section] = [];
+      const existing = bucketMap.get(section);
+      if (existing) {
+        existing.push(item);
+      } else {
+        bucketMap.set(section, [item]);
       }
-      result[section]?.push(item);
     });
 
-    // Sort sections alphabetically, but put "Unlabeled" and "Uncategorized" at the end
-    const sortedResult: Record<string, T[]> = {};
-    const sortedKeys = Object.keys(result).sort((a, b) => {
+    // Sort sections alphabetically, but put "Unlabeled" and "Uncategorized" at the end.
+    // Use a null-prototype object so section names like "constructor", "toString", or
+    // "__proto__" never collide with Object.prototype properties.
+    const sortedResult: Record<string, T[]> = Object.create(null);
+    const sortedKeys = Array.from(bucketMap.keys()).sort((a, b) => {
       const aIsSpecial = a === "Unlabeled" || a === "Uncategorized";
       const bIsSpecial = b === "Unlabeled" || b === "Uncategorized";
       if (aIsSpecial && !bIsSpecial) return 1;
@@ -90,7 +94,7 @@ export function useZshrcFilter<T extends FilterableItem>(items: T[], searchField
       return a.localeCompare(b);
     });
     for (const key of sortedKeys) {
-      sortedResult[key] = result[key]!;
+      sortedResult[key] = bucketMap.get(key)!;
     }
     return sortedResult;
   }, [filtered]);

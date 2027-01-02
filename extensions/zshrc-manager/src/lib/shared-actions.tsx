@@ -11,9 +11,11 @@
  */
 
 import { Action, ActionPanel, Icon, showToast, Toast, confirmAlert, Alert, Clipboard } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { undoLastChange, getHistory, getUndoCount } from "./history";
-import { restoreFromBackup, getZshrcPath, getBackupPath } from "./zsh";
+import { restoreFromBackup, getZshrcPath, resolveBackupPath } from "./zsh";
 import { clearCache } from "./cache";
+import { SaveCancelledError, getUserFriendlyErrorMessage } from "../utils/errors";
 import { createContext, useContext, useEffect, useState } from "react";
 import HistoryView from "../history-view";
 
@@ -120,6 +122,97 @@ export function UndoAction({ onRefresh }: { onRefresh?: () => void }) {
 }
 
 /**
+ * Shared confirmation and restore workflow used by both `BackupManager` and
+ * `BackupRestoreAction` so users see the resolved backup path, an accurate
+ * explanation of the swap + History save, quiet handling of validation cancel,
+ * and honest feedback when History or `.bak` rotation could not complete.
+ */
+export async function confirmAndRestoreBackup(options?: {
+  onRestored?: (() => void | Promise<void>) | undefined;
+}): Promise<boolean> {
+  let displayPath: string;
+  try {
+    displayPath = await resolveBackupPath();
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Restore Failed",
+      message: getUserFriendlyErrorMessage(error),
+    });
+    return false;
+  }
+
+  const confirmed = await confirmAlert({
+    title: "Restore from Backup?",
+    message: `This will restore your zshrc from ${displayPath}. Your current configuration will be moved into the backup file and saved to History when eligible (files over 1 MB or with non-UTF-8 bytes stay in .bak rather than History).`,
+    primaryAction: {
+      title: "Restore",
+      style: Alert.ActionStyle.Destructive,
+    },
+  });
+
+  if (!confirmed) {
+    return false;
+  }
+
+  try {
+    const result = await restoreFromBackup({ expectedBackupPath: displayPath });
+    clearCache(getZshrcPath());
+
+    let title = "Backup Restored";
+    let message = "Previous config moved to backup and saved to History";
+
+    if (result) {
+      if (!result.hadPreviousConfig) {
+        message = "Your zshrc has been recreated from backup";
+      } else if (result.preservedRecoveryPath) {
+        title = "Backup Restored (Recovery Copy Kept)";
+        message = `Previous config preserved at ${result.preservedRecoveryPath}`;
+      } else if (result.liveTooLargeForHistory) {
+        if (result.backupRotated) {
+          message = "Previous config moved to .bak (too large for History or in-app swap-back)";
+        } else {
+          title = "Backup Restored (Warning)";
+          message = "Restored, but previous config could not be moved into .bak or History";
+        }
+      } else if (result.liveNotUtf8ForHistory) {
+        if (result.backupRotated) {
+          message = "Previous config moved to .bak (skipped History to preserve non-UTF-8 bytes)";
+        } else {
+          title = "Backup Restored (Warning)";
+          message = "Restored, but previous config could not be moved into .bak or History";
+        }
+      } else if (!result.historySaved && !result.backupRotated) {
+        title = "Backup Restored (Warning)";
+        message = "Restored, but previous config could not be saved to backup or History";
+      } else if (!result.historySaved) {
+        title = "Backup Restored (History Not Saved)";
+        message = "Previous config moved to backup, but saving to History failed";
+      } else if (!result.backupRotated) {
+        title = "Backup Restored (Backup Not Rotated)";
+        message = "Previous config saved to History, but updating .bak failed";
+      }
+    }
+
+    await showToast({
+      style: Toast.Style.Success,
+      title,
+      message,
+    });
+    await options?.onRestored?.();
+    return true;
+  } catch (error) {
+    if (error instanceof SaveCancelledError) {
+      return false;
+    }
+    await showFailureToast(error, {
+      title: "Restore Failed",
+      message: getUserFriendlyErrorMessage(error),
+    });
+    return false;
+  }
+}
+
+/**
  * Backup restore action component
  */
 export function BackupRestoreAction({ onRefresh }: { onRefresh?: () => void }) {
@@ -129,33 +222,7 @@ export function BackupRestoreAction({ onRefresh }: { onRefresh?: () => void }) {
       icon={Icon.Clock}
       shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}
       onAction={async () => {
-        const confirmed = await confirmAlert({
-          title: "Restore from Backup?",
-          message: `This will restore your zshrc from the backup file at ${getBackupPath()}. Your current configuration will be overwritten.`,
-          primaryAction: {
-            title: "Restore",
-            style: Alert.ActionStyle.Destructive,
-          },
-        });
-
-        if (confirmed) {
-          try {
-            await restoreFromBackup();
-            clearCache(getZshrcPath());
-            await showToast({
-              style: Toast.Style.Success,
-              title: "Backup Restored",
-              message: "Your zshrc has been restored from backup",
-            });
-            onRefresh?.();
-          } catch (error) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "Restore Failed",
-              message: error instanceof Error ? error.message : "Unknown error",
-            });
-          }
-        }
+        await confirmAndRestoreBackup({ onRestored: onRefresh });
       }}
     />
   );

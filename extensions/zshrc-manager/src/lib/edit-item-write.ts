@@ -8,8 +8,14 @@
  * functions, so the preview always shows exactly what a save would write.
  */
 
-import { findSectionBounds } from "./section-detector";
-import { replaceFirstScoped, type ScopedReplaceFailure } from "./scoped-replace";
+import { detectSectionMarker, findSectionBounds } from "./section-detector";
+import {
+  replaceFirstScoped,
+  splitLinesPreservingEol,
+  type ExactTarget,
+  type ScopedCandidate,
+  type ScopedReplaceFailure,
+} from "./scoped-replace";
 
 /**
  * Configuration for EditItemForm component
@@ -45,6 +51,30 @@ export interface EditItemConfig {
   itemTypeCapitalized: string;
 }
 
+/**
+ * Structured error thrown when a scoped write refuses to guess or detects a
+ * stale file revision. Carries live candidates and current revision so UI
+ * callers can push a disambiguation chooser instead of dead-ending.
+ */
+export class ScopedTargetError extends Error {
+  readonly reason: ScopedReplaceFailure | undefined;
+  readonly candidates: readonly ScopedCandidate[];
+  readonly currentRevision: string | undefined;
+
+  constructor(
+    reason: ScopedReplaceFailure | undefined,
+    message: string,
+    candidates: readonly ScopedCandidate[] = [],
+    currentRevision?: string,
+  ) {
+    super(message);
+    this.name = "ScopedTargetError";
+    this.reason = reason;
+    this.candidates = candidates;
+    this.currentRevision = currentRevision;
+  }
+}
+
 /** Error message for a scoped replacement that refused to guess */
 export function scopedFailureMessage(
   reason: ScopedReplaceFailure | undefined,
@@ -54,6 +84,8 @@ export function scopedFailureMessage(
   switch (reason) {
     case "ambiguous":
       return `Multiple definitions of "${key}" exist and the selected one could not be identified — edit ~/.zshrc directly`;
+    case "stale":
+      return `Your zshrc file changed on disk since "${key}" was loaded — go back, refresh, and try again`;
     case "unsupported":
       return `The definition of "${key}" uses a format this extension cannot rewrite safely — edit ~/.zshrc directly`;
     default:
@@ -77,29 +109,50 @@ export function preservingReplacer(pattern: RegExp, replacement: string): (match
 
 /**
  * Inserts a line at the end of a named section (after its last non-empty
- * line). When the section does not exist, it is created at the end of the
- * file. The section dropdown offers labels, not instances, so when the
- * target label is duplicated the first instance receives the line by design.
+ * line, strictly before any dashed/custom end marker). Preserves each
+ * existing line's original EOL separator (`\r\n` vs `\n`) and trailing
+ * newline. When the section does not exist, it is created at the end of the
+ * file. The section dropdown offers labels, not instances, so when the target
+ * label is duplicated the first instance receives the line by design.
  */
 export function insertIntoSection(content: string, targetSection: string, itemLine: string): string {
+  const defaultEol: "\r\n" | "\n" = content.includes("\r\n") ? "\r\n" : "\n";
+  const trailingEol = content.endsWith("\r\n") ? "\r\n" : content.endsWith("\n") ? "\n" : "";
   const bounds = findSectionBounds(content, targetSection);
   if (!bounds) {
-    return `${content}\n\n# --- ${targetSection} --- #\n${itemLine}`;
+    // Preserve the file's actual trailing line ending on the final existing line
+    // (never rewrite an existing LF line to CRLF in mixed-EOL files).
+    const newSectionEol: "\r\n" | "\n" = trailingEol || defaultEol;
+    const trimmedEnd = trailingEol ? content.slice(0, -trailingEol.length) : content;
+    return `${trimmedEnd}${newSectionEol}${newSectionEol}# --- ${targetSection} --- #${newSectionEol}${itemLine}${trailingEol}`;
   }
 
-  const lines = content.split(/\r?\n/);
-  let insertLineIndex = bounds.endLine - 1;
-  for (let i = bounds.endLine - 1; i >= bounds.startLine - 1; i--) {
+  const lines = splitLinesPreservingEol(content);
+
+  // If bounds.endLine points to an explicit end marker (`# --- End ... --- #`
+  // or `# @end ...`), keep the insertion strictly BEFORE that end marker so
+  // the new entry stays inside the section rather than leaking into Unlabeled.
+  const endLineIdx = Math.min(bounds.endLine - 1, lines.length - 1);
+  const endMarker = endLineIdx >= 0 ? detectSectionMarker(lines[endLineIdx]?.text ?? "", endLineIdx + 1) : null;
+  const isEndMarkerLine = endMarker !== null && (endMarker.type === "dashed_end" || endMarker.type === "custom_end");
+  const searchEnd = isEndMarkerLine ? Math.max(bounds.startLine - 1, endLineIdx - 1) : endLineIdx;
+
+  let insertLineIndex = bounds.startLine - 1;
+  for (let i = searchEnd; i >= bounds.startLine - 1; i--) {
     const line = lines[i];
-    if (line && line.trim().length > 0) {
+    if (line && line.text.trim().length > 0) {
       insertLineIndex = i;
       break;
     }
   }
 
-  const before = lines.slice(0, insertLineIndex + 1).join("\n");
-  const after = lines.slice(insertLineIndex + 1).join("\n");
-  return after ? `${before}\n${itemLine}\n${after}` : `${before}\n${itemLine}`;
+  const anchor = lines[insertLineIndex]!;
+  const localEol: "\r\n" | "\n" = anchor.sep || defaultEol;
+  const insertedSep = anchor.sep;
+  const out = [...lines];
+  out[insertLineIndex] = { text: anchor.text, sep: localEol };
+  out.splice(insertLineIndex + 1, 0, { text: itemLine, sep: insertedSep });
+  return out.map((entry) => `${entry.text}${entry.sep}`).join("");
 }
 
 /** Parameters for computing the content a save would produce. */
@@ -119,21 +172,38 @@ export interface ComputeUpdateParams {
   originalSection?: string | undefined;
   /** 0-based instance of the original section label */
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the definition being edited */
+  lineNumber?: number | undefined;
+  /** Expected SHA-256 content revision when the item was loaded */
+  expectedRevision?: string | undefined;
 }
 
 /**
  * Computes the file content a save would write.
  *
- * Pure: reads nothing, writes nothing. Throws an Error carrying the
- * user-facing message when the existing definition cannot be resolved
- * unambiguously (see `replaceFirstScoped`).
+ * Pure: reads nothing, writes nothing. Throws a ScopedTargetError carrying the
+ * user-facing message (and live candidates when stale or ambiguous) when the
+ * existing definition cannot be resolved unambiguously.
  */
 export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdateParams): string {
-  const { config, key, value, targetSection, isEditing, existingKey, originalSection, sectionOccurrence } = params;
+  const {
+    config,
+    key,
+    value,
+    targetSection,
+    isEditing,
+    existingKey,
+    originalSection,
+    sectionOccurrence,
+    lineNumber,
+    expectedRevision,
+  } = params;
 
   if (isEditing && existingKey) {
     const pattern = config.generatePattern(existingKey);
     const sectionChanged = originalSection !== targetSection;
+    const exactTarget: ExactTarget | undefined =
+      lineNumber !== undefined || expectedRevision !== undefined ? { lineNumber, expectedRevision } : undefined;
 
     if (sectionChanged) {
       // Moving to a different section — remove from the old location
@@ -146,12 +216,17 @@ export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdat
         () => "",
         (line) => config.matchesDisplayLine(line, existingKey),
         sectionOccurrence ?? 0,
+        exactTarget,
       );
       if (!removal.found) {
-        throw new Error(scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey));
+        throw new ScopedTargetError(
+          removal.reason,
+          scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey),
+          removal.candidates,
+          removal.currentRevision,
+        );
       }
-      const cleaned = removal.content.replace(/\n\n\n+/g, "\n\n");
-      return insertIntoSection(cleaned, targetSection, config.generateLine(key, value));
+      return insertIntoSection(removal.content, targetSection, config.generateLine(key, value));
     }
 
     // Same section — update the line in place
@@ -162,9 +237,15 @@ export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdat
       preservingReplacer(pattern, config.generateReplacement(key, value)),
       (line) => config.matchesDisplayLine(line, existingKey),
       sectionOccurrence ?? 0,
+      exactTarget,
     );
     if (!update.found) {
-      throw new Error(scopedFailureMessage(update.reason, config.itemTypeCapitalized, existingKey));
+      throw new ScopedTargetError(
+        update.reason,
+        scopedFailureMessage(update.reason, config.itemTypeCapitalized, existingKey),
+        update.candidates,
+        update.currentRevision,
+      );
     }
     return update.content;
   }
@@ -179,14 +260,20 @@ export interface ComputeDeleteParams {
   existingKey: string;
   sectionLabel?: string | undefined;
   sectionOccurrence?: number | undefined;
+  /** Exact 1-based physical line number of the definition being deleted */
+  lineNumber?: number | undefined;
+  /** Expected SHA-256 content revision when the item was loaded */
+  expectedRevision?: string | undefined;
 }
 
 /**
- * Computes the file content a delete would write. Pure; throws with the
- * user-facing message when the definition cannot be resolved.
+ * Computes the file content a delete would write. Pure; throws ScopedTargetError
+ * with the user-facing message when the definition cannot be resolved.
  */
 export function computeDeletedContent(zshrcContent: string, params: ComputeDeleteParams): string {
-  const { config, existingKey, sectionLabel, sectionOccurrence } = params;
+  const { config, existingKey, sectionLabel, sectionOccurrence, lineNumber, expectedRevision } = params;
+  const exactTarget: ExactTarget | undefined =
+    lineNumber !== undefined || expectedRevision !== undefined ? { lineNumber, expectedRevision } : undefined;
   const removal = replaceFirstScoped(
     zshrcContent,
     sectionLabel,
@@ -194,9 +281,15 @@ export function computeDeletedContent(zshrcContent: string, params: ComputeDelet
     () => "",
     (line) => config.matchesDisplayLine(line, existingKey),
     sectionOccurrence ?? 0,
+    exactTarget,
   );
   if (!removal.found) {
-    throw new Error(scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey));
+    throw new ScopedTargetError(
+      removal.reason,
+      scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey),
+      removal.candidates,
+      removal.currentRevision,
+    );
   }
   return removal.content;
 }

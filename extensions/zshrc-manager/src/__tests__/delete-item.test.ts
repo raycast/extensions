@@ -43,12 +43,14 @@ vi.mock("../lib/history", () => ({
 // Import mocked functions after mocks are set up
 import { readZshrcFileRaw, writeZshrcFile, getZshrcPath } from "../lib/zsh";
 import { showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { clearCache } from "../lib/cache";
 
 const mockReadZshrcFileRaw = vi.mocked(readZshrcFileRaw);
 const mockWriteZshrcFile = vi.mocked(writeZshrcFile);
 const mockGetZshrcPath = vi.mocked(getZshrcPath);
 const mockShowToast = vi.mocked(showToast);
+const mockShowFailureToast = vi.mocked(showFailureToast);
 const mockClearCache = vi.mocked(clearCache);
 
 describe("delete-item.ts", () => {
@@ -118,7 +120,7 @@ describe("delete-item.ts", () => {
 
       await deleteItem("ll", mockConfig);
 
-      expect(mockWriteZshrcFile).toHaveBeenCalledWith(expectedContent);
+      expect(mockWriteZshrcFile).toHaveBeenCalledWith(expectedContent, { expectedRevision: expect.any(String) });
       expect(mockClearCache).toHaveBeenCalled();
       expect(mockShowToast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -171,8 +173,7 @@ describe("delete-item.ts", () => {
 
       await expect(deleteItem("ll", mockConfig)).rejects.toThrow('Alias "ll" not found in zshrc');
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith(expect.any(Error), {
         title: "Error",
         message: 'Alias "ll" not found in zshrc',
       });
@@ -187,8 +188,7 @@ describe("delete-item.ts", () => {
 
       await expect(deleteItem("nonexistent", mockConfig)).rejects.toThrow('Alias "nonexistent" not found in zshrc');
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith(expect.any(Error), {
         title: "Error",
         message: 'Alias "nonexistent" not found in zshrc',
       });
@@ -205,8 +205,7 @@ describe("delete-item.ts", () => {
         "Write verification failed: content mismatch after delete",
       );
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith(expect.any(Error), {
         title: "Error",
         message: "Write verification failed: content mismatch after delete",
       });
@@ -221,8 +220,7 @@ describe("delete-item.ts", () => {
 
       await expect(deleteItem("ll", mockConfig)).rejects.toThrow("Permission denied");
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith(writeError, {
         title: "Error",
         message: "Permission denied",
       });
@@ -235,8 +233,7 @@ describe("delete-item.ts", () => {
 
       await expect(deleteItem("ll", mockConfig)).rejects.toThrow("File not found");
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith(readError, {
         title: "Error",
         message: "File not found",
       });
@@ -250,8 +247,7 @@ describe("delete-item.ts", () => {
 
       await expect(deleteItem("ll", mockConfig)).rejects.toBe("String error");
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        style: "Failure",
+      expect(mockShowFailureToast).toHaveBeenCalledWith("String error", {
         title: "Error",
         message: "Failed to delete alias",
       });

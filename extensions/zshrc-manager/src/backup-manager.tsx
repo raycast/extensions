@@ -10,19 +10,12 @@
 
 import { useState, useEffect, useCallback, type ReactElement } from "react";
 import { List, ActionPanel, Action, Icon, Detail, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
-import {
-  getBackupInfo,
-  getBackupPath,
-  getZshrcPath,
-  readBackupFile,
-  readZshrcFile,
-  restoreFromBackup,
-  deleteBackup,
-  type BackupInfo,
-} from "./lib/zsh";
+import { showFailureToast } from "@raycast/utils";
+import { getBackupInfo, getBackupPath, readBackupFile, readZshrcFile, deleteBackup, type BackupInfo } from "./lib/zsh";
+import { confirmAndRestoreBackup } from "./lib/shared-actions";
 import { computeDiff } from "./utils/diff";
-import { clearCache } from "./lib/cache";
-import { MODERN_COLORS } from "./constants";
+import { getUserFriendlyErrorMessage } from "./utils/errors";
+import { MODERN_COLORS, FILE_CONSTANTS } from "./constants";
 
 interface BackupManagerProps {
   searchBarAccessory?: ReactElement | null;
@@ -41,10 +34,9 @@ export default function BackupManager({ searchBarAccessory }: BackupManagerProps
       const info = await getBackupInfo();
       setBackupInfo(info);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Failed to Load Backup Info",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: getUserFriendlyErrorMessage(error),
       });
     } finally {
       setIsLoading(false);
@@ -55,40 +47,16 @@ export default function BackupManager({ searchBarAccessory }: BackupManagerProps
     loadBackupInfo();
   }, [loadBackupInfo]);
 
-  const handleRestore = async () => {
-    const confirmed = await confirmAlert({
-      title: "Restore from Backup?",
-      message: `This will restore your zshrc from the backup file at ${getBackupPath()}. Your current configuration will be overwritten.`,
-      primaryAction: {
-        title: "Restore",
-        style: Alert.ActionStyle.Destructive,
-      },
+  const handleRestore = async (): Promise<boolean> => {
+    return confirmAndRestoreBackup({
+      onRestored: loadBackupInfo,
     });
-
-    if (confirmed) {
-      try {
-        await restoreFromBackup();
-        clearCache(getZshrcPath());
-        await showToast({
-          style: Toast.Style.Success,
-          title: "Backup Restored",
-          message: "Your zshrc has been restored from backup",
-        });
-        await loadBackupInfo();
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Restore Failed",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
-      }
-    }
   };
 
   const handleDelete = async () => {
     const confirmed = await confirmAlert({
       title: "Delete Backup?",
-      message: "This will permanently delete the backup file. You cannot undo this action.",
+      message: "This will move the backup file to the Trash.",
       primaryAction: {
         title: "Delete",
         style: Alert.ActionStyle.Destructive,
@@ -101,21 +69,49 @@ export default function BackupManager({ searchBarAccessory }: BackupManagerProps
         await showToast({
           style: Toast.Style.Success,
           title: "Backup Deleted",
-          message: "The backup file has been removed",
+          message: "The backup file has been moved to Trash",
         });
         await loadBackupInfo();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "Delete Failed",
-          message: error instanceof Error ? error.message : "Unknown error",
+          message: getUserFriendlyErrorMessage(error),
         });
       }
     }
   };
 
+  // Avoid rendering fallback actions while backup inspection is still loading
+  if (isLoading) {
+    return (
+      <List
+        navigationTitle="Backup Manager"
+        isLoading
+        searchBarAccessory={searchBarAccessory as List.Props["searchBarAccessory"]}
+      />
+    );
+  }
+
+  // Config or backup path error (e.g. outside-home read-only target, broken symlink, or symlinked .bak)
+  if (backupInfo?.error) {
+    const isReadOnlyOutsideHome = /outside your home directory/i.test(backupInfo.error);
+    return (
+      <List
+        navigationTitle="Backup Manager"
+        isLoading={false}
+        searchBarAccessory={searchBarAccessory as List.Props["searchBarAccessory"]}
+      >
+        <List.EmptyView
+          title={isReadOnlyOutsideHome ? "Backups Unavailable" : "Cannot Access Backup"}
+          description={backupInfo.error}
+          icon={isReadOnlyOutsideHome ? Icon.Lock : Icon.ExclamationMark}
+        />
+      </List>
+    );
+  }
+
   // No backup exists
-  if (!isLoading && (!backupInfo || !backupInfo.exists)) {
+  if (!backupInfo || !backupInfo.exists) {
     return (
       <List
         navigationTitle="Backup Manager"
@@ -216,7 +212,9 @@ If something goes wrong after making changes, you can restore from this backup t
               <Action
                 title="Restore from Backup"
                 icon={Icon.Undo}
-                onAction={handleRestore}
+                onAction={() => {
+                  void handleRestore();
+                }}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
               />
               <Action.Open title="Open Backup File" target={backupInfo?.path ?? getBackupPath()} icon={Icon.Document} />
@@ -248,35 +246,47 @@ If something goes wrong after making changes, you can restore from this backup t
 /**
  * Diff view showing changes between backup and current file
  */
-function BackupDiffView({ onRestore }: { onRestore: () => Promise<void> }) {
+function BackupDiffView({ onRestore }: { onRestore: () => Promise<boolean> }) {
   const [diffMarkdown, setDiffMarkdown] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadDiff() {
-      setIsLoading(true);
-      try {
-        const [backupContent, currentContent] = await Promise.all([readBackupFile(), readZshrcFile()]);
+  const loadDiff = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [info, backupContent] = await Promise.all([getBackupInfo(), readBackupFile()]);
 
-        if (!backupContent) {
+      if (info.error) {
+        const heading = /outside your home directory/i.test(info.error)
+          ? "# Backups Unavailable"
+          : "# Cannot Access Backup";
+        setDiffMarkdown(`${heading}\n\n${info.error}`);
+        return;
+      }
+
+      if (backupContent === null) {
+        if (info.exists && info.size > FILE_CONSTANTS.MAX_FILE_SIZE) {
+          setDiffMarkdown(
+            `# Backup Too Large to Diff\n\nThe backup file at \`${info.path}\` (${info.sizeFormatted}) exceeds the maximum supported size and cannot be diffed or restored in-app.`,
+          );
+        } else {
           setDiffMarkdown("# No Backup Found\n\nUnable to load backup file content.");
-          return;
         }
+        return;
+      }
 
-        const diff = computeDiff(backupContent, currentContent);
+      const currentContent = await readZshrcFile();
+      const diff = computeDiff(backupContent, currentContent);
 
-        if (!diff.hasChanges) {
-          setDiffMarkdown(`
+      if (!diff.hasChanges) {
+        setDiffMarkdown(`
 # No Changes
 
 The backup file is identical to your current configuration.
 
-This typically happens when:
-- You just restored from backup
-- No changes have been made since the backup was created
+This typically happens when no changes have been made since the backup was created.
           `);
-        } else {
-          setDiffMarkdown(`
+      } else {
+        setDiffMarkdown(`
 # Backup vs Current Configuration
 
 ${diff.markdown}
@@ -288,22 +298,30 @@ ${diff.markdown}
 ---
 
 *The diff shows what changed from the backup (old) to your current file (new).*
-*Use "Restore from Backup" to revert to the backup version.*
+*Use "Restore from Backup" to restore the backup version (your current config is moved into the backup file and saved to History when eligible).*
           `);
-        }
-      } catch (error) {
-        setDiffMarkdown(`
+      }
+    } catch (error) {
+      setDiffMarkdown(`
 # Error Loading Diff
 
-Failed to compare files: ${error instanceof Error ? error.message : "Unknown error"}
+Failed to compare files: ${getUserFriendlyErrorMessage(error)}
         `);
-      } finally {
-        setIsLoading(false);
-      }
+    } finally {
+      setIsLoading(false);
     }
-
-    loadDiff();
   }, []);
+
+  useEffect(() => {
+    loadDiff();
+  }, [loadDiff]);
+
+  const handleRestoreAndReload = async () => {
+    const restored = await onRestore();
+    if (restored) {
+      await loadDiff();
+    }
+  };
 
   return (
     <Detail
@@ -312,7 +330,7 @@ Failed to compare files: ${error instanceof Error ? error.message : "Unknown err
       markdown={diffMarkdown}
       actions={
         <ActionPanel>
-          <Action title="Restore from Backup" icon={Icon.Undo} onAction={onRestore} />
+          <Action title="Restore from Backup" icon={Icon.Undo} onAction={handleRestoreAndReload} />
           <Action.CopyToClipboard
             title="Copy Diff"
             content={diffMarkdown}

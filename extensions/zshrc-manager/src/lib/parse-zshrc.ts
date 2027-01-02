@@ -5,15 +5,21 @@
  * detect aliases and exports, and categorize entries by type.
  */
 
+import { createHash } from "node:crypto";
 import { FILE_CONSTANTS } from "../constants";
 import {
   countAllPatterns,
   countUnrecognizedLines,
   extractDetailed,
-  multilineArrayInteriorLines,
+  nonExecutableLineNumbers,
   type RegistryEntries,
 } from "./pattern-registry";
-import { detectSectionMarker, updateSectionContext, type SectionContext } from "./section-detector";
+import {
+  detectSectionMarker,
+  functionBodyInteriorLines,
+  updateSectionContext,
+  type SectionContext,
+} from "./section-detector";
 
 import { EntryType } from "../types/enums";
 
@@ -187,6 +193,33 @@ export interface LogicalSection {
   readonly keybindingCount: number;
   /** Number of other entries in this section */
   readonly otherCount: number;
+  /** Exact 1-based file line numbers skipped in this section for exceeding MAX_LINE_LENGTH */
+  readonly skippedLongLines?: ReadonlyArray<number> | undefined;
+  /** SHA-256 revision of the full file content when sections were parsed */
+  readonly revision?: string | undefined;
+  /** Exact 1-based physical file line number for each line in `content` (survives merged Unlabeled chunks) */
+  readonly lineMap?: ReadonlyArray<number> | undefined;
+}
+
+/**
+ * Computes a deterministic content revision hash for staleness detection.
+ * Operates on exact raw file text so any external edit invalidates the revision.
+ */
+export function computeContentRevision(content: string): string {
+  return createHash("sha256").update(content, "utf8").digest("hex");
+}
+
+/**
+ * Maps a 1-based line number local to `section.content` to its exact 1-based
+ * physical line number in the source file. Requires `section.lineMap` and
+ * `section.revision` so legacy cached sections without exact-line metadata
+ * never fabricate a physical line from `section.startLine` arithmetic.
+ */
+export function resolvePhysicalLine(section: LogicalSection, localLine: number): number | undefined {
+  if (section.revision === undefined || !section.lineMap) {
+    return undefined;
+  }
+  return section.lineMap[localLine - 1];
 }
 
 /**
@@ -343,7 +376,8 @@ function buildEntriesByLine(extracted: RegistryEntries): Map<number, Array<(base
  * - "# [Name]" (bracketed sections)
  * - "# ## Name" (hash sections)
  * - Custom patterns from user preferences
- * - Function-style sections: function_name() { ... }
+ * (Shell function definitions `foo() { ... }` are parsed as function entries
+ * rather than section dividers.)
  *
  * @param content The raw zshrc file content to parse
  * @returns Array of parsed entries with metadata including line numbers,
@@ -362,7 +396,9 @@ export function parseZshrc(content: string): ReadonlyArray<ZshEntry> {
   // single parser; this function only attaches section context.
   const detailed = extractDetailed(content);
   const entriesByLine = buildEntriesByLine(detailed.entries);
-  const arrayInterior = multilineArrayInteriorLines(content);
+  const { heredocLines, arrayInterior, quoteContinuationLines, subshellInteriorLines } =
+    nonExecutableLineNumbers(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
@@ -386,9 +422,19 @@ export function parseZshrc(content: string): ReadonlyArray<ZshEntry> {
     }
 
     // Check for section markers using enhanced detection. Lines inside a
-    // multi-line array are never markers — a comment in an array body
-    // that happens to look like a section header must not shift context.
-    const marker = arrayInterior.has(index + 1) ? null : detectSectionMarker(rawLine, index + 1);
+    // multi-line array, heredoc, multiline quote, command substitution, or
+    // function body are never section markers.
+    const lineNum = index + 1;
+    const rawMarker =
+      heredocLines.has(lineNum) ||
+      quoteContinuationLines.has(lineNum) ||
+      subshellInteriorLines.has(lineNum) ||
+      arrayInterior.has(lineNum) ||
+      fnInterior.has(lineNum)
+        ? null
+        : detectSectionMarker(rawLine, lineNum);
+    const marker =
+      rawMarker && rawMarker.type !== "function_start" && rawMarker.type !== "function_end" ? rawMarker : null;
     if (marker) {
       context = updateSectionContext(marker, context);
       continue;
@@ -432,10 +478,16 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
     functionLevel: 0,
   };
 
+  // Extract skipped overlong lines once over the whole file so here-document
+  // bodies are excluded consistently with `extractDetailed`.
+  const allSkippedLongLines = extractDetailed(content).skippedLongLines;
+  const revision = computeContentRevision(content);
+
   const pushSection = (start: number, end: number, label: string | undefined) => {
     if (end < start) return;
     const slice = lines.slice(start - 1, end);
     const joined = slice.join("\n");
+    const lineMap = slice.map((_, idx) => start + idx);
 
     // Count all entry types using centralized pattern registry
     const counts = countAllPatterns(joined);
@@ -445,6 +497,7 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
     // (a multi-line plugins array is one recognized construct spanning
     // several lines yielding several entries).
     const otherCount = countUnrecognizedLines(joined);
+    const skippedLongLines = allSkippedLongLines.filter((lineNum) => lineNum >= start && lineNum <= end);
 
     sections.push({
       label: label?.trim() || "Unlabeled",
@@ -466,21 +519,37 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
       historyCount: counts.history,
       keybindingCount: counts.keybindings,
       otherCount,
+      revision,
+      lineMap,
+      ...(skippedLongLines.length > 0 ? { skippedLongLines } : {}),
     });
   };
 
-  const arrayInterior = multilineArrayInteriorLines(content);
+  const { heredocLines, arrayInterior, quoteContinuationLines, subshellInteriorLines } =
+    nonExecutableLineNumbers(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let index = 0; index < lines.length; index += 1) {
     const raw = lines[index];
     if (!raw) continue;
 
-    // Use enhanced section detection; lines inside a multi-line array
-    // are never markers (see parseZshrc).
-    const marker = arrayInterior.has(index + 1) ? null : detectSectionMarker(raw, index + 1);
+    // Use enhanced section detection; lines inside a multi-line array,
+    // here-document, multiline quote, command substitution, or function body
+    // are never top-level section markers.
+    const lineNum = index + 1;
+    const rawMarker =
+      heredocLines.has(lineNum) ||
+      quoteContinuationLines.has(lineNum) ||
+      subshellInteriorLines.has(lineNum) ||
+      arrayInterior.has(lineNum) ||
+      fnInterior.has(lineNum)
+        ? null
+        : detectSectionMarker(raw, lineNum);
+    const marker =
+      rawMarker && rawMarker.type !== "function_start" && rawMarker.type !== "function_end" ? rawMarker : null;
     if (marker) {
       // Handle end markers
-      if (["custom_end", "dashed_end", "function_end"].includes(marker.type)) {
+      if (["custom_end", "dashed_end"].includes(marker.type)) {
         pushSection(currentStart, index, currentLabel);
         currentLabel = undefined;
         currentStart = index + 2;
@@ -489,7 +558,7 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
       }
 
       // Handle start markers
-      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled", "function_start"].includes(marker.type)) {
+      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled"].includes(marker.type)) {
         pushSection(currentStart, index, currentLabel);
         currentLabel = marker.name;
         currentStart = index + 2;
@@ -501,15 +570,42 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
   // tail section
   pushSection(currentStart, lines.length, currentLabel);
 
-  // Merge adjacent unlabeled chunks to a single logical unit
+  // Merge adjacent unlabeled chunks to a single logical unit while keeping
+  // `lineMap` in 1:1 lockstep with every surviving line of `content`.
   const merged: LogicalSection[] = [];
   for (const s of sections) {
     const last = merged[merged.length - 1];
     if (last && last.label === "Unlabeled" && s.label === "Unlabeled") {
+      // Guard against empty `lineMap` (`[]`) from previously merged blank
+      // chunks: `"".split("\n")` produces `[""]` (length 1) while `lineMap`
+      // has length 0, which would otherwise shift subsequent mappings by +1.
+      const lastMap = last.lineMap ? [...last.lineMap] : last.content.split("\n").map((_, idx) => last.startLine + idx);
+      const lastLines = lastMap.length === 0 ? [] : last.content.split("\n");
+      const nextMap = s.lineMap ? [...s.lineMap] : s.content.split("\n").map((_, idx) => s.startLine + idx);
+      const nextLines = nextMap.length === 0 ? [] : s.content.split("\n");
+      const combinedLines = [...lastLines, ...nextLines];
+      const combinedMap = [...lastMap, ...nextMap];
+
+      // Mirror `.trim()` line-by-line so `content` is unchanged while preserving
+      // exact physical 1-based line numbers for every surviving line.
+      while (combinedLines.length > 0 && combinedLines[0]!.trim() === "") {
+        combinedLines.shift();
+        combinedMap.shift();
+      }
+      while (combinedLines.length > 0 && combinedLines[combinedLines.length - 1]!.trim() === "") {
+        combinedLines.pop();
+        combinedMap.pop();
+      }
+      if (combinedLines.length > 0) {
+        combinedLines[0] = combinedLines[0]!.trimStart();
+        combinedLines[combinedLines.length - 1] = combinedLines[combinedLines.length - 1]!.trimEnd();
+      }
+
       merged[merged.length - 1] = {
         ...last,
         endLine: s.endLine,
-        content: `${last.content}\n${s.content}`.trim(),
+        content: combinedLines.join("\n"),
+        lineMap: combinedMap,
         aliasCount: last.aliasCount + s.aliasCount,
         exportCount: last.exportCount + s.exportCount,
         evalCount: last.evalCount + s.evalCount,
@@ -525,6 +621,9 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
         historyCount: last.historyCount + s.historyCount,
         keybindingCount: last.keybindingCount + s.keybindingCount,
         otherCount: last.otherCount + s.otherCount,
+        ...(last.skippedLongLines || s.skippedLongLines
+          ? { skippedLongLines: [...(last.skippedLongLines ?? []), ...(s.skippedLongLines ?? [])] }
+          : {}),
       };
     } else {
       merged.push(s);
