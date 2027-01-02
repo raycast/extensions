@@ -17,8 +17,11 @@ export function invalidWeek(input) {
   const tokens = input.matchAll(
     /(?:^|[\s,;])([^\s,;]+)\s*(?:weeks?|wks?)\b/gi,
   );
-  for (const [, token] of tokens) {
-    if (!/^=?\d+$/.test(token)) return true;
+  for (const match of tokens) {
+    if (!/^=?\d+$/.test(match[1])) return true;
+    const before = input.slice(0, match.index).trimEnd();
+    if (/(?:[\p{Pd}−+./~±<>≤≥]|\bto)$/iu.test(before)) return true;
+    if (/\b(?:pregnant|pregnancy)\s+=?\d+$/i.test(before)) return true;
   }
   return false;
 }
