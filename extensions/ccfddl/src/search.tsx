@@ -1,183 +1,144 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { cache, CACHE_KEY } from "./api";
-import { fetchFromCDN } from "./cdn";
+import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
+import { useState } from "react";
+import { useAcceptanceHistory } from "./acceptance";
+import { CATALOG_URL, fetchCatalog, readCatalog, saveCatalog } from "./api";
+import { nextDeadline } from "./deadlines";
+import { defaults, filterMenu } from "./filters";
+import { FOLLOWED_KEY, Series, seriesId } from "./followed";
+import { ConferenceListItem } from "./list";
 import { Item } from "./types";
-import { getMarkdownTable } from "./utils";
-
-function ConferenceListItem({
-  item,
-  isShowingDetail,
-  setIsShowingDetail,
-  onRefresh,
-}: {
-  item: Item;
-  isShowingDetail: boolean;
-  setIsShowingDetail: (showing: boolean) => void;
-  onRefresh: () => void; // Added prop to pass down refresh function
-}) {
-  // Get the most recent conference
-  const latestConf = item.confs?.[0];
-
-  return (
-    <List.Item
-      key={item.title}
-      icon={Icon.Calendar}
-      title={item.title}
-      subtitle={item.sub}
-      accessories={[{ text: `CCF: ${item.rank.ccf}` }, { text: latestConf?.place || "Location unknown" }]}
-      actions={
-        <ActionPanel>
-          {latestConf?.link && <Action.OpenInBrowser title="Open Conference Website" url={latestConf.link} />}
-          <Action
-            title="Refresh Data"
-            icon={Icon.RotateClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
-            onAction={onRefresh} // Use the passed function
-          />
-          <Action
-            title="Toggle Detail View"
-            icon={Icon.Eye}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
-            onAction={() => setIsShowingDetail(!isShowingDetail)}
-          />
-          <Action.CopyToClipboard
-            title="Copy Conference Info"
-            content={`${item.title}: ${item.description}`}
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
-          />
-        </ActionPanel>
-      }
-      detail={
-        <List.Item.Detail
-          markdown={getMarkdownTable(item)}
-          metadata={
-            <List.Item.Detail.Metadata>
-              <List.Item.Detail.Metadata.Label title="Conference" text={item.title} />
-              <List.Item.Detail.Metadata.Label title="Description" text={item.description} />
-              <List.Item.Detail.Metadata.Separator />
-              <List.Item.Detail.Metadata.Label title="Category" text={item.sub} />
-              <List.Item.Detail.Metadata.Label title="CCF Rank" text={item.rank.ccf || "N/A"} />
-              <List.Item.Detail.Metadata.Label title="CORE Rank" text={item.rank.core || "N/A"} />
-              <List.Item.Detail.Metadata.Label title="THCPL Rank" text={item.rank.thcpl || "N/A"} />
-              {latestConf && (
-                <>
-                  <List.Item.Detail.Metadata.Separator />
-                  <List.Item.Detail.Metadata.Label title="Next Conference" text={`${latestConf.year}`} />
-                  <List.Item.Detail.Metadata.Label
-                    title="Next Deadline"
-                    text={latestConf.timeline?.[0]?.deadline || "N/A"}
-                  />
-                  <List.Item.Detail.Metadata.Label title="Timezone" text={latestConf.timezone || "N/A"} />
-                </>
-              )}
-            </List.Item.Detail.Metadata>
-          }
-        />
-      }
-    />
-  );
-}
 
 export default function Command() {
-  // State declarations
-  const [items, setItems] = useState<Item[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [filters, setFilters] = useState(defaults);
   const [isShowingDetail, setIsShowingDetail] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // Load data on component mount
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  // Function to refresh data manually
-  function refreshData() {
-    console.log("Manually refreshing data from CDN");
-    setIsRefreshing(true);
-    cache.remove(CACHE_KEY); // Clear the cache
-
-    fetchFromCDN(true, {
-      onSuccess: (data) => {
-        setItems(data);
-      },
-      onError: async (error) => {
-        console.error("Manual refresh failed:", error);
-        const { showFailureToast } = await import("@raycast/utils");
-        showFailureToast("Failed to refresh conference data", {
-          title: "Refresh Error",
-          primaryAction: {
-            title: "Try Again",
-            onAction: refreshData,
-          },
+  const [catalog, setCatalog] = useState(readCatalog);
+  const [manual, setManual] = useState(false);
+  const { isLoading, error, revalidate } = usePromise(fetchCatalog, [manual], {
+    execute: manual || !catalog.fresh,
+    onData(items) {
+      setCatalog({ items, fresh: true });
+      try {
+        saveCatalog(items);
+      } catch {
+        void showFailureToast("Could not save the CCF-DDL catalog to the Raycast cache.", {
+          title: "Conferences loaded but not saved",
         });
-      },
-      onFinish: () => {
-        setIsRefreshing(false);
-      },
-    });
-  }
-
-  // Function to fetch data (either from cache or GitHub)
-  async function fetchData() {
-    try {
-      // Check cache first
-      const cachedData = cache.get(CACHE_KEY);
-      if (cachedData) {
-        console.log("Using cached conference data");
-        setItems(JSON.parse(cachedData));
-        setLoading(false);
         return;
       }
+      if (manual) void showToast({ style: Toast.Style.Success, title: `Loaded ${items.length} conferences` });
+    },
+    onError(error) {
+      const diagnostic = `Search CCF Conferences\nGET ${CATALOG_URL}\n${error.message}`;
+      void showFailureToast(diagnostic, {
+        title: catalog.items.length ? "Refresh failed. Showing saved conferences." : "Could not load conferences",
+        message: error.message,
+      });
+    },
+  });
 
-      // Fetch from CDN if no cache
-      setIsRefreshing(true);
-      await fetchFromCDN(false, {
-        onSuccess: (data) => {
-          setItems(data);
-        },
-        onError: async (error) => {
-          console.error("Failed to load conference data:", error);
-          const { showFailureToast } = await import("@raycast/utils");
-          showFailureToast("Failed to load conference data", {
-            title: "Loading Error",
-            primaryAction: {
-              title: "Try Again",
-              onAction: fetchData,
-            },
-          });
-        },
-        onFinish: () => {
-          setLoading(false);
-          setIsRefreshing(false);
-        },
-      });
-    } catch (error) {
-      console.error("Unexpected error in fetchData:", error);
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Error",
-        message: "An unexpected error occurred",
-      });
-      setLoading(false);
-      setIsRefreshing(false);
+  const { historyFor, refreshHistory } = useAcceptanceHistory();
+
+  function refreshData() {
+    if (isLoading) return;
+    void refreshHistory();
+    if (manual) return revalidate();
+    setManual(true);
+  }
+
+  const { value: followed, setValue: setFollowed } = useLocalStorage<Series[]>(FOLLOWED_KEY, []);
+  const followedIds = new Set(followed?.map(seriesId));
+
+  async function toggleFollow(item: Item) {
+    if (!followed) return;
+    if (followedIds.has(seriesId(item))) {
+      await setFollowed(followed.filter((series) => seriesId(series) !== seriesId(item)));
+    } else {
+      await setFollowed([...followed, { path: item.path, title: item.title }]);
     }
   }
 
+  const now = Date.now();
+  const results = catalog.items
+    .filter(
+      (item) =>
+        (!filters.area || item.sub === filters.area) &&
+        (!filters.rank || item.rank.ccf === filters.rank) &&
+        (!filters.followed || followedIds.has(seriesId(item))),
+    )
+    .map((item) => ({ item, next: nextDeadline(item.confs, now) }))
+    .sort((a, b) => {
+      if (!filters.byName) {
+        const first = a.next?.time ?? Infinity;
+        const second = b.next?.time ?? Infinity;
+        if (first !== second) return first - second;
+      }
+      return a.item.title.localeCompare(b.item.title) || a.item.sub.localeCompare(b.item.sub);
+    });
+
+  const empty = catalog.items.length === 0;
+  const failed = error && !isLoading;
+  const noFollows = filters.followed && followed?.length === 0;
+
   return (
     <List
-      isLoading={loading || isRefreshing}
-      isShowingDetail={isShowingDetail}
+      isLoading={isLoading}
+      isShowingDetail={isShowingDetail && results.length > 0}
+      searchBarAccessory={filterMenu(filters, setFilters)}
       searchBarPlaceholder="Search conferences..."
-      throttle={true}
     >
-      {items.map((item) => (
+      {/* Raycast hides EmptyView during loading when the search field is empty. */}
+      {empty && isLoading && <List.Item icon={Icon.Clock} title="Loading conferences…" />}
+      {empty && (
+        <List.EmptyView
+          icon={failed ? Icon.Warning : Icon.Calendar}
+          title={failed ? "Could not load conferences" : "Loading conferences…"}
+          description={failed ? error.message : undefined}
+          actions={
+            failed ? (
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.RotateClockwise}
+                  onAction={refreshData}
+                  shortcut={{ modifiers: ["cmd"], key: "r" }}
+                />
+              </ActionPanel>
+            ) : undefined
+          }
+        />
+      )}
+      {!empty && (
+        <List.EmptyView
+          icon={Icon.Filter}
+          title={noFollows ? "No conferences followed" : "No matching conferences"}
+          description={
+            noFollows
+              ? "Clear the filters and press ⌘⇧F to follow a conference."
+              : "Try another search or clear the filters."
+          }
+          actions={
+            <ActionPanel>
+              <Action
+                title="Clear Filters"
+                icon={Icon.XMarkCircle}
+                onAction={() => setFilters({ ...defaults, byName: filters.byName })}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
+      {results.map(({ item, next }) => (
         <ConferenceListItem
-          key={item.title}
+          key={seriesId(item)}
           item={item}
+          next={next}
+          acceptanceHistory={historyFor(item.path)}
           isShowingDetail={isShowingDetail}
           setIsShowingDetail={setIsShowingDetail}
-          onRefresh={refreshData} // Pass the refresh function to child component
+          onRefresh={refreshData}
+          followed={followed && followedIds.has(seriesId(item))}
+          onToggleFollow={() => toggleFollow(item)}
         />
       ))}
     </List>
