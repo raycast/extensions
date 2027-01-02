@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add TopVacaturebank MCP Server] - {PR_MERGE_DATE}
+## [Add TopVacaturebank MCP Server] - 2027-01-02
 
 - Add TopVacaturebank to the official registry: search current vacancies in the Netherlands, read vacancies, compare average salaries, and look up job descriptions and employers. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
