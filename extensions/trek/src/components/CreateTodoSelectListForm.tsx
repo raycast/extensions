@@ -233,8 +233,10 @@ export default function CreateTodoSelectListForm() {
         formValues.accountId && formValues.projectId && todosets[0]?.id ? revalidateTodoLists() : Promise.resolve(),
       ]);
 
-      // A failed load returns its error instead of throwing, and has already shown its own toast
-      if (results.some((result: unknown) => result instanceof Error)) return;
+      // A failed load returns its error instead of throwing, a partial one is marked, and both have already shown a toast
+      const hasFailed = (result: unknown) =>
+        result instanceof Error || (result as { isPartial?: boolean } | undefined)?.isPartial;
+      if (results.some(hasFailed)) return;
 
       showToast({
         style: Toast.Style.Success,

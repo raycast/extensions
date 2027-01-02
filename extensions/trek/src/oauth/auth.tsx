@@ -102,13 +102,19 @@ export async function fetchAllPages<T>(firstPage: PaginationResponse<T>) {
   const data = [...firstPage.data];
   let nextPage = firstPage.nextPage;
 
-  while (nextPage) {
-    const response = await makeRequest<T>(nextPage, token);
-    data.push(...response.data);
-    nextPage = response.nextPage;
+  try {
+    while (nextPage) {
+      const response = await makeRequest<T>(nextPage, token);
+      data.push(...response.data);
+      nextPage = response.nextPage;
+    }
+  } catch (error) {
+    // Keep the pages that did load
+    await showFailureToast(error, { title: "Some items could not be loaded" });
+    return { data, isPartial: true };
   }
 
-  return { data };
+  return { data, isPartial: false };
 }
 
 export async function fetchProjects(accountId: string, page: number, forceRefresh = false) {
