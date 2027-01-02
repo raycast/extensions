@@ -1,5 +1,11 @@
 # Browser History Changelog
 
+## [Add Open Site command and Windows support] - 2027-01-01
+
+- Added the Open Site command, which works like a browser address bar: it ranks visited sites by match, frequency and recency, opens typed addresses directly and searches the web for anything else. It uses the Chromium browser and profile you used last, including Yandex Browser, Opera GX, Cốc Cốc, 360 Speed, QQ Browser and Sogou Explorer.
+- Added Windows support for Chrome, Edge, Brave, Vivaldi, Opera, Comet, Helium, Firefox and Zen in Search Browser History.
+- Changed the "Open in Comet" shortcut to ⌘⇧M, as ⌘⇧C is also "Copy URL".
+
 ## [Fix Firefox profiles without .default-release] - 2026-12-29
 
 - Fixed the search failing with `TypeError: The "path" argument must be of type string` when the Firefox profile folder does not end in `.default-release` (older, refreshed, Beta, Nightly, ESR, Developer Edition or newly created profiles). The default profile from Firefox's `profiles.ini` / `installs.ini` is used instead.

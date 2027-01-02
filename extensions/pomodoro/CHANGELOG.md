@@ -1,5 +1,9 @@
 # Pomodoro Changelog
 
+## [Choose a focus duration when starting a timer] - 2027-01-01
+
+- Set Additional Focus Durations to a comma-separated list of minutes to choose a one-off duration in the timer controls or menu bar, including Slack timers. Leave it blank to keep the current options. Restarting a timer keeps its chosen duration.
+
 ## [Improvement] - 2026-10-17
 
 - Added a new work and break interval of 52 minutes and 17 minutes respectively.

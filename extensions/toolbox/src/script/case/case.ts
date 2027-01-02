@@ -1,5 +1,5 @@
 import { Script } from "../type";
-import { camelCase as cc, startCase as sc, kebabCase as kb, snakeCase as snc } from "lodash";
+import { camelCase as cc, words, upperFirst, kebabCase as kb, snakeCase as snc } from "lodash";
 
 export const camelCase: Script = {
   info: {
@@ -21,7 +21,21 @@ export const startCase: Script = {
     example: "aaa bbb ccc ddd eee",
   },
   run(input) {
-    return sc(input);
+    return words(input.normalize("NFC").replace(/['’]/g, ""))
+      .map((word) => upperFirst(word))
+      .join(" ");
+  },
+};
+
+export const sentenceCase: Script = {
+  info: {
+    title: "Sentence Case",
+    desc: "Capitalize the first letter and lowercase the rest",
+    type: ["list", "form", "clipboard"],
+    example: "ÉLETÜNK MEGVÁLTOZTATÁSÁNAK DÖBBENETES MÓDJA",
+  },
+  run(input) {
+    return input.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase());
   },
 };
 

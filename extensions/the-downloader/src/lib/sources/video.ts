@@ -61,6 +61,10 @@ export function captionLanguages(video: Video): { uploaded: string[]; automatic:
 export function slimVideo(video: Video): Video {
   const formats: Format[] = (video.formats ?? []).map((f) => ({
     format_id: f.format_id,
+    // Which soundtrack is the original, for a transcript made from the audio.
+    format_note: f.format_note,
+    language: f.language,
+    language_preference: f.language_preference,
     vcodec: f.vcodec,
     acodec: f.acodec,
     ext: f.ext,
@@ -68,6 +72,7 @@ export function slimVideo(video: Video): Video {
     protocol: f.protocol,
     resolution: f.resolution,
     tbr: f.tbr,
+    width: f.width,
     height: f.height,
     fps: f.fps,
     filesize: f.filesize,
@@ -222,13 +227,14 @@ export function videoToLink(url: string, video: Video, transcript: VideoTranscri
  */
 export async function loadVideoLink(
   url: string,
-  options: { signal?: AbortSignal; language?: string },
+  options: { signal?: AbortSignal; language?: string; loginIfRefused?: string; guest?: boolean },
 ): Promise<LinkContext> {
   try {
     const { video, segments, language } = await fetchTranscriptSegments(
       url,
       options.language || "auto",
       options.signal,
+      { loginIfRefused: options.loginIfRefused, guest: options.guest },
     );
     return videoToLink(url, video, { segments, language });
   } catch (error) {

@@ -2,7 +2,7 @@ import { Command, Failure, SavedState, StateStore, colourHex, validCommand } fro
 
 export const REQUEST_TIMEOUT_MS = 10_000;
 export const RECOVERY = "Check your User ID, Luxafor app and Webhook mode, device connection and internet access.";
-export type Result = { ok: true; persisted: boolean } | { ok: false; reason: Failure; uncertain: boolean };
+export type Result = { ok: true; persisted: boolean } | { ok: false; reason: Failure | "guard"; uncertain: boolean };
 export type Transport = (url: string, init: RequestInit) => Promise<Pick<Response, "status" | "json">>;
 export type RequestGuard = (onLost: () => void) => Promise<() => Promise<void>>;
 export class BusyError extends Error {}
@@ -15,6 +15,7 @@ export function resultMessage(result: Result): string {
       : "API accepted the request, but history could not be saved. Check the light before resending.";
   if (result.reason === "busy")
     return "Another request is in progress. Wait, then refresh history; nothing was queued.";
+  if (result.reason === "guard") return "Could not acquire the request lock. No request was sent.";
   if (result.reason === "storage") return "History is unavailable. No request was sent. Try reopening the command.";
   if (result.reason === "configuration")
     return "Check your User ID and API endpoint in extension preferences. No request was sent.";
@@ -161,6 +162,7 @@ export class LuxaforService {
       return result;
     } catch (error) {
       if (accepted) return { ok: true, persisted: false };
+      if (!release && !(error instanceof BusyError)) return { ok: false, reason: "guard", uncertain: false };
       const reason: Failure =
         error instanceof BusyError
           ? "busy"

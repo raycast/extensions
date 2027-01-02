@@ -9,8 +9,8 @@ const loadLocalConstants = () =>
 describe("raycast local constants", () => {
   test("uses the canonical local app URL in development", async () => {
     const { TEAK_DEV_APP_URL, TEAK_HOME_URL } = await loadLocalConstants();
-    expect(TEAK_DEV_APP_URL).toBe("http://localhost:3000");
-    expect(TEAK_HOME_URL).toBe("http://localhost:3000");
+    expect(TEAK_DEV_APP_URL).toBe("http://localhost:3000/app");
+    expect(TEAK_HOME_URL).toBe("http://localhost:3000/app");
   });
 
   test("uses the main checkout's local API in development", async () => {
@@ -21,7 +21,7 @@ describe("raycast local constants", () => {
   test("builds local card URLs from the local app origin", async () => {
     const { getTeakCardUrl } = await loadLocalConstants();
     expect(getTeakCardUrl("card_123")).toBe(
-      "http://localhost:3000/?card=card_123",
+      "http://localhost:3000/app/?card=card_123",
     );
   });
 });

@@ -1,0 +1,119 @@
+import {
+  Clipboard,
+  closeMainWindow,
+  getPreferenceValues,
+  Keyboard,
+  LaunchProps,
+  open,
+  popToRoot,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { formatErrorMessage } from "./api/errors";
+import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
+import { getStoredWorkspaceId } from "./hooks/useWorkspace";
+import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
+import { requireWritableText, safeText } from "./lib/e2ee";
+import { executeQuickAdd } from "./lib/quick-add";
+import { getTaskWebUrl } from "./lib/urls";
+import { commandShortcut } from "./lib/ui";
+import {
+  WorkspacePartitioner,
+  resolveCommandWorkspace,
+} from "./lib/workspaces";
+
+export default async function QuickAddCommand(
+  props: LaunchProps<{ arguments: Arguments.QuickAdd }>,
+) {
+  const cmdPrefs = getPreferenceValues<Preferences.QuickAdd>();
+  const extPrefs = getExtensionPreferences();
+  const line = (props.arguments.text || props.fallbackText || "").trim();
+
+  if (!line) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Enter a task description",
+    });
+    return;
+  }
+
+  if (cmdPrefs.closeMainWindow) {
+    await closeMainWindow();
+    await popToRoot({ clearSearchBar: true });
+  }
+
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: "Adding task…",
+  });
+
+  try {
+    const client = getOpenTodoClient();
+    const [meta, storedWsId] = await Promise.all([
+      fetchWorkspaceMetadata(client.scope),
+      getStoredWorkspaceId(),
+    ]);
+    requireWritableText(meta.me);
+
+    const targetWorkspace = resolveCommandWorkspace(
+      meta.workspaces,
+      { id: storedWsId, preferred: extPrefs.defaultWorkspace },
+      props.arguments.workspace,
+    );
+
+    const partitioner = new WorkspacePartitioner(
+      meta.workspaces,
+      meta.projects,
+      [],
+    );
+    const wsId = targetWorkspace.id;
+    const wsProjects = partitioner
+      .filterProjects(meta.projects, wsId)
+      .filter((p) => !p.deleted_at);
+    const wsLabels = partitioner
+      .filterLabels(meta.labels, wsId)
+      .filter((l) => !l.deleted_at);
+
+    const result = await executeQuickAdd(client, {
+      line,
+      description: props.arguments.description,
+      workspace: targetWorkspace,
+      workspaceProjects: wsProjects,
+      workspaceLabels: wsLabels,
+      dayPartsEnabled: Boolean(meta.me?.day_parts),
+      defaultReminder: true,
+    });
+
+    const details = [safeText(targetWorkspace.name)];
+    if (result.task.reused === "reopened")
+      details.push("reopened on reusable list");
+    if (result.task.reused === "open")
+      details.push("already open on reusable list");
+    if (result.createdLabels.length > 0)
+      details.push(`+${result.createdLabels.length} label(s)`);
+    if (result.createdReminders > 0)
+      details.push(`+${result.createdReminders} reminder(s)`);
+    if (result.loggedMinutes) details.push(`${result.loggedMinutes}m logged`);
+
+    const taskUrl = getTaskWebUrl(extPrefs.serverUrl, result.task.id);
+    toast.style = Toast.Style.Success;
+    toast.title = result.task.reused
+      ? `Reusable list: ${safeText(result.task.title)}`
+      : `Added: ${safeText(result.task.title)}`;
+    toast.message = details.join(" · ") || undefined;
+    toast.primaryAction = {
+      title: "Open in OpenTodo",
+      shortcut: commandShortcut("o", "shift"),
+      onAction: () => open(taskUrl),
+    };
+    toast.secondaryAction = {
+      title: "Copy Task URL",
+      shortcut: Keyboard.Shortcut.Common.Copy,
+      onAction: () => Clipboard.copy(taskUrl),
+    };
+  } catch (err) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Failed to add task";
+    toast.message = formatErrorMessage(err);
+  }
+}

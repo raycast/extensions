@@ -11,7 +11,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { usePromise, showFailureToast } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { devices, select, TV, rename } from "./devices";
 import { pair, close } from "./tv";
 import { discover, local, tvName } from "./discovery";
@@ -26,6 +26,9 @@ function Add({
 }) {
   const { pop } = useNavigation();
   const [busy, setBusy] = useState(false);
+  const pairing = useRef<AbortController>(undefined);
+  // Leaving the form cancels pairing so a late approval cannot change the active TV.
+  useEffect(() => () => pairing.current?.abort(), []);
   async function submit(values: { ip: string; name: string }) {
     if (busy) return;
     const host = values.ip.trim();
@@ -35,13 +38,18 @@ function Add({
         title: "Enter a private IPv4 address",
       }));
     setBusy(true);
+    const { signal } = (pairing.current = new AbortController());
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Choose Allow on your TV",
       message: "Look for Raycast TV Remote",
     });
     try {
-      const tv = await pair(host, values.name.trim() || (await tvName(host)));
+      const tv = await pair(
+        host,
+        values.name.trim() || (await tvName(host)),
+        signal,
+      );
       await select(tv);
       close();
       await refresh();
@@ -51,7 +59,8 @@ function Add({
       pop();
     } catch (e) {
       await toast.hide();
-      await showFailureToast(e, { title: "Could not pair TV" });
+      if (!signal.aborted)
+        await showFailureToast(e, { title: "Could not pair TV" });
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import { captureTask, ensureNote, Project, TaskPosition } from "./captureTask.service";
 import { hasWaitingTag, MarkdownTask } from "./tasks.service";
 import type { Priority } from "./priority";
+import type { Area } from "./areas";
 
 /** A validated task waiting to be written. Dates are yyyy-mm-dd. */
 export interface DraftTask {
@@ -11,6 +12,8 @@ export interface DraftTask {
   /** Folder-relative path of the project note; undefined means Inbox */
   projectPath?: string;
   projectTitle?: string;
+  /** Set when the task goes straight into an area; projectPath is then the area's note, which may not exist yet */
+  area?: Area;
   when?: string;
   due?: string;
   priority?: Priority;

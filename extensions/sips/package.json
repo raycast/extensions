@@ -12,7 +12,8 @@
     "patomos",
     "prince_gupta",
     "ridemountainpig",
-    "pernielsentikaer"
+    "pernielsentikaer",
+    "0xdhrv"
   ],
   "keywords": [
     "convert",
@@ -426,13 +427,13 @@
     {
       "name": "optimize",
       "title": "Optimize Images",
-      "description": "Optimize images by compressing them",
+      "description": "Optimize images. Quality applies only to lossy encoding and defaults to 50.",
       "icon": "tool-icon.png",
       "mode": "no-view",
       "arguments": [
         {
           "name": "optimizationFactor",
-          "placeholder": "Power (0 to 100)",
+          "placeholder": "Lossy Quality (0 to 100)",
           "required": false,
           "type": "text"
         }
@@ -607,7 +608,7 @@
     {
       "name": "optimize-images",
       "title": "Optimize Images",
-      "description": "Optimize selected images by compressing them",
+      "description": "Optimize selected images. Higher quality retains more detail in lossy images.",
       "icon": "tool-icon.png"
     },
     {
@@ -794,16 +795,16 @@
           {
             "callsTool": {
               "arguments": {
-                "power": 80
+                "quality": 80
               },
               "name": "optimize-images"
             }
           }
         ],
-        "input": "@sips Compress with a power of 80",
+        "input": "@sips Compress with a quality of 80",
         "mocks": {
           "optimize-images": [
-            "/Users/exampleUser/Desktop/example-optimized-2.png"
+            "/Users/exampleUser/Desktop/example-optimized-2.jpeg"
           ]
         }
       },
@@ -819,7 +820,7 @@
             "callsTool": {
               "name": "optimize-images",
               "arguments": {
-                "power": 100
+                "quality": 0
               }
             }
           }
@@ -1164,6 +1165,7 @@
     "brace-expansion@2": "2.1.7",
     "js-yaml@4": "4.3.2",
     "minimatch@>=9 <11": "^11.0.13",
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "4.1.2"
   }
 }
