@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "time-zones",
+  "title": "Time Zones",
+  "description": "See the current time in several time zones at a glance, right in Root Search.",
+  "icon": "icon.png",
+  "author": "bevan",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "manage-clocks",
+      "title": "Manage Clocks",
+      "description": "Add, rename, reorder and remove the Clocks shown in the World Clocks widget.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "world-clocks",
+      "title": "World Clocks",
+      "description": "The current time and day for each of your Clocks."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "timeFormat",
+      "title": "Time Format",
+      "description": "Whether times use a 12-hour or 24-hour clock.",
+      "type": "dropdown",
+      "required": false,
+      "default": "system",
+      "data": [
+        {
+          "title": "System",
+          "value": "system"
+        },
+        {
+          "title": "12-hour",
+          "value": "12h"
+        },
+        {
+          "title": "24-hour",
+          "value": "24h"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
