@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm, withAccessToken } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { api, Ask, money, oversia } from "./oversia";
 
 type Values = { what: string; amount: string; currency: string; merchant: string; kind: string };
@@ -38,8 +39,14 @@ function Result({ ask }: { ask: Ask }) {
 
 function AskForm() {
   const { push } = useNavigation();
+  const sending = useRef(false);
+  const [isLoading, setIsLoading] = useState(false);
   const { handleSubmit, itemProps } = useForm<Values>({
     async onSubmit(v) {
+      // A second press while the first is on its way must not ask twice.
+      if (sending.current) return;
+      sending.current = true;
+      setIsLoading(true);
       const toast = await showToast({ style: Toast.Style.Animated, title: "Checking with Oversia" });
       try {
         const ask = await api<Ask>("/v1/asks", {
@@ -61,6 +68,9 @@ function AskForm() {
         toast.style = Toast.Style.Failure;
         toast.title = "Couldn't ask";
         toast.message = (e as Error).message;
+      } finally {
+        sending.current = false;
+        setIsLoading(false);
       }
     },
     validation: {
@@ -72,6 +82,7 @@ function AskForm() {
   });
   return (
     <Form
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Ask Oversia" icon={Icon.QuestionMarkCircle} onSubmit={handleSubmit} />
