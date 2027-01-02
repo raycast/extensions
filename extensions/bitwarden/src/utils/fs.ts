@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, statSync, unlinkSync } from "fs";
 import { readdir, unlink } from "fs/promises";
 import { join } from "path";
-import streamZip from "node-stream-zip";
 import { tryExec } from "~/utils/errors";
 
 export function waitForFileAvailable(path: string): Promise<void> {
@@ -25,6 +24,7 @@ export function waitForFileAvailable(path: string): Promise<void> {
 export async function decompressFile(filePath: string, targetPath: string) {
   if (!existsSync(targetPath)) mkdirSync(targetPath, { recursive: true });
 
+  const { default: streamZip } = await import("node-stream-zip");
   const zip = new streamZip.async({ file: filePath });
   try {
     await zip.extract(null, targetPath);

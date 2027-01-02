@@ -3,7 +3,7 @@ import { getRecentEntries } from "../lib/db";
 import { getRemoteProjectUrl, openLocalProject, openRemoteProjectInWindows } from "../lib/open-project";
 import { closeOtherWindows } from "../lib/preferences";
 import { listProjects } from "../lib/projects";
-import { isRemoteWorkspaceEntry, isWin } from "../lib/utils";
+import { isMac, isRemoteWorkspaceEntry, isWin } from "../lib/utils";
 import { getBuildNamePreference } from "../lib/vscode";
 import { getEditorApplication, openUrlInEditor } from "../utils/editor";
 
@@ -24,7 +24,10 @@ export const confirmation: Tool.Confirmation<Input> = async ({ uri }) => {
   const editor = getBuildNamePreference();
   let message = `Open ${project.name} in ${editor}?`;
   if (closeOtherWindows) {
-    message += isRemote ? " This may reuse an existing editor window." : " This will close other editor windows.";
+    message +=
+      isRemote || (!isWin && !isMac)
+        ? " This may reuse an existing editor window."
+        : " This will close other editor windows.";
   }
   return { message, info: [{ name: "Project URI", value: project.uri }] };
 };
@@ -33,7 +36,7 @@ export default async function openRecentProject({ uri }: Input) {
   const { entries, project, isRemote } = await getRecentProject(uri);
   const editor = getBuildNamePreference();
   if (isRemote) {
-    if (isWin) {
+    if (!isMac) {
       const workspace = entries.some(
         (entry) => entry && isRemoteWorkspaceEntry(entry) && entry.workspace?.configPath === project.uri,
       );
@@ -43,7 +46,7 @@ export default async function openRecentProject({ uri }: Input) {
     }
   } else {
     const app = await getEditorApplication(editor);
-    if (!app) throw new Error(`Could not find ${editor}.`);
+    if (!app && (isWin || isMac)) throw new Error(`Could not find ${editor}.`);
     await openLocalProject(project.uri, app, closeOtherWindows);
   }
 

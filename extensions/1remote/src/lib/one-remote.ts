@@ -33,6 +33,13 @@ export interface Connection {
   lastConnected?: number;
 }
 
+export interface LoadedConnections {
+  /** The database the connections were read from. Writes only go to this file. */
+  dbPath: string;
+  connections: Connection[];
+  skipped: number;
+}
+
 export interface EditableFields {
   DisplayName: string;
   Address: string;
@@ -45,6 +52,7 @@ export interface EditableFields {
 }
 
 const SERVERS_TIMESTAMP_KEY = "UpdateTimestamp_Servers";
+const CONNECTION_GONE = "Connection no longer exists in the 1Remote database.";
 
 function readJsonFile<T>(file: string): T | undefined {
   try {
@@ -185,14 +193,17 @@ async function readConnectRecords(): Promise<Record<string, number>> {
   return readJsonFile<{ ConnectRecodes?: Record<string, number> }>(file)?.ConnectRecodes ?? {};
 }
 
-async function openDb(readOnly: boolean): Promise<DatabaseSync> {
-  const db = new DatabaseSync(await getDbPath(), { readOnly });
+function openDb(dbPath: string, readOnly: boolean): DatabaseSync {
+  const db = new DatabaseSync(dbPath, { readOnly });
   db.exec("PRAGMA busy_timeout = 5000");
   return db;
 }
 
-async function withWriteTransaction(work: (db: DatabaseSync) => void) {
-  const db = await openDb(false);
+async function withWriteTransaction(dbPath: string, work: (db: DatabaseSync) => void) {
+  if ((await getDbPath()) !== dbPath) {
+    throw new Error("1Remote now uses a different database. Nothing was changed. Try again from the reloaded list.");
+  }
+  const db = openDb(dbPath, false);
   try {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -212,11 +223,33 @@ async function withWriteTransaction(work: (db: DatabaseSync) => void) {
   }
 }
 
-function toConnection(
-  row: { Id: string; Protocol: string; ClassVersion: string; Json: string },
-  records: Record<string, number>,
-): Connection {
-  const json = JSON.parse(row.Json) as ServerJson;
+interface ServerRow {
+  Id: string;
+  Protocol: string;
+  ClassVersion: string;
+  Json: string;
+}
+
+// Does not pass on the parser's error, because its message quotes the row's content.
+function parseServerJson(text: string): ServerJson | undefined {
+  try {
+    const json: unknown = JSON.parse(text);
+    return typeof json === "object" && json !== null && !Array.isArray(json) ? (json as ServerJson) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readServer(db: DatabaseSync, id: string): { row: ServerRow; json: ServerJson } {
+  const row = db.prepare("SELECT Id, Protocol, ClassVersion, Json FROM Servers WHERE Id = ?").get(id) as
+    ServerRow | undefined;
+  if (!row) throw new Error(CONNECTION_GONE);
+  const json = parseServerJson(row.Json);
+  if (!json) throw new Error("The data of this connection in the 1Remote database is not valid.");
+  return { row, json };
+}
+
+function toConnection(row: ServerRow, json: ServerJson, records: Record<string, number>): Connection {
   return {
     id: row.Id,
     protocol: row.Protocol,
@@ -232,29 +265,29 @@ function toConnection(
   };
 }
 
-export async function loadConnections(): Promise<Connection[]> {
+export async function loadConnections(): Promise<LoadedConnections> {
   const records = await readConnectRecords();
-  const db = await openDb(true);
+  const dbPath = await getDbPath();
+  const db = openDb(dbPath, true);
   try {
-    const rows = db.prepare("SELECT Id, Protocol, ClassVersion, Json FROM Servers").all() as {
-      Id: string;
-      Protocol: string;
-      ClassVersion: string;
-      Json: string;
-    }[];
-    return rows
-      .map((row) => toConnection(row, records))
-      .sort((a, b) => (b.lastConnected ?? 0) - (a.lastConnected ?? 0) || a.name.localeCompare(b.name));
+    const rows = db.prepare("SELECT Id, Protocol, ClassVersion, Json FROM Servers").all() as unknown as ServerRow[];
+    const connections: Connection[] = [];
+    for (const row of rows) {
+      const json = parseServerJson(row.Json);
+      if (json) connections.push(toConnection(row, json, records));
+      else console.error(`Skipped connection ${row.Id}: its data is not valid`);
+    }
+    connections.sort((a, b) => (b.lastConnected ?? 0) - (a.lastConnected ?? 0) || a.name.localeCompare(b.name));
+    return { dbPath, connections, skipped: rows.length - connections.length };
   } finally {
     db.close();
   }
 }
 
-export async function updateConnection(id: string, fields: EditableFields) {
-  await withWriteTransaction((db) => {
-    const row = db.prepare("SELECT Json FROM Servers WHERE Id = ?").get(id) as { Json: string } | undefined;
-    if (!row) throw new Error("Connection no longer exists in the 1Remote database.");
-    const json = JSON.parse(row.Json) as ServerJson;
+/** Writes only the given fields. Everything else in the row stays as it is stored. */
+export async function updateConnection(dbPath: string, id: string, fields: Partial<EditableFields>) {
+  await withWriteTransaction(dbPath, (db) => {
+    const { json } = readServer(db, id);
     const { Domain, ...rest } = fields;
     Object.assign(json, rest);
     if (Domain !== undefined && "Domain" in json) json.Domain = Domain;
@@ -262,23 +295,24 @@ export async function updateConnection(id: string, fields: EditableFields) {
   });
 }
 
-export async function duplicateConnection(source: Connection, newName: string): Promise<string> {
+export async function duplicateConnection(dbPath: string, sourceId: string, newName: string): Promise<string> {
   const id = newUlid();
-  const json: ServerJson = { ...source.json, DisplayName: newName };
-  await withWriteTransaction((db) => {
+  await withWriteTransaction(dbPath, (db) => {
+    const { row, json } = readServer(db, sourceId);
     db.prepare("INSERT INTO Servers (Id, Protocol, ClassVersion, Json) VALUES (?, ?, ?, ?)").run(
       id,
-      source.protocol,
-      source.classVersion,
-      JSON.stringify(json),
+      row.Protocol,
+      row.ClassVersion,
+      JSON.stringify({ ...json, DisplayName: newName }),
     );
   });
   return id;
 }
 
-export async function deleteConnection(id: string) {
-  await withWriteTransaction((db) => {
-    db.prepare("DELETE FROM Servers WHERE Id = ?").run(id);
+export async function deleteConnection(dbPath: string, id: string) {
+  await withWriteTransaction(dbPath, (db) => {
+    const { changes } = db.prepare("DELETE FROM Servers WHERE Id = ?").run(id);
+    if (!changes) throw new Error(CONNECTION_GONE);
   });
 }
 

@@ -395,7 +395,7 @@ function SearchSendsCommandContent() {
           accessories={getItemAccessories(send)}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title="Copy URL" content={send.accessUrl} />
+              <Action.CopyToClipboard title="Copy URL" content={send.accessUrl} concealed />
               <Action.Paste title={pasteActionTitle} content={send.accessUrl} />
               {send.passwordSet && (
                 <Action

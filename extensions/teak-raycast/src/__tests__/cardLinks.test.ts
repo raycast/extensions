@@ -17,13 +17,13 @@ describe("card links in saved text", () => {
       { id: TARGET, missing: false, title: "New title", type: "text" },
     ]);
     expect(rendered).toBe(
-      `See [New title](https://app.teakvault.com/?card=${TARGET}) for more`,
+      `See [New title](https://teakvault.com/app/?card=${TARGET}) for more`,
     );
   });
 
   test("falls back to the stored title before the cards are loaded", () => {
     expect(renderCardLinks(token("Stored"))).toBe(
-      `[Stored](https://app.teakvault.com/?card=${TARGET})`,
+      `[Stored](https://teakvault.com/app/?card=${TARGET})`,
     );
   });
 
@@ -42,7 +42,7 @@ describe("card links in saved text", () => {
         { id: OTHER, missing: true, title: null, type: null },
       ]),
     ).toBe(
-      `## Linked from\n\n- [Plan](https://app.teakvault.com/?card=${TARGET})`,
+      `## Linked from\n\n- [Plan](https://teakvault.com/app/?card=${TARGET})`,
     );
     expect(backlinksMarkdown([])).toBe("");
   });
@@ -52,11 +52,11 @@ describe("card references", () => {
   test("reads a bare id and a Teak link", () => {
     expect(parseCardReference(`  ${TARGET} `)).toBe(TARGET);
     expect(
-      parseCardReference(`https://app.teakvault.com/?card=${TARGET}`),
+      parseCardReference(`https://teakvault.com/app/?card=${TARGET}`),
     ).toBe(TARGET);
-    expect(parseCardReference(`http://localhost:3000/?card=${TARGET}`)).toBe(
-      TARGET,
-    );
+    expect(
+      parseCardReference(`http://localhost:3000/app/?card=${TARGET}`),
+    ).toBe(TARGET);
   });
 
   test.each(["", "card_1", "https://example.com/?card=short", "not a link"])(

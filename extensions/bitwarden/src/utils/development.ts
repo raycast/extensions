@@ -4,12 +4,12 @@ import { captureException as captureExceptionRaycast } from "@raycast/api";
 
 type Log = {
   message: string;
-  error: any;
+  error: unknown;
 };
 
 const _exceptions = {
   logs: new Map<Date, Log>(),
-  set: (message: string, error?: any): void => {
+  set: (message: string, error?: unknown): void => {
     capturedExceptions.logs.set(new Date(), { message, error });
   },
   clear: (): void => capturedExceptions.logs.clear(),
@@ -33,16 +33,18 @@ type CaptureExceptionOptions = {
 
 export const captureException = (
   description: string | Falsy | (string | Falsy)[],
-  error: any,
+  error: unknown,
   options?: CaptureExceptionOptions
 ) => {
   const { captureToRaycast = false } = options ?? {};
   const desc = Array.isArray(description) ? description.filter(Boolean).join(" ") : description || "Captured exception";
-  capturedExceptions.set(desc, error);
+  // CLI failures include command arguments and captured streams. Keep those out of shared diagnostics.
+  const diagnostic = error instanceof Error && error.name === "ExecaError" ? new Error("Bitwarden CLI failed") : error;
+  capturedExceptions.set(desc, diagnostic);
   if (environment.isDevelopment) {
-    console.error(desc, error);
+    console.error(desc, diagnostic);
   } else if (captureToRaycast) {
-    captureExceptionRaycast(error);
+    captureExceptionRaycast(diagnostic);
   }
 };
 

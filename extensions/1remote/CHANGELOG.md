@@ -1,5 +1,12 @@
 # 1Remote Changelog
 
+## [Safer Edits and Invalid Entries] - 2026-12-31
+
+- Save only the fields you changed, and leave the rest of the connection as it is.
+- Stop an edit, duplicate or delete when 1Remote has switched to another database since the list was loaded.
+- Skip connections with invalid data and show how many were skipped.
+- Reject a connection name that is only spaces.
+
 ## [Initial Version] - 2026-12-30
 
 - Search all 1Remote connections, sorted by most recently used, and filter them by tag.

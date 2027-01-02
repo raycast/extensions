@@ -1,4 +1,4 @@
-import { createTotpGenerator, getGenerator, parseTotp } from "~/utils/authenticatorTotp";
+import { createTotpGenerator, getGenerator, parseTotp, watchTotp } from "~/utils/authenticatorTotp";
 
 /** 2023-01-01 00:00:00 UTC in milliseconds (matches Bitwarden SDK test vectors). */
 const TEST_TIMESTAMP_MS = 1672531200000;
@@ -209,5 +209,36 @@ describe("getGenerator (Steam Guard)", () => {
   it("throws for invalid Base32 secret when generating", () => {
     const generator = createTotpGenerator({ variant: "steam", secret: "invalid!!!" });
     expect(() => generator.generate()).toThrow();
+  });
+});
+
+describe("live authenticator countdown", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([30, 60])("refreshes immediately, at rollover and after sleep with %i-second codes", (period) => {
+    const generator = createTotpGenerator({
+      variant: "regular",
+      secret: "JBSWY3DPEHPK3PXP",
+      period,
+      algorithm: "sha1",
+      digits: 6,
+    });
+    const boundary = TEST_TIMESTAMP_MS + period * 1000;
+    jest.useFakeTimers({ now: boundary - 250 });
+    const update = jest.fn();
+    const failure = jest.fn();
+    const stop = watchTotp(generator, update, failure);
+    expect(update).toHaveBeenLastCalledWith(generator.generate(boundary - 250), 1);
+    jest.advanceTimersByTime(250);
+    expect(update).toHaveBeenLastCalledWith(generator.generate(boundary), period);
+    jest.setSystemTime(boundary + period * 2000 + 4000);
+    jest.advanceTimersByTime(1000);
+    expect(update).toHaveBeenLastCalledWith(generator.generate(Date.now()), period - 5);
+    stop();
+    jest.advanceTimersByTime(2000);
+    expect(update).toHaveBeenCalledTimes(3);
+    expect(failure).not.toHaveBeenCalled();
   });
 });

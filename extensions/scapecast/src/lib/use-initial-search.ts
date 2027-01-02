@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 
 const MAX_SELECTION_LENGTH = 60;
 
-export function useInitialSearch(fallbackText?: string | null): [string, (text: string) => void] {
+export function useInitialSearch(fallbackText?: string | null, useSelection = true): [string, (text: string) => void] {
   const [query, setQuery] = useState(fallbackText ?? "");
   const hasTyped = useRef(false);
 
   useEffect(() => {
-    if (fallbackText) return;
+    if (fallbackText || !useSelection) return;
     (async () => {
       // When Raycast can't read the selection directly, it copies it instead, and with nothing selected that returns
       // whatever is already on the clipboard. So text identical to the clipboard is treated as stale. The clipboard

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, getApplications, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Application, Color, getApplications, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { WEBSITE } from "./links";
@@ -19,6 +19,7 @@ interface Props {
 export function SpaceList({ placeholder, verb, actions }: Props) {
   const listing = useSpaces();
   const [typed, setTyped] = useState("");
+  const { data: apps, error } = usePromise(getApplications, [], { execute: listing === null });
 
   if (listing) {
     const displays = byDisplay(listing);
@@ -47,9 +48,11 @@ export function SpaceList({ placeholder, verb, actions }: Props) {
   }
 
   const target = typed.trim();
+  // Until it is known whether Leapdeck is installed, an empty list would say "No Results".
+  const looking = listing === undefined || (!apps && !error);
   return (
     <List
-      isLoading={listing === undefined}
+      isLoading={looking}
       searchBarPlaceholder="Type a Space's name or number"
       filtering={false}
       onSearchTextChange={setTyped}
@@ -61,17 +64,13 @@ export function SpaceList({ placeholder, verb, actions }: Props) {
           actions={<ActionPanel>{actions(target, undefined, null)}</ActionPanel>}
         />
       )}
-      {listing === null && <NoList />}
+      {!looking && <NoList app={apps?.find((one) => one.bundleId === BUNDLE_ID)} />}
     </List>
   );
 }
 
 /** Shown over an empty search: Leapdeck is missing, closed, or too old to list its Spaces. */
-function NoList() {
-  const { data: apps, isLoading } = usePromise(getApplications);
-  if (isLoading) return null;
-
-  const app = apps?.find((one) => one.bundleId === BUNDLE_ID);
+function NoList({ app }: { app: Application | undefined }) {
   return app ? (
     <List.EmptyView
       icon={{ fileIcon: app.path }}

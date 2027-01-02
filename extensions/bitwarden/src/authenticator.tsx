@@ -13,7 +13,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getGenerator as getTotpGenerator } from "~/utils/authenticatorTotp";
+import { getGenerator as getTotpGenerator, watchTotp } from "~/utils/authenticatorTotp";
 
 import RootErrorBoundary from "~/components/RootErrorBoundary";
 import { BitwardenProvider } from "~/context/bitwarden";
@@ -284,46 +284,18 @@ function useVaultItemCodeGenerator(args: UseVaultItemCodeGeneratorArgs) {
   useEffect(() => {
     if (error) return;
 
-    let interval: NodeJS.Timeout | undefined;
-    let timeout: NodeJS.Timeout | undefined;
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      clearInterval(interval);
-    };
-
-    const setTimeAndCode = () => {
-      try {
-        const timeRemaining = Math.ceil(generator.remaining() / 1000);
-        setTime(timeRemaining);
-
-        if (timeRemaining === generator.period) {
-          setCode(generator.generate());
-        }
-      } catch (error) {
-        setState(Err(new Error("Failed to regenerate")));
-        cleanup();
-        captureException("Failed to regenerate", error);
+    return watchTotp(
+      generator,
+      (value, seconds) => {
+        setCode(value);
+        setTime(seconds);
+      },
+      (error) => {
+        setState(Err(new Error("Failed to generate")));
+        captureException("Failed to generate", error);
       }
-    };
-
-    try {
-      // set an initial timeout to ensure the first evaluation is time accurate
-      // and then keep evaluating every second
-      timeout = setTimeout(() => {
-        setTimeAndCode();
-        interval = setInterval(setTimeAndCode, 1000);
-      }, generator.remaining() % 1000);
-
-      setCode(generator.generate()); // first generation before the interval starts
-    } catch (error) {
-      setState(Err(new Error("Failed to generate")));
-      cleanup();
-      captureException("Failed to generate", error);
-    }
-
-    return cleanup;
-  }, [item, generator]);
+    );
+  }, [generator, error]);
 
   return { code, time, error, isLoading };
 }

@@ -5,16 +5,19 @@ import {
   getPreferenceValues,
   open,
   openExtensionPreferences,
+  showHUD,
   showToast,
 } from "@raycast/api";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { useEffect, useRef } from "react";
+import { FolnaroError } from "./errors";
 import { FolnaroApi } from "./folnaro";
 import { BUNDLE_ID, locateHelper } from "./locate";
-import { McpClient, type ToolClient, type ToolResult } from "./mcp-client";
-import { describeError } from "./presentation";
+import { McpClient } from "./mcp-client";
+import { describeError, errorHud } from "./presentation";
+import { RestartingClient } from "./restarting-client";
 import { t } from "./text";
 
 /** Folnaro on the Mac App Store; the product page id is set once the app is listed. */
@@ -35,39 +38,23 @@ function spotlightApps(): string[] {
 }
 
 /**
- * A client for one command invocation. The helper starts lazily on the first call, so a command
- * that only shows cached data never spawns it. Errors locating the helper surface on that first
- * call, as a `FolnaroError` like every other failure.
+ * A client for one command invocation. The helper is located and started on the first call, so a
+ * command that only shows cached data never spawns it. A failure there rejects that call as a
+ * `FolnaroError`; a failed lookup also rejects the next ones until the person tries again.
  */
 export function createFolnaro(): FolnaroApi {
-  const preferences = getPreferenceValues<Preferences>();
-  let client: McpClient | undefined;
-  let failure: unknown;
-  try {
+  const client = new RestartingClient(() => {
+    const preferences = getPreferenceValues<Preferences>();
     const helper = locateHelper({ overridePath: preferences.helperPath, spotlightPaths: spotlightApps });
-    client = new McpClient({
+    return new McpClient({
       command: helper.command,
       args: helper.args,
       env: { FOLNARO_LANGUAGE: "en" },
       clientName: "raycast",
       clientVersion: "1.0.0",
     });
-  } catch (error) {
-    failure = error;
-  }
-  return new FolnaroApi(client ?? new FailingClient(failure));
-}
-
-/** Stands in for the client when the helper could not be located; every call rejects. */
-class FailingClient implements ToolClient {
-  constructor(private readonly error: unknown) {}
-  listToolNames(): Promise<Set<string>> {
-    return Promise.reject(this.error);
-  }
-  callTool<T>(): Promise<ToolResult<T>> {
-    return Promise.reject(this.error);
-  }
-  close(): void {}
+  });
+  return new FolnaroApi(client);
 }
 
 /**
@@ -102,10 +89,17 @@ export async function withFolnaro<T>(body: (api: FolnaroApi) => Promise<T>): Pro
   }
 }
 
+/** `open` names the LaunchServices lookup when no app has the bundle ID; people get the known cause instead. */
+export function describeOpenError(error: Error): Error {
+  return error.message.includes("LSCopyApplicationURLsForBundleIdentifier")
+    ? new FolnaroError("appNotInstalled", error.message)
+    : error;
+}
+
 export function openFolnaro(url?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile("/usr/bin/open", url ? ["-b", BUNDLE_ID, url] : ["-b", BUNDLE_ID], (error) =>
-      error ? reject(error) : resolve(),
+      error ? reject(describeOpenError(error)) : resolve(),
     );
   });
 }
@@ -134,12 +128,28 @@ export async function showError(error: unknown): Promise<Toast> {
   return showToast(options);
 }
 
-/** Writes a document's PDF to the extension's support folder and returns its path. */
+/** The same for an action in the menu bar, which has no window for a toast. */
+export function showErrorHud(error: unknown): Promise<void> {
+  return showHUD(errorHud(error));
+}
+
+/** How long a saved PDF is left alone: `open` and Quick Look return before the viewer has read the file. */
+const PDF_KEEP_MS = 60_000;
+
+/**
+ * Writes a document's PDF to a folder of its own in the extension's support folder and returns its path.
+ * PDFs saved more than a minute ago are removed; a newer one may belong to a preview that is still opening.
+ */
 export async function savePdf(api: FolnaroApi, documentId: string): Promise<string> {
   const { meta, bytes } = await api.documentPdf(documentId);
   const folder = join(environment.supportPath, "pdf");
   mkdirSync(folder, { recursive: true });
-  const path = join(folder, basename(meta.file_name || `${documentId}.pdf`));
+  for (const name of readdirSync(folder)) {
+    const entry = join(folder, name);
+    const saved = statSync(entry, { throwIfNoEntry: false })?.mtimeMs;
+    if (saved !== undefined && Date.now() - saved > PDF_KEEP_MS) rmSync(entry, { recursive: true, force: true });
+  }
+  const path = join(mkdtempSync(join(folder, "preview-")), basename(meta.file_name || `${documentId}.pdf`));
   writeFileSync(path, bytes);
   return path;
 }

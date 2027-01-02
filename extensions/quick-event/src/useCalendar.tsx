@@ -1,29 +1,12 @@
-import { showToast, Toast } from '@raycast/api';
+import { showFailureToast } from '@raycast/utils';
 import { useState } from 'react';
 import { nanoid } from 'nanoid';
 import { CalendarEvent } from './types';
 import { getEndDate, getStartDate, preprocessQuery } from './dates';
 import { adjustDateForTimezone, extractTimezone } from './timezones';
+import { extractCalendar } from './calendar-selection';
 import { extractReminders } from './reminders';
-import osascript from 'osascript-tag';
 import Sherlock from 'sherlockjs';
-
-export const executeJxa = async (script: string) => {
-  try {
-    const result = await osascript.jxa({ parse: true })`${script}`;
-    return result;
-  } catch (err: unknown) {
-    if (typeof err === 'string') {
-      const message = err.replace('execution error: Error: ', '');
-      console.log(err);
-      showToast({
-        style: Toast.Style.Failure,
-        title: 'Something went wrong',
-        message: message,
-      });
-    }
-  }
-};
 
 export function useCalendar() {
   const [isLoading, setIsLoading] = useState(false);
@@ -38,6 +21,8 @@ export function useCalendar() {
       if (query.length === 0) {
         setResults([]);
       } else {
+        const selection = extractCalendar(query);
+        query = selection.query;
         let location = '';
         try {
           const match = query.match(/@(?:\(([^)]+)\)|([^@\s]+))/);
@@ -56,6 +41,7 @@ export function useCalendar() {
 
         const event: CalendarEvent = {
           ...parsedEvent,
+          calendarName: selection.calendarName,
           location: location,
           id: nanoid(),
           timezone: timezone,
@@ -78,12 +64,8 @@ export function useCalendar() {
         setResults([event]);
       }
     } catch (error) {
-      console.error('error', error);
-      showToast({
-        style: Toast.Style.Failure,
-        title: 'Could not parse event',
-        message: String(error),
-      });
+      setResults([]);
+      await showFailureToast(error, { title: 'Could not parse event' });
     } finally {
       setIsLoading(false);
     }

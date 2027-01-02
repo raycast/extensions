@@ -1,5 +1,14 @@
-import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Icon,
+  launchCommand,
+  LaunchType,
+  open,
+  openExtensionPreferences,
+} from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   CHECK_EXPORT_PAGE,
@@ -7,6 +16,7 @@ import {
   clearPendingPairing,
   DESKTOP_DOWNLOAD,
   DESKTOP_DOWNLOAD_TITLE,
+  IS_WINDOWS,
   loadPendingPairing,
   MERGE_EXPORTS_PAGE,
   saveKey,
@@ -47,7 +57,7 @@ function markdown(step: Step): string {
         "",
         `## ${step.pairing.code}`,
         "",
-        "This view goes on by itself once you have connected. The code works for 20 minutes.",
+        "This view goes on by itself once you have connected. Type the code within 20 minutes. If you close Raycast after connecting, open this command again within a day and it finishes by itself.",
       ].join("\n");
     case "ended":
       return ["# The code ran out", "", "Raycast was not connected in time. Press **Return** for a fresh code."].join(
@@ -58,9 +68,23 @@ function markdown(step: Step): string {
   }
 }
 
+async function exportSnippets() {
+  try {
+    await launchCommand({
+      name: "export-snippets",
+      extensionName: "snippets",
+      ownerOrAuthorName: "raycast",
+      type: LaunchType.UserInitiated,
+    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn’t open Export Snippets. Check Raycast Settings." });
+  }
+}
+
 export function ExportActions() {
   return (
     <>
+      {!IS_WINDOWS && <Action title="Export Snippets from Raycast" icon={Icon.Upload} onAction={exportSnippets} />}
       <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
       <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
     </>

@@ -49,7 +49,7 @@ export function useBookmarkSearch(profile: string, query?: string): BookmarkSear
         } else if (isPermissionError(error)) {
           setErrorView(<FullDiskAccessError description="This is required to search your Google Chrome bookmarks." />);
         } else {
-          setErrorView(<UnknownError />);
+          setErrorView(<UnknownError error={error} />);
         }
       },
     },
