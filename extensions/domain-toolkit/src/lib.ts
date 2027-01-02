@@ -80,17 +80,23 @@ async function queryDelegation(zone: string): Promise<string[]> {
   for (let i = 1; i < labels.length; i++) {
     const parents = await ask(pub, labels.slice(i).join("."), "NS");
     if (!parents.length) continue;
-    const [server] = await addressesOf(parents);
-    if (!server) return [];
-    // Node cannot read referrals, so this needs dig.
-    const args = [`@${server}`, zone, "NS", "+norecurse", "+noall", "+answer", "+authority", "+time=3", "+tries=2"];
-    const { out } = await run("/usr/bin/dig", args, 8000);
-    return out.split("\n").flatMap((line) => {
-      const [owner, , , type, target] = line.split(/\s+/);
-      return type === "NS" && owner.toLowerCase() === `${zone}.` ? [target.replace(/\.$/, "").toLowerCase()] : [];
-    });
+    // Ask one parent server after the other, so a single timeout does not decide the result.
+    for (const name of parents) {
+      const [server] = await ask(pub, name, "A");
+      if (!server) continue;
+      // Node cannot read referrals, so this needs dig.
+      const args = [`@${server}`, zone, "NS", "+norecurse", "+noall", "+answer", "+authority", "+time=2", "+tries=1"];
+      const { out } = await run("/usr/bin/dig", args, 5000);
+      const found = out.split("\n").flatMap((line) => {
+        const [owner, , , type, target] = line.split(/\s+/);
+        return type === "NS" && owner.toLowerCase() === `${zone}.` ? [target.replace(/\.$/, "").toLowerCase()] : [];
+      });
+      if (found.length) return found;
+    }
+    break;
   }
-  return [];
+  // Falling back to cached nameservers could pass old answers off as current ones.
+  throw new Error(`Could not get the delegation of ${zone} from its parent zone`);
 }
 
 // One check asks for the same zone dozens of times, so remember the answer for a few seconds.
@@ -106,8 +112,7 @@ function delegation(zone: string): Promise<string[]> {
 async function serversFor(name: string, mode: Mode): Promise<Resolver> {
   if (mode === "public") return pub;
   const found = await findZone(name);
-  const current = found ? await delegation(found.zone) : [];
-  const ips = await addressesOf(current.length ? current : (found?.ns ?? []));
+  const ips = found ? await addressesOf(await delegation(found.zone)) : [];
   if (!ips.length) throw new Error(`No authoritative nameserver found for ${name}`);
   return resolver(ips);
 }

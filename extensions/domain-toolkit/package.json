@@ -17,6 +17,7 @@
     {
       "name": "check",
       "title": "Check Domain",
+      "subtitle": "Domain Toolkit",
       "description": "Check DNS, mail, web, hosting and whois of a domain",
       "mode": "view",
       "arguments": [
@@ -31,6 +32,7 @@
     {
       "name": "propagation",
       "title": "Check DNS Propagation",
+      "subtitle": "Domain Toolkit",
       "description": "Compare a record across public resolvers worldwide",
       "mode": "view",
       "arguments": [
