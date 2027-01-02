@@ -1,5 +1,12 @@
 # Claude Usage (ccusage) Changelog
 
+## [Fix Usage Limits stuck on old data] - 2027-01-02
+
+### Fixed
+
+- Two likely causes of Usage Limits staying on old data: an expired Claude login was still sent, which can start a rate-limit wait of about an hour, and the menu bar could be unloaded before a background refresh finished. The extension now says the login expired. After Claude Code renews it, the limits load at the next refresh, or once a rate-limit wait that is still running ends. A menu bar that shows limits waits for them, and the request to Claude stops after 20 seconds.
+- When a refresh fails, the old limits now show why, and a limit whose reset time has passed says "already reset" instead of "Resetting...".
+
 ## [Fix cost by model] - 2026-12-30
 
 ### Fixed

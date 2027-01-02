@@ -167,7 +167,8 @@ const fetchUsageLimits = async (): Promise<void> => {
       data: previousData,
       error,
       isLoading: false,
-      isUsageLimitsAvailable: cacheState.isUsageLimitsAvailable,
+      isRateLimited: false,
+      isUsageLimitsAvailable: true,
       isStale: previousData !== null,
     };
   } finally {
