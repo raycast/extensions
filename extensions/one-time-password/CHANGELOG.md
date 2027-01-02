@@ -1,6 +1,6 @@
 # One Time Password Changelog
 
-## [Google Authenticator Import Fixes] - {PR_MERGE_DATE}
+## [Google Authenticator Import Fixes] - 2027-01-02
 
 - When Google Authenticator splits an export over several QR codes, the import now says which code was imported and to scan any remaining ones.
 - Fixed Google Authenticator QR codes that contain an unencoded `+` failing to import.
