@@ -1,12 +1,12 @@
 import http from "node:http";
 import { TLSSocket } from "node:tls";
 import { once } from "node:events";
-import { createDeviceServer, type DeviceServer } from "./device-fetch";
+import { createDeviceServer, getPeerFingerprint, type DeviceServer } from "./device-fetch";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { getPreferenceValues, LocalStorage, showToast, Toast } from "@raycast/api";
-import { getNetworkDeviceInfo, readRegisterRequest } from "./localsend";
+import { getDeviceInfo, readRegisterRequest } from "./localsend";
 import { addDiscoveredDevice } from "./discovery-service";
 import { DeviceInfo, PrepareUploadRequest, PrepareUploadResponse, FileMetadata, PendingTransfer } from "../types";
 import { isFavoriteDevice } from "./favorites";
@@ -169,9 +169,7 @@ const handlePrepareUpload = async (req: http.IncomingMessage, res: http.ServerRe
     // Get sender info from request
     const senderAlias = request.info?.alias || "Unknown Device";
     const senderFingerprint =
-      req.socket instanceof TLSSocket
-        ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
-        : request.info?.fingerprint;
+      req.socket instanceof TLSSocket ? getPeerFingerprint(req.socket) : request.info?.fingerprint;
 
     let shouldAccept = false;
 
@@ -338,11 +336,7 @@ const handleRegister = async (
   }
 
   try {
-    const fingerprint =
-      req.socket instanceof TLSSocket
-        ? req.socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "")
-        : device.data.fingerprint;
-    if (fingerprint) await addDiscoveredDevice({ ...device.data, fingerprint }, device.ip);
+    await addDiscoveredDevice(device.data, device.ip);
   } catch (error) {
     console.error("Error storing registered device:", error);
   }
@@ -351,7 +345,7 @@ const handleRegister = async (
 };
 
 async function openReceiveServer(port: number) {
-  const deviceInfo = await getNetworkDeviceInfo(port);
+  const deviceInfo = await getDeviceInfo(port);
   const receiver = await createDeviceServer(deviceInfo.protocol === "https", async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");

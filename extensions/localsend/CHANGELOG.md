@@ -1,6 +1,6 @@
 # LocalSend Changelog
 
-## [Fix Receiving Files Over HTTPS] - 2027-01-02
+## [Fix Receiving Files Over HTTPS] - {PR_MERGE_DATE}
 
 - Fixed Enable Encryption so Raycast receives files over HTTPS and advertises the matching certificate fingerprint to LocalSend devices.
 

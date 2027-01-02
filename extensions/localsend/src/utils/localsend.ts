@@ -1,10 +1,15 @@
 import dgram from "node:dgram";
 import http from "node:http";
 import os from "node:os";
-import crypto from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
 import { DeviceInfo, LocalSendDevice, PrepareUploadRequest, PrepareUploadResponse, FileMetadata } from "../types";
-import { createDeviceServer, deviceFetch, getCertificateFingerprint, type DeviceServer } from "./device-fetch";
+import {
+  createDeviceServer,
+  deviceFetch,
+  getCertificateFingerprint,
+  getPeerFingerprint,
+  type DeviceServer,
+} from "./device-fetch";
 import { getCachedDevices } from "./device-cache";
 
 export const MULTICAST_ADDRESS = "224.0.0.167";
@@ -76,55 +81,20 @@ export const getLocalIPs = (): string[] => {
   return cachedIPs;
 };
 
-export const getDeviceInfo = (): DeviceInfo => {
+export async function getDeviceInfo(port = getHttpPort()): Promise<DeviceInfo> {
   const prefs = getPreferences();
-  const hostname = os.hostname();
-
-  const deviceName = prefs.deviceName || hostname || "Raycast";
-  const deviceType = (prefs.deviceType || "desktop") as "mobile" | "desktop" | "web" | "headless";
-  const deviceModel = prefs.deviceModel || `${os.type()} ${os.release()}`;
-
-  // Generate deterministic fingerprint from MAC address + hostname
-  // This ensures the same fingerprint across all commands in a session
-  interface GlobalWithFingerprint {
-    __localsend_fingerprint?: string;
-  }
-  let sessionFingerprint = (global as unknown as GlobalWithFingerprint).__localsend_fingerprint;
-  if (!sessionFingerprint) {
-    const networkInterfaces = os.networkInterfaces();
-    const macAddress =
-      Object.values(networkInterfaces)
-        .flat()
-        .find((iface) => iface && !iface.internal && iface.mac !== "00:00:00:00:00:00")?.mac || hostname;
-
-    sessionFingerprint = crypto
-      .createHash("sha256")
-      .update(macAddress + hostname)
-      .digest("hex")
-      .substring(0, 32);
-    (global as unknown as GlobalWithFingerprint).__localsend_fingerprint = sessionFingerprint;
-  }
-
   return {
-    alias: deviceName,
+    alias: prefs.deviceName || os.hostname() || "Raycast",
     version: PROTOCOL_VERSION,
-    deviceModel: deviceModel,
-    deviceType: deviceType,
-    fingerprint: sessionFingerprint,
-    port: getHttpPort(),
-    protocol: "http",
+    deviceModel: prefs.deviceModel || `${os.type()} ${os.release()}`,
+    deviceType: (prefs.deviceType || "desktop") as DeviceInfo["deviceType"],
+    // Keep one identity even when the receiver uses HTTP: outgoing HTTPS
+    // transfers still present this certificate to the other receiver.
+    fingerprint: await getCertificateFingerprint(),
+    port,
+    protocol: prefs.enableEncryption ? "https" : "http",
     download: prefs.enableReceive,
   };
-};
-
-export async function getNetworkDeviceInfo(port?: number): Promise<DeviceInfo> {
-  const info = getDeviceInfo();
-  if (port !== undefined) info.port = port;
-  if (getPreferences().enableEncryption) {
-    info.fingerprint = await getCertificateFingerprint();
-    info.protocol = "https";
-  }
-  return info;
 }
 
 // Any device on the network can send these messages, so check the fields the extension relies on.
@@ -157,7 +127,10 @@ export const readRegisterRequest = async (
       if (body.length > MAX_REGISTER_BODY_LENGTH) return null;
     }
     const data: unknown = JSON.parse(body);
-    return isDeviceInfo(data) ? { data, ip } : null;
+    if (!isDeviceInfo(data)) return null;
+    const fingerprint = getPeerFingerprint(req.socket);
+    if (fingerprint && data.protocol === "https") data.fingerprint = fingerprint;
+    return { data, ip };
   } catch {
     return null;
   }
@@ -205,7 +178,7 @@ const startRegisterServer = async (
 export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSendDevice[]> => {
   const startedAt = Date.now();
   const devices = new Map<string, LocalSendDevice>();
-  const deviceInfo = await getNetworkDeviceInfo();
+  const deviceInfo = await getDeviceInfo();
 
   const addDevice = (data: DeviceInfo, ip: string) => {
     if (data.fingerprint === deviceInfo.fingerprint) return;
@@ -305,7 +278,7 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
 export const discoverDevicesHTTP = async (): Promise<LocalSendDevice[]> => {
   const devices: LocalSendDevice[] = [];
   const localIPs = getLocalIPs();
-  const deviceInfo = await getNetworkDeviceInfo();
+  const deviceInfo = await getDeviceInfo();
 
   if (localIPs.length === 0) {
     return devices;
@@ -405,12 +378,7 @@ export const sendFiles = async (
   files: Array<{ path: string; name: string; size: number; type: string }>,
   pin?: string,
 ): Promise<void> => {
-  const deviceInfo = await getNetworkDeviceInfo();
-  if (device.protocol === "https" && deviceInfo.protocol === "http") {
-    // The JSON sender fingerprint must match the mTLS certificate even when
-    // the sender's own receiver is configured for HTTP.
-    deviceInfo.fingerprint = await getCertificateFingerprint();
-  }
+  const deviceInfo = await getDeviceInfo();
   const fileMetadata: Record<string, FileMetadata> = {};
   const fs = await import("node:fs/promises");
   const crypto = await import("node:crypto");

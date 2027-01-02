@@ -8,14 +8,14 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { getDeviceInfo } from "./utils/localsend";
+import type { DeviceInfo } from "./types";
 import { getDiscoveryStatus } from "./utils/discovery-service";
 
 const QUICK_SAVE_KEY = "quick-save-mode";
 
 export default function Command() {
   const [localIPs, setLocalIPs] = useState<string[]>(["Loading..."]);
-  const [deviceInfo, setDeviceInfo] = useState(getDeviceInfo());
+  const [deviceInfo, setDeviceInfo] = useState<DeviceInfo>();
   const [quickSaveMode, setQuickSaveMode] = useState<"off" | "favorites" | "on">("off");
   const prefs = getPreferenceValues<Preferences>();
 
@@ -43,7 +43,7 @@ export default function Command() {
     if (status.localIPs.length > 0 && status.localIPs[0] !== "0.0.0.0") {
       setLocalIPs(status.localIPs);
     }
-    setDeviceInfo(getDeviceInfo());
+    setDeviceInfo(status.deviceInfo);
   };
 
   const getStatusIcon = () => {
@@ -108,11 +108,12 @@ export default function Command() {
       <MenuBarExtra.Separator />
 
       <MenuBarExtra.Section title="Device Information">
-        <MenuBarExtra.Item title={deviceInfo.alias} icon={Icon.Person} onAction={async () => {}} />
-        <MenuBarExtra.Item title={deviceInfo.deviceModel || "Unknown"} icon={Icon.Monitor} onAction={async () => {}} />
+        <MenuBarExtra.Item title={deviceInfo?.alias || "Loading..."} icon={Icon.Person} onAction={async () => {}} />
+        <MenuBarExtra.Item title={deviceInfo?.deviceModel || "Unknown"} icon={Icon.Monitor} onAction={async () => {}} />
         <MenuBarExtra.Item
           title={
-            (deviceInfo.deviceType || "desktop").charAt(0).toUpperCase() + (deviceInfo.deviceType || "desktop").slice(1)
+            (deviceInfo?.deviceType || "desktop").charAt(0).toUpperCase() +
+            (deviceInfo?.deviceType || "desktop").slice(1)
           }
           icon={Icon.ComputerChip}
           onAction={async () => {}}

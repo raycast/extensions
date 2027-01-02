@@ -1,13 +1,6 @@
 import dgram from "node:dgram";
 import { LocalStorage } from "@raycast/api";
-import {
-  getDeviceInfo,
-  getNetworkDeviceInfo,
-  getLocalIPs,
-  isDeviceInfo,
-  MULTICAST_ADDRESS,
-  MULTICAST_PORT,
-} from "./localsend";
+import { getDeviceInfo, getLocalIPs, isDeviceInfo, MULTICAST_ADDRESS, MULTICAST_PORT } from "./localsend";
 import { setCachedDevices } from "./device-cache";
 import { DeviceInfo, LocalSendDevice } from "../types";
 
@@ -27,7 +20,7 @@ const setRunningStatus = async (running: boolean) => {
 };
 
 export const addDiscoveredDevice = async (data: DeviceInfo, ip: string): Promise<void> => {
-  if (data.fingerprint === getDeviceInfo().fingerprint) return;
+  if (data.fingerprint === (await getDeviceInfo()).fingerprint) return;
   discoveredDevices.set(data.fingerprint, { ...data, ip, lastSeen: Date.now() });
   await setCachedDevices(Array.from(discoveredDevices.values()));
 };
@@ -42,7 +35,7 @@ export const startDiscoveryService = async (): Promise<void> => {
   }
 
   try {
-    const deviceInfo = await getNetworkDeviceInfo();
+    const deviceInfo = await getDeviceInfo();
     if (!shouldBeRunning || discoverySocket) return;
     discoverySocket = dgram.createSocket({ type: "udp4", reuseAddr: true });
 
@@ -175,9 +168,9 @@ export const isDiscoveryRunning = async (): Promise<boolean> => {
 export const getDiscoveryStatus = async (): Promise<{
   running: boolean;
   localIPs: string[];
-  deviceInfo: ReturnType<typeof getDeviceInfo>;
+  deviceInfo: DeviceInfo;
 }> => ({
   running: await isDiscoveryRunning(),
   localIPs: getLocalIPs(),
-  deviceInfo: getDeviceInfo(),
+  deviceInfo: await getDeviceInfo(),
 });

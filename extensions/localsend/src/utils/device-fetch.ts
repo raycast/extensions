@@ -6,6 +6,8 @@ import { Agent } from "undici";
 import { X509Certificate } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
+import { TLSSocket } from "node:tls";
+import type { Socket } from "node:net";
 
 const CERT_VALIDITY_YEARS = 10;
 
@@ -67,6 +69,11 @@ function getClientCertificate() {
 export async function getCertificateFingerprint() {
   const { cert } = await getClientCertificate();
   return new X509Certificate(cert).fingerprint256.replaceAll(":", "");
+}
+
+export function getPeerFingerprint(socket: Socket) {
+  if (!(socket instanceof TLSSocket)) return;
+  return socket.getPeerCertificate()?.fingerprint256?.replaceAll(":", "");
 }
 
 export type DeviceServer = http.Server | https.Server;
