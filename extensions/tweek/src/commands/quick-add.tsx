@@ -8,8 +8,8 @@ import {
 import { resolveDefaultCalendar } from "../hooks/useCalendars";
 import {
   getCachedCalendars,
-  invalidateTaskCache,
   setCachedCalendars,
+  upsertTaskInCache,
 } from "../hooks/useTaskCache";
 import {
   formatRelativeTaskDate,
@@ -64,7 +64,7 @@ export default async function QuickAddCommand(
         ? targetCalendar.lists[0].id
         : null;
 
-    await create_task({
+    const created = await create_task({
       calendarId: targetCalendar.id,
       text: parsed.cleanText,
       date: listId ? null : parsed.date,
@@ -73,7 +73,18 @@ export default async function QuickAddCommand(
       note: note?.trim() || undefined,
     });
 
-    invalidateTaskCache(targetCalendar.id);
+    const savedTask = created.savedTask ?? {
+      id: created.id,
+      calendarId: targetCalendar.id,
+      text: parsed.cleanText,
+      done: false,
+      date: listId ? null : parsed.date,
+      listId,
+      color: parsed.color || prefs.defaultTaskColor || "blank",
+      note: note?.trim() || undefined,
+    };
+
+    upsertTaskInCache(targetCalendar.id, savedTask);
 
     const dateBadge = formatRelativeTaskDate(
       parsed.date,

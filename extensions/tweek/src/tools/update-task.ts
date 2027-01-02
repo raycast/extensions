@@ -1,5 +1,5 @@
-import { invalidateTaskCache } from "../hooks/useTaskCache";
-import { UpdateType } from "../types";
+import { invalidateTaskCache, patchTaskInCache } from "../hooks/useTaskCache";
+import { UpdateTaskInput, UpdateType } from "../types";
 import { addDaysISO, getTodayISO } from "../utils/date-utils";
 import { update_task } from "../utils/tweek-client";
 
@@ -59,23 +59,40 @@ export default async function updateTaskTool(input: Input) {
       ? (input.updateType as UpdateType)
       : undefined;
 
-  const res = await update_task(
-    input.taskId,
-    {
-      text: input.text,
-      date: resolvedDate,
-      color: input.color,
-      note: input.note,
-      done: input.done,
-    },
-    validUpdateType,
-  );
+  const requestedPatch: UpdateTaskInput = {
+    ...(input.text !== undefined ? { text: input.text } : {}),
+    ...(resolvedDate !== undefined ? { date: resolvedDate } : {}),
+    ...(input.color !== undefined ? { color: input.color } : {}),
+    ...(input.note !== undefined ? { note: input.note } : {}),
+    ...(input.done !== undefined ? { done: input.done } : {}),
+  };
 
-  invalidateTaskCache();
+  const res = await update_task(input.taskId, requestedPatch, validUpdateType);
+  const effectivePatch: UpdateTaskInput = res.savedPatch ?? requestedPatch;
+
+  if (validUpdateType && validUpdateType !== "only_this") {
+    invalidateTaskCache();
+  } else {
+    patchTaskInCache(input.taskId, (t) => ({
+      ...t,
+      ...effectivePatch,
+      checklist: effectivePatch.checklist
+        ? effectivePatch.checklist.map((item, idx) => ({
+            id: item.id || `ai_sub_${idx}`,
+            text: item.text,
+            done: item.done ?? false,
+          }))
+        : t.checklist,
+    }));
+  }
 
   return {
     success: true,
     id: res.id,
     updated: res.updated,
+    ...(effectivePatch.color !== undefined
+      ? { color: effectivePatch.color }
+      : {}),
+    ...(res.downgraded ? { downgraded: true } : {}),
   };
 }

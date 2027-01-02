@@ -2,8 +2,8 @@ import { getPreferenceValues } from "@raycast/api";
 import { resolveDefaultCalendar } from "../hooks/useCalendars";
 import {
   getCachedCalendars,
-  invalidateTaskCache,
   setCachedCalendars,
+  upsertTaskInCache,
 } from "../hooks/useTaskCache";
 import { addDaysISO, getTodayISO } from "../utils/date-utils";
 import { create_task, list_calendars } from "../utils/tweek-client";
@@ -97,14 +97,30 @@ export default async function createTaskTool(input: Input) {
     checklist: subtaskItems,
   });
 
-  invalidateTaskCache(targetCal.id);
+  const savedTask = created.savedTask ?? {
+    id: created.id,
+    calendarId: targetCal.id,
+    text: input.text.trim(),
+    done: false,
+    date: resolvedListId ? null : resolvedDate,
+    listId: resolvedListId,
+    color: input.color || prefs.defaultTaskColor || "blank",
+    note: input.note,
+    checklist: subtaskItems,
+  };
+
+  upsertTaskInCache(targetCal.id, savedTask);
 
   return {
     success: true,
     taskId: created.id,
-    text: input.text,
+    text: savedTask.text,
     calendar: targetCal.name,
-    date: resolvedDate || "Someday",
-    color: input.color || prefs.defaultTaskColor || "blank",
+    date: savedTask.date || "Someday",
+    color: savedTask.color || "blank",
+    ...(savedTask.checklist?.length
+      ? { checklistCount: savedTask.checklist.length }
+      : {}),
+    ...(created.downgraded ? { downgraded: true } : {}),
   };
 }

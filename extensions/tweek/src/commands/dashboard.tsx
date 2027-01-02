@@ -44,6 +44,7 @@ function TaskListDashboard({
     isLoading: isTasksLoading,
     isOffline: isTasksOffline,
     refreshTasks,
+    syncTasks,
     createTask,
     bulkCreate,
     updateTask,
@@ -122,10 +123,10 @@ function TaskListDashboard({
         customColors={customColors}
       />,
       () => {
-        void refreshTasks();
+        void syncTasks();
       },
     );
-  }, [push, calendars, activeCalendarId, customColors, refreshTasks]);
+  }, [push, calendars, activeCalendarId, customColors, syncTasks]);
 
   return (
     <TaskList

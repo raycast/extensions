@@ -4,11 +4,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTaskFilters } from "../components/FilterBar";
 import {
   getCachedCalendars,
+  getCachedColors,
+  getCachedDatedTasks,
+  getCachedListTasks,
   getCachedTasks,
+  invalidateSessionCache,
   invalidateTaskCache,
+  markSessionCacheStale,
+  patchTaskInCache,
+  removeTaskFromCache,
   setCachedCalendars,
+  setCachedColors,
+  setCachedDatedTasks,
+  setCachedListTasks,
   setCachedTasks,
+  upsertTaskInCache,
 } from "../hooks/useTaskCache";
+import { fetchWidgetSnapshot } from "../hooks/useWidgetData";
+import getCalendarsTool from "../tools/get-calendars";
+import updateTaskTool from "../tools/update-task";
 import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
 import {
   classifyWidgetError,
@@ -290,6 +304,591 @@ describe("useTaskCache", () => {
     invalidateTaskCache("cal_1");
     expect(getCachedTasks("cal_1", "scopeA")).toBeNull();
   });
+
+  it("reuses covering dated cache ranges and patches tasks across dated and someday caches", () => {
+    setCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17", [
+      {
+        id: "t_past",
+        calendarId: "cal_1",
+        text: "Past",
+        done: false,
+        date: "2026-09-15",
+      },
+      {
+        id: "t_today",
+        calendarId: "cal_1",
+        text: "Today",
+        done: false,
+        date: "2026-09-26",
+      },
+      {
+        id: "t_future",
+        calendarId: "cal_1",
+        text: "Far Future",
+        done: false,
+        date: "2026-10-15",
+      },
+    ]);
+    setCachedListTasks("cal_1", "list_read", [
+      {
+        id: "s_1",
+        calendarId: "cal_1",
+        text: "Read book",
+        done: false,
+        date: null,
+        listId: "list_read",
+      },
+    ]);
+
+    // Narrower window should be served from the covering cached range without API reads
+    const covered = getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-03");
+    expect(covered?.isStale).toBe(false);
+    expect(covered?.tasks.map((t) => t.id)).toEqual(["t_past", "t_today"]);
+
+    // Non-covered window misses cache
+    expect(getCachedDatedTasks("cal_1", "2026-08-01", "2026-10-03")).toBeNull();
+
+    // Moving a someday task onto a dated day updates both list and dated caches in place
+    patchTaskInCache(
+      "s_1",
+      (t) => ({ ...t, date: "2026-09-26", listId: null }),
+      "cal_1",
+    );
+    expect(getCachedListTasks("cal_1", "list_read")?.tasks).toHaveLength(0);
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "s_1",
+      ),
+    ).toBe(true);
+
+    // Upsert new task and remove task in place
+    upsertTaskInCache("cal_1", {
+      id: "t_new",
+      calendarId: "cal_1",
+      text: "New Task",
+      done: false,
+      date: "2026-09-26",
+    });
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "t_new",
+      ),
+    ).toBe(true);
+
+    removeTaskFromCache("t_new", "cal_1");
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks.some(
+        (t) => t.id === "t_new",
+      ),
+    ).toBe(false);
+  });
+
+  it("shares cached calendars, colors, dated tasks, and someday lists across widgets to minimize read calls", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        calledUrls.push(url);
+        if (url.includes("/calendars")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "cal_w",
+                name: "Personal",
+                isDefault: true,
+                lists: [
+                  { id: "list_a", name: "Reading" },
+                  { id: "list_b", name: "Shopping" },
+                ],
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes("/custom-colors")) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url.includes("listId=list_a")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "sd_a",
+                  calendarId: "cal_w",
+                  text: "Book",
+                  done: false,
+                  date: null,
+                  listId: "list_a",
+                },
+              ],
+              nextDocId: null,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "d_1",
+                calendarId: "cal_w",
+                text: "Today task",
+                done: false,
+                date: "2026-09-26",
+              },
+            ],
+            nextDocId: null,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    // 1. Seed calendars/dated via today-tasks widget
+    setCachedCalendars([
+      {
+        id: "cal_w",
+        name: "Personal",
+        isDefault: true,
+        lists: [
+          { id: "list_a", name: "Reading" },
+          { id: "list_b", name: "Shopping" },
+        ],
+      },
+    ]);
+    await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      true,
+      false,
+      "",
+      true,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(0);
+    expect(calledUrls.filter((u) => u.includes("/custom-colors"))).toHaveLength(
+      1,
+    );
+    expect(calledUrls.filter((u) => u.includes("/tasks"))).toHaveLength(1);
+
+    // 2. activity-trend widget needs a subset window and no colors -> 0 additional API calls
+    const countBeforeActivity = calledUrls.length;
+    const trendSnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-03",
+      true,
+      false,
+      "",
+      false,
+    );
+    expect(trendSnap.tasks.map((t) => t.id)).toEqual(["d_1"]);
+    expect(calledUrls.length).toBe(countBeforeActivity);
+
+    // 3. someday-tasks widget with explicit list filter -> skips dated fetch and fetches ONLY list_a
+    const countBeforeSomeday = calledUrls.length;
+    const somedaySnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Reading",
+      true,
+    );
+    expect(somedaySnap.tasks.map((t) => t.id)).toEqual(["sd_a"]);
+    expect(calledUrls.length - countBeforeSomeday).toBe(1);
+    expect(calledUrls[calledUrls.length - 1]).toContain("listId=list_a");
+  });
+
+  it("clears session metadata cache and refreshes /calendars when a configured list or calendar is missing from cache", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+    invalidateSessionCache();
+
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [{ id: "list_old", name: "Existing" }],
+      },
+    ]);
+    setCachedColors([
+      {
+        id: "c_1",
+        color: "#000000",
+        backgroundColor: "#FFFFFF",
+        name: "Mono",
+      },
+    ]);
+
+    expect(getCachedCalendars()).toHaveLength(1);
+    expect(getCachedColors()).toHaveLength(1);
+
+    // Marking only calendars stale preserves offline snapshot and keeps colors fresh
+    markSessionCacheStale({ calendars: true, colors: false });
+    expect(getCachedCalendars(false)).toBeNull();
+    expect(getCachedCalendars(true)).toHaveLength(1);
+    expect(getCachedColors(false)).toHaveLength(1);
+
+    invalidateSessionCache();
+    expect(getCachedCalendars()).toBeNull();
+    expect(getCachedColors()).toBeNull();
+
+    // Seed stale cached metadata missing the newly added Someday list and calendar
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [{ id: "list_old", name: "Existing" }],
+      },
+    ]);
+
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        calledUrls.push(url);
+        if (url.includes("/calendars")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "cal_old",
+                name: "Personal",
+                isDefault: true,
+                lists: [
+                  { id: "list_old", name: "Existing" },
+                  { id: "list_new", name: "Books" },
+                ],
+              },
+              {
+                id: "cal_new",
+                name: "Work",
+                isDefault: false,
+                lists: [],
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes("listId=list_new")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "book_1",
+                  calendarId: "cal_old",
+                  text: "Read Dune",
+                  done: false,
+                  date: null,
+                  listId: "list_new",
+                },
+              ],
+              nextDocId: null,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            data: [],
+            nextDocId: null,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    // Existing list hit makes 0 /calendars calls
+    await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Existing",
+      false,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(0);
+
+    // Missing newly added list triggers one /calendars refresh and loads its tasks
+    const refreshedListSnap = await fetchWidgetSnapshot(
+      "",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      false,
+      true,
+      "Books",
+      false,
+    );
+    expect(calledUrls.filter((u) => u.includes("/calendars"))).toHaveLength(1);
+    expect(refreshedListSnap.tasks.map((t) => t.id)).toEqual(["book_1"]);
+
+    // Reset cache to stale again, then test missing widgetCalendarOverride recovery
+    setCachedCalendars([
+      {
+        id: "cal_old",
+        name: "Personal",
+        isDefault: true,
+        lists: [],
+      },
+    ]);
+    const calCallsBefore = calledUrls.filter((u) =>
+      u.includes("/calendars"),
+    ).length;
+    const recoveredCalSnap = await fetchWidgetSnapshot(
+      "Work",
+      "",
+      "2026-09-12",
+      "2026-10-17",
+      true,
+      false,
+      "",
+      false,
+    );
+    expect(
+      calledUrls.filter((u) => u.includes("/calendars")).length -
+        calCallsBefore,
+    ).toBe(1);
+    expect(recoveredCalSnap.activeCalendar.id).toBe("cal_new");
+  });
+
+  it("does not cache empty custom colors when getCalendarsTool fails to fetch colors", async () => {
+    vi.restoreAllMocks();
+    invalidateSessionCache();
+
+    setCachedCalendars([
+      {
+        id: "cal_1",
+        name: "Personal",
+        isDefault: true,
+        lists: [],
+      },
+    ]);
+
+    let colorCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes("/custom-colors")) {
+          colorCalls += 1;
+          if (colorCalls <= 3) {
+            return new Response(JSON.stringify({ message: "Server error" }), {
+              status: 500,
+            });
+          }
+          return new Response(
+            JSON.stringify([
+              {
+                id: "col_1",
+                color: "#FFFFFF",
+                backgroundColor: "#112233",
+                name: "Ocean",
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        return new Response("[]", { status: 200 });
+      }),
+    );
+
+    const failed = await getCalendarsTool();
+    expect(failed.customColors).toEqual([]);
+    expect(failed.customColorsError).toBeTruthy();
+    expect(getCachedColors(false)).toBeNull();
+
+    // Retry succeeds and caches colors so a third call makes no API read
+    const retried = await getCalendarsTool();
+    expect(retried.customColors).toHaveLength(1);
+    expect(retried.customColorsError).toBeUndefined();
+    expect(getCachedColors(false)).toHaveLength(1);
+
+    const cached = await getCalendarsTool();
+    expect(cached.customColors).toHaveLength(1);
+    expect(colorCalls).toBe(4);
+  });
+
+  it("isolates cache entries when the active API key changes", async () => {
+    vi.restoreAllMocks();
+    const raycastApi = await import("@raycast/api");
+    const prefsSpy = vi.spyOn(raycastApi, "getPreferenceValues");
+
+    prefsSpy.mockReturnValue({
+      apiKey: "account_A_key",
+      dateFormat: "dd/MM/yyyy",
+      weekStartsOn: "Monday",
+      defaultTaskColor: "blank",
+      hideCompleted: false,
+    } as never);
+
+    setCachedCalendars([{ id: "cal_a", name: "Account A", lists: [] }]);
+    setCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", [
+      {
+        id: "secret_a",
+        calendarId: "cal_a",
+        text: "Private A task",
+        done: false,
+        date: "2026-09-10",
+      },
+    ]);
+    expect(getCachedCalendars(true)?.[0].id).toBe("cal_a");
+    expect(
+      getCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", true)?.tasks,
+    ).toHaveLength(1);
+
+    // Switching API key to Account B must never return Account A's cached data
+    prefsSpy.mockReturnValue({
+      apiKey: "account_B_key",
+      dateFormat: "dd/MM/yyyy",
+      weekStartsOn: "Monday",
+      defaultTaskColor: "blank",
+      hideCompleted: false,
+    } as never);
+
+    expect(getCachedCalendars(true)).toBeNull();
+    expect(
+      getCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", true),
+    ).toBeNull();
+
+    prefsSpy.mockRestore();
+  });
+
+  it("prefers newer covering ranges in getCachedDatedTasks and newest snapshot in patchTaskInCache", async () => {
+    vi.restoreAllMocks();
+    vi.useFakeTimers();
+    try {
+      invalidateTaskCache();
+
+      vi.setSystemTime(new Date("2026-09-26T10:00:00Z"));
+      setCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26", [
+        {
+          id: "t_sync",
+          calendarId: "cal_1",
+          text: "Old Title",
+          done: false,
+          date: "2026-09-26",
+        },
+      ]);
+
+      // Later, dashboard refreshes a wider covering range with the renamed title
+      vi.setSystemTime(new Date("2026-09-26T10:01:00Z"));
+      setCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17", [
+        {
+          id: "t_sync",
+          calendarId: "cal_1",
+          text: "New Title",
+          done: false,
+          date: "2026-09-26",
+        },
+      ]);
+
+      const narrower = getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26");
+      expect(narrower?.tasks[0].text).toBe("New Title");
+
+      patchTaskInCache("t_sync", (t) => ({ ...t, done: true }), "cal_1");
+      expect(
+        getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26")?.tasks[0],
+      ).toMatchObject({
+        text: "New Title",
+        done: true,
+      });
+      expect(
+        getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks[0],
+      ).toMatchObject({
+        text: "New Title",
+        done: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("caches and reports the downgraded color when updateTaskTool falls back on a Free account", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+
+    setCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26", [
+      {
+        id: "t_upd",
+        calendarId: "cal_1",
+        text: "Task",
+        done: false,
+        date: "2026-09-26",
+        color: "pink",
+      },
+    ]);
+
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response(
+            JSON.stringify({
+              message: "Upgrade required: paid plan color",
+            }),
+            { status: 400 },
+          );
+        }
+        return new Response("{}", { status: 200 });
+      }),
+    );
+
+    const res = await updateTaskTool({
+      taskId: "t_upd",
+      color: "cornflower",
+    });
+
+    expect(calls).toBe(2);
+    expect(res.downgraded).toBe(true);
+    expect(res.color).toBe("blank");
+    expect(
+      getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26")?.tasks[0].color,
+    ).toBe("blank");
+  });
+
+  it("caps widget refresh requests with maxRetries: 0 so failures do not exceed the 30s deadline", async () => {
+    vi.restoreAllMocks();
+    invalidateTaskCache();
+    invalidateSessionCache();
+
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        attempts += 1;
+        return new Response(JSON.stringify({ message: "Server error" }), {
+          status: 500,
+        });
+      }),
+    );
+
+    await expect(
+      fetchWidgetSnapshot(
+        "",
+        "",
+        "2026-09-12",
+        "2026-10-17",
+        true,
+        false,
+        "",
+        false,
+      ),
+    ).rejects.toThrow();
+    expect(attempts).toBe(1);
+  });
 });
 
 describe("tweek-client MCP & REST operations", () => {
@@ -368,11 +967,15 @@ describe("tweek-client MCP & REST operations", () => {
         text: "Test Fallback",
         date: "2026-09-26",
         color: "cornflower",
+        checklist: [{ id: "s1", text: "Subtask", done: false }],
       },
       "test_key",
     );
 
     expect(created.id).toBe("created_free_1");
+    expect(created.downgraded).toBe(true);
+    expect(created.savedTask?.color).toBe("blank");
+    expect(created.savedTask?.checklist).toBeUndefined();
     expect(callCount).toBe(2);
   });
 

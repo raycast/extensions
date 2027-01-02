@@ -30,8 +30,7 @@ export default function ActivityTrendWidget() {
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: false,
-    dateFromOffsetDays: -14,
-    dateToOffsetDays: 7,
+    includeColors: false,
   });
 
   const { openDashboard, openCreateTask } = useWidgetActions(mutate);

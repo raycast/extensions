@@ -205,7 +205,7 @@
       "name": "today-tasks",
       "title": "Today & Upcoming Tasks",
       "description": "View and complete your overdue, today's, and upcoming Tweek tasks from Root Search.",
-      "interval": "5m",
+      "interval": "15m",
       "preferences": [
         {
           "name": "widgetCalendar",
@@ -257,7 +257,7 @@
       "name": "task-overview",
       "title": "Task Progress & Stats",
       "description": "Completion rings and counters for Today, This Week, Overdue, and Someday lists.",
-      "interval": "5m",
+      "interval": "15m",
       "preferences": [
         {
           "name": "widgetCalendar",
@@ -274,7 +274,7 @@
       "name": "someday-tasks",
       "title": "Someday Tasks",
       "description": "Browse Tweek Someday list tasks and complete or schedule them for Today in one click.",
-      "interval": "10m",
+      "interval": "30m",
       "preferences": [
         {
           "name": "widgetCalendar",
@@ -312,7 +312,7 @@
       "name": "activity-trend",
       "title": "Activity Trend",
       "description": "14-day completed tasks trend, upcoming 7-day workload, and daily completion rate charts.",
-      "interval": "15m",
+      "interval": "30m",
       "preferences": [
         {
           "name": "widgetCalendar",

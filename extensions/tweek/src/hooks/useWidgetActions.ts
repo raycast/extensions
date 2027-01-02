@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { DashboardLaunchContext, TweekTask } from "../types";
 import { isRecurringTask } from "../utils/format-task";
 import { complete_task, update_task } from "../utils/tweek-client";
-import { invalidateTaskCache } from "./useTaskCache";
+import { patchTaskInCache } from "./useTaskCache";
 import { WidgetDataSnapshot } from "./useWidgetData";
 
 export function useWidgetActions(
@@ -27,8 +27,13 @@ export function useWidgetActions(
             };
           },
           rollbackOnError: true,
+          shouldRevalidateAfter: false,
         });
-        invalidateTaskCache(task.calendarId);
+        patchTaskInCache(
+          task.id,
+          (t) => ({ ...t, done: nextDone }),
+          task.calendarId,
+        );
         await showToast({
           style: Toast.Style.Success,
           title: nextDone ? "Task Completed" : "Marked Pending",
@@ -72,9 +77,18 @@ export function useWidgetActions(
               };
             },
             rollbackOnError: true,
+            shouldRevalidateAfter: false,
           },
         );
-        invalidateTaskCache(task.calendarId);
+        patchTaskInCache(
+          task.id,
+          (t) => ({
+            ...t,
+            date: targetDateISO,
+            listId: task.listId ? null : t.listId,
+          }),
+          task.calendarId,
+        );
         await showToast({
           style: Toast.Style.Success,
           title: label ? `Scheduled for ${label}` : "Task Rescheduled",

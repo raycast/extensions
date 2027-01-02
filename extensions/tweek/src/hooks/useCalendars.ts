@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { TweekCalendar, TweekCustomColor } from "../types";
 import { list_calendars, list_colors } from "../utils/tweek-client";
 import {
+  dedupeInFlight,
   getCachedCalendars,
   getCachedColors,
   setCachedCalendars,
@@ -51,22 +52,20 @@ export function useCalendars(initialCalendarId?: string) {
 
   const loadCalendarsAndColors = useCallback(
     async (forceRefresh = false) => {
-      if (!forceRefresh) {
-        const freshCals = getCachedCalendars(false);
-        const freshCols = getCachedColors(false);
-        if (freshCals && freshCals.length > 0) {
-          setCalendars(freshCals);
-          if (freshCols) setCustomColors(freshCols);
-          if (!activeCalendarId) {
-            const def = resolveDefaultCalendar(
-              freshCals,
-              prefs.defaultCalendar,
-            );
-            if (def) setActiveCalendarId(def.id);
-          }
-          setIsLoading(false);
-          return;
+      const freshCals = forceRefresh ? null : getCachedCalendars(false);
+      const freshCols = forceRefresh ? null : getCachedColors(false);
+      const hasFreshCals = Boolean(freshCals && freshCals.length > 0);
+      const hasFreshCols = freshCols !== null;
+
+      if (hasFreshCals && hasFreshCols) {
+        setCalendars(freshCals!);
+        setCustomColors(freshCols!);
+        if (!activeCalendarId) {
+          const def = resolveDefaultCalendar(freshCals!, prefs.defaultCalendar);
+          if (def) setActiveCalendarId(def.id);
         }
+        setIsLoading(false);
+        return;
       }
 
       setIsLoading(true);
@@ -74,14 +73,18 @@ export function useCalendars(initialCalendarId?: string) {
 
       try {
         const [fetchedCalendars, fetchedColors] = await Promise.all([
-          list_calendars(),
-          list_colors(),
+          hasFreshCals
+            ? Promise.resolve(freshCals!)
+            : dedupeInFlight("list_calendars", () => list_calendars()),
+          hasFreshCols
+            ? Promise.resolve(freshCols!)
+            : dedupeInFlight("list_colors", () => list_colors()),
         ]);
 
         setCalendars(fetchedCalendars);
         setCustomColors(fetchedColors);
-        setCachedCalendars(fetchedCalendars);
-        setCachedColors(fetchedColors);
+        if (!hasFreshCals) setCachedCalendars(fetchedCalendars);
+        if (!hasFreshCols) setCachedColors(fetchedColors);
         setIsOffline(false);
 
         if (
@@ -99,6 +102,7 @@ export function useCalendars(initialCalendarId?: string) {
         }
       } catch (err) {
         const staleCalendars = getCachedCalendars(true);
+        const staleColors = getCachedColors(true);
         const message =
           err instanceof Error
             ? err.message
@@ -106,6 +110,7 @@ export function useCalendars(initialCalendarId?: string) {
 
         if (staleCalendars && staleCalendars.length > 0) {
           setCalendars(staleCalendars);
+          if (staleColors) setCustomColors(staleColors);
           setIsOffline(true);
           await showToast({
             style: Toast.Style.Failure,

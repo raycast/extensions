@@ -31,6 +31,7 @@ export default function TaskOverviewWidget() {
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
     includeSomedayLists: true,
+    includeColors: false,
   });
 
   const { openDashboard, openCreateTask } = useWidgetActions(mutate);

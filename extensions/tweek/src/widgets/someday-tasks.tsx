@@ -39,9 +39,10 @@ export default function SomedayTasksWidget() {
     mutate,
   } = useWidgetData({
     preferredCalendar: prefs.widgetCalendar,
+    includeDatedTasks: false,
     includeSomedayLists: true,
-    dateFromOffsetDays: -1,
-    dateToOffsetDays: 1,
+    somedayListQuery: prefs.somedayList,
+    includeColors: true,
   });
 
   const {

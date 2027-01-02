@@ -1,4 +1,4 @@
-import { invalidateTaskCache } from "../hooks/useTaskCache";
+import { invalidateTaskCache, patchTaskInCache } from "../hooks/useTaskCache";
 import { UpdateType } from "../types";
 import { complete_task } from "../utils/tweek-client";
 
@@ -33,7 +33,11 @@ export default async function completeTaskTool(input: Input) {
     input.done ?? true,
     validUpdateType,
   );
-  invalidateTaskCache();
+  if (validUpdateType && validUpdateType !== "only_this") {
+    invalidateTaskCache();
+  } else {
+    patchTaskInCache(input.taskId, (t) => ({ ...t, done: res.done }));
+  }
   return {
     success: true,
     taskId: res.id,
