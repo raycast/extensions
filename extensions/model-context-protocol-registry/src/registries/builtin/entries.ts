@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postgale",
+    title: "Postgale",
+    description:
+      "Publish and schedule posts to Instagram, Facebook Pages, Threads, TikTok, LinkedIn personal profiles, Bluesky, Mastodon, Telegram and Discord, and message customers on WhatsApp Business, from your AI assistant. You can require human approval, so posts wait for a person to approve them in the Postgale dashboard. Server run by Postgale. Hosted Streamable HTTP server at https://postgale.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Postgale account is required: paid after a 7-day free trial, no card needed.",
+    icon: getFavicon("https://postgale.com"),
+    homepage: "https://postgale.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://postgale.com/mcp"],
+    },
+    remoteUrl: "https://postgale.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:

@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Postgale MCP Server] - {PR_MERGE_DATE}
+
+- Add Postgale to the official registry: publish and schedule posts to Instagram, Facebook Pages, Threads, TikTok, LinkedIn personal profiles, Bluesky, Mastodon, Telegram and Discord, and message customers on WhatsApp Business, with optional human approval. Hosted Streamable HTTP server at https://postgale.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Postgale account is required: paid after a 7-day free trial, no card needed.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
