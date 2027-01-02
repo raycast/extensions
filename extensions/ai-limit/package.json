@@ -1,0 +1,179 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ai-limit",
+  "title": "AI Subscription Limits",
+  "description": "Track usage limits, rolling quotas, and credit balances across Claude, OpenAI Codex, Cursor, GitHub Copilot, Antigravity/Gemini, and OpenRouter.",
+  "icon": "icon.png",
+  "author": "user_fb2826b29bbab02dfe18",
+  "categories": ["Developer Tools", "Productivity"],
+  "license": "MIT",
+  "platforms": ["macOS", "Windows"],
+  "preferences": [
+    {
+      "name": "claudeToken",
+      "title": "Claude OAuth Token",
+      "description": "Optional override. Leave blank to auto-detect from Claude Code local credentials.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "codexToken",
+      "title": "Codex / ChatGPT Access Token",
+      "description": "Optional override. Leave blank to auto-detect from ~/.codex/auth.json.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "codexAccountId",
+      "title": "Codex Account ID",
+      "description": "Optional ChatGPT-Account-Id override when using a manual Codex token.",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "cursorToken",
+      "title": "Cursor Token / Session Cookie",
+      "description": "Optional override. Accepts a WorkosCursorSessionToken cookie or Bearer access token. Leave blank to auto-detect from Cursor state.vscdb.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "githubToken",
+      "title": "GitHub Token (Copilot)",
+      "description": "Optional override. Leave blank to auto-detect from GitHub CLI (gh) or local Copilot hosts config.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "openrouterApiKey",
+      "title": "OpenRouter API Key",
+      "description": "API or management key for OpenRouter credit balance. Leave blank to use OPENROUTER_API_KEY env var.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "enableAgyCli",
+      "title": "Antigravity CLI Auto-Check",
+      "description": "Run `agy -p /usage` locally when installed to read Antigravity/Gemini usage.",
+      "label": "Enable local `agy` CLI check",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "cacheTtlMinutes",
+      "title": "Cache TTL (Minutes)",
+      "description": "Minimum time between background API refreshes to avoid rate limits (429).",
+      "type": "textfield",
+      "default": "5",
+      "required": false
+    },
+    {
+      "name": "showRemaining",
+      "title": "Gauge Display Mode",
+      "description": "Show remaining quota percentage or used percentage in gauges and bars.",
+      "type": "dropdown",
+      "default": "remaining",
+      "required": false,
+      "data": [
+        { "title": "Remaining %", "value": "remaining" },
+        { "title": "Used %", "value": "used" }
+      ]
+    },
+    {
+      "name": "enableClaude",
+      "title": "Claude / Claude Code",
+      "description": "Toggle Claude / Claude Code tracking.",
+      "label": "Enable Claude / Claude Code",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "enableCodex",
+      "title": "OpenAI Codex / ChatGPT",
+      "description": "Toggle OpenAI Codex / ChatGPT tracking.",
+      "label": "Enable OpenAI Codex / ChatGPT",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "enableCursor",
+      "title": "Cursor",
+      "description": "Toggle Cursor tracking.",
+      "label": "Enable Cursor",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "enableCopilot",
+      "title": "GitHub Copilot",
+      "description": "Toggle GitHub Copilot tracking.",
+      "label": "Enable GitHub Copilot",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "enableAntigravity",
+      "title": "Antigravity / Gemini",
+      "description": "Toggle Antigravity / Gemini tracking.",
+      "label": "Enable Antigravity / Gemini",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "enableOpenRouter",
+      "title": "OpenRouter",
+      "description": "Toggle OpenRouter tracking.",
+      "label": "Enable OpenRouter",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "dashboard",
+      "title": "AI Subscription Limits",
+      "description": "View detailed quotas, reset timers, and configure manual overrides for all AI subscriptions.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "ai-limits-gauges",
+      "title": "AI Limits Gauges",
+      "description": "Glanceable dials showing remaining or used quota for your AI subscriptions.",
+      "interval": "5m"
+    },
+    {
+      "name": "ai-limits-list",
+      "title": "AI Limits Overview",
+      "description": "Compact list of all AI subscription limits, reset timers, and OpenRouter balance.",
+      "interval": "5m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
