@@ -14,7 +14,7 @@ import {
 import { showFailureToast, useForm, usePromise, withAccessToken } from "@raycast/utils";
 import { useState } from "react";
 import { ageDays, readHandled, setHandled } from "./follow-ups/handled";
-import { createBeeperOAuth } from "./api";
+import { createBeeperOAuth, signInExpiredOr } from "./api";
 import { followUpClient as client, followUpSettings } from "./follow-ups/client";
 import { escapeMarkdown, handoffDraft, loadReplyQueue, messagePreview, ReplyItem } from "./follow-ups/core";
 import { networkOf } from "./follow-ups/core";
@@ -30,7 +30,7 @@ async function openConversation(item: ReplyItem) {
   } catch (error) {
     await showFailureToast(error, {
       title: "Could Not Open Conversation",
-      message: "Check that Beeper is running and the API is connected.",
+      message: signInExpiredOr(error, "Check that Beeper is running and the API is connected."),
     });
   }
 }
@@ -73,7 +73,7 @@ function DraftForm({ item }: { item: ReplyItem }) {
       <Form.Description
         text={
           recipientError
-            ? "Could not verify the recipient. Reopen this form after checking Beeper."
+            ? signInExpiredOr(recipientError, "Could not verify the recipient. Reopen this form after checking Beeper.")
             : `Recipient: ${recipient?.title ?? item.chat.title} · ${recipient ? networkOf(recipient) : networkOf(item.chat)}. This opens an unsent draft in Beeper. Review and send there.`
         }
       />
@@ -211,7 +211,10 @@ function Command() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Could Not Scan Conversations"
-          description="Check Beeper Settings → Developers and reconnect if authorization expired."
+          description={signInExpiredOr(
+            error,
+            "Check Beeper Settings → Developers and reconnect if authorization expired.",
+          )}
           actions={
             <ActionPanel>
               <Action

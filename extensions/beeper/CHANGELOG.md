@@ -1,5 +1,9 @@
 # Beeper Changelog
 
+## [Fix Expired Sign-In] - 2027-01-02
+
+- Fixed commands failing with "401 Token expired" on every retry: when Beeper rejects the saved sign-in, it is now cleared and the next command you open asks you to sign in again
+
 ## [Awaiting Reply] - 2026-12-01
 
 - New **Awaiting Reply** command: lists direct conversations where the other person sent the last message, with a message preview, how long they've waited, and a network filter
