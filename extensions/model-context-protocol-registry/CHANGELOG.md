@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add TGDen MCP Server] - {PR_MERGE_DATE}
+
+- Add TGDen to the official registry: find public Telegram channels, group chats and bots, check a public group, and see what people ask for by country and topic. Hosted Streamable HTTP server at https://tgden.com/api/mcp, no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
