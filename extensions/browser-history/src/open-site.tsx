@@ -6,7 +6,7 @@ import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
 import { HistoryRow, prepareHistory, suggest, Suggestion } from "./rank";
-import { querySnapshot } from "./snapshot";
+import { queryInPlace } from "./database";
 import { CHROMIUM_HISTORY_QUERY } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
@@ -23,7 +23,7 @@ const detected = detectBrowser();
 const originOf = (url: string) => URL.parse(url)?.origin ?? "";
 
 const loadHistory = async (profile: string) =>
-  prepareHistory(await querySnapshot<HistoryRow>(join(profile, "History"), CHROMIUM_HISTORY_QUERY));
+  prepareHistory(await queryInPlace<HistoryRow>(join(profile, "History"), CHROMIUM_HISTORY_QUERY));
 
 function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | undefined>): Image.ImageLike {
   if (kind === "search") return Icon.MagnifyingGlass;

@@ -3,7 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
-import { querySnapshot } from "../snapshot";
+import { queryInPlace } from "../database";
 
 const FAVICON_DIRECTORY = join(environment.supportPath, "favicons");
 
@@ -23,7 +23,7 @@ async function loadFavicons(profile: string, origins: string[]): Promise<Record<
           WHERE page_url >= ${sqlText(origin + "/")} AND page_url < ${sqlText(origin + "0")})
         ORDER BY width DESC LIMIT 1)`,
     );
-    const rows = await querySnapshot<{ origin: string; data: string }>(
+    const rows = await queryInPlace<{ origin: string; data: string }>(
       join(profile, "Favicons"),
       queries.join(" UNION ALL "),
     );

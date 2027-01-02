@@ -3,7 +3,7 @@
 ## [Speed up Open Site] - {PR_MERGE_DATE}
 
 - Open Site now updates its suggestions on every key press instead of waiting for a pause in typing. It reads the history once when it opens, so pages visited after that appear the next time you open it.
-- Open Site no longer leaves copies of the browser's history and icon databases in the temporary folder.
+- Open Site no longer copies the browser's history and icon databases to the temporary folder: it reads them in place, even while the browser is open.
 - Open Site now ranks all matches among the 20,000 most recently visited pages, not only the 500 most visited matches, so short queries find recent sites better.
 
 ## [Add Open Site command and Windows support] - 2027-01-01
