@@ -5,6 +5,9 @@
   "description": "Open a URL or Google search in a minimal, chromeless Google Chrome window like Little Arc, with bookmark and history suggestions.",
   "icon": "icon.png",
   "author": "tompenguin",
+  "contributors": [
+    "ViGeng"
+  ],
   "categories": [
     "Productivity",
     "Web"

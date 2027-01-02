@@ -9,6 +9,8 @@ jest.mock("~/utils/development", () => {
 jest.mock(
   "@raycast/api",
   () => ({
+    LaunchType: { UserInitiated: "userInitiated" },
+    launchCommand: jest.fn(),
     Alert: {
       ActionStyle: {
         Default: "DEFAULT",
@@ -19,8 +21,8 @@ jest.mock(
     environment: {
       raycastVersion: "1.0.0",
       extensionName: "bitwarden",
-      commandName: "command-name",
-      commandMode: "view",
+      entryPointName: "command-name",
+      entryPointMode: "view",
       assetsPath: "/foo/bar",
       supportPath: "/foo/bar/baz",
       isDevelopment: true,
@@ -29,25 +31,23 @@ jest.mock(
       launchType: "userInitiated",
       launchContext: {},
     },
-    getPreferenceValues: jest.fn(
-      (): AllPreferences => ({
-        cliPath: "/usr/local/bin/bw",
-        clientId: "client-id",
-        clientSecret: "client-secret",
-        fetchFavicons: true,
-        serverUrl: "https://bitwarden.example.com",
-        serverCertsPath: "/foo/bar/baz",
-        repromptIgnoreDuration: "0",
-        generatePasswordQuickAction: "copyAndPaste",
-        transientCopySearch: "always",
-        transientCopyGeneratePassword: "always",
-        transientCopyGeneratePasswordQuick: "always",
-        shouldCacheVaultItems: true,
-        windowActionOnCopy: "close",
-        primaryAction: "copy",
-        syncOnLaunch: true,
-      })
-    ),
+    getPreferenceValues: jest.fn((): AllPreferences => ({
+      cliPath: "/usr/local/bin/bw",
+      clientId: "client-id",
+      clientSecret: "client-secret",
+      fetchFavicons: true,
+      serverUrl: "https://bitwarden.example.com",
+      serverCertsPath: "/foo/bar/baz",
+      repromptIgnoreDuration: "0",
+      generatePasswordQuickAction: "copyAndPaste",
+      transientCopySearch: "always",
+      transientCopyGeneratePassword: "always",
+      transientCopyGeneratePasswordQuick: "always",
+      shouldCacheVaultItems: true,
+      windowActionOnCopy: "close",
+      primaryAction: "copy",
+      syncOnLaunch: true,
+    })),
     LocalStorage: {
       allItems: jest.fn(),
       getItem: jest.fn(),

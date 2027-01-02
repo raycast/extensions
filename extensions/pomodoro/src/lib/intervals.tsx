@@ -125,7 +125,7 @@ export function restartInterval() {
   if (currentInterval) {
     const { type } = currentInterval;
     if (type === "focus") setDND(true);
-    createInterval(type, false); // Uses existing caching mechanism to reset interval
+    createInterval(type, false, currentInterval.length);
   }
 }
 
@@ -202,6 +202,16 @@ export function getNextIntervalExecutor(): IntervalExecutor {
 }
 
 export const preferences = getPreferenceValues<Preferences>();
+export const focusMinutes = [
+  ...new Set([
+    Number(preferences.focusIntervalDuration),
+    ...(preferences.additionalFocusDurations ?? "")
+      .split(",")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0 && n <= 1440),
+  ]),
+];
+
 export const intervalDurations: Record<IntervalType, number> = {
   focus: parseFloat(preferences.focusIntervalDuration) * 60,
   "short-break": parseFloat(preferences.shortBreakIntervalDuration) * 60,

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type Settings = { loop: "disabled" | "loop" | "loop_one"; shuffle: boolean; auto_radio: boolean };
 export type Volume = {
   type: "number" | "db" | "incremental" | string;
@@ -20,6 +22,7 @@ export type Zone = {
   is_next_allowed?: boolean;
   is_previous_allowed?: boolean;
   is_play_allowed?: boolean;
+  is_pause_allowed?: boolean;
   // Counts the item that plays.
   queue_items_remaining?: number;
   // Of the whole queue, with what is left of the track that plays. The library keeps this current as well.
@@ -62,7 +65,9 @@ export const isPlaying = (zone?: Zone) => zone?.state === "playing" || zone?.sta
 export const canPlay = (zone: Zone) => isPlaying(zone) || zone.is_play_allowed !== false;
 
 // A zone as it is saved. Grouping outputs gives the zone another id and another name, such as "Study + 1", so it is
-// found again by its first output. The name is for messages, and for outputs that Roon has given a new id.
+// found again by its first output. The name is for messages, and for what has nothing else: a zone that the AI names, or
+// one that an early version saved.
+// Quicklinks hold this too, so fields can only be added.
 export type SavedZone = { name: string; output?: string };
 export const savedZone = ({ display_name: name, outputs }: Zone): SavedZone => ({
   name,
@@ -93,10 +98,14 @@ export function followRecent(recent: RecentZone, zones: Zone[], now = Date.now()
 }
 
 const plainName = (name: string) => name.trim().toLowerCase();
-export const findZone = (zones: Zone[], saved?: SavedZone) =>
-  saved &&
-  (zones.find(({ outputs }) => outputs?.some((output) => output.output_id === saved.output)) ??
-    zones.find((zone) => plainName(zone.display_name) === plainName(saved.name)));
+export function findZone(zones: Zone[], saved?: SavedZone): Zone | undefined {
+  if (!saved) return undefined;
+  // While this output is off, another room can have its name.
+  if (saved.output) return zones.find(({ outputs }) => outputs?.some(({ output_id: id }) => id === saved.output));
+  const named = zones.filter((zone) => plainName(zone.display_name) === plainName(saved.name));
+  // Two zones may have the same name, which then does not tell which one is meant.
+  return named.length === 1 ? named[0] : undefined;
+}
 
 // How long music in another room that played already does not take over from the zone used last.
 const HOLD_MS = 60 * 60_000;
@@ -121,6 +130,16 @@ export function pickZone(zones: Zone[], chosen?: SavedZone, recent?: RecentZone,
 export function noZone(zones: Zone[], chosen?: SavedZone): string {
   if (chosen) return `Zone "${chosen.name}" not found`;
   return zones.length ? "Choose a zone with Select Zone first" : "Roon has no zones right now";
+}
+
+// Thrown instead of playing the wrong music or in the wrong room. The reason is for what to suggest next.
+export class Refusal extends Error {
+  reason: "missing" | "several" | "cover" | "zone";
+
+  constructor(reason: Refusal["reason"], message: string) {
+    super(message);
+    this.reason = reason;
+  }
 }
 
 // Classical titles often read "Work: Composer: Work: Movement", which pushes the movement off the card.
@@ -175,6 +194,17 @@ export const distinct = (titles: string[]) =>
   titles.map((title, index) => (titles.indexOf(title) < index ? `${index + 1}. ${title}` : title));
 
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+// For a title inside a message, which ends after a whole word.
+export function shorten(title: string, max = 32): string {
+  const end = title.slice(0, max).lastIndexOf(" ");
+  if (title.length <= max || end < 1) return cut(title, max);
+  // A part in brackets is left out as a whole.
+  const words = title.slice(0, end).replace(/\s+[([][^)\]]*$/, "");
+  // "in C…" would be another key than "in C Minor".
+  const whole = words.replace(/ (in( [A-G]([ -](flat|sharp))?)?|no\.|op\.)$/i, "");
+  return `${whole.replace(/[\s,:;/&([–—-]+$/, "")}…`;
+}
 
 // For the narrow menu bar. The work gives way first, since the movement is what changes from track to track.
 export function menuTitle(title: string, max = 40): string {
@@ -242,4 +272,34 @@ export function volumeLabel({ volume }: Output): string {
   if (volume.is_muted) return "Muted";
   if (volume.value === undefined) return "Up and down only";
   return volume.type === "db" ? `${volume.value} dB` : String(volume.value);
+}
+
+// A zone in words, for the AI. The outputs tell which rooms a group such as "Study + 1" plays in.
+export type ZoneInWords = {
+  id: string;
+  name: string;
+  isCurrent: boolean;
+  state: Zone["state"];
+  title?: string;
+  artists?: string;
+  album?: string;
+  outputs: { name: string; volume: string }[];
+};
+// Made from the devices of a zone, their names and the scale and limits of each. So it is another id as soon as another
+// device has the name, or a level means something else.
+export function zoneIdOf({ display_name: name, outputs = [] }: Zone) {
+  const devices = outputs.map(({ output_id: id, display_name, volume: v }) =>
+    JSON.stringify([id, display_name, v?.type, v?.min, v?.max, v?.hard_limit_min, v?.hard_limit_max]),
+  );
+  return createHash("sha256")
+    .update([name, ...devices.sort()].join("\n"))
+    .digest("hex")
+    .slice(0, 8);
+}
+
+export function describeZone(zone: Zone, isCurrent: boolean): ZoneInWords {
+  const { line1: title, line2: artists, line3: album } = zone.now_playing?.three_line ?? {};
+  const outputs = (zone.outputs ?? []).map((output) => ({ name: output.display_name, volume: volumeLabel(output) }));
+  const { display_name: name, state } = zone;
+  return { id: zoneIdOf(zone), name, isCurrent, state, title, artists, album, outputs };
 }

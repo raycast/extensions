@@ -1,6 +1,5 @@
 import { Icon } from "@raycast/api";
 import { CardsListCommand } from "./components/CardsListCommand";
-import { getFavoriteCards } from "./lib/api";
 
 export default function FavoritesCommand() {
   return (
@@ -8,10 +7,8 @@ export default function FavoritesCommand() {
       emptyDescription="Mark cards as favorites in Teak to see them here."
       emptyIcon={Icon.Star}
       emptyTitle="No favorites found"
-      loadCards={(input) =>
-        getFavoriteCards({ ...input, limit: 50 }, "interactive")
-      }
       removeUnfavoritedFromList
+      scope={{ favorited: true }}
       searchBarPlaceholder="Search favorites, or filter with tag:, hue:, after:…"
       sectionTitle="Favorites"
     />

@@ -1,5 +1,9 @@
 # Little Chrome Changelog
 
+## [Light and Dark Chrome Icons] - 2027-01-02
+
+- The Chrome icon uses a light tile in light themes and a near-black tile in dark themes.
+
 ## [Chrome Profiles and Copy URL Fix] - 2026-11-11
 
 - Suggest Chrome bookmarks in Open Little Chrome

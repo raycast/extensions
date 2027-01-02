@@ -16,8 +16,8 @@ type OTPParameter = {
 type DecodedMessage = {
   otpParameters: OTPParameter[];
   version: number;
-  batchSize: number;
-  batchIndex: number;
+  batchSize?: number;
+  batchIndex?: number;
 };
 
 async function decodeMessage(buffer: Buffer) {
@@ -31,10 +31,11 @@ async function decodeMessage(buffer: Buffer) {
 }
 
 export async function extractAccountsFromMigrationUrl(url: string) {
-  const otpBuffer = Buffer.from(url.replace(/%3D/g, ''), 'base64');
-  const { otpParameters } = await decodeMessage(otpBuffer);
+  // URL parsing turns an unencoded "+" into a space, which base64 decoding would drop
+  const otpBuffer = Buffer.from(url.replace(/%3D/g, '').replace(/ /g, '+'), 'base64');
+  const { otpParameters, batchSize = 1, batchIndex = 0 } = await decodeMessage(otpBuffer);
 
-  return otpParameters.map((otpParameter) => {
+  const accounts = otpParameters.map((otpParameter) => {
     const secret = base32.encode(otpParameter.secret);
     const issuer = otpParameter.issuer || '';
     const name = otpParameter.name || '';
@@ -45,4 +46,6 @@ export async function extractAccountsFromMigrationUrl(url: string) {
       name,
     };
   });
+
+  return { accounts, batchSize, batchIndex };
 }

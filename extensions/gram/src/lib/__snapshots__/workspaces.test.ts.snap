@@ -1,40 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`parseGramWorkspace > parse WSL workspace with port 1`] = `
-{
-  "host": "localhost",
-  "id": 2,
-  "lastOpened": 1757750879527,
-  "paths": [
-    "home/wsluser/project",
-  ],
-  "type": "remote",
-  "uri": "ssh://wsluser@localhost:2222/home/wsluser/project",
-  "wsl": {
-    "distro": "Debian",
-    "user": "wsluser",
-  },
-}
-`;
-
-exports[`parseGramWorkspace > parse WSL workspace with user and distro 1`] = `
-{
-  "host": "localhost",
-  "id": 1,
-  "lastOpened": 1757750879526,
-  "paths": [
-    "home/wsluser/project",
-  ],
-  "type": "remote",
-  "uri": "ssh://wsluser@localhost/home/wsluser/project",
-  "wsl": {
-    "distro": "Ubuntu",
-    "user": "wsluser",
-  },
-}
-`;
-
-exports[`parseGramWorkspace > parse local workspace with multiple paths 1`] = `
+exports[`parseGramWorkspace > parses local workspace with multiple paths 1`] = `
 {
   "id": 1,
   "lastOpened": 1757750879526,
@@ -47,7 +13,7 @@ exports[`parseGramWorkspace > parse local workspace with multiple paths 1`] = `
 }
 `;
 
-exports[`parseGramWorkspace > parse local workspace with single path 1`] = `
+exports[`parseGramWorkspace > parses local workspace with single path 1`] = `
 {
   "id": 1,
   "lastOpened": 1757750879526,
@@ -59,7 +25,7 @@ exports[`parseGramWorkspace > parse local workspace with single path 1`] = `
 }
 `;
 
-exports[`parseGramWorkspace > parse remote workspace with multiple paths 1`] = `
+exports[`parseGramWorkspace > parses remote workspace with multiple paths 1`] = `
 {
   "host": "example.com",
   "id": 1,
@@ -73,7 +39,7 @@ exports[`parseGramWorkspace > parse remote workspace with multiple paths 1`] = `
 }
 `;
 
-exports[`parseGramWorkspace > parse remote workspace with single path, no user, no port 1`] = `
+exports[`parseGramWorkspace > parses remote workspace with single path, no user, no port 1`] = `
 {
   "host": "example.com",
   "id": 1,
@@ -86,7 +52,7 @@ exports[`parseGramWorkspace > parse remote workspace with single path, no user, 
 }
 `;
 
-exports[`parseGramWorkspace > parse remote workspace with single path, no user, with port 1`] = `
+exports[`parseGramWorkspace > parses remote workspace with single path, no user, with port 1`] = `
 {
   "host": "example.com",
   "id": 1,
@@ -99,7 +65,7 @@ exports[`parseGramWorkspace > parse remote workspace with single path, no user, 
 }
 `;
 
-exports[`parseGramWorkspace > parse remote workspace with single path, with user and port 1`] = `
+exports[`parseGramWorkspace > parses remote workspace with single path, with user and port 1`] = `
 {
   "host": "example.com",
   "id": 1,
@@ -112,7 +78,7 @@ exports[`parseGramWorkspace > parse remote workspace with single path, with user
 }
 `;
 
-exports[`parseGramWorkspace > parse remote workspace with single path, with user, no port 1`] = `
+exports[`parseGramWorkspace > parses remote workspace with single path, with user, no port 1`] = `
 {
   "host": "example.com",
   "id": 1,
@@ -122,31 +88,5 @@ exports[`parseGramWorkspace > parse remote workspace with single path, with user
   ],
   "type": "remote",
   "uri": "ssh://testuser@example.com/home/user/project",
-}
-`;
-
-exports[`parseGramWorkspace > skips WSL workspace without distro 1`] = `
-{
-  "host": "localhost",
-  "id": 1,
-  "lastOpened": 1757750879526,
-  "paths": [
-    "home/wsluser/project",
-  ],
-  "type": "remote",
-  "uri": "ssh://wsluser@localhost/home/wsluser/project",
-}
-`;
-
-exports[`parseGramWorkspace > skips WSL workspace without user 1`] = `
-{
-  "host": "localhost",
-  "id": 1,
-  "lastOpened": 1757750879526,
-  "paths": [
-    "home/wsluser/project",
-  ],
-  "type": "remote",
-  "uri": "ssh://localhost/home/wsluser/project",
 }
 `;

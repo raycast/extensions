@@ -1,5 +1,9 @@
 # Toggl Track Changelog
 
+## [Save defaults for new time entries] - 2027-01-01
+
+- Use Save as Defaults in the new time entry form to prefill future entries in that workspace. Clear Defaults removes the saved values. Starting a timer still requires submitting the form.
+
 ## [Timer actions] - 2026-12-29
 
 - On Windows, press Ctrl+Enter to resume a time entry and keep your search. Enter still resumes and clears the search.

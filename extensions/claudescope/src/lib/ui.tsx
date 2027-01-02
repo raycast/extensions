@@ -3,6 +3,7 @@ import {
   ActionPanel,
   Color,
   Icon,
+  Image,
   List,
   Toast,
   open,
@@ -10,7 +11,8 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { ClaudeScopeError, openClaudeScope } from "./claudescope";
+import { ClaudeScopeError, LiveSession, openClaudeScope } from "./claudescope";
+import { isPossiblyStuck } from "./live";
 
 const QUICK_START_URL = "https://github.com/vladar107/claudescope#quick-start";
 
@@ -29,6 +31,7 @@ const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   copilot: { label: "Copilot", color: { light: "#0969DA", dark: "#58A6FF", adjustContrast: false } },
   antigravity: { label: "Antigravity", color: { light: "#1A73E8", dark: "#8AB4F8", adjustContrast: false } },
   grok: { label: "Grok", color: { light: "#40484F", dark: "#C4CDD6", adjustContrast: false } },
+  freehand: { label: "FreeHand", color: { light: "#BF3989", dark: "#F778BA", adjustContrast: false } },
 };
 
 export function agentTag(connectorId: string): { value: string; color?: Color.ColorLike } {
@@ -36,6 +39,28 @@ export function agentTag(connectorId: string): { value: string; color?: Color.Co
   return presentation
     ? { value: presentation.label, color: presentation.color }
     : { value: connectorId, color: Color.SecondaryText };
+}
+
+export function sessionIcon(session: LiveSession, now: number): Image.ImageLike {
+  if (isPossiblyStuck(session, now)) return { source: Icon.Warning, tintColor: Color.Orange };
+  switch (session.state) {
+    case "idle":
+      return { source: Icon.Pause, tintColor: Color.Yellow };
+    case "working":
+      return { source: Icon.CircleProgress50, tintColor: Color.Blue };
+    case "tool":
+      return { source: Icon.Hammer, tintColor: Color.Blue };
+    case "subagents":
+      return { source: Icon.TwoPeople, tintColor: Color.Blue };
+    case "ended":
+      return { source: Icon.Stop, tintColor: Color.SecondaryText };
+    default:
+      return { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText };
+  }
+}
+
+export function machineAccessory(syncedFrom: string | undefined): List.Item.Accessory[] {
+  return syncedFrom ? [{ icon: Icon.Desktop, text: syncedFrom, tooltip: `Synced from ${syncedFrom}` }] : [];
 }
 
 export function ErrorView({ error, retry }: { error: Error; retry: () => void }) {

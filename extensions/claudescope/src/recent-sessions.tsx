@@ -1,7 +1,15 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { SessionMeta, listRecentSessions } from "./lib/claudescope";
-import { agentTag, ErrorView, formatCost, formatDate, formatTokens, openWithFeedback } from "./lib/ui";
+import {
+  agentTag,
+  ErrorView,
+  formatCost,
+  formatDate,
+  formatTokens,
+  machineAccessory,
+  openWithFeedback,
+} from "./lib/ui";
 
 interface SessionsState {
   sessions: SessionMeta[];
@@ -54,8 +62,14 @@ export default function Command() {
             icon={Icon.Terminal}
             title={session.title || "Untitled Session"}
             subtitle={session.projectDisplayName}
-            keywords={[session.id, session.projectId, session.connectorId]}
+            keywords={[
+              session.id,
+              session.projectId,
+              session.connectorId,
+              ...(session.syncedFrom ? [session.syncedFrom] : []),
+            ]}
             accessories={[
+              ...machineAccessory(session.syncedFrom),
               { tag: agentTag(session.connectorId) },
               { text: formatDate(session.startedAt), tooltip: "Started" },
               {

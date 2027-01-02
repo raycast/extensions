@@ -71,7 +71,7 @@ export default () => {
 
   async function handleGoogleAuthenticatorMigration(resData: string) {
     const { data } = parseUrl<'data'>(resData);
-    const accounts = await extractAccountsFromMigrationUrl(data);
+    const { accounts, batchSize, batchIndex } = await extractAccountsFromMigrationUrl(data);
 
     const confirmed = await confirmAlert({
       title: 'Google Authenticator Migration',
@@ -92,6 +92,7 @@ export default () => {
     showToast({
       style: Toast.Style.Success,
       title: `${accounts.length} accounts imported`,
+      message: batchSize > 1 ? `QR code ${batchIndex + 1} of ${batchSize}. Scan any remaining codes too.` : undefined,
     });
   }
 

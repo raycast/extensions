@@ -23,7 +23,8 @@
     "just_me",
     "zf_x",
     "deivi_perdomo",
-    "chupi"
+    "chupi",
+    "narallee"
   ],
   "pastContributors": [
     "pomdtr",
@@ -87,7 +88,7 @@
               "value": "always"
             },
             {
-              "title": "Only Passwords",
+              "title": "Passwords, Codes, Card Numbers and Private Keys",
               "value": "passwords"
             },
             {
@@ -281,6 +282,29 @@
       "mode": "view"
     }
   ],
+  "tools": [
+    {
+      "name": "open-bitwarden",
+      "title": "Open Bitwarden",
+      "description": "Open vault search, the authenticator, a new login form, or the password and passphrase generator locally."
+    }
+  ],
+  "ai": {
+    "instructions": "Use open-bitwarden to open the requested view. Never ask for credentials, generate secrets in chat, or claim to have read, copied or saved a vault item. Users complete actions in Bitwarden.",
+    "evals": [
+      {
+        "input": "@bitwarden Generate a 24-character password",
+        "mocks": {
+          "open-bitwarden": "Opened Bitwarden. Continue in the local view."
+        },
+        "expected": [
+          {
+            "callsTool": "open-bitwarden"
+          }
+        ]
+      }
+    ]
+  },
   "preferences": [
     {
       "name": "clientId",
@@ -431,38 +455,39 @@
     }
   ],
   "dependencies": {
-    "@otplib/core": "^13.3.0",
-    "@otplib/plugin-base32-scure": "^13.3.0",
-    "@otplib/plugin-crypto-noble": "^13.3.0",
-    "@otplib/totp": "^13.3.0",
-    "@otplib/uri": "^13.3.0",
-    "@raycast/api": "^1.104.13",
-    "@raycast/utils": "^2.2.4",
-    "execa": "^7.0.0",
-    "graphemesplit": "2.6.0",
-    "node-stream-zip": "^1.15.0"
+    "@otplib/core": "^13.6.0",
+    "@otplib/plugin-base32-scure": "^13.6.0",
+    "@otplib/plugin-crypto-noble": "^13.6.0",
+    "@otplib/totp": "^13.6.0",
+    "@otplib/uri": "^13.6.0",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "execa": "^10.2.1",
+    "graphemesplit": "^2.6.0",
+    "node-stream-zip": "^1.17.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
-    "@babel/preset-env": "^7.29.0",
+    "@babel/core": "^7.29.21",
+    "@babel/preset-env": "^7.29.20",
+    "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.6.0",
-    "@types/jest": "^29.5.0",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "@typescript-eslint/eslint-plugin": "^7.17.0",
-    "@typescript-eslint/parser": "^7.17.0",
-    "babel-jest": "^29.7.0",
-    "eslint": "^8.56.0",
-    "eslint-config-prettier": "^8.6.0",
-    "eslint-plugin-prettier": "^4.2.1",
-    "eslint-plugin-promise": "^6.1.1",
-    "eslint-plugin-react-hooks": "^4.6.0",
-    "fast-fuzzy": "^1.12.0",
-    "jest": "^29.5.0",
-    "prettier": "^2.8.4",
-    "ts-jest": "^29.1.0",
-    "ts-node": "^10.9.1",
-    "typescript": "^5.9.2"
+    "@types/jest": "^30.0.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
+    "babel-jest": "^30.5.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-promise": "^7.3.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fast-fuzzy": "^1.12.1",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
+    "ts-jest": "^29.4.16",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.0"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -473,6 +498,13 @@
     "lint": "ray lint",
     "test": "jest --verbose --detectOpenHandles",
     "test:watch": "jest --watch --detectOpenHandles",
-    "tsc:watch": "tsc --noEmit --watch"
+    "tsc:watch": "tsc --noEmit --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "overrides": {
+    "glob": "15.0.20",
+    "test-exclude": {
+      "minimatch": "11.0.31"
+    }
   }
 }

@@ -3,10 +3,14 @@ import { useHistorySearch } from "./hooks/useHistorySearch";
 import { ReactElement, isValidElement, useState } from "react";
 import { SupportedBrowsers } from "./interfaces";
 import { BrowserHistoryActions, ListEntries } from "./components";
+import { isAvailableOnPlatform } from "./util";
 
 export default function Command(): ReactElement {
   const preferences = getPreferenceValues<Preferences.SearchHistory>();
-  const enabled = Object.entries(preferences).filter(([key, value]) => key.startsWith("enable") && value).length > 0;
+  const enabledBrowsers = Object.entries(preferences)
+    .filter(([key, value]) => key.startsWith("enable") && value)
+    .map(([key]) => key.replace("enable", "") as SupportedBrowsers)
+    .filter(isAvailableOnPlatform);
   const [searchText, setSearchText] = useState<string>();
 
   const isLoading: boolean[] = [];
@@ -18,9 +22,8 @@ export default function Command(): ReactElement {
     ? searchEngine.replace(/{{query}}/g, searchTextEncoded)
     : `https://www.google.com/search?q=${searchTextEncoded}`;
 
-  let entries = Object.entries(preferences)
-    .filter(([key, val]) => key.startsWith("enable") && val)
-    .map(([key]) => useHistorySearch(key.replace("enable", "") as SupportedBrowsers, searchText))
+  let entries = enabledBrowsers
+    .map((browser) => useHistorySearch(browser, searchText))
     .map((entry) => {
       if (entry.permissionView) {
         if (entry.permissionView && isValidElement(entry.permissionView)) {
@@ -53,7 +56,7 @@ export default function Command(): ReactElement {
 
   return (
     <List onSearchTextChange={setSearchText} isLoading={isLoading.some((e) => e)} throttle={false}>
-      {!enabled ? (
+      {enabledBrowsers.length === 0 ? (
         <List.EmptyView
           title="You haven't enabled any browsers yet"
           description="You can choose which browsers history to integrate in preferences"

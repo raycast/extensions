@@ -1,3 +1,4 @@
+import Contacts from "./contacts";
 import { loadAllAliases, updateAliasPinnedStatus, deleteAlias, toggleAliasState } from "./api/simplelogin_api";
 import { useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Icon, List, confirmAlert, showToast, Toast, Alert, Keyboard } from "@raycast/api";
@@ -156,6 +157,7 @@ export default function Command() {
                 <Action title="Pin Alias" onAction={() => updatePinnedStatus(alias, true)} icon={Icon.Pin} />
               )}
             </>
+            <Action.Push title="List Contacts" icon={Icon.Person} target={<Contacts alias={alias} />} />
             <Action
               title={alias.enabled ? "Disable Alias" : "Enable Alias"}
               onAction={() => toggleAliasStatePrompt(alias, !alias.enabled)}

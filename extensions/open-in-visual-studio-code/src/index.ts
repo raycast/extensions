@@ -7,7 +7,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { getCurrentExplorerPath, getSelectedFileExplorerItems, getSelectedFinderWindow, isMac } from "./utils";
+import { explorer_paths as getExplorerPaths } from "rust:../rust";
+import { getSelectedFinderWindow, isMac } from "./utils";
 
 export default async () => {
   const preferences = getPreferenceValues<ExtensionPreferences>();
@@ -48,20 +49,16 @@ export default async () => {
   }
 
   try {
-    const selectedFileManagerItems = await (isMac ? getSelectedFinderItems() : getSelectedFileExplorerItems());
-
-    if (selectedFileManagerItems.length) {
-      for (const fileManagerItem of selectedFileManagerItems) {
-        await open(fileManagerItem.path, vscodeApplication);
-      }
-      return;
+    const paths = isMac ? (await getSelectedFinderItems()).map(({ path }) => path) : await getExplorerPaths();
+    if (isMac && paths.length === 0) {
+      const folder = await getSelectedFinderWindow();
+      if (folder) paths.push(folder);
     }
 
-    const activeFileManagerPath = await (isMac ? getSelectedFinderWindow() : getCurrentExplorerPath());
-
-    if (!activeFileManagerPath) throw new Error();
-
-    await open(activeFileManagerPath, vscodeApplication);
+    if (paths.length === 0) throw new Error();
+    for (const path of paths) {
+      await open(path, vscodeApplication);
+    }
   } catch {
     const fileManagerName = isMac ? "Finder" : "File Explorer";
     await showToast({
