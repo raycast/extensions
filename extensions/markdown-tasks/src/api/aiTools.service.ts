@@ -33,6 +33,7 @@ import {
   MarkdownTask,
   moveTask,
   notesToChildren,
+  PlacedBlock,
   parseTasks,
   compareTasks,
   TaskStatus,
@@ -536,7 +537,9 @@ export function unchanged(fresh: string[], expected: string[]): true {
 export interface TaskUpdate {
   id: string;
   title?: string;
+  /** Replaces all notes and subtasks. Always literal text: only clearNotes deletes them. */
   notes?: string;
+  clearNotes?: boolean;
   addNotes?: string;
   when?: string;
   due?: string;
@@ -570,13 +573,14 @@ export function dateChange(value: string | undefined, label: string): string | n
 const toDate = (iso: string | null) => (iso ? DateTime.fromISO(iso).toJSDate() : null);
 
 /** Applies field changes to a task's block (task line plus child lines). Pure, for tests. */
-export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now = today()): string[] {
+export function editBlock(block: string[], u: Partial<TaskUpdate>, followUp?: string, now = today()): string[] {
   let line = block[0];
   const [current] = parseTasks(line, "x.md", false);
   const when = dateChange(u.when, "when");
   const due = dateChange(u.due, "due");
   const priority = priorityChange(u.priority);
 
+  if (u.clearNotes && u.notes?.trim()) throw new Error("Send notes or clearNotes, not both.");
   if (u.waiting && u.doing) throw new Error("A task can't be waiting and doing at once.");
   const title = u.title?.trim();
   if (title) {
@@ -608,14 +612,29 @@ export function editBlock(block: string[], u: TaskUpdate, followUp?: string, now
         ? lineEdits.cancel(line, now)
         : lineEdits.reopen(line);
   }
-  const notes = u.notes?.trim();
-  let children = !notes ? block.slice(1) : CLEAR.has(notes.toLowerCase()) ? [] : notesToChildren(u.notes ?? "", line);
+  let children = u.clearNotes ? [] : u.notes?.trim() ? notesToChildren(u.notes, line) : block.slice(1);
   if (u.addNotes?.trim()) children = [...children, ...notesToChildren(u.addNotes, line)];
   return [line, ...children];
 }
 
 export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
-  const task = await findTaskById(ctx, u.id);
+  return applyTaskUpdate(ctx, await findTaskById(ctx, u.id), u);
+}
+
+/**
+ * The task just written: the one at its line, or the only one with its exact block if the note changed since.
+ * Never goes by the task's text alone, since another task can share it.
+ */
+function findPlaced(tasks: MarkdownTask[], { line, block }: PlacedBlock): MarkdownTask | undefined {
+  const same = tasks.filter((t) => {
+    const lines = [t.raw, ...t.children];
+    return lines.length === block.length && lines.every((l, i) => l === block[i]);
+  });
+  return same.find((t) => t.line === line) ?? (same.length === 1 ? same[0] : undefined);
+}
+
+/** Updates a task already in hand. Refuses if its line or notes changed on disk since it was read. */
+export async function applyTaskUpdate(ctx: ToolContext, task: MarkdownTask, u: Partial<TaskUpdate>) {
   const s = ctx.settings;
 
   const warnings: string[] = [];
@@ -633,23 +652,30 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
   const block = [task.raw, ...task.children];
   const edited = editBlock(block, u, defaultFollowUp(s));
   const changed = edited.length !== block.length || edited.some((l, i) => l !== block[i]);
-  if (changed) await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && edited);
+  // A move alone is checked too: if the note shifted, another task with the same text could be moved instead.
+  if (changed || target) await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && edited);
 
   let finalPath = task.relativePath;
+  let placed: PlacedBlock = { line: task.line, block: edited };
   if (target) {
     const moved = { ...task, raw: edited[0], children: edited.slice(1) };
-    await moveTask(ctx.root.path, moved, target, s.heading, s.position);
+    placed = await moveTask(ctx.root.path, moved, target, s.heading, s.position);
     finalPath = target;
   }
 
-  const wanted = edited[0].trimStart();
   const [result] = parseTasks(edited[0], finalPath, false);
   if (u.doing && result?.status === "open" && result.doing) {
     // One doing task at a time: starting this one stops any other.
     const here = path.normalize(finalPath);
-    const others = doingTasks(await loadTasks(ctx.root, s)).filter(
-      (t) => !(path.normalize(t.relativePath) === here && t.raw.trimStart() === wanted)
+    const all = await loadTasks(ctx.root, s);
+    const started = findPlaced(
+      all.filter((t) => path.normalize(t.relativePath) === here),
+      placed
     );
+    // If it can't be told apart, leave every task with its text alone rather than stop the one just started.
+    const isStarted = (t: MarkdownTask) =>
+      started ? t === started : path.normalize(t.relativePath) === here && t.raw === placed.block[0];
+    const others = doingTasks(all).filter((t) => !isStarted(t));
     for (const t of others) await editTaskLine(ctx.root.path, t, (l) => lineEdits.setDoing(l, false));
   }
 
@@ -661,11 +687,9 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
     }
   }
 
-  // Find the task again for a fresh id: same line when it stayed, matching line text after a move.
+  // Find the task again for a fresh id.
   const tasks = await readNoteTasks(ctx, finalPath);
-  const after =
-    (finalPath === task.relativePath ? tasks.find((t) => t.line === task.line && t.raw === edited[0]) : undefined) ??
-    tasks.find((t) => t.raw.trimStart() === wanted);
+  const after = findPlaced(tasks, placed);
   return {
     ...(after ? toToolTask(after, taskId(after, tasks), ctx) : { updated: true, path: finalPath }),
     warnings: warnings.length ? warnings : undefined,

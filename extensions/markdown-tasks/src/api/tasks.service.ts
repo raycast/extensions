@@ -18,7 +18,14 @@ import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
 import { NotePlace, placeOf } from "./areas";
-import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
+import {
+  ensureNote,
+  insertTaskAt,
+  isOpenProject,
+  ProjectQuery,
+  resolveNote,
+  TaskPosition,
+} from "./captureTask.service";
 
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
 const URL_REGEX = /\b[a-zA-Z][a-zA-Z0-9.+-]+:\/\/[^\s)>\]]+/g;
@@ -108,7 +115,7 @@ function readMarker(text: string, field: DateField): string | undefined {
   return match?.[1] ?? match?.[2];
 }
 
-function stripMarkers(text: string): string {
+export function stripMarkers(text: string): string {
   return stripPriority(text.replace(new RegExp(`\\s*(?:${ANY_MARKER.source})`, "gu"), ""));
 }
 
@@ -516,10 +523,17 @@ export function deleteTask(rootPath: string, task: MarkdownTask) {
   return editTaskBlock(rootPath, task, () => []);
 }
 
+/** A task's lines and where they were written. */
+export interface PlacedBlock {
+  line: number;
+  block: string[];
+}
+
 /**
  * Moves the task block to another note's tasks heading.
  * Writes the destination first so a failure can duplicate the task but never lose it, and removes
  * the source only if the block (task and children) is still exactly what was copied.
+ * Returns the block as written and its line in the destination.
  */
 export async function moveTask(
   rootPath: string,
@@ -527,7 +541,7 @@ export async function moveTask(
   targetRelativePath: string,
   heading: string,
   position: TaskPosition
-): Promise<void> {
+): Promise<PlacedBlock> {
   if (path.normalize(targetRelativePath) === path.normalize(task.relativePath)) {
     throw new Error("Task is already in that note.");
   }
@@ -540,7 +554,12 @@ export async function moveTask(
   // The Inbox may not exist yet in a new folder; other destinations are existing project notes.
   await ensureNote(rootPath, targetRelativePath);
   const target = await resolveNote(rootPath, targetRelativePath);
-  await updateNote(target, (content) => insertTask(content, dedented, heading, position));
+  let line = -1;
+  await updateNote(target, (content) => {
+    const inserted = insertTaskAt(content, dedented, heading, position);
+    line = inserted.line;
+    return inserted.content;
+  });
 
   const duplicated = new Error(`Task changed while moving, so it is now in both notes. Check ${task.note}.`);
   await updateNote(source, (content) => {
@@ -555,4 +574,5 @@ export async function moveTask(
     again.lines.splice(again.start, again.end - again.start);
     return again.lines.join(again.eol);
   });
+  return { line, block: dedented.split("\n") };
 }

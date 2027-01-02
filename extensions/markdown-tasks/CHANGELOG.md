@@ -1,5 +1,9 @@
 # Markdown Tasks Changelog
 
+## [Edit with AI] - {PR_MERGE_DATE}
+
+- **Edit with AI** (⌘⇧E): type a change like "move to Friday, high priority" and it's applied to the selected task. It can change the title, notes, dates, priority, status, project or area, and you can undo it
+
 ## [Areas and Doing] - 2026-12-30
 
 - Group projects into areas, like Things: add `area: Work` to a project's frontmatter. Lists grouped by project now show each area's tasks with no project, then its projects
