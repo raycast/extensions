@@ -114,8 +114,11 @@ function formatGameToMarkdown(gameInfo: EventsItem) {
     }
   }
   // Notes
-  markdownText += `### Notes\n\n`;
-  markdownText += `#### ${gameInfo.competitions[0].notes[0].headline}\n\n`;
+  const note = gameInfo.competitions[0].notes?.[0];
+  if (note) {
+    markdownText += `### Notes\n\n`;
+    markdownText += `#### ${note.headline}\n\n`;
+  }
 
   // Tickets
   if (gameInfo.competitions[0].tickets) {
