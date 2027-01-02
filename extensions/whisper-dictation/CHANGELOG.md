@@ -1,5 +1,9 @@
 # Changelog
 
+## [Fix Double Paste] - {PR_MERGE_DATE}
+
+- Fixed the "Dictate" command transcribing each recording twice, which pasted the text twice and saved it twice in the history.
+
 ## [Update] - 2026-07-06
 
 - Adds E2B template files and build scripts.
