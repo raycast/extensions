@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
-import type { RaycastCard } from "../lib/api";
+import { type RaycastCard, runTeak } from "../lib/api";
 import {
   getCardTitle,
   getOpenableUrl,
@@ -89,13 +89,20 @@ export function CardListActions(props: CardListActionsProps) {
         <ActionPanel.Section title="Trash">
           <Action
             icon={Icon.ArrowCounterClockwise}
-            onAction={() => void restoreFromTrash(card, onCardRemoved)}
+            onAction={() =>
+              void runTeak(restoreFromTrash(card, onCardRemoved), "interactive")
+            }
             shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
             title="Restore"
           />
           <Action
             icon={Icon.Trash}
-            onAction={() => void deleteCardForever(card, onCardRemoved)}
+            onAction={() =>
+              void runTeak(
+                deleteCardForever(card, onCardRemoved),
+                "interactive",
+              )
+            }
             shortcut={Keyboard.Shortcut.Common.Remove}
             style={Action.Style.Destructive}
             title="Delete Forever"
@@ -133,10 +140,13 @@ export function CardListActions(props: CardListActionsProps) {
           <Action
             icon={Icon.Trash}
             onAction={() =>
-              void moveCardToTrash(card, {
-                onRemoved: onCardRemoved,
-                onRestored: onCardRestored,
-              })
+              void runTeak(
+                moveCardToTrash(card, {
+                  onRemoved: onCardRemoved,
+                  onRestored: onCardRestored,
+                }),
+                "interactive",
+              )
             }
             shortcut={Keyboard.Shortcut.Common.Remove}
             style={Action.Style.Destructive}

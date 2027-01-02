@@ -11,7 +11,8 @@
     "Laptop765",
     "kud",
     "BryanG02",
-    "rockschtar"
+    "rockschtar",
+    "0xdhrv"
   ],
   "categories": [
     "Applications",
@@ -98,6 +99,10 @@
         {
           "title": "Firefox Developer Edition",
           "value": "Firefox Developer Edition"
+        },
+        {
+          "title": "LibreWolf",
+          "value": "LibreWolf"
         }
       ]
     },

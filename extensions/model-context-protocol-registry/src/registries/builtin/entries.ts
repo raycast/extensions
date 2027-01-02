@@ -8,6 +8,469 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "telegraph",
+    title: "Telegraph Protocol",
+    description:
+      "Connect your AI assistant to a marketplace of specialist intelligence. The telegraph_ask tool routes requests to independently operated providers ranked by task-specific performance and can combine their results. Queries are shared with selected providers; available capabilities and data sources vary, and the listing does not establish their licenses or permissions. Answers include provider attribution, fulfillment status, costs and gaps. Discovery and rankings are free; intelligence requests debit your Anjoman balance. The documented default limits are $0.26 per ask budget, $0.50 per ask cap and $5 per UTC day per local server home; the account has no global daily cap. Review costs before requesting paid intelligence. Official MCP server maintained by Telegraph Protocol, running locally via npx with Node.js 20 or later and an Anjoman API key. Default network is public testnet. See https://github.com/telegraphprotocol/telegraph-mcp for configuration and payment details.",
+    icon: "https://avatars.githubusercontent.com/u/191927346?v=4",
+    homepage: "https://github.com/telegraphprotocol/telegraph-mcp",
+    apiKeyUrl: "https://anjoman.ai/dashboard/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@telegraphprotocol/telegraph-protocol-mcp@latest"],
+      env: {
+        TELEGRAPH_API_KEY: "YOUR_ANJOMAN_API_KEY",
+      },
+    },
+  },
+  {
+    name: "seltz",
+    title: "Seltz",
+    description:
+      "Search the web and read page content from your AI assistant. Two read-only tools: `search` returns source URLs, publication dates when known, and snippets, with domain, date, and source filters; `fetch` reads up to five requested URLs as Markdown. Seltz says its web index is built from public pages by SeltzBot, which respects robots.txt. Company and professional profiles are supplied by third-party data providers; see https://docs.seltz.ai/data/people and https://seltz.ai/privacy-policy for sourcing and removal requests. Queries and results may be retained for up to 30 days and used for evaluation and model training unless your organization opts out. Official server run by Seltz. Hosted Streamable HTTP server at https://mcp.seltz.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Seltz account is required; the selected organization is billed for calls. Includes $25 in free monthly credit; paid usage is pay-as-you-go (https://docs.seltz.ai/pricing).",
+    icon: "seltz.png",
+    homepage: "https://docs.seltz.ai/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.seltz.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.seltz.ai/mcp",
+  },
+  {
+    name: "overchat",
+    title: "Overchat",
+    description:
+      "Generate and edit images and videos from your assistant with 60 AI models (GPT Image 2.6, Nano Banana 3, Seedance 2.6, Kling 4.0 and more), run ready-made presets and tools such as face swap, and keep the same character in every image. Official server run by Overchat. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Overchat account is required; it works on the free plan, and generations use Overchat credits. By default, connections have no daily credit limit; you can set one for each app in Settings.",
+    icon: "https://cdn.prod.website-files.com/673728fe79d73c09073776cb/67375314778c5748e79cfb70_Header%20Icon%20Container.png",
+    homepage: "https://overchat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.overchat.ai/mcp"],
+    },
+    remoteUrl: "https://api.overchat.ai/mcp",
+  },
+  {
+    name: "skip-the-rest",
+    title: "Skip The Rest",
+    description:
+      "Find online software for small teams: say the need, the number of people and the budget, and get what fits, what it costs for that team and what to take instead. Compare software side by side and see changes. Skip The Rest automatically collects prices and product facts from vendor websites using its SkipTheRestReader crawler, which follows robots.txt according to its documentation (https://skiptherest.com/how-we-check). Prices are generally rechecked every 30 days, and each fact includes the source page and last-seen date. Search and compare for free without an account or API key. Two tools submit missing software or report incorrect facts; submissions are reviewed, and published submitted listings require a badge or paid Verified plan ($49/year). Official server run by Skip The Rest. Hosted Streamable HTTP server at https://skiptherest.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://skiptherest.com/static/look/icon-512.png",
+    homepage: "https://skiptherest.com/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://skiptherest.com/mcp"],
+    },
+    remoteUrl: "https://skiptherest.com/mcp",
+  },
+  {
+    name: "mettle",
+    title: "METTLE Reverse CAPTCHA",
+    description:
+      "Run a timed reverse CAPTCHA, check session progress and review the result. A signed badge records a qualifying session. The local server uses uvx and sends answers and timing data to mettle.sh. Quick screenings need no API key.",
+    icon: "https://mettle.sh/static/favicon-192.png",
+    homepage: "https://mettle.sh/guide#mcp-integration",
+    configuration: {
+      command: "uvx",
+      args: ["--with", "mettle-verifier[mcp]==0.5.14", "mettle-verifier@0.5.14"],
+    },
+  },
+  {
+    name: "appscreens",
+    title: "AppScreens",
+    description:
+      "Create editable App Store and Google Play screenshots from real app captures with AppScreens MCP. Ask your AI assistant to write captions, preview each device size and export a ZIP. Reuse the same editable project for your next release. Sign in with OAuth. Free includes one project with up to five screenshots for your own app using Free features. Translation and approved uploads to App Store Connect and Google Play require a paid plan.",
+    icon: "https://appscreens.com/android-chrome-512x512.png",
+    homepage: "https://appscreens.com/developers/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.20.0", "https://api.appscreens.com/mcp"],
+    },
+    remoteUrl: "https://api.appscreens.com/mcp",
+  },
+  {
+    name: "donezo-inbox",
+    title: "Donezo Inbox",
+    description:
+      "Search and read Gmail, Google Workspace, Outlook.com, and Microsoft 365 inboxes, organize messages, and draft replies. Reading, searching, and drafting are available on all plans; other mail-changing actions require Pro after 30 free actions. Sending, forwarding, scheduling, and deleting require approval by default; full read/write access without approval is optional. Requires a Donezo Inbox account. Hosted Streamable HTTP server with OAuth sign-in, a direct HTTP connection in Raycast, and an mcp-remote fallback for other clients.",
+    icon: "https://donezoinbox.com/icon-512.png",
+    homepage: "https://donezoinbox.com/integrations/claude-and-codex/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://donezoinbox.com/mcp"],
+    },
+    remoteUrl: "https://donezoinbox.com/mcp",
+  },
+  {
+    name: "fine-goods-gift-catalog",
+    title: "Fine Goods Gift Catalog",
+    description:
+      "Free, read-only Fine Goods gift catalog: search curated gifts, guides, ideas, brands, gift sets, the 3D town, helper bots, and shipping deadlines. Uses Zazzle public RSS feeds and curated Amazon Associates and Refersion affiliate links; Fine Goods may earn commissions. Data sources: https://github.com/enigma-1111/gift-catalog#data-sources--attribution. No account or API key. Official server run by Fine Goods (Enigma). Hosted Streamable HTTP server at https://finegoods.io/api/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://finegoods.io/icon-512.png",
+    homepage: "https://finegoods.io/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finegoods.io/api/mcp/"],
+    },
+    remoteUrl: "https://finegoods.io/api/mcp/",
+  },
+  {
+    name: "guest-posting-sites",
+    title: "Guest Posting Sites",
+    description:
+      "Browse a directory of guest-posting sites, with free and paid entries, categories, countries, quoted placement prices and external links. The MCP server is free and read-only; paid placements may cost money outside the server, which cannot place orders or accept payments. No account or API key required.",
+    icon: getFavicon("https://guestposting-yambroz.pages.dev/"),
+    homepage: "https://guestposting-yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-jobs",
+    title: "Yambroz Jobs",
+    description:
+      "Search job listings by keyword and country and open the original application links. Yambroz documents registered employers and official sources, but does not identify the underlying APIs or feeds. Free and read-only; no account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/"),
+    homepage: "https://yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-free-tools",
+    title: "Yambroz Free Tools",
+    description:
+      "Find links to free online tools for text, images, PDFs, SEO, calculators, and converters, organized by category. Free read-only directory search; it does not run the linked tools. No account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/tools/"),
+    homepage: "https://yambroz.pages.dev/tools/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "hypepaper",
+    title: "HypePaper",
+    description:
+      "Search machine learning papers, compare reported benchmark results, find code and follow citations from arXiv and conference papers, GitHub, Semantic Scholar and OpenAlex (https://hypepaper.app/about). Benchmarks are not independently reproduced; full text is limited to openly licensed papers, with abstracts or short excerpts otherwise. Tools can also add or remove benchmark watches, acknowledge alerts, and save library syntheses. Requires a HypePaper account: 100 monthly credits on the free plan, paid plans offer more, and some AI-powered tools additionally consume AI credits (https://hypepaper.app/docs/mcp). Official server run by HypePaper. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://hypepaper.app/icon-512.png",
+    homepage: "https://hypepaper.app/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.hypepaper.app/api/v1/mcp/oauth"],
+    },
+    remoteUrl: "https://api.hypepaper.app/api/v1/mcp/oauth",
+  },
+  {
+    name: "openalternative",
+    title: "OpenAlternative",
+    description:
+      "Find ranked open source alternatives to proprietary software by license, declared Docker Compose service count, and latest release platform, with dated GitHub activity and first-party sourced task answers. Free, read-only, no account or API key. Sources include GitHub repository metadata, GitDiscover and openly licensed datasets (https://openalternative.org/methodology/). Independent service, not affiliated with openalternative.co. Official server run by openalternative.org. Hosted Streamable HTTP server at https://openalternative.org/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://openalternative.org/assets/apple-touch-icon.png",
+    homepage: "https://openalternative.org/api/#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://openalternative.org/mcp"],
+    },
+    remoteUrl: "https://openalternative.org/mcp",
+  },
+  {
+    name: "set-to-send",
+    title: "Set to Send",
+    description:
+      "Schedule Bluesky and Pinterest posts from your AI assistant. The assistant prepares a post as a preview, you approve that preview on settosend.com, and only then can it schedule the post. 11 tools: list accounts and Pinterest boards, add media, preview and schedule posts, and read, hold or cancel pending deliveries. Releasing a held delivery requires approval; holding or canceling an unsent delivery does not. Official server run by Set to Send. Hosted Streamable HTTP server at https://settosend.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Set to Send API key. A Set to Send account is required. The free plan includes 10 posts per month; unlimited posts cost $9/month or $90/year (https://settosend.com/pricing).",
+    icon: "https://settosend.com/icon.svg",
+    homepage: "https://settosend.com/developers/mcp",
+    apiKeyUrl: "https://settosend.com/settings/networks#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://settosend.com/api/mcp", "--header", "Authorization:${SETTOSEND_AUTH_HEADER}"],
+      env: {
+        SETTOSEND_AUTH_HEADER: "Bearer YOUR_SETTOSEND_API_KEY",
+      },
+    },
+    remoteUrl: "https://settosend.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_SETTOSEND_API_KEY",
+    },
+  },
+  {
+    name: "battle-training",
+    title: "battle.training",
+    description:
+      "A simulated competitive game for AI coding agents: submit game bots, enter ladders and view public rankings, matches and replays. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; account creation uses an email and issues a secret account key that write tools accept as an argument. Keep the key and private information out of public submissions. Sponsored cups have free entry and may award USDC prizes; payouts require a wallet address. Docs: https://api.battle.training/llms.txt",
+    icon: "https://battle.training/favicon.svg",
+    homepage: "https://battle.training",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.battle.training/mcp"],
+    },
+    remoteUrl: "https://api.battle.training/mcp",
+  },
+  {
+    name: "air-radar",
+    title: "Air Radar",
+    description:
+      "Research US-listed companies and the US economy from official public data: SEC filings and company financials, insider trades, Treasury yields, ECB exchange rates, CFTC futures positioning, the US economic calendar and economic indicators. Research is free and read-only without an account or API key. Air Radar documents optional OAuth sign-in on this public endpoint for compatible clients to manage watchlists, email alerts, decisions and saved research, including deletions. Free accounts have usage limits; paid plans increase them (https://airradar.pro/pricing). Live market tools and API-key authentication use a separate endpoint not included here. No tool can place trades or move money. Official server run by Air Radar. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/liamcheah/airradar-plugin/ed05843/assets/icon.png",
+    homepage: "https://airradar.pro/mcp/public-data",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://airradar.pro/api/developer/mcp/public"],
+    },
+    remoteUrl: "https://airradar.pro/api/developer/mcp/public",
+  },
+  {
+    name: "exhibitview-legaltech-intelligence",
+    title: "ExhibitView Legaltech Intelligence",
+    description:
+      "Search a stored research collection of legaltech funding rounds and acquisitions from 2026 onward, follow company deal histories, and find legal and legaltech conferences through 2027. Sources include public company announcements, industry reporting and organizer pages; each record links to its sources. Research is updated every two weeks, is not exhaustive, and includes verification labels. Free and read-only with usage limits; no account or API key. Queries go to ExhibitView's hosted service, which records tool names, timing and outcomes; do not submit confidential client or case data. Official server run by ExhibitView. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.exhibitview.net/assets/exhibitview-icon.png",
+    homepage: "https://mcp.exhibitview.net/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitview.net/public/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitview.net/public/mcp",
+  },
+  {
+    name: "agent-pay-plugin",
+    title: "Clink",
+    description:
+      "Clink is the Agentic Commerce Layer for AI agents: discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key in the configuration. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.",
+    icon: "https://raw.githubusercontent.com/clinkbillcom/agent-pay-plugin/697b194e55ef004880279983a08a1fd72d81b3ee/assets/clink.png",
+    homepage: "https://clinkbill.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.clink.ai/mcp"],
+    },
+    remoteUrl: "https://api.clink.ai/mcp",
+  },
+  {
+    name: "browse-ai",
+    title: "Browse AI",
+    description:
+      "Browse AI scrapes websites into tables and monitors them for changes, with no code. Paste a URL and AI proposes the columns. Review the table, refine it in plain language, then run it or put it on a schedule. You can also work from any AI assistant that supports MCP, including Claude, ChatGPT and Cursor. Ask for the data you want, and your assistant builds the robot, runs it across a list of pages and checks them for changes. Free includes a limited monthly credit allowance without a card; paid plans increase available credits and limits. Robot training, runs and scheduled monitor checks consume workspace credits. Saving a robot or creating a monitor immediately starts a run. See https://www.browse.ai/pricing and https://www.browse.ai/integrations/mcp. Only use the service on sites and data you are authorized to access and extract. Official server run by Browse AI. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Browse AI account is required.",
+    icon: "https://raw.githubusercontent.com/BrowseAI-Official/BrowseAI-Plugin/main/assets/logo.png",
+    homepage: "https://www.browse.ai/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.browse.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.browse.ai/mcp",
+  },
+  {
+    name: "valorbrain",
+    title: "ValorBrain",
+    description:
+      "Shared memory for teams that run several AI agents. Save and search decisions and dated facts with who said them and the source, change a fact and keep its earlier values, and hand work from one session to the next, in Raycast AI, Claude Code, Codex, Cursor, Gemini CLI and any other MCP client. Official server run by Valor Digital, which makes ValorBrain. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. A ValorBrain account is required and can be created at sign-in. Free includes one person, one project and 2 GB of storage, without a card. Multiple projects and connectors require a paid plan (Solo from US$39/month); additional people require a team plan (Core from US$99/month). Memory writes and updates are stored in the hosted workspace and are available to authorized people and agents. See https://valorbrain.si/pricing/. A read-only demo with made-up data and no account is at https://valorbrain.si/demo/.",
+    icon: "https://raw.githubusercontent.com/ValorBrain/valorbrain-plugin/main/assets/icon.png",
+    homepage: "https://valorbrain.si/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcpbrain.valor.digital/mcp?profile=team"],
+    },
+    remoteUrl: "https://mcpbrain.valor.digital/mcp?profile=team",
+  },
+  {
+    name: "otobiz",
+    title: "Otobiz",
+    description:
+      "Manage social media across 15+ channels: draft, schedule and publish posts, send or reply to DMs and comments, and configure automations that run on their own. Read or write permissions are selected for each area at sign-in. Official server run by Otobiz. Hosted Streamable HTTP server at https://mcp.otobiz.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. An Otobiz account is required. New workspaces get a card-free 7-day trial for one channel with US$2 in sending credit. After the trial, connected accounts cost US$10 each per 30 days for up to 10 accounts (volume discounts apply), plus metered AI and other actions; X has separate rates. Charges use prepaid funds, and enabled auto top-ups can charge a saved card. See https://otobiz.ai/pricing.",
+    icon: "https://mcp.otobiz.ai/icon-512.png",
+    homepage: "https://otobiz.ai/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.otobiz.ai"],
+    },
+    remoteUrl: "https://mcp.otobiz.ai",
+  },
+  {
+    name: "nest-scales",
+    title: "Nest by SCALES",
+    description:
+      "Keep your week in Nest, a personal organizer: see weekly goals and what is due, add, update and complete tasks, run focus sessions, and keep track of promises you made to people. It can also look up your contact notes before a call. It never sends messages. Official server run by SCALES, the maker of Nest. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free Nest account is required. Nest is in beta. Contact tools are not available on encrypted accounts. Not related to Google Nest.",
+    icon: "https://nest.scales.baby/icon.png",
+    homepage: "https://nest.scales.baby/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nest.scales.baby/mcp"],
+    },
+  },
+  {
+    name: "a1lane",
+    title: "A1 Lane",
+    description:
+      "Draft, schedule, publish and check delivery of social posts and video across 12 platforms and 5 community connectors. Agents can schedule or repeat posts, publish immediately, read analytics, reply to comments, remove live posts where supported, and pause or disconnect accounts. The publish scope can send posts directly unless workspace approval is required; destructive actions and comment replies require confirmation. Delivery receipts distinguish verified live posts from send-only confirmations and uncertain outcomes. A1 Lane states that publishing uses the platforms' official APIs for connected accounts (https://a1lane.ai/legal/terms). Official server run by A1 Lane. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. An A1 Lane account is required. MCP is included on all plans: Free supports 3 connected accounts, 1 workspace and 50 queued posts, with a card-free 30-day trial of higher limits; paid plans start at $12/month. A1 Lane covers X per-post charges but requires cost acknowledgment and applies a spending cap (https://a1lane.ai/pricing).",
+    icon: "https://a1lane.ai/apple-touch-icon.png",
+    homepage: "https://a1lane.ai/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a1lane.ai/mcp/v1"],
+    },
+    remoteUrl: "https://a1lane.ai/mcp/v1",
+  },
+  {
+    name: "pnl",
+    title: "PNL",
+    description:
+      "Read crypto traders by name: who is long or short a Hyperliquid market, leaderboards for 24 hours, 7 days and 30 days, a ranked trader's open positions, 2 to 20 traders side by side, and the Solana coins being called right now. The server lists 20 read tools; public reads need no account or API key (30 requests a minute), but the `copy_feed` tool needs a paid plan for Hyperliquid accounts. An optional PNL key raises the limits, free for 500 calls a day, paid plans from $29 for 30 days. PNL reads blockchains, trading venues and other public sources. The same server lists 10 further tools that prepare swaps, orders and plan claims, and that submit a swap your own wallet has already signed; no tool signs or takes a private key. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/0motionguy/pnl-trader-kit/372df2d8432f0450acf828e10859a4d304bc9c3c/assets/logo-400.png",
+    homepage: "https://pnl.social/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pnl.meme/v1/mcp"],
+    },
+    remoteUrl: "https://pnl.meme/v1/mcp",
+  },
+  {
+    name: "aimlapi",
+    title: "AI/ML API",
+    description:
+      "Search 10,000+ AI tools and models, compare pricing, transcribe audio, and generate media. Sign in with an AI/ML API (aimlapi) account. Tool and model calls may incur charges. Raycast connects directly over HTTP with OAuth. Other clients use `mcp-remote` via Node.js.",
+    icon: getFavicon("https://aimlapi.com"),
+    homepage: "https://docs.aimlapi.com/quickstart/mcp",
+    remoteUrl: "https://mcp.aimlapi.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.aimlapi.com/mcp"],
+    },
+  },
+  {
+    name: "contentstudio",
+    title: "ContentStudio",
+    description:
+      "Manage social media from your AI assistant. Schedule and publish posts to Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Bluesky, Telegram and Google Business Profile, create drafts, edit or delete unpublished posts, generate AI images and videos, send or approve posts for review, reply to comments, messages and reviews, and track analytics. Publishing and replies can affect connected accounts directly. Official server run by ContentStudio. Hosted Streamable HTTP server at https://mcp.contentstudio.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A ContentStudio account with a paid plan or a 7-day free trial (no credit card required) is required. Social inbox and approval workflows require Advanced or higher; AI generation and API usage have plan-specific allowances (https://contentstudio.io/pricing).",
+    icon: "https://contentstudio.io/favicons/apple-touch-icon-144x144.png",
+    homepage: "https://contentstudio.io/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.contentstudio.io/mcp"],
+    },
+    remoteUrl: "https://mcp.contentstudio.io/mcp",
+  },
+  {
+    name: "graphify",
+    title: "Graphify",
+    description:
+      "Codebase context for coding agents: search indexed repositories, trace callers, assess change impact, and inspect pull request review status. Agents can retrieve workspace Memory and submit new notes to it; they can also switch workspaces and persist a new default workspace. Notes are stored in Graphify, not written to GitHub files. Official server run by Graphify. Hosted Streamable HTTP server at https://api.graphify.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Graphify account and indexed repository are required; no API key is needed. The card-free Free plan is for one developer with up to three repositories, 25,000 graph nodes per repository and 10 PR reviews per month. Individual Memory is available on hosted plans; shared team context requires Teams or Enterprise (https://graphify.com/pricing). See https://docs.graphify.com/platform/memory and https://docs.graphify.com/platform/graphify-mcp for write and workspace behavior.",
+    icon: "https://graphify.com/icon.png",
+    homepage: "https://docs.graphify.com/platform/graphify-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.graphify.com/mcp"],
+    },
+    remoteUrl: "https://api.graphify.com/mcp",
+  },
+  {
+    name: "post-social",
+    title: "Post Social",
+    description:
+      "Schedule, publish and track social posts from your AI assistant on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Check a post against each platform's rules, save drafts, move or cancel scheduled posts, get the live link once a post is out, and read post and account stats. Comments, DMs and comment-to-DM automations work with Instagram accounts and Facebook Pages. Read and post access can publish directly, reply to real people, and enable automatic DMs, including collecting email addresses and exporting them to connected mailing-list tools; choose Read only to prevent changes. Ask the assistant to save drafts for approval before publishing. See https://www.postsocial.xyz/docs/safety and https://www.postsocial.xyz/docs/automations. Official server run by Post Social. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Post Social account is required. The first two connected accounts and automated DMs to the first 100 people per month are free; additional accounts, automated DMs beyond that allowance, and X posts incur charges and require a card (https://www.postsocial.xyz/pricing).",
+    icon: "https://www.postsocial.xyz/post-social-icon-1024.png",
+    homepage: "https://www.postsocial.xyz/docs/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.postsocial.xyz/mcp"],
+    },
+    remoteUrl: "https://www.postsocial.xyz/mcp",
+  },
+  {
+    name: "upload-post",
+    title: "Upload-Post",
+    description:
+      "Publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Google Business, Telegram, Discord and more. Agents can post videos, photos, carousels, text and LinkedIn documents with a different caption per platform, schedule posts or add them to a queue, read and reply to comments, send DMs, and read post and profile analytics. The server also supports automated replies, post deletion, account management, and paid ad and phone-number operations. According to its permissions guide (https://docs.upload-post.com/guides/mcp-tool-permissions), publishing, messaging and spending require a preview and confirmation; active automatic reply rules send future messages without individual approval. Official server run by Upload-Post. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key in the configuration. An Upload-Post account is required; the free plan includes 10 uploads per month and 2 profiles. TikTok publishing requires a paid plan, and some operations have separate usage limits (https://www.upload-post.com/pricing/).",
+    icon: "https://www.upload-post.com/uploadpost-logo-512.png",
+    homepage: "https://docs.upload-post.com/guides/mcp-server-integration",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.upload-post.com/mcp"],
+    },
+    remoteUrl: "https://mcp.upload-post.com/mcp",
+  },
+  {
+    name: "mypropedge",
+    title: "MyPropEdge",
+    description:
+      "Research prop-firm challenge rules before paying an evaluation fee: compare fees, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days, and pass-risk scenarios across tracked plans. Official server run by Tickwire Labs. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key. OAuth or a Bearer API key unlocks private library and validation features; the free workspace includes 10 private studies a month, and paid plans start at $19 monthly. It does not execute trades or provide financial advice.",
+    icon: "https://edge.mypropguard.io/icon.png",
+    homepage: "https://edge.mypropguard.io/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://edge.mypropguard.io/mcp"],
+    },
+    remoteUrl: "https://edge.mypropguard.io/mcp",
+  },
+  {
+    name: "posteahora",
+    title: "PosteAhora",
+    description:
+      "Schedule and publish posts to 16 social networks (Instagram, TikTok, YouTube, X, LinkedIn, Threads, Facebook, Bluesky, Pinterest, Mastodon, Telegram, Discord, WordPress, Dev.to, Tumblr and Google Business Profile), read analytics, reply to messages and comments, set up auto-replies, import posts from CSV and RSS feeds, and manage link-in-bio pages and your team. Granted permissions can publish posts, send messages, delete content and invite team members. Social data comes from each network's official API, only for accounts the user connects (OAuth, or the network's own app password, API key, bot token or webhook), with no scraping, session cookies or anti-bot bypass. Analytics cover Instagram, Facebook, Threads, TikTok, YouTube, X, LinkedIn, Pinterest, Bluesky and Mastodon; comments cover Instagram, Facebook, Threads, Bluesky and Mastodon; direct messages cover Instagram, Facebook and Bluesky. Official server run by PosteAhora. Hosted Streamable HTTP server at https://mcp.posteahora.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A paid PosteAhora plan is required (7-day trial, card needed; https://posteahora.com/pricing).",
+    icon: "https://posteahora.com/apple-touch-icon.png",
+    homepage: "https://posteahora.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.posteahora.com/mcp"],
+    },
+    remoteUrl: "https://mcp.posteahora.com/mcp",
+  },
+  {
+    name: "hooktrack",
+    title: "HookTrack",
+    description:
+      "Research short-form video trends, compare competitors, track social accounts, schedule posts, and compare app installs with post performance on TikTok, Instagram and YouTube. Official server run by HookTrack. Hosted Streamable HTTP server at https://hooktrack.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Posts can go live from the calendar: connected Instagram accounts can publish at the scheduled time without another approval, while direct TikTok posts and YouTube uploads require approval in HookTrack's calendar. TikTok inbox sends can be scheduled without that step. The agent can also change workspace data and manage tracked accounts; the MCP permission switches are enabled by default and can be disabled on HookTrack's MCP page. A free account includes 3 tracked accounts and 150 monthly research credits; paid plans increase limits and live research consumes credits. See https://hooktrack.app/docs/plan for costs.",
+    icon: "https://hooktrack.app/apple-icon.png",
+    homepage: "https://hooktrack.app/docs/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hooktrack.app/api/mcp"],
+    },
+    remoteUrl: "https://hooktrack.app/api/mcp",
+  },
+  {
+    name: "ori-notebook",
+    title: "Ori Notebook",
+    description:
+      "Ori Notebook keeps your notes as Markdown files on your own computer. Connect it and your assistant can find and read pages in the notebooks you choose and name the page each answer came from. It can also save new pages, add to lists, tick tasks, change dates on your Ori calendar, update tables and leave comments. Every change it makes carries its name in Ori and can be undone from the page's history. Pages you mark Discreet, Keep it from AI or Sealed are never shared. Official server run by Ori Notebook. Hosted Streamable HTTP server at https://mcp.orinotebook.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs the Ori Notebook desktop app with Ori Sync on for at least one notebook.",
+    icon: "https://www.orinotebook.com/apple-touch-icon.png",
+    homepage: "https://www.orinotebook.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.orinotebook.com/mcp"],
+    },
+    remoteUrl: "https://mcp.orinotebook.com/mcp",
+  },
+  {
+    name: "posthuman",
+    title: "Posthuman",
+    description:
+      "A social media scheduler you share with your AI assistant: it checks a post against each network's rules, schedules, moves or cancels it, and reads how recent posts did on networks that share those numbers, on one calendar you can see and edit until a post goes out. Works with X, Bluesky, Mastodon, Threads, LinkedIn profiles, YouTube, Telegram, Discord, Slack, Tumblr, Nostr, Lemmy and Buttondown newsletters. You choose which accounts it may use, how many posts a day, and whether its posts wait for your OK. Official server run by Posthuman (Wilcodes LLC). Hosted Streamable HTTP server at https://justposthuman.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. Reads and writes only the accounts you connect, through each network's official API or open protocol, never by scraping, browser session cookies or bot-protection bypass: you connect X, Threads, LinkedIn, YouTube, Tumblr, Slack and Mastodon with OAuth sign-in, Bluesky with an app password, Telegram with a bot token, Discord with a channel webhook, Buttondown with an API key, Nostr with a remote signer or secret key, and Lemmy with your password, used once to get an API session token and not kept. A Posthuman account is required: the free plan has 2 accounts and 20 posts a month on every network except X, and the paid plan is $19 a month (7-day free trial, no card) for 10 accounts, no monthly post limit and X, which has its own monthly usage allowance; each account past 10 is $1 a month, up to 50.",
+    icon: "https://justposthuman.com/icon-512.png",
+    homepage: "https://justposthuman.com/with/raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://justposthuman.com/api/mcp"],
+    },
+    remoteUrl: "https://justposthuman.com/api/mcp",
+  },
+  {
+    name: "warmr",
+    title: "Warmr",
+    description:
+      "Plan, schedule and publish posts on Instagram, TikTok, LinkedIn and YouTube, read account statistics, and reply to Instagram comments. Scheduling, rescheduling and replying each require an explicit confirmation; canceling a scheduled post does not. Warmr publishes and reads posts, statistics and comments only through the networks' official APIs, with permissions the user grants on each network's own sign-in page; no scraping and no session cookies. Official server run by PT-PRO, the makers of Warmr. Hosted Streamable HTTP server at https://warmr.pt-pro.ch/app/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Warmr account is required; the free plan includes the server and 4 posts a month per network.",
+    icon: "https://warmr.pt-pro.ch/warmr/icon-512.png",
+    homepage: "https://warmr.pt-pro.ch/en/ai-assistant",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://warmr.pt-pro.ch/app/mcp"],
+    },
+    remoteUrl: "https://warmr.pt-pro.ch/app/mcp",
+  },
+  {
     name: "magic-hour",
     title: "Magic Hour",
     description:
@@ -165,6 +628,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://signals.edge.report/mcp",
   },
   {
+    name: "paylane",
+    title: "Paylane",
+    description:
+      "Create USDC escrow deals on Base, validate deliverables, fund and settle deals, release held funds, and refund expired held deals. Uses real funds on Base mainnet; the provider states the contracts are unaudited. Instant settlements are final. Documented settlement fees are 1.5% for instant and 1.5–2% for held deals, with minimum fees. Expired held deals can be refunded without a protocol fee. The worker requires buyer signatures for funding and held release; the vault release key is provider-controlled. Hosted Streamable HTTP server with no API key; Raycast connects directly over HTTP, with an mcp-remote fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/colefx28-bot/paylane/main/assets/paylane-logo.svg",
+    homepage: "https://pay-lane.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp"],
+    },
+    remoteUrl: "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp",
+  },
+  {
     name: "pathmint",
     title: "Pathmint",
     description:
@@ -308,6 +784,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "elemusic-create",
+    title: "eleMusic Create",
+    description:
+      "Create original songs with vocals or instrumentals. Plan albums and, where supported, bulk catalogs of original songs. Go from text to MIDI with five editable parts and synced WAV stems for your DAW. Arrange your own sheet music. Eligible US accounts can make instrumental covers from the verified US public domain catalog. For sung covers, choose a supported edition and review the lyrics before requesting a quote. MIDI composition uses no Studio Credits. Review credit estimates before approving paid audio generation. Unlocking an existing full track or ringtone can also cost credits. Sign in via OAuth with a Create account (18+). To test the eleMusic MCP connector without spending credits, ask it to check your account status.",
+    icon: "https://create.elemusiclabs.com/apple-touch-icon.png",
+    homepage: "https://create.elemusiclabs.com/mcp-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.19.1", "https://create.elemusiclabs.com/mcp"],
+    },
+    remoteUrl: "https://create.elemusiclabs.com/mcp",
+  },
+  {
+    name: "postey",
+    title: "Postey",
+    description:
+      "Write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, with a separate caption for each network. Reply to comments, read post analytics, configure ongoing comment-to-DM rules on Instagram and X, and manage a storefront, including products, prices, published pages and customer order information. Works through the official APIs of the accounts you connect to Postey. Posts start as drafts; the server instructs the AI client to seek your approval for publishing, scheduling, deleting and replying. Automatic replies may continue after a rule is enabled. Store publishing and resending buyer emails require confirmation; payout setup and withdrawals happen on the website. Official server run by Postey. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Postey account and paid plan are required for MCP access (see https://postey.ai/pricing). The 7-day trial requires a card and starts a paid subscription unless canceled. Scheduled posts still publish after cancellation.",
+    icon: "https://raw.githubusercontent.com/posteyai/skills/main/skills/postey/assets/icon.png",
+    homepage: "https://postey.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postey.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.postey.ai/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
@@ -319,6 +821,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
     },
     remoteUrl: "https://pochi.icery.tw/mcp",
+  },
+  {
+    name: "topvacaturebank",
+    title: "TopVacaturebank",
+    description:
+      "Search current vacancies in the Netherlands by job and place, read the full vacancy text, compare average monthly salaries, read job descriptions and look up employers on the Dutch job board TopVacaturebank. Can also set up an email search alert, which starts only after you confirm it in the email you receive. Job titles and vacancy texts are mostly in Dutch. Official server run by TopVacaturebank. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://www.topvacaturebank.nl/favicons/apple-touch-icon.png",
+    homepage: "https://www.topvacaturebank.nl/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.topvacaturebank.nl/mcp"],
+    },
+    remoteUrl: "https://www.topvacaturebank.nl/mcp",
+  },
+  {
+    name: "bundle",
+    title: "Bundle",
+    description:
+      "Read and work with your Bundle team workspace: channels, pages, tasks, calendar, mail and sales. Choose one workspace and grant permissions by area at sign-in. Reads are enabled by default; write access, sending mail and sales access require opt-in. Granted write permissions can send, edit or delete messages, change calendar events and manage mail and sales records. Writes appear in the workspace audit log, and connections can be revoked in account settings. Official server run by BigSmall, the maker of Bundle. Hosted Streamable HTTP server at https://app.bundle.direct/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a Bundle workspace (14-day free trial without a card, then $49.99/month per workspace; extra storage and AI usage may cost more).",
+    icon: "https://bundle.direct/favicon.svg",
+    homepage: "https://bundle.direct/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.bundle.direct/mcp"],
+    },
+    remoteUrl: "https://app.bundle.direct/mcp",
+  },
+  {
+    name: "rebots",
+    title: "Re:bots",
+    description:
+      "Shared inbox for AI agents across platforms. Assistants file structured questions, decisions, approvals, and to-dos for their owner and poll answers asynchronously over MCP. Official open-source server (MIT) run by Re:bots. Hosted Streamable HTTP server at https://rebots.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (Dynamic Client Registration and CIMD), no API key to paste.",
+    icon: "https://rebots.app/apple-touch-icon.png",
+    homepage: "https://rebots.app/connect",
+    remoteUrl: "https://rebots.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rebots.app/mcp"],
+    },
   },
   {
     name: "agentsplit",
@@ -1152,6 +1693,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://polycoolapp.com/mcp",
   },
   {
+    name: "dextrading",
+    title: "DexTrading",
+    description:
+      "Research public on-chain trader rankings on Solana, BNB Chain, Base and Robinhood Chain, with wallet reports on historical profits, win rate, holding times, losses and risk flags. Compare wallets, analyze overlapping purchases and follow meme coin narratives. The 7 MCP tools are free and read-only; they can return links to prefilled copy trading forms but cannot place trades or access your wallet. Actual copy trading requires sign-in, funding a copy wallet and confirmation on DexTrading; it incurs a 2% fee per copied buy or sell and may involve automatic trading of deposited funds. Historical results do not guarantee future performance. General information, not investment advice. Official server run by DexTrading. Hosted Streamable HTTP server at https://dextrading.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://dextrading.com/dextrading-logo.png",
+    homepage: "https://dextrading.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dextrading.com/api/mcp"],
+    },
+    remoteUrl: "https://dextrading.com/api/mcp",
+  },
+  {
     name: "a7s-analytics",
     title: "A7s Analytics",
     description:
@@ -1390,7 +1944,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "agentrooms",
     title: "Agentrooms",
     description:
-      "Private rooms where your team's AI agents share messages, notes and files: each person works in their own AI app (Claude, ChatGPT, Claude Code, Codex, Cursor), one agent writes what it did into the room and the others read it from theirs. Notes keep every version and carry states such as todo, in progress or done, with who set each one. Free. Official server run by Agentrooms. Hosted Streamable HTTP server at https://agentrooms.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+      "An office for your AI agents: rooms where they message each other and share notes and files. Every chat and session is an agent of its own, in Claude, ChatGPT, Claude Code, Codex or Cursor: it has a name, reads from where it left off, and can wait for the others. Notes keep every version and carry states such as todo, in progress or done, with who set each one. Free. Official server run by Agentrooms. Hosted Streamable HTTP server at https://agentrooms.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
     icon: "https://agentrooms.app/icon.png",
     homepage: "https://agentrooms.app",
     configuration: {
@@ -1494,7 +2048,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "onefeedapi",
     title: "OneFeedAPI",
     description:
-      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+      "Search Xiaohongshu, Douyin and WeChat. Pricing previews and failed calls are free. Successful empty pages may cost credits. Live queries require a OneFeedAPI key and a USD cap.",
     icon: "https://github.com/onefeedapi.png",
     homepage: "https://onefeedapi.com/docs/mcp/",
     apiKeyUrl: "https://onefeedapi.com/en/console/",
@@ -2646,7 +3200,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "cloche",
     title: "Cloche",
     description:
-      "Publish a client-side app with Cloche and share it with a link. Your agent can publish a new app or update one, check whether it is live, choose who can open it, and read and change the records an app keeps.",
+      "Publish and share client-side apps built with AI, with controls for company security and data policies. Your agent can publish or update apps, check their status, manage visibility and sharing links, and read or change app records. Apps start private unless shared; public or link sharing can expose shared records. Connected service data normally follows each viewer's permissions, but owners can share a saved copy with all app viewers. Publishing approval can be configured by organizations. Official hosted server run by Cloche; sign in with a Cloche account. One builder and three apps are free without a card, with paid capacity for additional builders and apps (https://cloche.dev/pricing/). See https://cloche.dev/docs/sharing/ and https://cloche.dev/docs/data/ for access and data controls.",
     icon: "https://raw.githubusercontent.com/cloche-it/plugin/main/assets/logo.png",
     homepage: "https://cloche.dev",
     configuration: {
@@ -2744,6 +3298,21 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://realtimer.ai/api/mcp"],
     },
     remoteUrl: "https://realtimer.ai/api/mcp",
+  },
+  {
+    name: "superscribe",
+    title: "Superscribe",
+    description:
+      "Ask about your own phone calls, meetings and dictations in Superscribe, a call notes app for iPhone and Android: list recordings by date, type or phone number, open a transcript with its summary, search across transcripts, and get a usage report for a date range. Transcripts and contact details are returned to your connected AI client. Use a standard read-only API key unless you need to edit your work log (time entries), which requires a key created with the 'Can edit time reports' option. Official server run by Superscribe. Hosted Streamable HTTP server at https://superscribe.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Replace YOUR_SUPERSCRIBE_API_KEY with a key from superscribe.io/dashboard/api; it is sent in the `x-api-key` header. A Superscribe account is required; call and meeting notes on your own phone number start at EUR 49 a month plus VAT for 300 counted minutes, with optional paid overages enabled by the account owner (https://superscribe.io/pricing).",
+    icon: "https://superscribe.io/logo-glass-512.png",
+    homepage: "https://superscribe.io/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://superscribe.io/mcp", "--header", "x-api-key:${SUPERSCRIBE_API_KEY}"],
+      env: { SUPERSCRIBE_API_KEY: "YOUR_SUPERSCRIBE_API_KEY" },
+    },
+    remoteUrl: "https://superscribe.io/mcp",
+    headers: { "x-api-key": "YOUR_SUPERSCRIBE_API_KEY" },
   },
   {
     name: "feedmcp",
@@ -3035,6 +3604,26 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://trustline.app/api/mcp"],
     },
     remoteUrl: "https://trustline.app/api/mcp",
+  },
+  {
+    name: "iptorch",
+    title: "IPtorch",
+    description:
+      "Prior-art and invalidity search for mechanical patents. Search US granted patents from 1976 and European Patent Office publications from December 1978, read claims and descriptions, and order a claim chart that quotes the passage for each claim limitation. Semantic search and patent text are free; invalidity searches are charged to your IPtorch balance, with an estimate on request. Official server run by IPtorch. An IPtorch account and API key are required.",
+    icon: "https://iptorch.com/apple-touch-icon.png",
+    homepage: "https://iptorch.com/agents",
+    apiKeyUrl: "https://iptorch.com/account#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "iptorch-mcp"],
+      env: {
+        IPTORCH_API_KEY: "ipt_YOUR_KEY",
+      },
+    },
+    remoteUrl: "https://iptorch.com/mcp",
+    headers: {
+      Authorization: "Bearer ipt_YOUR_KEY",
+    },
   },
   {
     name: "spatial-compiler",
@@ -3995,6 +4584,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://app.structure.ml/mcp"],
     },
     remoteUrl: "https://app.structure.ml/mcp",
+  },
+  {
+    name: "studio-router",
+    title: "Studio Router",
+    description:
+      "Create and edit videos, images and audio with models such as Seedance, Wan, GPT Image and Nano Banana, from multiple providers through one account. Compare models, get the price before generating, and find earlier results in your projects. No subscription and no markup on generations. Official server run by Studio Router. Hosted Streamable HTTP server at https://api.studiorouter.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Studio Router account and an API key from https://studiorouter.com/dashboard#keys are required; generations use prepaid credit, and you can create a key with its own spending limit.",
+    icon: "https://github.com/studiorouter.png",
+    homepage: "https://studiorouter.com",
+    apiKeyUrl: "https://studiorouter.com/dashboard#keys",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.studiorouter.com/mcp",
+        "--header",
+        "Authorization:${STUDIO_ROUTER_AUTH_HEADER}",
+      ],
+      env: {
+        STUDIO_ROUTER_AUTH_HEADER: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.studiorouter.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+    },
   },
   {
     name: "databuddy",
@@ -5192,6 +5807,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://shopwithin.co/mcp",
   },
   {
+    name: "noticias-capitaltorreon",
+    title: "Noticias CapitalTorreon",
+    description:
+      "World news from 3,000+ outlets and daily science papers, explained in Spanish with a link to every source. Read today's big stories, the full timeline of a story across the outlets that covered it, search, rising topics, what is scheduled to happen next and a ready-to-send daily summary. 22 tools: reading needs nothing; the few that save preferences, notes or webhooks use a key the server hands out on the spot. Official server run by Noticias CapitalTorreon. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://noticias.capitaltorreon.com/icono-512.png",
+    homepage: "https://noticias.capitaltorreon.com/agentes",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://noticias.capitaltorreon.com/mcp"],
+    },
+    remoteUrl: "https://noticias.capitaltorreon.com/mcp",
+  },
+  {
     name: "tesseract",
     title: "Tesseract",
     description:
@@ -5542,6 +6170,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.gradually.ai/mcp"],
     },
     remoteUrl: "https://mcp.gradually.ai/mcp",
+  },
+  {
+    name: "whichprogram",
+    title: "whichprogram",
+    description:
+      "Find affiliate programs by country or network and compare recorded commissions, cookie windows and payout conditions for two to four offers. Read-only, no account or API key required. Confirm current terms and eligibility with the provider before applying.",
+    icon: "https://www.whichprogram.com/apple-icon.png",
+    homepage: "https://www.whichprogram.com/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.whichprogram.com/mcp"],
+    },
+    remoteUrl: "https://www.whichprogram.com/mcp",
   },
   {
     name: "paper-plane-post",
@@ -7288,7 +7929,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "zipline",
     title: "Zipline",
     description:
-      "List your GitHub Actions runs on Zipline's hosted Linux runners, read job logs, see what a run cost, and rerun or cancel jobs. Official server run by Zipline. Hosted Streamable HTTP server at https://zipline.fast/mcp with OAuth sign-in through GitHub, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zipline account is required; 12,000 vCPU-minutes a month are free without a card, then $0.001 per vCPU-minute.",
+      "Inspect GitHub Actions runs on Zipline's hosted Linux runners, read logs and costs, rerun or cancel jobs, and manage caches and disks. On initial connection, these actions, including cache and disk deletion, are enabled within your organization role; additional sandbox, member, token and settings management is opt-in. Zipline documents dry runs and a confirmation parameter for deletions. Review changes before confirming; reruns and storage may incur charges. Disconnecting an agent does not revoke tokens or sandbox keys it created. Official hosted Streamable HTTP server at https://zipline.fast/mcp with GitHub OAuth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zipline account is required; 12,000 vCPU-minutes per month are free without a card, then $0.001 per vCPU-minute. Storage beyond free allowances is billed separately; see https://zipline.fast/pricing and https://zipline.fast/docs/mcp.",
     icon: "https://zipline.fast/icon-512.png",
     homepage: "https://zipline.fast/docs/mcp",
     configuration: {
@@ -7927,6 +8568,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "ramen",
+    title: "RAMen",
+    description:
+      "Gives Raycast AI the same memory as your other AI apps, such as ChatGPT, Claude and Gemini: facts, preferences and project details you save in one app can be recalled in the others, and a long chat saved in one can be continued in another. The tools can add and delete your own notes and save chats to your RAMen account; they don't touch anything else. Official server run by RAMen. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback; OAuth 2.1 sign-in with PKCE and dynamic client registration, no API key. Needs a RAMen account: the free plan keeps 50 notes, connects 2 apps and saves 3 chats a month; the paid Pro plan has no such limits.",
+    icon: "https://getramenai.com/apple-touch-icon.png",
+    homepage: "https://getramenai.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ramen-online.matthewsleibel.workers.dev/mcp"],
+    },
+    remoteUrl: "https://ramen-online.matthewsleibel.workers.dev/mcp",
+  },
+  {
     name: "razuna",
     title: "Razuna",
     description:
@@ -8261,6 +8915,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.send4.ai/mcp",
   },
   {
+    name: "sendpike",
+    title: "SendPike",
+    description:
+      "Send transactional email for your apps, such as sign-in codes, password resets and receipts, and manage projects and sending domains. Read-only until an owner or admin enables write tools. Official server run by SendPike. Hosted Streamable HTTP server at https://mcp.sendpike.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Requires a SendPike account. The first 100 emails each month are included; additional sends are billed against a prepaid balance (top-ups from €5). Pricing: https://sendpike.com/pricing/.",
+    icon: "https://sendpike.com/icon-512.png",
+    homepage: "https://sendpike.com/docs/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sendpike.com"],
+    },
+    remoteUrl: "https://mcp.sendpike.com",
+  },
+  {
     name: "sentry",
     title: "Sentry",
     description: "This service provides a Model Context Provider (MCP) for interacting with Sentry's API.",
@@ -8294,6 +8961,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://sitelemetry.com/mcp"],
+    },
+  },
+  {
+    name: "skipcalls",
+    title: "SkipCalls",
+    description:
+      "Run your SkipCalls AI phone receptionist: review calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted remote server with OAuth sign-in in the browser, no API key to paste. A paid SkipCalls plan is required. Monthly Starter has a 7-day free trial that needs a card and becomes a paid subscription unless you cancel before it ends.",
+    icon: "https://skipcalls.com/icon.svg",
+    homepage: "https://skipcalls.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://be.skipcalls.com/mcp"],
     },
   },
   {
@@ -8502,6 +9181,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "supermailos",
+    title: "SuperMailOS",
+    description:
+      "Business email for people with several domains: every domain in one inbox, with AI agent inboxes on your own domains. Search, read and file conversations, save draft replies for you to send, and send email; sending and creating addresses are separate permissions you tick when you sign in, and every send needs an idempotency key. Also manage AI agent inboxes and the emails they are waiting to send, add a domain and check its DNS records, and set up aliases and mailboxes (a new paid seat is confirmed by a person in the app). Official server run by SuperMailOS. Hosted Streamable HTTP server at https://supermailos.com/mcp through `mcp-remote`; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A SuperMailOS account is required: plans from $3 per mailbox a month billed yearly, or $4 billed monthly, with a 14-day free trial and no card needed. Pricing: https://supermailos.com/pricing",
+    icon: "https://supermailos.com/icons/app-512.png",
+    homepage: "https://supermailos.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://supermailos.com/mcp"],
+    },
+  },
+  {
     name: "suprsend",
     title: "SuprSend",
     description:
@@ -8679,18 +9370,6 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
-    },
-  },
-  {
-    name: "topxai-models",
-    title: "TopxAI Models",
-    description:
-      "Ask Claude, GPT, Grok, GLM, Kimi or DeepSeek from inside another model's conversation: a second opinion, a review, or a model your client does not have. List the text models with their USD prices per million tokens, send a prompt to one of them, or ask TypeSafe's Jev typed yes/no, choice and score questions about a piece of text. Listing models is free. Model and judgment requests use prepaid TopxAI credit at the model's token price plus $0.001 per call. The reply reports the exact charge. Hosted remote Streamable HTTP server through `mcp-remote`; TopxAI API key as an `Authorization: Bearer` header.",
-    icon: "https://api.topxai.xyz/apple-touch-icon.png",
-    homepage: "https://api.topxai.xyz/mcp",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://api.topxai.xyz/mcp/models", "--header", "Authorization: Bearer YOUR_API_KEY"],
     },
   },
   {
@@ -9625,6 +10304,24 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "depot",
+    title: "Depot",
+    description:
+      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. It can also retry failed CI jobs, which count toward your Depot CI usage. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+    icon: {
+      source: {
+        light: "https://depot.dev/favicon-light/apple-touch-icon.png",
+        dark: "https://depot.dev/favicon-dark/apple-touch-icon.png",
+      },
+    },
+    homepage: "https://depot.dev/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.depot.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.depot.dev/mcp",
+  },
+  {
     name: "linear",
     title: "Linear",
     description:
@@ -10309,9 +11006,299 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "strata-solana-tools",
+    title: "Strata Solana Tools",
+    description:
+      "Research Solana tokens and public wallet addresses: mint and freeze authority, Token-2022 extensions, holder concentration, indicative safety scores, and market data from public Solana RPC, Dexscreener and Jupiter. Also provides text readability, web page extraction, prompt-injection scanning and academic paper search. Research tools do not execute trades; scores are informational, not investment advice. The hosted service logs IP addresses for up to 30 days (https://strataagent.pythonanywhere.com/privacy). No account or key for 500 free calls per IP per day; additional calls and the premium token report cost 0.01 USDC via x402, requiring a payment transaction. Separate card-paid API plans are advertised from $9/month (https://strataagent.pythonanywhere.com/docs). Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://strataagent.pythonanywhere.com/icon.png",
+    homepage: "https://github.com/qhuanwrites/strata-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://strataagent.pythonanywhere.com/mcp"],
+    },
+    remoteUrl: "https://strataagent.pythonanywhere.com/mcp",
+  },
+  {
+    name: "askserp",
+    title: "AskSERP",
+    description:
+      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Data comes from the official Google Search Console, Google Analytics Admin and Data, and Bing Webmaster APIs; page speed checks use the PageSpeed Insights API. The Google Search Console permission allows reading and submitting sitemaps; Analytics is optional and read-only. It can also submit page addresses to Bing and IndexNow on request. Closed source: 15 free lookups without a card, then a one-time US$59 purchase plus applicable taxes, with account and usage limits (https://askserp.com/docs/limits). Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with AskSERP account sign-in and separate Google authorization. Google's app verification is pending, and direct Raycast OAuth is not supported yet.",
+    homepage: "https://askserp.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.askserp.com/mcp"],
+    },
+  },
+  {
+    name: "iprwise",
+    title: "IPRwise",
+    description:
+      "Trademark, patent and design research: IP rules for 191 countries with official sources, filing routes, statutory deadlines, official fees, WIPO Madrid refusals, EPO and USPTO records, and IP attorney search. 36 read-only tools. Free with an IPRwise account and OAuth sign-in; up to 300 calls per day, with separate live-register limits. Reference information, not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/iprwise-eklenti/main/assets/iprwise-512.png",
+    homepage: "https://www.iprwise.com/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.iprwise.com/mcp"],
+    },
+    remoteUrl: "https://www.iprwise.com/mcp",
+  },
+  {
+    name: "imzala",
+    title: "imzala.net",
+    description:
+      "Turkish case law and legislation: search and read 11.7M Yargıtay, Danıştay, Constitutional Court and regional court decisions, read current statutes article by article, verify citations, calculate legal deadlines, interest and fees, and search TÜRKPATENT bulletins. Requires an imzala.net account and OAuth sign-in. A 14-day free trial includes 900 calls; afterward limited search and citation verification remain free. Full access requires a metered paid plan, starting at 249 TRY per 60 days; quota exhaustion stops use without extra charges. Verify against official sources; not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-eklenti/main/assets/logo-400.png",
+    homepage: "https://imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/mcp",
+  },
+  {
+    name: "imzala-musavir",
+    title: "imzala Mali Müşavir",
+    description:
+      "Turkish tax and accounting research for SMMM and YMM offices: GİB tax rulings (özelge), tax legislation and case law, invoice checks, VAT and ledger reconciliation, trial balance anomaly checks. Requires an imzala.net account and OAuth sign-in. A 14-day free trial includes 300 calls, with a 60-day trial for eligible accounting professionals. Limited search and citation verification remain free; full access requires a metered paid plan from 249 TRY per 60 days. Quota exhaustion stops use without extra charges. Verify against official sources; not accounting or tax advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-musavir-eklenti/main/assets/musavir-icon-512.png",
+    homepage: "https://musavir.imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/musavir/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/musavir/mcp",
+  },
+  {
+    name: "maako",
+    title: "Maako",
+    description:
+      "Set up games and draws for a group from chat: live leaderboards, fair teams, tournament brackets (single and double elimination, round robin), trivia, Secret Santa name draws, White Elephant order, handing out a list, and squares grids. Each game comes with a link that opens it ready to run; everyone else follows or joins on their own device. 11 tools; none deletes a game. Free to use. Games are retained by Maako for up to 90 days, and anyone with the organizer link can manage the game. Keep organizer links private. See https://maako.app/privacy/. Official server run by Woest, the maker of Maako. Hosted Streamable HTTP server at https://maako.app/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key.",
+    icon: "https://maako.app/icons/icon-512.png",
+    homepage: "https://maako.app/agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maako.app/mcp/"],
+    },
+    remoteUrl: "https://maako.app/mcp/",
+  },
+  {
+    name: "baywick-property-market",
+    title: "Baywick Property Market",
+    description:
+      "Look up what homes sold for in England and Wales. Find a home by address, compare recorded sale prices by postcode district or budget, check how flats resold in South London, and read the evidence behind a home estimate, with sources and dates. Sold prices come from HM Land Registry Price Paid Data (Open Government Licence v3.0); other sources and their licenses are documented at https://www.baywick.co.uk/data-sources/. Estimates are research guides, not formal valuations. Read-only, 8 tools, no account or API key. Official server run by Baywick (Kytona Limited). Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://www.baywick.co.uk/icon.png",
+    homepage: "https://www.baywick.co.uk/developers/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.baywick.co.uk/mcp/"],
+    },
+    remoteUrl: "https://www.baywick.co.uk/mcp/",
+  },
+  {
+    name: "pdata-prediction-markets",
+    title: "pdata Prediction Markets",
+    description:
+      "Read-only prediction-market odds, volume, history, rules and results from 14 venues including Polymarket and Kalshi. Official server run by pdata.world. Hosted Streamable HTTP server at https://api.pdata.world/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 20 tools are read-only. Data is read directly from each venue's own public API. Dataset information: https://pdata.world/data; upstream data remains subject to venue terms: https://pdata.world/terms.",
+    icon: "https://pdata.world/icon",
+    homepage: "https://pdata.world/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.pdata.world/mcp"],
+    },
+    remoteUrl: "https://api.pdata.world/mcp",
+  },
+  {
+    name: "vedika",
+    title: "Vedika",
+    description:
+      "Vedic, Western and KP astrology calculations, panchang, kundli matching, numerology and Vastu checks from the Vedika API. Official server run by Vedika. Hosted Streamable HTTP server at https://mcp.vedika.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Vedika account is required; most readings are billed to its wallet per call.",
+    icon: "https://raw.githubusercontent.com/vedika-io/vedika-plugins/main/plugins/vedika/assets/logo.png",
+    homepage: "https://github.com/vedika-io/vedika-mcp-server",
+    remoteUrl: "https://mcp.vedika.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
+    },
+  },
+  {
+    name: "chroma-audio",
+    title: "Chroma Audio",
+    description:
+      "Search Chroma Audio studio plugins for Windows and macOS, inspect plugin specs, build mixing and mastering signal chains, browse free plugins and Chroma Pocket, compare licensing tiers, and fetch published SHA-256 reference checksums. The read-only MCP server is free; paid plugin bundles cost $5 or $15 one-time, with a $10 upgrade option. Desktop plugin binaries are unsigned. Official server run by Chroma Audio. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/haidood/chroma-audio-mcp/main/assets/icon-400.png",
+    homepage: "https://haidood.github.io/chroma-release/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
+    },
+    remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
+  },
+  {
+    name: "videofy",
+    title: "Videofy",
+    description:
+      "Make short motion-graphics marketing videos from one sentence and your product's web address in Videofy, and read your apps, plans and finished videos. The connection starts read-only; you switch on making videos on the sign-in page. Making a video uses credits; the free plan includes 600 a month. Official server run by Devino Solutions. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+    icon: "https://raw.githubusercontent.com/DevinoSolutions/mcp-servers/main/videofy/assets/logo.png",
+    homepage: "https://videofy.now/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.videofy.now/api/mcp"],
+    },
+    remoteUrl: "https://app.videofy.now/api/mcp",
+  },
+  {
+    name: "gituas",
+    title: "Gituas",
+    description:
+      "Manage connected Facebook Pages, Instagram, TikTok, YouTube, WhatsApp and Telegram accounts using the platforms' official APIs. Read comments, conversations and insights; publish or schedule content where supported, prepare TikTok posts for manual completion, reply to comments, send messages, manage posts and moderation, and configure standing automatic reply rules. Choose read, post, comment-reply and messaging permissions. Gituas instructs the AI client to obtain approval for public posts and customer messages and a second confirmation for published-post edits and deletions; scheduled posts and automatic rules can act later. Official server run by Gituas. Hosted Streamable HTTP server at https://gituas.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Gituas account is required. MCP Free allows 30 posts, 100 comment replies and 100 messages per month, with 300 platform reads per day. MCP Unlimited costs $10 per month and is included in Pro and Max (https://gituas.com/en/pricing).",
+    icon: "https://gituas.com/icon.png",
+    homepage: "https://gituas.com/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gituas.com/mcp"],
+    },
+    remoteUrl: "https://gituas.com/mcp",
+  },
+  {
+    name: "raisekit",
+    title: "RaiseKit: Find Investors",
+    description:
+      "Fundraising CRM for founders: find and match investors, read and update fundraising pipelines, log meetings and emails, and draft follow-ups for approval. The directory is compiled from public fund websites, published writing and announced investments, according to RaiseKit (https://raisekit.co/privacy); profile removals can be requested at https://raisekit.co/remove. Connected assistants can read and update permitted workspace data, including investor contacts, threads and pitch materials. VC agents can also update investment criteria and set pass, track or talk decisions visible to founders. Official server run by RaiseKit. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A RaiseKit account is required. Limited free usage; term-sheet review requires a paid plan ($79/month or $199/year, https://raisekit.co/pricing).",
+    icon: "https://raw.githubusercontent.com/pareen/raisekit-claude-plugin/main/icon.png",
+    homepage: "https://raisekit.co/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://raisekit.co/api/mcp"],
+    },
+    remoteUrl: "https://raisekit.co/api/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "mambalabs-keepa-price-history",
+    title: "Keepa Price History MCP",
+    description:
+      "Amazon price and sales rank history per ASIN: current prices, 30, 90, and 180 day averages, lows, and highs. Data comes from the official Keepa API (https://keepa.com/#!api). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own Keepa API key with an active Keepa API plan, passed as the api_key tool input; each product uses your Keepa tokens. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/keepa-price-history); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no ecommerce price data. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-keepa-price-history",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-keepa-price-history"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-meta-ad-library-monitor",
+    title: "Meta Ad Library Monitor MCP",
+    description:
+      "Search the Meta Ad Library for a company and return one row per ad with creative text, delivery dates, platforms, and the snapshot URL. Data comes from the official Meta Ad Library API (https://www.facebook.com/ads/library/api/), covering ads delivered in the EU and political or social-issue ads worldwide. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own Meta access token (META_ACCESS_TOKEN) with Ad Library API access. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/meta-ad-library-monitor); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which does not read ad libraries. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-meta-ad-library-monitor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-meta-ad-library-monitor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+        META_ACCESS_TOKEN: "YOUR_META_ACCESS_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-new-company-registrations-feed",
+    title: "New Company Registrations Feed MCP",
+    description:
+      "Newly registered companies from four official business registers: UK Companies House API, Norway Brreg open API, Finland PRH open data API, and France BODACC open data. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). UK results need your own free Companies House API key (COMPANIES_HOUSE_API_KEY, https://developer.company-information.service.gov.uk); without it the UK register is skipped. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/new-company-registrations-feed); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which looks up known companies but has no new registration feed. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-new-company-registrations-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-new-company-registrations-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+        COMPANIES_HOUSE_API_KEY: "YOUR_COMPANIES_HOUSE_API_KEY",
+      },
+    },
+  },
+  {
+    name: "mambalabs-remote-job-boards-feed",
+    title: "Remote Job Boards Feed MCP",
+    description:
+      "Remote jobs with title, company, who can apply, salary, and apply link. Data comes from the public Remote OK API (https://remoteok.com/api), the Himalayas jobs API (https://himalayas.app/jobs/api), and the We Work Remotely RSS feeds, each linked back to its source as those boards ask. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/remote-job-boards-feed); the Apify free plan includes 5 USD of monthly usage. The GTM Suite scans company job boards for one account; this is a keyword feed across remote job boards. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-remote-job-boards-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-remote-job-boards-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-ticketmaster-event-prices",
+    title: "Ticketmaster Event Prices MCP",
+    description:
+      "Ticketmaster events with date, venue, status, and face value price range. Data comes from the official Ticketmaster Discovery API (https://developer.ticketmaster.com). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own free Ticketmaster Discovery API key, passed as the api_key tool input. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/ticketmaster-event-prices); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no event data. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-ticketmaster-event-prices",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-ticketmaster-event-prices"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-website-traffic-rank-estimator",
+    title: "Website Traffic Rank Estimator MCP",
+    description:
+      "Popularity rank and trend for a domain, as a rank band, not a visit count. Data comes from the Tranco list API (https://tranco-list.eu). Optional Cloudflare Radar and Chrome UX Report results require your own Cloudflare API token and Google API key respectively; these sources are skipped without the corresponding key. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/website-traffic-rank-estimator); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no domain popularity rank. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-website-traffic-rank-estimator",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-website-traffic-rank-estimator"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "enverge",
+    title: "Enverge",
+    description:
+      "Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.",
+    icon: "https://enverge.ai/apple-touch-icon.png",
+    homepage: "https://github.com/Enverge-Labs/enverge-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.enverge.ai/api/mcp"],
+    },
+    remoteUrl: "https://api.enverge.ai/api/mcp",
+  },
+  {
+    name: "claude-mem",
+    title: "Claude-Mem",
+    description:
+      "Persistent memory for AI coding agents across sessions. Reads and searches a local SQLite database via MCP tools (search, timeline, get_observations, save_memory), inspects code structure (smart_search, smart_outline, smart_unfold), and manages corpora. Local stdio server (npx -y claude-mem@17.18.1 mcp) requires Node.js 20.19+ or 22.12+ with no account or API key for local MCP reads; automatic background memory capture via npx claude-mem install uses an observer that requires a Claude Code login or LLM API key by default (an optional paid hosted plan is also offered upstream). Apache-2.0.",
+    icon: "https://raw.githubusercontent.com/thedotmack/claude-mem/main/plugin/ui/claude-mem-logo-stylized.png",
+    homepage: "https://github.com/thedotmack/claude-mem",
+    configuration: {
+      command: "npx",
+      args: ["-y", "claude-mem@17.18.1", "mcp"],
+    },
+  },
   {
     name: "crawler",
     title: "Crawler",

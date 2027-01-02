@@ -1,6 +1,7 @@
 import type { LiveFinished, LiveResponse, LiveRun, LiveSession, LiveSessionMeta, LiveState } from "./claudescope";
 
 export const STUCK_AFTER_MS = 3 * 60_000;
+const COUNTS_EXPIRE_MS = 15 * 60_000;
 const TOOL_NAME_LENGTH = 24;
 const TOOL_INPUT_LINES = 4;
 const TOOL_INPUT_CHARACTERS = 400;
@@ -41,6 +42,41 @@ export function groupLiveSessions(response: LiveResponse, agent?: string): LiveS
     // A session id must stay unique across sections so Raycast keeps the selection.
     finished: response.finished.filter((finished) => matches(finished.meta) && !liveIds.has(finished.meta.id)),
   };
+}
+
+export interface LiveCounts {
+  waiting: number;
+  working: number;
+  /** Sessions over the server's limit, whose state is not known. */
+  notShown: number;
+  updatedAt: number;
+}
+
+/** What the menu bar shows; null when no session waits or works. */
+export function countLiveSessions(response: LiveResponse, now: number): LiveCounts | null {
+  const { idle, working } = groupLiveSessions(response);
+  if (idle.length + working.length === 0) return null;
+  return { waiting: idle.length, working: working.length, notShown: response.truncated, updatedAt: now };
+}
+
+/** Earlier counts, until every session behind them has left the live window. */
+export function lastCounts(stored: LiveCounts | null, now: number): LiveCounts | null {
+  return stored && now - stored.updatedAt < COUNTS_EXPIRE_MS ? stored : null;
+}
+
+export function countsTitle(counts: LiveCounts): string {
+  return `${counts.waiting} / ${counts.working}`;
+}
+
+/** Pass `failedAt` when the counts are older ones, shown because an update failed. */
+export function countsTooltip(counts: LiveCounts, failedAt?: number): string {
+  return [
+    `${counts.waiting} waiting for you · ${counts.working} working`,
+    counts.notShown > 0 ? `+${counts.notShown} more not counted` : undefined,
+    failedAt === undefined ? undefined : `Not updating — last update ${formatElapsed(failedAt - counts.updatedAt)} ago`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function stateSince(session: LiveSession): number {

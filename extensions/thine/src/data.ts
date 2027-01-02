@@ -29,6 +29,10 @@ function entry(r: z.infer<typeof row>): Entry {
     provisional: r.provisional,
   };
 }
+export function hasHistoryLimit(value: unknown) {
+  return z.object({ plan_limit: z.string().min(1) }).safeParse(value).success;
+}
+
 export function parseResults(value: unknown, kind: Kind, search: boolean) {
   if (search)
     return z

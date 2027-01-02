@@ -20,6 +20,7 @@ declare module "node-roon-api-transport" {
     transfer_zone(fromId: string, toId: string, done: Done): void;
     play_from_here(zoneId: string, queueItemId: number, done: (message: { name: string } | undefined) => void): void;
     subscribe_zones(callback: (response: string, data: ZonesUpdate) => void): void;
+    get_zones(callback: (error: string | false, data?: { zones: Zone[] }) => void): void;
     subscribe_queue(
       zoneId: string,
       count: number,

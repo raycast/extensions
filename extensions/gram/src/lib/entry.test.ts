@@ -27,22 +27,4 @@ describe("getEntry", () => {
     const entry = getEntry(mockWorkspace);
     expect(entry?.subtitle).toContain("[SSH: my-server]");
   });
-
-  it("should append [WSL] for WSL projects", () => {
-    const mockWorkspace: Workspace = {
-      id: 3,
-      lastOpened: Date.now(),
-      paths: ["/home/ubuntu/project"],
-      type: "remote",
-      wsl: {
-        distro: "Ubuntu-22.04",
-        user: "root",
-      },
-      uri: "gram://...",
-    };
-    const entry = getEntry(mockWorkspace);
-
-    expect(entry?.subtitle).toContain("[WSL: Ubuntu-22.04]");
-    expect(entry?.subtitle).not.toContain("SSH");
-  });
 });

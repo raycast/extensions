@@ -1,15 +1,10 @@
-import { SUPPORTED_LANGUAGES } from "../types";
-
 type LanguageLike = {
   languageCode: string;
   languageName?: string | null;
 };
 
-const supportedBaseLanguageCounts = Object.values(SUPPORTED_LANGUAGES).reduce((counts, language) => {
-  const baseCode = getBaseLanguageCode(language.languageCode);
-  counts.set(baseCode, (counts.get(baseCode) ?? 0) + 1);
-  return counts;
-}, new Map<string, number>());
+/** Languages with several dialects, so their names need the region. */
+const DIALECT_LANGUAGES = new Set(["en", "es", "fr", "de", "nl", "pt"]);
 
 function getBaseLanguageCode(code: string): string {
   return code.split("-")[0] ?? code;
@@ -22,7 +17,7 @@ function getDisplayLanguageCode(languageCode: string): string {
   if (!normalizedCode) return languageCode;
 
   const baseCode = getBaseLanguageCode(normalizedCode);
-  const hasDialectVariants = (supportedBaseLanguageCounts.get(baseCode) ?? 0) > 1;
+  const hasDialectVariants = DIALECT_LANGUAGES.has(baseCode) || normalizedCode === "zh-TW";
 
   return hasDialectVariants ? normalizedCode : baseCode;
 }
@@ -33,6 +28,7 @@ function getLocalizedDisplayName(languageCode: string): string | undefined {
 
   const languageName = new Intl.DisplayNames([DISPLAY_LOCALE], {
     type: "language",
+    fallback: "none",
   }).of(baseCode);
   if (!languageName) return undefined;
 

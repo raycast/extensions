@@ -6,6 +6,7 @@ function CopyCardFieldsActions() {
   return (
     <CopyObjectStringFieldsActions
       selector={(item) => item.card}
+      sensitiveFields={["number", "code"]}
       sorter={cardBitwardenPageFieldOrderSorter}
       labelMapper={(field) => CARD_KEY_LABEL[field]}
     />

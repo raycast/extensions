@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, Keyboard, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -23,7 +23,7 @@ import {
   stuckTooltip,
   toolInputText,
 } from "./lib/live";
-import { ErrorView, agentTag, formatCost, formatTokens, openWithFeedback } from "./lib/ui";
+import { ErrorView, agentTag, formatCost, formatTokens, openWithFeedback, sessionIcon } from "./lib/ui";
 
 const POLL_INTERVAL_MS = 5_000;
 const TICK_INTERVAL_MS = 1_000;
@@ -42,24 +42,6 @@ function isNotRunning(error?: Error): boolean {
 // only re-run executable discovery and the version check every few seconds.
 function needsUserAction(error: unknown): boolean {
   return error instanceof ClaudeScopeError && (error.kind === "missing" || error.kind === "incompatible");
-}
-
-function sessionIcon(session: LiveSession, now: number): Image.ImageLike {
-  if (isPossiblyStuck(session, now)) return { source: Icon.Warning, tintColor: Color.Orange };
-  switch (session.state) {
-    case "idle":
-      return { source: Icon.Pause, tintColor: Color.Yellow };
-    case "working":
-      return { source: Icon.CircleProgress50, tintColor: Color.Blue };
-    case "tool":
-      return { source: Icon.Hammer, tintColor: Color.Blue };
-    case "subagents":
-      return { source: Icon.TwoPeople, tintColor: Color.Blue };
-    case "ended":
-      return { source: Icon.Stop, tintColor: Color.SecondaryText };
-    default:
-      return { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText };
-  }
 }
 
 function SessionDetail({ meta, usageGranularity, session, now }: DetailProps) {

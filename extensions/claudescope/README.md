@@ -5,7 +5,7 @@ a local transcript browser with a persistent multi-agent index. It is a client
 for that app, not a standalone session parser: search the sessions ClaudeScope
 has already indexed and open the exact matching message in its full threaded
 view, straight from Raycast. It works with Claude Code, Codex, Copilot CLI,
-Junie, pi, opencode, Antigravity, and Grok sessions.
+Junie, pi, opencode, Antigravity, Grok, and FreeHand sessions.
 
 ## How ClaudeScope Differs
 
@@ -27,7 +27,7 @@ Install ClaudeScope using any supported channel, then run it once. The full
 instructions are in ClaudeScope's
 [Quick start](https://github.com/vladar107/claudescope#quick-start).
 
-With npm (requires Node.js 22.12 or later):
+With npm (requires Node.js 22.13 or later):
 
 ```bash
 npm install --global @vladar107/claudescope
@@ -59,6 +59,10 @@ absolute executable path in the extension preferences.
 - **ClaudeScope Recent Sessions** — browse and locally filter the 75 most recent sessions.
 - **ClaudeScope Live Agents** — watch sessions active in the last 15 minutes, grouped by
   whether they wait for you, refreshed every 5 seconds. Requires ClaudeScope 0.27.0 or later.
+- **ClaudeScope Menu Bar** — live sessions as two numbers, waiting for you / working, refreshed
+  every 30 seconds. The menu lists the sessions and opens them. The item is hidden while no
+  session is live or ClaudeScope is stopped. Run the command once to turn it on.
+  Requires ClaudeScope 0.27.0 or later.
 - **Open ClaudeScope** — start the daemon if needed and open the local web app.
 
 ## Privacy

@@ -105,14 +105,17 @@ describe("parseCleanup", () => {
     ]);
   });
 
-  it("reports the failed keg and why Homebrew skipped another", () => {
+  it.each([
+    "Could not cleanup old kegs! Fix your permissions on:", // up to Homebrew 7.0.22
+    "Could not remove these old kegs. Make sure you can write to:", // from 7.0.23
+  ])("reports the failed keg and why Homebrew skipped another: %s", (error) => {
     const { denied, skipped, freed } = parseCleanup(
       "==> This operation has freed approximately 7.5GB of disk space.",
       [
         "Warning: Permission denied @ apply2files - /opt/homebrew/Cellar/caddy/2.11.4/bin/caddy",
         "Warning: Skipping /opt/homebrew/Cellar/node/26.15.0: most recent version 26.15.1 not installed",
         "Warning: Skipping (old) /opt/homebrew/Cellar/jq/1.7 due to it being pinned",
-        "Error: Could not cleanup old kegs! Fix your permissions on:",
+        `Error: ${error}`,
         "  /opt/homebrew/Cellar/caddy/2.11.4",
         "  /opt/homebrew/Cellar/nginx/1.29.0",
       ].join("\n"),

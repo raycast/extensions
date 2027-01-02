@@ -169,10 +169,23 @@ function cliPaths(): Record<string, string> {
     };
   }
 
+  if (!isWin && !isMac) {
+    // Linux (e.g. when run through a Raycast-compatible launcher): rely on the `code` binary in PATH.
+    cliPaths = { Code: "code" };
+  }
+
   return cliPaths;
 }
 
+export function assertBuildSupported() {
+  const buildName = getBuildNamePreference();
+  if (!isWin && !isMac && !cliPaths()[buildName]) {
+    throw new Error(`${buildName} is not supported on Linux. Select Code in the extension preferences.`);
+  }
+}
+
 function getVSCodeCLIFilename(): string {
+  assertBuildSupported();
   const availableCliPaths = cliPaths();
   const name = availableCliPaths[getBuildNamePreference()];
   if (!name || name.length <= 0) {
@@ -226,6 +239,11 @@ function programPaths(): Record<string, string> {
     };
   }
 
+  if (!isWin && !isMac) {
+    // Linux: default install location of the official VS Code packages.
+    programPaths = { Code: path.join("/usr", "share", "code", "resources", "app") };
+  }
+
   return programPaths;
 }
 
@@ -263,9 +281,14 @@ function resolveWindowsProductJSONPath(installDir: string): string {
   }
 }
 
-export function getProductJSONPath(): string {
+export function getProductJSONPath(): string | undefined {
   const programPathsForPlatform = programPaths();
-  const programPath = programPathsForPlatform[getBuildNamePreference()] || programPathsForPlatform.Code;
+  const fallbackProgramPath = isWin || isMac ? programPathsForPlatform.Code : undefined;
+  const programPath = programPathsForPlatform[getBuildNamePreference()] || fallbackProgramPath;
+
+  if (!programPath) {
+    return undefined;
+  }
 
   if (isWin) {
     return resolveWindowsProductJSONPath(programPath);

@@ -118,12 +118,15 @@ export default function createVaultSearch<T>(items: T[], keysForItem: (item: T) 
         starts = Array.from({ length: 2 }, () => new Uint32Array(width));
       }
       matrix[0]!.fill(0);
+      for (let j = 0; j <= text.length; j++) starts[0]![j] = j;
+      let previousMin = 0;
       for (let i = 1; i <= query.length; i++) {
         const row = matrix[i % 3]!,
           prev = matrix[(i - 1) % 3]!;
         const start = starts[i % 2]!,
           prevStart = starts[(i - 1) % 2]!;
         row[0] = i;
+        let rowMin = i;
         for (let j = 1; j <= text.length; j++) {
           const cost = query[i - 1] === text[j - 1] ? 0 : 1;
           let distance = Math.min(row[j - 1]! + 1, prev[j]! + 1, prev[j - 1]! + cost);
@@ -131,9 +134,17 @@ export default function createVaultSearch<T>(items: T[], keysForItem: (item: T) 
             distance = Math.min(distance, matrix[(i - 2) % 3]![j - 2]! + cost);
           }
           row[j] = distance;
+          rowMin = Math.min(rowMin, distance);
           // Carry the start position instead of retaining a full traceback matrix.
-          start[j] = i === 1 || j === 1 ? j - 1 : prevStart[prev[j]! < prev[j - 1]! ? j : j - 1]!;
+          const left = row[j - 1]!,
+            up = prev[j]!,
+            diagonal = prev[j - 1]!;
+          start[j] =
+            diagonal <= left && diagonal <= up ? prevStart[j - 1]! : up <= left ? prevStart[j]! : start[j - 1]!;
         }
+        // A transposition can skip one row. Once both are over budget no later row can match.
+        if (rowMin > allowed && previousMin > allowed) return;
+        previousMin = rowMin;
       }
       const last = matrix[query.length % 3]!;
       let end = 0;

@@ -1,5 +1,9 @@
 # Tokenizer Changelog
 
+## [Fix token counting on startup] - 2027-01-01
+
+- Fixed a startup crash when counting tokens in selected text or clipboard contents.
+
 ## [Initial Version] - 2025-08-07
 
 - Add "Count Tokens in Selection" command

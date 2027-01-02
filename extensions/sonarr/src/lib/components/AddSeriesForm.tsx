@@ -1,7 +1,8 @@
-import { addSeries, getQualityProfiles, getRootFolders } from "@/lib/hooks/useSonarrAPI";
+import { addSeries, getQualityProfiles, getRootFolders, getTags } from "@/lib/hooks/useSonarrAPI";
 import type { SonarrInstance } from "@/lib/types/instance";
 import type { AddSeriesOptions, QualityProfile, RootFolder, SeriesLookup } from "@/lib/types/series";
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
 interface AddSeriesFormProps {
@@ -15,6 +16,9 @@ export default function AddSeriesForm({ series, onSeriesAdded, instance }: AddSe
   const [isLoading, setIsLoading] = useState(true);
   const [rootFolders, setRootFolders] = useState<RootFolder[]>([]);
   const [qualityProfiles, setQualityProfiles] = useState<QualityProfile[]>([]);
+  const { data: tags = [] } = usePromise(getTags, [instance], {
+    failureToastOptions: { title: "Could not load tags" },
+  });
 
   useEffect(() => {
     async function loadOptions() {
@@ -43,6 +47,7 @@ export default function AddSeriesForm({ series, onSeriesAdded, instance }: AddSe
     monitored: boolean;
     seasonFolder: boolean;
     searchOnAdd: boolean;
+    tags?: string[];
   }) {
     if (rootFolders.length === 0 || qualityProfiles.length === 0) {
       showToast({
@@ -69,6 +74,7 @@ export default function AddSeriesForm({ series, onSeriesAdded, instance }: AddSe
       rootFolderPath: values.rootFolderPath,
       monitored: values.monitored,
       seasonFolder: values.seasonFolder,
+      tags: (values.tags ?? []).map(Number),
       addOptions: {
         searchForMissingEpisodes: values.searchOnAdd,
         searchForCutoffUnmetEpisodes: false,
@@ -129,6 +135,14 @@ export default function AddSeriesForm({ series, onSeriesAdded, instance }: AddSe
       <Form.Checkbox id="seasonFolder" label="Use Season Folders" defaultValue={true} />
 
       <Form.Checkbox id="searchOnAdd" label="Search for Missing Episodes on Add" defaultValue={false} />
+
+      {tags.length > 0 && (
+        <Form.TagPicker id="tags" title="Tags" defaultValue={[]}>
+          {tags.map((tag) => (
+            <Form.TagPicker.Item key={tag.id} value={tag.id.toString()} title={tag.label} icon={Icon.Tag} />
+          ))}
+        </Form.TagPicker>
+      )}
     </Form>
   );
 }

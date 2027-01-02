@@ -20,6 +20,7 @@ export type FolnaroErrorKind =
   | "timerRunning"
   | "timerNotRunning"
   | "duplicateReceipt"
+  | "receiptLeftBehind"
   | "tool";
 
 export class FolnaroError extends Error {
@@ -30,21 +31,21 @@ export class FolnaroError extends Error {
   readonly permission?: PermissionSwitch;
   /** JSON-RPC error code (`protocol` only). */
   readonly code?: number;
-  /** Last lines the helper wrote to stderr (`helperExited`, `timeout`). */
-  readonly stderr?: string;
+  /** Vendor of the inbox entry that is still there (`receiptLeftBehind` only). */
+  readonly vendor?: string;
 
   constructor(
     kind: FolnaroErrorKind,
     message: string,
-    details: { tool?: string; permission?: PermissionSwitch; code?: number; stderr?: string } = {},
+    details: { tool?: string; permission?: PermissionSwitch; code?: number; vendor?: string; cause?: unknown } = {},
   ) {
-    super(message);
+    super(message, { cause: details.cause });
     this.name = "FolnaroError";
     this.kind = kind;
     this.tool = details.tool;
     this.permission = details.permission;
     this.code = details.code;
-    this.stderr = details.stderr;
+    this.vendor = details.vendor;
   }
 }
 

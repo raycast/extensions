@@ -31,6 +31,36 @@ export type TotpGenerator = {
   period: number;
 };
 
+export function watchTotp(
+  generator: TotpGenerator,
+  onUpdate: (code: string, seconds: number) => void,
+  onError: (error: unknown) => void
+) {
+  let timeout: NodeJS.Timeout;
+  let lastPeriod: number | undefined;
+  let code: string;
+
+  function tick() {
+    const now = Date.now();
+    const remaining = generator.remaining(now);
+    // A sleeping computer can skip the first second of a new period.
+    const period = Math.floor(now / (generator.period * 1000));
+    try {
+      if (period !== lastPeriod) {
+        code = generator.generate(now);
+        lastPeriod = period;
+      }
+      onUpdate(code, remaining / 1000);
+      timeout = setTimeout(tick, 1000 - (now % 1000));
+    } catch (error) {
+      onError(error);
+    }
+  }
+
+  tick();
+  return () => clearTimeout(timeout);
+}
+
 export type CreateTotpOptions =
   | { variant: "regular"; secret: string; period: number; algorithm: HashAlgorithm; digits: number }
   | { variant: "steam"; secret: string };

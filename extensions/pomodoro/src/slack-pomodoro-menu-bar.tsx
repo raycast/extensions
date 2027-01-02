@@ -2,6 +2,7 @@ import { MenuBarExtra, Icon, launchCommand, LaunchType, Image, Color } from "@ra
 import { useState } from "react";
 import { FocusText, IntervalTitles, LongBreakText, ShortBreakText, TimeStoppedPlaceholder } from "./lib/constants";
 import {
+  focusMinutes,
   getCurrentInterval,
   getNextIntervalType,
   isPaused,
@@ -50,11 +51,11 @@ export default function TogglePomodoroTimer() {
     }
   }
 
-  async function onStart(type: IntervalType) {
+  async function onStart(type: IntervalType, minutes?: number) {
     if (!token) {
       return;
     }
-    const interval = await slackCreateInterval(type, token);
+    const interval = await slackCreateInterval(type, token, true, minutes && minutes * 60);
     setCurrentInterval(interval);
   }
 
@@ -181,13 +182,15 @@ export default function TogglePomodoroTimer() {
         </>
       ) : (
         <>
-          <MenuBarExtra.Item
-            title={FocusText}
-            subtitle={`${preferences.focusIntervalDuration}:00`}
-            icon={`🎯`}
-            onAction={() => onStart("focus")}
-            shortcut={{ modifiers: ["cmd"], key: "f" }}
-          />
+          {focusMinutes.map((minutes) => (
+            <MenuBarExtra.Item
+              key={minutes}
+              title={`${FocusText} for ${minutes} ${minutes === 1 ? "Minute" : "Minutes"}`}
+              icon={`🎯`}
+              onAction={() => onStart("focus", minutes)}
+              shortcut={minutes === focusMinutes[0] ? { modifiers: ["cmd"], key: "f" } : undefined}
+            />
+          ))}
           <MenuBarExtra.Item
             title={ShortBreakText}
             subtitle={`${preferences.shortBreakIntervalDuration}:00`}

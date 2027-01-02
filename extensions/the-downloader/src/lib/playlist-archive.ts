@@ -18,7 +18,11 @@ const EXTENSIONS: Record<ArchiveKind, string[]> = {
   audio: ["mp3", "m4a", "opus", "flac", "wav", "ogg", "aac"],
 };
 
-/** `… (id).mp4`, as `playlistTemplateIn` names a playlist's files. */
+/**
+ * `… (id).mp4`, as `playlistTemplateIn` names a playlist's files whatever the Video: File Name template
+ * (`playlistName`): the id in brackets right before the extension is the only place an id is read from, so another
+ * file that merely has the id somewhere in its name never keeps a deleted video's entry.
+ */
 function idsOfFiles(names: string[], kind: ArchiveKind): Set<string> {
   const ext = EXTENSIONS[kind].join("|");
   const re = new RegExp(`\\(([^()]+)\\)\\.(?:${ext})$`, "i");

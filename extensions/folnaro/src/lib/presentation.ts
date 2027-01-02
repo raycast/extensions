@@ -89,9 +89,41 @@ export function describeError(error: unknown): ErrorPresentation {
         message: t("error.duplicateReceipt.message"),
         offerOpenFolnaro: true,
       };
+    case "receiptLeftBehind": {
+      // Why the receipt was refused comes first, then what is left to clean up.
+      const cause = describeError(folnaroError.cause);
+      const leftBehind = t("error.receiptLeftBehind.message", { vendor: folnaroError.vendor ?? "" });
+      return {
+        ...base,
+        title: cause.title,
+        message: cause.message ? `${cause.message.replace(/[.\s]+$/, "")}. ${leftBehind}` : leftBehind,
+        needsUserAction: true,
+        offerOpenFolnaro: true,
+      };
+    }
     case "protocol":
       return { ...base, title: t("error.protocol.title"), message: folnaroError.message };
     case "tool":
       return { ...base, title: t("error.tool.title"), message: folnaroError.message };
   }
+}
+
+/** What Copy Error Details puts on the clipboard: exactly the text on screen, nothing the person has not seen. */
+export function errorDetails(error: unknown): string {
+  const { title, message } = describeError(error);
+  return [title, message].filter(Boolean).join("\n");
+}
+
+/** Whether the title alone says what is wrong; tool, protocol and foreign errors have a generic one. */
+export function isKnownCause(error: unknown): boolean {
+  return isFolnaroError(error) && error.kind !== "tool" && error.kind !== "protocol";
+}
+
+/**
+ * One line for a menu bar action, where a toast has no window to appear in. The title names a known
+ * cause; only the generic titles need the message with them.
+ */
+export function errorHud(error: unknown): string {
+  const { title, message } = describeError(error);
+  return isKnownCause(error) || !message ? title : `${title}. ${message}`;
 }

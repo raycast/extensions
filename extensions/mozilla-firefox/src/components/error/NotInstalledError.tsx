@@ -1,3 +1,4 @@
+import { getBrowserApp } from "../../actions";
 import { useState } from "react";
 import { ActionPanel, Detail, showToast, Toast } from "@raycast/api";
 import { exec } from "child_process";
@@ -10,6 +11,12 @@ const execAsync = promisify(exec);
 export function NotInstalledError() {
   const [isLoading, setIsLoading] = useState(false);
   const isWindows = process.platform === "win32";
+
+  if (getBrowserApp() === "LibreWolf") {
+    return (
+      <Detail markdown="## LibreWolf profile not found\n\nOpen [LibreWolf](https://librewolf.net/) once, then check the profile directory suffix in extension preferences." />
+    );
+  }
 
   async function handleInstall() {
     if (isLoading) return;

@@ -25,8 +25,16 @@
 ## 📋 Requirements
 
 - Raycast v1.50.0+
-- ElevenLabs API key
+- ElevenLabs API key. From December 31, 2026, the replacement voices need a [paid ElevenLabs plan](https://elevenlabs.io/pricing) (see below)
 - macOS 10.15+
+
+### Voices and plans
+
+ElevenLabs is [retiring its Default voices](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices) on December 31, 2026. The voice list shows each replacement next to the voice it takes over from.
+
+- **Until December 31, 2026:** you hear the original voice, such as Brian (the default). ElevenLabs only offers these voices to accounts created before March 2026.
+- **From December 31, 2026 (00:00 UTC):** the extension switches to the replacement, such as Sawyer for Brian. The 18 replacements come from the ElevenLabs Voice Library, which [free plans cannot use over the API](https://elevenlabs.io/docs/overview/capabilities/voices), so they need a paid plan.
+- **Zoe and Helen:** ElevenLabs has [already retired Aria and Charlotte](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-legacy-voices) and routes their voice IDs to Zoe and Helen. ElevenLabs doesn't say whether these two work on a free plan over the API, so they may need a paid plan too.
 
 ## Usage
 

@@ -29,6 +29,8 @@ Google search with autosuggestions is an extension for [Raycast](https://www.ray
 
 ### Command Preferences (Google Search Selected Text)
 
+- **Open Google Search When Empty** — Enable this and assign a hotkey to Google Search Selected Text to search a selection or open the regular search box. If you also enable clipboard fallback, clipboard text takes priority over opening the search box.
+
 - **Use Clipboard Fallback**: When no text is selected, search the clipboard text instead.
 
 ## Please note

@@ -1,13 +1,19 @@
-import { getCardById } from "../lib/api";
+import { Effect, Schema } from "effect";
+import { getCardById, runTeak } from "../lib/api";
+import { decodeToolInput, ToolCardId } from "../lib/apiSchemas";
 
 type Input = {
   /** The Teak card id to fetch. */
   cardId: string;
 };
 
-export default async function tool(input: Input) {
-  const card = await getCardById(input.cardId, "silent");
+const InputSchema: Schema.Codec<Input, unknown> = Schema.Struct({
+  cardId: ToolCardId,
+});
 
+const getCard = Effect.fn("tools.getCard")(function* (raw: unknown) {
+  const { cardId } = yield* decodeToolInput(InputSchema)(raw);
+  const card = yield* getCardById(cardId);
   return {
     aiSummary: card.aiSummary,
     aiTags: card.aiTags,
@@ -18,9 +24,13 @@ export default async function tool(input: Input) {
     isFavorited: card.isFavorited,
     notes: card.notes,
     tags: card.tags,
-    title: card.metadataTitle ?? (card.content.slice(0, 80) || "Untitled"),
+    title: card.title,
     type: card.type,
     updatedAt: card.updatedAt,
     url: card.url,
   };
+});
+
+export default function tool(input: Input) {
+  return runTeak(getCard(input), "silent");
 }

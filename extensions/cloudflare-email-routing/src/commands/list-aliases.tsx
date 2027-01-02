@@ -124,13 +124,13 @@ export default function ListAliases() {
             title="Toggle Detail"
             icon={Icon.Sidebar}
             onAction={handleToggleDetail}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl", "shift"], key: "d" } }}
           />
           <Action
             title="Refresh"
             icon={Icon.RotateClockwise}
             onAction={revalidate}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
           />
         </ActionPanel>
       }
@@ -175,13 +175,13 @@ export default function ListAliases() {
                   <Action.CopyToClipboard
                     title="Copy Email Address"
                     content={alias.email}
-                    shortcut={{ modifiers: ["cmd"], key: "c" }}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
                   />
                   <Action
                     title="Edit Alias"
                     icon={Icon.Pencil}
                     onAction={() => handleEdit(alias)}
-                    shortcut={{ modifiers: ["cmd"], key: "e" }}
+                    shortcut={Keyboard.Shortcut.Common.Edit}
                   />
                   <Action
                     title="Delete Alias"
@@ -194,18 +194,21 @@ export default function ListAliases() {
                     title="Toggle Detail"
                     icon={Icon.Sidebar}
                     onAction={handleToggleDetail}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "d" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+                    }}
                   />
                   <Action.CopyToClipboard
                     title="Copy Forwarding Address"
                     content={alias.forwardsToEmail}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   <Action
                     title="Refresh"
                     icon={Icon.RotateClockwise}
                     onAction={revalidate}
-                    shortcut={{ modifiers: ["cmd", "opt"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                   />
                 </ActionPanel>
               }

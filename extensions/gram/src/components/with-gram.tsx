@@ -16,7 +16,6 @@ const GramContext = createContext<GramContextType | undefined>(undefined);
 
 function useGram() {
   const dbPath = getGramDbPath();
-  const cliPath = getGramCliPath();
 
   const { data, isLoading } = usePromise(async () => {
     const [app, dbVersionInfo] = await Promise.all([getGramApp(), getGramWorkspaceDbVersion(dbPath)]);
@@ -26,6 +25,8 @@ function useGram() {
       workspaceDbVersion: dbVersionInfo.version,
     };
   });
+
+  const cliPath = getGramCliPath(undefined, data?.app?.path);
 
   return {
     isLoading,
