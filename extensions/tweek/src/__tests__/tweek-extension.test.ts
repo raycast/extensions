@@ -21,6 +21,7 @@ import {
   upsertTaskInCache,
 } from "../hooks/useTaskCache";
 import { fetchWidgetSnapshot } from "../hooks/useWidgetData";
+import getCalendarsTool from "../tools/get-calendars";
 import { TaskFilterState, TweekCalendar, TweekTask } from "../types";
 import {
   classifyWidgetError,
@@ -659,6 +660,62 @@ describe("useTaskCache", () => {
         calCallsBefore,
     ).toBe(1);
     expect(recoveredCalSnap.activeCalendar.id).toBe("cal_new");
+  });
+
+  it("does not cache empty custom colors when getCalendarsTool fails to fetch colors", async () => {
+    vi.restoreAllMocks();
+    invalidateSessionCache();
+
+    setCachedCalendars([
+      {
+        id: "cal_1",
+        name: "Personal",
+        isDefault: true,
+        lists: [],
+      },
+    ]);
+
+    let colorCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes("/custom-colors")) {
+          colorCalls += 1;
+          if (colorCalls <= 3) {
+            return new Response(JSON.stringify({ message: "Server error" }), {
+              status: 500,
+            });
+          }
+          return new Response(
+            JSON.stringify([
+              {
+                id: "col_1",
+                color: "#FFFFFF",
+                backgroundColor: "#112233",
+                name: "Ocean",
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        return new Response("[]", { status: 200 });
+      }),
+    );
+
+    const failed = await getCalendarsTool();
+    expect(failed.customColors).toEqual([]);
+    expect(failed.customColorsError).toBeTruthy();
+    expect(getCachedColors(false)).toBeNull();
+
+    // Retry succeeds and caches colors so a third call makes no API read
+    const retried = await getCalendarsTool();
+    expect(retried.customColors).toHaveLength(1);
+    expect(retried.customColorsError).toBeUndefined();
+    expect(getCachedColors(false)).toHaveLength(1);
+
+    const cached = await getCalendarsTool();
+    expect(cached.customColors).toHaveLength(1);
+    expect(colorCalls).toBe(4);
   });
 });
 

@@ -18,9 +18,18 @@ export default async function getCalendarsTool() {
   }
 
   let customColors = getCachedColors(false);
+  let customColorsError: string | undefined;
   if (customColors === null) {
-    customColors = await list_colors().catch(() => []);
-    setCachedColors(customColors);
+    try {
+      customColors = await list_colors();
+      setCachedColors(customColors);
+    } catch (err) {
+      // Do not cache failures as an empty list; keep stale colors if available
+      // and surface the error so callers know custom colors could not be refreshed.
+      customColors = getCachedColors(true) ?? [];
+      customColorsError =
+        err instanceof Error ? err.message : "Failed to load custom colors.";
+    }
   }
 
   return {
@@ -45,5 +54,6 @@ export default async function getCalendarsTool() {
       "black",
     ],
     customColors,
+    ...(customColorsError ? { customColorsError } : {}),
   };
 }
