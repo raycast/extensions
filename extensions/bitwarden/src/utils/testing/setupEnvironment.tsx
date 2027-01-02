@@ -38,6 +38,7 @@ jest.mock(
         serverUrl: "https://bitwarden.example.com",
         serverCertsPath: "/foo/bar/baz",
         repromptIgnoreDuration: "0",
+        biometricUnlock: true,
         generatePasswordQuickAction: "copyAndPaste",
         transientCopySearch: "always",
         transientCopyGeneratePassword: "always",
@@ -63,6 +64,15 @@ jest.mock(
       },
     },
     showToast: jest.fn(),
+    Form: Object.assign(jest.fn(), {
+      PasswordField: jest.fn(),
+      TextField: jest.fn(),
+      Description: jest.fn(),
+    }),
+    ActionPanel: jest.fn(),
+    Action: Object.assign(jest.fn(), {
+      SubmitForm: jest.fn(),
+    }),
     Clipboard: {
       copy: jest.fn(),
       clear: jest.fn(),
@@ -540,6 +550,8 @@ jest.mock(
 jest.mock(
   "react",
   () => ({
+    createContext: jest.fn(() => ({ Provider: jest.fn(), Consumer: jest.fn() })),
+    useContext: jest.fn(),
     useEffect: jest.fn((fn) => fn()),
     useRef: jest.fn((current) => ({ current })),
     useState: jest.fn((initial) => {

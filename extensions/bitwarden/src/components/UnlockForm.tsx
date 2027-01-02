@@ -5,11 +5,17 @@ import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
-import { InvalidSessionTokenError, NotLoggedInError, getDisplayableErrorMessage } from "~/utils/errors";
+import {
+  BiometricTimeoutError,
+  BiometricUnlockError,
+  InvalidSessionTokenError,
+  NotLoggedInError,
+  getDisplayableErrorMessage,
+} from "~/utils/errors";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
-import { getLabelForTimeoutPreference } from "~/utils/preferences";
+import { getLabelForTimeoutPreference, isBiometricUnlockAvailable } from "~/utils/preferences";
 
 type UnlockFormProps = {
   pendingAction?: Promise<void>;
@@ -19,6 +25,7 @@ type UnlockFormProps = {
 const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
   const bitwarden = useBitwarden();
   const { userMessage, serverMessage, shouldShowServer } = useVaultMessages();
+  const biometricsAvailable = isBiometricUnlockAvailable();
 
   const [isLoading, setLoading] = useState(false);
   const [unlockError, setUnlockError] = useState<string>();
@@ -85,6 +92,66 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     }
   }
 
+  async function onSubmitBiometric() {
+    // Animated toasts persist until explicitly hidden and survive the window hiding —
+    // always close the spinner when the flow ends, no matter how.
+    let unlockingToast: Toast | undefined;
+    try {
+      setLoading(true);
+      setUnlockError(undefined);
+
+      await pendingAction;
+
+      const toast = (unlockingToast = await showToast({
+        title: "Unlocking vault...",
+        message: "Please wait",
+        style: Toast.Style.Animated,
+      }));
+
+      // Detectable problems (CLI too old, desktop app closed) are reported in the form
+      // while the window is still open.
+      const { error: availabilityError } = await bitwarden.ensureBiometricsAvailable();
+      if (availabilityError) throw availabilityError;
+
+      // The password field stays mounted while the dialog is up, so the window remains
+      // visible during the fingerprint prompt.
+      let { error: biometricError } = await bitwarden.unlockWithBiometrics();
+      if (biometricError instanceof NotLoggedInError) {
+        try {
+          toast.title = "Logging in...";
+          const { error: loginError } = await bitwarden.login();
+          if (loginError) throw loginError;
+        } catch (error) {
+          await unlockingToast?.hide();
+          return handleUnlockError(error, {
+            title: "Failed to log in",
+            fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
+          });
+        }
+
+        toast.title = "Unlocking vault...";
+        ({ error: biometricError } = await bitwarden.unlockWithBiometrics());
+      }
+      if (biometricError) throw biometricError;
+
+      await clearLockReason();
+      await unlockingToast?.hide();
+      // The window never hid, so there is nothing to bring back — the session state
+      // update swaps this form for the vault list directly.
+    } catch (error) {
+      // Hide the spinner before showing any outcome: Raycast keeps a single toast, and
+      // hiding the spinner handle afterwards would take the outcome toast down with it.
+      await unlockingToast?.hide();
+      const guidance = error instanceof BiometricUnlockError ? error.message : "Unlock with your master password below";
+      await handleUnlockError(error, {
+        title: error instanceof BiometricTimeoutError ? "Touch ID timed out" : "Touch ID unlock failed",
+        fallbackMessage: guidance,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleUnlockError(error: unknown, toastOptions: { title: string; fallbackMessage: string }) {
     const { title, fallbackMessage } = toastOptions;
 
@@ -113,6 +180,10 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     passwordFieldId = "plainPassword";
   }
 
+  // Plain ↵ adapts to intent: with an empty password it goes to Touch ID (nothing to
+  // submit), once the user types it goes to the password unlock. ⌘↵ always offers Touch ID.
+  const biometricPrimary = biometricsAvailable && password.length === 0;
+
   return (
     <Form
       isLoading={isLoading}
@@ -121,14 +192,34 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
         isLoading ? undefined : (
           <ActionPanel>
             <>
-              <Action.SubmitForm
-                icon={Icon.LockUnlocked}
-                title="Submit"
-                onSubmit={onSubmit}
-                // Single-line form, so plain ↵ is safe and what people expect for a password prompt.
-                // Raycast's form default (⌘↵) keeps working too.
-                shortcut={{ key: "return", modifiers: [] }}
-              />
+              {biometricPrimary ? (
+                <Action
+                  icon={Icon.Fingerprint}
+                  title="Unlock with Touch ID"
+                  onAction={onSubmitBiometric}
+                  shortcut={{ key: "return", modifiers: [] }}
+                />
+              ) : (
+                <Action.SubmitForm
+                  icon={Icon.LockUnlocked}
+                  title="Submit"
+                  onSubmit={onSubmit}
+                  // Single-line form, so plain ↵ is safe and what people expect for a password prompt.
+                  // Raycast's form default (⌘↵) keeps working too.
+                  shortcut={{ key: "return", modifiers: [] }}
+                />
+              )}
+              {biometricsAvailable && !biometricPrimary && (
+                <Action
+                  icon={Icon.Fingerprint}
+                  title="Unlock with Touch ID"
+                  onAction={onSubmitBiometric}
+                  shortcut={{
+                    macOS: { key: "return", modifiers: ["cmd"] },
+                    Windows: { key: "return", modifiers: ["ctrl"] },
+                  }}
+                />
+              )}
               <Action
                 icon={showPassword ? Icon.EyeDisabled : Icon.Eye}
                 title={showPassword ? "Hide Password" : "Show Password"}
@@ -151,25 +242,30 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     >
       {shouldShowServer && <Form.Description title="Server URL" text={serverMessage} />}
       <Form.Description title="Vault Status" text={userMessage} />
-      {isLoading ? (
-        // Form fields have no `disabled` prop, so swap the input for read-only text to lock the form.
-        // The password stays in state and the field comes back (refocused) if unlocking fails.
-        <Form.Description title="Master Password" text="⏳ Unlocking your vault, please wait" />
-      ) : (
-        <>
-          <PasswordField
-            id={passwordFieldId}
-            title="Master Password"
-            value={password}
-            onChange={setPassword}
-            ref={(field) => field?.focus()}
-          />
-          <Form.Description
-            title=""
-            text={`Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`}
-          />
-        </>
-      )}
+      {/* The field stays mounted even while unlocking: unmounting the focused input
+      makes Raycast hide as soon as the system Touch ID dialog takes focus. The password
+      stays in state and the hint text doubles as the loading indicator. */}
+      <PasswordField
+        id={passwordFieldId}
+        title="Master Password"
+        value={password}
+        onChange={setPassword}
+        ref={(field) => field?.focus()}
+      />
+      <Form.Description
+        title=""
+        text={
+          isLoading
+            ? "⏳ Unlocking your vault, please wait"
+            : biometricsAvailable
+            ? password.length === 0
+              ? `Press ↵ to unlock with Touch ID — the window stays visible while you confirm. ${
+                  platform === "macos" ? "⌥" : "Alt"
+                }+E toggles the password`
+              : "Press ↵ to submit the password, or ⌘↵ to unlock with Touch ID"
+            : `Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`
+        }
+      />
       {!!lockReason && (
         <>
           <Form.Description title="ℹ️" text={lockReason} />

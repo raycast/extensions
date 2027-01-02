@@ -1,6 +1,12 @@
 import { environment, getPreferenceValues } from "@raycast/api";
 import { VAULT_TIMEOUT_MS_TO_LABEL } from "~/constants/labels";
 import { CommandName } from "~/types/general";
+import { platform } from "~/utils/platform";
+
+export function isBiometricUnlockAvailable(): boolean {
+  const { biometricUnlock } = getPreferenceValues<AllPreferences>();
+  return !!biometricUnlock && platform === "macos";
+}
 
 export function getServerUrlPreference(): string | undefined {
   const { serverUrl } = getPreferenceValues<Preferences>();

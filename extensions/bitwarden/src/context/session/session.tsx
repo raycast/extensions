@@ -2,7 +2,7 @@ import { LocalStorage, getPreferenceValues } from "@raycast/api";
 import { createContext, PropsWithChildren, ReactNode, useContext, useMemo, useRef } from "react";
 import UnlockForm from "~/components/UnlockForm";
 import { VaultLoadingFallback } from "~/components/searchVault/VaultLoadingFallback";
-import { LOCAL_STORAGE_KEY, VAULT_LOCK_MESSAGES } from "~/constants/general";
+import { BIOMETRIC_REPROMPT_HASH, LOCAL_STORAGE_KEY, VAULT_LOCK_MESSAGES } from "~/constants/general";
 import { VAULT_TIMEOUT } from "~/constants/preferences";
 import { useBitwarden } from "~/context/bitwarden";
 import { useSessionReducer } from "~/context/session/reducer";
@@ -14,9 +14,11 @@ import {
 import { SessionState } from "~/types/session";
 import { Cache } from "~/utils/cache";
 import { captureException } from "~/utils/development";
+import { InvalidSessionTokenError, NotLoggedInError, VaultIsLockedError } from "~/utils/errors";
 import useOnceEffect from "~/utils/hooks/useOnceEffect";
 import { hashMasterPasswordForReprompting } from "~/utils/passwords";
 import { platform } from "~/utils/platform";
+import { isBiometricUnlockAvailable } from "~/utils/preferences";
 
 export type Session = {
   active: boolean;
@@ -40,6 +42,8 @@ export function SessionProvider(props: SessionProviderProps) {
   const bitwarden = useBitwarden();
   const [state, dispatch] = useSessionReducer();
   const pendingActionRef = useRef<Promise<any>>(Promise.resolve());
+  const sessionGenerationRef = useRef(0);
+  const currentTokenRef = useRef<string | undefined>(undefined);
 
   useOnceEffect(bootstrapSession, bitwarden);
 
@@ -53,6 +57,7 @@ export function SessionProvider(props: SessionProviderProps) {
       const [token, passwordHash, lastActivityTimeString, lastVaultStatus] = await SessionStorage.getSavedSession();
       if (!token || !passwordHash) throw new LockVaultError();
 
+      currentTokenRef.current = token;
       dispatch({ type: "loadState", token, passwordHash });
       bitwarden.setSessionToken(token);
 
@@ -94,26 +99,75 @@ export function SessionProvider(props: SessionProviderProps) {
     }
   }
 
-  async function handleUnlock(password: string, token: string) {
-    const passwordHash = await hashMasterPasswordForReprompting(password);
+  async function handleUnlock(password: string | null, token: string) {
+    const generation = ++sessionGenerationRef.current;
+    currentTokenRef.current = token;
+    const passwordHash = password ? await hashMasterPasswordForReprompting(password) : BIOMETRIC_REPROMPT_HASH;
+    if (sessionGenerationRef.current !== generation) return;
     await SessionStorage.saveSession(token, passwordHash);
+    if (sessionGenerationRef.current !== generation) return;
     await LocalStorage.removeItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
+    if (sessionGenerationRef.current !== generation) return;
     dispatch({ type: "unlock", token, passwordHash });
   }
 
   async function handleLock(reason?: string) {
+    sessionGenerationRef.current += 1;
+    currentTokenRef.current = undefined;
     await cleanupPostLock();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "lock" });
   }
 
   async function handleLogout(reason?: string) {
+    sessionGenerationRef.current += 1;
+    currentTokenRef.current = undefined;
     await cleanupPostLogout();
     if (reason) await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, reason);
     dispatch({ type: "logout" });
   }
 
+  /**
+   * Runs a verification unlock. Both unlock methods clear the CLI wrapper's session
+   * token before invoking the CLI, so a recoverable failed verification (wrong password,
+   * dismissed Touch ID) must restore the live token captured when verification began —
+   * otherwise later vault reads run without a session while the UI still shows unlocked.
+   * On success, logout, lock, or session replacement, the previous token is neither
+   * restored nor allowed to commit a stale unlock.
+   */
+  function verifyThroughUnlock(
+    verify: (options: {
+      shouldCommit: () => boolean;
+      canCommit: () => Promise<boolean>;
+    }) => Promise<{ result?: string; error?: unknown }>
+  ): Promise<boolean> {
+    return verifySessionThroughUnlock({
+      bitwarden,
+      getCurrentToken: () => currentTokenRef.current,
+      getGeneration: () => sessionGenerationRef.current,
+      isPersistedSessionActive,
+      verify,
+    });
+  }
+
   async function confirmMasterPassword(password: string): Promise<boolean> {
+    // An empty submit means "re-verify with Touch ID", mirroring the unlock form's
+    // primary action. It works in every session: biometric unlock stores a sentinel
+    // instead of a master password hash, so there is nothing to compare an empty
+    // password against anyway.
+    if (password.length === 0) {
+      if (!isBiometricUnlockAvailable()) return false;
+      return verifyThroughUnlock((options) => bitwarden.unlockWithBiometrics(options));
+    }
+    // Biometric unlock stores a sentinel instead of a master password hash — the master
+    // password itself never passes through the extension, so there is nothing to compare
+    // against. Verify the reprompt attempt by re-running `bw unlock` with the entered
+    // password: the CLI accepts it only when it is correct. A successful verification
+    // rotates the session key, and the unlock listener adopts the new key plus a real
+    // reprompt hash, so later reprompts compare hashes directly.
+    if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) {
+      return verifyThroughUnlock((options) => bitwarden.unlock(password, options));
+    }
     const enteredPasswordHash = await hashMasterPasswordForReprompting(password);
     return enteredPasswordHash === state.passwordHash;
   }
@@ -140,6 +194,61 @@ export function SessionProvider(props: SessionProviderProps) {
       {showUnlockForm && unlock ? <UnlockForm pendingAction={pendingActionRef.current} /> : _children}
     </SessionContext.Provider>
   );
+}
+
+export async function isPersistedSessionActive(expectedToken: string): Promise<boolean> {
+  const [savedToken, , , lastStatus] = await SessionStorage.getSavedSession();
+  return savedToken === expectedToken && lastStatus !== "locked" && lastStatus !== "unauthenticated";
+}
+
+export async function verifySessionThroughUnlock(params: {
+  bitwarden: { setSessionToken: (token: string) => void };
+  getCurrentToken: () => string | undefined;
+  getGeneration: () => number;
+  isPersistedSessionActive?: (expectedToken: string) => Promise<boolean>;
+  verify: (options: {
+    shouldCommit: () => boolean;
+    canCommit: () => Promise<boolean>;
+  }) => Promise<{ result?: string; error?: unknown }>;
+}): Promise<boolean> {
+  const { bitwarden, getCurrentToken, getGeneration, isPersistedSessionActive: checkPersisted, verify } = params;
+  const startGeneration = getGeneration();
+  const previousToken = getCurrentToken();
+  const shouldCommit = () => getGeneration() === startGeneration;
+  const canCommit = async () => {
+    if (!shouldCommit()) return false;
+    if (!previousToken) return false;
+    if (checkPersisted && !(await checkPersisted(previousToken))) return false;
+    return shouldCommit();
+  };
+  let verificationError: unknown;
+  try {
+    const { result, error } = await verify({ shouldCommit, canCommit });
+    if (!error) {
+      // `handleUnlock` advances the generation and stores the rotated token, so compare
+      // against the committed token rather than re-checking `shouldCommit()` (which is
+      // now false on the happy path).
+      return !!result && getCurrentToken() === result;
+    }
+    verificationError = error;
+  } catch (error) {
+    // Verification errors (wrong password, canceled prompt) surface as `false`.
+    verificationError = error;
+  }
+  const sessionInvalidated =
+    verificationError instanceof NotLoggedInError ||
+    verificationError instanceof InvalidSessionTokenError ||
+    verificationError instanceof VaultIsLockedError;
+  if (
+    previousToken &&
+    !sessionInvalidated &&
+    shouldCommit() &&
+    (!checkPersisted || (await checkPersisted(previousToken))) &&
+    shouldCommit()
+  ) {
+    bitwarden.setSessionToken(previousToken);
+  }
+  return false;
 }
 
 export async function cleanupPostLock() {
