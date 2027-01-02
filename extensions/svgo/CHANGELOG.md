@@ -1,6 +1,6 @@
 # SVGO Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2027-01-02
 
 - On Windows, optimize SVG code from the clipboard or files selected in the active File Explorer tab. Selections in other windows and tabs stay untouched.
 - If File Explorer isn't in front, you can review the output paths before any files are created or replaced.
