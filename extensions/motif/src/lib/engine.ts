@@ -31,8 +31,6 @@ export class EngineNotFoundError extends Error {
 export interface EngineSearch {
   /** The Motif Command preference. When set, it is the only place looked at. */
   configured?: string;
-  /** motif's data directory, where the engine records itself in `engine.json`. */
-  home: string;
   /** Remembers the shell's answer, which takes a second or more to get. */
   memory: {
     get(): Promise<string | undefined>;
@@ -46,7 +44,7 @@ export const DEFAULT_HOME = path.join(os.homedir(), "Library", "Application Supp
 
 export const expandHome = (file: string) => (file.startsWith("~/") ? path.join(os.homedir(), file.slice(2)) : file);
 
-export async function findEngine({ configured, home, memory, locate = locateCommand }: EngineSearch): Promise<Engine> {
+export async function findEngine({ configured, memory, locate = locateCommand }: EngineSearch): Promise<Engine> {
   if (configured) {
     // A wrong preference is reported, not skipped: silently running another motif would hide the mistake.
     const command = expandHome(configured);
@@ -56,9 +54,6 @@ export async function findEngine({ configured, home, memory, locate = locateComm
     return engineFor(command);
   }
 
-  const recorded = recordedEngine(home);
-  if (recorded) return recorded;
-
   const remembered = await memory.get();
   if (remembered && isExecutable(remembered)) return engineFor(remembered);
 
@@ -66,18 +61,6 @@ export async function findEngine({ configured, home, memory, locate = locateComm
   if (!located) throw new EngineNotFoundError("Cannot find the motif command.");
   await memory.set(located);
   return engineFor(located);
-}
-
-/** The engine that last ran `motif init` or `motif gallery` with this data directory. */
-function recordedEngine(home: string): Engine | null {
-  try {
-    const { node, bin } = JSON.parse(fs.readFileSync(path.join(home, "engine.json"), "utf8"));
-    if (typeof bin !== "string" || !isFile(bin)) return null;
-    // Node may have been upgraded or removed since. Raycast's own can run motif too.
-    return { file: typeof node === "string" && isExecutable(node) ? node : process.execPath, args: [bin] };
-  } catch {
-    return null;
-  }
 }
 
 /**

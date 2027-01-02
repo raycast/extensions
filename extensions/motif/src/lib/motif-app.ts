@@ -43,8 +43,8 @@ function subscribe(notify: () => void) {
 export const useMotifApp = () => useSyncExternalStore(subscribe, () => installed);
 
 /** Open a component, or motif itself without an id. */
-export function openMotif(id?: string): Promise<void> {
-  return withToast("Opening Motif", "Could not open Motif", async () => {
+export async function openMotif(id?: string): Promise<void> {
+  await withToast("Opening Motif", "Could not open Motif", async () => {
     const app = await findApp();
     if (app) await open(id ? componentLink(id) : app.path, id ? app : undefined);
     else await open(await galleryUrl(id));
@@ -53,11 +53,16 @@ export function openMotif(id?: string): Promise<void> {
 }
 
 /** Open one of the app's own links. */
-export function openInApp(link: string): Promise<void> {
-  return withToast("Opening Motif", "Could not open Motif", async () => {
-    await open(link, await findApp());
+export async function openInApp(link: string): Promise<void> {
+  await withToast("Opening Motif", "Could not open Motif", async () => {
+    await openAppLink(link);
     await closeMainWindow();
   });
+}
+
+/** Open one of the app's own links without showing a toast (safe for menu bar commands). */
+export async function openAppLink(link: string): Promise<void> {
+  await open(link, await findApp());
 }
 
 /** Starts the gallery server when it is not running. It stops by itself after 30 idle minutes. */

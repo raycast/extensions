@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Alert, Color, Form, Icon, Keyboard, confirmAlert, useNavigation } from "@raycast/api";
+import { useState } from "react";
 import { shortlistLink } from "../lib/links";
 import { openInApp, useMotifApp } from "../lib/motif-app";
 import { agentName, pick, reject, remove, titleOf } from "../lib/shortlists";
@@ -111,19 +112,24 @@ function NoteForm({
 }: {
   title: string;
   placeholder: string;
-  onSubmit: (note: string) => Promise<void>;
+  onSubmit: (note: string) => Promise<boolean>;
 }) {
   const { pop } = useNavigation();
+  const [submitting, setSubmitting] = useState(false);
   return (
     <Form
+      isLoading={submitting}
       navigationTitle={title}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title={title}
-            onSubmit={({ note }: { note: string }) => {
-              pop();
-              return onSubmit(note.trim());
+            onSubmit={async ({ note }: { note: string }) => {
+              if (submitting) return;
+              setSubmitting(true);
+              const ok = await onSubmit(note.trim());
+              setSubmitting(false);
+              if (ok) pop();
             }}
           />
         </ActionPanel>

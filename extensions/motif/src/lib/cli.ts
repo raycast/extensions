@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_HOME, Engine, expandHome, findEngine } from "./engine";
 import { createSearch } from "./search";
-import type { CategoryCounts } from "./types";
+import type { CategoryCounts, Favourite } from "./types";
 
 /**
  * The extension talks to motif through its CLI with `--json`, and searches
@@ -41,13 +41,19 @@ interface Envelope<T> {
 const COMMAND_KEY = "motif-command-path";
 
 let engine: Promise<Engine> | undefined;
+let enginePreference: string | undefined;
+
+export function resolvedHome(): string {
+  return expandHome(getPreferenceValues<Preferences>().dataDirectory?.trim() || DEFAULT_HOME);
+}
 
 /** The engine, looked up once per command launch, or again after a failure. */
 function currentEngine(): Promise<Engine> {
-  const { motifPath, dataDirectory } = getPreferenceValues<Preferences>();
+  const configured = getPreferenceValues<Preferences>().motifPath?.trim();
+  if (engine && enginePreference !== configured) forgetEngine();
+  enginePreference = configured;
   engine ??= findEngine({
-    configured: motifPath?.trim(),
-    home: expandHome(dataDirectory?.trim() || DEFAULT_HOME),
+    configured,
     memory: {
       get: () => LocalStorage.getItem<string>(COMMAND_KEY),
       set: (command) => LocalStorage.setItem(COMMAND_KEY, command),
@@ -104,7 +110,7 @@ function parseEnvelope<T>(stdout: string): Envelope<T> | null {
 
 /** Reuse an already-running gallery server without spawning Node. */
 async function runningServer(): Promise<string | null> {
-  const home = expandHome(getPreferenceValues<Preferences>().dataDirectory?.trim() || DEFAULT_HOME);
+  const home = resolvedHome();
   const stateFile = path.join(home, "gallery.json");
   try {
     const state = JSON.parse(fs.readFileSync(stateFile, "utf8")) as { port?: number; url?: string };
@@ -134,11 +140,30 @@ export const shownByView = () => {};
 
 /** What `motif <args>` returns. The last answer shows at once, while a fresh one loads. */
 export function useMotif<T>(args: string[], { execute = true } = {}) {
-  return useCachedPromise((...argv: string[]) => motif<T>(argv), args, {
+  const home = resolvedHome();
+  return useCachedPromise((_home: string, ...argv: string[]) => motif<T>(argv), [home, ...args], {
     execute,
     keepPreviousData: true,
     onError: shownByView,
   });
+}
+
+/** Favorite component IDs in the active data directory, with immediate local updates after mutations. */
+export function useFavourites() {
+  const { data, error, revalidate, mutate } = useMotif<Favourite[]>(["fav", "list"]);
+  const ids = new Set((error ? [] : (data ?? [])).map((fav) => fav.componentId));
+  const set = (id: string, favourite: boolean) => {
+    void mutate(Promise.resolve(), {
+      optimisticUpdate: (prev = []) =>
+        favourite
+          ? prev.some((item) => item.componentId === id)
+            ? prev
+            : [...prev, { componentId: id }]
+          : prev.filter((item) => item.componentId !== id),
+      shouldRevalidateAfter: true,
+    });
+  };
+  return { has: (id: string) => ids.has(id), set, revalidate };
 }
 
 /** Sound effects have nothing to show, so every view leaves them out. */

@@ -25,8 +25,7 @@ export interface Card extends ComponentSummary {
   available: boolean;
   /** Other records from the same library with the same name and framework. */
   copies?: string[];
-  /** Unknown (undefined) for shortlist items. */
-  favourite?: boolean;
+  favourite: boolean;
   /** A page where the component runs. Unknown (undefined) for shortlist items. */
   demoUrl?: string | null;
 }
@@ -128,6 +127,11 @@ export interface AddResult {
   warnings: string[];
 }
 
+/** `motif fav list`. */
+export interface Favourite {
+  componentId: string;
+}
+
 /** `motif source`. */
 export interface SourceResponse {
   licenseGuidance: string;
@@ -135,5 +139,9 @@ export interface SourceResponse {
 }
 
 export const cardFromResult = (result: SearchResult): Card => ({ ...result, available: true });
-export const cardFromItem = (item: ShortlistItem): Card => ({ ...item, id: item.componentId });
+export const cardFromItem = (item: ShortlistItem, favourite = false): Card => ({
+  ...item,
+  id: item.componentId,
+  favourite,
+});
 export const sourceIdOf = (componentId: string) => componentId.split("/")[0];

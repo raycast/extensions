@@ -19,6 +19,8 @@ interface Props {
   source?: SourceResponse;
   /** Called after the component changed, for example after starring it. */
   onChange?: () => void;
+  /** Called with the confirmed favorite state after toggling, for immediate view updates. */
+  onFavouriteChange?: (favourite: boolean) => void;
   /** Sections before the shared ones. Their first action is the one Enter runs. */
   before?: ReactNode;
   /** Sections after the shared ones. */
@@ -26,7 +28,16 @@ interface Props {
 }
 
 /** The actions every component has, in the same order in every view. */
-export function ComponentActions({ card, within, quickLook = false, source, onChange, before, children }: Props) {
+export function ComponentActions({
+  card,
+  within,
+  quickLook = false,
+  source,
+  onChange,
+  onFavouriteChange,
+  before,
+  children,
+}: Props) {
   const inApp = useMotifApp();
   const readSource = async () => {
     const read = source ?? (await motif<SourceResponse>(["source", card.id]));
@@ -64,7 +75,7 @@ export function ComponentActions({ card, within, quickLook = false, source, onCh
               title={card.favourite ? "Remove from Favorites" : "Add to Favorites"}
               icon={card.favourite ? Icon.StarDisabled : Icon.Star}
               shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-              onAction={() => setFavourite(card, !card.favourite, onChange)}
+              onAction={() => setFavourite(card, !card.favourite, onChange, onFavouriteChange)}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title="Source">
@@ -181,11 +192,17 @@ function copyPrompt(card: Card, read: ReadSource) {
   });
 }
 
-function setFavourite(card: Card, favourite: boolean, onChange?: () => void) {
+function setFavourite(
+  card: Card,
+  favourite: boolean,
+  onChange?: () => void,
+  onFavouriteChange?: (favourite: boolean) => void,
+) {
   const change = favourite ? `Adding ${card.name} to favorites` : `Removing ${card.name} from favorites`;
   return withToast(change, "Could not update favorites", async () => {
     await motif(["fav", favourite ? "add" : "remove", card.id]);
-    onChange?.();
+    if (onFavouriteChange) onFavouriteChange(favourite);
+    else onChange?.();
     return { title: favourite ? `Added ${card.name} to favorites` : `Removed ${card.name} from favorites` };
   });
 }

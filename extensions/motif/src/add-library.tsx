@@ -11,6 +11,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useCachedState, useForm } from "@raycast/utils";
+import { useState } from "react";
 import { EmptyState, RetryAction } from "./components/EmptyState";
 import { errorText, motif, useMotif } from "./lib/cli";
 import { catalogLicence, licenceStanding } from "./lib/licence";
@@ -309,15 +310,21 @@ function LibraryDetail({ entry }: { entry: CatalogEntry }) {
 
 function AddFromUrl({ onAdded }: { onAdded: () => void }) {
   const { pop } = useNavigation();
+  const [submitting, setSubmitting] = useState(false);
   const { handleSubmit, itemProps } = useForm<{ source: string }>({
-    onSubmit: ({ source }) => {
-      pop();
-      return addLibrary(source.trim(), source.trim(), onAdded);
+    onSubmit: async ({ source }) => {
+      if (submitting) return;
+      setSubmitting(true);
+      const input = source.trim();
+      const ok = await addLibrary(input, input, onAdded);
+      setSubmitting(false);
+      if (ok) pop();
     },
     validation: { source: (value) => (value?.trim() ? undefined : "Enter a repository, URL or folder") },
   });
   return (
     <Form
+      isLoading={submitting}
       navigationTitle="Add Library from URL or Path"
       actions={
         <ActionPanel>

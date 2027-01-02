@@ -1,8 +1,7 @@
-import { Color, Icon, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useMotif } from "./lib/cli";
+import { Color, Icon, LaunchType, MenuBarExtra, launchCommand, showHUD } from "@raycast/api";
+import { errorText, useMotif } from "./lib/cli";
 import { shortlistLink } from "./lib/links";
-import { openInApp, useMotifApp } from "./lib/motif-app";
+import { openAppLink, useMotifApp } from "./lib/motif-app";
 import { LIST_WAITING, authorOf, titleOf } from "./lib/shortlists";
 import type { Shortlist } from "./lib/types";
 
@@ -21,12 +20,18 @@ export default function WaitingShortlists() {
         ...(id !== undefined ? { arguments: { id: String(id) } } : {}),
       });
     } catch (err) {
-      await showFailureToast(err, { title: "Could not open Shortlists" });
+      await showHUD(`Could not open Shortlists: ${errorText(err)}`);
     }
   };
 
-  const open = (shortlist: Shortlist) =>
-    inApp ? openInApp(shortlistLink(shortlist.id)) : openShortlists(shortlist.id);
+  const open = async (shortlist: Shortlist) => {
+    if (!inApp) return openShortlists(shortlist.id);
+    try {
+      await openAppLink(shortlistLink(shortlist.id));
+    } catch (err) {
+      await showHUD(`Could not open Motif: ${errorText(err)}`);
+    }
+  };
 
   return (
     <MenuBarExtra

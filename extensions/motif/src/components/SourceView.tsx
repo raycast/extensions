@@ -1,5 +1,6 @@
 import { Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { errorText, motif, shownByView } from "../lib/cli";
 import { codeBlock, isCutShort, plain, sourceFiles } from "../lib/prompt";
 import type { Card, SourceResponse } from "../lib/types";
@@ -8,6 +9,7 @@ import { RetryAction } from "./EmptyState";
 
 /** The component's primary source files as code blocks. */
 export function SourceView({ card, onChange }: { card: Card; onChange?: () => void }) {
+  const [favourite, setFavourite] = useState(card.favourite);
   // Not cached between launches: sources are large and quick to read again.
   const read = (id: string) => motif<SourceResponse>(["source", id]);
   const { data, isLoading, error, revalidate } = usePromise(read, [card.id], { onError: shownByView });
@@ -19,10 +21,14 @@ export function SourceView({ card, onChange }: { card: Card; onChange?: () => vo
       markdown={error ? `**Could not read the source.** ${errorText(error)}` : data && sourceMarkdown(card, data)}
       actions={
         <ComponentActions
-          card={card}
+          card={{ ...card, favourite }}
           within="source"
           source={data}
           onChange={onChange}
+          onFavouriteChange={(next) => {
+            setFavourite(next);
+            onChange?.();
+          }}
           before={error && <RetryAction onRetry={revalidate} />}
         />
       }

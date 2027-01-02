@@ -3,7 +3,7 @@ import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/uti
 import { useRef, useState } from "react";
 import { ComponentActions } from "./components/ComponentActions";
 import { EmptyState } from "./components/EmptyState";
-import { search as searchMotif, shownByView, useCategories } from "./lib/cli";
+import { resolvedHome, search as searchMotif, shownByView, useCategories } from "./lib/cli";
 import {
   ALL,
   CLIPS,
@@ -155,8 +155,9 @@ const FAVOURITE = { icon: { source: Icon.Star, tintColor: Color.Yellow }, toolti
 /** Pages of results. With an empty query, motif lists favourites and components with clips first. */
 function useSearch(query: string, filter: string) {
   const abortable = useRef<AbortController>(null);
+  const home = resolvedHome();
   return useCachedPromise(
-    (text: string, currentFilter: string) =>
+    (_home: string, text: string, currentFilter: string) =>
       async ({ page }: { page: number }) => {
         const offset = page * PAGE_SIZE;
         const { results, total, totalIsLowerBound } = await searchMotif(
@@ -166,7 +167,7 @@ function useSearch(query: string, filter: string) {
         const more = offset + results.length < total || (totalIsLowerBound && results.length === PAGE_SIZE);
         return { data: results, hasMore: more };
       },
-    [query.trim(), filter],
+    [home, query.trim(), filter],
     { keepPreviousData: true, abortable, onError: shownByView },
   );
 }

@@ -8,7 +8,7 @@ import type { Shortlist } from "./lib/types";
 
 export default function Command({ arguments: args }: LaunchProps<{ arguments: Arguments.Shortlists }>) {
   const id = Number(args.id?.replace("#", ""));
-  return Number.isInteger(id) && id > 0 ? <ShortlistView id={id} /> : <Shortlists />;
+  return Number.isInteger(id) && id > 0 ? <ShortlistView id={id} isRoot /> : <Shortlists />;
 }
 
 function Shortlists() {
