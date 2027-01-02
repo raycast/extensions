@@ -1,5 +1,9 @@
 # Slack Changelog
 
+## [Restore Set Status Quicklink confirmation] - {PR_MERGE_DATE}
+
+- Show a HUD with the new status and expiration after a **Set Status** Quicklink or deep link updates Slack. The success toast was previously requested after the window had already closed, so no confirmation appeared.
+
 ## [Choose the emoji sort order in Search Emojis] - 2026-11-17
 
 - Search Emojis now shows the emojis you paste or copy most often first, both when the command opens and while you search, like the frequently used section in Slack's own emoji picker. The ranking is kept per workspace on your machine.

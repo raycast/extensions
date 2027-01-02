@@ -1,7 +1,7 @@
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { SlackClient, useMe } from "./shared/client";
 import { withSlackClient } from "./shared/withSlackClient";
-import { Action, ActionPanel, closeMainWindow, Icon, LaunchProps, List, popToRoot } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchProps, List, PopToRootType, showHUD, showToast, Toast } from "@raycast/api";
 import { SLACK_EMOJI_CODE_MAP } from "./constants/emoji.constants";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { type SlackStatusForm, StatusForm } from "./components/set-status/status-form.component";
@@ -262,36 +262,34 @@ function SlackStatusList(props: LaunchProps<{ arguments: Arguments.SetStatus }>)
 
     didAutoSetStatus.current = true;
 
-    showToastWithPromise(
-      async () => {
+    async function setStatusFromArguments() {
+      try {
+        await showToast({ style: Toast.Style.Animated, title: "The status is changing..." });
         await SlackClient.setStatus({
           statusText,
           emoji,
           expiration,
           originProfile: profile,
         });
-        await mutate();
-        await popToRoot();
-        await closeMainWindow();
-      },
-      {
-        loading: "The status is changing...",
-        error: "An error occurred while changing the state.",
-        success: () => ({
-          title: "Set status",
-          message: [[emoji, statusText].filter(Boolean).join(" "), getTextForExpiration(expiration)]
-            .filter(Boolean)
-            .join(" · "),
-        }),
-      },
-    );
+      } catch (error) {
+        await showFailureToast(error, { title: "Failed to set status" });
+        return;
+      }
+
+      const status = [emoji && (BUILT_IN_EMOJIS[emoji] ?? emoji), statusText].filter(Boolean).join(" ");
+      const confirmation = [`Slack status set to ${status}`, getTextForExpiration(expiration)]
+        .filter(Boolean)
+        .join(" · ");
+      await showHUD(confirmation, { popToRootType: PopToRootType.Immediate });
+    }
+
+    void setStatusFromArguments();
   }, [
     hasLaunchArguments,
     hasEmojiArgument,
     isFetchMeLoading,
     isFetchProfileLoading,
     profile,
-    mutate,
     statusTextArgument,
     emojiArgument,
     expirationArgument,
