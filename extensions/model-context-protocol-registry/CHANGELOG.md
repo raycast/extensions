@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Telegraph MCP Server] - {PR_MERGE_DATE}
+## [Add Telegraph MCP Server] - 2027-01-02
 
 - Add Telegraph Protocol to the official registry for multi-provider intelligence requests, provider attribution, costs and fulfillment gaps. Discovery is free; intelligence requests debit the Anjoman balance. Local stdio via `npx -y @telegraphprotocol/telegraph-protocol-mcp@latest` with an Anjoman API key. Default network is public testnet.
 
