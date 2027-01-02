@@ -1,5 +1,9 @@
 # Dexcom Reader Changelog
 
+## [Taller Glucose History Chart] - {PR_MERGE_DATE}
+
+- Fit the Glucose History chart's scale to your readings and your Low and High thresholds, instead of always starting at 40 mg/dL and jumping to 300 or 400 when a reading goes above your High threshold, so changes in your glucose are easier to see
+
 ## [Glucose Widgets] - 2026-12-14
 
 - Add a Glucose History widget: the latest reading and trend over a chart of the last 1–24 hours, colored by where the latest reading sits against your thresholds, drawn as a line or as dots

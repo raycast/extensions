@@ -18,7 +18,7 @@ export const STALE_MS = STALE_MINUTES * MINUTE_MS;
 export const MGDL = {
   sensorMin: 40, // Dexcom shows LOW below this
   sensorMax: 400, // and HIGH above this
-  chartStep: 300, // middle step for the chart's top, between the high threshold and 400
+  chartMargin: 10, // space above and below the chart's readings and thresholds
   defaultLow: 70,
   defaultHigh: 180,
   chartMinSpan: 40, // the chart's top always stays at least this far above its bottom
