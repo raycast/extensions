@@ -14,6 +14,7 @@ export type OktaGroup = {
   profile: {
     name: string;
     description: string | null;
+    [key: string]: unknown;
   };
 };
 

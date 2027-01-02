@@ -13,6 +13,26 @@
     "Productivity"
   ],
   "license": "MIT",
+  "metadata": {
+    "screenshots": [
+      {
+        "path": "metadata/manage-environments.png",
+        "title": "Manage Environments"
+      },
+      {
+        "path": "metadata/search-apps.png",
+        "title": "Search Apps"
+      },
+      {
+        "path": "metadata/search-users.png",
+        "title": "Search Users"
+      },
+      {
+        "path": "metadata/search-groups.png",
+        "title": "Search Groups"
+      }
+    ]
+  },
   "commands": [
     {
       "name": "manage-environments",

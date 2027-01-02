@@ -49,6 +49,20 @@ export function setOidcRedirectUris(app: OktaApp, uris: string[]): OktaApp {
   return app;
 }
 
+export function getOidcPostLogoutRedirectUris(app: OktaApp): string[] {
+  const a = app?.settings?.oauthClient?.post_logout_redirect_uris;
+  const b = app?.settings?.oauthClient?.postLogoutRedirectUris;
+  const list = (Array.isArray(a) ? a : Array.isArray(b) ? b : []) as string[];
+  return list.filter(Boolean);
+}
+
+export function setOidcPostLogoutRedirectUris(app: OktaApp, uris: string[]): OktaApp {
+  if (!app.settings) app.settings = {};
+  if (!app.settings.oauthClient) app.settings.oauthClient = {};
+  app.settings.oauthClient.post_logout_redirect_uris = uris;
+  return app;
+}
+
 export type SamlFields = {
   ssoAcsUrl?: string;
   destination?: string;

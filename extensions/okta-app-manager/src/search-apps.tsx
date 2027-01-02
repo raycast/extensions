@@ -74,9 +74,16 @@ export default function Command() {
 
                 {app.signOnMode === "OPENID_CONNECT" && (
                   <Action.Push
-                    title="Manage OIDC Redirects"
+                    title="Manage Sign-In Redirect URIs"
                     icon={Icon.Globe}
                     target={<ManageOidcRedirects appId={app.id} />}
+                  />
+                )}
+                {app.signOnMode === "OPENID_CONNECT" && (
+                  <Action.Push
+                    title="Manage Sign-Out Redirect URIs"
+                    icon={Icon.Globe}
+                    target={<ManageOidcRedirects appId={app.id} kind="signOut" />}
                   />
                 )}
 
