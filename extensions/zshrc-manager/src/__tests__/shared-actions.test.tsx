@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SharedActionsSection } from "../lib/shared-actions";
 import { Clipboard, confirmAlert, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import * as zshLib from "../lib/zsh";
 import { SaveCancelledError } from "../utils/errors";
 
@@ -169,5 +170,6 @@ describe("SharedActionsSection", () => {
       });
     });
     expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Restore Failed" }));
+    expect(showFailureToast).not.toHaveBeenCalled();
   });
 });

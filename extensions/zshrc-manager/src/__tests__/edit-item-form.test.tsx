@@ -9,6 +9,7 @@ import React from "react";
 import { render, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { confirmAlert, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { EditItemConfig } from "../lib/edit-item-write";
 
 const mockReadRaw = vi.fn();
@@ -31,6 +32,7 @@ vi.mock("../lib/history", () => ({ saveToHistory: vi.fn().mockResolvedValue(unde
 // rendered Action button instead.
 let capturedOnSubmit: ((values: Record<string, string>) => Promise<void>) | undefined;
 vi.mock("@raycast/utils", () => ({
+  showFailureToast: vi.fn().mockResolvedValue(undefined),
   useForm: vi.fn((options: { onSubmit: (values: Record<string, string>) => Promise<void> }) => {
     capturedOnSubmit = options.onSubmit;
     return {
@@ -176,8 +178,9 @@ describe("EditItemForm", () => {
     await submit({ key: "gg", value: "three", section: "Tools", newSectionName: "" });
 
     expect(mockWrite).not.toHaveBeenCalled();
-    expect(vi.mocked(showToast)).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("Multiple definitions"), style: Toast.Style.Failure }),
+    expect(vi.mocked(showFailureToast)).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ message: expect.stringContaining("Multiple definitions") }),
     );
   });
 
@@ -189,7 +192,8 @@ describe("EditItemForm", () => {
     render(<EditItemForm config={aliasConfig} />);
     await submit({ key: "gl", value: "git log", section: "Tools", newSectionName: "" });
 
-    expect(vi.mocked(showToast)).toHaveBeenCalledWith(
+    expect(vi.mocked(showFailureToast)).toHaveBeenCalledWith(
+      expect.any(Error),
       expect.objectContaining({ message: expect.stringContaining("Write verification failed") }),
     );
   });
@@ -245,7 +249,8 @@ describe("EditItemForm", () => {
     fireEvent.click(screen.getAllByText("Delete Alias")[0]!);
 
     await waitFor(() => {
-      expect(vi.mocked(showToast)).toHaveBeenCalledWith(
+      expect(vi.mocked(showFailureToast)).toHaveBeenCalledWith(
+        expect.any(Error),
         expect.objectContaining({ message: expect.stringContaining("Write verification failed") }),
       );
     });

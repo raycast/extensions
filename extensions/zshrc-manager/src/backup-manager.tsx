@@ -10,6 +10,7 @@
 
 import { useState, useEffect, useCallback, type ReactElement } from "react";
 import { List, ActionPanel, Action, Icon, Detail, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getBackupInfo, getBackupPath, readBackupFile, readZshrcFile, deleteBackup, type BackupInfo } from "./lib/zsh";
 import { confirmAndRestoreBackup } from "./lib/shared-actions";
 import { computeDiff } from "./utils/diff";
@@ -33,10 +34,9 @@ export default function BackupManager({ searchBarAccessory }: BackupManagerProps
       const info = await getBackupInfo();
       setBackupInfo(info);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Failed to Load Backup Info",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: getUserFriendlyErrorMessage(error),
       });
     } finally {
       setIsLoading(false);
@@ -73,8 +73,7 @@ export default function BackupManager({ searchBarAccessory }: BackupManagerProps
         });
         await loadBackupInfo();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "Delete Failed",
           message: getUserFriendlyErrorMessage(error),
         });

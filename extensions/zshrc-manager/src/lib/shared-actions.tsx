@@ -11,6 +11,7 @@
  */
 
 import { Action, ActionPanel, Icon, showToast, Toast, confirmAlert, Alert, Clipboard } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { undoLastChange, getHistory, getUndoCount } from "./history";
 import { restoreFromBackup, getZshrcPath, resolveBackupPath } from "./zsh";
 import { clearCache } from "./cache";
@@ -133,8 +134,7 @@ export async function confirmAndRestoreBackup(options?: {
   try {
     displayPath = await resolveBackupPath();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Restore Failed",
       message: getUserFriendlyErrorMessage(error),
     });
@@ -204,8 +204,7 @@ export async function confirmAndRestoreBackup(options?: {
     if (error instanceof SaveCancelledError) {
       return false;
     }
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Restore Failed",
       message: getUserFriendlyErrorMessage(error),
     });

@@ -1,5 +1,5 @@
 import { Form, ActionPanel, Action, Icon, showToast, Toast, useNavigation, confirmAlert, Alert } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { useForm, showFailureToast } from "@raycast/utils";
 import { useState, useEffect } from "react";
 import { readZshrcFileRaw, writeZshrcFile, checkZshrcAccess, getZshrcPath, readZshrcFile } from "./zsh";
 import { clearCache } from "./cache";
@@ -248,8 +248,7 @@ export default function EditItemForm({
         if (error instanceof SaveCancelledError) {
           return; // user cancelled from the validation dialog — stay on the form
         }
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "Error",
           message: getUserFriendlyErrorMessage(error),
         });
@@ -304,8 +303,7 @@ export default function EditItemForm({
         return;
       }
       log.edit.error(`Failed to delete ${config.itemType}`, error);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Error",
         message: getUserFriendlyErrorMessage(error),
       });

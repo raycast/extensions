@@ -9,6 +9,7 @@ import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { confirmAlert, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 vi.mock("../lib/zsh", () => ({
   getBackupInfo: vi.fn(),
@@ -151,6 +152,7 @@ describe("BackupManager", () => {
 
     await waitFor(() => expect(zshMocks.restoreFromBackup).toHaveBeenCalled());
     expect(vi.mocked(showToast)).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Restore Failed" }));
+    expect(vi.mocked(showFailureToast)).not.toHaveBeenCalled();
   });
 
   it("surfaces a warning toast when restore succeeds but History save failed", async () => {
