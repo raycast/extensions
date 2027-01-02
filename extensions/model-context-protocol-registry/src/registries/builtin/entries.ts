@@ -11104,6 +11104,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "ai2root",
+    title: "AI2ROOT",
+    description:
+      "Read-only CVE, CISA KEV, EPSS and patch-state lookup for AI-stack components, MCP tooling and host-compromise CVEs. Six read-only tools search the public AI2ROOT catalog by keyword, severity, year, CISA KEV status or component, and return severity, CVSS, EPSS, patch state and mapped components; `ai2root_scan_components` returns component-level CVE and KEV counts for up to five AI components. The server has no filesystem, shell or write tools, sends only the search terms and filters requested, and AI2ROOT does not host exploit code. No account or API key is needed for catalog lookups; three component scans are free per install, then full scan use requires AI2ROOT Pro (https://ai2root.com/pro/). Official server run by AI2ROOT. Local stdio server, MIT, installed with npx from GitHub (https://github.com/AI2ROOT/ai2root-mcp); the catalog is new, so coverage gaps are expected.",
+    icon: getFavicon("https://ai2root.com/"),
+    homepage: "https://ai2root.com/mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "github:AI2ROOT/ai2root-mcp"],
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [

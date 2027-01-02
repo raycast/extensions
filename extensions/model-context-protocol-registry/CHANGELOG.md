@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AI2ROOT MCP Server] - {PR_MERGE_DATE}
+
+- Add AI2ROOT to the official registry: read-only CVE, CISA KEV, EPSS and patch-state lookup for AI-stack components, MCP tooling and host-compromise CVEs. Local stdio server, MIT, no account or API key for catalog lookups; three component scans are free per install, then AI2ROOT Pro. No filesystem, shell or write tools, and no exploit code hosted.
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
