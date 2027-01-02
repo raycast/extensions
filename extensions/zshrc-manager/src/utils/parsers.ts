@@ -82,10 +82,16 @@ export function parseFunctions(content: string): ReadonlyArray<{ name: string }>
 /**
  * Parses source commands from zshrc content
  * @param content The raw content to parse
- * @returns Array of source objects with path
+ * @returns Array of source objects with path (and optional guarded flag)
  */
-export function parseSources(content: string): ReadonlyArray<{ path: string }> {
-  return extractEntries(content).sources.map(({ path }) => ({ path }));
+export function parseSources(
+  content: string,
+  conditionalState?: ConditionalState,
+): ReadonlyArray<{ path: string; guarded?: boolean | undefined }> {
+  return extractEntries(content, conditionalState).sources.map(({ path, guarded }) => ({
+    path,
+    ...(guarded ? { guarded } : {}),
+  }));
 }
 
 /**

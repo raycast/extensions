@@ -14,16 +14,41 @@
  * empty export) can never be selected as the write target.
  */
 
-import { detectSectionMarker } from "./section-detector";
+import { detectSectionMarker, functionBodyInteriorLines } from "./section-detector";
 import { multilineArrayInteriorLines } from "./pattern-registry";
+
+export interface SplitLine {
+  text: string;
+  sep: "\r\n" | "\n" | "";
+}
+
+/** Splits content into lines while preserving each line's exact original EOL separator. */
+export function splitLinesPreservingEol(content: string): SplitLine[] {
+  const result: SplitLine[] = [];
+  let lineStart = 0;
+  for (let i = 0; i < content.length; i += 1) {
+    if (content[i] === "\r" && content[i + 1] === "\n") {
+      result.push({ text: content.slice(lineStart, i), sep: "\r\n" });
+      i += 1;
+      lineStart = i + 1;
+    } else if (content[i] === "\n") {
+      result.push({ text: content.slice(lineStart, i), sep: "\n" });
+      lineStart = i + 1;
+    }
+  }
+  if (lineStart < content.length || result.length === 0) {
+    result.push({ text: content.slice(lineStart), sep: "" });
+  }
+  return result;
+}
 
 interface SectionBounds {
   startLine: number;
   endLine: number;
 }
 
-const START_MARKERS = ["custom_start", "dashed_start", "bracketed", "hash", "labeled", "function_start"];
-const END_MARKERS = ["custom_end", "dashed_end", "function_end"];
+const START_MARKERS = ["custom_start", "dashed_start", "bracketed", "hash", "labeled"];
+const END_MARKERS = ["custom_end", "dashed_end"];
 
 /**
  * Resolves the nth (0-based) section carrying `label`, using the same
@@ -49,15 +74,16 @@ function findSectionInstanceBounds(content: string, label: string, n: number): S
     return null;
   };
 
-  // Lines inside a multi-line array are never markers — must mirror
-  // toLogicalSections, or write-target sections would resolve to
+  // Lines inside a multi-line array or function body are never markers — must
+  // mirror toLogicalSections, or write-target sections would resolve to
   // different bounds than the sections the items were parsed from.
   const arrayInterior = multilineArrayInteriorLines(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let i = 0; i < lines.length; i += 1) {
     const raw = lines[i];
     if (!raw) continue;
-    if (arrayInterior.has(i + 1)) continue;
+    if (arrayInterior.has(i + 1) || fnInterior.has(i + 1)) continue;
     const marker = detectSectionMarker(raw, i + 1);
     if (!marker) continue;
 
@@ -93,30 +119,34 @@ export interface ScopedReplaceResult {
 export type LineMatcher = (line: string) => boolean;
 
 /**
- * Applies `pattern` to the single line at `index`. Deleting a line (the
+ * Applies `pattern` to the single line at `index`, preserving every untouched
+ * line's exact original EOL separator (`\r\n` vs `\n`). Deleting a line (the
  * replacer returns an empty string) removes it entirely rather than leaving
  * a blank. Returns null when the write pattern cannot parse the line.
  */
 function applyToLine(
-  lines: readonly string[],
+  splitLines: readonly SplitLine[],
   index: number,
   pattern: RegExp,
   replacer: (match: string) => string,
-  eol: string,
 ): string | null {
   const single = new RegExp(pattern.source, pattern.flags.replace("g", ""));
-  const line = lines[index] ?? "";
-  if (!single.test(line)) {
+  const entry = splitLines[index];
+  const line = entry?.text ?? "";
+  if (!entry || !single.test(line)) {
     return null;
   }
   const replaced = line.replace(single, replacer);
-  const out = [...lines];
+  const out = splitLines.map((item) => ({ ...item }));
   if (replaced === "" && line !== "") {
+    if (index === out.length - 1 && entry.sep === "" && out.length > 1) {
+      out[out.length - 2]!.sep = "";
+    }
     out.splice(index, 1);
   } else {
-    out[index] = replaced;
+    out[index]!.text = replaced;
   }
-  return out.join(eol);
+  return out.map((item) => `${item.text}${item.sep}`).join("");
 }
 
 /**
@@ -143,11 +173,11 @@ export function replaceFirstScoped(
   matchesLine: LineMatcher,
   sectionOccurrence = 0,
 ): ScopedReplaceResult {
-  const eol = content.includes("\r\n") ? "\r\n" : "\n";
-  const lines = content.split(/\r?\n/);
+  const splitLines = splitLinesPreservingEol(content);
+  const lines = splitLines.map((item) => item.text);
 
   const resolve = (index: number): ScopedReplaceResult => {
-    const replaced = applyToLine(lines, index, pattern, replacer, eol);
+    const replaced = applyToLine(splitLines, index, pattern, replacer);
     return replaced === null ? { content, found: false, reason: "unsupported" } : { content: replaced, found: true };
   };
 

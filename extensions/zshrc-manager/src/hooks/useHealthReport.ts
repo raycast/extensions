@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { LogicalSection } from "../lib/parse-zshrc";
-import { createConditionalState, extractEntries } from "../lib/pattern-registry";
+import { createConditionalState, extractDetailed } from "../lib/pattern-registry";
 import { calculateStatistics, type ZshrcStatistics } from "../utils/statistics";
 import {
   detectDuplicates,
@@ -16,7 +16,7 @@ import {
   type DuplicateResult,
   type BrokenSourceResult,
 } from "../utils/validation";
-import { MODERN_COLORS } from "../constants";
+import { FILE_CONSTANTS, MODERN_COLORS } from "../constants";
 import { log } from "../utils/logger";
 
 export interface HealthIssue {
@@ -54,6 +54,7 @@ export function createHealthIssues(
   duplicateAliases: DuplicateResult,
   duplicateExports: DuplicateResult,
   brokenSources: BrokenSourceResult,
+  skippedLongLines: readonly number[] = [],
 ): HealthIssue[] {
   const issues: HealthIssue[] = [];
 
@@ -89,6 +90,21 @@ export function createHealthIssues(
       details: `The file "${broken.expandedPath}" does not exist or is not readable. This will cause an error when the shell starts.`,
     });
   });
+
+  if (skippedLongLines.length > 0) {
+    const preview =
+      skippedLongLines.length <= 5
+        ? skippedLongLines.join(", ")
+        : `${skippedLongLines.slice(0, 5).join(", ")} (+${skippedLongLines.length - 5} more)`;
+    issues.push({
+      id: "long-lines-skipped",
+      severity: "info",
+      title: "Long lines skipped from parsing",
+      description: `${skippedLongLines.length} ${skippedLongLines.length === 1 ? "line exceeds" : "lines exceed"} ${FILE_CONSTANTS.MAX_LINE_LENGTH} characters (line${skippedLongLines.length === 1 ? "" : "s"} ${preview})`,
+      category: "organization",
+      details: `Lines longer than ${FILE_CONSTANTS.MAX_LINE_LENGTH} characters are skipped during parsing to keep scanning fast. Entries on those lines may not appear in Health Check or category views.`,
+    });
+  }
 
   return issues;
 }
@@ -182,10 +198,11 @@ interface BrokenForStats {
 interface ScopedEntries {
   aliases: Array<{ name: string; command: string; section: string; conditionalBranch?: string | undefined }>;
   exports: Array<{ variable: string; value: string; section: string; conditionalBranch?: string | undefined }>;
-  sources: Array<{ path: string; section: string }>;
+  sources: Array<{ path: string; section: string; guarded?: boolean | undefined }>;
+  skippedLongLines: number[];
 }
 
-const EMPTY_SCOPED_ENTRIES: ScopedEntries = { aliases: [], exports: [], sources: [] };
+const EMPTY_SCOPED_ENTRIES: ScopedEntries = { aliases: [], exports: [], sources: [], skippedLongLines: [] };
 
 export function useHealthReport(sections: readonly LogicalSection[]): HealthReport {
   const [broken, setBroken] = useState<BrokenForStats | null>(null);
@@ -204,10 +221,20 @@ export function useHealthReport(sections: readonly LogicalSection[]): HealthRepo
     const aliases: ScopedEntries["aliases"] = [];
     const exports: ScopedEntries["exports"] = [];
     const sources: ScopedEntries["sources"] = [];
+    const skippedLongLines: number[] = [];
     const conditionalState = createConditionalState();
 
     for (const section of sections) {
-      const extracted = extractEntries(section.content, conditionalState);
+      const detailed = extractDetailed(section.content, conditionalState);
+      const extracted = detailed.entries;
+
+      if (section.skippedLongLines !== undefined) {
+        skippedLongLines.push(...section.skippedLongLines);
+      } else {
+        for (const localLine of detailed.skippedLongLines) {
+          skippedLongLines.push(section.startLine + localLine - 1);
+        }
+      }
 
       for (const alias of extracted.aliases) {
         aliases.push({
@@ -226,11 +253,15 @@ export function useHealthReport(sections: readonly LogicalSection[]): HealthRepo
         });
       }
       for (const src of extracted.sources) {
-        sources.push({ path: src.path, section: section.label });
+        sources.push({
+          path: src.path,
+          section: section.label,
+          ...(src.guarded ? { guarded: src.guarded } : {}),
+        });
       }
     }
 
-    return { aliases, exports, sources };
+    return { aliases, exports, sources, skippedLongLines };
   }, [sections]);
 
   // Pending is DERIVED from data identity, never from effect timing: a check
@@ -281,8 +312,8 @@ export function useHealthReport(sections: readonly LogicalSection[]): HealthRepo
 
   const issues = useMemo(() => {
     const settledBroken = settledForStats?.result ?? { brokenSources: [], totalBroken: 0 };
-    return createHealthIssues(duplicateAliases, duplicateExports, settledBroken);
-  }, [duplicateAliases, duplicateExports, settledForStats]);
+    return createHealthIssues(duplicateAliases, duplicateExports, settledBroken, scopedEntries.skippedLongLines);
+  }, [duplicateAliases, duplicateExports, settledForStats, scopedEntries.skippedLongLines]);
 
   const score = useMemo(() => calculateHealthScore(issues), [issues]);
 

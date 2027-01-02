@@ -1,6 +1,6 @@
 import EditItemForm, { type EditItemConfig } from "./lib/edit-item-form";
 import { parseAliases } from "./utils/parsers";
-import { escapeRegExp } from "./utils/shell-escape";
+import { escapeRegExp, shellQuote } from "./utils/shell-escape";
 
 interface EditAliasProps {
   /** Existing alias name (for editing) */
@@ -26,22 +26,34 @@ export const aliasConfig: EditItemConfig = {
   keyPattern: /^[a-zA-Z_][a-zA-Z0-9_]*$/,
   keyValidationError:
     "Alias name must start with letter or underscore and contain only letters, numbers, and underscores",
-  generateLine: (name, command) => `alias ${name}='${command}'`,
-  // Match alias lines with optional quotes and optional inline comments.
-  // The name is regex-escaped (alias names may contain `.` or `-`), and
-  // whitespace is horizontal-only: `\s` would cross the newline and swallow
-  // the next line when the value is empty.
+  generateLine: (name, command) => {
+    if (command.includes("\n") || command.includes("\r")) {
+      throw new Error("Alias commands cannot contain line breaks");
+    }
+    return `alias ${name}=${shellQuote(command)}`;
+  },
+  // Quote-aware alias rewrite pattern: matches single-quoted (including
+  // `'\''` and `'"'"'` escapes) and double-quoted aliases with no `#` inside
+  // the value, plus an optional trailing whitespace-separated `# comment`.
+  // Refuses `#` inside quoted values so `replaceFirstScoped` fails closed as
+  // unsupported instead of corrupting the command or falling back to a sibling.
   // Groups: (1) leading whitespace, (2) value, (3) inline comment.
   generatePattern: (name) =>
-    new RegExp(`^([ \\t]*)alias[ \\t]+${escapeRegExp(name)}[ \\t]*=[ \\t]*([^\\n#]*?)([ \\t]*#.*)?$`, "gm"),
-  generateReplacement: (name, command) => `alias ${name}='${command}'`,
-  // The same parser that rendered the item in the UI decides which lines are
-  // its definitions, so the write path can never target a line the user
-  // never saw (e.g. an unquoted alias the display parser skips). Commands
-  // containing `#` are excluded: the write pattern splits the line at `#`,
-  // so rewriting such a line would corrupt it — refusing is safer.
-  matchesDisplayLine: (line, name) =>
-    parseAliases(line).some((alias) => alias.name === name && !alias.command.includes("#")),
+    new RegExp(
+      `^([ \\t]*)alias[ \\t]+${escapeRegExp(name)}[ \\t]*=((?:'[^'#\\n]*'(?:(?:\\\\'|"'")'[^'#\\n]*')*|"(?:[^"\\\\#\\n]|\\\\[^#\\n])*"))(?:([ \\t]+#.*)|[ \\t]*)$`,
+      "gm",
+    ),
+  generateReplacement: (name, command) => {
+    if (command.includes("\n") || command.includes("\r")) {
+      throw new Error("Alias commands cannot contain line breaks");
+    }
+    return `alias ${name}=${shellQuote(command)}`;
+  },
+  // Match every definition the display parser renders so `replaceFirstScoped`
+  // sees all visible definitions in the section (including commands containing
+  // `#`) and fails closed as unsupported/ambiguous rather than falling through
+  // to a sibling definition in another section.
+  matchesDisplayLine: (line, name) => parseAliases(line).some((alias) => alias.name === name),
   itemType: "alias",
   itemTypeCapitalized: "Alias",
 };

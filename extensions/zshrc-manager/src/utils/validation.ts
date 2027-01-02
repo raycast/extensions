@@ -322,12 +322,18 @@ export function detectDuplicateExports<
  * @returns Promise resolving to BrokenSourceResult
  */
 export async function detectBrokenSources(
-  sources: Array<{ path: string; section?: string }>,
+  sources: Array<{ path: string; section?: string; guarded?: boolean | undefined }>,
   home: string = homedir(),
 ): Promise<BrokenSourceResult> {
   const brokenSources: BrokenSourceResult["brokenSources"] = [];
 
   for (const source of sources) {
+    // Guarded sources (e.g. `[ -f x ] && source x`, `if [ -f x ]; then source x; fi`)
+    // intentionally skip missing files and will not error when the shell starts.
+    if (source.guarded) {
+      continue;
+    }
+
     const expandedPath = expandUserPath(source.path, home);
 
     // Skip paths that cannot be resolved without a shell

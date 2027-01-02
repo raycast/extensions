@@ -31,14 +31,18 @@ export const exportConfig: EditItemConfig = {
   // `\s` would cross the newline and swallow the next line when the value is
   // empty.
   // Groups: (1) leading whitespace, (2) value, (3) inline comment.
-  // Quote-aware rewrite guard: allow `;;` inside quoted values (e.g.
-  // `export MESSAGE="first;;second"`), unquoted backslash escapes (`it\'s`),
-  // and ANSI-C strings (`$'it\'s'`), while refusing `#`, unquoted case
-  // terminators (`;;`, `;&`, `;|`), and inline block closers (`; fi`, `; esac`)
-  // so rewriting or deleting cannot corrupt shell syntax.
+  // Quote- and substitution-aware rewrite guard: allows double quotes (with
+  // nested `$(...)`), single quotes, ANSI-C `$'...'`, backslash escapes,
+  // command substitutions `$(...)` (with inner quoted strings tokenized so
+  // `'('` cannot swallow a sibling variable) / `` `...` ``, arithmetic
+  // `$((...))`, parameter expansions `${...}`, and an optional trailing
+  // whitespace-separated `# comment` (group 3), while refusing unquoted
+  // whitespace (`export FOO=1 BAR=2`) and unquoted command separators
+  // (`;`, `&`, `|`, covering `export A=1;B=2`, `export A=1&&B=2`, `;;`,
+  // `; fi`). Disjoint first-character alternatives keep matching linear-time.
   generatePattern: (variable) =>
     new RegExp(
-      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=[ \\t]*((?:"(?:[^"\\\\#]|\\\\.)*"|\\$'(?:[^'\\\\#]|\\\\.)*'|'[^'#]*'|\\\\[^#\\n]|\\$(?!')|[^"'#;\\\\$\\n]|;(?!;|\\&|\\||[ \\t]*(?:fi|esac)(?:[ \\t;]|$)))*?)[ \\t]*$`,
+      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=((?:"(?:[^"\\\\#$]|\\\\.|\\$\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\]|\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\])*\\))*\\)|\\$(?!\\())*"|\\$'(?:[^'\\\\#]|\\\\.)*'|\\$\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\]|\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\])*\\))*\\)|\\$\\{(?:[^{}#]|\\{[^{}#]*\\})*\\}|'[^'#]*'|\`[^\`#\\n]*\`|\\\\[^#\\n]|\\$(?![('({])|[^"'#;&|\\\\$\\s\`])*)(?:([ \\t]+#.*)|[ \\t]*)$`,
       "gm",
     ),
   generateReplacement: (variable, value) => `export ${variable}=${value}`,

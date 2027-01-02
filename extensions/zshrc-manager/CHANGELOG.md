@@ -1,5 +1,15 @@
 # Changelog
 
+## [Restore function visibility, shell-safe quoting, and guarded sources] - {PR_MERGE_DATE}
+
+### Fixed
+
+- **Shell functions now appear in Functions, Search, and counts:** normal multiline and keyword-style functions (`foo() { ... }`, `function foo { ... }`) are no longer swallowed as section markers
+- **Guarded and POSIX dot-style source lines are recognized accurately:** `. file`, `[ -f x ] && source x`, `[[ -r x ]] && . x`, and `if [ -f x ]; then source x; fi` now show in Sources, and guarded sources are no longer reported as startup-breaking errors when the optional file is absent
+- **Shell-safe alias quoting and compound export safety:** editing an alias containing single quotes now escapes them cleanly and round-trips without breaking `.zshrc` syntax, and compound multi-assignment exports (`export FOO=1 BAR=2`) fail closed rather than deleting sibling variables
+- **Section insertion stays inside end markers and preserves file formatting:** adding or moving entries into dashed (`# --- End ... --- #`) or tagged (`# @end ...`) sections inserts strictly inside the section while preserving CRLF line endings, trailing newlines, and unrelated blank lines
+- **Parser and grouping edge cases:** comments containing `)` inside multiline arrays (`git # )`) no longer drop subsequent entries, sections named after JS prototype keys (such as `constructor` or `toString`) no longer crash list views, and Health Check surfaces an informational notice when lines over 1,000 characters are skipped
+
 ## [Protect writes, symlinked configs, and backup restore] - {PR_MERGE_DATE}
 
 ### Fixed
