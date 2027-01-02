@@ -53,7 +53,7 @@ export default function Command() {
     try {
       const info = await getDeviceInfoHTTP(device.ip, device.port, device.protocol);
       if (info) {
-        const isFav = await isFavoriteDevice(device.fingerprint);
+        const isFav = await isFavoriteDevice(info.fingerprint);
         setDevices((prev) =>
           prev.map((d) =>
             d.ip === device.ip ? { ...d, ...info, ip: device.ip, lastSeen: Date.now(), isFavorite: isFav } : d,

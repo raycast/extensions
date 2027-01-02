@@ -1,6 +1,7 @@
 import dgram from "node:dgram";
 import http from "node:http";
 import os from "node:os";
+import { createHash } from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
 import { DeviceInfo, LocalSendDevice, PrepareUploadRequest, PrepareUploadResponse, FileMetadata } from "../types";
 import {
@@ -81,16 +82,31 @@ export const getLocalIPs = (): string[] => {
   return cachedIPs;
 };
 
+let legacyFingerprint: string | undefined;
+
+function getLegacyFingerprint(hostname: string) {
+  const mac = Object.values(os.networkInterfaces())
+    .flat()
+    .find((iface) => iface && !iface.internal && iface.mac !== "00:00:00:00:00:00")?.mac;
+  return createHash("sha256")
+    .update((mac || hostname) + hostname)
+    .digest("hex")
+    .substring(0, 32);
+}
+
 export async function getDeviceInfo(port = getHttpPort()): Promise<DeviceInfo> {
   const prefs = getPreferences();
+  const hostname = os.hostname();
   return {
-    alias: prefs.deviceName || os.hostname() || "Raycast",
+    alias: prefs.deviceName || hostname || "Raycast",
     version: PROTOCOL_VERSION,
     deviceModel: prefs.deviceModel || `${os.type()} ${os.release()}`,
     deviceType: (prefs.deviceType || "desktop") as DeviceInfo["deviceType"],
-    // Keep one identity even when the receiver uses HTTP: outgoing HTTPS
-    // transfers still present this certificate to the other receiver.
-    fingerprint: await getCertificateFingerprint(),
+    // Existing HTTP favorites are keyed by the legacy fingerprint. It must
+    // not be treated as proof of identity by an encrypted receiver.
+    fingerprint: prefs.enableEncryption
+      ? await getCertificateFingerprint()
+      : (legacyFingerprint ??= getLegacyFingerprint(hostname)),
     port,
     protocol: prefs.enableEncryption ? "https" : "http",
     download: prefs.enableReceive,
@@ -379,6 +395,13 @@ export const sendFiles = async (
   pin?: string,
 ): Promise<void> => {
   const deviceInfo = await getDeviceInfo();
+  const senderInfo = {
+    ...deviceInfo,
+    fingerprint:
+      device.protocol === "https"
+        ? await getCertificateFingerprint()
+        : (legacyFingerprint ??= getLegacyFingerprint(os.hostname())),
+  };
   const fileMetadata: Record<string, FileMetadata> = {};
   const fs = await import("node:fs/promises");
   const crypto = await import("node:crypto");
@@ -401,7 +424,7 @@ export const sendFiles = async (
   }
 
   const prepareRequest: PrepareUploadRequest = {
-    info: deviceInfo,
+    info: senderInfo,
     files: fileMetadata,
   };
 

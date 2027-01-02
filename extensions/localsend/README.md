@@ -118,7 +118,7 @@ Access settings via `Cmd + ,` while in the extension.
 | **Multicast Address** | `224.0.0.167` | Discovery multicast group |
 | **Discovery Timeout** | `5 seconds` | How long to wait for device responses |
 | **Network Interface** | All interfaces | Specific interface to use (leave empty for all) |
-| **Enable Encryption** | `Disabled` | HTTPS for transfers (experimental) |
+| **Enable Encryption** | `Disabled` | HTTPS for receiving files and discovery replies |
 
 ---
 
@@ -132,6 +132,8 @@ Access settings via `Cmd + ,` while in the extension.
 - Pending transfers appear in the Receive view
 
 **Favorites Only**
+
+- Existing HTTP favorites continue to work for unencrypted transfers. For encrypted Quick Save, enable encryption on the sending device, rediscover it, and add it as a favorite again. An HTTP favorite does not automatically authorize a TLS certificate.
 - Auto-accept from starred devices
 - Reject all others automatically
 - Perfect balance of security and convenience
