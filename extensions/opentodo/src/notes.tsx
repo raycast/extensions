@@ -13,7 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { requireBodyVersion } from "./api/compatibility";
 import { ServerUpdateRequiredError } from "./api/errors";
@@ -303,46 +303,48 @@ function AppendNoteForm({
   scope: string;
 }) {
   const { pop } = useNavigation();
-  const [text, setText] = useState(capture?.body ?? "");
   const [saving, setSaving] = useState(false);
-
-  async function handleSubmit() {
-    if (saving) return;
-    if (!text.trim()) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter text to append",
-      });
-      return;
-    }
-    setSaving(true);
-    try {
-      const client = getOpenTodoClient(scope);
-      if (capture) {
-        const meta = await fetchWorkspaceMetadata(scope);
-        await appendToPin(
-          getOpenTodoClient(capture.scope),
-          meta,
-          capture.workspaceId,
-          note,
-          text,
-        );
-      } else {
-        requireWritableText(await client.getMe(), note.title, note.description);
-        await client.appendNote(note.id, text.trim());
+  const { handleSubmit, itemProps } = useForm<{ text: string }>({
+    initialValues: { text: capture?.body ?? "" },
+    validation: {
+      text: (value) => (value?.trim() ? undefined : "Enter text to append."),
+    },
+    async onSubmit({ text }) {
+      if (saving) return false;
+      setSaving(true);
+      try {
+        const client = getOpenTodoClient(scope);
+        if (capture) {
+          const meta = await fetchWorkspaceMetadata(scope);
+          await appendToPin(
+            getOpenTodoClient(capture.scope),
+            meta,
+            capture.workspaceId,
+            note,
+            text,
+          );
+        } else {
+          requireWritableText(
+            await client.getMe(),
+            note.title,
+            note.description,
+          );
+          await client.appendNote(note.id, text.trim());
+        }
+        await showToast({
+          style: Toast.Style.Success,
+          title: `Appended to "${safeText(note.title, "Untitled Note")}"`,
+        });
+        await onAppended();
+        pop();
+      } catch (err) {
+        await showFailureToast(err, { title: "Append failed" });
+        return false;
+      } finally {
+        setSaving(false);
       }
-      await showToast({
-        style: Toast.Style.Success,
-        title: `Appended to "${safeText(note.title, "Untitled Note")}"`,
-      });
-      await onAppended();
-      pop();
-    } catch (err) {
-      await showFailureToast(err, { title: "Append failed" });
-    } finally {
-      setSaving(false);
-    }
-  }
+    },
+  });
 
   return (
     <Form
@@ -365,11 +367,9 @@ function AppendNoteForm({
         />
       )}
       <Form.TextArea
-        id="text"
+        {...itemProps.text}
         title="Text to Append"
         placeholder="Add text at the end of the note…"
-        value={text}
-        onChange={setText}
         autoFocus
       />
     </Form>

@@ -236,6 +236,12 @@ export async function getBrief(
   };
 }
 
+export function interactionSummaryError(value = "") {
+  const text = value.trim();
+  if ([...text].length > 280 || /[\r\n]/.test(text))
+    return "Use one line of up to 280 characters.";
+}
+
 export async function logInteraction(
   client: OpenTodoClient,
   id: string,
@@ -244,8 +250,8 @@ export async function logInteraction(
   await requirePeople(client);
   const { on, how } = input;
   const what = input.what.trim();
-  if ([...what].length > 280 || /[\r\n]/.test(what))
-    throw new Error("Use one line of up to 280 characters.");
+  const error = interactionSummaryError(what);
+  if (error) throw new Error(error);
   if (how || what) requireWritableText(await client.getMe());
   const row = await client.request<Interaction>(personPath(id) + "/history", {
     method: "POST",

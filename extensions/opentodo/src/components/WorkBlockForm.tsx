@@ -9,7 +9,12 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import {
+  FormValidation,
+  showFailureToast,
+  useForm,
+  usePromise,
+} from "@raycast/utils";
 import { useState } from "react";
 import { getOpenTodoClient } from "../api/instance";
 import type { Task, TimeBlock, Workspace } from "../api/types";
@@ -88,48 +93,76 @@ export async function supportsBlocks(scope: string) {
   return scope;
 }
 
+type BlockValues = { start: Date | null; duration: string };
+
+// Preview and submission use the same cross-field checks. A change to either
+// the duration or the date can create or clear a conflict.
+function previewPlan(
+  task: Task,
+  { start, duration }: BlockValues,
+  editing?: TimeBlock,
+) {
+  if (!start || !Number.isFinite(start.getTime()))
+    return { error: "Choose a date and time." };
+  const block = {
+    date: getLocalToday(start),
+    time: getLocalNowHHMM(start),
+    minutes: Number(duration),
+  };
+  try {
+    return { block, plan: planChange(task, block, editing) };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Choose another time.",
+    };
+  }
+}
+
 function WorkBlockForm(
   props: PlanProps & { minutes: number; editing?: TimeBlock },
 ) {
   const { pop } = useNavigation();
   const { task, editing, scope } = props;
-  const [date, setDate] = useState<Date | null>(() =>
-    suggestedStart(task, editing),
-  );
-  const [minutes, setMinutes] = useState(props.minutes);
   const [saving, setSaving] = useState(false);
   const support = usePromise(supportsBlocks, [scope], { onError: () => {} });
-  const block = date
-    ? { date: getLocalToday(date), time: getLocalNowHHMM(date), minutes }
-    : undefined;
-  let plan: ReturnType<typeof planChange> | undefined;
-  let error = block ? undefined : "Choose a date and time.";
-  try {
-    if (block) plan = planChange(task, block, editing);
-  } catch (err) {
-    error = err instanceof Error ? err.message : "Choose another time.";
-  }
-  async function submit() {
-    if (!plan || !block || saving) return;
-    if (editing && sameBlock(editing, block)) {
-      pop();
-      return;
-    }
-    setSaving(true);
-    try {
-      await savePlan(props, plan);
-      pop();
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Work block scheduled",
-        message: `${formatDueLabel(block)} · ${formatDurationMinutes(block.minutes)}`,
-      });
-    } catch (err) {
-      await showFailureToast(err, { title: "Could not schedule block" });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { handleSubmit, itemProps, values, focus } = useForm<BlockValues>({
+    initialValues: {
+      start: suggestedStart(task, editing),
+      duration: String(props.minutes),
+    },
+    validation: {
+      start: FormValidation.Required,
+      duration: FormValidation.Required,
+    },
+    async onSubmit(submitted) {
+      if (saving) return false;
+      const { block, plan } = previewPlan(task, submitted, editing);
+      if (!plan) {
+        focus("start");
+        return false;
+      }
+      if (editing && sameBlock(editing, block)) {
+        pop();
+        return;
+      }
+      setSaving(true);
+      try {
+        await savePlan(props, plan);
+        pop();
+        await showToast({
+          style: Toast.Style.Success,
+          title: "Work block scheduled",
+          message: `${formatDueLabel(block)} · ${formatDurationMinutes(block.minutes)}`,
+        });
+      } catch (err) {
+        await showFailureToast(err, { title: "Could not schedule block" });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+  });
+  const { block, plan, error } = previewPlan(task, values, editing);
   const existing = workBlocks(task);
   const conflict =
     block && plan
@@ -154,7 +187,7 @@ function WorkBlockForm(
             <Action.SubmitForm
               title={editing ? "Save Changes" : "Schedule Block"}
               icon={Icon.Calendar}
-              onSubmit={submit}
+              onSubmit={handleSubmit}
             />
           )}
         </ActionPanel>
@@ -168,20 +201,13 @@ function WorkBlockForm(
         <Form.Description title="Server" text={support.error.message} />
       )}
       <Form.DatePicker
-        id="start"
+        {...itemProps.start}
         title="Start"
         type={Form.DatePicker.Type.DateTime}
-        value={date}
-        onChange={setDate}
-        error={error}
+        error={itemProps.start.error ?? error}
         autoFocus
       />
-      <Form.Dropdown
-        id="duration"
-        title="Duration"
-        value={String(minutes)}
-        onChange={(value) => setMinutes(Number(value))}
-      >
+      <Form.Dropdown {...itemProps.duration} title="Duration">
         {durations.map((n) => (
           <Form.Dropdown.Item
             key={n}

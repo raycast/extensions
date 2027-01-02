@@ -9,10 +9,11 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { getOpenTodoClient } from "../api/instance";
 import {
+  interactionSummaryError,
   logInteraction,
   snoozePerson,
   type Interaction,
@@ -29,6 +30,7 @@ export const methods = {
   message: "Message",
   "": "Contact",
 };
+const contactMethods = Object.keys(methods) as Interaction["how"][];
 export const methodIcons = {
   call: Icon.Phone,
   met: Icon.TwoPeople,
@@ -47,36 +49,50 @@ type Props = {
 
 function LogInteractionForm({ person, scope, onChange }: Props) {
   const { pop } = useNavigation();
-  const [date, setDate] = useState<Date | null>(new Date());
-  const [how, setHow] = useState<Interaction["how"]>("call");
-  const [what, setWhat] = useState("");
   const [saving, setSaving] = useState(false);
-  const on = date ? getLocalToday(date) : "";
-  const dayError =
-    !on || on > getLocalToday()
-      ? "Choose today or an earlier date."
-      : undefined;
-  const textError =
-    [...what.trim()].length > 280 ? "Use up to 280 characters." : undefined;
-  async function save() {
-    if (dayError || textError || saving) return;
-    setSaving(true);
-    try {
-      await onChange(
-        logInteraction(getOpenTodoClient(scope), person.id, { on, how, what }),
-        on > (person.heard_on ?? "") ? { heard_on: on } : {},
-      );
-      pop();
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Interaction logged",
-      });
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not log interaction" });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { handleSubmit, itemProps } = useForm<{
+    what: string;
+    how: string;
+    on: Date | null;
+  }>({
+    initialValues: { what: "", how: "call", on: new Date() },
+    validation: {
+      what: interactionSummaryError,
+      how: FormValidation.Required,
+      on: (date) =>
+        date &&
+        Number.isFinite(date.getTime()) &&
+        getLocalToday(date) <= getLocalToday()
+          ? undefined
+          : "Choose today or an earlier date.",
+    },
+    async onSubmit({ what, how: method, on: date }) {
+      const how = contactMethods.find((key) => (key || "day") === method);
+      if (saving || !date || how === undefined) return false;
+      const on = getLocalToday(date);
+      setSaving(true);
+      try {
+        await onChange(
+          logInteraction(getOpenTodoClient(scope), person.id, {
+            on,
+            how,
+            what,
+          }),
+          on > (person.heard_on ?? "") ? { heard_on: on } : {},
+        );
+        pop();
+        await showToast({
+          style: Toast.Style.Success,
+          title: "Interaction logged",
+        });
+      } catch (error) {
+        await showFailureToast(error, { title: "Could not log interaction" });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+  });
   return (
     <Form
       navigationTitle={`Log Interaction · ${safeText(person.name)}`}
@@ -86,29 +102,19 @@ function LogInteractionForm({ person, scope, onChange }: Props) {
           <Action.SubmitForm
             title="Log Interaction"
             icon={Icon.CheckCircle}
-            onSubmit={save}
+            onSubmit={handleSubmit}
           />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="what"
+        {...itemProps.what}
         title="Summary"
         placeholder="What did you discuss? (optional)"
-        value={what}
-        onChange={setWhat}
-        error={textError}
         autoFocus
       />
-      <Form.Dropdown
-        id="how"
-        title="Contact"
-        value={how || "day"}
-        onChange={(value) =>
-          setHow(value === "day" ? "" : (value as Interaction["how"]))
-        }
-      >
-        {(Object.keys(methods) as Interaction["how"][]).map((key) => (
+      <Form.Dropdown {...itemProps.how} title="Contact">
+        {contactMethods.map((key) => (
           <Form.Dropdown.Item
             key={key}
             value={key || "day"}
@@ -118,12 +124,9 @@ function LogInteractionForm({ person, scope, onChange }: Props) {
         ))}
       </Form.Dropdown>
       <Form.DatePicker
-        id="on"
+        {...itemProps.on}
         title="Date"
         type={Form.DatePicker.Type.Date}
-        value={date}
-        onChange={setDate}
-        error={dayError}
       />
       <Form.Description text="This entry stays in your OpenTodo history. Nobody is notified." />
     </Form>
