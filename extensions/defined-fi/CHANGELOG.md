@@ -1,6 +1,6 @@
 # Defined.fi Changelog
 
-## [Volume Across All Pools] - {PR_MERGE_DATE}
+## [Volume Across All Pools] - 2027-01-02
 
 - 24h volume now counts all of a token's pools, not only its top pair. Results are sorted by this total.
 
