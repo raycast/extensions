@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Paylane MCP Server] - 2027-01-02
+
+- Add Paylane to the official registry for USDC escrow deals on Base, including deliverable validation, settlement, release and expiry refunds. Uses real funds and unaudited contracts; settlement fees apply. Hosted Streamable HTTP server with no API key.
+
 ## [Add TopVacaturebank MCP Server] - 2027-01-02
 
 - Add TopVacaturebank to the official registry: search current vacancies in the Netherlands, read vacancies, compare average salaries, and look up job descriptions and employers. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

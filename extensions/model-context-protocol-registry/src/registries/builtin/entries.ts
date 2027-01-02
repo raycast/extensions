@@ -612,6 +612,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://signals.edge.report/mcp",
   },
   {
+    name: "paylane",
+    title: "Paylane",
+    description:
+      "Create USDC escrow deals on Base, validate deliverables, fund and settle deals, release held funds, and refund expired held deals. Uses real funds on Base mainnet; the provider states the contracts are unaudited. Instant settlements are final. Documented settlement fees are 1.5% for instant and 1.5–2% for held deals, with minimum fees. Expired held deals can be refunded without a protocol fee. The worker requires buyer signatures for funding and held release; the vault release key is provider-controlled. Hosted Streamable HTTP server with no API key; Raycast connects directly over HTTP, with an mcp-remote fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/colefx28-bot/paylane/main/assets/paylane-logo.svg",
+    homepage: "https://pay-lane.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp"],
+    },
+    remoteUrl: "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp",
+  },
+  {
     name: "pathmint",
     title: "Pathmint",
     description:
