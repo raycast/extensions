@@ -11190,6 +11190,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "fieldgrid",
+    title: "FieldGrid",
+    description:
+      "Query structured JSON across 20 read-only tools: public job boards (Greenhouse, Lever, Ashby), Y Combinator directory, Hacker News, Bluesky, Shopify stores, app listings and reviews (Apple App Store, Google Play, Shopify App Store, Chrome Web Store), and Google Ads Transparency Center, plus 3 built-in workflow prompts and native Skills over MCP. Accesses only unauthenticated public JSON feeds and publicly visible listings (no user logins, cookies, or paywall bypasses); callers remain responsible for complying with applicable source terms (see https://fieldgrid-mcp.pages.dev/#faq). Official server run by FieldGrid. Hosted Streamable HTTP server at https://fg-api.viewcourier.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free tier requires no account or API key (15 calls/day per IP); optional paid keys ($9 one-time 5,000-call Credit Pack or $19/mo Pro) work via Authorization Bearer header or `?api_key=`.",
+    icon: "https://fieldgrid-mcp.pages.dev/icon.png",
+    homepage: "https://fieldgrid-mcp.pages.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://fg-api.viewcourier.com/mcp"],
+    },
+    remoteUrl: "https://fg-api.viewcourier.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
