@@ -1,11 +1,18 @@
 # Winc
 
-Find recent [Winc](https://winc.si/) projects in Raycast and check their Git status before opening them.
-This community extension works on macOS.
+Open files and folders in [Winc](https://winc.si/) or find recent projects and check their Git status.
+This community extension requires Winc on macOS.
 
-## Get started
+## Open with Winc
 
-1. Install Winc and open at least one local folder in it.
+Select one or more files or folders in Finder or Path Finder, then run **Open with Winc** in Raycast.
+You can assign the command a hotkey to skip Raycast search.
+If nothing is selected or another app is active, the command opens Finder’s current folder.
+macOS may ask you to allow Raycast to control Finder or Path Finder.
+
+## Search Recent Projects
+
+1. Open at least one local folder in Winc.
 2. Search for **Winc** in Raycast and run **Search Recent Projects**.
 3. Type part of an alias, folder name, or path. Press Return to open the selected folder in Winc.
 
@@ -36,7 +43,7 @@ its Git executable directly. If Xcode or Command Line Tools are unavailable, Git
 
 ## Data and troubleshooting
 
-The extension reads the `recent` array in `~/Library/Application Support/winc/state.json`.
+**Search Recent Projects** reads the `recent` array in `~/Library/Application Support/winc/state.json`.
 Winc manages this file. The extension skips duplicates and inaccessible folders, and never edits the history.
 If reading the history fails, choose **Retry** (⌘ R) to reload it without leaving the command.
 If the list is empty, open a local folder in Winc and run the command again.
