@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "gramcrew",
     title: "GramCrew",
     description:
-      "Multi-account Telegram MCP connector that lets AI tools such as Claude and ChatGPT read the chats you pick and draft replies. Sending messages is optional and only works if you allow it. Official server run by GramCrew, an independent product not affiliated with Telegram. Sign in with OAuth. A GramCrew account is required; the free plan includes one Telegram account.",
+      "Multi-account Telegram MCP connector that lets AI tools such as Claude and ChatGPT read the chats you pick and draft replies. Sending messages is optional and only works if you allow it. Official server run by GramCrew, an independent product not affiliated with Telegram. Sign in with OAuth. A GramCrew account is required; the free plan includes one Telegram account, and connecting more accounts requires a paid plan.",
     icon: "https://gramcrew.com/apple-touch-icon.png",
     homepage: "https://gramcrew.com/docs",
     configuration: {
