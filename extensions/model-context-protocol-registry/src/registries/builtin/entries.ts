@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "gramcrew",
+    title: "GramCrew",
+    description:
+      "Multi-account Telegram MCP connector that lets AI tools such as Claude and ChatGPT read the chats you pick and draft replies. Sending messages is optional and only works if you allow it. Official server run by GramCrew, an independent product not affiliated with Telegram. Sign in with OAuth. A GramCrew account is required; the free plan includes one Telegram account.",
+    icon: "https://gramcrew.com/apple-touch-icon.png",
+    homepage: "https://gramcrew.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gramcrew.com/mcp"],
+    },
+    remoteUrl: "https://mcp.gramcrew.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
