@@ -47,12 +47,8 @@ function FolderLevel({
   const folders = items
     .filter((item) => item.folder)
     .map((item) => ({ id: item.id, name: item.name, path: current.path + " / " + item.name }));
-  const [savingForm, setSavingForm] = useState(false);
-  const busy = isLoading || savingForm;
+  const busy = isLoading;
   const error = failure && displayError(failure);
-  const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<Destination>();
-  const [createError, setCreateError] = useState<string>();
   const active = useRef(false);
   const saving = useRef(false);
   useEffect(() => {
@@ -61,82 +57,32 @@ function FolderLevel({
       active.current = false;
     };
   }, []);
-  async function choose(folder?: Destination, newName?: string) {
+  function selected(folder?: Destination) {
+    onSelect(folder);
+    pop();
+  }
+
+  async function choose(folder?: Destination) {
     if (saving.current) return;
     saving.current = true;
     try {
-      const session = await webSession(uid);
-      if (newName !== undefined) {
-        const child = await createFolder(session, current.id, newName);
-        if (!active.current) return;
-        folder = { id: child.id, path: current.path + " / " + child.name };
-        setCreated(folder);
-        await webSession(uid);
-      }
-      await sessionStore.setDestination(uid, folder && { id: folder.id, path: folder.path });
+      await webSession(uid);
       if (!active.current) return;
-      onSelect(folder);
-      pop();
+      await sessionStore.setDestination(uid, folder && { id: folder.id, path: folder.path });
+      if (active.current) selected(folder);
     } catch (err) {
-      const message = err instanceof DriveError ? err.message : "Could not save the destination. Try again.";
-      if (creating) setCreateError(message);
-      else await reportFailure(err);
+      await reportFailure(err);
     } finally {
       saving.current = false;
-      if (creating) setSavingForm(false);
     }
   }
 
-  function cancelCreate() {
-    if (saving.current) return;
-    setCreating(false);
-    setCreated(undefined);
-    setCreateError(undefined);
-    void revalidate();
-  }
-
-  if (creating)
-    return (
-      <Form
-        navigationTitle="New Folder"
-        enableDrafts={false}
-        isLoading={busy}
-        actions={
-          <ActionPanel>
-            <Action.SubmitForm
-              icon={Icon.Checkmark}
-              title={created ? "Select Folder" : "Create and Select Folder"}
-              onSubmit={({ name }: { name: string }) => {
-                setSavingForm(true);
-                setCreateError(undefined);
-                return choose(created, created ? undefined : (name ?? ""));
-              }}
-            />
-            <Action
-              title="Back to Current Folder"
-              onAction={cancelCreate}
-              icon={Icon.ArrowLeft}
-              shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
-            />
-          </ActionPanel>
-        }
-      >
-        <Form.Description title="Parent Folder" text={current.path} />
-        {created ? (
-          <Form.Description title="Created" text={created.path} />
-        ) : (
-          <Form.TextField id="name" title="Folder Name" placeholder="Enter a folder name" autoFocus />
-        )}
-        {createError && <Form.Description text={createError} />}
-      </Form>
-    );
-
   const create = !busy && !error && (
-    <Action
+    <Action.Push
       title="New Folder"
       icon={Icon.NewFolder}
       shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
-      onAction={() => setCreating(true)}
+      target={<NewFolder uid={uid} current={current} onSelect={selected} refresh={() => void revalidate()} />}
     />
   );
   const refresh = (
@@ -256,5 +202,85 @@ function FolderLevel({
         )}
       </List.Section>
     </List>
+  );
+}
+
+function NewFolder({ uid, current, onSelect, refresh }: Props & { current: Destination; refresh: () => void }) {
+  const { pop } = useNavigation();
+  const [savingForm, setSavingForm] = useState(false);
+  const [created, setCreated] = useState<Destination>();
+  const [createError, setCreateError] = useState<string>();
+  const active = useRef(false);
+  const saving = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  async function submit(name: string) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      let folder = created;
+      if (!folder) {
+        const session = await webSession(uid);
+        if (!active.current) return;
+        const child = await createFolder(session, current.id, name);
+        folder = { id: child.id, path: current.path + " / " + child.name };
+        if (!active.current) {
+          refresh();
+          return;
+        }
+        setCreated(folder);
+      }
+      await webSession(uid);
+      if (!active.current) return;
+      await sessionStore.setDestination(uid, folder);
+      if (!active.current) return;
+      pop();
+      onSelect(folder);
+    } catch (err) {
+      refresh();
+      setCreateError(err instanceof DriveError ? err.message : "Could not save the destination. Try again.");
+    } finally {
+      saving.current = false;
+      setSavingForm(false);
+    }
+  }
+
+  return (
+    <Form
+      navigationTitle="New Folder"
+      enableDrafts={false}
+      isLoading={savingForm}
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            icon={Icon.Checkmark}
+            title={created ? "Select Folder" : "Create and Select Folder"}
+            onSubmit={({ name }: { name: string }) => {
+              setSavingForm(true);
+              setCreateError(undefined);
+              return submit(name ?? "");
+            }}
+          />
+          <Action
+            title="Back to Current Folder"
+            onAction={pop}
+            icon={Icon.ArrowLeft}
+            shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.Description title="Parent Folder" text={current.path} />
+      {created ? (
+        <Form.Description title="Created" text={created.path} />
+      ) : (
+        <Form.TextField id="name" title="Folder Name" placeholder="Enter a folder name" autoFocus />
+      )}
+      {createError && <Form.Description text={createError} />}
+    </Form>
   );
 }

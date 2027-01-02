@@ -5,7 +5,7 @@ Browse your 115 Drive, preview files, and send magnet links to a cloud folder fr
 ## Getting started
 
 1. Run **Browse 115**, press ⌘K, and choose **Sign in with QR Code**. Read the session notice, choose **Generate QR Code**, then scan the QR code in the 115 mobile app. This can sign you out of another 115 web session.
-2. Confirm on your phone, then select **Finish Sign-In** in Raycast. Enter a folder or select a file to preview it. Search filters the items already loaded.
+2. Confirm on your phone, then select **Finish Sign-In** in Raycast. Choose **Browse Files**, then enter a folder or select a file to preview it. Search filters the items already loaded.
 3. Run **Add Cloud Download**. Check the link and destination. Use ⌘D to browse folders and ⇧⌘N to create one. Confirming a new folder immediately creates it on 115. Press Return in the download form to submit the task.
 4. Run **View Download Tasks** and press ⌘R to refresh. If submission times out, check the task list before trying again. Duplicate checks cover the first page only.
 

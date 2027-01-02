@@ -59,24 +59,31 @@ export function FilePreview({
 
   const folderAction = <Action.OpenInBrowser title="Open Containing Folder in Browser" url={webFolder(folder)} />;
   const copy = <Action.CopyToClipboard title="Copy File Name" content={entry.name} />;
-  if (view?.kind === "local") {
+  const retry = view?.kind === "notice" && (
+    <Action title="Retry Preview" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+  );
+  if (eligible && info.kind !== "text") {
+    const ready = view?.kind === "local";
     return (
-      <List navigationTitle="File Preview" searchBarPlaceholder="Press Return to open Quick Look" isShowingDetail>
+      <List navigationTitle="File Preview" isLoading={isLoading} filtering={false} isShowingDetail>
         <List.Item
           title={entry.name}
-          subtitle="Press Return for Quick Look"
+          subtitle={ready ? "Press Return for Quick Look" : undefined}
           icon={Icon.Eye}
-          quickLook={{ path: view.path, name: entry.name }}
+          quickLook={ready ? { path: view.path, name: entry.name } : undefined}
           detail={
             <List.Item.Detail
               markdown={
-                "## Preview Ready\n\nPress **Return** to open Quick Look. The temporary copy is removed when you leave this preview."
+                ready
+                  ? "## Preview Ready\n\nPress **Return** to open Quick Look. The temporary copy is removed when you leave this preview."
+                  : (view?.markdown ?? "Loading preview from 115…")
               }
             />
           }
           actions={
             <ActionPanel>
-              <Action.ToggleQuickLook title="Quick Look" />
+              {ready && <Action.ToggleQuickLook title="Quick Look" />}
+              {retry}
               {folderAction}
               {copy}
             </ActionPanel>
@@ -95,13 +102,11 @@ export function FilePreview({
     <Detail
       navigationTitle={entry.name}
       isLoading={isLoading}
-      markdown={view?.markdown ?? (eligible ? "Loading preview from 115…" : fallback)}
+      markdown={(view?.kind !== "local" && view?.markdown) || (eligible ? "Loading preview from 115…" : fallback)}
       actions={
         <ActionPanel>
           {player ? <Action.OpenInBrowser title="Play Video in 115" url={player} /> : null}
-          {view?.kind === "notice" ? (
-            <Action title="Retry Preview" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
-          ) : null}
+          {retry}
           {folderAction}
           {copy}
         </ActionPanel>

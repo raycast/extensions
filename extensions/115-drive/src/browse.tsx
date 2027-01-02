@@ -214,8 +214,7 @@ function QRLogin({ done }: { done: () => void }) {
   const [session, setSession] = useState<QR>();
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [connected, setConnected] = useState<Session>();
-  const connectedList = useMemo(() => (connected ? liveLister(connected.method) : undefined), [connected]);
+  const { pop } = useNavigation();
   useEffect(() => {
     let cancelled = false;
     let pending: ReturnType<typeof setTimeout> | undefined;
@@ -309,7 +308,7 @@ function QRLogin({ done }: { done: () => void }) {
       await listLive(credentials, "0", 0, 1);
       await save(credentials);
       done();
-      setConnected(credentials);
+      pop();
       await showToast({ style: Toast.Style.Success, title: "Signed in to 115" });
     } catch (err) {
       setConfirmed(false);
@@ -319,8 +318,6 @@ function QRLogin({ done }: { done: () => void }) {
       setBusy(false);
     }
   }
-  if (connected && connectedList)
-    return <Browsing title="115 Files / Web Session" folder="0" method={connected.method} getPage={connectedList} />;
   return (
     <Detail
       navigationTitle="Sign In to 115"
