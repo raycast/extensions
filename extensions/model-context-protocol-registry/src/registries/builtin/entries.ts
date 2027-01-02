@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fine-structure",
+    title: "Fine Structure",
+    description:
+      "Creates AI agent teams from templates in the user's Fine Structure account, assigns them work and schedules their tasks. Each agent has its own email address and can message its verified owner on WhatsApp and by email. The server also builds, edits and publishes web apps, manages the data stored in them, and can send an app's new leads to TopCRM. Official server run by Fine Structure. Hosted Streamable HTTP server at https://finestructure.ai/api/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fine Structure account is required; a free tier is available, and building apps with AI generation uses build credits while agent runs use agent credits.",
+    icon: "fine-structure.png",
+    homepage: "https://finestructure.ai/api/mcp/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finestructure.ai/api/mcp"],
+    },
+    remoteUrl: "https://finestructure.ai/api/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
