@@ -1,6 +1,6 @@
 # Spotify Controls Changelog
 
-## [Light and Dark Playback Icons] - {PR_MERGE_DATE}
+## [Light and Dark Playback Icons] - 2027-01-02
 
 - The green Spotify mark appears on a white or black tile to match the Raycast theme.
 
