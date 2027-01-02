@@ -90,6 +90,8 @@ export function actionsForItem(item: Item): ActionID[] {
       return deduplicatedActions;
     case "PASSWORD":
       return deduplicatedActions.filter((action) => action !== "copy-username" && action !== "paste-username");
+    case "SERVER":
+      return ["open-in-1password", "copy-username", "copy-password", "paste-username", "paste-password"];
 
     default:
       return ["open-in-1password"];
