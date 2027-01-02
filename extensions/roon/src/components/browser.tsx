@@ -1,53 +1,55 @@
-import { Action, ActionPanel, Icon, type Keyboard, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Grid, Icon, List, showToast, Toast } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type BrowseApi,
   type BrowseItem,
   type BrowseList,
   BrowseSession,
+  canQueue,
   filterItems,
   type Hierarchy,
   PAGE,
+  playedFor,
   playlistCovers,
   itemId,
   searcher,
 } from "../browse";
 import { findCovers, type LibraryPictures, libraryPictures } from "../covers";
-import { ACTION_ICONS, iconFor, isService } from "../icons";
+import { iconFor, isService, tileFor } from "../icons";
+import { isAlbumList, linkable } from "../music";
 import type { Roon } from "../roon";
 import { explain, showFailure } from "../run";
 import { useRoon } from "../use-roon";
-import { noZone, type Zone } from "../view";
+import { noZone } from "../view";
+import { ToggleCovers, useHasCovers } from "./album-view";
+import { CreateQuicklink } from "./create-quicklink";
+import { MoreActions } from "./more-actions";
 import { NotConnected } from "./not-connected";
+import { type CurrentZone, useCurrentZone, ZoneDropdown } from "./zone-dropdown";
 
 type Shared = {
   api: BrowseApi;
+  hierarchy: Hierarchy;
   session: BrowseSession;
   search: ReturnType<typeof searcher>;
   imageUrl: Roon["imageUrl"];
   library: () => Promise<LibraryPictures>;
-  // Where music goes, or why it can go nowhere.
-  target: () => Zone | string;
+  // Where music goes. Kept while the connection is lost, so that playing something then reports that and not a missing zone.
+  current: CurrentZone;
+  // The text of the search that led to what is shown.
+  query?: string;
 };
 type Connected = { shared: Shared; isOffline: boolean; isConnected: boolean };
-// Search results come with the session they belong to.
-type Level = { list?: BrowseList; items: BrowseItem[]; session?: BrowseSession };
-
-// Roon's own names for what can be done with music besides playing it now.
-const MORE_ACTIONS: { name: string; title: string; done: string; key: Keyboard.KeyEquivalent }[] = [
-  { name: "Add Next", title: "Play Next", done: "Plays next", key: "n" },
-  { name: "Queue", title: "Add to Queue", done: "Added to the queue", key: "a" },
-  { name: "Start Radio", title: "Start Radio", done: "Started radio", key: "r" },
-];
+// Search results come with the session and the text they belong to.
+type Level = { list?: BrowseList; items: BrowseItem[]; session?: BrowseSession; query?: string };
 
 type Empty = { title: string; description: string };
 type BrowserProps = { hierarchy: Hierarchy; placeholder: string; initialText?: string; empty?: Empty };
 
 export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserProps) {
-  const { roon, zone, chosen, isLoading } = useRoon();
-  const target = useRef<Zone | string>("");
-  // Kept while the connection is lost, so that playing something then reports that and not a missing zone.
-  if (roon) target.current = zone ?? noZone(roon.zones, chosen);
+  const state = useRoon();
+  const { roon, isLoading } = state;
+  const current = useCurrentZone(state);
 
   const connected = useRef(false);
   connected.current ||= !!roon;
@@ -57,10 +59,11 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
     () => {
       if (!roon) return undefined;
       let library: Promise<LibraryPictures> | undefined;
-      const zoneId = () => (typeof target.current === "string" ? undefined : target.current.zone_id);
+      const zoneId = () => current.get().zone?.zone_id;
       const newSession = () => new BrowseSession(roon, hierarchy, zoneId);
       return {
         api: roon,
+        hierarchy,
         session: newSession(),
         search: searcher(newSession),
         imageUrl: roon.imageUrl,
@@ -70,7 +73,7 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
             library = undefined;
             throw error;
           })),
-        target: () => target.current,
+        current,
       };
     },
     // `roon` changes with every zone update, but its functions stay valid, so the browsing position is kept.
@@ -116,7 +119,7 @@ function Search({ initialText = "", ...props }: Omit<BrowserProps, "hierarchy"> 
       query={query}
       isTyping={text.trim() !== query}
       onQuery={setText}
-      load={async ({ search }, isStale) => (query ? search(query, isStale) : { items: [] })}
+      load={async ({ search }, isStale) => (query ? { ...(await search(query, isStale)), query } : { items: [] })}
     />
   );
 }
@@ -181,9 +184,9 @@ function LevelView(props: {
     };
   }, [shared, query, attempt]);
 
-  const { list, items, session } = level;
+  const { list, items, session, query: searched } = level;
   // What is on screen keeps working while the next search runs.
-  const own = useMemo(() => shared && session && { ...shared, session }, [shared, session]) ?? shared;
+  const own = useMemo(() => shared && session && { ...shared, session, query: searched }, [shared, session]) ?? shared;
   const [covers, setCovers] = useState(new Map<string, string>());
   const hasPlaylists = !inService && list?.title.toLowerCase() === "playlists";
   useEffect(() => {
@@ -265,14 +268,15 @@ function LevelView(props: {
 
   const play = async (item: BrowseItem, wanted?: string, done?: string) => {
     // Read once, so that the message names the zone the music goes to.
-    const zone = own!.target();
-    if (typeof zone === "string") return showFailure(zone);
+    const { zone, zones, chosen } = own!.current.get();
+    if (!zone) return showFailure(noZone(zones, chosen));
     const toast = await showToast({ style: Toast.Style.Animated, title: item.title });
     try {
       // The keys of the closed list no longer work, so a press from before it was back takes the same item in the new one.
       const next = await reopening.current;
       const current = next?.items.find((other) => itemId(other) === itemId(item)) ?? item;
-      const action = await own!.session.play(current, list!.level, zone.zone_id, wanted);
+      const played = playedFor(current, next?.items ?? items, wanted);
+      const action = await own!.session.play(played, list!.level, zone.zone_id, wanted);
       toast.style = Toast.Style.Success;
       toast.message = `${done ?? action} in ${zone.display_name}`;
       if (item.hint === "action" && list!.level) await reopen();
@@ -280,6 +284,9 @@ function LevelView(props: {
       await showFailure(error);
     }
   };
+
+  const isAlbums = useMemo(() => !onQuery && isAlbumList(items), [items]);
+  const hasCovers = useHasCovers() && isAlbums;
 
   const actionsFor = (item: BrowseItem) => {
     const isAction = item.hint === "action";
@@ -308,23 +315,21 @@ function LevelView(props: {
         }
       />
     );
-    if (isAction) return playNow;
+    const { hierarchy, current, query: search } = own!;
+    const music = linkable(item, list!, { hierarchy, inService, search });
+    const link = music ? (
+      <ActionPanel.Section key="link">
+        <CreateQuicklink music={music} zones={current.get().zones} />
+      </ActionPanel.Section>
+    ) : null;
+    if (isAction) return [playNow, link];
     // Categories such as Albums have no picture and nothing to queue.
     const more =
       item.hint === "action_list" || item.image_key ? (
-        <ActionPanel.Section key="more">
-          {MORE_ACTIONS.map(({ name, title, done, key }) => (
-            <Action
-              key={name}
-              title={title}
-              icon={ACTION_ICONS[name]}
-              shortcut={{ modifiers: ["cmd", "shift"], key }}
-              onAction={() => play(item, name, done)}
-            />
-          ))}
-        </ActionPanel.Section>
+        <MoreActions key="more" canQueue={canQueue(item, items)} onAction={(name, done) => play(item, name, done)} />
       ) : null;
-    return item.hint === "action_list" ? [playNow, open, more] : [open, playNow, more];
+    const view = isAlbums ? <ToggleCovers key="view" /> : null;
+    return item.hint === "action_list" ? [playNow, open, more, link, view] : [open, playNow, more, link, view];
   };
 
   // Search has its own command, so entries that ask for text are left out.
@@ -335,32 +340,92 @@ function LevelView(props: {
   const shown = found.slice(0, visible);
   const isEmpty = !!list && !items.length && !isLoading;
   const hasNoAlbums = list?.subtitle === "0 Albums";
-  return (
-    <List
-      isLoading={!isOffline && (isLoading || isTyping)}
-      navigationTitle={title}
-      searchBarPlaceholder={placeholder}
-      filtering={false}
-      onSearchTextChange={
-        onQuery ??
-        ((text) => {
-          setFilter(text);
-          setVisible(PAGE);
-        })
+  const view = {
+    isLoading: !isOffline && (isLoading || isTyping),
+    navigationTitle: title,
+    searchBarPlaceholder: placeholder,
+    searchBarAccessory: shared && <ZoneDropdown current={shared.current} />,
+    filtering: false,
+    onSearchTextChange:
+      onQuery ??
+      ((text: string) => {
+        setFilter(text);
+        setVisible(PAGE);
+      }),
+    throttle: !!onQuery,
+    pagination: {
+      pageSize: PAGE,
+      hasMore: visible < found.length || (!filter.trim() && !isComplete),
+      onLoadMore: loadMore,
+    },
+  };
+  const rows = shown.map((item, index) => ({
+    // Not the item key, which changes when the list is loaded again, and the selection would go back to the top.
+    key: `${itemId(item)}-${index}`,
+    item,
+    // The albums of an artist all name that artist again.
+    subtitle: item.subtitle === list?.title ? undefined : (item.subtitle ?? undefined),
+    actions: item.item_key ? <ActionPanel>{actionsFor(item)}</ActionPanel> : undefined,
+  }));
+  const nothing = isOffline ? (
+    <NotConnected />
+  ) : failure && !isLoading && !isTyping ? (
+    <List.EmptyView
+      icon={Icon.Warning}
+      title="Could Not Load"
+      description={failure}
+      actions={
+        <ActionPanel>
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+        </ActionPanel>
       }
-      throttle={!!onQuery}
-      pagination={{
-        pageSize: PAGE,
-        hasMore: visible < found.length || (!filter.trim() && !isComplete),
-        onLoadMore: loadMore,
-      }}
-    >
-      {shown.map((item, index) => (
+    />
+  ) : (
+    <List.EmptyView
+      icon={Icon.MagnifyingGlass}
+      title={
+        onQuery && !query && !isTyping
+          ? "Search Roon"
+          : isLoading || isTyping
+            ? onQuery
+              ? "Searching"
+              : "Loading"
+            : isEmpty && empty
+              ? empty.title
+              : "Nothing Found"
+      }
+      description={isEmpty ? empty?.description : undefined}
+    />
+  );
+
+  // Raycast keeps the typed text when one takes the place of the other.
+  if (hasCovers) {
+    return (
+      <Grid {...view} columns={5} fit={Grid.Fit.Fill}>
+        {rows.map(({ key, item, subtitle, actions }) => (
+          <Grid.Item
+            key={key}
+            title={item.title}
+            subtitle={subtitle}
+            // A tile cuts long titles off.
+            content={{
+              value: tileFor(item, shared!.imageUrl),
+              tooltip: [item.title, item.subtitle].filter(Boolean).join("\n"),
+            }}
+            actions={actions}
+          />
+        ))}
+        {nothing}
+      </Grid>
+    );
+  }
+  return (
+    <List {...view}>
+      {rows.map(({ key, item, subtitle, actions }) => (
         <List.Item
-          // Not the item key, which changes when the list is loaded again, and the selection would go back to the top.
-          key={`${itemId(item)}-${index}`}
+          key={key}
           title={item.title}
-          subtitle={item.subtitle ?? undefined}
+          subtitle={subtitle}
           accessories={hasNoAlbums ? [{ text: "No albums in your library" }] : undefined}
           icon={iconFor(
             { ...item, image_key: item.image_key ?? covers.get(itemId(item)) },
@@ -368,39 +433,10 @@ function LevelView(props: {
             shared!.imageUrl,
             inService,
           )}
-          actions={item.item_key ? <ActionPanel>{actionsFor(item)}</ActionPanel> : undefined}
+          actions={actions}
         />
       ))}
-      {isOffline ? (
-        <NotConnected />
-      ) : failure && !isLoading && !isTyping ? (
-        <List.EmptyView
-          icon={Icon.Warning}
-          title="Could Not Load"
-          description={failure}
-          actions={
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
-            </ActionPanel>
-          }
-        />
-      ) : (
-        <List.EmptyView
-          icon={Icon.MagnifyingGlass}
-          title={
-            onQuery && !query && !isTyping
-              ? "Search Roon"
-              : isLoading || isTyping
-                ? onQuery
-                  ? "Searching"
-                  : "Loading"
-                : isEmpty && empty
-                  ? empty.title
-                  : "Nothing Found"
-          }
-          description={isEmpty ? empty?.description : undefined}
-        />
-      )}
+      {nothing}
     </List>
   );
 }

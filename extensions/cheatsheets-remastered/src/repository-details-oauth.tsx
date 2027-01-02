@@ -148,7 +148,7 @@ No cheatsheets found. Use the **Sync Repository** action to fetch cheatsheet fil
               title="Copy Clone URL"
               content={`git clone ${repo.url}.git`}
               icon={Icon.Terminal}
-              shortcut={shortcut("c", true)}
+              shortcut={shortcut("g", true)}
             />
             <Action
               title="Sync Repository"

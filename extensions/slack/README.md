@@ -10,6 +10,8 @@ This Raycast extension is the perfect companion for Slack users. It allows you t
 - Set your presence status
 - Set your status
 
+The Slack icon uses a light or charcoal background to match the Raycast theme.
+
 ## Opening channels and direct messages
 
 The **Open Links In** extension preference defaults to **Automatic**, which uses the Slack app when detected. If channels open in your browser despite Slack being installed, choose **Slack App**. Choose **Browser** to always use the web client. Native links use the system's registered `slack://` handler, so Slack must be installed to use **Slack App**.

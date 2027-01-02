@@ -1,12 +1,17 @@
+import { Data } from "effect";
 import { ERROR_CODES } from "teak-sdk";
 
 /**
- * The SDK's codes, and the extension's own: no local API running, a folder name that is taken (the API's CONFLICT on create), and
- * a browser sign-in that has expired or was disconnected.
+ * The SDK's codes, and the extension's own: no local API running, a file that
+ * can't be read, a folder name that is taken (the API's CONFLICT on create), a
+ * browser sign-in that has expired or was disconnected, and one that changed
+ * accounts while a request was on its way.
  */
 const KNOWN_ERROR_CODES = [
   ...ERROR_CODES,
+  "ACCOUNT_CHANGED",
   "DEV_API_UNAVAILABLE",
+  "FILE_UNREADABLE",
   "FOLDER_EXISTS",
   "SIGN_IN_REQUIRED",
 ] as const;
@@ -24,6 +29,10 @@ const getErrorMessage = (code: RaycastApiErrorCode): string => {
     case "UNAUTHORIZED":
     case "SIGN_IN_REQUIRED":
       return "Your Teak sign-in has expired or was disconnected. Sign in again to continue.";
+    case "ACCOUNT_CHANGED":
+      return "Your Teak account changed since you started, so this stopped.";
+    case "CARD_LIMIT_REACHED":
+      return "Your free plan is full. Upgrade to Pro in Teak to save more cards.";
     case "RATE_LIMITED":
       return "Too many requests right now. Please wait a moment and try again.";
     case "NETWORK_ERROR":
@@ -32,6 +41,8 @@ const getErrorMessage = (code: RaycastApiErrorCode): string => {
       return "Teak API is missing required configuration.";
     case "DEV_API_UNAVAILABLE":
       return "Local Teak API is not running.";
+    case "FILE_UNREADABLE":
+      return "A file couldn't be read. It may have been moved or deleted.";
     case "NOT_FOUND":
       return "Teak could not find the requested resource.";
     case "INVALID_INPUT":
@@ -63,15 +74,19 @@ export const toErrorCode = (
 ): RaycastApiErrorCode =>
   isKnownErrorCode(payloadCode) ? payloadCode : fallback;
 
-export class RaycastApiError extends Error {
-  code: RaycastApiErrorCode;
-  status?: number;
+export class RaycastApiError extends Data.TaggedError("RaycastApiError")<{
+  readonly code: RaycastApiErrorCode;
+  readonly message: string;
+  readonly status?: number;
+}> {
+  override readonly name = "RaycastApiError";
 
   constructor(code: RaycastApiErrorCode, status?: number) {
-    super(getErrorMessage(code));
-    this.name = "RaycastApiError";
-    this.code = code;
-    this.status = status;
+    super({
+      code,
+      message: getErrorMessage(code),
+      ...(status === undefined ? {} : { status }),
+    });
   }
 }
 

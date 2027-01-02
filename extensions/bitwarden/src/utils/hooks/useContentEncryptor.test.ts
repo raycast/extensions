@@ -20,6 +20,6 @@ describe("useContentEncryptor", () => {
   it("should not decrypt with the wrong initialization vector", () => {
     const { encrypt, decrypt } = useContentEncryptor();
     const { content } = encrypt("something");
-    expect(() => decrypt(content, "wrongiv")).toThrowError();
+    expect(() => decrypt(content, "wrongiv")).toThrow();
   });
 });

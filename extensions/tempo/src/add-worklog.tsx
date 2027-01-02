@@ -12,8 +12,9 @@ import {
   LaunchType,
 } from "@raycast/api";
 import { showFailureToast, useCachedState } from "@raycast/utils";
+import { basename } from "path";
 import { useState, useEffect, useRef } from "react";
-import { fetchFromTempoAPI } from "./services/tempo.service";
+import { fetchAllFromTempoAPI, fetchFromTempoAPI } from "./services/tempo.service";
 import {
   getAssignedIssues,
   getProjectIssues,
@@ -41,6 +42,7 @@ type Values = {
   customDate?: string;
   timeSpent: string;
   remainingEstimate?: string;
+  account?: string;
   useTimeRange?: boolean;
   startTime?: string;
   endTime?: string;
@@ -50,6 +52,29 @@ const USE_TIME_RANGE_STORAGE_KEY = "add-worklog-use-time-range";
 
 type TempoGlobalConfiguration = {
   remainingEstimateOptional?: boolean;
+};
+
+type TempoWorkAttribute = {
+  key: string;
+  type: string;
+  required: boolean;
+};
+
+type TempoAccount = {
+  id: number;
+  key: string;
+  name: string;
+  global: boolean;
+  status: string;
+};
+
+type TempoAccountLinks = {
+  results: { account: { self: string } }[];
+};
+
+type RequiredAccount = {
+  attributeKey: string;
+  accounts: TempoAccount[];
 };
 
 function IssueSelector({ onSelect }: { onSelect: (issueKey: string) => void }) {
@@ -247,6 +272,45 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
   const [isRemainingEstimateRequired, setIsRemainingEstimateRequired] = useState(false);
   const [remainingEstimate, setRemainingEstimate] = useState("");
   const hasEditedRemainingEstimate = useRef(false);
+  const [requiredAccount, setRequiredAccount] = useState<RequiredAccount | null>(null);
+  const requiredAccountPromise = useRef<Promise<RequiredAccount | null>>(Promise.resolve(null));
+
+  async function loadRequiredAccount(attributeKey: string, projectId: string): Promise<RequiredAccount> {
+    try {
+      const [accounts, links] = await Promise.all([
+        fetchAllFromTempoAPI<TempoAccount>("/accounts"),
+        fetchFromTempoAPI(`/account-links/project/${projectId}`, {
+          signal: AbortSignal.timeout(10_000),
+        }) as Promise<TempoAccountLinks>,
+      ]);
+      // Links only reference accounts by URL, which ends with the account key or id
+      const linkedAccounts = new Set(links.results.map(({ account }) => decodeURIComponent(basename(account.self))));
+      // Like Tempo, only offer open accounts that are global or linked to the project of the issue
+      const availableAccounts = accounts.filter(
+        ({ id, key, global, status }) =>
+          status === "OPEN" && (global || linkedAccounts.has(key) || linkedAccounts.has(String(id))),
+      );
+      if (availableAccounts.length === 0) {
+        throw new Error("Your Tempo workspace requires an account, but no open account is available for this issue");
+      }
+      const requiredAccount = { attributeKey, accounts: availableAccounts };
+      setRequiredAccount(requiredAccount);
+      return requiredAccount;
+    } catch (error) {
+      const isForbidden = error instanceof Error && error.message.startsWith("Tempo API error: 403");
+      throw isForbidden
+        ? new Error("Your Tempo workspace requires an account. Use a Tempo API token with access to the Accounts scope")
+        : error;
+    }
+  }
+
+  // Resolves to null when no account is required, and rejects when that is unknown or no account can be offered
+  async function checkRequiredAccount(issuePromise: Promise<JiraIssue | null>): Promise<RequiredAccount | null> {
+    const attributes = await fetchAllFromTempoAPI<TempoWorkAttribute>("/work-attributes");
+    const attribute = attributes.find(({ type, required }) => type === "ACCOUNT" && required);
+    const issue = attribute && (await issuePromise);
+    return issue ? loadRequiredAccount(attribute.key, issue.fields.project.id) : null;
+  }
 
   // Fetch details of the selected issue
   useEffect(() => {
@@ -262,9 +326,11 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
               remainingEstimateSeconds === undefined ? "" : formatDuration(remainingEstimateSeconds),
             );
           }
+          return issue;
         })
         .catch((error) => {
           console.error("Failed to load issue:", error);
+          return null;
         });
 
       const configPromise = fetchFromTempoAPI("/globalconfiguration")
@@ -277,7 +343,12 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
           setIsRemainingEstimateRequired(false);
         });
 
-      await Promise.all([issuePromise, configPromise]);
+      requiredAccountPromise.current = checkRequiredAccount(issuePromise);
+      const accountPromise = requiredAccountPromise.current.catch((error) =>
+        showFailureToast(error, { title: "Failed to load account settings" }),
+      );
+
+      await Promise.all([issuePromise, configPromise, accountPromise]);
       setIsLoading(false);
     }
     loadIssue();
@@ -398,6 +469,27 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
         return;
       }
 
+      // The form can be submitted before the accounts are loaded
+      let requiredAccount: RequiredAccount | null;
+      try {
+        // If loading failed, try again so the user doesn't have to reopen the form
+        requiredAccount = await requiredAccountPromise.current.catch(() => {
+          requiredAccountPromise.current = checkRequiredAccount(Promise.resolve(issue));
+          return requiredAccountPromise.current;
+        });
+      } catch (error) {
+        await showFailureToast(error, { title: "Worklog not added: failed to load account settings" });
+        return;
+      }
+      if (requiredAccount && !values.account) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Account required",
+          message: "Your Tempo workspace requires an account for new worklogs",
+        });
+        return;
+      }
+
       // Get the current user's account ID
       const jiraAccountId = await getCurrentUserAccountId();
 
@@ -411,6 +503,7 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
           startTime,
           description: values.description || "",
           ...(remainingEstimateSeconds !== undefined ? { remainingEstimateSeconds } : {}),
+          ...(requiredAccount ? { attributes: [{ key: requiredAccount.attributeKey, value: values.account }] } : {}),
         }),
       });
 
@@ -496,6 +589,14 @@ function WorklogForm({ issueKey, onSuccess }: { issueKey: string; onSuccess: () 
             setRemainingEstimate(value);
           }}
         />
+      )}
+      {requiredAccount && (
+        <Form.Dropdown id="account" title="Account" info="Required by your Tempo workspace">
+          <Form.Dropdown.Item value="" title="Select an account" />
+          {requiredAccount.accounts.map(({ key, name }) => (
+            <Form.Dropdown.Item key={key} value={key} title={`${name} (${key})`} />
+          ))}
+        </Form.Dropdown>
       )}
       <Form.Dropdown id="date" title="Date" value={selectedDate} onChange={setSelectedDate}>
         {Array.from({ length: 7 }, (_, i) => {

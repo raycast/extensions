@@ -4,6 +4,9 @@
   "description": "Launch apps, open URLs and run commands with Vim-style leader key shortcut sequences in nested groups, with Leader Key config import.",
   "icon": "icon.png",
   "author": "akshay_k",
+  "contributors": [
+    "0xdhrv"
+  ],
   "categories": [
     "Productivity",
     "System"

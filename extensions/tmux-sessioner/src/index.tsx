@@ -5,6 +5,7 @@ import {
   confirmAlert,
   Icon,
   launchCommand,
+  LaunchProps,
   LaunchType,
   List,
   showToast,
@@ -25,7 +26,10 @@ import {
 import { checkTerminalSetup } from "./utils/terminalUtils";
 import { getTerminalCapabilities, type TerminalCapabilities } from "./utils/terminalLaunchUtils";
 
-export default function Command() {
+export default function Command({ launchContext }: LaunchProps<{ launchContext: { sessionId: string } }>) {
+  const requestedId = launchContext?.sessionId;
+  const [awaitingTarget, setAwaitingTarget] = useState(Boolean(requestedId));
+  const [loadError, setLoadError] = useState<string>();
   const [sessions, setSessions] = useState<Array<TmuxSession>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isTerminalSetup, setIsTerminalSetup] = useState(false);
@@ -81,17 +85,21 @@ export default function Command() {
     deleteSession(session.name, setIsLoading, () => setSessions(sessions.filter((s) => s.name !== session.name)));
   };
 
-  const setupListSesssions = () => {
-    getAllSessionsWithInfo((error, sessions) => {
-      if (error) {
-        console.error(`exec error: ${error}`);
-        setIsLoading(false);
-        return;
+  const setupListSesssions = async () => {
+    setIsLoading(true);
+    try {
+      const nextSessions = await getAllSessionsWithInfo();
+      if (awaitingTarget && nextSessions.some((session) => session.id === requestedId)) {
+        setAwaitingTarget(false);
       }
-
-      setSessions(sessions);
+      setSessions(nextSessions);
+      setLoadError(undefined);
+    } catch (error) {
+      setSessions([]);
+      setLoadError((error as Error).message);
+    } finally {
       setIsLoading(false);
-    });
+    }
   };
 
   useEffect(() => {
@@ -114,8 +122,6 @@ export default function Command() {
       return;
     }
 
-    // List down all tmux session
-    setIsLoading(true);
     setupListSesssions();
   }, [isTerminalSetup]);
 
@@ -131,17 +137,40 @@ export default function Command() {
     }
   }, [isTerminalSetup, isLoading]);
 
+  const missing = awaitingTarget && !isLoading;
+  const selectedId = sessions.find((session) => session.id === requestedId)?.id;
+  const visibleSessions = missing ? [] : sessions;
+
   return (
     <>
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} selectedItemId={selectedId}>
         <List.EmptyView
           icon={Icon.Terminal}
-          title="No Tmux Sessions"
-          description="Create one with the Create New Session command, or start tmux in your terminal."
+          title={
+            loadError ? "Could Not Load Sessions" : missing ? "Session Is No Longer Available" : "No Tmux Sessions"
+          }
+          description={
+            loadError ??
+            (missing
+              ? "Show all sessions to choose another one."
+              : "Create one with the Create New Session command, or start tmux in your terminal.")
+          }
+          actions={
+            loadError ? (
+              <ActionPanel>
+                <Action title="Retry" onAction={setupListSesssions} />
+              </ActionPanel>
+            ) : missing ? (
+              <ActionPanel>
+                <Action title="Show All Sessions" onAction={() => setAwaitingTarget(false)} />
+              </ActionPanel>
+            ) : undefined
+          }
         />
-        {sessions.map((session) => (
+        {visibleSessions.map((session) => (
           <List.Item
-            key={session.name}
+            key={session.id}
+            id={session.id}
             icon={Icon.Terminal}
             title={session.name}
             accessories={[

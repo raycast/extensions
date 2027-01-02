@@ -12,11 +12,11 @@
  * Run automatically via the prebuild / predev npm lifecycle hooks.
  */
 
-import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
@@ -35,16 +35,15 @@ if (!existsSync(vendorDir)) mkdirSync(vendorDir, { recursive: true });
 // in a CJS bundle causes esbuild to emit `createRequire(import.meta.url)`
 // which is undefined in a CJS context. Converting to CJS avoids this entirely.
 
-const esbuild = path.join(root, "node_modules/.bin/esbuild");
 const wasmJsSrc = path.join(wasmPkgDir, "oxvg_wasm.js");
 const wasmJsDst = path.join(vendorDir, "oxvg-wasm.cjs");
 
-execFileSync(esbuild, [
-  wasmJsSrc,
-  "--format=cjs",
-  "--platform=node",
-  `--outfile=${wasmJsDst}`,
-]);
+buildSync({
+  entryPoints: [wasmJsSrc],
+  format: "cjs",
+  platform: "node",
+  outfile: wasmJsDst,
+});
 
 // ── 3. Copy the TypeScript declarations ──────────────────────────────────────
 

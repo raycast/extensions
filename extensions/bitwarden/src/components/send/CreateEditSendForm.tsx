@@ -98,13 +98,13 @@ export const CreateEditSendForm = ({
       const result = await onSave(type, values);
 
       if (shouldCopyOnSave) {
-        await Clipboard.copy(result.accessUrl);
+        await Clipboard.copy(result.accessUrl, { concealed: true });
         toast.message = "URL copied to clipboard";
       } else {
         toast.primaryAction = {
           title: "Copy URL",
           onAction: async () => {
-            await Clipboard.copy(result.accessUrl);
+            await Clipboard.copy(result.accessUrl, { concealed: true });
             toast.message = "URL copied to clipboard";
           },
         };

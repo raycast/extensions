@@ -11,25 +11,23 @@ import {
 } from "@raycast/api";
 import { Story, StorySlim, StorySearchResult } from "@useshortcut/client";
 import { getMemberName, getStoryColor } from "../helpers/storyHelpers";
-import { useGroups, useIterations, useLabelsMap, useMemberInfo, useMemberMap, useStoryWorkflow } from "../hooks";
+import { Workspace } from "../hooks";
 
 import shortcut from "../utils/shortcut";
 import StoryForm from "./StoryForm";
 
 export default function StoryActions({
   story,
+  workspace,
   mutate,
 }: {
   story?: Story | StorySlim | StorySearchResult;
+  workspace: Workspace;
   mutate: () => void;
 }) {
-  const { data: memberInfo } = useMemberInfo();
-  const { data: iterations } = useIterations();
-  const memberMap = useMemberMap();
-  const labelsMap = useLabelsMap();
+  const { memberInfo, iterations, groups: teams, memberMap, labelsMap, workflowMap } = workspace;
   const { pop } = useNavigation();
-  const workflow = useStoryWorkflow(story);
-  const { data: teams } = useGroups();
+  const workflow = story && workflowMap[story.workflow_id];
 
   const storyUpdateAction = (updater: () => Promise<any>) => async () => {
     try {
@@ -241,7 +239,8 @@ export default function StoryActions({
                     onAction={storyUpdateAction(() =>
                       shortcut.updateStory(story.id, {
                         labels: newLabelIds.map((id) => {
-                          const label = labelsMap[id];
+                          // The story can have a label created after the map was loaded
+                          const label = labelsMap[id] ?? story.labels.find((label) => label.id === id);
 
                           return {
                             name: label.name,

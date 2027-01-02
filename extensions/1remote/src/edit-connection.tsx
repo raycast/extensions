@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
-import { Connection, duplicateConnection, updateConnection } from "./lib/one-remote";
+import { showFailureToast, useForm } from "@raycast/utils";
+import { Connection, duplicateConnection, EditableFields, updateConnection } from "./lib/one-remote";
 
 interface EditFormValues {
   DisplayName: string;
@@ -15,8 +15,11 @@ interface EditFormValues {
 
 interface Props {
   connection: Connection;
-  onSaved: () => void;
+  dbPath: string;
+  refreshList: () => void;
 }
+
+const requireName = (value: string | undefined) => (value?.trim() ? undefined : "The item is required");
 
 function parseTags(value: string) {
   return [
@@ -29,23 +32,44 @@ function parseTags(value: string) {
   ];
 }
 
-export default function EditConnectionForm({ connection, onSaved }: Props) {
+const withoutCarriageReturns = (text: string) => text.replace(/\r\n?/g, "\n");
+
+// Raycast leaves out fields that are not shown, and may return a note with other line breaks than 1Remote stored.
+function getChangedFields(values: Partial<EditFormValues>, initialValues: EditFormValues): Partial<EditableFields> {
+  const changed: Partial<EditableFields> = {};
+  for (const key of ["DisplayName", "Address", "Port", "UserName", "Domain", "ColorHex"] as const) {
+    const value = values[key];
+    if (value === undefined || value === initialValues[key]) continue;
+    if (value.trim() !== initialValues[key]) changed[key] = value.trim();
+  }
+  if (values.Tags !== undefined && values.Tags !== initialValues.Tags) {
+    const tags = parseTags(values.Tags);
+    if (tags.join(", ") !== initialValues.Tags) changed.Tags = tags;
+  }
+  if (values.Note !== undefined && withoutCarriageReturns(values.Note) !== withoutCarriageReturns(initialValues.Note)) {
+    changed.Note = values.Note;
+  }
+  return changed;
+}
+
+export default function EditConnectionForm({ connection, dbPath, refreshList }: Props) {
   const { pop } = useNavigation();
   const hasDomain = typeof connection.json.Domain === "string";
+  const initialValues: EditFormValues = {
+    DisplayName: connection.name,
+    Address: connection.address,
+    Port: connection.port,
+    UserName: connection.userName,
+    Domain: (connection.json.Domain as string | undefined) ?? "",
+    Tags: connection.tags.join(", "),
+    Note: connection.note,
+    ColorHex: connection.json.ColorHex ?? "",
+  };
 
   const { handleSubmit, itemProps } = useForm<EditFormValues>({
-    initialValues: {
-      DisplayName: connection.name,
-      Address: connection.address,
-      Port: connection.port,
-      UserName: connection.userName,
-      Domain: (connection.json.Domain as string | undefined) ?? "",
-      Tags: connection.tags.join(", "),
-      Note: connection.note,
-      ColorHex: connection.json.ColorHex ?? "",
-    },
+    initialValues,
     validation: {
-      DisplayName: FormValidation.Required,
+      DisplayName: requireName,
       Port: (value) =>
         value && (!/^\d{1,5}$/.test(value) || Number(value) < 1 || Number(value) > 65535)
           ? "Port must be a number between 1 and 65535"
@@ -55,24 +79,22 @@ export default function EditConnectionForm({ connection, onSaved }: Props) {
     },
     async onSubmit(values) {
       try {
-        await updateConnection(connection.id, {
-          DisplayName: values.DisplayName.trim(),
-          Address: values.Address.trim(),
-          Port: values.Port.trim(),
-          UserName: values.UserName.trim(),
-          Domain: hasDomain ? values.Domain.trim() : undefined,
-          Tags: parseTags(values.Tags),
-          Note: values.Note,
-          ColorHex: values.ColorHex.trim(),
-        });
+        const changed = getChangedFields(values, initialValues);
+        if (Object.keys(changed).length === 0) {
+          await showToast({ style: Toast.Style.Success, title: "No changes to save" });
+          pop();
+          return;
+        }
+        await updateConnection(dbPath, connection.id, changed);
         await showToast({
           style: Toast.Style.Success,
           title: "Connection saved",
           message: "1Remote picks it up within about 20 seconds",
         });
-        onSaved();
+        refreshList();
         pop();
       } catch (error) {
+        refreshList();
         await showFailureToast(error, { title: "Could not save connection" });
       }
     },
@@ -101,18 +123,19 @@ export default function EditConnectionForm({ connection, onSaved }: Props) {
   );
 }
 
-export function DuplicateConnectionForm({ connection, onSaved }: Props) {
+export function DuplicateConnectionForm({ connection, dbPath, refreshList }: Props) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ DisplayName: string }>({
     initialValues: { DisplayName: `${connection.name} (copy)` },
-    validation: { DisplayName: FormValidation.Required },
+    validation: { DisplayName: requireName },
     async onSubmit(values) {
       try {
-        await duplicateConnection(connection, values.DisplayName.trim());
+        await duplicateConnection(dbPath, connection.id, values.DisplayName.trim());
         await showToast({ style: Toast.Style.Success, title: "Connection duplicated" });
-        onSaved();
+        refreshList();
         pop();
       } catch (error) {
+        refreshList();
         await showFailureToast(error, { title: "Could not duplicate connection" });
       }
     },

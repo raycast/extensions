@@ -14,4 +14,4 @@ This command acts on the current clipboard content and, based on a preference se
 
 ### Optimize SVG Files
 
-This command optimizes one or multiple SVG files based on the current Finder selection. The new files are created at the same Finder location as the original files.
+This command optimizes one or multiple SVG files based on the current Finder or File Explorer selection. The new files are created in the same folder as the original files.

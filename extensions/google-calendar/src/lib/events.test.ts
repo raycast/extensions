@@ -1,7 +1,39 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { calendar_v3 } from "@googleapis/calendar";
 import type { EventWithLabel } from "./calendar-resources";
-import { applyImportedEventLabel, buildAllDayDateRange, buildEventResource, serializeEvent } from "./events";
+import {
+  addOrganizer,
+  applyImportedEventLabel,
+  buildAllDayDateRange,
+  buildEventResource,
+  serializeEvent,
+} from "./events";
+
+describe("addOrganizer", () => {
+  const calendar = {
+    calendars: { get: async () => ({ data: { id: "me@example.com" } }) },
+  } as unknown as calendar_v3.Calendar;
+  const me = { email: "me@example.com", responseStatus: "accepted" };
+  const guest = { email: "guest@example.com" };
+
+  it("adds the organizer as an accepted guest on their primary calendar", async () => {
+    assert.deepEqual(await addOrganizer(calendar, "primary", [guest]), [me, guest]);
+    assert.deepEqual(await addOrganizer(calendar, "me@example.com", [guest]), [me, guest]);
+  });
+
+  it("lists the organizer once and keeps their response", async () => {
+    assert.deepEqual(await addOrganizer(calendar, "primary", [guest, { email: "Me@example.com" }]), [me, guest]);
+    const declined = { email: "me@example.com", responseStatus: "declined" };
+    assert.deepEqual(await addOrganizer(calendar, "primary", [guest, declined]), [declined, guest]);
+  });
+
+  it("leaves other calendars and events without guests alone", async () => {
+    assert.deepEqual(await addOrganizer(calendar, "team@group.calendar.google.com", [guest]), [guest]);
+    assert.deepEqual(await addOrganizer(calendar, "primary", []), []);
+    assert.equal(await addOrganizer(calendar, "primary", undefined), undefined);
+  });
+});
 
 describe("buildAllDayDateRange", () => {
   it("creates a one-day range with an exclusive next-day API end date", () => {

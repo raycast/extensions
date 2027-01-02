@@ -7,7 +7,7 @@ function CopyRuntimeErrorLog() {
     if (errorString.length === 0) {
       return showToast(Toast.Style.Success, "No errors to copy");
     }
-    await Clipboard.copy(errorString);
+    await Clipboard.copy(errorString, { concealed: true });
     await showToast(Toast.Style.Success, "Errors copied to clipboard");
     await confirmAlert({
       title: "Be careful with this information",

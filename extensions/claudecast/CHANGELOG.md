@@ -1,5 +1,9 @@
 # ClaudeCast Changelog
 
+## [Show the latest session name] - 2027-01-01
+
+- Browse Sessions now shows the latest custom name in the list and conversation heading, even when a session was renamed after its first 50 lines.
+
 ## [1.8.1] - 2026-11-04
 
 ### Fixed

@@ -12,7 +12,6 @@ export interface Entry {
   subtitle: string;
   type: GramWorkspaceType;
   isOpen?: boolean;
-  wsl?: { user: string | null; distro: string | null } | null;
 }
 
 /**
@@ -33,11 +32,7 @@ export function getEntry(workspace: Workspace): Entry | null {
   try {
     const primaryPath = getPrimaryPath(workspace);
 
-    const suffix = workspace.wsl
-      ? ` [WSL: ${workspace.wsl.distro}]`
-      : workspace.type === "remote"
-        ? " [SSH: " + workspace.host + "]"
-        : "";
+    const suffix = workspace.type === "remote" ? " [SSH: " + workspace.host + "]" : "";
 
     // For multi-folder workspaces, show all folder names comma-separated
     const title =
@@ -55,7 +50,6 @@ export function getEntry(workspace: Workspace): Entry | null {
       title,
       subtitle,
       isOpen: workspace.isOpen,
-      wsl: workspace.wsl,
     };
   } catch (error) {
     showFailureToast(error, { title: "Failed to get entry" });

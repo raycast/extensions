@@ -1,5 +1,9 @@
 # App Hopper Changelog
 
+## [New icon] - 2026-12-31
+
+- App Hopper has a new rabbit icon that is easier to recognize at small sizes.
+
 ## [Browser companion updates] - 2026-12-30
 
 - Firefox and Zen setup now verify the signed download against the version and checksum shipped with App Hopper.
