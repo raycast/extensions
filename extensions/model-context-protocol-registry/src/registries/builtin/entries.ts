@@ -8969,6 +8969,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://shipmail.to/api/mcp",
   },
   {
+    name: "signalbeam-careers",
+    title: "SignalBeam Careers Directory",
+    description:
+      "Find careers pages for up to 20 public employer domains. SignalBeam returns reviewed Greenhouse, Lever and Ashby links where available. Results do not include open jobs or vacancy counts. Free and read-only. No account or API key required.",
+    icon: "https://hiring.signalbeam.dev/icon.svg",
+    homepage: "https://hiring.signalbeam.dev/docs#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.18.3", "https://hiring.signalbeam.dev/mcp"],
+    },
+    remoteUrl: "https://hiring.signalbeam.dev/mcp",
+  },
+  {
+    name: "signalbeam-sitelens",
+    title: "SignalBeam SiteLens",
+    description:
+      "Check a public website you manage for visible technology, crawler rules and email DNS records (MX, SPF and DMARC), or get a company profile with links from its homepage. Free and read-only. No account or API key required.",
+    icon: "https://signalbeam.dev/icon.svg",
+    homepage: "https://signalbeam.dev/docs#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.18.3", "https://signalbeam.dev/mcp"],
+    },
+    remoteUrl: "https://signalbeam.dev/mcp",
+  },
+  {
     name: "sitelemetry",
     title: "Sitelemetry",
     description:
