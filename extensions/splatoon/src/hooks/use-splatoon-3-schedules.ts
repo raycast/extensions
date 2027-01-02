@@ -1,33 +1,22 @@
-import { useFetch } from "@raycast/utils";
 import { SPLATOON_3_API } from "../constants";
 import type { Mode, Schedule } from "../types/schedules";
 import type * as Splatoon3Api from "../types/splatoon-3-api-schedules";
-import { getUserAgent } from "../utils/get-user-agent";
+import { useSchedules } from "./use-schedules";
 
 function getGames(data: Splatoon3Api.Data, mode: Splatoon3Api.Mode) {
   switch (mode) {
     case "regular": {
       return data.regularSchedules.nodes.filter((schedule) => schedule.regularMatchSetting);
     }
-    case "ranked-open": {
-      return data.bankaraSchedules.nodes
-        .filter((schedule) => schedule.bankaraMatchSettings)
-        .map((schedule) => ({
-          ...schedule,
-          bankaraMatchSetting: schedule.bankaraMatchSettings.find(
-            (setting) => setting.bankaraMode === "OPEN",
-          ) as Splatoon3Api.BankaraMatchSetting,
-        })) as Splatoon3Api.BankaraScheduleSingleNode[];
-    }
+    case "ranked-open":
     case "ranked-series": {
-      return data.bankaraSchedules.nodes
-        .filter((schedule) => schedule.bankaraMatchSettings)
-        .map((schedule) => ({
-          ...schedule,
-          bankaraMatchSetting: schedule.bankaraMatchSettings.find(
-            (setting) => setting.bankaraMode === "CHALLENGE",
-          ) as Splatoon3Api.BankaraMatchSetting,
-        })) as Splatoon3Api.BankaraScheduleSingleNode[];
+      const bankaraMode = mode === "ranked-open" ? "OPEN" : "CHALLENGE";
+      return data.bankaraSchedules.nodes.flatMap((schedule) => {
+        const bankaraMatchSetting = schedule.bankaraMatchSettings?.find(
+          (setting) => setting.bankaraMode === bankaraMode,
+        );
+        return bankaraMatchSetting ? [{ ...schedule, bankaraMatchSetting }] : [];
+      });
     }
     case "x": {
       return data.xSchedules.nodes.filter((schedule) => schedule.xMatchSetting);
@@ -159,52 +148,50 @@ function getRuleWiki(mode: Splatoon3Api.Rule["rule"]) {
   }
 }
 
-export function useSplatoon3Schedules() {
-  return useFetch(`${SPLATOON_3_API}/schedules.json`, {
-    headers: { "User-Agent": getUserAgent() },
-    keepPreviousData: true,
-    parseResponse: async (response) => {
-      const data = ((await response.json()) as Splatoon3Api.Response).data;
+async function parseSchedules(response: Response): Promise<Schedule[]> {
+  const data = ((await response.json()) as Splatoon3Api.Response).data;
 
-      const modes: Splatoon3Api.Mode[] = ["regular", "ranked-open", "ranked-series", "x"];
-      const schedules: (Schedule | undefined)[] = modes.map((modeType) => {
-        const games = getGames(data, modeType);
+  const modes: Splatoon3Api.Mode[] = ["regular", "ranked-open", "ranked-series", "x"];
+  const schedules: (Schedule | undefined)[] = modes.map((modeType) => {
+    const games = getGames(data, modeType);
 
-        if (!games) {
-          return;
-        }
+    if (!games) {
+      return;
+    }
 
-        const mode: Mode = {
-          name: getModeName(modeType),
-          icon: getModeIcon(modeType),
-          wiki: getModeWiki(modeType),
-        };
+    const mode: Mode = {
+      name: getModeName(modeType),
+      icon: getModeIcon(modeType),
+      wiki: getModeWiki(modeType),
+    };
+
+    return {
+      mode,
+      detail: getModeDetail(modeType),
+      games: games.map((game) => {
+        const setting = getGameSetting(game, modeType);
 
         return {
+          from: new Date(game.startTime),
+          to: new Date(game.endTime),
+          stages: setting.vsStages.map((stage) => ({
+            name: stage.name,
+            image: stage.image.url,
+          })),
+          rule: {
+            name: setting.vsRule.name,
+            icon: getRuleIcon(setting.vsRule.rule),
+            wiki: getRuleWiki(setting.vsRule.rule),
+          },
           mode,
-          detail: getModeDetail(modeType),
-          games: games.map((game) => {
-            const setting = getGameSetting(game, modeType);
-
-            return {
-              from: new Date(game.startTime),
-              to: new Date(game.endTime),
-              stages: setting.vsStages.map((stage) => ({
-                name: stage.name,
-                image: stage.image.url,
-              })),
-              rule: {
-                name: setting.vsRule.name,
-                icon: getRuleIcon(setting.vsRule.rule),
-                wiki: getRuleWiki(setting.vsRule.rule),
-              },
-              mode,
-            };
-          }),
         };
-      });
-
-      return schedules.filter(Boolean) as Schedule[];
-    },
+      }),
+    };
   });
+
+  return schedules.filter(Boolean) as Schedule[];
+}
+
+export function useSplatoon3Schedules() {
+  return useSchedules(`${SPLATOON_3_API}/schedules.json`, parseSchedules);
 }
