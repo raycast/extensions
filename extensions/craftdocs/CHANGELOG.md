@@ -1,5 +1,9 @@
 # Craftdocs Changelog
 
+## [Quick Add Task] - {PR_MERGE_DATE}
+
+- Add a task to the Craft Inbox from Raycast using your existing Craft API connection.
+
 ## [AI Extension] - 2026-10-07
 
 - Added AI tools: list and manage spaces, search blocks, read documents and Daily Notes, create documents, and add content to any document or Daily Note.

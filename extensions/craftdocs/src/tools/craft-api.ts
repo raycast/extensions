@@ -1,5 +1,5 @@
-import { getPreferenceValues, Tool } from "@raycast/api";
-import { buildCraftApiUrl } from "../lib/aiTools";
+import { Tool } from "@raycast/api";
+import { requestCraftApi } from "../lib/aiTools";
 
 type Input = {
   /** HTTP method. */
@@ -51,28 +51,6 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * Comments: POST /comments {"comments":[{"blockId":"<id>","text":"..."}]}
  * Connection info: GET /connection
  */
-export default async function (input: Input) {
-  const { apiUrl, apiKey } = getPreferenceValues<Preferences>();
-
-  if (!apiUrl) {
-    throw new Error("The Craft API is not configured. Add the Craft API URL in the extension preferences.");
-  }
-
-  const url = buildCraftApiUrl(apiUrl, input.path, input.query);
-
-  const response = await fetch(url, {
-    method: input.method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    },
-    body: input.method === "GET" ? undefined : input.body,
-  });
-  const text = await response.text();
-
-  if (!response.ok) {
-    throw new Error(`Craft API ${response.status}: ${text}`);
-  }
-
-  return text;
+export default function (input: Input) {
+  return requestCraftApi(input);
 }
