@@ -1,0 +1,53 @@
+{
+  "name": "deadbolt-raycast",
+  "title": "Deadbolt",
+  "description": "Search your Deadbolt vault and copy passwords, usernames, URLs and one-time codes.",
+  "icon": "deadbolt.png",
+  "author": "anduimagui",
+  "license": "MIT",
+  "scripts": {
+    "dev": "ray dev",
+    "build": "ray build",
+    "lint": "ray lint",
+    "doctor": "bun scripts/doctor.ts",
+    "smoke": "bun scripts/smoke.ts"
+  },
+  "commands": [
+    {
+      "name": "lock-deadbolt",
+      "title": "Lock Deadbolt",
+      "description": "Lock the Deadbolt store.",
+      "mode": "view",
+      "icon": "deadbolt.png"
+    },
+    {
+      "name": "search",
+      "title": "Search Passwords",
+      "description": "Search items in your Deadbolt vault and copy fields.",
+      "mode": "view",
+      "icon": "deadbolt.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "deadboltPath",
+      "type": "textfield",
+      "title": "Deadbolt binary path",
+      "description": "Path to the deadbolt binary. Leave empty to use `deadbolt` from PATH.",
+      "required": false,
+      "default": ""
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.13",
+    "@raycast/utils": "^2.2.4"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "19.3.0",
+    "eslint": "^8.57.1",
+    "react": "19.3.0",
+    "typescript": "^5.9.0"
+  }
+}
