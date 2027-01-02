@@ -28,6 +28,7 @@
     {
       "name": "search-prices",
       "title": "Search DOT Bid Prices",
+      "subtitle": "DOT Bid Prices",
       "description": "Find winning unit prices, matched annual changes and bid spreads by state or pay item",
       "mode": "view",
       "keywords": [
