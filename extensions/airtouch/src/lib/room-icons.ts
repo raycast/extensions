@@ -1,4 +1,3 @@
-import { LocalStorage } from "@raycast/api";
 import type { ZoneState } from "@oscartbeaumont/airtouch";
 import { getConfigKey } from "./config";
 
@@ -41,46 +40,19 @@ export const DEFAULT_ROOM_ICONS = [
 
 const FALLBACK_ICON = "🏠";
 
-function storageKey(): string {
+export function roomIconsStorageKey(): string {
   return `airtouch.roomIcons.${getConfigKey()}`;
 }
 
-function cleanOverrides(overrides: RoomIconOverrides): RoomIconOverrides {
+export function cleanRoomIconOverrides(
+  overrides: RoomIconOverrides,
+): RoomIconOverrides {
   const cleaned: RoomIconOverrides = {};
   for (const [zoneId, value] of Object.entries(overrides)) {
     const trimmed = value.trim();
     if (trimmed.length > 0) cleaned[zoneId] = trimmed;
   }
   return cleaned;
-}
-
-export async function getRoomIconOverrides(): Promise<RoomIconOverrides> {
-  const raw = await LocalStorage.getItem<string>(storageKey());
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    const overrides: RoomIconOverrides = {};
-    for (const [zoneId, value] of Object.entries(parsed)) {
-      if (typeof value === "string") overrides[zoneId] = value.trim();
-    }
-    return cleanOverrides(overrides);
-  } catch {
-    return {};
-  }
-}
-
-export async function setRoomIconOverrides(
-  overrides: RoomIconOverrides,
-): Promise<void> {
-  const cleaned = cleanOverrides(overrides);
-  if (Object.keys(cleaned).length === 0) {
-    await LocalStorage.removeItem(storageKey());
-    return;
-  }
-  await LocalStorage.setItem(storageKey(), JSON.stringify(cleaned));
 }
 
 function hashString(value: string): number {

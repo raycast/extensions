@@ -7,31 +7,33 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
+import { useState } from "react";
 import { errorMessage } from "./lib/actions";
 import {
+  cleanRoomIconOverrides,
   defaultRoomIcons,
-  getRoomIconOverrides,
-  setRoomIconOverrides,
+  roomIconsStorageKey,
+  type RoomIconOverrides,
 } from "./lib/room-icons";
 import { useAirTouchState } from "./lib/state";
 
 export default function CustomizeRoomIconsCommand() {
   const { data, isLoading, error } = useAirTouchState();
-  const { data: overrides, isLoading: loadingOverrides } =
-    usePromise(getRoomIconOverrides);
+  const {
+    value: storedIcons,
+    setValue: setStoredIcons,
+    removeValue: removeStoredIcons,
+    isLoading: loadingIcons,
+  } = useLocalStorage<RoomIconOverrides>(roomIconsStorageKey(), {});
+  const [draft, setDraft] = useState<RoomIconOverrides | undefined>();
   const { pop } = useNavigation();
-  const [icons, setIcons] = useState<Record<string, string>>({});
+  const icons = draft ?? storedIcons ?? {};
   const zones = data?.zones ?? [];
   const defaults = defaultRoomIcons(zones);
 
-  useEffect(() => {
-    if (overrides) setIcons(overrides);
-  }, [overrides]);
-
   const submit = async () => {
-    await setRoomIconOverrides(icons);
+    await setStoredIcons(cleanRoomIconOverrides(icons));
     await showToast({
       style: Toast.Style.Success,
       title: "Room icons saved",
@@ -41,8 +43,8 @@ export default function CustomizeRoomIconsCommand() {
   };
 
   const reset = async () => {
-    await setRoomIconOverrides({});
-    setIcons({});
+    await removeStoredIcons();
+    setDraft({});
     await showToast({
       style: Toast.Style.Success,
       title: "Room icons reset to defaults",
@@ -51,8 +53,7 @@ export default function CustomizeRoomIconsCommand() {
 
   return (
     <Form
-      isLoading={isLoading || loadingOverrides}
-      navigationTitle="Customize Room Icons"
+      isLoading={isLoading || loadingIcons}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -87,7 +88,10 @@ export default function CustomizeRoomIconsCommand() {
             placeholder={`Default: ${defaultIcon}`}
             info={`Default icon: ${defaultIcon}`}
             onChange={(value) =>
-              setIcons((current) => ({ ...current, [String(zone.id)]: value }))
+              setDraft((current) => ({
+                ...(current ?? storedIcons ?? {}),
+                [String(zone.id)]: value,
+              }))
             }
           />
         );

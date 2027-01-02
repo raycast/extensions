@@ -7,8 +7,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
 import {
   formatNumber,
   setAirConditioner,
@@ -26,7 +25,11 @@ import {
   formatMode,
   formatTemperatureShort,
 } from "../lib/format";
-import { getRoomIconOverrides, resolveRoomIcons } from "../lib/room-icons";
+import {
+  resolveRoomIcons,
+  roomIconsStorageKey,
+  type RoomIconOverrides,
+} from "../lib/room-icons";
 import { useAirTouchState } from "../lib/state";
 import { setpointRangeForTarget } from "../lib/temperature";
 
@@ -95,9 +98,10 @@ type AcRequest = Omit<SetAirconRequest, "acId">;
 
 export default function AirTouchRoomsWidget() {
   const { data, isLoading, error, revalidate } = useAirTouchState();
-  const { data: iconOverrides, isLoading: loadingIcons } =
-    usePromise(getRoomIconOverrides);
-  const [busy, setBusy] = useState(false);
+  const { value: iconOverrides } = useLocalStorage<RoomIconOverrides>(
+    roomIconsStorageKey(),
+    {},
+  );
   const zones = data?.zones ?? [];
   const thermostat = pickThermostat(data?.acs ?? []);
   const roomIcons = resolveRoomIcons(zones, iconOverrides ?? {});
@@ -105,18 +109,13 @@ export default function AirTouchRoomsWidget() {
 
   const toggleZone = async (zone: ZoneState) => {
     const power = zone.on ? "off" : "on";
-    setBusy(true);
-    try {
-      const result = await runControlAction(
-        `${power === "on" ? "Opening" : "Closing"} ${zone.name}…`,
-        () => setZone(getConfig, { zone: zone.id, power }),
-        (outcome) =>
-          `${outcome.zone.name} ${power === "on" ? "opened" : "closed"}`,
-      );
-      if (result) await revalidate();
-    } finally {
-      setBusy(false);
-    }
+    const result = await runControlAction(
+      `${power === "on" ? "Opening" : "Closing"} ${zone.name}…`,
+      () => setZone(getConfig, { zone: zone.id, power }),
+      (outcome) =>
+        `${outcome.zone.name} ${power === "on" ? "opened" : "closed"}`,
+    );
+    if (result) await revalidate();
   };
 
   const runAc = async (
@@ -125,17 +124,12 @@ export default function AirTouchRoomsWidget() {
     request: AcRequest,
     successTitle: (result: AcState) => string,
   ) => {
-    setBusy(true);
-    try {
-      const result = await runControlAction(
-        pendingTitle,
-        () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
-        (outcome) => successTitle(outcome.ac),
-      );
-      if (result) await revalidate();
-    } finally {
-      setBusy(false);
-    }
+    const result = await runControlAction(
+      pendingTitle,
+      () => setAirConditioner(getConfig, { acId: ac.id, ...request }),
+      (outcome) => successTitle(outcome.ac),
+    );
+    if (result) await revalidate();
   };
 
   const togglePower = (ac: AcState) =>
@@ -285,7 +279,7 @@ export default function AirTouchRoomsWidget() {
 
   return (
     <Widget.List
-      isLoading={isLoading || busy || loadingIcons}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
