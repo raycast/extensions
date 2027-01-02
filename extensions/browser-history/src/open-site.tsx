@@ -1,12 +1,13 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, Image, Keyboard, List } from "@raycast/api";
-import { useSQL } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { join } from "path";
 import { useMemo, useState } from "react";
 import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
-import { HistoryRow, suggest, Suggestion } from "./rank";
-import { CHROMIUM_HISTORY_QUERY, ignoringLock } from "./sql";
+import { HistoryRow, prepareHistory, suggest, Suggestion } from "./rank";
+import { querySnapshot } from "./snapshot";
+import { CHROMIUM_HISTORY_QUERY } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
 
@@ -18,9 +19,11 @@ const supportedBrowserNames = CHROMIUM_BROWSERS.filter((browser) => getUserDataD
 );
 
 const detected = detectBrowser();
-const historyDatabase = detected ? ignoringLock(join(detected.profile, "History")) : "";
 
 const originOf = (url: string) => URL.parse(url)?.origin ?? "";
+
+const loadHistory = async (profile: string) =>
+  prepareHistory(await querySnapshot<HistoryRow>(join(profile, "History"), CHROMIUM_HISTORY_QUERY));
 
 function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | undefined>): Image.ImageLike {
   if (kind === "search") return Icon.MagnifyingGlass;
@@ -32,14 +35,10 @@ function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | un
 export default function Command() {
   const { searchEngine } = getPreferenceValues<Preferences.OpenSite>();
   const [searchText, setSearchText] = useState("");
-  // Read once per launch: filtering in memory is faster than a query on every key press.
-  const { data, isLoading, error, revalidate, permissionView } = useSQL<HistoryRow>(
-    historyDatabase,
-    CHROMIUM_HISTORY_QUERY,
-    {
-      execute: !!detected,
-    },
-  );
+  // Read once per launch: searching in memory is faster than a query on every key press.
+  const { data, isLoading, error, revalidate } = usePromise(loadHistory, [detected?.profile ?? ""], {
+    execute: !!detected,
+  });
 
   const suggestions = useMemo(
     () => suggest(searchText, data ?? [], searchEngine || DEFAULT_SEARCH_ENGINE),
@@ -47,8 +46,6 @@ export default function Command() {
   );
   const historyOrigins = suggestions.filter(({ kind }) => kind === "history").map(({ url }) => originOf(url));
   const favicons = useLocalFavicons(detected?.profile, [...new Set(historyOrigins)].filter(Boolean));
-
-  if (permissionView) return permissionView;
 
   return (
     <List

@@ -1,9 +1,9 @@
 import { environment } from "@raycast/api";
-import { executeSQL, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
-import { ignoringLock } from "../sql";
+import { querySnapshot } from "../snapshot";
 
 const FAVICON_DIRECTORY = join(environment.supportPath, "favicons");
 
@@ -23,8 +23,8 @@ async function loadFavicons(profile: string, origins: string[]): Promise<Record<
           WHERE page_url >= ${sqlText(origin + "/")} AND page_url < ${sqlText(origin + "0")})
         ORDER BY width DESC LIMIT 1)`,
     );
-    const rows = await executeSQL<{ origin: string; data: string }>(
-      ignoringLock(join(profile, "Favicons")),
+    const rows = await querySnapshot<{ origin: string; data: string }>(
+      join(profile, "Favicons"),
       queries.join(" UNION ALL "),
     );
     mkdirSync(FAVICON_DIRECTORY, { recursive: true });
