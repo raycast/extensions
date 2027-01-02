@@ -1,6 +1,6 @@
 # Roam Research Changelog
 
-## [Fix Quick Capture Crash] - {PR_MERGE_DATE}
+## [Fix Quick Capture Crash] - 2027-01-02
 
 - Fixed Quick Capture crashing when no graph has been added, or when none of the added graphs allow capture. It now shows the message explaining what to do.
 
