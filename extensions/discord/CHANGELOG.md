@@ -1,6 +1,6 @@
 # Discord Changelog
 
-## [Fix Send Errors] - {PR_MERGE_DATE}
+## [Fix Send Errors] - 2027-01-02
 - Show why Discord rejected a message instead of crashing.
 - Show "Message Sent" only after Discord has accepted the message.
 - Prevent sending the same message twice while it is still being sent.
