@@ -73,7 +73,7 @@ export default async function QuickAddCommand(
       note: note?.trim() || undefined,
     });
 
-    upsertTaskInCache(targetCalendar.id, {
+    const savedTask = created.savedTask ?? {
       id: created.id,
       calendarId: targetCalendar.id,
       text: parsed.cleanText,
@@ -82,7 +82,9 @@ export default async function QuickAddCommand(
       listId,
       color: parsed.color || prefs.defaultTaskColor || "blank",
       note: note?.trim() || undefined,
-    });
+    };
+
+    upsertTaskInCache(targetCalendar.id, savedTask);
 
     const dateBadge = formatRelativeTaskDate(
       parsed.date,

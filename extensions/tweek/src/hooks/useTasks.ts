@@ -314,7 +314,10 @@ export function useTasks({
 
       try {
         const created = await create_task(input);
-        const isRecurring = typeof input.freq === "number" && input.freq > 0;
+        const newTask =
+          created.savedTask ?? buildLocalTaskFromInput(created.id, input);
+        const isRecurring =
+          typeof newTask.freq === "number" && newTask.freq > 0;
 
         if (isRecurring) {
           invalidateTaskCache(input.calendarId);
@@ -322,7 +325,6 @@ export function useTasks({
             await fetchTasks(true);
           }
         } else {
-          const newTask = buildLocalTaskFromInput(created.id, input);
           upsertTaskInCache(input.calendarId, newTask);
           if (taskBelongsInCurrentView(newTask)) {
             setTasks((prev) => [...prev, newTask]);
@@ -372,7 +374,7 @@ export function useTasks({
       });
 
       try {
-        await update_task(taskId, updates, updateType);
+        const updateRes = await update_task(taskId, updates, updateType);
 
         const isCrossCalendar = Boolean(
           updates.calendarId && updates.calendarId !== calendarId,
@@ -389,12 +391,30 @@ export function useTasks({
           }
           await fetchTasks(true);
         } else {
-          patchTaskInCache(taskId, applyLocalPatch, calendarId);
-          setTasks((prev) =>
-            prev.filter((t) =>
-              t.id === taskId ? taskBelongsInCurrentView(t) : true,
-            ),
-          );
+          const effectivePatch = updateRes.savedPatch ?? updates;
+          const applySavedPatch = (t: TweekTask): TweekTask => ({
+            ...t,
+            ...effectivePatch,
+            checklist: effectivePatch.checklist
+              ? effectivePatch.checklist.map((item, idx) => ({
+                  id: item.id || `opt_${idx}`,
+                  text: item.text,
+                  done: item.done ?? false,
+                }))
+              : t.checklist,
+          });
+          if (updateRes.downgraded) {
+            // Reload exact server-persisted task to drop optimistically added premium fields
+            invalidateTaskCache(calendarId);
+            await fetchTasks(true);
+          } else {
+            patchTaskInCache(taskId, applySavedPatch, calendarId);
+            setTasks((prev) =>
+              prev.filter((t) =>
+                t.id === taskId ? taskBelongsInCurrentView(t) : true,
+              ),
+            );
+          }
         }
 
         toast.style = Toast.Style.Success;
@@ -566,6 +586,7 @@ export function useTasks({
 
       const needsRefetch =
         res.failed.length > 0 ||
+        res.succeeded.some((s) => s.downgraded) ||
         Boolean(fields.calendarId && fields.calendarId !== calendarId) ||
         Boolean(fields.updateType && fields.updateType !== "only_this") ||
         fields.freq !== undefined;
@@ -574,28 +595,36 @@ export function useTasks({
         invalidateTaskCache(calendarId);
         await fetchTasks(true);
       } else {
-        const succeededIds = new Set(res.succeeded.map((s) => s.id));
         const { updateType: _ut, ...patchFields } = fields;
         void _ut;
-        const applyPatch = (t: TweekTask): TweekTask => ({
+        const patchById = new Map(
+          res.succeeded.map((s) => [s.id, s.savedPatch ?? patchFields]),
+        );
+        const applyPatch = (
+          t: TweekTask,
+          effective: UpdateTaskInput,
+        ): TweekTask => ({
           ...t,
-          ...patchFields,
-          checklist: patchFields.checklist
-            ? patchFields.checklist.map((item, idx) => ({
+          ...effective,
+          checklist: effective.checklist
+            ? effective.checklist.map((item, idx) => ({
                 id: item.id || `opt_${idx}`,
                 text: item.text,
                 done: item.done ?? false,
               }))
             : t.checklist,
         });
-        for (const id of succeededIds) {
-          patchTaskInCache(id, applyPatch, calendarId);
+        for (const [id, effective] of patchById) {
+          patchTaskInCache(id, (t) => applyPatch(t, effective), calendarId);
         }
         setTasks((prev) =>
           prev
-            .map((t) => (succeededIds.has(t.id) ? applyPatch(t) : t))
+            .map((t) => {
+              const effective = patchById.get(t.id);
+              return effective ? applyPatch(t, effective) : t;
+            })
             .filter((t) =>
-              succeededIds.has(t.id) ? taskBelongsInCurrentView(t) : true,
+              patchById.has(t.id) ? taskBelongsInCurrentView(t) : true,
             ),
         );
       }
@@ -662,9 +691,10 @@ export function useTasks({
       });
       const res = await bulk_create_tasks(items);
 
-      const hasRecurring = items.some(
-        (item) => typeof item.freq === "number" && item.freq > 0,
-      );
+      const hasRecurring = res.succeeded.some((item) => {
+        const savedFreq = item.savedTask?.freq ?? items[item.index]?.freq;
+        return typeof savedFreq === "number" && savedFreq > 0;
+      });
       if (hasRecurring || res.failed.length > 0) {
         invalidateTaskCache(calendarId);
         await fetchTasks(true);
@@ -673,7 +703,8 @@ export function useTasks({
         for (const item of res.succeeded) {
           const input = items[item.index];
           if (!input) continue;
-          const newTask = buildLocalTaskFromInput(item.id, input);
+          const newTask =
+            item.savedTask ?? buildLocalTaskFromInput(item.id, input);
           upsertTaskInCache(input.calendarId, newTask);
           if (taskBelongsInCurrentView(newTask)) {
             createdForView.push(newTask);

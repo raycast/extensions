@@ -127,8 +127,27 @@ export interface BulkUpdateItem extends UpdateTaskInput {
   updateType?: UpdateType;
 }
 
+export interface CreateTaskResult {
+  id: string;
+  downgraded?: boolean;
+  savedTask?: TweekTask;
+}
+
+export interface UpdateTaskResult {
+  id: string;
+  updated: boolean;
+  downgraded?: boolean;
+  savedPatch?: UpdateTaskInput;
+}
+
 export interface BulkOperationResult {
-  succeeded: Array<{ index: number; id: string }>;
+  succeeded: Array<{
+    index: number;
+    id: string;
+    downgraded?: boolean;
+    savedTask?: TweekTask;
+    savedPatch?: UpdateTaskInput;
+  }>;
   failed: Array<{ index: number; error: string }>;
 }
 

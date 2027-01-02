@@ -97,7 +97,7 @@ export default async function createTaskTool(input: Input) {
     checklist: subtaskItems,
   });
 
-  upsertTaskInCache(targetCal.id, {
+  const savedTask = created.savedTask ?? {
     id: created.id,
     calendarId: targetCal.id,
     text: input.text.trim(),
@@ -107,14 +107,20 @@ export default async function createTaskTool(input: Input) {
     color: input.color || prefs.defaultTaskColor || "blank",
     note: input.note,
     checklist: subtaskItems,
-  });
+  };
+
+  upsertTaskInCache(targetCal.id, savedTask);
 
   return {
     success: true,
     taskId: created.id,
-    text: input.text,
+    text: savedTask.text,
     calendar: targetCal.name,
-    date: resolvedDate || "Someday",
-    color: input.color || prefs.defaultTaskColor || "blank",
+    date: savedTask.date || "Someday",
+    color: savedTask.color || "blank",
+    ...(savedTask.checklist?.length
+      ? { checklistCount: savedTask.checklist.length }
+      : {}),
+    ...(created.downgraded ? { downgraded: true } : {}),
   };
 }

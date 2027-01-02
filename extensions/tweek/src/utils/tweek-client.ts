@@ -3,12 +3,14 @@ import {
   BulkOperationResult,
   BulkUpdateItem,
   CreateTaskInput,
+  CreateTaskResult,
   ListTasksParams,
   PaginatedTasksResponse,
   TweekCalendar,
   TweekCustomColor,
   TweekTask,
   UpdateTaskInput,
+  UpdateTaskResult,
   UpdateType,
 } from "../types";
 import { getTodayISO, getUserTimezone, parseVirtualTaskId } from "./date-utils";
@@ -328,6 +330,36 @@ export async function get_task(
   );
 }
 
+function buildSavedTaskFromPayload(
+  id: string,
+  payload: Record<string, unknown>,
+): TweekTask {
+  return {
+    id,
+    calendarId: String(payload.calendarId),
+    text: String(payload.text),
+    done: Boolean(payload.done),
+    date: typeof payload.date === "string" ? payload.date : null,
+    listId: typeof payload.listId === "string" ? payload.listId : null,
+    color: typeof payload.color === "string" ? payload.color : "blank",
+    ...(typeof payload.note === "string" ? { note: payload.note } : {}),
+    ...(typeof payload.notifyAt === "string"
+      ? { notifyAt: payload.notifyAt }
+      : {}),
+    ...(Array.isArray(payload.checklist)
+      ? { checklist: payload.checklist as TweekTask["checklist"] }
+      : {}),
+    ...(typeof payload.freq === "number" ? { freq: payload.freq } : {}),
+    ...(typeof payload.dtStart === "string"
+      ? { dtStart: payload.dtStart }
+      : {}),
+    ...(typeof payload.recurrence === "string"
+      ? { recurrence: payload.recurrence }
+      : {}),
+    ...(typeof payload.gcal === "boolean" ? { gcal: payload.gcal } : {}),
+  };
+}
+
 /**
  * 5. create_task(input) — Creates a new task in Tweek.
  * Includes automatic fallback if a paid color/feature is rejected on a Free account.
@@ -335,7 +367,7 @@ export async function get_task(
 export async function create_task(
   input: CreateTaskInput,
   apiKey?: string,
-): Promise<{ id: string }> {
+): Promise<CreateTaskResult> {
   const payload: Record<string, unknown> = {
     calendarId: input.calendarId,
     text: input.text.trim(),
@@ -374,7 +406,7 @@ export async function create_task(
   }
 
   try {
-    return await fetchWithRetry<{ id: string }>(
+    const res = await fetchWithRetry<{ id: string }>(
       "/tasks",
       {
         method: "POST",
@@ -382,6 +414,10 @@ export async function create_task(
       },
       apiKey,
     );
+    return {
+      id: res.id,
+      savedTask: buildSavedTaskFromPayload(res.id, payload),
+    };
   } catch (err) {
     // Graceful fallback if user is on Tweek Free plan and selected a paid color/recurrence
     if (
@@ -411,7 +447,7 @@ export async function create_task(
       } catch {
         // Ignore toast outside Raycast runtime (e.g. unit tests)
       }
-      return fetchWithRetry<{ id: string }>(
+      const res = await fetchWithRetry<{ id: string }>(
         "/tasks",
         {
           method: "POST",
@@ -419,6 +455,11 @@ export async function create_task(
         },
         apiKey,
       );
+      return {
+        id: res.id,
+        downgraded: true,
+        savedTask: buildSavedTaskFromPayload(res.id, fallbackPayload),
+      };
     }
     throw err;
   }
@@ -433,7 +474,7 @@ export async function update_task(
   updates: UpdateTaskInput & { originalCalendarId?: string },
   updateType?: UpdateType,
   apiKey?: string,
-): Promise<{ id: string; updated: boolean }> {
+): Promise<UpdateTaskResult> {
   const { originalCalendarId, calendarId, ...patchFields } = updates;
 
   // Cross-calendar migration support since Tweek PATCH fixes calendarId
@@ -516,6 +557,9 @@ export async function update_task(
     }
   }
 
+  let downgraded = false;
+  let savedPatch: UpdateTaskInput = sanitizedPatch as UpdateTaskInput;
+
   try {
     await fetchWithRetry<unknown>(
       `/tasks/${encodeURIComponent(taskId)}${query}`,
@@ -570,12 +614,19 @@ export async function update_task(
         },
         apiKey,
       );
+      downgraded = true;
+      savedPatch = freeSafePatch as UpdateTaskInput;
     } else {
       throw err;
     }
   }
 
-  return { id: taskId, updated: true };
+  return {
+    id: taskId,
+    updated: true,
+    ...(downgraded ? { downgraded: true } : {}),
+    savedPatch,
+  };
 }
 
 /**
@@ -619,7 +670,7 @@ export async function bulk_create_tasks(
   tasks: CreateTaskInput[],
   apiKey?: string,
 ): Promise<BulkOperationResult> {
-  const succeeded: Array<{ index: number; id: string }> = [];
+  const succeeded: BulkOperationResult["succeeded"] = [];
   const failed: Array<{ index: number; error: string }> = [];
 
   for (let i = 0; i < tasks.length; i += MAX_BATCH_SIZE) {
@@ -631,7 +682,12 @@ export async function bulk_create_tasks(
     results.forEach((res, offset) => {
       const globalIndex = i + offset;
       if (res.status === "fulfilled") {
-        succeeded.push({ index: globalIndex, id: res.value.id });
+        succeeded.push({
+          index: globalIndex,
+          id: res.value.id,
+          downgraded: res.value.downgraded,
+          savedTask: res.value.savedTask,
+        });
       } else {
         failed.push({
           index: globalIndex,
@@ -652,7 +708,7 @@ export async function bulk_update_tasks(
   updates: BulkUpdateItem[],
   apiKey?: string,
 ): Promise<BulkOperationResult> {
-  const succeeded: Array<{ index: number; id: string }> = [];
+  const succeeded: BulkOperationResult["succeeded"] = [];
   const failed: Array<{ index: number; error: string }> = [];
 
   for (let i = 0; i < updates.length; i += MAX_BATCH_SIZE) {
@@ -666,7 +722,12 @@ export async function bulk_update_tasks(
     results.forEach((res, offset) => {
       const globalIndex = i + offset;
       if (res.status === "fulfilled") {
-        succeeded.push({ index: globalIndex, id: res.value.id });
+        succeeded.push({
+          index: globalIndex,
+          id: res.value.id,
+          downgraded: res.value.downgraded,
+          savedPatch: res.value.savedPatch,
+        });
       } else {
         failed.push({
           index: globalIndex,

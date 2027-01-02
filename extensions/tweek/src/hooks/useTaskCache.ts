@@ -1,4 +1,5 @@
-import { Cache } from "@raycast/api";
+import { Cache, getPreferenceValues } from "@raycast/api";
+import { createHash } from "crypto";
 import { TweekCalendar, TweekCustomColor, TweekTask } from "../types";
 
 export const TASK_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -12,7 +13,9 @@ interface CacheEnvelope<T> {
 const memoryStore = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
 let raycastCache: Cache | null = null;
+let lastAccountHash: string | null = null;
 const KEYS_INDEX_KEY = "__task_cache_keys__";
+const ACTIVE_ACCOUNT_KEY = "__active_account_hash__";
 
 const DATED_KEY_REGEX =
   /^tasks_(.+)_dated_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/;
@@ -28,7 +31,74 @@ function getCacheInstance(): Cache | null {
   }
 }
 
-function getTrackedKeys(): string[] {
+function getActiveAccountHash(): string {
+  let apiKey = "";
+  try {
+    const prefs = getPreferenceValues<Preferences>();
+    apiKey = prefs.apiKey?.trim() || "";
+  } catch {
+    apiKey = process.env.TWEEK_API_KEY?.trim() || "";
+  }
+  if (!apiKey) return "anon";
+  return createHash("sha256").update(apiKey).digest("hex").slice(0, 12);
+}
+
+function clearAllCacheInternal(): void {
+  memoryStore.clear();
+  inFlightRequests.clear();
+  const rc = getCacheInstance();
+  if (rc) {
+    try {
+      rc.clear();
+    } catch {
+      const tracked = getTrackedRawKeys();
+      for (const key of tracked) {
+        rc.remove(key);
+      }
+      rc.remove(KEYS_INDEX_KEY);
+    }
+  }
+}
+
+/**
+ * Ensures all cached entries belong to the currently configured API key.
+ * If the API key changes, wipes all previously cached data so another
+ * account's tasks, notes, checklists, or calendars are never returned.
+ */
+function ensureAccountScope(): string {
+  const currentHash = getActiveAccountHash();
+  const rc = getCacheInstance();
+  const storedHash = rc ? rc.get(ACTIVE_ACCOUNT_KEY) : lastAccountHash;
+
+  if (
+    (lastAccountHash !== null && lastAccountHash !== currentHash) ||
+    (storedHash !== undefined &&
+      storedHash !== null &&
+      storedHash !== currentHash)
+  ) {
+    clearAllCacheInternal();
+  }
+
+  lastAccountHash = currentHash;
+  if (rc) {
+    try {
+      rc.set(ACTIVE_ACCOUNT_KEY, currentHash);
+    } catch {
+      // Ignore cache metadata write failure
+    }
+  }
+  return currentHash;
+}
+
+function scopedKey(baseKey: string, accountHash: string): string {
+  return `acct_${accountHash}_${baseKey}`;
+}
+
+function getAccountPrefix(accountHash: string): string {
+  return `acct_${accountHash}_`;
+}
+
+function getTrackedRawKeys(): string[] {
   const rc = getCacheInstance();
   if (!rc) return Array.from(memoryStore.keys());
   try {
@@ -41,13 +111,13 @@ function getTrackedKeys(): string[] {
   }
 }
 
-function trackKey(key: string): void {
+function trackRawKey(rawKey: string): void {
   const rc = getCacheInstance();
   if (!rc) return;
   try {
-    const current = getTrackedKeys();
-    if (!current.includes(key)) {
-      current.push(key);
+    const current = getTrackedRawKeys();
+    if (!current.includes(rawKey)) {
+      current.push(rawKey);
       rc.set(KEYS_INDEX_KEY, JSON.stringify(current));
     }
   } catch {
@@ -55,11 +125,11 @@ function trackKey(key: string): void {
   }
 }
 
-function untrackKeys(removedKeys: Set<string>): void {
+function untrackRawKeys(removedKeys: Set<string>): void {
   const rc = getCacheInstance();
   if (!rc) return;
   try {
-    const current = getTrackedKeys();
+    const current = getTrackedRawKeys();
     const updated = current.filter((k) => !removedKeys.has(k));
     rc.set(KEYS_INDEX_KEY, JSON.stringify(updated));
   } catch {
@@ -67,7 +137,9 @@ function untrackKeys(removedKeys: Set<string>): void {
   }
 }
 
-function readRawCache<T>(key: string): CacheEnvelope<T> | null {
+function readRawCache<T>(baseKey: string): CacheEnvelope<T> | null {
+  const accountHash = ensureAccountScope();
+  const key = scopedKey(baseKey, accountHash);
   const rc = getCacheInstance();
   const raw = rc ? (rc.get(key) ?? memoryStore.get(key)) : memoryStore.get(key);
   if (!raw) return null;
@@ -78,7 +150,13 @@ function readRawCache<T>(key: string): CacheEnvelope<T> | null {
   }
 }
 
-function writeRawCache<T>(key: string, data: T, timestamp = Date.now()): void {
+function writeRawCache<T>(
+  baseKey: string,
+  data: T,
+  timestamp = Date.now(),
+): void {
+  const accountHash = ensureAccountScope();
+  const key = scopedKey(baseKey, accountHash);
   const envelope: CacheEnvelope<T> = {
     timestamp,
     data,
@@ -88,7 +166,7 @@ function writeRawCache<T>(key: string, data: T, timestamp = Date.now()): void {
   const rc = getCacheInstance();
   if (rc) {
     rc.set(key, serialized);
-    trackKey(key);
+    trackRawKey(key);
   }
 }
 
@@ -100,15 +178,18 @@ export function dedupeInFlight<T>(
   key: string,
   fetcher: () => Promise<T>,
 ): Promise<T> {
-  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  const accountHash = ensureAccountScope();
+  const namespacedKey = scopedKey(key, accountHash);
+  const existing = inFlightRequests.get(namespacedKey) as
+    Promise<T> | undefined;
   if (existing) {
     return existing;
   }
 
   const promise = fetcher().finally(() => {
-    inFlightRequests.delete(key);
+    inFlightRequests.delete(namespacedKey);
   });
-  inFlightRequests.set(key, promise);
+  inFlightRequests.set(namespacedKey, promise);
   return promise;
 }
 
@@ -139,10 +220,6 @@ export function setCachedColors(colors: TweekCustomColor[]): void {
 }
 
 /**
- * Clears cached calendar and custom-color metadata from both memory and the
- * persistent Raycast cache so newly added calendars/lists are picked up on refresh.
- */
-/**
  * Marks cached calendar and/or custom-color metadata as stale (timestamp = 0)
  * while keeping the data intact as an offline fallback snapshot.
  */
@@ -162,21 +239,27 @@ export function markSessionCacheStale(
   }
 }
 
+/**
+ * Clears cached calendar and custom-color metadata from both memory and the
+ * persistent Raycast cache for the active account.
+ */
 export function invalidateSessionCache(): void {
-  const sessionKeys = ["calendars_session", "colors_session"];
+  const accountHash = ensureAccountScope();
+  const sessionBaseKeys = ["calendars_session", "colors_session"];
   const removedKeys = new Set<string>();
 
-  for (const key of sessionKeys) {
-    memoryStore.delete(key);
-    removedKeys.add(key);
+  for (const baseKey of sessionBaseKeys) {
+    const rawKey = scopedKey(baseKey, accountHash);
+    memoryStore.delete(rawKey);
+    removedKeys.add(rawKey);
   }
 
   const rc = getCacheInstance();
   if (rc) {
-    for (const key of sessionKeys) {
-      rc.remove(key);
+    for (const rawKey of removedKeys) {
+      rc.remove(rawKey);
     }
-    untrackKeys(removedKeys);
+    untrackRawKeys(removedKeys);
   }
 }
 
@@ -228,12 +311,31 @@ export function setCachedTasks(
   writeRawCache(key, tasks);
 }
 
+function getAllMatchingTaskKeys(calendarId?: string): string[] {
+  const accountHash = ensureAccountScope();
+  const acctPrefix = getAccountPrefix(accountHash);
+  const basePrefix = calendarId ? `tasks_${calendarId}_` : "tasks_";
+  const allRawKeys = new Set<string>(getTrackedRawKeys());
+  for (const k of memoryStore.keys()) {
+    allRawKeys.add(k);
+  }
+
+  const matched: string[] = [];
+  for (const rawKey of allRawKeys) {
+    if (!rawKey.startsWith(acctPrefix)) continue;
+    const baseKey = rawKey.slice(acctPrefix.length);
+    if (baseKey.startsWith(basePrefix)) {
+      matched.push(baseKey);
+    }
+  }
+  return matched;
+}
+
 /**
  * Looks up cached dated tasks for `[dateFrom, dateTo]`.
- * First checks for an exact key match, then falls back to any cached dated
- * window for the same calendar that completely covers `[dateFrom, dateTo]`
- * (preferring the freshest entry), so widgets, dashboard, and AI tools share
- * one fetch instead of making overlapping read calls.
+ * Compares both the exact range entry and any covering cached range for the
+ * same calendar and active account, preferring the newest fresh snapshot so an
+ * explicit refresh of a wider window updates narrower queries immediately.
  */
 export function getCachedDatedTasks(
   calendarId: string,
@@ -243,52 +345,58 @@ export function getCachedDatedTasks(
 ): { tasks: TweekTask[]; isStale: boolean; updatedAt: number } | null {
   const now = Date.now();
   const exactKey = getDatedTaskCacheKey(calendarId, dateFrom, dateTo);
-  const exactEnv = readRawCache<TweekTask[]>(exactKey);
-  if (exactEnv) {
-    const isStale = now - exactEnv.timestamp > TASK_CACHE_TTL_MS;
-    if (!isStale) {
-      return {
-        tasks: exactEnv.data,
-        isStale: false,
-        updatedAt: exactEnv.timestamp,
-      };
+  const prefix = `tasks_${calendarId}_dated_`;
+
+  const candidateKeys = new Set<string>([exactKey]);
+  for (const baseKey of getAllMatchingTaskKeys(calendarId)) {
+    if (baseKey.startsWith(prefix)) {
+      candidateKeys.add(baseKey);
     }
   }
 
-  const prefix = `tasks_${calendarId}_dated_`;
-  const candidateKeys = new Set<string>(getTrackedKeys());
-  for (const k of memoryStore.keys()) {
-    candidateKeys.add(k);
-  }
-
-  let bestFresh: { tasks: TweekTask[]; updatedAt: number } | null = null;
-  let bestStale: { tasks: TweekTask[]; updatedAt: number } | null = exactEnv
-    ? { tasks: exactEnv.data, updatedAt: exactEnv.timestamp }
-    : null;
+  let bestFresh: {
+    tasks: TweekTask[];
+    updatedAt: number;
+    isExact: boolean;
+  } | null = null;
+  let bestStale: {
+    tasks: TweekTask[];
+    updatedAt: number;
+    isExact: boolean;
+  } | null = null;
 
   for (const key of candidateKeys) {
-    if (!key.startsWith(prefix) || key === exactKey) continue;
-    const match = DATED_KEY_REGEX.exec(key);
-    if (!match) continue;
-    const [, matchedCalId, cachedFrom, cachedTo] = match;
-    if (matchedCalId !== calendarId) continue;
-    if (cachedFrom > dateFrom || cachedTo < dateTo) continue;
+    const isExact = key === exactKey;
+    if (!isExact) {
+      const match = DATED_KEY_REGEX.exec(key);
+      if (!match) continue;
+      const [, matchedCalId, cachedFrom, cachedTo] = match;
+      if (matchedCalId !== calendarId) continue;
+      if (cachedFrom > dateFrom || cachedTo < dateTo) continue;
+    }
 
     const env = readRawCache<TweekTask[]>(key);
     if (!env) continue;
     const isStale = now - env.timestamp > TASK_CACHE_TTL_MS;
-    const sliced = env.data.filter(
-      (t) => Boolean(t.date) && t.date! >= dateFrom && t.date! <= dateTo,
-    );
+    const tasks = isExact
+      ? env.data
+      : env.data.filter(
+          (t) => Boolean(t.date) && t.date! >= dateFrom && t.date! <= dateTo,
+        );
+
+    const isBetter = (
+      current: { updatedAt: number; isExact: boolean } | null,
+    ) =>
+      !current ||
+      env.timestamp > current.updatedAt ||
+      (env.timestamp === current.updatedAt && isExact && !current.isExact);
 
     if (!isStale) {
-      if (!bestFresh || env.timestamp > bestFresh.updatedAt) {
-        bestFresh = { tasks: sliced, updatedAt: env.timestamp };
+      if (isBetter(bestFresh)) {
+        bestFresh = { tasks, updatedAt: env.timestamp, isExact };
       }
-    } else if (allowStale) {
-      if (!bestStale || env.timestamp > bestStale.updatedAt) {
-        bestStale = { tasks: sliced, updatedAt: env.timestamp };
-      }
+    } else if (allowStale && isBetter(bestStale)) {
+      bestStale = { tasks, updatedAt: env.timestamp, isExact };
     }
   }
 
@@ -347,15 +455,6 @@ export function setCachedListTasks(
 ): void {
   const key = getListTaskCacheKey(calendarId, listId);
   writeRawCache(key, tasks);
-}
-
-function getAllMatchingTaskKeys(calendarId?: string): string[] {
-  const prefix = calendarId ? `tasks_${calendarId}_` : "tasks_";
-  const allKeys = new Set<string>(getTrackedKeys());
-  for (const k of memoryStore.keys()) {
-    allKeys.add(k);
-  }
-  return Array.from(allKeys).filter((k) => k.startsWith(prefix));
 }
 
 /**
@@ -422,8 +521,9 @@ export function upsertTaskInCache(calendarId: string, task: TweekTask): void {
 }
 
 /**
- * Patches an existing task in-place across all cached entries (and moves it
- * between dated/list caches if its date or listId changed).
+ * Patches an existing task in-place across all cached entries using the most
+ * recently fetched snapshot as the source of truth so stale overlapping ranges
+ * never overwrite newer fields.
  */
 export function patchTaskInCache(
   taskId: string,
@@ -433,15 +533,16 @@ export function patchTaskInCache(
   const keys = getAllMatchingTaskKeys(calendarId);
   let foundTask: TweekTask | null = null;
   let foundCalendarId = calendarId;
+  let foundTimestamp = -1;
 
   for (const key of keys) {
     const env = readRawCache<TweekTask[]>(key);
     if (!env) continue;
     const match = env.data.find((t) => t.id === taskId);
-    if (match) {
+    if (match && (!foundTask || env.timestamp > foundTimestamp)) {
       foundTask = match;
       foundCalendarId = match.calendarId || foundCalendarId;
-      break;
+      foundTimestamp = env.timestamp;
     }
   }
 
@@ -470,28 +571,22 @@ export function removeTaskFromCache(taskId: string, calendarId?: string): void {
 }
 
 export function invalidateTaskCache(calendarId?: string): void {
-  const prefix = calendarId ? `tasks_${calendarId}_` : "tasks_";
+  const accountHash = ensureAccountScope();
+  const baseKeys = getAllMatchingTaskKeys(calendarId);
   const removedKeys = new Set<string>();
 
-  // 1. In-memory store
-  for (const k of Array.from(memoryStore.keys())) {
-    if (k.startsWith(prefix)) {
-      memoryStore.delete(k);
-      removedKeys.add(k);
+  const rc = getCacheInstance();
+  for (const baseKey of baseKeys) {
+    const rawKey = scopedKey(baseKey, accountHash);
+    memoryStore.delete(rawKey);
+    removedKeys.add(rawKey);
+    if (rc) {
+      rc.remove(rawKey);
     }
   }
 
-  // 2. Persistent Raycast Cache across all processes
-  const rc = getCacheInstance();
-  if (rc) {
-    const tracked = getTrackedKeys();
-    for (const k of tracked) {
-      if (k.startsWith(prefix)) {
-        rc.remove(k);
-        removedKeys.add(k);
-      }
-    }
-    untrackKeys(removedKeys);
+  if (rc && removedKeys.size > 0) {
+    untrackRawKeys(removedKeys);
   }
 }
 

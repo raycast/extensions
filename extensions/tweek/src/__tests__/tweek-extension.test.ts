@@ -717,6 +717,101 @@ describe("useTaskCache", () => {
     expect(cached.customColors).toHaveLength(1);
     expect(colorCalls).toBe(4);
   });
+
+  it("isolates cache entries when the active API key changes", async () => {
+    vi.restoreAllMocks();
+    const raycastApi = await import("@raycast/api");
+    const prefsSpy = vi.spyOn(raycastApi, "getPreferenceValues");
+
+    prefsSpy.mockReturnValue({
+      apiKey: "account_A_key",
+      dateFormat: "dd/MM/yyyy",
+      weekStartsOn: "Monday",
+      defaultTaskColor: "blank",
+      hideCompleted: false,
+    } as never);
+
+    setCachedCalendars([{ id: "cal_a", name: "Account A", lists: [] }]);
+    setCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", [
+      {
+        id: "secret_a",
+        calendarId: "cal_a",
+        text: "Private A task",
+        done: false,
+        date: "2026-09-10",
+      },
+    ]);
+    expect(getCachedCalendars(true)?.[0].id).toBe("cal_a");
+    expect(
+      getCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", true)?.tasks,
+    ).toHaveLength(1);
+
+    // Switching API key to Account B must never return Account A's cached data
+    prefsSpy.mockReturnValue({
+      apiKey: "account_B_key",
+      dateFormat: "dd/MM/yyyy",
+      weekStartsOn: "Monday",
+      defaultTaskColor: "blank",
+      hideCompleted: false,
+    } as never);
+
+    expect(getCachedCalendars(true)).toBeNull();
+    expect(
+      getCachedDatedTasks("cal_a", "2026-09-01", "2026-09-30", true),
+    ).toBeNull();
+
+    prefsSpy.mockRestore();
+  });
+
+  it("prefers newer covering ranges in getCachedDatedTasks and newest snapshot in patchTaskInCache", async () => {
+    vi.restoreAllMocks();
+    vi.useFakeTimers();
+    try {
+      invalidateTaskCache();
+
+      vi.setSystemTime(new Date("2026-09-26T10:00:00Z"));
+      setCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26", [
+        {
+          id: "t_sync",
+          calendarId: "cal_1",
+          text: "Old Title",
+          done: false,
+          date: "2026-09-26",
+        },
+      ]);
+
+      // Later, dashboard refreshes a wider covering range with the renamed title
+      vi.setSystemTime(new Date("2026-09-26T10:01:00Z"));
+      setCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17", [
+        {
+          id: "t_sync",
+          calendarId: "cal_1",
+          text: "New Title",
+          done: false,
+          date: "2026-09-26",
+        },
+      ]);
+
+      const narrower = getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26");
+      expect(narrower?.tasks[0].text).toBe("New Title");
+
+      patchTaskInCache("t_sync", (t) => ({ ...t, done: true }), "cal_1");
+      expect(
+        getCachedDatedTasks("cal_1", "2026-09-26", "2026-09-26")?.tasks[0],
+      ).toMatchObject({
+        text: "New Title",
+        done: true,
+      });
+      expect(
+        getCachedDatedTasks("cal_1", "2026-09-12", "2026-10-17")?.tasks[0],
+      ).toMatchObject({
+        text: "New Title",
+        done: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("tweek-client MCP & REST operations", () => {
@@ -795,11 +890,15 @@ describe("tweek-client MCP & REST operations", () => {
         text: "Test Fallback",
         date: "2026-09-26",
         color: "cornflower",
+        checklist: [{ id: "s1", text: "Subtask", done: false }],
       },
       "test_key",
     );
 
     expect(created.id).toBe("created_free_1");
+    expect(created.downgraded).toBe(true);
+    expect(created.savedTask?.color).toBe("blank");
+    expect(created.savedTask?.checklist).toBeUndefined();
     expect(callCount).toBe(2);
   });
 

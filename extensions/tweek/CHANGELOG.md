@@ -2,14 +2,10 @@
 
 ## [Reduce API Read Calls & Shared Cache] - {PR_MERGE_DATE}
 
-- **Shared Task & Session Cache**: Reuse cached calendars and custom colors (6-hour TTL), share dated task ranges across overlapping windows, and cache Someday lists individually (10-minute TTL) with in-flight request deduplication.
+- **Shared Task & Session Cache**: Reuse cached calendars and custom colors (6-hour TTL), share dated task ranges across overlapping windows, and cache Someday lists individually (10-minute TTL) with in-flight request deduplication and API-key account isolation.
 - **In-Place Cache Updates**: Avoid full refetches when creating, completing, rescheduling, updating, or deleting non-recurring tasks across Dashboard, Month View, Widgets, Quick Add, and AI Tools.
 - **Optimized Background Widgets**: Skip unused color and dated-task requests in Root Search widgets, fetch only the configured Someday list when filtered, and tune background refresh intervals to conserve Tweek monthly API read quota.
-
-## [Task Actions] - {PR_MERGE_DATE}
-
-- Open the full Markdown view with `⌘ + Shift + P` to avoid a conflict with Raycast’s search bar dropdown.
-- Clarified which occurrences are deleted when removing a recurring task.
+- **Task Actions**: Open the full Markdown view with `⌘ + Shift + P` to avoid a conflict with Raycast’s search bar dropdown, and clarified which occurrences are deleted when removing a recurring task.
 
 ## [Root Search Widgets] - 2026-12-16
 

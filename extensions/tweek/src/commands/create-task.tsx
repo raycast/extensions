@@ -3,7 +3,7 @@ import React from "react";
 import { TaskForm } from "../components/TaskForm";
 import { useCalendars } from "../hooks/useCalendars";
 import { invalidateTaskCache, upsertTaskInCache } from "../hooks/useTaskCache";
-import { CreateTaskInput } from "../types";
+import { CreateTaskInput, TweekTask } from "../types";
 import { getTodayISO } from "../utils/date-utils";
 import { bulk_create_tasks, create_task } from "../utils/tweek-client";
 
@@ -18,28 +18,30 @@ export default function CreateTaskCommand() {
 
     try {
       const created = await create_task(input);
-      if (typeof input.freq === "number" && input.freq > 0) {
+      const savedTask: TweekTask = created.savedTask ?? {
+        id: created.id,
+        calendarId: input.calendarId,
+        text: input.text.trim(),
+        done: input.done ?? false,
+        date: input.listId ? null : (input.date ?? getTodayISO()),
+        listId: input.listId ?? null,
+        color: input.color || "blank",
+        note: input.note,
+        notifyAt: input.notifyAt,
+        checklist: input.checklist
+          ? input.checklist.map((item, idx) => ({
+              id: item.id || `sub_${Date.now()}_${idx}`,
+              text: item.text,
+              done: item.done ?? false,
+            }))
+          : undefined,
+        freq: input.freq,
+        gcal: input.gcal,
+      };
+      if (typeof savedTask.freq === "number" && savedTask.freq > 0) {
         invalidateTaskCache(input.calendarId);
       } else {
-        upsertTaskInCache(input.calendarId, {
-          id: created.id,
-          calendarId: input.calendarId,
-          text: input.text.trim(),
-          done: input.done ?? false,
-          date: input.listId ? null : (input.date ?? getTodayISO()),
-          listId: input.listId ?? null,
-          color: input.color || "blank",
-          note: input.note,
-          notifyAt: input.notifyAt,
-          checklist: input.checklist
-            ? input.checklist.map((item, idx) => ({
-                id: item.id || `sub_${Date.now()}_${idx}`,
-                text: item.text,
-                done: item.done ?? false,
-              }))
-            : undefined,
-          gcal: input.gcal,
-        });
+        upsertTaskInCache(input.calendarId, savedTask);
       }
       toast.style = Toast.Style.Success;
       toast.title = "Task Created";
@@ -61,9 +63,10 @@ export default function CreateTaskCommand() {
 
     try {
       const result = await bulk_create_tasks(inputs);
-      const hasRecurring = inputs.some(
-        (item) => typeof item.freq === "number" && item.freq > 0,
-      );
+      const hasRecurring = result.succeeded.some((item) => {
+        const savedFreq = item.savedTask?.freq ?? inputs[item.index]?.freq;
+        return typeof savedFreq === "number" && savedFreq > 0;
+      });
       if (hasRecurring || result.failed.length > 0) {
         if (inputs[0]?.calendarId) {
           invalidateTaskCache(inputs[0].calendarId);
@@ -72,7 +75,7 @@ export default function CreateTaskCommand() {
         for (const item of result.succeeded) {
           const input = inputs[item.index];
           if (!input) continue;
-          upsertTaskInCache(input.calendarId, {
+          const savedTask = item.savedTask ?? {
             id: item.id,
             calendarId: input.calendarId,
             text: input.text.trim(),
@@ -90,7 +93,8 @@ export default function CreateTaskCommand() {
                 }))
               : undefined,
             gcal: input.gcal,
-          });
+          };
+          upsertTaskInCache(input.calendarId, savedTask);
         }
       }
 
