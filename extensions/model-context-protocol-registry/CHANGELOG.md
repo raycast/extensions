@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Warmr Free Plan] - {PR_MERGE_DATE}
+## [Update Warmr Free Plan] - 2027-01-02
 
 - Update the Warmr description: the free plan now covers 12 posts a month per network instead of 4.
 
