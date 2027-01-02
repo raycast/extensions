@@ -1,6 +1,6 @@
 # AgentAPIGate Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2027-01-02
 
 - Added **Search API Catalog** command for browsing 300+ Real-Time Web Data APIs.
 - Added **Extract Webpage Markdown** command for URL/PDF-to-Markdown extraction.
