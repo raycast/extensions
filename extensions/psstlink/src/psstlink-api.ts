@@ -85,8 +85,8 @@ export async function createSecretLink(
   options: CreateSecretLinkOptions,
   baseUrl = DEFAULT_BASE_URL,
 ): Promise<{ link: string; expiresAt: number }> {
-  const secret = options.secret.trim();
-  if (!secret) {
+  const secret = options.secret;
+  if (secret.length === 0) {
     throw new PsstlinkError("Secret cannot be empty.");
   }
 
