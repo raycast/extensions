@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "points-or-cash",
+  "title": "Points or Cash",
+  "description": "Look up credit card transfer partners by card country and typical saver award prices by route and cabin with Points or Cash.",
+  "icon": "icon.png",
+  "author": "gertjandewilde",
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "transfer-partners",
+      "title": "Transfer Partners",
+      "subtitle": "Points or Cash",
+      "description": "Where a bank's points transfer, at what ratio, for the country the card was issued in.",
+      "mode": "view"
+    },
+    {
+      "name": "award-prices",
+      "title": "Award Prices",
+      "subtitle": "Points or Cash",
+      "description": "Typical one-way saver award prices by program, for a route and cabin.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
