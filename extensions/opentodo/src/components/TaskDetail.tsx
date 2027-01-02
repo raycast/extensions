@@ -57,6 +57,9 @@ import {
   WorkspacePartitioner,
   isWorkspaceFeatureEnabled,
 } from "../lib/workspaces";
+import { LinkPersonAction } from "./PeopleList";
+import { PlanWorkBlock } from "./WorkBlockForm";
+import { setTaskCompletion, workBlocks } from "../lib/work-blocks";
 import { TaskForm } from "./TaskForm";
 
 interface TaskDetailProps {
@@ -584,9 +587,11 @@ function TaskSubtasksView({
 
   async function toggleSubtask(sub: Task) {
     try {
-      await getOpenTodoClient().updateTask(sub.id, {
-        completed_at: sub.completed_at ? null : Date.now(),
-      });
+      await setTaskCompletion(
+        getOpenTodoClient(),
+        sub,
+        sub.completed_at ? null : Date.now(),
+      );
       await onRefresh();
     } catch (err) {
       await showFailureToast(err, { title: "Failed to toggle subtask" });
@@ -706,7 +711,7 @@ function TaskSubtasksView({
 }
 
 export function TaskDetail({
-  task,
+  task: original,
   allTasks,
   workspaces,
   projects,
@@ -718,6 +723,15 @@ export function TaskDetail({
   onRefresh,
 }: TaskDetailProps) {
   const { pop } = useNavigation();
+  // Raycast keeps the props of a pushed detail even after its list refreshes.
+  const [schedule, setSchedule] =
+    useState<
+      Pick<Task, "due" | "estimate_minutes" | "time_blocks" | "completed_at">
+    >();
+  const task = useMemo(
+    () => (schedule ? { ...original, ...schedule } : original),
+    [original, schedule],
+  );
   const prefs = getExtensionPreferences();
   const client = getOpenTodoClient();
 
@@ -774,6 +788,15 @@ export function TaskDetail({
     const blocks: string[] = [`# ${safeText(task.title, "Untitled Task")}`];
     const body = safeText(task.description, "");
     if (body) blocks.push(body);
+    if (
+      task.time_blocks?.length &&
+      isWorkspaceFeatureEnabled(workspace, "calendar")
+    ) {
+      const plan = workBlocks(task);
+      blocks.push(
+        `## Work Blocks · ${formatDurationMinutes(plan.reduce((sum, b) => sum + b.minutes, 0))} planned\n\n${plan.map((b) => `- ${formatDueLabel(b)} · ${formatDurationMinutes(b.minutes)}`).join("\n")}`,
+      );
+    }
     if (task.appends?.length) {
       blocks.push(
         "---\n\n" + task.appends.map((a) => safeText(a.text)).join("\n\n"),
@@ -830,7 +853,7 @@ export function TaskDetail({
       );
     }
     return blocks.join("\n\n");
-  }, [task, subtasks, doneSubtasks, allTasks, extra, urgency]);
+  }, [task, workspace, subtasks, doneSubtasks, allTasks, extra, urgency]);
 
   const deadlineInfo = formatDeadlineCountdown(task.deadline);
   const priorityMeta = PRIORITY_META[(task.priority ?? 4) as TaskPriority];
@@ -839,8 +862,16 @@ export function TaskDetail({
   async function toggleComplete() {
     try {
       const completing = !task.completed_at;
-      await client.updateTask(task.id, {
-        completed_at: completing ? Date.now() : null,
+      const saved = await setTaskCompletion(
+        client,
+        task,
+        completing ? Date.now() : null,
+      );
+      setSchedule({
+        due: saved.due,
+        estimate_minutes: saved.estimate_minutes,
+        time_blocks: saved.time_blocks,
+        completed_at: saved.completed_at,
       });
       if (completing) await celebrateIfEnabled();
       await showToast({
@@ -1092,6 +1123,22 @@ export function TaskDetail({
                   onSaved={onRefresh}
                 />
               }
+            />
+            <LinkPersonAction
+              task={task}
+              workspaceId={wsId}
+              scope={client.scope}
+              onRefresh={onRefresh}
+            />
+            <PlanWorkBlock
+              task={task}
+              allTasks={allTasks}
+              workspace={workspace}
+              scope={client.scope}
+              onPlanSaved={(plan) =>
+                setSchedule((previous) => ({ ...previous, ...plan }))
+              }
+              onRefresh={onRefresh}
             />
             {timeTrackingEnabled && (
               <Action

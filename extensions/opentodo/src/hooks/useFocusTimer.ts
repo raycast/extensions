@@ -7,7 +7,10 @@ import { scopePrefix } from "../lib/cache";
 import { activeBlock, finishStretch, FocusBlock } from "../lib/focus";
 import { triggerMenuBarRefresh } from "./useMenuBarConfig";
 
-const cache = new Cache({ namespace: "opentodo-focus-v2" });
+let cache: Cache | undefined;
+function focusCache() {
+  return (cache ??= new Cache({ namespace: "opentodo-focus-v2" }));
+}
 type TimerState = {
   entry: TimeEntry | null;
   block?: FocusBlock;
@@ -15,7 +18,7 @@ type TimerState = {
 };
 
 function readBlock(key: string) {
-  const value = cache.get(key);
+  const value = focusCache().get(key);
   if (!value) return;
   try {
     const block: FocusBlock = JSON.parse(value);
@@ -31,37 +34,44 @@ function readBlock(key: string) {
   }
 }
 
-async function readTimer(key: string): Promise<TimerState> {
+async function readTimer(key: string): Promise<TimerState & { scope: string }> {
   const { entry, serverTime } =
     await getOpenTodoClient(key).getRunningTimeEntry();
   return {
+    scope: key,
     entry,
     block: activeBlock(readBlock(key), entry),
     offset: serverTime ? serverTime - Date.now() : 0,
   };
 }
 
-export function useFocusTimer() {
+export function useFocusTimer(enabled = true) {
   const key = scopePrefix();
   const { data, error, isLoading, revalidate, mutate } = usePromise(
     readTimer,
     [key],
-    { onError: () => {} },
+    { execute: enabled, onError: () => {} },
   );
   const busy = useRef(false);
   useEffect(() => {
+    if (!enabled) return;
     const poll = setInterval(() => {
       if (!busy.current) void revalidate();
     }, 30_000);
     return () => clearInterval(poll);
-  }, [revalidate]);
-  const { entry, block, offset } = data ?? { entry: null, offset: 0 };
+  }, [enabled, revalidate]);
+  const ready = enabled && data?.scope === key;
+  const { entry, block, offset } = (ready && data) || {
+    entry: null,
+    offset: 0,
+  };
 
   async function change(
     next: TimerState,
     run: (now: number) => Promise<FocusBlock | undefined>,
   ) {
-    if (busy.current) return;
+    if (!ready) throw new Error("Refresh Focus and try again.");
+    if (busy.current) throw new Error("Another timer change is in progress.");
     busy.current = true;
     async function commit() {
       // A stale click must never stop or replace a timer started on another device.
@@ -77,15 +87,15 @@ export function useFocusTimer() {
       )
         throw new Error("Timer changed. Refresh Focus and try again.");
       const saved = await run(Date.now() + current.offset);
-      if (saved) cache.set(key, JSON.stringify(saved));
+      if (saved) focusCache().set(key, JSON.stringify(saved));
       // An ordinary timer can be running while a different block is paused.
       // Only clear a block that this action actually controlled.
-      else if (block) cache.remove(key);
+      else if (block) focusCache().remove(key);
       triggerMenuBarRefresh();
     }
     try {
       await mutate(commit(), {
-        optimisticUpdate: () => next,
+        optimisticUpdate: () => ({ ...next, scope: key }),
         rollbackOnError: true,
         shouldRevalidateAfter: true,
       });
@@ -148,6 +158,7 @@ export function useFocusTimer() {
   }
 
   return {
+    ready,
     entry,
     block,
     offset,

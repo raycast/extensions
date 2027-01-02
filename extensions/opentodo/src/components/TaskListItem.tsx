@@ -67,11 +67,19 @@ import {
   isWorkspaceFeatureEnabled,
 } from "../lib/workspaces";
 import { TaskDetail } from "./TaskDetail";
+import { LinkPersonAction } from "./PeopleList";
+import { PlanWorkBlock } from "./WorkBlockForm";
+import {
+  completionPatch,
+  setTaskCompletion,
+  type dailyPlan,
+} from "../lib/work-blocks";
 import { TaskForm } from "./TaskForm";
 import { WorkspaceSwitcherAction } from "./WorkspaceSwitcherAction";
 
 interface TaskListItemProps {
   task: Task;
+  dayPlan?: ReturnType<typeof dailyPlan>;
   allTasks: Task[];
   workspaces: Workspace[];
   selectedWorkspaceId: string;
@@ -93,6 +101,7 @@ interface TaskListItemProps {
 
 export function TaskListItem({
   task,
+  dayPlan,
   allTasks,
   workspaces,
   selectedWorkspaceId,
@@ -176,10 +185,12 @@ export function TaskListItem({
         tooltip: `${energy.label} energy`,
       });
     }
-    if (task.estimate_minutes) {
+    if (dayPlan || task.estimate_minutes) {
       acc.push({
-        text: formatDurationMinutes(task.estimate_minutes),
-        tooltip: "Estimate",
+        text: formatDurationMinutes(dayPlan?.minutes ?? task.estimate_minutes),
+        tooltip: dayPlan
+          ? `Planned for ${formatDueLabel({ date: dayPlan.first.date }, today)} at ${dayPlan.times.join(", ")}`
+          : "Estimate",
       });
     }
     if (task.sector) {
@@ -201,7 +212,18 @@ export function TaskListItem({
         tooltip: `Deadline: ${task.deadline}`,
       });
     }
-    if (task.due?.date) {
+    if (dayPlan && task.time_blocks?.length) {
+      acc.push({
+        text: {
+          value: `${formatDueLabel(dayPlan.first, today)}${dayPlan.times.length > 1 ? ` +${dayPlan.times.length - 1}` : ""}`,
+          color:
+            dayPlan.first.date === today ? Color.Green : Color.SecondaryText,
+        },
+        tooltip: task.due
+          ? `Do-On · ${formatDueLabel(task.due, today)}`
+          : "Work Block",
+      });
+    } else if (task.due?.date) {
       const overdue = isTaskOverdue(task, today);
       acc.push({
         text: {
@@ -249,6 +271,7 @@ export function TaskListItem({
     subtaskCount,
     task,
     today,
+    dayPlan,
     urgency,
     project,
     showWorkspaceBadge,
@@ -314,14 +337,12 @@ export function TaskListItem({
     const completing = !task.completed_at;
     const completedAt = completing ? Date.now() : null;
     try {
-      const apiPromise = client.updateTask(task.id, {
-        completed_at: completedAt,
-      });
+      const apiPromise = setTaskCompletion(client, task, completedAt);
       if (optimisticMutate) {
         await optimisticMutate(apiPromise, (prev) => ({
           ...prev,
           tasks: prev.tasks.map((t) =>
-            t.id === task.id ? { ...t, completed_at: completedAt } : t,
+            t.id === task.id ? { ...t, ...completionPatch(t, completedAt) } : t,
           ),
           runningEntry:
             completing && prev.runningEntry?.taskId === task.id
@@ -494,6 +515,20 @@ export function TaskListItem({
                 }
               />
             )}
+            <LinkPersonAction
+              task={task}
+              workspaceId={wsId}
+              scope={client.scope}
+              onRefresh={onRefresh}
+            />
+            <PlanWorkBlock
+              task={task}
+              allTasks={allTasks}
+              workspace={workspace}
+              scope={client.scope}
+              onRefresh={onRefresh}
+              optimisticMutate={optimisticMutate}
+            />
             {!task.deleted_at && timeTrackingEnabled && (
               <Action
                 title={isRunning ? "Stop Running Timer" : "Start Time Tracker"}

@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import type { OpenTodoClient } from "../api/client";
 import type { MeResponse, Note, Project, Task, Workspace } from "../api/types";
-import { requireWritableText, safeText } from "./e2ee";
+import { isEncryptedValue, requireWritableText, safeText } from "./e2ee";
 import {
   getWriteWorkspaceId,
   isWorkspaceFeatureEnabled,
@@ -15,9 +15,82 @@ interface CaptureInput {
   confirmDailyCreation?: () => Promise<boolean>;
 }
 
+export function sortNotes(notes: Note[], favourites?: string[]) {
+  const order = new Map(
+    (Array.isArray(favourites) ? favourites : []).map((key, i) => [key, i]),
+  );
+  const rank = (note: Note) => order.get("note:" + note.id) ?? order.size;
+  return [...notes].sort(
+    (a, b) =>
+      Number(!!b.pinned) - Number(!!a.pinned) ||
+      (a.pinned ? rank(a) - rank(b) : 0) ||
+      (b.updated_at ?? b.created_at ?? 0) - (a.updated_at ?? a.created_at ?? 0),
+  );
+}
+
+type CaptureMetadata = {
+  me: MeResponse | null;
+  workspaces: Workspace[];
+  projects: Project[];
+};
+
+// A Quick Capture target is either an exact title or a specific pin chosen
+// in Raycast. Never turn a missing or ambiguous pin into a new note.
+export async function appendToPin(
+  client: OpenTodoClient,
+  meta: CaptureMetadata,
+  workspaceId: string,
+  target: string | Note,
+  body: string,
+) {
+  if (!body.trim()) throw new Error("Enter text to append.");
+  const workspace = meta.workspaces.find((w) => w.id === workspaceId);
+  if (!workspace || !isWorkspaceFeatureEnabled(workspace, "notes"))
+    throw new Error("Notes are unavailable in this workspace.");
+  if (client.isWorkspaceScopedToken)
+    throw new Error("Appending requires an account-wide Full token.");
+  await client.requireFeature("pins");
+  const partitioner = new WorkspacePartitioner(
+    meta.workspaces,
+    meta.projects,
+    [],
+  );
+  const here = (n: Note) =>
+    !n.deleted_at &&
+    n.pinned &&
+    partitioner.getNoteWriteWorkspaceId(n) === workspaceId;
+  let selected: Note;
+  if (typeof target === "string") {
+    const notes = await client.listNotes();
+    const matches = notes.filter(
+      (n) =>
+        here(n) &&
+        !isEncryptedValue(n.title) &&
+        n.title?.trim().toLowerCase() === target.trim().toLowerCase(),
+    );
+    if (matches.length !== 1)
+      throw new Error(
+        matches.length
+          ? "Multiple pins match. Use pin: to choose a note."
+          : "No matching pin in this workspace. Use pin: to choose a note.",
+      );
+    selected = matches[0];
+  } else selected = target;
+  const note = await client.getNote(selected.id);
+  if (
+    !here(note) ||
+    note.title !== selected.title ||
+    note.project_id !== selected.project_id
+  )
+    throw new Error("The pin changed or moved. Choose it again.");
+  requireWritableText(await client.getMe(), note.title, note.description);
+  await client.appendNote(note.id, body.trim());
+  return { note, outcome: "appended" as const };
+}
+
 export async function captureNote(
   client: OpenTodoClient,
-  meta: { me: MeResponse | null; workspaces: Workspace[]; projects: Project[] },
+  meta: CaptureMetadata,
   workspace: Workspace,
   { title, body, day, confirmDailyCreation }: CaptureInput,
 ): Promise<

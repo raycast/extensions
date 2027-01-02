@@ -1,4 +1,12 @@
-import { Clipboard, LaunchProps, open, showToast, Toast } from "@raycast/api";
+import {
+  Clipboard,
+  launchCommand,
+  LaunchProps,
+  LaunchType,
+  open,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
@@ -6,7 +14,7 @@ import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
 import { cacheCreatedNote } from "./lib/cache";
 import { getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { captureNote } from "./lib/notes";
+import { appendToPin, captureNote } from "./lib/notes";
 import { confirmDailyCreation } from "./lib/ui";
 import { getNoteWebUrl } from "./lib/urls";
 import { ALL_WORKSPACES_ID, resolveCommandWorkspace } from "./lib/workspaces";
@@ -19,7 +27,7 @@ export default async function QuickNoteCommand(
   if (!titleArg) {
     await showToast({
       style: Toast.Style.Failure,
-      title: "Enter a note title or 'daily'",
+      title: "Enter a note title, 'daily' or 'pin:'",
     });
     return;
   }
@@ -48,12 +56,33 @@ export default async function QuickNoteCommand(
     );
     const day =
       titleArg.toLowerCase() === "daily" ? getLocalToday() : undefined;
-    const result = await captureNote(client, meta, targetWs, {
-      title: titleArg,
-      body: bodyArg,
-      day,
-      confirmDailyCreation,
-    });
+    const pin = /^pin:/i.test(titleArg) ? titleArg.slice(4).trim() : undefined;
+    if (pin === "") {
+      if (client.isWorkspaceScopedToken)
+        throw new Error("Appending requires an account-wide Full token.");
+      await client.requireFeature("pins");
+      await launchCommand({
+        name: "notes",
+        type: LaunchType.UserInitiated,
+        context: {
+          capture: {
+            scope: client.scope,
+            workspaceId: targetWs.id,
+            body: bodyArg,
+          },
+        },
+      });
+      await toast.hide();
+      return;
+    }
+    const result = pin
+      ? await appendToPin(client, meta, targetWs.id, pin, bodyArg)
+      : await captureNote(client, meta, targetWs, {
+          title: titleArg,
+          body: bodyArg,
+          day,
+          confirmDailyCreation,
+        });
     if (!result) {
       await toast.hide();
       return;
@@ -63,13 +92,15 @@ export default async function QuickNoteCommand(
       cacheCreatedNote(note, client.scope, selection);
     const url = getNoteWebUrl(extPrefs.serverUrl, note.id);
     toast.style = Toast.Style.Success;
-    toast.title = !day
-      ? `Saved note: ${safeText(note.title)}`
-      : outcome === "appended"
-        ? `Appended to Daily Note (${day})`
-        : outcome === "exists"
-          ? `Daily Note (${day}) exists`
-          : `Daily Note ready (${day})`;
+    toast.title = pin
+      ? `Appended to ${safeText(note.title, "pinned note")}`
+      : !day
+        ? `Saved note: ${safeText(note.title)}`
+        : outcome === "appended"
+          ? `Appended to Daily Note (${day})`
+          : outcome === "exists"
+            ? `Daily Note (${day}) exists`
+            : `Daily Note ready (${day})`;
     toast.message = safeText(targetWs.name);
     toast.primaryAction = {
       title: "Open in OpenTodo",

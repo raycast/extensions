@@ -42,6 +42,7 @@ import {
 import { requireWritableText, safeText } from "./lib/e2ee";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
 import { commandShortcut, shortcutLabels } from "./lib/ui";
+import { plannedMinutes, taskPlans } from "./lib/work-blocks";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
 function CreateObjectiveForm({
@@ -298,11 +299,15 @@ export default function ObjectivesReviewCommand() {
     ).length;
     const openTasks = wsTasks.filter((t) => !t.completed_at);
     const overdue = openTasks.filter((t) => isTaskOverdue(t, today)).length;
-    const todayOpen = openTasks.filter((t) => isTaskInToday(t, today));
-    const plannedTodayMin = todayOpen.reduce(
-      (sum, t) => sum + (t.estimate_minutes ?? 0),
-      0,
+    const plans = taskPlans(
+      openTasks,
+      coreData.capabilities?.blocks ? coreData.workspaces : [],
+      today,
     );
+    const todayOpen = openTasks.filter((t) =>
+      isTaskInToday(t, today, undefined, plans.has(t.id)),
+    );
+    const plannedTodayMin = plannedMinutes(todayOpen, plans, today);
     const somedayCount = openTasks.filter((t) => t.start === "someday").length;
     const sectorCount = openTasks.filter((t) => Boolean(t.sector)).length;
     return {

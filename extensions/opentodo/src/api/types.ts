@@ -92,6 +92,7 @@ export interface MeResponse {
   energy_levels?: boolean;
   time_sectors?: boolean;
   keep_open_subtasks?: boolean;
+  favourites?: string[];
   closed_list?: ClosedListConfig | null;
   automations?: {
     enabled?: boolean;
@@ -119,6 +120,12 @@ export interface TaskDue {
   date: string; // YYYY-MM-DD
   time?: string | null; // HH:MM
   tz?: string | null; // IANA timezone (only valid when time is set)
+}
+
+export interface TimeBlock {
+  date: string;
+  time: string;
+  minutes: number;
 }
 
 export interface TaskLocation {
@@ -172,6 +179,7 @@ export interface Task {
   workspace_id?: string | null;
   priority?: TaskPriority;
   due?: TaskDue | null;
+  time_blocks?: TimeBlock[];
   deadline?: string | null; // YYYY-MM-DD
   start?: string | null; // YYYY-MM-DD or "someday"
   start_time?: string | null;
@@ -261,6 +269,7 @@ export interface TaskCreateInput {
 }
 
 export type TaskPatchInput = Partial<Omit<TaskCreateInput, "reuse">> & {
+  time_blocks?: TimeBlock[];
   habit_graduated_at?: number | null;
   deleted_at?: number | null;
 };
@@ -410,6 +419,8 @@ export interface SavedViewCreateInput {
 }
 
 export interface Note {
+  /** Personal favourite. Only the pin endpoint can change it. */
+  pinned?: boolean;
   id: string;
   title?: string | null;
   description?: string | null;

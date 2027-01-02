@@ -21,12 +21,14 @@ import type { Task } from "./api/types";
 import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { TaskForm } from "./components/TaskForm";
 import { TaskListItem } from "./components/TaskListItem";
+import { WorkBlockAgenda } from "./components/WorkBlocks";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
 import { useFocusedTaskId, useWorkspaceSelection } from "./hooks/useWorkspace";
 import { clearLegacyCaches } from "./lib/cache";
 import {
+  addDaysYmd,
   formatDueLabel,
   formatDurationMinutes,
   formatSectorLabel,
@@ -57,11 +59,18 @@ import {
   getProjectWebUrl,
   getSavedViewWebUrl,
 } from "./lib/urls";
-import { TaskPeriod, taskPeriodLabels, widgetTasks } from "./lib/widgets";
+import {
+  TaskPeriod,
+  taskPeriodLabels,
+  widgetPlans,
+  widgetTasks,
+} from "./lib/widgets";
+import { taskPlans, plannedMinutes, type DayPlans } from "./lib/work-blocks";
 import { ALL_WORKSPACES_ID, getWriteWorkspaceId } from "./lib/workspaces";
 
 type BuiltInView =
   | "today"
+  | "blocks"
   | "inbox"
   | "upcoming"
   | "anytime"
@@ -361,6 +370,26 @@ export default function MyTasksCommand({
     ? (wsState.activeWorkspace?.id ?? "")
     : "";
 
+  const dayPlans = useMemo<DayPlans>(() => {
+    if (
+      !data?.capabilities?.blocks ||
+      !partitioner ||
+      (view !== "today" && view !== "upcoming" && view !== "widget")
+    )
+      return new Map();
+    const tasks = partitioner.filterTasks(data.tasks, activeWsId);
+    if (view === "widget" && widget)
+      return widgetPlans(tasks, data.workspaces, widget.period, today);
+    if (view === "upcoming")
+      return taskPlans(
+        tasks,
+        data.workspaces,
+        addDaysYmd(today, 1),
+        addDaysYmd(today, 30),
+      );
+    return taskPlans(tasks, data.workspaces, today);
+  }, [activeWsId, data, partitioner, today, view, widget]);
+
   const wsProjects = useMemo(() => {
     if (!strictWsId || !data || !partitioner) return [];
     return partitioner
@@ -444,7 +473,8 @@ export default function MyTasksCommand({
       if (sortMode === "estimate") {
         return copy.sort(
           (a, b) =>
-            (a.estimate_minutes ?? 999999) - (b.estimate_minutes ?? 999999),
+            (dayPlans.get(a.id)?.minutes ?? a.estimate_minutes ?? 999999) -
+            (dayPlans.get(b.id)?.minutes ?? b.estimate_minutes ?? 999999),
         );
       }
       return copy.sort(
@@ -452,7 +482,7 @@ export default function MyTasksCommand({
           (a.position ?? a.created_at ?? 0) - (b.position ?? b.created_at ?? 0),
       );
     };
-  }, [sortMode, today, data?.runningEntry?.taskId]);
+  }, [sortMode, today, dayPlans, data?.runningEntry?.taskId]);
 
   interface TaskGroup {
     title: string;
@@ -472,6 +502,13 @@ export default function MyTasksCommand({
         webUrl: getBuiltInViewWebUrl(extPrefs.serverUrl, "today"),
       };
     }
+
+    if (view === "blocks")
+      return {
+        groups: [],
+        viewTitle: "Work Blocks",
+        webUrl: getBuiltInViewWebUrl(extPrefs.serverUrl, "today"),
+      };
 
     if (view.startsWith("view_")) {
       // The view is workspace-scoped above. OpenTodo owns its membership and order.
@@ -508,13 +545,11 @@ export default function MyTasksCommand({
     if (view === "widget" && widget) {
       const tasks =
         widget.workspaceId === scopeWsId
-          ? widgetTasks(
-              scopedTasks,
-              widget.period,
-              today,
-              widget.projectId,
-              Infinity,
-            )
+          ? widgetTasks(scopedTasks, widget.period, today, {
+              projectId: widget.projectId,
+              limit: Infinity,
+              plans: dayPlans,
+            })
           : [];
       const project = wsProjects.find((p) => p.id === widget.projectId);
       const viewTitle = [
@@ -543,7 +578,9 @@ export default function MyTasksCommand({
     }
 
     if (view === "today") {
-      const todayOpen = openTasks.filter((t) => isTaskInToday(t, today));
+      const todayOpen = openTasks.filter((t) =>
+        isTaskInToday(t, today, undefined, dayPlans.has(t.id)),
+      );
       const focusIds = new Set(data.me?.closed_list?.focus ?? []);
       if (focusedTaskId) focusIds.add(focusedTaskId);
 
@@ -565,7 +602,10 @@ export default function MyTasksCommand({
         } else if (isTaskOverdue(t, today)) {
           overdueTasks.push(t);
         } else {
-          const part = getEffectiveDayPart(t);
+          const time =
+            dayPlans.get(t.id)?.first.time ??
+            (t.due?.date === today ? t.due.time : null);
+          const part = getEffectiveDayPart(t, time);
           if (part === "evening") {
             eveningTasks.push(t);
           } else if (useDayParts && part === "morning") {
@@ -582,19 +622,6 @@ export default function MyTasksCommand({
         .filter((t) => isTaskCompletedToday(t, today))
         .sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0));
 
-      const totalPlannedMin = todayOpen.reduce(
-        (sum, t) => sum + (t.estimate_minutes ?? 0),
-        0,
-      );
-      const closedLimit = data.me?.closed_list?.limit;
-      const todayMetaParts: string[] = [`${generalTodayTasks.length}`];
-      if (totalPlannedMin > 0)
-        todayMetaParts.push(
-          `${formatDurationMinutes(totalPlannedMin)} planned today`,
-        );
-      if (closedLimit && closedLimit > 0)
-        todayMetaParts.push(`Today limit: ${todayOpen.length}/${closedLimit}`);
-
       const result: TaskGroup[] = [];
       if (focusTasks.length > 0)
         result.push({ title: "Today's Focus", tasks: sortTasks(focusTasks) });
@@ -605,11 +632,7 @@ export default function MyTasksCommand({
       if (afternoonTasks.length > 0)
         result.push({ title: "Afternoon", tasks: sortTasks(afternoonTasks) });
       if (generalTodayTasks.length > 0)
-        result.push({
-          title: "Today",
-          subtitle: todayMetaParts.join(" · "),
-          tasks: sortTasks(generalTodayTasks),
-        });
+        result.push({ title: "Today", tasks: sortTasks(generalTodayTasks) });
       if (eveningTasks.length > 0)
         result.push({ title: "This Evening", tasks: sortTasks(eveningTasks) });
       if (blockedTasks.length > 0)
@@ -617,6 +640,22 @@ export default function MyTasksCommand({
           title: "Blocked / Waiting",
           tasks: sortTasks(blockedTasks),
         });
+      const first = result[0];
+      if (first) {
+        const minutes = plannedMinutes(todayOpen, dayPlans, today);
+        const limit = data.me?.closed_list?.limit ?? 0;
+        const summary = [];
+        if (result.length > 1) summary.push(String(first.tasks.length));
+        const count =
+          limit > 0 ? `${todayOpen.length}/${limit}` : String(todayOpen.length);
+        const showDailyCount = result.length > 1 || limit > 0;
+        summary.push(showDailyCount ? `${count} open today` : count);
+        if (minutes > 0)
+          summary.push(
+            `${formatDurationMinutes(minutes)} planned${showDailyCount ? "" : " today"}`,
+          );
+        first.subtitle = summary.join(" · ");
+      }
       if (doneToday.length > 0)
         result.push({
           title: `Done Today (${doneToday.length})`,
@@ -647,10 +686,13 @@ export default function MyTasksCommand({
     }
 
     if (view === "upcoming") {
-      const upcoming = openTasks.filter((t) => isTaskUpcoming(t, today, 30));
+      const upcoming = openTasks.filter(
+        (t) => dayPlans.has(t.id) || isTaskUpcoming(t, today, 30),
+      );
       const byDate = new Map<string, Task[]>();
       for (const t of upcoming) {
-        const d = t.due?.date ?? t.deadline ?? "";
+        const d =
+          dayPlans.get(t.id)?.first.date ?? t.due?.date ?? t.deadline ?? "";
         const list = byDate.get(d) ?? [];
         list.push(t);
         byDate.set(d, list);
@@ -839,6 +881,7 @@ export default function MyTasksCommand({
     sortMode,
     view,
     today,
+    dayPlans,
     focusedTaskId,
     sortTasks,
     extPrefs.serverUrl,
@@ -1008,6 +1051,11 @@ export default function MyTasksCommand({
               icon={{ source: Icon.Calendar, tintColor: Color.Green }}
             />
             <List.Dropdown.Item
+              title="Work Blocks"
+              value="blocks"
+              icon={{ source: Icon.Clock, tintColor: Color.Blue }}
+            />
+            <List.Dropdown.Item
               title="Inbox"
               value="inbox"
               icon={{ source: Icon.Tray, tintColor: Color.Blue }}
@@ -1119,6 +1167,16 @@ export default function MyTasksCommand({
             </ActionPanel>
           }
         />
+      ) : view === "blocks" && wsState.activeWorkspace && partitioner ? (
+        <WorkBlockAgenda
+          scope={getOpenTodoClient().scope}
+          workspace={wsState.activeWorkspace}
+          workspaces={workspaces}
+          tasks={partitioner.filterTasks(data.tasks, strictWsId)}
+          onRefresh={revalidate}
+          optimisticMutate={optimisticMutate}
+          onSwitch={switchWorkspace}
+        />
       ) : groups.length === 0 ? (
         <List.EmptyView
           icon={
@@ -1177,6 +1235,7 @@ export default function MyTasksCommand({
               <TaskListItem
                 key={task.id}
                 task={task}
+                dayPlan={dayPlans.get(task.id)}
                 allTasks={data!.tasks}
                 workspaces={workspaces}
                 selectedWorkspaceId={wsState.selectedId}

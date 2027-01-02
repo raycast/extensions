@@ -1,6 +1,7 @@
 import type { ClosedListConfig, Project, Task, TimeEntry } from "../api/types";
 import { isTaskInToday } from "./dates";
 import { isTaskAvailable } from "./urgency";
+import { taskPlans } from "./work-blocks";
 import {
   ALL_WORKSPACES_ID,
   isWorkspaceFeatureEnabled,
@@ -60,11 +61,13 @@ export function focusChoices(
           ?.map((id) => available.find((t) => t.id === id))
           .find(Boolean)
       : undefined;
-  const selected =
-    pinned ??
-    (suggest
-      ? (picked ?? available.find((t) => isTaskInToday(t, today)))
-      : undefined);
+  let selected = pinned ?? (suggest ? picked : undefined);
+  if (suggest && !selected) {
+    const plans = taskPlans(available, partitioner.workspaces, today);
+    selected = available.find((t) =>
+      isTaskInToday(t, today, undefined, plans.has(t.id)),
+    );
+  }
   return { tasks, selected, disabled: enabled.size === 0 };
 }
 

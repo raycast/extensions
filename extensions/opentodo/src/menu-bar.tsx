@@ -28,6 +28,7 @@ import {
   useActiveWorkspace,
 } from "./hooks/useWorkspace";
 import {
+  addDaysYmd,
   formatElapsedMs,
   getLocalToday,
   isTaskInToday,
@@ -36,6 +37,11 @@ import {
   isTaskUpcoming,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
+import {
+  completionPatch,
+  setTaskCompletion,
+  taskPlans,
+} from "./lib/work-blocks";
 import { isHabitDueToday } from "./lib/habits";
 import {
   projectListTasks,
@@ -199,15 +205,15 @@ export default function MenuBarCommand() {
     for (const sec of config.sections) {
       if (!sec.enabled) continue;
       if (sec.type === "today") {
-        const list = partitioner
-          .filterTasks(data.tasks, wsState.selectedId)
-          .filter(
-            (t) =>
-              !t.deleted_at &&
-              !t.completed_at &&
-              !t.habit &&
-              isTaskInToday(t, today),
-          );
+        const tasks = partitioner.filterTasks(data.tasks, wsState.selectedId);
+        const plans = taskPlans(tasks, data.workspaces, today);
+        const list = tasks.filter(
+          (t) =>
+            !t.deleted_at &&
+            !t.completed_at &&
+            !t.habit &&
+            isTaskInToday(t, today, undefined, plans.has(t.id)),
+        );
         map.set(sec.id, sortDefault(list));
       } else if (sec.type === "inbox") {
         const list = partitioner
@@ -225,22 +231,28 @@ export default function MenuBarCommand() {
           );
         map.set(sec.id, sortDefault(list));
       } else if (sec.type === "upcoming") {
-        const list = partitioner
-          .filterTasks(data.tasks, wsState.selectedId)
-          .filter(
-            (t) =>
-              !t.deleted_at &&
-              !t.completed_at &&
-              !t.habit &&
-              isTaskUpcoming(t, today, 7),
-          );
+        const tasks = partitioner.filterTasks(data.tasks, wsState.selectedId);
+        const plans = taskPlans(
+          tasks,
+          data.workspaces,
+          addDaysYmd(today, 1),
+          addDaysYmd(today, 7),
+        );
+        const date = (task: Task) =>
+          plans.get(task.id)?.first.date ??
+          task.due?.date ??
+          task.deadline ??
+          "";
+        const list = tasks.filter(
+          (t) =>
+            !t.deleted_at &&
+            !t.completed_at &&
+            !t.habit &&
+            (plans.has(t.id) || isTaskUpcoming(t, today, 7)),
+        );
         map.set(
           sec.id,
-          [...list].sort((a, b) =>
-            (a.due?.date ?? a.deadline ?? "").localeCompare(
-              b.due?.date ?? b.deadline ?? "",
-            ),
-          ),
+          list.sort((a, b) => date(a).localeCompare(date(b))),
         );
       } else if (sec.type === "anytime") {
         const list = partitioner
@@ -381,11 +393,11 @@ export default function MenuBarCommand() {
     const client = getOpenTodoClient();
     const completedAt = Date.now();
     await optimisticMutate(
-      client.updateTask(task.id, { completed_at: completedAt }),
+      setTaskCompletion(client, task, completedAt),
       (prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
-          t.id === task.id ? { ...t, completed_at: completedAt } : t,
+          t.id === task.id ? { ...t, ...completionPatch(t, completedAt) } : t,
         ),
       }),
     );

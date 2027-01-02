@@ -19,6 +19,11 @@ export function getNoteWebUrl(serverUrl: string, noteId: string): string {
   return `${getBaseWebUrl(serverUrl)}/notes/${encodeURIComponent(noteId)}`;
 }
 
+export function getPersonWebUrl(serverUrl: string, id?: string): string {
+  const people = `${getBaseWebUrl(serverUrl)}/people`;
+  return id ? `${people}/${encodeURIComponent(id)}` : people;
+}
+
 export function getDailyNoteWebUrl(serverUrl: string, ymd: string): string {
   return `${getBaseWebUrl(serverUrl)}/notes/day/${encodeURIComponent(ymd)}`;
 }

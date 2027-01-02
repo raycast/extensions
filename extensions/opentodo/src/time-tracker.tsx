@@ -23,6 +23,8 @@ import type { Task, TimeEntry } from "./api/types";
 import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
+import { FocusRow, WorkBlockSections } from "./components/WorkBlocks";
+import { useFocusTimer } from "./hooks/useFocusTimer";
 import { clearRunningEntry, useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import {
@@ -209,6 +211,12 @@ export default function TimeTrackerCommand() {
   const activeWs = wsState.activeWorkspace;
   const activeWsId = wsState.isLoaded ? activeWs?.id : undefined;
   const timeEnabled = isWorkspaceFeatureEnabled(activeWs, "time-tracking");
+  const focusEnabled =
+    !!activeWsId &&
+    timeEnabled &&
+    isWorkspaceFeatureEnabled(activeWs, "focus") &&
+    !getOpenTodoClient(scope).isWorkspaceScopedToken;
+  const timer = useFocusTimer(focusEnabled);
 
   const wsTasks = useMemo(() => {
     if (!activeWsId || !coreData || !partitioner) return [];
@@ -222,9 +230,11 @@ export default function TimeTrackerCommand() {
     [wsTasks],
   );
   const wsTaskIds = useMemo(() => new Set(wsTasks.map((t) => t.id)), [wsTasks]);
-  const accountTimer = coreData?.runningEntry;
+  const accountTimer = timer.ready ? timer.entry : coreData?.runningEntry;
   const running =
     accountTimer && wsTaskIds.has(accountTimer.taskId) ? accountTimer : null;
+  const localFocus =
+    timer.block && wsTasks.find((t) => t.id === timer.block?.taskId);
 
   const groupedEntries = useMemo(() => {
     if (entriesData?.scope !== scope || !wsTaskIds.size) return [];
@@ -261,8 +271,11 @@ export default function TimeTrackerCommand() {
       });
   }, [entriesData, scope, wsTaskIds, today]);
 
+  const refreshTimers = async () => {
+    await Promise.all([revalidateCore(), focusEnabled && timer.revalidate()]);
+  };
   const refreshAll = async () => {
-    await Promise.all([revalidateCore(), revalidateEntries()]);
+    await Promise.all([refreshTimers(), revalidateEntries()]);
   };
 
   async function handleStartTimer(task: Pick<Task, "id" | "title">) {
@@ -274,9 +287,10 @@ export default function TimeTrackerCommand() {
           optimisticMutate,
         ))
       ) {
-        void revalidateCore();
+        void refreshTimers();
         return false;
       }
+      if (timer.ready) void timer.revalidate();
       void revalidateEntries();
       await showToast({
         style: Toast.Style.Success,
@@ -284,7 +298,7 @@ export default function TimeTrackerCommand() {
       });
       return true;
     } catch (err) {
-      void revalidateCore();
+      void refreshTimers();
       await showFailureToast(err, { title: "Failed to start timer" });
       return false;
     }
@@ -311,9 +325,10 @@ export default function TimeTrackerCommand() {
         title: "Timer stopped",
         message: `${formatDurationMinutes(mins)} logged`,
       });
+      if (timer.ready) void timer.revalidate();
       void revalidateEntries();
     } catch (err) {
-      void revalidateCore();
+      void refreshTimers();
       await showFailureToast(err, { title: "Failed to stop timer" });
     }
   }
@@ -323,7 +338,7 @@ export default function TimeTrackerCommand() {
       isLoading={
         !wsState.isLoaded || coreLoading || (entriesLoading && !entriesData)
       }
-      searchBarPlaceholder={`Search time entries or start a timer… (${shortcutLabels.switchWorkspace} switch workspace)`}
+      searchBarPlaceholder={`Search time entries (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Date Range"
@@ -359,7 +374,20 @@ export default function TimeTrackerCommand() {
       ) : (
         <>
           <List.Section title="Active Timer / Focus Session">
-            {running ? (
+            {localFocus ? (
+              <FocusRow
+                timer={timer}
+                task={localFocus}
+                onRefresh={refreshAll}
+                switcher={
+                  <WorkspaceSwitcherAction
+                    workspaces={workspaces}
+                    selectedId={wsState.selectedId}
+                    onSelect={wsState.setActiveWorkspace}
+                  />
+                }
+              />
+            ) : running ? (
               <List.Item
                 title={safeText(running.taskTitle, "Running Task")}
                 subtitle={
@@ -487,11 +515,27 @@ export default function TimeTrackerCommand() {
             )}
           </List.Section>
 
+          {coreData.capabilities?.blocks &&
+            activeWs &&
+            isWorkspaceFeatureEnabled(activeWs, "calendar") && (
+              <WorkBlockSections
+                scope={scope}
+                workspace={activeWs}
+                workspaces={workspaces}
+                tasks={wsTasks}
+                onRefresh={refreshAll}
+                optimisticMutate={optimisticMutate}
+                onSwitch={wsState.setActiveWorkspace}
+                timer={timer}
+                todayOnly
+              />
+            )}
+
           {groupedEntries.map((group) => (
             <List.Section
               key={group.day}
               title={group.label}
-              subtitle={`Total: ${formatDurationMinutes(group.totalMin) || "0m"}`}
+              subtitle={`Total: ${formatDurationMinutes(group.totalMin) || "<1m"}`}
             >
               {group.entries.map((entry) => {
                 const mins =

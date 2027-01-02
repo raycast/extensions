@@ -1,16 +1,86 @@
 import { ServerUpdateRequiredError } from "./errors";
-import type { Note, TaskState, TimeEntry } from "./types";
+import type { Note, TaskState, TimeEntry, TimeBlock } from "./types";
+
+type Operation = { parameters?: { name: string }[] };
 
 export interface ApiDescription {
   paths?: Record<
     string,
-    {
-      get?: { parameters?: { name: string }[] };
-      post?: { parameters?: { name: string }[] };
-      put?: { parameters?: { name: string }[] };
-      patch?: object;
-    }
+    Partial<Record<"get" | "post" | "put" | "patch" | "delete", Operation>>
   >;
+  components?: {
+    schemas?: Record<string, { properties?: Record<string, unknown> }>;
+  };
+}
+
+// Keep existing commands usable on the original task-query API. A newer
+// feature must be available in full before we send any of its writes.
+export function apiFeatures(api: ApiDescription) {
+  function has(
+    path: string,
+    method: "get" | "post" | "put" | "patch" | "delete",
+  ) {
+    const operation = api.paths?.[`/api/v1/${path}`]?.[method];
+    return (
+      !!operation &&
+      Array.from(path.matchAll(/{(\w+)}/g)).every(
+        ([, name]) =>
+          Array.isArray(operation.parameters) &&
+          operation.parameters.some((p) => p?.name === name),
+      )
+    );
+  }
+  const schemas = api.components?.schemas;
+  const links = "people/{id}/tasks/{task}";
+  return {
+    pins:
+      has("notes/{id}", "get") &&
+      has("notes/{id}/pin", "put") &&
+      has("notes/{id}/pin", "delete"),
+    blocks:
+      has("tasks/{id}", "patch") && !!schemas?.Task?.properties?.time_blocks,
+    people:
+      has("people", "get") &&
+      has("circles", "get") &&
+      has("people/{id}", "get") &&
+      has("people/{id}", "patch") &&
+      has("people/{id}/history", "get") &&
+      has("people/{id}/history", "post") &&
+      has("people/{id}/tasks", "get") &&
+      has(links, "put") &&
+      has(links, "delete") &&
+      !!schemas?.Person?.properties?.quiet_until &&
+      !!schemas?.Person?.properties?.every,
+  };
+}
+
+export type ApiFeatures = ReturnType<typeof apiFeatures>;
+
+export function isCalendarDay(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
+}
+
+export function requireTimeBlocks(blocks: TimeBlock[] | undefined) {
+  if (blocks === undefined) return;
+  if (
+    !Array.isArray(blocks) ||
+    blocks.length > 20 ||
+    blocks.some(
+      (b) =>
+        !isCalendarDay(b?.date) ||
+        typeof b.time !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time) ||
+        !Number.isInteger(b.minutes) ||
+        b.minutes < 1 ||
+        b.minutes > 1440,
+    )
+  )
+    throw new ServerUpdateRequiredError();
 }
 
 // A self-hosted build can include a merged API before it has a release number.
@@ -52,6 +122,7 @@ export function requireNote(note: Note): Note {
   if (
     typeof note?.id !== "string" ||
     !note.id ||
+    (note.pinned !== undefined && typeof note.pinned !== "boolean") ||
     (note.title != null && typeof note.title !== "string") ||
     (note.description != null && typeof note.description !== "string") ||
     (note.workspace_id != null && typeof note.workspace_id !== "string") ||
