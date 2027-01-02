@@ -11105,6 +11105,44 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://raisekit.co/api/mcp",
   },
+  {
+    name: "mocksend",
+    title: "Mocksend by Galantis Engine",
+    description:
+      "Test the email and WhatsApp messages of the app you build, on your own computer. Your assistant waits for a message, reads its sign-in code or link, answers as the customer, taps a button, lets a send fail and reads the webhooks your app got. Ten tools, and no message reaches a real person. Official server made by Galantis Engine. Local stdio server (`npx -y mocksend mcp`): it uses the Mocksend that runs on the same computer, and starts one when none runs. No account and no API key. Requires Node.js 20 or later. Free and open source (MIT).",
+    icon: "https://www.galantis.com/engine/apple-touch-icon.png",
+    homepage: "https://www.galantis.com/engine/mocksend",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mocksend", "mcp"],
+    },
+  },
+  {
+    name: "galantis-engine",
+    title: "Galantis Engine",
+    description:
+      "Send email and WhatsApp messages from your assistant, follow each one step by step and find out why one did not arrive. It can also cancel a planned message, write and change email templates, and add and change contacts, within the rights of the API key you give it. A send is refused until the assistant confirms the address. A sandbox key reaches nobody. A production key reaches real people: when the assistant can also read messages, or read or change contacts, each live message waits by default until an owner or admin of the project approves it in the console. Official server run by Galantis Engine. Hosted Streamable HTTP server at https://mcp.engine.galantis.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Galantis Engine API key. A Galantis Engine account is required. 5,000 messages a month are free, without a card; paid plans start at $18 a month (https://www.galantis.com/engine/pricing).",
+    icon: "https://www.galantis.com/engine/apple-touch-icon.png",
+    homepage: "https://www.galantis.com/engine/agents",
+    apiKeyUrl: "https://console.engine.galantis.com/api-keys",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.engine.galantis.com/mcp",
+        "--header",
+        "Authorization:${GALANTIS_AUTH_HEADER}",
+      ],
+      env: {
+        GALANTIS_AUTH_HEADER: "Bearer YOUR_GALANTIS_API_KEY",
+      },
+    },
+    remoteUrl: "https://mcp.engine.galantis.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_GALANTIS_API_KEY",
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
