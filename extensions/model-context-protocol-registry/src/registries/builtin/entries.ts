@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "zooop",
+    title: "ZOOOP",
+    description:
+      "Make AI videos and images from your assistant: find a trend template and run it on your own photos, or generate and edit images and videos from a prompt with a model you choose. The assistant can price a run in credits before starting it, upload your photo, video or audio, and check or cancel a generation; failed generations are refunded. 12 tools. Official server run by ZOOOP. Hosted Streamable HTTP server at https://mcp.zooop.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ZOOOP account is required; generations use its credits, and you can set a daily credit limit when you connect.",
+    icon: "https://zooop.ai/apple-icon.png",
+    homepage: "https://zooop.ai/api-docs#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.zooop.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.zooop.ai/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
