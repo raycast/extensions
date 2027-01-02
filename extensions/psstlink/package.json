@@ -40,17 +40,13 @@
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "react": "^19.0.0",
-    "@types/jest": "^30.0.0",
     "eslint": "^10.13.0",
-    "jest": "^30.2.0",
     "prettier": "^3.9.10",
-    "ts-jest": "^29.4.6",
     "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
-    "test": "jest",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
