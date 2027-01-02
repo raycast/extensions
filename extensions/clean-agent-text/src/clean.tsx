@@ -1,4 +1,7 @@
 import { Clipboard, getPreferenceValues, showHUD } from "@raycast/api";
+import { lstatSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BOX_EXTRA_CHARS = new Set([
   "│",
@@ -202,9 +205,30 @@ function cleanText(raw: string, mode: "auto" | "text" | "code"): { cleaned: stri
   return { cleaned, resolvedMode };
 }
 
+// With only files on the clipboard, Raycast returns the name of one of them as the text.
+function isCopiedFileName(text: string, file: string): boolean {
+  if (text.length > 255 || text !== basename(text)) return false;
+
+  try {
+    const path = file.startsWith("file:") ? fileURLToPath(file) : file;
+    if (text === basename(path)) return true;
+
+    // With multiple files, Raycast can report the name of a sibling, including a dangling symlink.
+    return lstatSync(join(dirname(path), text), { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    // Preserve the files if a remote URL (on macOS) or a filesystem error prevents the check.
+    return true;
+  }
+}
+
 export default async function Command() {
   const { mode } = getPreferenceValues<Preferences.Clean>();
-  const raw = await Clipboard.readText();
+  const { text: raw, file } = await Clipboard.read();
+
+  if (file && raw && isCopiedFileName(raw, file)) {
+    await showHUD("Clipboard has a file, not text");
+    return;
+  }
 
   if (!raw) {
     await showHUD("Clipboard is empty");
