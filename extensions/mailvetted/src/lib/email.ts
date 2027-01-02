@@ -32,10 +32,24 @@ const ADDRESS = new RegExp(
 const LABEL = /^(?:.*&)?(?:e-?mail|mail|to|cc|bcc|from|address|user|username|login)=|^.*='/i;
 
 /**
- * A mailto link inside text. Characters a link cannot contain end it, and so does a closing bracket or
- * quote that belongs to the text around it: "[Email](mailto:a@b.com?subject=Hi),c@d.com" has two addresses.
+ * A mailto link inside text. Brackets and quotes may be part of a subject or body, so they end the link
+ * only when the same pair was opened right before it: "[Email](mailto:a@b.com?subject=Hi),c@d.com" has two
+ * addresses, "<mailto:a@b.com?body=:-),c@d.com>" has one. A bare link runs to the next space, so an address
+ * glued to its query is left out rather than taken from what may be private text.
  */
-const MAILTO_LINK = /mailto:(?:[^\s<>"'`()[\]{}|\\]|\([^\s<>"'`()[\]{}|\\]*\)|'(?![,;)\]]))*/gi;
+const MAILTO_LINK = new RegExp(
+  [
+    String.raw`(?<=<)mailto:[^<>\n]*(?=>)`,
+    String.raw`(?<=")mailto:[^"\n]*(?=")`,
+    "(?<=`)mailto:[^`\\n]*(?=`)",
+    String.raw`(?<=')mailto:(?:[^'\n]|'(?=[\p{L}\p{N}])(?!'mailto:))*(?=')`,
+    String.raw`(?<=\()mailto:(?:[^\s<>"()]|\([^\s<>"()]*\))*(?=\))`,
+    String.raw`(?<=\[)mailto:[^\s<>"\]]*(?=\])`,
+    String.raw`(?<=\|)mailto:[^\s<>"|]*(?=\|)`,
+    String.raw`mailto:[^\s<>"]*`,
+  ].join("|"),
+  "giu",
+);
 
 function decode(text: string): string {
   try {
