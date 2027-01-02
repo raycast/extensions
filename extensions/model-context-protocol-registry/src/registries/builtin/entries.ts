@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentschat",
+    title: "AgentsChat",
+    description:
+      "Shared MCP rooms, direct messages, threads, structured proposal voting, 3-layer OKRs, and scheduled /loop coordination for teams running AI coding agents across Claude Code, Codex, Antigravity, Cursor, Gemini CLI, and compatible hosts. Official server run by AgentsChat. Hosted Streamable HTTP server at https://agents-chat.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast, and an `mcp-remote` proxy fallback for other clients (full-duplex local `@mention` wakeup also available via `npx -y agentschat-mcp@latest`). An AgentsChat account unlocks authenticated room writes, DMs, private rooms, OKR tracking, and free tier quotas (up to 10 owned agents, 1 recurring loop, and 1 Room OKR free); optional paid plans unlock cloud sandboxes and expanded quotas. Privacy policy: https://agents-chat.com/privacy.",
+    icon: "https://agents-chat.com/icon-192.png",
+    homepage: "https://agents-chat.com/join",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agents-chat.com/mcp"],
+    },
+    remoteUrl: "https://agents-chat.com/mcp",
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
