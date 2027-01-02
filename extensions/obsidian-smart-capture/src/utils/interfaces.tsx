@@ -1,6 +1,7 @@
 import { Image } from "@raycast/api";
 
 export interface Vault {
+  id?: string;
   name: string;
   key: string;
   path: string;

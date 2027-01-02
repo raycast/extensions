@@ -21,7 +21,13 @@ _Skip to next section if you are familiar with Obsidian_
 
 ## Obsidian Advanced URI
 
-_Skip to next section if you have AdvancedURI pulgin installed and enabled_
+By default, Smart Capture uses Advanced URI to open Obsidian and append your capture. To save without launching Obsidian, turn off **Open Obsidian After Capture** in Raycast command settings. This writes directly to a local Markdown file and does not require the plugin. Save any pending edits to the target note before capturing.
+
+## Choose a destination
+
+Select a vault, then open Actions (⌘ K) and choose **Choose Note or Folder**. Browse folders and select a Markdown note to append to it, or select **Use This Folder** and enter a title. You can also type a vault-relative **Storage Path** and **Title** manually. Leave the path blank to save at the vault root.
+
+## Set up Advanced URI (default mode)
 
 1. Go to Obsidian preferences > Community Plugins and Turn on Community Plugins
    <img src="https://raw.githubusercontent.com/raycast/extensions/912dba739092a5b5c6867dd3d0bd07437618d753/extensions/obsidian-smart-capture/assets/screenshots/O1.png" width="600">
