@@ -1,11 +1,14 @@
 import http from "node:http";
+import { TLSSocket } from "node:tls";
+import { once } from "node:events";
+import { createDeviceServer, getPeerFingerprint, type DeviceServer } from "./device-fetch";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { getPreferenceValues, LocalStorage, showToast, Toast } from "@raycast/api";
 import { getDeviceInfo, readRegisterRequest } from "./localsend";
 import { addDiscoveredDevice } from "./discovery-service";
-import { PrepareUploadRequest, PrepareUploadResponse, FileMetadata, PendingTransfer } from "../types";
+import { DeviceInfo, PrepareUploadRequest, PrepareUploadResponse, FileMetadata, PendingTransfer } from "../types";
 import { isFavoriteDevice } from "./favorites";
 
 const SERVER_STATUS_KEY = "receive-server-status";
@@ -24,7 +27,8 @@ interface PendingRequest {
   transferId: string;
 }
 
-let server: http.Server | null = null;
+let server: DeviceServer | null = null;
+let starting: Promise<DeviceServer> | undefined;
 const sessions = new Map<string, Session>();
 const pendingTransfers = new Map<string, PendingTransfer>();
 const pendingRequests = new Map<string, PendingRequest>();
@@ -164,16 +168,16 @@ const handlePrepareUpload = async (req: http.IncomingMessage, res: http.ServerRe
 
     // Get sender info from request
     const senderAlias = request.info?.alias || "Unknown Device";
-    const senderFingerprint = request.info?.fingerprint;
+    const senderFingerprint =
+      req.socket instanceof TLSSocket ? getPeerFingerprint(req.socket) : request.info?.fingerprint;
 
     let shouldAccept = false;
 
     if (quickSave === "on") {
       // Auto-accept from everyone
       shouldAccept = true;
-    } else if (quickSave === "favorites" && senderFingerprint) {
-      // Check if sender is a favorite
-      shouldAccept = await isFavoriteDevice(senderFingerprint);
+    } else if (quickSave === "favorites") {
+      shouldAccept = !!senderFingerprint && (await isFavoriteDevice(senderFingerprint));
 
       if (!shouldAccept) {
         // Reject - not a favorite
@@ -314,13 +318,16 @@ const handleUpload = async (req: http.IncomingMessage, res: http.ServerResponse,
   }
 };
 
-const handleInfo = (req: http.IncomingMessage, res: http.ServerResponse): void => {
-  const deviceInfo = getDeviceInfo();
+const handleInfo = (res: http.ServerResponse, deviceInfo: DeviceInfo): void => {
   res.writeHead(200, { "Content-Type": "application/json" });
   res.end(JSON.stringify(deviceInfo));
 };
 
-const handleRegister = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+const handleRegister = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  deviceInfo: DeviceInfo,
+): Promise<void> => {
   const device = await readRegisterRequest(req);
   if (!device) {
     res.writeHead(400);
@@ -334,17 +341,12 @@ const handleRegister = async (req: http.IncomingMessage, res: http.ServerRespons
     console.error("Error storing registered device:", error);
   }
 
-  const deviceInfo = getDeviceInfo();
-  res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(JSON.stringify(deviceInfo));
+  handleInfo(res, deviceInfo);
 };
 
-export const startReceiveServer = async (port: number): Promise<http.Server> => {
-  if (server) {
-    return server;
-  }
-
-  server = http.createServer(async (req, res) => {
+async function openReceiveServer(port: number) {
+  const deviceInfo = await getDeviceInfo(port);
+  const receiver = await createDeviceServer(deviceInfo.protocol === "https", async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -361,30 +363,33 @@ export const startReceiveServer = async (port: number): Promise<http.Server> => 
       await handlePrepareUpload(req, res);
     } else if (url.pathname === "/api/localsend/v2/upload" && req.method === "POST") {
       await handleUpload(req, res, url);
-    } else if (url.pathname === "/api/localsend/v2/info" && req.method === "GET") {
-      handleInfo(req, res);
+    } else if (["/api/localsend/v1/info", "/api/localsend/v2/info"].includes(url.pathname) && req.method === "GET") {
+      handleInfo(res, deviceInfo);
     } else if (url.pathname === "/api/localsend/v2/register" && req.method === "POST") {
-      await handleRegister(req, res);
+      await handleRegister(req, res, deviceInfo);
     } else {
       res.writeHead(404);
       res.end();
     }
   });
 
-  return new Promise((resolve, reject) => {
-    server!.listen(port, () => {
-      console.log(`LocalSend receive server listening on port ${port}`);
-      setServerRunning(true);
-      resolve(server!);
-    });
+  const listening = once(receiver, "listening");
+  receiver.listen(port);
+  await listening;
+  server = receiver;
+  receiver.on("error", (error) => console.error("LocalSend receive server:", error));
+  await setServerRunning(true);
+  return receiver;
+}
 
-    server!.on("error", (error) => {
-      console.error("Server error:", error);
-      setServerRunning(false);
-      reject(error);
-    });
-  });
-};
+export async function startReceiveServer(port: number) {
+  return (
+    server ??
+    (starting ??= openReceiveServer(port).finally(() => {
+      starting = undefined;
+    }))
+  );
+}
 
 export const stopReceiveServer = async (): Promise<void> => {
   if (!server) {

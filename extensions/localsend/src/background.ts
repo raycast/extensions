@@ -23,7 +23,7 @@ const initializeServices = async () => {
   // THEN START DISCOVERY - announce after server is listening
   if (prefs.enableDiscovery !== false) {
     try {
-      startDiscoveryService();
+      await startDiscoveryService();
       console.log("LocalSend discovery service started");
     } catch (error) {
       console.error("Failed to start discovery service:", error);

@@ -79,7 +79,7 @@ const DeviceList = ({ files, pin }: { files: string[]; pin: string }) => {
     setIsLoading(true);
     try {
       const foundDevices = await getCachedDevices();
-      const myFingerprint = getDeviceInfo().fingerprint;
+      const myFingerprint = (await getDeviceInfo()).fingerprint;
       const filtered = foundDevices.filter((d) => d.fingerprint !== myFingerprint);
       if (filtered.length > 0) {
         const uniqueDevices = new Map<string, LocalSendDevice>();
@@ -100,7 +100,7 @@ const DeviceList = ({ files, pin }: { files: string[]; pin: string }) => {
       setIsLoading(true);
       try {
         const foundDevices = await getCachedDevices();
-        const myFingerprint = getDeviceInfo().fingerprint;
+        const myFingerprint = (await getDeviceInfo()).fingerprint;
         const filtered = foundDevices.filter((d) => d.fingerprint !== myFingerprint);
         if (filtered.length > 0) {
           const uniqueDevices = new Map<string, LocalSendDevice>();

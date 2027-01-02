@@ -20,12 +20,12 @@ const setRunningStatus = async (running: boolean) => {
 };
 
 export const addDiscoveredDevice = async (data: DeviceInfo, ip: string): Promise<void> => {
-  if (data.fingerprint === getDeviceInfo().fingerprint) return;
+  if (data.fingerprint === (await getDeviceInfo()).fingerprint) return;
   discoveredDevices.set(data.fingerprint, { ...data, ip, lastSeen: Date.now() });
   await setCachedDevices(Array.from(discoveredDevices.values()));
 };
 
-export const startDiscoveryService = (): void => {
+export const startDiscoveryService = async (): Promise<void> => {
   shouldBeRunning = true;
 
   if (discoverySocket) {
@@ -35,7 +35,8 @@ export const startDiscoveryService = (): void => {
   }
 
   try {
-    const deviceInfo = getDeviceInfo();
+    const deviceInfo = await getDeviceInfo();
+    if (!shouldBeRunning || discoverySocket) return;
     discoverySocket = dgram.createSocket({ type: "udp4", reuseAddr: true });
 
     discoverySocket.on("error", (err) => {
@@ -93,8 +94,7 @@ export const startDiscoveryService = (): void => {
           }
 
           try {
-            const currentDeviceInfo = getDeviceInfo();
-            const announcement = { ...currentDeviceInfo, announce: true };
+            const announcement = { ...deviceInfo, announce: true };
             const message = Buffer.from(JSON.stringify(announcement));
 
             discoverySocket.send(message, MULTICAST_PORT, MULTICAST_ADDRESS, (err) => {
@@ -168,9 +168,9 @@ export const isDiscoveryRunning = async (): Promise<boolean> => {
 export const getDiscoveryStatus = async (): Promise<{
   running: boolean;
   localIPs: string[];
-  deviceInfo: ReturnType<typeof getDeviceInfo>;
+  deviceInfo: DeviceInfo;
 }> => ({
   running: await isDiscoveryRunning(),
   localIPs: getLocalIPs(),
-  deviceInfo: getDeviceInfo(),
+  deviceInfo: await getDeviceInfo(),
 });

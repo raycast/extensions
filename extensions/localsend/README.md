@@ -118,7 +118,7 @@ Access settings via `Cmd + ,` while in the extension.
 | **Multicast Address** | `224.0.0.167` | Discovery multicast group |
 | **Discovery Timeout** | `5 seconds` | How long to wait for device responses |
 | **Network Interface** | All interfaces | Specific interface to use (leave empty for all) |
-| **Enable Encryption** | `Disabled` | HTTPS for transfers (experimental) |
+| **Enable Encryption** | `Disabled` | HTTPS for receiving files and discovery replies |
 
 ---
 
@@ -132,6 +132,9 @@ Access settings via `Cmd + ,` while in the extension.
 - Pending transfers appear in the Receive view
 
 **Favorites Only**
+
+- HTTP receivers match the sender's discovered fingerprint. If the sender enables encryption and starts advertising its certificate fingerprint, rediscover and re-add it.
+- HTTPS receivers require the sender's TLS certificate to be favorited. An old HTTP fingerprint does not authorize that certificate.
 - Auto-accept from starred devices
 - Reject all others automatically
 - Perfect balance of security and convenience

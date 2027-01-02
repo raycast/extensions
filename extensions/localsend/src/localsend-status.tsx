@@ -8,23 +8,29 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { getDeviceInfo } from "./utils/localsend";
+import type { DeviceInfo } from "./types";
 import { getDiscoveryStatus } from "./utils/discovery-service";
 
 const QUICK_SAVE_KEY = "quick-save-mode";
 
 export default function Command() {
-  const [localIPs, setLocalIPs] = useState<string[]>(["Loading..."]);
-  const [deviceInfo, setDeviceInfo] = useState(getDeviceInfo());
+  const [isLoading, setIsLoading] = useState(true);
+  const [localIPs, setLocalIPs] = useState<string[]>([]);
+  const [deviceInfo, setDeviceInfo] = useState<DeviceInfo>();
   const [quickSaveMode, setQuickSaveMode] = useState<"off" | "favorites" | "on">("off");
   const prefs = getPreferenceValues<Preferences>();
 
   useEffect(() => {
-    loadQuickSaveMode();
-    updateStatus();
-    // Refresh every 30 seconds instead of 2 - IPs don't change that frequently
-    const interval = setInterval(updateStatus, 30000);
-    return () => clearInterval(interval);
+    let active = true;
+    void Promise.allSettled([loadQuickSaveMode(), updateStatus()]).then((results) => {
+      for (const result of results) {
+        if (result.status === "rejected") console.error("LocalSend menu:", result.reason);
+      }
+      if (active) setIsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadQuickSaveMode = async () => {
@@ -43,7 +49,7 @@ export default function Command() {
     if (status.localIPs.length > 0 && status.localIPs[0] !== "0.0.0.0") {
       setLocalIPs(status.localIPs);
     }
-    setDeviceInfo(getDeviceInfo());
+    setDeviceInfo(status.deviceInfo);
   };
 
   const getStatusIcon = () => {
@@ -52,7 +58,7 @@ export default function Command() {
   };
 
   return (
-    <MenuBarExtra icon={getStatusIcon()}>
+    <MenuBarExtra icon={getStatusIcon()} isLoading={isLoading}>
       <MenuBarExtra.Section title="Actions">
         <MenuBarExtra.Item
           title="Send Files"
@@ -108,11 +114,12 @@ export default function Command() {
       <MenuBarExtra.Separator />
 
       <MenuBarExtra.Section title="Device Information">
-        <MenuBarExtra.Item title={deviceInfo.alias} icon={Icon.Person} onAction={async () => {}} />
-        <MenuBarExtra.Item title={deviceInfo.deviceModel || "Unknown"} icon={Icon.Monitor} onAction={async () => {}} />
+        <MenuBarExtra.Item title={deviceInfo?.alias || "Unavailable"} icon={Icon.Person} onAction={async () => {}} />
+        <MenuBarExtra.Item title={deviceInfo?.deviceModel || "Unknown"} icon={Icon.Monitor} onAction={async () => {}} />
         <MenuBarExtra.Item
           title={
-            (deviceInfo.deviceType || "desktop").charAt(0).toUpperCase() + (deviceInfo.deviceType || "desktop").slice(1)
+            (deviceInfo?.deviceType || "desktop").charAt(0).toUpperCase() +
+            (deviceInfo?.deviceType || "desktop").slice(1)
           }
           icon={Icon.ComputerChip}
           onAction={async () => {}}

@@ -151,7 +151,7 @@ export default function Command() {
 
         // Auto-start discovery when server starts
         const { startDiscoveryService } = await import("./utils/discovery-service");
-        startDiscoveryService();
+        await startDiscoveryService();
 
         await showToast({
           style: Toast.Style.Success,
@@ -187,7 +187,7 @@ export default function Command() {
           const { startDiscoveryService, getDiscoveryStatus } = await import("./utils/discovery-service");
           const discoveryStatus = await getDiscoveryStatus();
           if (!discoveryStatus.running) {
-            startDiscoveryService();
+            await startDiscoveryService();
           }
         }
       } catch (error) {
