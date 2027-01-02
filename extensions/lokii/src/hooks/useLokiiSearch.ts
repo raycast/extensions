@@ -19,6 +19,7 @@ export interface UseLokiiSearchResult {
   snapshot: SearchSessionSnapshot;
   setQuery: (nextQuery: string) => void;
   setFileType: (nextFileType: FileTypeFilter) => void;
+  applySearch: (nextRawQuery: string, nextFileType?: FileTypeFilter) => void;
   setSort: (nextSort: QuerySort) => void;
   setIncludeOffline: (nextIncludeOffline: boolean) => void;
   toggleIncludeOffline: () => void;
@@ -102,6 +103,15 @@ export function useLokiiSearch(
     sessionRef.current?.setFileType(nextFileType);
   }, []);
 
+  const applySearch = useCallback(
+    (nextRawQuery: string, nextFileType: FileTypeFilter = "all") => {
+      latestInputRef.current.rawQuery = nextRawQuery;
+      latestInputRef.current.fileType = nextFileType;
+      sessionRef.current?.applySearch(nextRawQuery, nextFileType);
+    },
+    [],
+  );
+
   const setSort = useCallback((nextSort: QuerySort) => {
     latestInputRef.current.sort = nextSort;
     sessionRef.current?.setSort(nextSort);
@@ -146,6 +156,7 @@ export function useLokiiSearch(
     snapshot,
     setQuery,
     setFileType,
+    applySearch,
     setSort,
     setIncludeOffline,
     toggleIncludeOffline,

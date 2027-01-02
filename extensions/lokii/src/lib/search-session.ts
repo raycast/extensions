@@ -47,6 +47,8 @@ export type SearchViewState =
   | { readonly kind: "home" }
   | {
       readonly kind: "results";
+      readonly rawQuery: string;
+      readonly fileType: FileTypeFilter;
       readonly effectiveQuery: string;
       readonly items: readonly SearchResultItem[];
       readonly hasMore: boolean;
@@ -55,6 +57,8 @@ export type SearchViewState =
     }
   | {
       readonly kind: "empty";
+      readonly rawQuery: string;
+      readonly fileType: FileTypeFilter;
       readonly effectiveQuery: string;
       readonly reason: "no-matches" | "excluded" | "error";
       readonly hint?: string;
@@ -187,6 +191,27 @@ export class RaycastSearchSession {
     this.scheduleExecution(0);
   }
 
+  applySearch(
+    nextRawQuery: string,
+    nextFileType: FileTypeFilter = "all",
+  ): void {
+    if (
+      this.disposed ||
+      (nextRawQuery === this.rawQuery && nextFileType === this.fileType)
+    ) {
+      return;
+    }
+    const prevEffective = this.effectiveQuery();
+    this.rawQuery = nextRawQuery;
+    this.fileType = nextFileType;
+    const nextEffective = this.effectiveQuery();
+    if (nextEffective === prevEffective) {
+      this.emit();
+      return;
+    }
+    this.scheduleExecution(0);
+  }
+
   setSort(nextSort: QuerySort): void {
     if (this.disposed || nextSort === this.requestedSort) {
       return;
@@ -267,6 +292,8 @@ export class RaycastSearchSession {
         this.nextCursor = page.nextCursor;
         this.view = {
           kind: "results",
+          rawQuery: this.view.rawQuery,
+          fileType: this.view.fileType,
           effectiveQuery: this.view.effectiveQuery,
           items: appendUniqueItems(this.view.items, page.items),
           hasMore: page.hasMore,
@@ -371,6 +398,8 @@ export class RaycastSearchSession {
       this.nextCursor = undefined;
       this.view = {
         kind: "empty",
+        rawQuery: this.view.rawQuery,
+        fileType: this.view.fileType,
         effectiveQuery: this.view.effectiveQuery,
         reason: "no-matches",
       };
@@ -441,7 +470,9 @@ export class RaycastSearchSession {
     this.cancelInFlight();
     this.nextCursor = undefined;
 
-    const effectiveQuery = this.effectiveQuery();
+    const rawQuery = this.rawQuery;
+    const fileType = this.fileType;
+    const effectiveQuery = composeEffectiveQuery(rawQuery, fileType);
 
     if (effectiveQuery.length === 0) {
       if (this.knownAvailable && !options.forceProbe) {
@@ -467,14 +498,16 @@ export class RaycastSearchSession {
     }
     this.emit();
 
+    const queryState = { rawQuery, fileType, effectiveQuery };
+
     if (delayMs <= 0) {
-      void this.runQuery(gen, effectiveQuery);
+      void this.runQuery(gen, queryState);
       return;
     }
 
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
-      void this.runQuery(gen, effectiveQuery);
+      void this.runQuery(gen, queryState);
     }, delayMs);
   }
 
@@ -496,7 +529,14 @@ export class RaycastSearchSession {
     }
   }
 
-  private async runQuery(gen: number, effectiveQuery: string): Promise<void> {
+  private async runQuery(
+    gen: number,
+    queryState: {
+      rawQuery: string;
+      fileType: FileTypeFilter;
+      effectiveQuery: string;
+    },
+  ): Promise<void> {
     if (this.disposed || gen !== this.generation) {
       return;
     }
@@ -505,6 +545,7 @@ export class RaycastSearchSession {
     this.queryAbort = abort;
     const requestedSort = this.requestedSort;
     const includeOffline = this.includeOffline;
+    const { rawQuery, fileType, effectiveQuery } = queryState;
 
     try {
       const page = await this.gateway.query(
@@ -527,6 +568,8 @@ export class RaycastSearchSession {
         this.nextCursor = page.nextCursor;
         this.view = {
           kind: "results",
+          rawQuery,
+          fileType,
           effectiveQuery,
           items: page.items,
           hasMore: page.hasMore,
@@ -537,6 +580,8 @@ export class RaycastSearchSession {
         this.nextCursor = undefined;
         this.view = {
           kind: "empty",
+          rawQuery,
+          fileType,
           effectiveQuery,
           reason: "excluded",
           hint: page.hint,
@@ -545,6 +590,8 @@ export class RaycastSearchSession {
         this.nextCursor = undefined;
         this.view = {
           kind: "empty",
+          rawQuery,
+          fileType,
           effectiveQuery,
           reason: "no-matches",
         };
@@ -570,6 +617,8 @@ export class RaycastSearchSession {
       this.isLoading = false;
       this.view = {
         kind: "empty",
+        rawQuery,
+        fileType,
         effectiveQuery,
         reason: "error",
         errorMessage,

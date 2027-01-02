@@ -6,9 +6,11 @@ import {
   handoffToLokii,
 } from "../lib/lokii-handoff";
 import { QuerySort, SORT_OPTIONS, SearchResultItem } from "../lib/protocol";
+import { RecentSearchEntry } from "../lib/recent-search-store";
 
 interface FileActionsProps {
   item: SearchResultItem;
+  historyEntry: RecentSearchEntry;
   effectiveQuery: string;
   activeSort: QuerySort;
   defaultWindow: LokiiWindowMode;
@@ -18,12 +20,13 @@ interface FileActionsProps {
   onToggleOffline: () => void;
   onToggleDetail: () => void;
   onRefresh: () => void;
-  onCommitHistory: (query: string) => void;
+  onCommitHistory: (entry: RecentSearchEntry) => void;
   onItemTrashed: (targetPath: string) => void;
 }
 
 export function FileActions({
   item,
+  historyEntry,
   effectiveQuery,
   activeSort,
   defaultWindow,
@@ -43,7 +46,7 @@ export function FileActions({
   });
 
   const handleContinueInLokii = async () => {
-    onCommitHistory(effectiveQuery);
+    onCommitHistory(historyEntry);
     await handoffToLokii(
       {
         q: effectiveQuery,
@@ -105,7 +108,7 @@ export function FileActions({
           <Action.CopyToClipboard
             title="Copy Path"
             content={item.path}
-            onCopy={() => onCommitHistory(effectiveQuery)}
+            onCopy={() => onCommitHistory(historyEntry)}
           />
         </ActionPanel.Section>
 
@@ -114,7 +117,7 @@ export function FileActions({
             title="Copy File Name"
             content={item.name}
             shortcut={Keyboard.Shortcut.Common.CopyName}
-            onCopy={() => onCommitHistory(effectiveQuery)}
+            onCopy={() => onCommitHistory(historyEntry)}
           />
           <Action.CreateQuicklink
             title="Save Search as Quicklink"
@@ -134,11 +137,11 @@ export function FileActions({
         <Action.Open
           title="Open"
           target={item.path}
-          onOpen={() => onCommitHistory(effectiveQuery)}
+          onOpen={() => onCommitHistory(historyEntry)}
         />
         <Action.ShowInFinder
           path={item.path}
-          onShow={() => onCommitHistory(effectiveQuery)}
+          onShow={() => onCommitHistory(historyEntry)}
         />
       </ActionPanel.Section>
 
@@ -150,7 +153,7 @@ export function FileActions({
         <Action.OpenWith
           path={item.path}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
-          onOpen={() => onCommitHistory(effectiveQuery)}
+          onOpen={() => onCommitHistory(historyEntry)}
         />
         <Action
           title="Continue in Lokii"
@@ -162,19 +165,19 @@ export function FileActions({
           title="Copy Path"
           content={item.path}
           shortcut={Keyboard.Shortcut.Common.CopyPath}
-          onCopy={() => onCommitHistory(effectiveQuery)}
+          onCopy={() => onCommitHistory(historyEntry)}
         />
         <Action.CopyToClipboard
           title="Copy File"
           content={{ file: item.path }}
           shortcut={Keyboard.Shortcut.Common.Copy}
-          onCopy={() => onCommitHistory(effectiveQuery)}
+          onCopy={() => onCommitHistory(historyEntry)}
         />
         <Action.CopyToClipboard
           title="Copy File Name"
           content={item.name}
           shortcut={Keyboard.Shortcut.Common.CopyName}
-          onCopy={() => onCommitHistory(effectiveQuery)}
+          onCopy={() => onCommitHistory(historyEntry)}
         />
         <Action.CreateQuicklink
           title="Save Search as Quicklink"

@@ -1,6 +1,12 @@
 import os from "node:os";
 import path from "node:path";
-import { QuerySort, SORT_OPTIONS, SearchResultItem } from "./protocol";
+import {
+  FILE_TYPE_OPTIONS,
+  FileTypeFilter,
+  QuerySort,
+  SORT_OPTIONS,
+  SearchResultItem,
+} from "./protocol";
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
@@ -99,5 +105,12 @@ export function formatFileKind(
 export function formatSortLabel(sort: QuerySort): string {
   return (
     SORT_OPTIONS.find((option) => option.value === sort)?.title ?? "Relevance"
+  );
+}
+
+export function formatFileTypeLabel(fileType: FileTypeFilter): string {
+  return (
+    FILE_TYPE_OPTIONS.find((option) => option.value === fileType)?.title ??
+    "All Files"
   );
 }

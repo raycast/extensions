@@ -1,5 +1,13 @@
+import { parseFileTypeFilter } from "./config";
+import { FileTypeFilter } from "./protocol";
+
 export const MAX_RECENT_SEARCHES = 8;
 export const DEFAULT_RECENT_SEARCHES_KEY = "lokii-recent-searches";
+
+export interface RecentSearchEntry {
+  readonly rawQuery: string;
+  readonly fileType: FileTypeFilter;
+}
 
 export interface KeyValueStorage {
   getItem(key: string): Promise<string | undefined>;
@@ -7,10 +15,37 @@ export interface KeyValueStorage {
   removeItem(key: string): Promise<void>;
 }
 
+function entryKey(entry: RecentSearchEntry): string {
+  return `${entry.fileType}\0${entry.rawQuery}`;
+}
+
+function normalizeEntry(input: unknown): RecentSearchEntry | undefined {
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    return trimmed.length > 0
+      ? { rawQuery: trimmed, fileType: "all" }
+      : undefined;
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const candidate = input as { rawQuery?: unknown; fileType?: unknown };
+  const rawQuery =
+    typeof candidate.rawQuery === "string" ? candidate.rawQuery.trim() : "";
+  const fileType =
+    typeof candidate.fileType === "string"
+      ? (parseFileTypeFilter(candidate.fileType) ?? "all")
+      : "all";
+  if (rawQuery.length === 0 && fileType === "all") {
+    return undefined;
+  }
+  return { rawQuery, fileType };
+}
+
 function parseStoredSearches(
   raw: string | undefined,
   maxItems: number,
-): string[] {
+): RecentSearchEntry[] {
   if (!raw || maxItems <= 0) {
     return [];
   }
@@ -20,17 +55,18 @@ function parseStoredSearches(
       return [];
     }
     const seen = new Set<string>();
-    const result: string[] = [];
+    const result: RecentSearchEntry[] = [];
     for (const item of parsed) {
-      if (typeof item !== "string") {
+      const normalized = normalizeEntry(item);
+      if (!normalized) {
         continue;
       }
-      const trimmed = item.trim();
-      if (!trimmed || seen.has(trimmed)) {
+      const key = entryKey(normalized);
+      if (seen.has(key)) {
         continue;
       }
-      seen.add(trimmed);
-      result.push(trimmed);
+      seen.add(key);
+      result.push(normalized);
       if (result.length >= maxItems) {
         break;
       }
@@ -45,10 +81,12 @@ export class RecentSearchStore {
   private readonly storage: KeyValueStorage;
   private readonly key: string;
   private readonly maxItems: number;
-  private items: readonly string[] = [];
+  private items: readonly RecentSearchEntry[] = [];
   private loaded = false;
   private queue: Promise<void> = Promise.resolve();
-  private readonly listeners = new Set<(items: readonly string[]) => void>();
+  private readonly listeners = new Set<
+    (items: readonly RecentSearchEntry[]) => void
+  >();
 
   constructor(
     storage: KeyValueStorage,
@@ -59,18 +97,20 @@ export class RecentSearchStore {
     this.maxItems = Math.max(0, options.maxItems ?? MAX_RECENT_SEARCHES);
   }
 
-  getSnapshot(): readonly string[] {
+  getSnapshot(): readonly RecentSearchEntry[] {
     return this.items;
   }
 
-  subscribe(listener: (items: readonly string[]) => void): () => void {
+  subscribe(
+    listener: (items: readonly RecentSearchEntry[]) => void,
+  ): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   }
 
-  load(): Promise<readonly string[]> {
+  load(): Promise<readonly RecentSearchEntry[]> {
     return this.enqueue(async () => {
       const didLoad = await this.ensureLoaded();
       if (didLoad) {
@@ -80,19 +120,20 @@ export class RecentSearchStore {
     });
   }
 
-  commit(query: string): Promise<readonly string[]> {
+  commit(entry: RecentSearchEntry): Promise<readonly RecentSearchEntry[]> {
     return this.enqueue(async () => {
       const didLoad = await this.ensureLoaded();
-      const trimmed = query.trim();
-      if (!trimmed || this.maxItems <= 0) {
+      const normalized = normalizeEntry(entry);
+      if (!normalized || this.maxItems <= 0) {
         if (didLoad) {
           this.emit();
         }
         return this.items;
       }
+      const targetKey = entryKey(normalized);
       const next = [
-        trimmed,
-        ...this.items.filter((item) => item !== trimmed),
+        normalized,
+        ...this.items.filter((item) => entryKey(item) !== targetKey),
       ].slice(0, this.maxItems);
       try {
         await this.storage.setItem(this.key, JSON.stringify(next));
@@ -108,10 +149,18 @@ export class RecentSearchStore {
     });
   }
 
-  remove(query: string): Promise<readonly string[]> {
+  remove(entry: RecentSearchEntry): Promise<readonly RecentSearchEntry[]> {
     return this.enqueue(async () => {
       const didLoad = await this.ensureLoaded();
-      const next = this.items.filter((item) => item !== query);
+      const normalized = normalizeEntry(entry);
+      if (!normalized) {
+        if (didLoad) {
+          this.emit();
+        }
+        return this.items;
+      }
+      const targetKey = entryKey(normalized);
+      const next = this.items.filter((item) => entryKey(item) !== targetKey);
       if (next.length === this.items.length) {
         if (didLoad) {
           this.emit();
@@ -132,7 +181,7 @@ export class RecentSearchStore {
     });
   }
 
-  clear(): Promise<readonly string[]> {
+  clear(): Promise<readonly RecentSearchEntry[]> {
     return this.enqueue(async () => {
       await this.storage.removeItem(this.key);
       this.loaded = true;

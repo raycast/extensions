@@ -84,7 +84,8 @@ export interface QuickFilterPreset {
   id: string;
   title: string;
   subtitle: string;
-  query: string;
+  rawQuery: string;
+  fileType: FileTypeFilter;
 }
 
 export const PAGE_SIZE = 50;
@@ -114,31 +115,36 @@ export const QUICK_FILTER_PRESETS: readonly QuickFilterPreset[] = [
     id: "recent-week",
     title: "Modified in Last 7 Days",
     subtitle: "Files and folders changed recently",
-    query: "mtime:<7d",
+    rawQuery: "mtime:<7d",
+    fileType: "all",
   },
   {
     id: "large-files",
     title: "Large Files (> 100 MB)",
     subtitle: "Find heavy files sorted largest first",
-    query: "size:>100m",
+    rawQuery: "size:>100m",
+    fileType: "all",
   },
   {
     id: "documents",
     title: "Documents",
     subtitle: "PDFs, notes, spreadsheets, and Office docs",
-    query: "type:doc",
+    rawQuery: "",
+    fileType: "doc",
   },
   {
     id: "source-code",
     title: "Source Code",
     subtitle: "Scripts, projects, and source files",
-    query: "type:code",
+    rawQuery: "",
+    fileType: "code",
   },
   {
     id: "images",
     title: "Images",
     subtitle: "Photos, screenshots, and vector assets",
-    query: "type:image",
+    rawQuery: "",
+    fileType: "image",
   },
 ];
 

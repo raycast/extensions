@@ -22,6 +22,7 @@ import { parseExtensionConfig, parseFileTypeFilter } from "./lib/config";
 import {
   abbreviatePath,
   formatBytes,
+  formatFileTypeLabel,
   formatResultTitle,
   formatSortLabel,
   parentDir,
@@ -32,8 +33,12 @@ import {
   PAGE_SIZE,
   QUICK_FILTER_PRESETS,
   SearchResultItem,
+  composeEffectiveQuery,
 } from "./lib/protocol";
-import { RecentSearchStore } from "./lib/recent-search-store";
+import {
+  RecentSearchEntry,
+  RecentSearchStore,
+} from "./lib/recent-search-store";
 
 function buildItemAccessories(item: SearchResultItem): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [];
@@ -70,7 +75,9 @@ export default function SearchFilesCommand(props: LaunchProps) {
   const [isShowingDetail, setIsShowingDetail] = useState<boolean>(
     config.showDetailByDefault,
   );
-  const [recentSearches, setRecentSearches] = useState<readonly string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<
+    readonly RecentSearchEntry[]
+  >([]);
 
   const historyStoreRef = useRef<RecentSearchStore | null>(null);
   if (!historyStoreRef.current) {
@@ -95,6 +102,7 @@ export default function SearchFilesCommand(props: LaunchProps) {
     snapshot,
     setQuery,
     setFileType,
+    applySearch,
     setSort,
     setIncludeOffline,
     toggleIncludeOffline,
@@ -109,16 +117,12 @@ export default function SearchFilesCommand(props: LaunchProps) {
     socketPath: config.socketPath,
   });
 
-  const commitHistory = useCallback((query: string) => {
-    const trimmed = query.trim();
-    if (!trimmed) {
-      return;
-    }
-    void historyStoreRef.current?.commit(trimmed).catch(() => {});
+  const commitHistory = useCallback((entry: RecentSearchEntry) => {
+    void historyStoreRef.current?.commit(entry).catch(() => {});
   }, []);
 
-  const handleRemoveHistoryItem = useCallback((query: string) => {
-    void historyStoreRef.current?.remove(query).catch((error: unknown) => {
+  const handleRemoveHistoryItem = useCallback((entry: RecentSearchEntry) => {
+    void historyStoreRef.current?.remove(entry).catch((error: unknown) => {
       void showFailureToast(error, {
         title: "Failed to Remove Search History",
       });
@@ -155,104 +159,136 @@ export default function SearchFilesCommand(props: LaunchProps) {
           <>
             {recentSearches.length > 0 ? (
               <List.Section title="Recent Searches">
-                {recentSearches.map((query) => (
-                  <List.Item
-                    key={`recent-${query}`}
-                    title={query}
-                    icon={Icon.Clock}
-                    accessories={[{ text: "Recent" }]}
-                    actions={
-                      <ActionPanel>
-                        <ActionPanel.Section>
-                          <Action
-                            title="Run Search"
-                            icon={Icon.MagnifyingGlass}
-                            onAction={() => setQuery(query)}
-                          />
-                          <Action
-                            title="Continue in Lokii"
-                            icon={Icon.Window}
-                            onAction={() =>
-                              handoffToLokii(
-                                {
-                                  q: query,
-                                  window: config.defaultWindow,
-                                  sort: snapshot.requestedSort,
-                                },
-                                handoffEnv,
-                              )
-                            }
-                          />
-                        </ActionPanel.Section>
-                        <ActionPanel.Section>
-                          <Action
-                            title="Remove from History"
-                            icon={Icon.Trash}
-                            shortcut={Keyboard.Shortcut.Common.Remove}
-                            onAction={() => handleRemoveHistoryItem(query)}
-                          />
-                          <Action
-                            title="Clear Recent Searches"
-                            icon={Icon.Trash}
-                            shortcut={Keyboard.Shortcut.Common.RemoveAll}
-                            onAction={handleClearHistory}
-                          />
-                        </ActionPanel.Section>
-                      </ActionPanel>
-                    }
-                  />
-                ))}
+                {recentSearches.map((entry) => {
+                  const effectiveQuery = composeEffectiveQuery(
+                    entry.rawQuery,
+                    entry.fileType,
+                  );
+                  const accessories: List.Item.Accessory[] =
+                    entry.fileType === "all"
+                      ? [{ text: "Recent" }]
+                      : entry.rawQuery.length > 0
+                        ? [
+                            { tag: formatFileTypeLabel(entry.fileType) },
+                            { text: "Recent" },
+                          ]
+                        : [{ tag: effectiveQuery }, { text: "Recent" }];
+
+                  return (
+                    <List.Item
+                      key={`recent-${entry.fileType}-${entry.rawQuery}`}
+                      title={
+                        entry.rawQuery || formatFileTypeLabel(entry.fileType)
+                      }
+                      icon={Icon.Clock}
+                      accessories={accessories}
+                      actions={
+                        <ActionPanel>
+                          <ActionPanel.Section>
+                            <Action
+                              title="Run Search"
+                              icon={Icon.MagnifyingGlass}
+                              onAction={() =>
+                                applySearch(entry.rawQuery, entry.fileType)
+                              }
+                            />
+                            <Action
+                              title="Continue in Lokii"
+                              icon={Icon.Window}
+                              onAction={() =>
+                                handoffToLokii(
+                                  {
+                                    q: effectiveQuery,
+                                    window: config.defaultWindow,
+                                    sort: snapshot.requestedSort,
+                                  },
+                                  handoffEnv,
+                                )
+                              }
+                            />
+                          </ActionPanel.Section>
+                          <ActionPanel.Section>
+                            <Action
+                              title="Remove from History"
+                              icon={Icon.Trash}
+                              shortcut={Keyboard.Shortcut.Common.Remove}
+                              onAction={() => handleRemoveHistoryItem(entry)}
+                            />
+                            <Action
+                              title="Clear Recent Searches"
+                              icon={Icon.Trash}
+                              shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                              onAction={handleClearHistory}
+                            />
+                          </ActionPanel.Section>
+                        </ActionPanel>
+                      }
+                    />
+                  );
+                })}
               </List.Section>
             ) : null}
 
             <List.Section title="Quick Filters">
-              {QUICK_FILTER_PRESETS.map((preset) => (
-                <List.Item
-                  key={preset.id}
-                  title={preset.title}
-                  subtitle={preset.subtitle}
-                  icon={Icon.Bolt}
-                  accessories={[{ tag: preset.query }]}
-                  actions={
-                    <ActionPanel>
-                      <Action
-                        title="Apply Quick Filter"
-                        icon={Icon.MagnifyingGlass}
-                        onAction={() => setQuery(preset.query)}
-                      />
-                      <Action
-                        title="Continue in Lokii"
-                        icon={Icon.Window}
-                        onAction={() =>
-                          handoffToLokii(
-                            {
-                              q: preset.query,
-                              window: config.defaultWindow,
-                              sort: snapshot.requestedSort,
-                            },
-                            handoffEnv,
-                          )
-                        }
-                      />
-                      <Action
-                        title="Open Lokii"
-                        icon={Icon.AppWindow}
-                        onAction={() =>
-                          handoffToLokii(
-                            { window: config.defaultWindow },
-                            handoffEnv,
-                          )
-                        }
-                      />
-                    </ActionPanel>
-                  }
-                />
-              ))}
+              {QUICK_FILTER_PRESETS.map((preset) => {
+                const effectiveQuery = composeEffectiveQuery(
+                  preset.rawQuery,
+                  preset.fileType,
+                );
+                return (
+                  <List.Item
+                    key={preset.id}
+                    title={preset.title}
+                    subtitle={preset.subtitle}
+                    icon={Icon.Bolt}
+                    accessories={[{ tag: effectiveQuery }]}
+                    actions={
+                      <ActionPanel>
+                        <Action
+                          title="Apply Quick Filter"
+                          icon={Icon.MagnifyingGlass}
+                          onAction={() =>
+                            applySearch(preset.rawQuery, preset.fileType)
+                          }
+                        />
+                        <Action
+                          title="Continue in Lokii"
+                          icon={Icon.Window}
+                          onAction={() =>
+                            handoffToLokii(
+                              {
+                                q: effectiveQuery,
+                                window: config.defaultWindow,
+                                sort: snapshot.requestedSort,
+                              },
+                              handoffEnv,
+                            )
+                          }
+                        />
+                        <Action
+                          title="Open Lokii"
+                          icon={Icon.AppWindow}
+                          onAction={() =>
+                            handoffToLokii(
+                              { window: config.defaultWindow },
+                              handoffEnv,
+                            )
+                          }
+                        />
+                      </ActionPanel>
+                    }
+                  />
+                );
+              })}
             </List.Section>
           </>
         );
 
       case "results": {
+        const historyEntry: RecentSearchEntry = {
+          rawQuery: view.rawQuery,
+          fileType: view.fileType,
+        };
         const resultsSubtitle = [
           `${view.items.length}${view.hasMore || view.truncated ? "+" : ""} ${view.items.length === 1 ? "item" : "items"}`,
           `Sorted by ${formatSortLabel(view.effectiveSort)}`,
@@ -288,6 +324,7 @@ export default function SearchFilesCommand(props: LaunchProps) {
                 actions={
                   <FileActions
                     item={item}
+                    historyEntry={historyEntry}
                     effectiveQuery={view.effectiveQuery}
                     activeSort={view.effectiveSort}
                     defaultWindow={config.defaultWindow}
