@@ -1,6 +1,6 @@
 # Beeper Changelog
 
-## [Fix Expired Sign-In] - {PR_MERGE_DATE}
+## [Fix Expired Sign-In] - 2027-01-02
 
 - Fixed commands failing with "401 Token expired" on every retry: when Beeper rejects the saved sign-in, it is now cleared and the next command you open asks you to sign in again
 
