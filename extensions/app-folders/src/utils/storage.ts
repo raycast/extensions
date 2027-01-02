@@ -1,15 +1,16 @@
-import {
-  Cache,
-  environment,
-  getPreferenceValues,
-  LocalStorage,
-} from "@raycast/api";
-import fsSync from "fs";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import path from "path";
-import { AppItem, Folder, FolderItemType, FolderSortOrder } from "../types";
+import {
+  AppItem,
+  Folder,
+  FolderItemType,
+  FolderSortOrder,
+  FolderViewMode,
+} from "../types";
 import { t } from "./i18n";
 import { isCustomIconFile } from "./iconExtractor";
 import {
+  getItemType,
   getSortedFolderItems,
   invalidateMissingCheckCache,
   isItemMissing,
@@ -17,6 +18,7 @@ import {
   normalizeUrlInput,
 } from "./itemHelpers";
 import {
+  createSafeCacheGetter,
   IS_WINDOWS,
   isBlockedScriptPath,
   isLocalAbsolutePath,
@@ -25,7 +27,20 @@ import {
 } from "./platform";
 
 const STORAGE_KEY = "user_dynamic_app_folders_v3";
-export const MAX_SHORTCUT_SLOTS = 5; // Maximum number of dedicated shortcut slots
+export const MAX_SHORTCUT_SLOTS = 5;
+export const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+
+export function serializeFoldersBackup(folders: Folder[]): string {
+  const pretty = JSON.stringify(folders, null, 2);
+  if (Buffer.byteLength(pretty, "utf8") <= MAX_BACKUP_FILE_BYTES) {
+    return pretty;
+  }
+  const compact = JSON.stringify(folders);
+  if (Buffer.byteLength(compact, "utf8") <= MAX_BACKUP_FILE_BYTES) {
+    return compact;
+  }
+  throw new Error(t.importErrorFileTooLarge);
+}
 
 // Serialized mutex queue so concurrent read-modify-write operations never overwrite each other
 let storageQueue: Promise<void> = Promise.resolve();
@@ -39,21 +54,25 @@ let lastSerializedFolders: string | null = null;
 const MIRROR_NAMESPACE = "app_folders_mirror_v1";
 const MIRROR_FOLDERS_KEY = "folders_json";
 const MIRROR_HINTS_KEY = "shortcut_hints";
-let mirrorCacheInstance: Cache | null | undefined;
-
-export function getMirrorCache(): Cache | null {
-  if (mirrorCacheInstance !== undefined) return mirrorCacheInstance;
-  try {
-    fsSync.mkdirSync(environment.supportPath, { recursive: true });
-    mirrorCacheInstance = new Cache({ namespace: MIRROR_NAMESPACE });
-  } catch {
-    mirrorCacheInstance = null;
-  }
-  return mirrorCacheInstance;
-}
+export const getMirrorCache = createSafeCacheGetter(MIRROR_NAMESPACE);
 
 function cloneFolders(folders: Folder[]): Folder[] {
-  return folders.map((f) => ({ ...f, apps: [...f.apps] }));
+  return folders.map((f) => ({
+    ...f,
+    apps: f.apps.map((a) => ({
+      ...a,
+      keywords: a.keywords ? [...a.keywords] : undefined,
+    })),
+  }));
+}
+
+function isValidSlot(slot: unknown): slot is number {
+  return (
+    typeof slot === "number" &&
+    Number.isInteger(slot) &&
+    slot >= 1 &&
+    slot <= MAX_SHORTCUT_SLOTS
+  );
 }
 
 /**
@@ -324,6 +343,23 @@ export function findFirstAvailableSlot(folders: Folder[]): number | undefined {
 /**
  * Creates a new folder and assigns a shortcut slot atomically.
  */
+const VALID_GRID_COLUMNS = new Set([4, 5, 6, 8]);
+
+export function getGridColumns(): number {
+  try {
+    const raw = getPreferenceValues<Preferences>().gridColumns;
+    if (raw) {
+      const parsed = parseInt(raw, 10);
+      if (VALID_GRID_COLUMNS.has(parsed)) {
+        return parsed;
+      }
+    }
+  } catch {
+    return 6;
+  }
+  return 6;
+}
+
 export async function createFolder(
   name: string,
   icon: string = "",
@@ -331,14 +367,20 @@ export async function createFolder(
   previewStyle: "auto" | "plain" = "auto",
   emoji: string = "",
   sortBy: FolderSortOrder = "manual",
+  viewMode: FolderViewMode = "grid",
+  initialApps: AppItem[] = [],
 ): Promise<Folder> {
+  const trimmedName = name.trim();
+  if (!trimmedName) {
+    throw new Error(t.requiredFieldError);
+  }
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
 
     let assignedSlot: number | undefined;
     if (preferredSlot === null) {
       assignedSlot = undefined;
-    } else if (typeof preferredSlot === "number") {
+    } else if (isValidSlot(preferredSlot)) {
       assignedSlot = preferredSlot;
     } else {
       assignedSlot = findFirstAvailableSlot(folders);
@@ -360,15 +402,25 @@ export async function createFolder(
         ? trimmedIcon
         : "");
 
+    const dedupedApps: AppItem[] = [];
+    const seenKeys = new Set<string>();
+    for (const app of initialApps) {
+      const key = normalizePathKey(app.path);
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      dedupedApps.push(app);
+    }
+
     const newFolder: Folder = {
       id: generateFolderId(),
-      name: name.trim(),
+      name: trimmedName,
       icon: resolvedIcon,
       emoji: resolvedEmoji || undefined,
       previewStyle,
       sortBy,
+      viewMode: viewMode === "list" ? "list" : undefined,
       slot: assignedSlot,
-      apps: [],
+      apps: dedupedApps,
       createdAt: Date.now(),
     };
 
@@ -400,6 +452,7 @@ export async function updateFolder(
     slot?: number | null;
     previewStyle?: "auto" | "plain";
     sortBy?: FolderSortOrder;
+    viewMode?: FolderViewMode;
   },
 ): Promise<Folder | null> {
   return withStorageLock(async () => {
@@ -419,12 +472,21 @@ export async function updateFolder(
             ? updates.emoji.trim() || undefined
             : f.emoji;
 
+        const resolvedSlot =
+          updates.slot === null
+            ? undefined
+            : isValidSlot(updates.slot)
+              ? updates.slot
+              : f.slot;
         updatedTarget = {
           ...f,
-          name: updates.name !== undefined ? updates.name.trim() : f.name,
+          name:
+            updates.name !== undefined && updates.name.trim().length > 0
+              ? updates.name.trim()
+              : f.name,
           icon: nextIcon,
           emoji: nextEmoji,
-          slot: updates.slot === null ? undefined : (updates.slot ?? f.slot),
+          slot: resolvedSlot,
           previewStyle:
             updates.previewStyle !== undefined
               ? updates.previewStyle
@@ -433,11 +495,21 @@ export async function updateFolder(
             updates.sortBy !== undefined
               ? updates.sortBy
               : (f.sortBy ?? "manual"),
+          viewMode:
+            updates.viewMode !== undefined
+              ? updates.viewMode === "list"
+                ? "list"
+                : undefined
+              : f.viewMode,
         };
         return updatedTarget;
       }
       // Prevent slot conflict
-      if (updates.slot && f.slot === updates.slot && f.id !== folderId) {
+      if (
+        isValidSlot(updates.slot) &&
+        f.slot === updates.slot &&
+        f.id !== folderId
+      ) {
         return { ...f, slot: undefined };
       }
       return f;
@@ -446,16 +518,6 @@ export async function updateFolder(
     await saveFoldersUnlocked(updated);
     return updatedTarget;
   });
-}
-
-/**
- * Finds a folder assigned to a specific slot (1 to 5).
- */
-export async function getFolderBySlot(
-  slot: number,
-): Promise<Folder | undefined> {
-  const folders = await getFolders();
-  return folders.find((f) => f.slot === slot);
 }
 
 /**
@@ -473,7 +535,7 @@ export async function addAppToFolder(
       if (f.id === folderId) {
         const targetKey = normalizePathKey(app.path);
         const exists = f.apps.some(
-          (a) => a.path === app.path || normalizePathKey(a.path) === targetKey,
+          (a) => normalizePathKey(a.path) === targetKey,
         );
         if (!exists) {
           added = true;
@@ -579,49 +641,45 @@ export async function moveFolder(
   });
 }
 
-/**
- * Moves an app from one folder to another atomically.
- */
-export async function moveAppToAnotherFolder(
-  fromFolderId: string,
-  toFolderId: string,
-  appPath: string,
-): Promise<{ success: boolean; movedApp?: AppItem }> {
-  const targetKey = normalizePathKey(appPath);
+export async function duplicateFolder(
+  folderId: string,
+): Promise<Folder | null> {
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
-    const sourceFolder = folders.find((f) => f.id === fromFolderId);
-    const targetFolder = folders.find((f) => f.id === toFolderId);
-    if (!sourceFolder || !targetFolder) return { success: false };
+    const sourceIndex = folders.findIndex((f) => f.id === folderId);
+    if (sourceIndex === -1) return null;
 
-    const app = sourceFolder.apps.find(
-      (a) => normalizePathKey(a.path) === targetKey,
-    );
-    if (!app) return { success: false };
+    const source = folders[sourceIndex];
+    const existingNames = new Set(folders.map((f) => f.name.toLowerCase()));
+    let copyName = `${source.name} Copy`;
+    let suffix = 2;
+    while (existingNames.has(copyName.toLowerCase())) {
+      copyName = `${source.name} Copy ${suffix}`;
+      suffix += 1;
+    }
 
-    const alreadyInTarget = targetFolder.apps.some(
-      (a) => normalizePathKey(a.path) === targetKey,
-    );
+    const duplicated: Folder = {
+      ...source,
+      id: generateFolderId(),
+      name: copyName,
+      slot: undefined,
+      apps: source.apps.map((a) => ({
+        ...a,
+        keywords: a.keywords ? [...a.keywords] : undefined,
+      })),
+      createdAt: Date.now(),
+    };
 
-    const updatedFolders = folders.map((f) => {
-      if (f.id === fromFolderId) {
-        return {
-          ...f,
-          apps: f.apps.filter((a) => normalizePathKey(a.path) !== targetKey),
-        };
-      }
-      if (f.id === toFolderId) {
-        return {
-          ...f,
-          apps: alreadyInTarget ? f.apps : [...f.apps, app],
-        };
-      }
-      return f;
-    });
-
+    const updatedFolders = [...folders];
+    updatedFolders.splice(sourceIndex + 1, 0, duplicated);
     await saveFoldersUnlocked(updatedFolders);
-    return { success: true, movedApp: app };
+    return duplicated;
   });
+}
+
+export interface ImportFoldersResult {
+  importedCount: number;
+  resetBrowserCount: number;
 }
 
 /**
@@ -631,9 +689,9 @@ export async function moveAppToAnotherFolder(
 export async function importFoldersJSON(
   jsonString: string,
   mode: "merge" | "replace" = "merge",
-): Promise<number> {
-  if (jsonString.length > 5 * 1024 * 1024) {
-    throw new Error(t.importErrorInvalidJson);
+): Promise<ImportFoldersResult> {
+  if (Buffer.byteLength(jsonString, "utf8") > MAX_BACKUP_FILE_BYTES) {
+    throw new Error(t.importErrorFileTooLarge);
   }
 
   let parsed: unknown;
@@ -647,8 +705,26 @@ export async function importFoldersJSON(
     throw new Error("Invalid format: Expected an array of folders.");
   }
 
+  const hasOpenWithApp = parsed.some(
+    (item) =>
+      item &&
+      Array.isArray(item.apps) &&
+      item.apps.some(
+        (a: unknown) =>
+          a &&
+          typeof a === "object" &&
+          typeof (a as { openWithApp?: unknown }).openWithApp === "string" &&
+          (a as { openWithApp: string }).openWithApp.trim().length > 0,
+      ),
+  );
+  const browserValidator = hasOpenWithApp ? await import("./apps") : null;
+  const installedBrowsers = browserValidator
+    ? await browserValidator.getInstalledBrowsers(true)
+    : [];
+
   const seenBackupIds = new Set<string>();
   const seenBackupSlots = new Set<number>();
+  const resetBrowserKeys = new Set<string>();
   const validated: Folder[] = [];
 
   for (const item of parsed) {
@@ -663,12 +739,9 @@ export async function importFoldersJSON(
     }
     seenBackupIds.add(rawId);
 
-    let rawSlot: number | undefined =
-      typeof item.slot === "number" &&
-      item.slot >= 1 &&
-      item.slot <= MAX_SHORTCUT_SLOTS
-        ? item.slot
-        : undefined;
+    let rawSlot: number | undefined = isValidSlot(item.slot)
+      ? item.slot
+      : undefined;
     if (rawSlot !== undefined) {
       if (seenBackupSlots.has(rawSlot)) {
         rawSlot = undefined;
@@ -734,9 +807,25 @@ export async function importFoldersJSON(
               .slice(0, 30)
           : undefined;
 
+        const hasRawOpenWithApp =
+          resolvedType === "url" &&
+          /^https?:\/\//i.test(safePath) &&
+          typeof a.openWithApp === "string" &&
+          a.openWithApp.trim().length > 0;
+        const safeOpenWithApp =
+          hasRawOpenWithApp && browserValidator
+            ? browserValidator.resolveImportedBrowserTarget(
+                a.openWithApp,
+                installedBrowsers,
+              )
+            : undefined;
+        if (hasRawOpenWithApp && !safeOpenWithApp) {
+          resetBrowserKeys.add(`${rawId}\0${dedupeKey}`);
+        }
+
         validApps.push({
           id: typeof a.id === "string" && a.id.trim() ? a.id : safePath,
-          name: a.name.trim(),
+          name: a.name.trim().slice(0, 200),
           path: safePath,
           type: resolvedType,
           windowsAppId: safeWindowsAppId,
@@ -744,7 +833,7 @@ export async function importFoldersJSON(
           keywords: safeKeywords,
           launchCount:
             typeof a.launchCount === "number" &&
-            Number.isFinite(a.launchCount) &&
+            Number.isInteger(a.launchCount) &&
             a.launchCount >= 0
               ? a.launchCount
               : undefined,
@@ -754,6 +843,9 @@ export async function importFoldersJSON(
             a.lastLaunchedAt >= 0
               ? a.lastLaunchedAt
               : undefined,
+          excludeFromLaunchAll:
+            a.excludeFromLaunchAll === true ? true : undefined,
+          openWithApp: safeOpenWithApp,
         });
       }
     }
@@ -777,11 +869,12 @@ export async function importFoldersJSON(
 
     validated.push({
       id: rawId,
-      name: item.name.trim(),
+      name: item.name.trim().slice(0, 200),
       icon: safeFolderIcon,
-      emoji: safeEmoji || undefined,
+      emoji: safeEmoji ? safeEmoji.slice(0, 16) : undefined,
       previewStyle: item.previewStyle === "plain" ? "plain" : "auto",
       sortBy,
+      viewMode: item.viewMode === "list" ? "list" : undefined,
       slot: rawSlot,
       apps: validApps,
       createdAt:
@@ -800,7 +893,10 @@ export async function importFoldersJSON(
   return withStorageLock(async () => {
     if (mode === "replace") {
       await saveFoldersUnlocked(validated);
-      return validated.length;
+      return {
+        importedCount: validated.length,
+        resetBrowserCount: resetBrowserKeys.size,
+      };
     }
 
     // Merge mode: read existing folders and reconcile IDs and slots
@@ -814,6 +910,16 @@ export async function importFoldersJSON(
         .map((f) => f.slot)
         .filter((s): s is number => typeof s === "number"),
     );
+    let resetBrowserCount = 0;
+    const countResetBrowsers = (folderId: string, items: AppItem[]): number =>
+      items.reduce(
+        (sum, app) =>
+          sum +
+          (resetBrowserKeys.has(`${folderId}\0${normalizePathKey(app.path)}`)
+            ? 1
+            : 0),
+        0,
+      );
 
     for (const val of validated) {
       const existing = currentByName.get(val.name.toLowerCase());
@@ -824,6 +930,7 @@ export async function importFoldersJSON(
         const newApps = val.apps.filter(
           (a) => !existingPaths.has(normalizePathKey(a.path)),
         );
+        resetBrowserCount += countResetBrowsers(val.id, newApps);
         existing.apps.push(...newApps);
         if (
           existing.slot === undefined &&
@@ -834,6 +941,7 @@ export async function importFoldersJSON(
           usedSlots.add(val.slot);
         }
       } else {
+        resetBrowserCount += countResetBrowsers(val.id, val.apps);
         // Assign a fresh ID if the imported ID collides with an existing (e.g. renamed) folder
         let reconciledId = val.id;
         while (usedIds.has(reconciledId)) {
@@ -862,42 +970,11 @@ export async function importFoldersJSON(
     }
 
     await saveFoldersUnlocked(current);
-    return validated.length;
+    return { importedCount: validated.length, resetBrowserCount };
   });
 }
 
 const SETTINGS_SHOW_SHORTCUT_HINTS = "settings_show_shortcut_hints";
-
-/**
- * Retrieves whether ⌘1–⌘9 shortcut badges should be displayed.
- * LocalStorage setting takes precedence, falling back to package.json preference (default true).
- */
-export async function getShowShortcutHints(): Promise<boolean> {
-  if (memoryShowShortcutHintsCache !== null) {
-    return memoryShowShortcutHintsCache;
-  }
-  try {
-    const stored = await LocalStorage.getItem<boolean>(
-      SETTINGS_SHOW_SHORTCUT_HINTS,
-    );
-    if (stored !== undefined) {
-      memoryShowShortcutHintsCache = stored;
-      getMirrorCache()?.set(MIRROR_HINTS_KEY, String(stored));
-      return stored;
-    }
-
-    const prefs = getPreferenceValues<Preferences>();
-    if (prefs.showShortcutHints !== undefined) {
-      memoryShowShortcutHintsCache = prefs.showShortcutHints;
-      getMirrorCache()?.set(MIRROR_HINTS_KEY, String(prefs.showShortcutHints));
-      return prefs.showShortcutHints;
-    }
-  } catch {
-    // Ignore and fallback to true
-  }
-  memoryShowShortcutHintsCache = true;
-  return true;
-}
 
 /**
  * Persists the ⌘1–⌘9 shortcut badge display state to LocalStorage and sync mirror.
@@ -952,17 +1029,25 @@ export async function revalidateStorageSnapshot(): Promise<{
 export async function updateItemInFolder(
   folderId: string,
   itemId: string,
-  updates: { name?: string; path?: string; customIcon?: string },
+  updates: {
+    name?: string;
+    path?: string;
+    customIcon?: string;
+    keywords?: string[];
+    excludeFromLaunchAll?: boolean;
+    openWithApp?: string;
+  },
 ): Promise<AppItem | null> {
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
     let updatedItem: AppItem | null = null;
 
+    const itemKey = normalizePathKey(itemId);
     const updatedFolders = folders.map((f) => {
       if (f.id !== folderId) return f;
 
       const nextApps = f.apps.map((a) => {
-        if (a.id !== itemId && a.path !== itemId) return a;
+        if (a.id !== itemId && normalizePathKey(a.path) !== itemKey) return a;
 
         const nextPath =
           updates.path !== undefined ? updates.path.trim() : a.path;
@@ -978,14 +1063,39 @@ export async function updateItemInFolder(
         }
 
         const nextName =
-          updates.name !== undefined ? updates.name.trim() : a.name;
+          updates.name !== undefined && updates.name.trim().length > 0
+            ? updates.name.trim()
+            : a.name;
+        const effectiveType = getItemType({ ...a, path: nextPath });
         const nextCustomIcon =
           updates.customIcon !== undefined
             ? updates.customIcon.trim() || undefined
             : a.customIcon;
-        const nextKeywords = Array.from(
-          new Set([nextName, ...(a.keywords ?? [])]),
-        );
+        const nextKeywords =
+          updates.keywords !== undefined
+            ? Array.from(
+                new Set([
+                  nextName,
+                  ...(effectiveType === "url" ? [nextPath] : []),
+                  ...updates.keywords.map((k) => k.trim()).filter(Boolean),
+                ]),
+              ).slice(0, 30)
+            : Array.from(new Set([nextName, ...(a.keywords ?? [])])).slice(
+                0,
+                30,
+              );
+        const nextExclude =
+          updates.excludeFromLaunchAll !== undefined
+            ? updates.excludeFromLaunchAll
+              ? true
+              : undefined
+            : a.excludeFromLaunchAll;
+        const nextOpenWithApp =
+          effectiveType !== "url"
+            ? undefined
+            : updates.openWithApp !== undefined
+              ? updates.openWithApp.trim() || undefined
+              : a.openWithApp;
 
         updatedItem = {
           ...a,
@@ -994,6 +1104,8 @@ export async function updateItemInFolder(
           path: nextPath,
           customIcon: nextCustomIcon,
           keywords: nextKeywords,
+          excludeFromLaunchAll: nextExclude,
+          openWithApp: nextOpenWithApp,
         };
         return updatedItem;
       });
@@ -1046,40 +1158,13 @@ export async function recordItemsLaunched(
   });
 }
 
-/**
- * Removes missing (uninstalled or moved) local items from a single folder atomically.
- */
-export async function removeMissingItemsFromFolder(
-  folderId: string,
-): Promise<number> {
+async function removeMissingItems(folderId?: string): Promise<number> {
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
     let removedCount = 0;
 
     const updated = folders.map((f) => {
-      if (f.id !== folderId) return f;
-      const kept = f.apps.filter((a) => !isItemMissing(a));
-      removedCount = f.apps.length - kept.length;
-      return removedCount > 0 ? { ...f, apps: kept } : f;
-    });
-
-    if (removedCount > 0) {
-      invalidateMissingCheckCache();
-      await saveFoldersUnlocked(updated);
-    }
-    return removedCount;
-  });
-}
-
-/**
- * Removes missing (uninstalled or moved) local items across all folders atomically.
- */
-export async function removeAllMissingItems(): Promise<number> {
-  return withStorageLock(async () => {
-    const folders = await readFoldersUnlocked();
-    let removedCount = 0;
-
-    const updated = folders.map((f) => {
+      if (folderId && f.id !== folderId) return f;
       const kept = f.apps.filter((a) => !isItemMissing(a));
       const diff = f.apps.length - kept.length;
       if (diff > 0) {
@@ -1095,6 +1180,16 @@ export async function removeAllMissingItems(): Promise<number> {
     }
     return removedCount;
   });
+}
+
+export function removeMissingItemsFromFolder(
+  folderId: string,
+): Promise<number> {
+  return removeMissingItems(folderId);
+}
+
+export function removeAllMissingItems(): Promise<number> {
+  return removeMissingItems();
 }
 
 /**

@@ -1,64 +1,17 @@
 import { Action, ActionPanel, Color, Grid, Icon } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useMemo } from "react";
+import { useFoldersState } from "../hooks/useFoldersState";
 import { t } from "../utils/i18n";
-import { prewarmFoldersIcons } from "../utils/iconExtractor";
-import {
-  getFoldersSync,
-  getShowShortcutHintsSync,
-  revalidateStorageSnapshot,
-} from "../utils/storage";
 import { AppGrid } from "./AppGrid";
-import { CreateFolderForm } from "./CreateFolderForm";
+import { FolderForm } from "./FolderForm";
 
 interface SlotFolderCommandProps {
   slot: number;
 }
 
-/**
- * Component for opening an app folder assigned to a specific shortcut slot.
- * Seeds useCachedPromise with synchronous Cache mirror for instant Frame-1 rendering.
- */
 export function SlotFolderCommand({ slot }: SlotFolderCommandProps) {
-  const initialSnapshot = useMemo(() => {
-    const syncFolders = getFoldersSync();
-    if (!syncFolders) return undefined;
-    return {
-      folders: syncFolders,
-      showShortcutHints: getShowShortcutHintsSync(),
-    };
-  }, []);
-
-  const {
-    data: snapshot,
-    isLoading,
-    error,
-    revalidate,
-  } = useCachedPromise(
-    async () => {
-      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
-      return { folders, showShortcutHints };
-    },
-    [],
-    {
-      initialData: initialSnapshot,
-      keepPreviousData: true,
-    },
-  );
-
-  const folders = snapshot?.folders;
-  const showShortcutHints = snapshot?.showShortcutHints ?? true;
-  const folder = folders?.find((f) => f.slot === slot);
-
-  useEffect(() => {
-    if (!folder) return;
-    const prewarmTimer = setTimeout(() => {
-      void prewarmFoldersIcons([folder]);
-    }, 300);
-    return () => {
-      clearTimeout(prewarmTimer);
-    };
-  }, [folder]);
+  const { snapshot, folders, showShortcutHints, isLoading, error, revalidate } =
+    useFoldersState({ prewarmIcons: true, prewarmDelayMs: 300 });
+  const folder = folders.find((f) => f.slot === slot);
 
   if (!snapshot && isLoading) {
     return <Grid isLoading={true} />;
@@ -97,12 +50,7 @@ export function SlotFolderCommand({ slot }: SlotFolderCommandProps) {
               <Action.Push
                 title={t.createSlotFolder(slot)}
                 icon={Icon.Plus}
-                target={
-                  <CreateFolderForm
-                    onFolderCreated={revalidate}
-                    defaultSlot={slot}
-                  />
-                }
+                target={<FolderForm onSaved={revalidate} defaultSlot={slot} />}
               />
             </ActionPanel>
           }

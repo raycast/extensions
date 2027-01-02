@@ -76,12 +76,6 @@ export const t = {
   back: "Back to Folders",
   appsCount: (count: number) => `${count} ${count === 1 ? "item" : "items"}`,
 
-  // Feature 4: Move App to Another Folder
-  moveToFolder: "Move to Another Folder...",
-  appMovedTitle: "App Moved",
-  appMovedMessage: (appName: string, targetName: string) =>
-    `Moved "${appName}" to "${targetName}".`,
-
   // Forms & Feature 3: Preview Style
   folderName: "Folder Name",
   folderNamePlaceholder: "e.g. Microsoft, Design, Utilities",
@@ -212,9 +206,6 @@ export const t = {
   exportSuccessTitle: "Backup Copied to Clipboard",
   exportSuccessMessage: (count: number) =>
     `Copied ${count} ${count === 1 ? "folder" : "folders"} to the clipboard.`,
-  importBackup: "Import Backup from JSON",
-  importBackupDesc:
-    "Paste your exported JSON backup data below. You can merge with existing folders or overwrite them completely.",
   importJsonField: "Backup JSON Data",
   importJsonPlaceholder:
     'Paste JSON here (e.g. [{"name": "Utilities", "apps": [...]}])...',
@@ -223,8 +214,11 @@ export const t = {
   importModeReplace: "Replace (Overwrite all current folders)",
   importSubmit: "Restore Folders",
   importSuccessTitle: "Backup Restored",
-  importSuccessMessage: (count: number) =>
-    `Successfully restored ${count} ${count === 1 ? "folder" : "folders"}.`,
+  importSuccessMessage: (count: number, resetBrowserCount = 0) => {
+    const base = `Successfully restored ${count} ${count === 1 ? "folder" : "folders"}.`;
+    if (resetBrowserCount <= 0) return base;
+    return `${base} ${resetBrowserCount} ${resetBrowserCount === 1 ? "link was" : "links were"} reset to the default browser because the saved browser was not found.`;
+  },
   importErrorInvalidJson: "Invalid backup JSON format. Please check your data.",
   resetFoldersAction: "Reset All Folders to Default",
   resetFoldersConfirmTitle: "Reset All Folders to Default?",
@@ -241,4 +235,78 @@ export const t = {
   hideShortcutHintsAction: `Hide ${SHORTCUT_RANGE_LABEL} Shortcut Badges`,
   shortcutHintsEnabledToast: `Showing ${SHORTCUT_RANGE_LABEL} shortcuts`,
   shortcutHintsDisabledToast: `Hid ${SHORTCUT_RANGE_LABEL} shortcuts`,
+
+  // Snapshot Running Apps (#1)
+  createFromRunningApps: "New Folder from Running Apps",
+  createFromRunningTitle: "Snapshot Running Apps",
+  runningAppsFieldTitle: "Running Apps",
+  runningAppsFieldDesc: "Deselect any apps you don't want to include.",
+  noRunningAppsToSnapshot: "No running apps found to save.",
+  createFromRunningPlaceholder: "e.g. Current Workspace",
+
+  // Exclude from Launch All (#2)
+  excludeFromLaunchAllAction: "Exclude from Open All",
+  includeInLaunchAllAction: "Include in Open All",
+  excludeFromLaunchAllCheckbox: 'Exclude from "Open All Apps in Folder"',
+  excludedFromLaunchAllTooltip: "Excluded from Open All",
+  excludedFromLaunchAllToast: (name: string) =>
+    `"${name}" excluded from Open All`,
+  includedInLaunchAllToast: (name: string) => `"${name}" included in Open All`,
+  allItemsExcludedFromLaunchAll:
+    "All items in this folder are excluded from Open All.",
+
+  // Browser Picker & URL Auto-Fill (#5)
+  openWithBrowserTitle: "Open With Browser",
+  defaultBrowserOption: "System Default Browser",
+  openWithBrowserDesc:
+    "Choose a specific browser to open this URL, or leave as System Default.",
+  urlAutoFilledToast: "URL loaded from clipboard",
+
+  // Item Search Keywords (#6)
+  itemKeywordsTitle: "Search Keywords",
+  itemKeywordsPlaceholder: "e.g. dev, work, docs (comma-separated)",
+
+  // Duplicate Folder (#7)
+  duplicateFolder: "Duplicate Folder",
+  folderDuplicatedTitle: "Folder Duplicated",
+  folderDuplicatedMessage: (name: string) => `Created "${name}".`,
+
+  // View Mode Toggle (#9)
+  folderViewModeTitle: "Folder View Style",
+  viewModeGrid: "Grid View (Default)",
+  viewModeList: "List View (Detailed)",
+  switchToListView: "Switch to List View",
+  switchToGridView: "Switch to Grid View",
+  switchedToListToast: "Switched to List View",
+  switchedToGridToast: "Switched to Grid View",
+
+  // File Backup Export / Import (#10)
+  exportBackupToFile: "Export Backup to File...",
+  exportFileDirTitle: "Destination Folder",
+  exportFileNameTitle: "File Name",
+  exportFileSubmit: "Save Backup File",
+  exportFileSuccessTitle: "Backup Saved",
+  exportFileSuccessMessage: (fileName: string) => `Saved to ${fileName}.`,
+  exportFileInvalidDir: "Please choose an existing destination folder.",
+  importBackupFileOrJson: "Import Backup (File or JSON)",
+  importBackupFileDesc:
+    "Choose a .json backup file or paste JSON below. File selection takes priority if both are provided.",
+  importFileField: "Backup JSON File",
+  importFileOrTextRequired:
+    "Please select a .json file or paste backup JSON data.",
+
+  // Hardened Validation & Confirmation Strings
+  requiredFieldError: "This field is required",
+  invalidIconFileError: `Please select a valid image file (${ICON_EXTS_HINT}).`,
+  selectAtLeastOneRunningApp: "Select at least one running app to save.",
+  excludeFromLaunchAllTitle: "Open All",
+  invalidBackupFileNameError:
+    "Please enter a valid file name (e.g. app-folders-backup.json).",
+  overwriteBackupConfirmTitle: (fileName: string) => `Overwrite "${fileName}"?`,
+  overwriteBackupConfirmMessage:
+    "A file with this name already exists in the selected folder.",
+  overwrite: "Overwrite",
+  showInFileManager: `Show in ${FILE_MANAGER_NAME}`,
+  importErrorFileTooLarge: "Backup file is too large (maximum 5 MB).",
+  importErrorFileUnreadable: "The selected backup file could not be read.",
 };

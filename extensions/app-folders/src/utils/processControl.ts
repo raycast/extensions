@@ -58,6 +58,108 @@ export function isProtectedApp(appPath: string): boolean {
   return PROTECTED_MAC_BUNDLES.has(path.basename(appPath));
 }
 
+// Windows 11 기본 앱 별칭(.exe ↔ WindowsApps 실행 경로) 매핑
+const WIN_SYSTEM_APP_ALIASES: Array<{
+  system32Suffix: string;
+  processRegex: RegExp;
+}> = [
+  {
+    system32Suffix: "\\system32\\calc.exe",
+    processRegex:
+      /\\windowsapps\\microsoft\.windowscalculator_[^\\]*\\calculatorapp\.exe$/i,
+  },
+  {
+    system32Suffix: "\\system32\\notepad.exe",
+    processRegex:
+      /\\windowsapps\\microsoft\.windowsnotepad_[^\\]*\\.*\\notepad\.exe$/i,
+  },
+  {
+    system32Suffix: "\\system32\\mspaint.exe",
+    processRegex: /\\windowsapps\\microsoft\.paint_[^\\]*\\.*\\mspaint\.exe$/i,
+  },
+];
+
+// ApplicationFrameWindow 기반 UWP 창 조회/종료를 위한 공용 Win32 P/Invoke C# 헬퍼
+const WIN_APPFRAME_CS = `
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class RaycastWinAppFrame {
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool IsWindowVisible(IntPtr hWnd);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  [DllImport("user32.dll")]
+  private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+  private const uint WM_CLOSE = 0x0010;
+
+  private static void ForEachHostedWindow(Action<IntPtr, uint> onChild) {
+    EnumWindows((hwnd, _) => {
+      if (!IsWindowVisible(hwnd)) return true;
+      StringBuilder sb = new StringBuilder(64);
+      GetClassName(hwnd, sb, sb.Capacity);
+      if (sb.ToString() != "ApplicationFrameWindow") return true;
+      EnumChildWindows(hwnd, (child, __) => {
+        uint pid;
+        GetWindowThreadProcessId(child, out pid);
+        if (pid > 0) onChild(hwnd, pid);
+        return true;
+      }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+  }
+
+  public static bool HasOpenWindow(int[] targetPids) {
+    HashSet<uint> pids = new HashSet<uint>();
+    foreach (int id in targetPids) pids.Add((uint)id);
+    bool found = false;
+    ForEachHostedWindow((_, pid) => {
+      if (pids.Contains(pid)) found = true;
+    });
+    return found;
+  }
+
+  public static int[] GetHostedPids() {
+    HashSet<int> pids = new HashSet<int>();
+    ForEachHostedWindow((_, pid) => pids.Add((int)pid));
+    int[] arr = new int[pids.Count];
+    pids.CopyTo(arr);
+    return arr;
+  }
+
+  public static bool CloseHostedAppWindow(int targetPid) {
+    uint pidFilter = (uint)targetPid;
+    HashSet<IntPtr> matchedFrames = new HashSet<IntPtr>();
+    ForEachHostedWindow((hwnd, pid) => {
+      if (pid == pidFilter) matchedFrames.Add(hwnd);
+    });
+    bool posted = false;
+    foreach (IntPtr hwnd in matchedFrames) {
+      if (PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) {
+        posted = true;
+      }
+    }
+    return posted;
+  }
+}
+`;
+
 /**
  * Windows UWP (`shell:AppsFolder\...`) 및 Windows 11 기본 앱 별칭(`calc.exe`, `notepad.exe`, `mspaint.exe`)에
  * 대응하는 실제 `WindowsApps` 실행 프로세스 경로 정규식을 반환합니다.
@@ -89,18 +191,10 @@ function getWindowsAliasPatterns(appPath: string): RegExp[] {
   }
 
   const normalized = normalizePathKey(trimmed);
-  if (normalized.endsWith("\\system32\\calc.exe")) {
-    return [
-      /\\windowsapps\\microsoft\.windowscalculator_[^\\]*\\calculatorapp\.exe$/i,
-    ];
-  }
-  if (normalized.endsWith("\\system32\\notepad.exe")) {
-    return [
-      /\\windowsapps\\microsoft\.windowsnotepad_[^\\]*\\.*\\notepad\.exe$/i,
-    ];
-  }
-  if (normalized.endsWith("\\system32\\mspaint.exe")) {
-    return [/\\windowsapps\\microsoft\.paint_[^\\]*\\.*\\mspaint\.exe$/i];
+  for (const alias of WIN_SYSTEM_APP_ALIASES) {
+    if (normalized.endsWith(alias.system32Suffix)) {
+      return [alias.processRegex];
+    }
   }
   return [];
 }
@@ -236,55 +330,10 @@ if ($hasSystemSettings) {
     $keepSystemSettings = $false
   } else {
     Add-Type @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-
-public static class RaycastWinSettingsCheck {
-  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool IsWindowVisible(IntPtr hWnd);
-
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-  private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-  [DllImport("user32.dll")]
-  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-  public static bool HasOpenWindow(int[] targetPids) {
-    HashSet<uint> pids = new HashSet<uint>();
-    foreach (int id in targetPids) pids.Add((uint)id);
-    bool found = false;
-    EnumWindows((hwnd, _) => {
-      if (!IsWindowVisible(hwnd)) return true;
-      StringBuilder sb = new StringBuilder(64);
-      GetClassName(hwnd, sb, sb.Capacity);
-      if (sb.ToString() != "ApplicationFrameWindow") return true;
-      EnumChildWindows(hwnd, (child, __) => {
-        uint pid;
-        GetWindowThreadProcessId(child, out pid);
-        if (pids.Contains(pid)) {
-          found = true;
-          return false;
-        }
-        return true;
-      }, IntPtr.Zero);
-      return !found;
-    }, IntPtr.Zero);
-    return found;
-  }
-}
+${WIN_APPFRAME_CS}
 '@
     $ssPids = @($procs | Where-Object { $_.ProcessName -ieq 'SystemSettings' } | ForEach-Object { [int]$_.Id })
-    $keepSystemSettings = [RaycastWinSettingsCheck]::HasOpenWindow($ssPids)
+    $keepSystemSettings = [RaycastWinAppFrame]::HasOpenWindow($ssPids)
   }
 }
 
@@ -318,6 +367,7 @@ $out
           if (!bundlePath || bundlePath.slice(0, -4).includes(".app/"))
             continue;
           result.add(bundlePath);
+          result.add(getCanonicalPath(bundlePath));
         }
       }
       cachedRunningApps = { timestamp: Date.now(), paths: result };
@@ -336,6 +386,82 @@ $out
   })();
 
   return pendingRunningAppsPromise;
+}
+
+export async function getRunningUserAppPaths(): Promise<Set<string>> {
+  const result = new Set<string>();
+  try {
+    if (IS_WINDOWS) {
+      const psScript = `
+$out = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$procs = @(Get-Process | Where-Object {
+  $_.Path -and
+  $_.ProcessName -ine 'explorer' -and
+  $_.ProcessName -ine 'Raycast' -and
+  $_.MainWindowHandle -ne [IntPtr]::Zero
+})
+foreach ($p in $procs) {
+  [void]$out.Add($p.Path)
+}
+$hasFrameWindow = @(Get-Process -Name ApplicationFrameHost -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }).Count -gt 0
+if ($hasFrameWindow) {
+  try {
+    Add-Type @'
+${WIN_APPFRAME_CS}
+'@
+    foreach ($uwpPid in [RaycastWinAppFrame]::GetHostedPids()) {
+      try {
+        $proc = Get-Process -Id $uwpPid -ErrorAction SilentlyContinue
+        if ($proc -and $proc.Path -and $proc.ProcessName -ine 'ApplicationFrameHost' -and $proc.ProcessName -ine 'Raycast' -and $proc.ProcessName -ine 'explorer') {
+          [void]$out.Add($proc.Path)
+        }
+      } catch {}
+    }
+  } catch {}
+}
+$out
+`;
+      const raw = await runWinPowerShell(psScript);
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed) result.add(normalizePathKey(trimmed));
+      }
+      return result;
+    }
+
+    const jxaScript = `
+ObjC.import("AppKit");
+function run() {
+  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
+  const out = [];
+  for (let i = 0; i < running.count; i++) {
+    const app = running.objectAtIndex(i);
+    if (app.terminated) continue;
+    if (Number(app.activationPolicy) !== 0) continue;
+    const url = app.bundleURL;
+    if (!url || url.isNil()) continue;
+    const p = ObjC.unwrap(url.path);
+    if (p && p.endsWith(".app") && !p.includes(".app/Contents/")) {
+      out.push(p);
+    }
+  }
+  return JSON.stringify(Array.from(new Set(out)));
+}
+`;
+    const raw = await runAppleScript(jxaScript, [], { language: "JavaScript" });
+    const parsed = JSON.parse(raw || "[]");
+    if (Array.isArray(parsed)) {
+      for (const p of parsed) {
+        if (typeof p === "string" && p.trim()) {
+          result.add(p);
+          result.add(getCanonicalPath(p));
+        }
+      }
+    }
+  } catch {
+    return result;
+  }
+  return result;
 }
 
 /**
@@ -421,64 +547,11 @@ if ($forceQuit) {
     if ($hasFrameWindow) {
       try {
         Add-Type @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-
-public static class RaycastWinCloseHelper {
-  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-  [DllImport("user32.dll")]
-  private static extern bool IsWindowVisible(IntPtr hWnd);
-
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-  private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-  [DllImport("user32.dll")]
-  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-  [DllImport("user32.dll")]
-  private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-  private const uint WM_CLOSE = 0x0010;
-
-  public static bool CloseHostedAppWindow(int targetPid) {
-    uint pidFilter = (uint)targetPid;
-    bool posted = false;
-    EnumWindows((hwnd, _) => {
-      if (!IsWindowVisible(hwnd)) return true;
-      StringBuilder sb = new StringBuilder(64);
-      GetClassName(hwnd, sb, sb.Capacity);
-      if (sb.ToString() != "ApplicationFrameWindow") return true;
-      bool ownsChild = false;
-      EnumChildWindows(hwnd, (child, __) => {
-        uint pid;
-        GetWindowThreadProcessId(child, out pid);
-        if (pid == pidFilter) {
-          ownsChild = true;
-          return false;
-        }
-        return true;
-      }, IntPtr.Zero);
-      if (ownsChild && PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) {
-        posted = true;
-      }
-      return true;
-    }, IntPtr.Zero);
-    return posted;
-  }
-}
+${WIN_APPFRAME_CS}
 '@
         foreach ($proc in $uwpCandidates) {
           try {
-            if ([RaycastWinCloseHelper]::CloseHostedAppWindow([int]$proc.Id)) {
+            if ([RaycastWinAppFrame]::CloseHostedAppWindow([int]$proc.Id)) {
               [void]$closedApps.Add($proc.Path)
             }
           } catch {}
@@ -559,163 +632,11 @@ async function resolveWindowsQuitTargets(
   };
 }
 
-/**
- * Gracefully terminates a single running application (macOS: NSRunningApplication.terminate, Windows: CloseMainWindow).
- */
-export async function quitSingleApp(app: AppItem): Promise<boolean> {
-  if (getItemType(app) !== "app" || isProtectedApp(app.path)) {
-    return false;
-  }
-
-  if (IS_WINDOWS) {
-    try {
-      const { exePaths, regexPatterns } = await resolveWindowsQuitTargets([
-        app,
-      ]);
-      const { closedCount, remainingCount } = await quitWindowsTargets(
-        exePaths,
-        regexPatterns,
-        false,
-      );
-      if (closedCount > 0) {
-        invalidateRunningAppsCache();
-        await showToast({
-          style: Toast.Style.Success,
-          title: t.quitAppSuccessTitle(app.name),
-        });
-        return true;
-      }
-      if (remainingCount > 0) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: t.quitGracefulFailedTitle(app.name),
-          message: t.quitGracefulFailedMessage,
-        });
-        return false;
-      }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: t.noRunningAppsTitle,
-      });
-      return false;
-    } catch (err) {
-      await showFailureToast(err, { title: t.errorTitle });
-      return false;
-    }
-  }
-
-  const jxaScript = `
-ObjC.import("AppKit");
-function run(argv) {
-  const targets = new Set(argv);
-  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
-  let quitCount = 0;
-  for (let i = 0; i < running.count; i++) {
-    const app = running.objectAtIndex(i);
-    if (app.terminated) continue;
-    const url = app.bundleURL;
-    if (!url || url.isNil()) continue;
-    const p = ObjC.unwrap(url.path);
-    if (!p) continue;
-    const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
-    if (targets.has(p) || (resolved && targets.has(resolved))) {
-      if (app.terminate) {
-        quitCount += 1;
-      }
-    }
-  }
-  return String(quitCount);
-}
-`;
-
-  try {
-    const result = await runAppleScript(
-      jxaScript,
-      [getCanonicalPath(app.path), app.path],
-      { language: "JavaScript" },
-    );
-    const count = parseInt(result, 10) || 0;
-    if (count > 0) {
-      invalidateRunningAppsCache();
-      await showToast({
-        style: Toast.Style.Success,
-        title: t.quitAppSuccessTitle(app.name),
-      });
-      return true;
-    }
-    await showToast({
-      style: Toast.Style.Failure,
-      title: t.noRunningAppsTitle,
-    });
-    return false;
-  } catch (err) {
-    await showFailureToast(err, { title: t.errorTitle });
-    return false;
-  }
-}
-
-/**
- * Gracefully terminates all running `.app` items in a folder (excluding Finder and Raycast).
- */
-export async function quitAllAppsInFolder(
-  items: AppItem[],
-  folderName: string,
+async function runMacTerminateScript(
+  targetPaths: string[],
+  force: boolean,
 ): Promise<number> {
-  const appTargets = items.filter(
-    (item) => getItemType(item) === "app" && !isProtectedApp(item.path),
-  );
-
-  if (appTargets.length === 0) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: t.noRunningAppsTitle,
-    });
-    return 0;
-  }
-
-  if (IS_WINDOWS) {
-    try {
-      const { exePaths, regexPatterns } =
-        await resolveWindowsQuitTargets(appTargets);
-      const { closedCount, remainingCount } = await quitWindowsTargets(
-        exePaths,
-        regexPatterns,
-        false,
-      );
-      if (closedCount === 0) {
-        if (remainingCount > 0) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: t.quitGracefulFailedAllTitle,
-            message: t.quitGracefulFailedMessage,
-          });
-          return 0;
-        }
-        await showToast({
-          style: Toast.Style.Failure,
-          title: t.noRunningAppsTitle,
-        });
-        return 0;
-      }
-      invalidateRunningAppsCache();
-      await showToast({
-        style: Toast.Style.Success,
-        title: t.quitAllSuccessTitle,
-        message: t.quitAllSuccessMessage(closedCount, folderName),
-      });
-      return closedCount;
-    } catch (err) {
-      await showFailureToast(err, { title: t.errorTitle });
-      return 0;
-    }
-  }
-
-  const targetPaths = Array.from(
-    new Set(
-      appTargets.flatMap((item) => [item.path, getCanonicalPath(item.path)]),
-    ),
-  );
-
+  const action = force ? "forceTerminate" : "terminate";
   const jxaScript = `
 ObjC.import("AppKit");
 function run(argv) {
@@ -731,7 +652,7 @@ function run(argv) {
     if (!p) continue;
     const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
     if (targets.has(p) || (resolved && targets.has(resolved))) {
-      if (app.terminate) {
+      if (app.${action}) {
         quitCount += 1;
       }
     }
@@ -739,40 +660,120 @@ function run(argv) {
   return String(quitCount);
 }
 `;
+  const rawCount = await runAppleScript(
+    jxaScript,
+    [JSON.stringify(targetPaths)],
+    { language: "JavaScript" },
+  );
+  return parseInt(rawCount, 10) || 0;
+}
+
+async function executeQuitTargets(
+  items: AppItem[],
+  force: boolean,
+): Promise<{
+  closedCount: number;
+  remainingCount: number;
+  hadTargets: boolean;
+}> {
+  const appTargets = items.filter(
+    (item) => getItemType(item) === "app" && !isProtectedApp(item.path),
+  );
+  if (appTargets.length === 0) {
+    return { closedCount: 0, remainingCount: 0, hadTargets: false };
+  }
+
+  let result: { closedCount: number; remainingCount: number };
+  if (IS_WINDOWS) {
+    const { exePaths, regexPatterns } =
+      await resolveWindowsQuitTargets(appTargets);
+    result = await quitWindowsTargets(exePaths, regexPatterns, force);
+  } else {
+    const targetPaths = Array.from(
+      new Set(
+        appTargets.flatMap((item) => [item.path, getCanonicalPath(item.path)]),
+      ),
+    );
+    const closedCount = await runMacTerminateScript(targetPaths, force);
+    result = { closedCount, remainingCount: 0 };
+  }
+
+  if (result.closedCount > 0) {
+    invalidateRunningAppsCache();
+  }
+  return { ...result, hadTargets: true };
+}
+
+export async function quitSingleApp(app: AppItem): Promise<boolean> {
+  if (getItemType(app) !== "app" || isProtectedApp(app.path)) {
+    return false;
+  }
 
   try {
-    const rawCount = await runAppleScript(
-      jxaScript,
-      [JSON.stringify(targetPaths)],
-      { language: "JavaScript" },
+    const { closedCount, remainingCount } = await executeQuitTargets(
+      [app],
+      false,
     );
-    const quitCount = parseInt(rawCount, 10) || 0;
+    if (closedCount > 0) {
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.quitAppSuccessTitle(app.name),
+      });
+      return true;
+    }
+    if (remainingCount > 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: t.quitGracefulFailedTitle(app.name),
+        message: t.quitGracefulFailedMessage,
+      });
+      return false;
+    }
+    await showToast({
+      style: Toast.Style.Failure,
+      title: t.noRunningAppsTitle,
+    });
+    return false;
+  } catch (err) {
+    await showFailureToast(err, { title: t.errorTitle });
+    return false;
+  }
+}
 
-    if (quitCount === 0) {
+export async function quitAllAppsInFolder(
+  items: AppItem[],
+  folderName: string,
+): Promise<number> {
+  try {
+    const { closedCount, remainingCount, hadTargets } =
+      await executeQuitTargets(items, false);
+    if (!hadTargets || (closedCount === 0 && remainingCount === 0)) {
       await showToast({
         style: Toast.Style.Failure,
         title: t.noRunningAppsTitle,
       });
       return 0;
     }
-
-    invalidateRunningAppsCache();
+    if (closedCount === 0 && remainingCount > 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: t.quitGracefulFailedAllTitle,
+        message: t.quitGracefulFailedMessage,
+      });
+      return 0;
+    }
     await showToast({
       style: Toast.Style.Success,
       title: t.quitAllSuccessTitle,
-      message: t.quitAllSuccessMessage(quitCount, folderName),
+      message: t.quitAllSuccessMessage(closedCount, folderName),
     });
-    return quitCount;
+    return closedCount;
   } catch (err) {
     await showFailureToast(err, { title: t.errorTitle });
     return 0;
   }
 }
 
-/**
- * Force-terminates a single running application after explicit user confirmation.
- * Saves/unsaved work may be discarded, so normal Quit never calls this without confirmation.
- */
 export async function forceQuitSingleApp(app: AppItem): Promise<boolean> {
   if (getItemType(app) !== "app" || isProtectedApp(app.path)) {
     return false;
@@ -788,68 +789,9 @@ export async function forceQuitSingleApp(app: AppItem): Promise<boolean> {
   });
   if (!confirmed) return false;
 
-  if (IS_WINDOWS) {
-    try {
-      const { exePaths, regexPatterns } = await resolveWindowsQuitTargets([
-        app,
-      ]);
-      const { closedCount } = await quitWindowsTargets(
-        exePaths,
-        regexPatterns,
-        true,
-      );
-      if (closedCount > 0) {
-        invalidateRunningAppsCache();
-        await showToast({
-          style: Toast.Style.Success,
-          title: t.quitAppSuccessTitle(app.name),
-        });
-        return true;
-      }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: t.noRunningAppsTitle,
-      });
-      return false;
-    } catch (err) {
-      await showFailureToast(err, { title: t.errorTitle });
-      return false;
-    }
-  }
-
-  const jxaScript = `
-ObjC.import("AppKit");
-function run(argv) {
-  const targets = new Set(argv);
-  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
-  let quitCount = 0;
-  for (let i = 0; i < running.count; i++) {
-    const app = running.objectAtIndex(i);
-    if (app.terminated) continue;
-    const url = app.bundleURL;
-    if (!url || url.isNil()) continue;
-    const p = ObjC.unwrap(url.path);
-    if (!p) continue;
-    const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
-    if (targets.has(p) || (resolved && targets.has(resolved))) {
-      if (app.forceTerminate) {
-        quitCount += 1;
-      }
-    }
-  }
-  return String(quitCount);
-}
-`;
-
   try {
-    const result = await runAppleScript(
-      jxaScript,
-      [getCanonicalPath(app.path), app.path],
-      { language: "JavaScript" },
-    );
-    const count = parseInt(result, 10) || 0;
-    if (count > 0) {
-      invalidateRunningAppsCache();
+    const { closedCount } = await executeQuitTargets([app], true);
+    if (closedCount > 0) {
       await showToast({
         style: Toast.Style.Success,
         title: t.quitAppSuccessTitle(app.name),
@@ -867,18 +809,14 @@ function run(argv) {
   }
 }
 
-/**
- * Force-terminates all running `.app` / executable items in a folder after explicit user confirmation.
- */
 export async function forceQuitAllAppsInFolder(
   items: AppItem[],
   folderName: string,
 ): Promise<number> {
-  const appTargets = items.filter(
+  const hasTargets = items.some(
     (item) => getItemType(item) === "app" && !isProtectedApp(item.path),
   );
-
-  if (appTargets.length === 0) {
+  if (!hasTargets) {
     await showToast({
       style: Toast.Style.Failure,
       title: t.noRunningAppsTitle,
@@ -896,88 +834,21 @@ export async function forceQuitAllAppsInFolder(
   });
   if (!confirmed) return 0;
 
-  if (IS_WINDOWS) {
-    try {
-      const { exePaths, regexPatterns } =
-        await resolveWindowsQuitTargets(appTargets);
-      const { closedCount } = await quitWindowsTargets(
-        exePaths,
-        regexPatterns,
-        true,
-      );
-      if (closedCount === 0) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: t.noRunningAppsTitle,
-        });
-        return 0;
-      }
-      invalidateRunningAppsCache();
-      await showToast({
-        style: Toast.Style.Success,
-        title: t.quitAllSuccessTitle,
-        message: t.quitAllSuccessMessage(closedCount, folderName),
-      });
-      return closedCount;
-    } catch (err) {
-      await showFailureToast(err, { title: t.errorTitle });
-      return 0;
-    }
-  }
-
-  const targetPaths = Array.from(
-    new Set(
-      appTargets.flatMap((item) => [item.path, getCanonicalPath(item.path)]),
-    ),
-  );
-
-  const jxaScript = `
-ObjC.import("AppKit");
-function run(argv) {
-  const targets = new Set(JSON.parse(argv[0]));
-  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
-  let quitCount = 0;
-  for (let i = 0; i < running.count; i++) {
-    const app = running.objectAtIndex(i);
-    if (app.terminated) continue;
-    const url = app.bundleURL;
-    if (!url || url.isNil()) continue;
-    const p = ObjC.unwrap(url.path);
-    if (!p) continue;
-    const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
-    if (targets.has(p) || (resolved && targets.has(resolved))) {
-      if (app.forceTerminate) {
-        quitCount += 1;
-      }
-    }
-  }
-  return String(quitCount);
-}
-`;
-
   try {
-    const rawCount = await runAppleScript(
-      jxaScript,
-      [JSON.stringify(targetPaths)],
-      { language: "JavaScript" },
-    );
-    const quitCount = parseInt(rawCount, 10) || 0;
-
-    if (quitCount === 0) {
+    const { closedCount } = await executeQuitTargets(items, true);
+    if (closedCount === 0) {
       await showToast({
         style: Toast.Style.Failure,
         title: t.noRunningAppsTitle,
       });
       return 0;
     }
-
-    invalidateRunningAppsCache();
     await showToast({
       style: Toast.Style.Success,
       title: t.quitAllSuccessTitle,
-      message: t.quitAllSuccessMessage(quitCount, folderName),
+      message: t.quitAllSuccessMessage(closedCount, folderName),
     });
-    return quitCount;
+    return closedCount;
   } catch (err) {
     await showFailureToast(err, { title: t.errorTitle });
     return 0;

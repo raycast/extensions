@@ -1,6 +1,39 @@
+import { Icon } from "@raycast/api";
 import fsSync from "fs";
-import { AppItem, Folder, FolderItemType } from "../types";
+import { AppItem, Folder, FolderItemType, FolderSortOrder } from "../types";
+import { t } from "./i18n";
 import { isAppFilePath, isWindowsShellAppTarget } from "./platform";
+
+export const SORT_ORDER_OPTIONS: Array<{
+  value: FolderSortOrder;
+  title: string;
+  icon: Icon;
+}> = [
+  { value: "manual", title: t.sortManual, icon: Icon.List },
+  { value: "mostUsed", title: t.sortMostUsed, icon: Icon.Star },
+  { value: "recent", title: t.sortRecent, icon: Icon.Clock },
+  { value: "alphabetical", title: t.sortAlphabetical, icon: Icon.Text },
+];
+
+export function getSortOrderLabel(sortBy: FolderSortOrder): string {
+  return (
+    SORT_ORDER_OPTIONS.find((opt) => opt.value === sortBy)?.title ??
+    t.sortManual
+  );
+}
+
+export function buildFolderSearchKeywords(folder: Folder): string[] {
+  const unique = new Set<string>([folder.name]);
+  for (const app of folder.apps) {
+    unique.add(app.name);
+    if (app.keywords) {
+      for (const kw of app.keywords) {
+        unique.add(kw);
+      }
+    }
+  }
+  return Array.from(unique);
+}
 
 const canonicalPathCache = new Map<string, string>();
 const inferredTypeCache = new Map<string, FolderItemType>();
@@ -191,13 +224,53 @@ export function normalizeUrlInput(raw: string): string | null {
 /**
  * Derives a clean default display name from a normalized URL or custom deeplink.
  */
+const GENERIC_SCHEME_HOSTS = new Set([
+  "open",
+  "file",
+  "channel",
+  "extensions",
+  "script-commands",
+]);
+
 export function deriveUrlDisplayName(url: string): string {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname) {
+    const scheme = parsed.protocol.replace(":", "").toLowerCase();
+    if (scheme === "http" || scheme === "https") {
       return parsed.hostname.replace(/^www\./i, "");
     }
-    return parsed.protocol.replace(":", "") || url;
+    if (scheme === "obsidian") {
+      const fileParam = parsed.searchParams.get("file");
+      if (fileParam) {
+        const tail = fileParam.split(/[\\/]/).pop() || fileParam;
+        return tail.replace(/\.md$/i, "") || "Obsidian";
+      }
+      const vaultParam = parsed.searchParams.get("vault");
+      if (vaultParam) return vaultParam;
+      return "Obsidian";
+    }
+    if (scheme === "raycast") {
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      const last = segments.pop();
+      if (last) {
+        try {
+          return decodeURIComponent(last);
+        } catch {
+          return last;
+        }
+      }
+      return "Raycast";
+    }
+    if (
+      parsed.hostname &&
+      !GENERIC_SCHEME_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
+      return parsed.hostname;
+    }
+    if (scheme) {
+      return scheme.charAt(0).toUpperCase() + scheme.slice(1);
+    }
+    return url;
   } catch {
     return url;
   }
