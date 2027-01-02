@@ -28,6 +28,7 @@ export const BROWSERS = [
   { value: "com.apple.Safari", title: "Safari" },
   { value: "com.vivaldi.Vivaldi", title: "Vivaldi" },
   { value: "company.thebrowser.Browser", title: "Arc" },
+  { value: "com.ardia.browser", title: "Ardia" },
   { value: "com.brave.Browser", title: "Brave" },
   { value: "com.microsoft.edgemac", title: "Microsoft Edge" },
   { value: "org.mozilla.firefox", title: "Firefox" },

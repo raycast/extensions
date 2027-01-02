@@ -13,6 +13,34 @@ export interface BrowserTabsApi {
   }): Promise<string>;
 }
 
+export async function readBrowserUrl(): Promise<string> {
+  const { BrowserExtension, environment, getFrontmostApplication } =
+    await import("@raycast/api");
+  // The source tab can be in a different browser from the prompt's destination.
+  if ((await getFrontmostApplication()).bundleId === "com.ardia.browser") {
+    const { runAppleScript } = await import("@raycast/utils");
+    const url = await runAppleScript(`
+      tell application id "com.ardia.browser"
+        if (count of windows) is 0 then return ""
+        if incognito of front window then return ""
+        return URL of active tab of front window
+      end tell
+    `);
+    if (!/^https?:\/\//i.test(url)) {
+      throw new Error(
+        "Focus a web page in a regular Ardia window for {browser-url}",
+      );
+    }
+    return url;
+  }
+  if (!environment.canAccess(BrowserExtension)) {
+    throw new Error(
+      "Install the Raycast browser extension to use {browser-url}",
+    );
+  }
+  return getFocusedTabUrl(BrowserExtension);
+}
+
 export async function getFocusedTabUrl(
   browser: BrowserTabsApi,
 ): Promise<string> {

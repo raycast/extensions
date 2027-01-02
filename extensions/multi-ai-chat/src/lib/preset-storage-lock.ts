@@ -1,6 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { utimesSync } from "node:fs";
+import {
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -9,6 +18,20 @@ export const PRESET_STORAGE_LOCK_DIRECTORY = join(
   tmpdir(),
   "raycast-multi-ai-chat-presets.lock",
 );
+
+// Raycast runs every command in a thread of one long-lived process, so a command
+// that Raycast stops mid-operation leaves a lock whose process is still alive.
+// The owner therefore keeps touching its file; one that stays untouched is
+// abandoned. Must stay well under the wait limit so a contender can recover it.
+const HEARTBEAT_MS = 1_000;
+const ABANDONED_AFTER_MS = 5_000;
+const WAIT_LIMIT_MS = 10_000;
+
+interface OwnerWatch {
+  heartbeat: string;
+  unchangedMs: number;
+  checkedAt: number;
+}
 
 const heldLocks = new AsyncLocalStorage<ReadonlySet<string>>();
 
@@ -26,7 +49,12 @@ export async function withPresetStorageLock<T>(
   await mkdir(candidate);
   try {
     await writeFile(join(candidate, owner), "", { flag: "wx", mode: 0o600 });
-    const deadline = performance.now() + 10_000;
+    const watch: OwnerWatch = {
+      heartbeat: "",
+      unchangedMs: 0,
+      checkedAt: performance.now(),
+    };
+    const deadline = watch.checkedAt + WAIT_LIMIT_MS;
     for (;;) {
       try {
         // A populated directory cannot replace another populated directory.
@@ -36,7 +64,7 @@ export async function withPresetStorageLock<T>(
       } catch (error) {
         if (!hasCode(error, "EEXIST", "ENOTEMPTY")) throw error;
       }
-      await removeDeadOwner(lockDirectory);
+      await removeAbandonedOwner(lockDirectory, watch);
       if (performance.now() >= deadline) {
         throw new Error(
           "Another Raycast window is still updating saved prompts. Try again.",
@@ -45,12 +73,14 @@ export async function withPresetStorageLock<T>(
       await setTimeout(10);
     }
 
+    const heartbeat = startHeartbeat(join(lockDirectory, owner));
     try {
       return await heldLocks.run(
         new Set([...(inherited ?? []), lockDirectory]),
         operation,
       );
     } finally {
+      clearInterval(heartbeat);
       await removeOwner(lockDirectory, owner);
     }
   } finally {
@@ -58,7 +88,30 @@ export async function withPresetStorageLock<T>(
   }
 }
 
-async function removeDeadOwner(directory: string): Promise<void> {
+function startHeartbeat(ownerFile: string): NodeJS.Timeout {
+  // Synchronous so slow iCloud reads filling the thread pool can't delay it.
+  const heartbeat = setInterval(() => {
+    const now = new Date();
+    try {
+      utimesSync(ownerFile, now, now);
+    } catch {
+      // Throwing from a timer would crash the command. A missed heartbeat only
+      // lets a contender treat this lock as abandoned.
+    }
+  }, HEARTBEAT_MS);
+  return heartbeat.unref();
+}
+
+async function removeAbandonedOwner(
+  directory: string,
+  watch: OwnerWatch,
+): Promise<void> {
+  const now = performance.now();
+  // After sleep the clock can jump before a live owner gets to run again, so a
+  // single check never counts for more than one heartbeat.
+  const elapsed = Math.min(now - watch.checkedAt, HEARTBEAT_MS);
+  watch.checkedAt = now;
+
   let entries: string[];
   try {
     entries = await readdir(directory);
@@ -69,11 +122,36 @@ async function removeDeadOwner(directory: string): Promise<void> {
   for (const owner of entries) {
     const match = /^owner-(\d+)-[\da-f-]+$/.exec(owner);
     if (!match) continue;
-    try {
-      process.kill(Number(match[1]), 0);
-    } catch (error) {
-      if (hasCode(error, "ESRCH")) await removeOwner(directory, owner);
+    if (!isProcessAlive(Number(match[1]))) {
+      await removeOwner(directory, owner);
+      continue;
     }
+
+    let heartbeat: string;
+    try {
+      heartbeat = `${owner}:${(await stat(join(directory, owner))).mtimeMs}`;
+    } catch (error) {
+      if (hasCode(error, "ENOENT")) continue;
+      throw error;
+    }
+    if (heartbeat !== watch.heartbeat) {
+      watch.heartbeat = heartbeat;
+      watch.unchangedMs = 0;
+      continue;
+    }
+    watch.unchangedMs += elapsed;
+    if (watch.unchangedMs >= ABANDONED_AFTER_MS) {
+      await removeOwner(directory, owner);
+    }
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return !hasCode(error, "ESRCH");
   }
 }
 

@@ -2,7 +2,6 @@ import {
   Action,
   ActionPanel,
   Alert,
-  BrowserExtension,
   Color,
   confirmAlert,
   Detail,
@@ -22,7 +21,7 @@ import { getFavicon } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AI_SERVICES, CHATGPT_MODELS } from "./lib/prompt-urls.js";
 import { openPrompt } from "./lib/open-prompt.js";
-import { getFocusedTabUrl } from "./lib/browser-url.js";
+import { readBrowserUrl } from "./lib/browser-url.js";
 import { preparePresetExecution } from "./lib/preset-execution.js";
 import { deletePreset, loadPreset, loadPresets } from "./lib/preset-storage.js";
 import {
@@ -45,38 +44,37 @@ type RunPresetLaunchProps = LaunchProps<{
 export default function RunPresetsCommand(props: RunPresetLaunchProps) {
   const [presets, setPresets] = useState<PromptPreset[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string>();
 
-  useEffect(() => {
-    async function initialize() {
-      try {
-        let syncError: Error | undefined;
-        setPresets(
-          await loadPresets(undefined, {
-            onSyncError: (error) => {
-              syncError = error;
-            },
-          }),
-        );
-        if (syncError) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Using saved prompts on this Mac",
-            message: `iCloud sync unavailable: ${syncError.message}`,
-          });
-        }
-      } catch (error) {
+  const initialize = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      let syncError: Error | undefined;
+      setPresets(
+        await loadPresets(undefined, {
+          onSyncError: (error) => {
+            syncError = error;
+          },
+        }),
+      );
+      setLoadError(undefined);
+      if (syncError) {
         await showToast({
           style: Toast.Style.Failure,
-          title: "Could not load saved prompts",
-          message: error instanceof Error ? error.message : String(error),
+          title: "Using saved prompts on this Mac",
+          message: `iCloud sync unavailable: ${syncError.message}`,
         });
-      } finally {
-        setIsLoading(false);
       }
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsLoading(false);
     }
-
-    void initialize();
   }, []);
+
+  useEffect(() => {
+    void initialize();
+  }, [initialize]);
 
   const requestedPresetId = props.launchContext?.presetId;
   if (requestedPresetId && !isLoading) {
@@ -145,28 +143,47 @@ export default function RunPresetsCommand(props: RunPresetLaunchProps) {
       isShowingDetail={presets.length > 0 && !requestedPresetId}
       searchBarPlaceholder="Search saved prompts…"
     >
-      <List.EmptyView
-        icon={Icon.Stars}
-        title={
-          requestedPresetId ? "Saved Prompt Not Found" : "No Saved Prompts Yet"
-        }
-        description={
-          requestedPresetId
-            ? "It may have been deleted. You can remove its Quicklink."
-            : "Create a reusable prompt template and choose where it opens."
-        }
-        actions={
-          requestedPresetId ? undefined : (
+      {loadError !== undefined ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Saved Prompts"
+          description={loadError}
+          actions={
             <ActionPanel>
-              <Action.Push
-                title="Create Saved Prompt"
-                icon={Icon.Plus}
-                target={<PresetConfigForm onSave={updatePreset} />}
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={initialize}
               />
             </ActionPanel>
-          )
-        }
-      />
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Stars}
+          title={
+            requestedPresetId
+              ? "Saved Prompt Not Found"
+              : "No Saved Prompts Yet"
+          }
+          description={
+            requestedPresetId
+              ? "It may have been deleted. You can remove its Quicklink."
+              : "Create a reusable prompt template and choose where it opens."
+          }
+          actions={
+            requestedPresetId ? undefined : (
+              <ActionPanel>
+                <Action.Push
+                  title="Create Saved Prompt"
+                  icon={Icon.Plus}
+                  target={<PresetConfigForm onSave={updatePreset} />}
+                />
+              </ActionPanel>
+            )
+          }
+        />
+      )}
       {!requestedPresetId
         ? presets.map((preset) => (
             <List.Item
@@ -602,14 +619,7 @@ async function executePreset(
             syncError = error;
           },
         }),
-      async () => {
-        if (!environment.canAccess(BrowserExtension)) {
-          throw new Error(
-            "Install the Raycast browser extension to use {browser-url}",
-          );
-        }
-        return getFocusedTabUrl(BrowserExtension);
-      },
+      readBrowserUrl,
     );
     if (prepared.status === "missing") {
       await showToast({

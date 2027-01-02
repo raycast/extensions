@@ -62,7 +62,7 @@ export async function startChatGPTReasoning(
       opened.some(isChatGPT) ? warning : undefined;
   if (!browser) {
     return warnIfOpened(
-      "ChatGPT auto-send needs Chrome, Vivaldi, Brave, or Edge as the browser; send the prompt manually.",
+      "ChatGPT auto-send needs Chrome, Vivaldi, Brave, Ardia, or Edge as the browser; send the prompt manually.",
     );
   }
 
