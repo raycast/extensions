@@ -1,0 +1,68 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "keywrapped",
+  "title": "Keywrapped",
+  "description": "See how often you press each key with a keyboard heat map, top keys, today's count in the menu bar and a yearly PDF.",
+  "icon": "icon.png",
+  "author": "FazalKareem",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "heat-map",
+      "title": "Keyboard Heat Map",
+      "subtitle": "Keywrapped",
+      "description": "Your keyboard, colored by how often you press each key",
+      "mode": "view"
+    },
+    {
+      "name": "top-keys",
+      "title": "Top Keys",
+      "subtitle": "Keywrapped",
+      "description": "Every key you pressed, with counts, share and presses per day",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Keys Today",
+      "subtitle": "Keywrapped",
+      "description": "Today's key count in the menu bar",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "yearly-report",
+      "title": "Yearly Report",
+      "subtitle": "Keywrapped",
+      "description": "Create and open the PDF for a year",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "pdfkit": "0.17.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/pdfkit": "^0.17.7",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
