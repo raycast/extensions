@@ -1,0 +1,154 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "qr-scanner",
+  "title": "QR Scanner",
+  "description": "Scan QR codes on your screen or clipboard to open links, join Wi-Fi networks, copy 2FA codes, and more.",
+  "icon": "extension-icon.png",
+  "author": "abdellaoui_aymen",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "scan",
+      "title": "Scan QR Code",
+      "description": "Select an area of the screen and read the QR codes in it.",
+      "keywords": [
+        "qr",
+        "qrcode",
+        "barcode",
+        "scanner",
+        "screen"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "scan-clipboard",
+      "title": "Scan QR Code from Clipboard",
+      "description": "Read QR codes from the image on the clipboard or the images selected in Finder.",
+      "keywords": [
+        "qr",
+        "qrcode",
+        "barcode",
+        "image",
+        "finder"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "qr-codes",
+      "title": "QR Codes",
+      "description": "Browse your scan results and the QR codes you scanned before.",
+      "keywords": [
+        "qr",
+        "qrcode",
+        "history"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "browser",
+      "type": "appPicker",
+      "required": false,
+      "title": "Browser",
+      "description": "Browser used to open links. Leave empty to use your default browser."
+    },
+    {
+      "name": "urlAction",
+      "type": "dropdown",
+      "required": false,
+      "title": "Enter Action for Links",
+      "description": "What Enter does when the scanned code is a link.",
+      "default": "copy",
+      "data": [
+        {
+          "title": "Copy Link",
+          "value": "copy"
+        },
+        {
+          "title": "Open in Browser",
+          "value": "open"
+        }
+      ]
+    },
+    {
+      "name": "singleCode",
+      "type": "dropdown",
+      "required": false,
+      "title": "When One Code Is Found",
+      "description": "What happens when a scan finds only one code.",
+      "default": "show",
+      "data": [
+        {
+          "title": "Show Result",
+          "value": "show"
+        },
+        {
+          "title": "Run Enter Action",
+          "value": "act"
+        }
+      ]
+    },
+    {
+      "name": "historySize",
+      "type": "dropdown",
+      "required": false,
+      "title": "History Size",
+      "description": "Number of codes to keep. The oldest codes are removed when the limit is reached.",
+      "default": "100",
+      "data": [
+        {
+          "title": "Off",
+          "value": "0"
+        },
+        {
+          "title": "25",
+          "value": "25"
+        },
+        {
+          "title": "100",
+          "value": "100"
+        },
+        {
+          "title": "500",
+          "value": "500"
+        }
+      ]
+    },
+    {
+      "name": "keep2fa",
+      "type": "checkbox",
+      "required": false,
+      "title": "2FA",
+      "label": "Keep 2FA Codes in History",
+      "description": "Saves the secret key on this Mac so you can get codes from history later.",
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.20",
+    "@raycast/utils": "^2.2.7",
+    "otpauth": "^9.4.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.5",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
