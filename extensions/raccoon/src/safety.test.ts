@@ -108,14 +108,9 @@ test("the export asks what rcc is before it runs anything", () => {
 	assert.ok(gate < run, "exportAudit runs rcc before checking the version it needs");
 });
 
-test("installing rcc ends by looking for it again", () => {
-	// brew saying yes is not the same as this extension being able to find it:
-	// discovery runs when a command starts, so a successful install has to send
-	// the reader through discovery again rather than leave the screen as it was.
-	const text = source.get("missing-rcc.tsx") ?? "";
-	const outcome = text.indexOf("installOutcome(");
-	const rediscover = text.indexOf("resolveRcc()", outcome);
-	const relaunch = text.indexOf("launchCommand(", outcome);
-	assert.ok(rediscover > outcome, "the install no longer looks for rcc again once brew is done");
-	assert.ok(relaunch > rediscover, "the install no longer restarts the command after finding rcc");
+test("rcc is never run as root", () => {
+	for (const [file, text] of source) {
+		assert.doesNotMatch(text, /sudo[^"`\n]*rcc/i, `${file} runs rcc with sudo`);
+	}
+	assert.match(source.get("fixes.ts") ?? "", /"sudo \/usr\/sbin\/lsof -nP -iTCP -iUDP"/);
 });

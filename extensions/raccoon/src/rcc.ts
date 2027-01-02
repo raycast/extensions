@@ -1,9 +1,12 @@
 import { execFile } from "node:child_process";
-import { accessSync, constants } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { getPreferenceValues } from "@raycast/api";
+import { environment, getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { prepareBundledRcc } from "./bundled-rcc.ts";
 import type { RccExit } from "./exit";
+import { findRcc, type FoundRcc, RccPathError } from "./find-rcc.ts";
 import { cacheUntilRejected } from "./once.ts";
 import { spawnTree, type Chunk as RccChunk } from "./spawn-tree.ts";
 
@@ -19,8 +22,6 @@ const RCC_SEARCH_PATHS = ["/opt/homebrew/bin", "/usr/local/bin", `${homedir()}/.
  */
 export const RUNTIME_PATH = [...RCC_SEARCH_PATHS, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
 
-export const INSTALL_COMMAND = "brew install thousandflowers/tap/rcc";
-
 /**
  * Point past which a scripted run is assumed hung rather than slow.
  *
@@ -30,30 +31,49 @@ export const INSTALL_COMMAND = "brew install thousandflowers/tap/rcc";
  */
 const RUN_TIMEOUT_MS = 5 * 60 * 1000;
 
-export class RccNotFoundError extends Error {
-	constructor() {
-		super("rcc not found");
-		this.name = "RccNotFoundError";
-	}
-}
-
-function isExecutable(path: string): boolean {
+function lookUp(preferred: string | undefined): FoundRcc {
 	try {
-		accessSync(path, constants.X_OK);
-		return true;
-	} catch {
-		return false;
+		return findRcc({
+			preferred,
+			installed: RCC_SEARCH_PATHS.map((dir) => `${dir}/rcc`),
+			bundled: () => join(prepareBundledRcc(join(environment.assetsPath, "rcc"), environment.supportPath), "rcc"),
+		});
+	} catch (error) {
+		if (error instanceof RccPathError) refused = { preference: preferred, error };
+		throw error;
 	}
 }
 
-/** Resolve the rcc binary: user preference first, then the usual install dirs. */
-export function resolveRcc(): string {
+let resolved: { preference: string | undefined; rcc: FoundRcc } | undefined;
+let refused: { preference: string | undefined; error: RccPathError } | undefined;
+
+/**
+ * The rcc this command runs: see findRcc for the order.
+ *
+ * Remembered for the life of the command, because looking means starting a
+ * process and views ask on every render. Looked up again when the preference
+ * changes or the binary goes away. A refused preference is remembered too: a
+ * binary that hangs would otherwise be waited for on every render.
+ */
+function findOnce(): FoundRcc {
 	const { rccPath } = getPreferenceValues<Preferences>();
-	const candidates = [rccPath, ...RCC_SEARCH_PATHS.map((dir) => `${dir}/rcc`)];
-	for (const candidate of candidates) {
-		if (candidate && isExecutable(candidate)) return candidate;
+	if (resolved && resolved.preference === rccPath && existsSync(resolved.rcc.path)) return resolved.rcc;
+	if (refused && refused.preference === rccPath) throw refused.error;
+	const rcc = lookUp(rccPath);
+	resolved = { preference: rccPath, rcc };
+	if (rcc.notice) {
+		void showToast({
+			style: Toast.Style.Failure,
+			title: rcc.bundled ? "Using the rcc included in Raccoon" : `Using ${rcc.path}`,
+			message: rcc.notice,
+		});
 	}
-	throw new RccNotFoundError();
+	return rcc;
+}
+
+/** Path of the rcc to run. Throws RccPathError when the one in preferences does not work. */
+export function resolveRcc(): string {
+	return findOnce().path;
 }
 
 /** One piece of a command's output, tagged with the pipe it came out of. */
@@ -153,11 +173,6 @@ export async function streamRcc(
 	return stream(resolveRcc(), args, onData, signal, await pathFor(args[0]));
 }
 
-/** Stream the Homebrew install of rcc, for the first-run setup screen. */
-export async function streamInstall(onData: (chunk: RccChunk) => void, signal?: AbortSignal): Promise<RccExit> {
-	return stream("/bin/sh", ["-lc", INSTALL_COMMAND], onData, signal);
-}
-
 /** Everything a finished run produced, in the shape the parsers already read. */
 export type RccOutput = {
 	stdout: string;
@@ -213,4 +228,24 @@ export async function runRcc(args: string[]): Promise<string> {
 		timeout: RUN_TIMEOUT_MS,
 	});
 	return stdout;
+}
+
+/**
+ * Run `rcc audit schedule <args>`.
+ *
+ * rcc writes the path of its own audit script into the launchd agent. Reached
+ * through `rcc` that path has its links resolved, and would name the one version
+ * in use today. The included copy is therefore asked through its stable link,
+ * which every later version keeps.
+ */
+export async function runAuditSchedule(args: string[]): Promise<void> {
+	const rcc = findOnce();
+	if (!rcc.bundled) {
+		await runRcc(["audit", "schedule", ...args]);
+		return;
+	}
+	await execFileAsync(join(dirname(rcc.path), "bin", "audit.sh"), ["--schedule", ...args], {
+		env: { ...process.env, NO_COLOR: "1", PATH: RUNTIME_PATH },
+		timeout: RUN_TIMEOUT_MS,
+	});
 }

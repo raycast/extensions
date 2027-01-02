@@ -36,7 +36,7 @@
 		{
 			"name": "rccPath",
 			"title": "Raccoon CLI",
-			"description": "Full path to the rcc binary. Leave empty to search the usual Homebrew locations.",
+			"description": "Full path to rcc. Leave empty to use the one you installed, or the copy included in this extension.",
 			"type": "textfield",
 			"required": false,
 			"default": "",

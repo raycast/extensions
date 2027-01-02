@@ -22,9 +22,10 @@ import { AUDIT_EXPORT_FORMATS, type AuditExportFormat, exportAudit } from "./aud
 import { type AuditCheck, type AuditStatus, countByStatus, fixableCount } from "./audit-json";
 import { auditTitle } from "./audit-title";
 import { findCommand } from "./commands";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import { RccDetail } from "./rcc-detail";
-import { RccNotFoundError, resolveRcc } from "./rcc";
+import { resolveRcc } from "./rcc";
 import { fixCommand, runInTerminal, supportsFixOnly } from "./terminal";
 
 /**
@@ -148,7 +149,7 @@ export default function Command({ deep = false }: { deep?: boolean } = {}) {
 		[visible, skipped],
 	);
 
-	if (resolveError instanceof RccNotFoundError) return <MissingRcc />;
+	if (resolveError instanceof RccPathError) return <RccProblem error={resolveError} />;
 
 	// Anything else that went wrong finding rcc is shown, not swallowed: an
 	// empty screen here reads as a clean result, which on a report about this
@@ -228,12 +229,8 @@ export default function Command({ deep = false }: { deep?: boolean } = {}) {
 		let rcc: string;
 		try {
 			rcc = resolveRcc();
-		} catch {
-			await showToast({
-				style: Toast.Style.Failure,
-				title: "rcc not found",
-				message: "Set the Raccoon CLI path in the extension preferences.",
-			});
+		} catch (error) {
+			await showFailureToast(error, { title: "rcc could not be used" });
 			return undefined;
 		}
 		if (!(await supportsFixOnly(rcc))) {
