@@ -840,6 +840,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "fairswipe",
+    title: "FairSwipe",
+    description:
+      "Look up U.S. credit card surcharge and cash discount laws by state, and the surcharge rules of Visa, Mastercard, American Express and Discover. Each rule comes with any cap, the citation, the source link and the date it was last verified. Six read-only tools. The data is FairSwipe's open dataset (CC BY 4.0), drawn from state statutes, court rulings, attorney general guidance and the card networks' published rules. It is general information, not legal advice. Official server run by FairSwipe. Hosted Streamable HTTP server at https://mcp.fairswipe.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://avatars.githubusercontent.com/fairswipe",
+    homepage: "https://fairswipe.co/connector",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.fairswipe.co/mcp"],
+    },
+    remoteUrl: "https://mcp.fairswipe.co/mcp",
+  },
+  {
     name: "topvacaturebank",
     title: "TopVacaturebank",
     description:
