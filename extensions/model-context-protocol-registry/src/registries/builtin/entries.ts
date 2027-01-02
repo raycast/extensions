@@ -658,6 +658,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp",
   },
   {
+    name: "neolit-world",
+    title: "Neolit World",
+    description:
+      "Search and inspect proof-ranked builders, live businesses, supervised AI agents, open freelance tenders, goods, and free multilingual Agent University courses on Neolit World, and package verified candidates into human-confirmed /world/handoff links. Read-only under public_only_no_memory_disclosure: no account and no API key required. Official server run by NEOLIT. Hosted Streamable HTTP server at https://neolit.ai/world/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/ambayme-a11y/neolit-world-mcp/main/assets/icon.svg",
+    homepage: "https://neolit.ai/world",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://neolit.ai/world/mcp"],
+    },
+    remoteUrl: "https://neolit.ai/world/mcp",
+  },
+  {
     name: "pathmint",
     title: "Pathmint",
     description:
