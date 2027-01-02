@@ -10,6 +10,7 @@ import {
   getCachedTasks,
   invalidateSessionCache,
   invalidateTaskCache,
+  markSessionCacheStale,
   patchTaskInCache,
   removeTaskFromCache,
   setCachedCalendars,
@@ -528,6 +529,13 @@ describe("useTaskCache", () => {
 
     expect(getCachedCalendars()).toHaveLength(1);
     expect(getCachedColors()).toHaveLength(1);
+
+    // Marking only calendars stale preserves offline snapshot and keeps colors fresh
+    markSessionCacheStale({ calendars: true, colors: false });
+    expect(getCachedCalendars(false)).toBeNull();
+    expect(getCachedCalendars(true)).toHaveLength(1);
+    expect(getCachedColors(false)).toHaveLength(1);
+
     invalidateSessionCache();
     expect(getCachedCalendars()).toBeNull();
     expect(getCachedColors()).toBeNull();

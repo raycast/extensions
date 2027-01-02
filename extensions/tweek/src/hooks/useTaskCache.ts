@@ -142,6 +142,26 @@ export function setCachedColors(colors: TweekCustomColor[]): void {
  * Clears cached calendar and custom-color metadata from both memory and the
  * persistent Raycast cache so newly added calendars/lists are picked up on refresh.
  */
+/**
+ * Marks cached calendar and/or custom-color metadata as stale (timestamp = 0)
+ * while keeping the data intact as an offline fallback snapshot.
+ */
+export function markSessionCacheStale(
+  options: { calendars?: boolean; colors?: boolean } = {},
+): void {
+  const { calendars = true, colors = true } = options;
+  const targets: string[] = [];
+  if (calendars) targets.push("calendars_session");
+  if (colors) targets.push("colors_session");
+
+  for (const key of targets) {
+    const env = readRawCache<unknown>(key);
+    if (env) {
+      writeRawCache(key, env.data, 0);
+    }
+  }
+}
+
 export function invalidateSessionCache(): void {
   const sessionKeys = ["calendars_session", "colors_session"];
   const removedKeys = new Set<string>();
@@ -481,6 +501,7 @@ export function useTaskCache() {
     setCachedCalendars,
     getCachedColors,
     setCachedColors,
+    markSessionCacheStale,
     invalidateSessionCache,
     getCachedTasks,
     setCachedTasks,

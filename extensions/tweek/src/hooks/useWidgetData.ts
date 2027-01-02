@@ -16,8 +16,8 @@ import {
   getCachedColors,
   getCachedDatedTasks,
   getCachedListTasks,
-  invalidateSessionCache,
   invalidateTaskCache,
+  markSessionCacheStale,
   setCachedCalendars,
   setCachedColors,
   setCachedDatedTasks,
@@ -260,10 +260,13 @@ export function useWidgetData(options: UseWidgetDataOptions = {}) {
   );
 
   const refresh = useCallback(() => {
-    invalidateSessionCache();
+    // Mark only metadata this widget fetches as stale so offline fallbacks
+    // survive failed refreshes and widgets with includeColors: false never
+    // wipe custom colors cached for Dashboard/Create Task.
+    markSessionCacheStale({ calendars: true, colors: includeColors });
     invalidateTaskCache(data?.activeCalendar.id);
     revalidate();
-  }, [data?.activeCalendar.id, revalidate]);
+  }, [data?.activeCalendar.id, includeColors, revalidate]);
 
   const error = classifyWidgetError(rawError);
   const isConfigError = Boolean(
