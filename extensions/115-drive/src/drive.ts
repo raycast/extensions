@@ -29,8 +29,9 @@ const failure = (json: Json) => {
     /登录|未授权|no auth|token.+(invalid|expired)/i.test(msg);
   return new DriveError(
     auth
-      ? "115 拒绝了登录凭据，请重新授权或登录。"
-      : "115 未能完成请求" + (/^\d+$/.test(code) && code !== "0" ? "（错误码 " + code + "）" : "。"),
+      ? "115 rejected your credentials. Sign in again."
+      : "115 could not complete the request" +
+          (/^\d+$/.test(code) && code !== "0" ? " (error code " + code + ")" : "."),
     auth,
   );
 };
@@ -38,7 +39,7 @@ const failure = (json: Json) => {
 export function parseItems(payload: unknown, method: Provider, offset: number, limit: number): Page {
   const body = asObject(payload);
   if (body.state === false || body.state === 0 || body.state === "0") throw failure(body);
-  if (!Array.isArray(body.data)) throw new DriveError("115 返回了无法识别的目录格式。");
+  if (!Array.isArray(body.data)) throw new DriveError("115 returned an invalid folder listing.");
   const raw = body.data;
   const items = raw.flatMap((value): Entry[] => {
     const row = asObject(value);
@@ -57,7 +58,7 @@ export function parseItems(payload: unknown, method: Provider, offset: number, l
       },
     ];
   });
-  if (raw.length && !items.length) throw new DriveError("115 返回了无法识别的文件条目。");
+  if (raw.length && !items.length) throw new DriveError("115 returned invalid file entries.");
   const count = positive(body.count);
   const next = offset + raw.length;
   return { items, next: raw.length && (count === undefined ? raw.length >= limit : next < count) ? next : undefined };
@@ -66,7 +67,7 @@ export function parseItems(payload: unknown, method: Provider, offset: number, l
 const hosts = new Set(["115.com", "webapi.115.com", "proapi.115.com", "passportapi.115.com", "qrcodeapi.115.com"]);
 async function response(url: URL, init?: RequestInit, timeoutMs = 12000) {
   if (url.protocol !== "https:" || !hosts.has(url.hostname) || url.port || url.username || url.password) {
-    throw new DriveError("安全限制：只允许访问 115 指定接口。");
+    throw new DriveError("This request is restricted to approved 115 endpoints.");
   }
   let res: Response;
   try {
@@ -74,12 +75,13 @@ async function response(url: URL, init?: RequestInit, timeoutMs = 12000) {
     const signal = init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
     res = await fetch(url, { ...init, redirect: "error", signal });
   } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") throw new DriveError("等待 115 响应超时。", false, true);
-    throw new DriveError("无法连接 115，请检查网络后重试。", false, true);
+    if (err instanceof Error && err.name === "TimeoutError")
+      throw new DriveError("115 took too long to respond.", false, true);
+    throw new DriveError("Could not connect to 115. Check your connection and try again.", false, true);
   }
   if (!res.ok)
     throw new DriveError(
-      "115 请求失败（HTTP " + res.status + "）。",
+      "115 request failed (HTTP " + res.status + ").",
       res.status === 401,
       res.status === 429 || res.status >= 500,
     );
@@ -91,7 +93,7 @@ async function json(url: URL, init?: RequestInit, timeoutMs?: number) {
   try {
     return asObject(await res.json());
   } catch {
-    throw new DriveError("115 返回的不是预期数据。");
+    throw new DriveError("115 returned an unexpected response.");
   }
 }
 function check(body: Json) {
@@ -114,25 +116,26 @@ export function cleanCookie(input: string) {
   const seen = new Map<string, string>();
   for (const pair of pairs) {
     const m = /^(UID|CID|SEID|KID)=([A-Za-z0-9_%+./=:-]{1,2048})$/.exec(pair);
-    if (!m || seen.has(m[1])) throw new DriveError("只接受 UID、CID、SEID 和可选的 KID。");
+    if (!m || seen.has(m[1])) throw new DriveError("Enter UID, CID, SEID, and optionally KID only.");
     seen.set(m[1], m[2]);
   }
-  if (["UID", "CID", "SEID"].some((key) => !seen.has(key))) throw new DriveError("Cookie 缺少 UID、CID 或 SEID。");
+  if (["UID", "CID", "SEID"].some((key) => !seen.has(key)))
+    throw new DriveError("The cookie must include UID, CID, and SEID.");
   return Array.from(seen, ([k, v]) => k + "=" + v).join("; ");
 }
 export function webAccount(session: Extract<Session, { method: "cookie" }>) {
   const uid = /(?:^|; )UID=(\d+)(?:_|%5[Ff]|;|$)/.exec(cleanCookie(session.cookie))?.[1];
-  if (!uid) throw new DriveError("无法识别 115 账号，请重新扫码登录。");
+  if (!uid) throw new DriveError("Could not identify your 115 account. Scan the QR code again.");
   return uid;
 }
 
 export function cleanToken(input: string) {
   const token = input.trim();
-  if (!/^[\x21-\x7e]{1,4096}$/.test(token)) throw new DriveError("令牌无效，请直接填写已授权获得的令牌。");
+  if (!/^[\x21-\x7e]{1,4096}$/.test(token)) throw new DriveError("Enter a valid token issued for this extension.");
   return token;
 }
 export async function listLive(s: Session, folder: string, offset: number, limit = 50): Promise<Page> {
-  if (!id(folder) || !Number.isSafeInteger(offset) || offset < 0) throw new DriveError("目录或分页参数无效。");
+  if (!id(folder) || !Number.isSafeInteger(offset) || offset < 0) throw new DriveError("Invalid folder or page.");
   const url = new URL(s.method === "open" ? "https://proapi.115.com/open/ufile/files" : "https://webapi.115.com/files");
   url.search = new URLSearchParams({
     cid: folder,
@@ -154,9 +157,9 @@ export async function listLive(s: Session, folder: string, offset: number, limit
   if (s.method === "cookie") {
     const current = Array.isArray(body.path) ? asObject(body.path.at(-1)).cid : undefined;
     const actual = id(current ?? body.cid);
-    if (actual && actual !== folder) throw new DriveError("115 返回了其他目录，请重新选择文件夹。");
+    if (actual && actual !== folder) throw new DriveError("115 returned a different folder. Choose the folder again.");
     if (Array.isArray(body.path) && actual === folder) {
-      const trail = [{ id: "0", path: "我的网盘" }];
+      const trail = [{ id: "0", path: "My Drive" }];
       for (const entry of body.path) {
         const { cid, name } = asObject(entry);
         const key = id(cid);
@@ -172,11 +175,11 @@ export async function listLive(s: Session, folder: string, offset: number, limit
 
 export async function createFolder(session: Extract<Session, { method: "cookie" }>, parent: string, input: string) {
   const name = input.trim();
-  if (!id(parent)) throw new DriveError("上级目录无效，请重新选择。");
+  if (!id(parent)) throw new DriveError("Choose a valid parent folder.");
   if (!name || name === "." || name === ".." || /[\\/\p{Cc}]/u.test(name))
-    throw new DriveError("请输入单个文件夹名称，不能包含斜杠或控制字符。");
+    throw new DriveError("Enter one folder name without slashes or control characters.");
   const cookie = cleanCookie(session.cookie);
-  const uncertain = new DriveError("未确认创建结果，请返回并刷新当前目录，避免重复创建。");
+  const uncertain = new DriveError("Folder creation was not confirmed. Refresh the folder before trying again.");
   let result: Json;
   try {
     result = await json(new URL("https://webapi.115.com/files/add"), {
@@ -210,7 +213,7 @@ export async function renewSession(s: Extract<Session, { method: "open" }>): Pro
   });
   const data = check(body);
   if (typeof data.access_token !== "string" || typeof data.refresh_token !== "string")
-    throw new DriveError("115 没有返回完整的新令牌，请重新授权。", true);
+    throw new DriveError("115 did not return both tokens. Authorize again.", true);
   const seconds = positive(data.expires_in);
   return {
     method: "open",
@@ -231,16 +234,17 @@ export async function createQR(): Promise<QR> {
     typeof sign !== "string" ||
     !sign
   )
-    throw new DriveError("115 没有返回有效二维码。");
+    throw new DriveError("115 did not return a valid QR code.");
   return { uid, time: String(time), sign };
 }
 export async function qrImage(qr: QR) {
   const url = new URL("https://qrcodeapi.115.com/api/1.0/web/1.0/qrcode");
   url.searchParams.set("uid", qr.uid);
   const res = await response(url);
-  if (!res.headers.get("content-type")?.startsWith("image/")) throw new DriveError("115 未返回二维码图片。");
+  if (!res.headers.get("content-type")?.startsWith("image/"))
+    throw new DriveError("115 did not return a QR code image.");
   const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length > 256_000 || !bytes.length) throw new DriveError("二维码图像大小异常。");
+  if (bytes.length > 256_000 || !bytes.length) throw new DriveError("Invalid QR code image size.");
   return bytes;
 }
 export async function qrStatus(qr: QR, signal?: AbortSignal) {
@@ -251,7 +255,7 @@ export async function qrStatus(qr: QR, signal?: AbortSignal) {
   // An idle long poll may end successfully without a status payload. It is not an approval.
   if ((body.state === true || body.state === 1 || body.state === "1") && data.status === undefined) return 0;
   const status = Number(data.status);
-  if (![0, 1, 2, -1, -2].includes(status)) throw new DriveError("二维码状态无法识别。");
+  if (![0, 1, 2, -1, -2].includes(status)) throw new DriveError("Unknown QR code status.");
   return status;
 }
 export async function exchangeQR(qr: QR): Promise<Session> {
@@ -271,19 +275,19 @@ type OfflineContext = { headers: Record<string, string>; uid: string; sign: stri
 
 export function getMagnet(input: string) {
   const magnet = input.trim();
-  if (magnet.length > 4096 || /[\r\n]/.test(magnet)) throw new DriveError("仅支持一条磁力链接。");
+  if (magnet.length > 4096 || /[\r\n]/.test(magnet)) throw new DriveError("Enter one magnet link at a time.");
   let url: URL;
   try {
     url = new URL(magnet);
   } catch {
-    throw new DriveError("不是有效的磁力链接。");
+    throw new DriveError("Enter a valid magnet link.");
   }
   const hashes = url.searchParams
     .getAll("xt")
     .map((xt) => /^urn:btih:([a-f0-9]{40}|[A-Z2-7]{32})$/i.exec(xt)?.[1])
     .filter((x): x is string => !!x);
   if (!magnet.startsWith("magnet:?") || url.hash || hashes.length !== 1)
-    throw new DriveError("这条磁力缺少有效的 BTIH。");
+    throw new DriveError("The magnet link needs a valid BTIH hash.");
   const h = hashes[0];
   if (h.length === 40) return { magnet, hash: h.toLowerCase() };
   let bits = 0,
@@ -321,7 +325,7 @@ function browserTask(op: string, ctx: OfflineContext, args: Record<string, strin
 }
 
 async function offlineContext(session: Session): Promise<OfflineContext> {
-  if (session.method !== "cookie") throw new DriveError("云下载需要 115 网页会话。");
+  if (session.method !== "cookie") throw new DriveError("Cloud downloads require a 115 web session.");
   const headers = {
     Cookie: cleanCookie(session.cookie),
     Referer: "https://115.com/",
@@ -334,25 +338,25 @@ async function offlineContext(session: Session): Promise<OfflineContext> {
   const sign = signature.sign ?? signatureData.sign,
     time = signature.time ?? signatureData.time;
   if (typeof sign !== "string" || !sign || !/^\d+$/.test(String(time)))
-    throw new DriveError("当前网页会话未取得云下载权限，未提交任务。");
+    throw new DriveError("Could not confirm cloud download access. No task was submitted.");
   const dest = await json(new URL("https://webapi.115.com/offine/downpath"), { headers });
   const destObject = check(dest);
   const destData = Array.isArray(dest.data) ? asObject(dest.data[0]) : destObject;
   const folderID = id(dest.file_id ?? destData.file_id);
   const uid = id(dest.user_id ?? destData.user_id);
-  if (!folderID || !uid) throw new DriveError("未确认 115 的默认云下载目录，未提交任务。");
+  if (!folderID || !uid) throw new DriveError("Could not verify the default download folder. No task was submitted.");
   return { headers, uid, sign, time: String(time), folderID };
 }
 
 export function parseCloudTasks(response: Json, page: number) {
   const data = check(response);
   const tasks = response.tasks ?? data.tasks;
-  if (!Array.isArray(tasks)) throw new DriveError("115 未返回可核验的云下载任务列表。");
+  if (!Array.isArray(tasks)) throw new DriveError("115 did not return a valid download list.");
   const items = tasks.map((value): CloudTask => {
     const task = asObject(value);
     const hash = typeof task.info_hash === "string" ? task.info_hash.toLowerCase() : "";
     const name = typeof task.name === "string" ? task.name.trim() : "";
-    if (!hash && !name) throw new DriveError("115 返回了无法识别的云下载任务。");
+    if (!hash && !name) throw new DriveError("115 returned an invalid download task.");
     const percent = Number(task.percentDone ?? task.percent_done ?? NaN);
     const status = Number(task.status ?? NaN);
     return {
@@ -371,15 +375,15 @@ export function taskStatus(task: CloudTask) {
   const progress = task.percent === undefined ? "" : " · " + task.percent + "%";
   switch (task.status) {
     case -1:
-      return "下载失败";
+      return "Failed";
     case 0:
-      return "等待中" + progress;
+      return "Queued" + progress;
     case 1:
-      return "下载中" + progress;
+      return "Downloading" + progress;
     case 2:
-      return "已完成";
+      return "Completed";
     default:
-      return "状态未知" + progress;
+      return "Unknown status" + progress;
   }
 }
 
@@ -402,12 +406,12 @@ export async function submitCloudTask(session: Session, input: string, folderID?
   const ctx = await offlineContext(session);
   if (folderID !== undefined) {
     if (session.method !== "cookie" || webAccount(session) !== ctx.uid)
-      throw new DriveError("115 账号已变更，请重新打开云下载。");
+      throw new DriveError("Your 115 account changed. Reopen Add Cloud Download.");
     try {
       await listLive(session, folderID, 0, 1);
     } catch (err) {
       if (err instanceof DriveError && (err.auth || err.retryable)) throw err;
-      throw new DriveError("无法确认保存目录，请重新选择文件夹。未提交任务。");
+      throw new DriveError("Could not verify the destination. Choose another folder. No task was submitted.");
     }
   }
   const existing = await findTask(ctx, hash);
@@ -473,25 +477,25 @@ export function previewInfo(entry: Entry) {
 }
 
 export function transferURL(value: unknown, base?: URL) {
-  if (typeof value !== "string" || !value) throw new DriveError("115 未提供预览文件地址。");
+  if (typeof value !== "string" || !value) throw new DriveError("115 did not provide a preview URL.");
   let url: URL;
   try {
     url = new URL(value, base);
   } catch {
-    throw new DriveError("115 返回的预览地址无效。");
+    throw new DriveError("115 returned an invalid preview URL.");
   }
   const known = ["115.com", "115cdn.net", "115cdn.com"].some(
     (domain) => url.hostname === domain || url.hostname.endsWith("." + domain),
   );
   if (!known || url.protocol !== "https:" || url.username || url.password || url.port)
-    throw new DriveError("预览地址不是受信任的 115 HTTPS 地址。");
+    throw new DriveError("The preview URL is outside the trusted 115 HTTPS domains.");
   return url;
 }
 
 const previewUA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 async function previewURL(session: Session, entry: Entry, signal: AbortSignal) {
-  if (!validPickcode(entry.pickcode)) throw new DriveError("这个文件没有可用的预览标识。");
+  if (!validPickcode(entry.pickcode)) throw new DriveError("This file has no preview ID.");
   const headers = { "User-Agent": previewUA, Accept: "application/json" };
   if (session.method === "cookie") {
     const url = new URL("https://webapi.115.com/files/download");
@@ -516,9 +520,9 @@ async function previewURL(session: Session, entry: Entry, signal: AbortSignal) {
 
 export async function readPreview(session: Session, entry: Entry, signal: AbortSignal) {
   const info = previewInfo(entry);
-  if (!info || !info.limit) throw new DriveError("此格式请在 115 网页查看。");
+  if (!info || !info.limit) throw new DriveError("Open this file on the 115 website.");
   if (entry.size !== undefined && entry.size > info.limit)
-    throw new DriveError("文件超过本地预览上限，请在 115 网页查看。");
+    throw new DriveError("This file exceeds the local preview limit. Open it on the 115 website.");
   const stop = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
   let target = await previewURL(session, entry, stop);
   let res: Response | undefined;
@@ -527,36 +531,37 @@ export async function readPreview(session: Session, entry: Entry, signal: AbortS
       // A signed link is all the CDN gets. Never forward the login Cookie or Bearer token.
       res = await fetch(target, { redirect: "manual", signal: stop, headers: { "User-Agent": previewUA } });
     } catch {
-      throw new DriveError("无法读取 115 预览文件，请稍后重试。");
+      throw new DriveError("Could not load the preview. Try again later.");
     }
     if (![301, 302, 303, 307, 308].includes(res.status)) break;
     void res.body?.cancel().catch(() => {});
     target = transferURL(res.headers.get("location"), target);
   }
   if (!res?.ok || !res.body)
-    throw new DriveError("115 未返回预览文件（HTTP " + (res?.status ?? "?") + "），可在网页查看。");
+    throw new DriveError("Preview unavailable (HTTP " + (res?.status ?? "?") + "). Open the file on the 115 website.");
   const type = res.headers.get("content-type")?.split(";")[0].toLowerCase();
   if (type === "text/html" || (type === "application/json" && info.kind !== "text")) {
     void res.body.cancel().catch(() => {});
-    throw new DriveError("115 返回了网页或错误信息，而不是文件。");
+    throw new DriveError("115 returned a web page or error instead of a file.");
   }
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   try {
     if (Number(res.headers.get("content-length")) > info.limit)
-      throw new DriveError("文件超过本地预览上限，请在 115 网页查看。");
+      throw new DriveError("This file exceeds the local preview limit. Open it on the 115 website.");
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      if ((bytes += value.byteLength) > info.limit) throw new DriveError("文件超过本地预览上限，请在 115 网页查看。");
+      if ((bytes += value.byteLength) > info.limit)
+        throw new DriveError("This file exceeds the local preview limit. Open it on the 115 website.");
       chunks.push(value);
     }
   } finally {
     void reader.cancel().catch(() => {});
   }
   const buffer = Buffer.concat(chunks, bytes);
-  if (!bytes && info.kind !== "text") throw new DriveError("115 返回的预览文件为空。");
+  if (!bytes && info.kind !== "text") throw new DriveError("115 returned an empty preview.");
   return { ...info, buffer };
 }
 
@@ -570,7 +575,7 @@ export function imageExtension(bytes: Buffer) {
         : bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP"
           ? "webp"
           : undefined;
-  if (!type) throw new DriveError("无法识别图片内容。");
+  if (!type) throw new DriveError("Unrecognized image format.");
   return type === "jpeg" ? "jpg" : type;
 }
 
@@ -586,10 +591,10 @@ export function inlineText(bytes: Buffer) {
       value = new TextDecoder("gb18030", { fatal: true }).decode(bytes);
     }
   } catch {
-    throw new DriveError("不支持此文件的文本编码。");
+    throw new DriveError("Unsupported text encoding.");
   }
-  if (value.includes("\0")) throw new DriveError("这个文件不是可预览的文本。");
-  if (!value.trim()) return "此文件没有可显示的文本。";
+  if (value.includes("\0")) throw new DriveError("This file cannot be previewed as text.");
+  if (!value.trim()) return "This file has no text to display.";
   const longest = (value.match(/`+/g) ?? []).reduce((length, run) => Math.max(length, run.length), 0);
   const fence = "`".repeat(Math.max(3, longest + 1));
   return fence + "\n" + value + "\n" + fence;

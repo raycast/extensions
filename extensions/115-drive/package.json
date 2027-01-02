@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "raycast-115-browser",
+  "name": "115-drive",
   "title": "115 Drive",
-  "description": "Browse and preview files in 115 Drive, save magnet links to cloud folders, and check download progress in a Chinese interface.",
+  "description": "Browse and preview files in 115 Drive, save magnet links to cloud folders, and check download progress.",
   "icon": "drive-store.png",
   "author": "DavidWilde",
   "platforms": [
@@ -19,9 +19,9 @@
       "description": "Browse folders and preview supported files in your 115 Drive.",
       "mode": "view",
       "keywords": [
-        "浏览",
-        "文件",
-        "网盘"
+        "files",
+        "folders",
+        "preview"
       ]
     },
     {
@@ -30,11 +30,7 @@
       "description": "Save a magnet link to a folder in 115 Drive using your web session.",
       "keywords": [
         "magnet",
-        "cloud download",
-        "磁力",
-        "离线下载",
-        "115 云下载",
-        "云下载"
+        "cloud download"
       ],
       "mode": "view",
       "subtitle": "115 Drive"
@@ -44,11 +40,8 @@
       "title": "View Download Tasks",
       "description": "Check the status and progress of your 115 cloud downloads.",
       "keywords": [
-        "download tasks",
-        "云下载",
-        "进度",
-        "115 下载任务",
-        "下载任务"
+        "downloads",
+        "progress"
       ],
       "mode": "view",
       "subtitle": "115 Drive"
@@ -58,7 +51,6 @@
     "build": "ray build -e dist",
     "dev": "ray develop",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mts",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "prepublishOnly": "echo \"Use npm run publish for the Raycast Store.\" && exit 1",
@@ -66,6 +58,7 @@
   },
   "dependencies": {
     "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3",
     "react": "^19.0.0"
   },
   "devDependencies": {
@@ -77,9 +70,7 @@
     "typescript": "^5.9.0"
   },
   "keywords": [
-    "115网盘",
-    "115生活",
     "cloud storage",
-    "云盘"
+    "115.com"
   ]
 }

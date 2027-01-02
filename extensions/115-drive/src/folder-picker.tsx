@@ -1,13 +1,14 @@
-import { Action, ActionPanel, Form, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { createFolder, DriveError, listLive } from "./drive";
-import { sessionStore, webSession } from "./session";
+import { useFolderPages } from "./use-folder-pages";
+import { displayError, reportFailure, sessionStore, webSession } from "./session";
 import type { Destination } from "./session-store";
 
 type Props = { uid: string; onSelect: (folder?: Destination) => void };
 
 export function FolderPicker({ initial, ...props }: Props & { initial?: Destination }) {
-  const root = { id: "0", path: "我的网盘" };
+  const root = { id: "0", path: "My Drive" };
   const [trail, setTrail] = useState<Destination[]>(initial && initial.id !== "0" ? [root, initial] : [root]);
   const current = trail[trail.length - 1];
   return (
@@ -36,52 +37,30 @@ function FolderLevel({
   enter: (folder: Destination) => void;
 }) {
   const { pop } = useNavigation();
-  const [folders, setFolders] = useState<Array<Destination & { name: string }>>([]);
-  const [next, setNext] = useState<number>();
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState<string>();
+  const {
+    items,
+    isLoading,
+    pagination,
+    revalidate,
+    error: failure,
+  } = useFolderPages(current.id, async (id, offset) => listLive(await webSession(uid), id, offset, 100), restore);
+  const folders = items
+    .filter((item) => item.folder)
+    .map((item) => ({ id: item.id, name: item.name, path: current.path + " / " + item.name }));
+  const [savingForm, setSavingForm] = useState(false);
+  const busy = isLoading || savingForm;
+  const error = failure && displayError(failure);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<Destination>();
   const [createError, setCreateError] = useState<string>();
   const active = useRef(false);
-  const loading = useRef(false);
   const saving = useRef(false);
-
-  async function load(offset: number) {
-    if (loading.current) return;
-    loading.current = true;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const page = await listLive(await webSession(uid), current.id, offset, 100);
-      if (!active.current) return;
-      if (!offset && page.trail) restore(page.trail);
-      const path = page.trail?.at(-1)?.path ?? current.path;
-      const children = page.items
-        .filter((item) => item.folder)
-        .map((item) => ({
-          name: item.name,
-          id: item.id,
-          path: path + " / " + item.name,
-        }));
-      setFolders((old) => (offset ? [...old, ...children] : children));
-      setNext(page.next);
-    } catch (err) {
-      setError(err instanceof DriveError ? err.message : "读取目录失败，请重试。");
-    } finally {
-      loading.current = false;
-      setBusy(false);
-    }
-  }
-
   useEffect(() => {
     active.current = true;
-    void load(0);
     return () => {
       active.current = false;
     };
   }, []);
-
   async function choose(folder?: Destination, newName?: string) {
     if (saving.current) return;
     saving.current = true;
@@ -99,12 +78,12 @@ function FolderLevel({
       onSelect(folder);
       pop();
     } catch (err) {
-      const message = err instanceof DriveError ? err.message : "无法记住保存目录，请重试。";
+      const message = err instanceof DriveError ? err.message : "Could not save the destination. Try again.";
       if (creating) setCreateError(message);
-      else await showToast({ style: Toast.Style.Failure, title: message });
+      else await reportFailure(err);
     } finally {
       saving.current = false;
-      if (creating) setBusy(false);
+      if (creating) setSavingForm(false);
     }
   }
 
@@ -113,27 +92,28 @@ function FolderLevel({
     setCreating(false);
     setCreated(undefined);
     setCreateError(undefined);
-    void load(0);
+    void revalidate();
   }
 
   if (creating)
     return (
       <Form
-        navigationTitle="新建文件夹"
+        navigationTitle="New Folder"
         enableDrafts={false}
         isLoading={busy}
         actions={
           <ActionPanel>
             <Action.SubmitForm
-              title={created ? "选为保存目录" : "创建并选为保存目录"}
+              icon={Icon.Checkmark}
+              title={created ? "Select Folder" : "Create and Select Folder"}
               onSubmit={({ name }: { name: string }) => {
-                setBusy(true);
+                setSavingForm(true);
                 setCreateError(undefined);
                 return choose(created, created ? undefined : (name ?? ""));
               }}
             />
             <Action
-              title="返回当前目录"
+              title="Back to Current Folder"
               onAction={cancelCreate}
               icon={Icon.ArrowLeft}
               shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
@@ -141,11 +121,11 @@ function FolderLevel({
           </ActionPanel>
         }
       >
-        <Form.Description title="所在目录" text={current.path} />
+        <Form.Description title="Parent Folder" text={current.path} />
         {created ? (
-          <Form.Description title="已创建" text={created.path} />
+          <Form.Description title="Created" text={created.path} />
         ) : (
-          <Form.TextField id="name" title="文件夹名称" placeholder="输入名称，回车创建并选中" autoFocus />
+          <Form.TextField id="name" title="Folder Name" placeholder="Enter a folder name" autoFocus />
         )}
         {createError && <Form.Description text={createError} />}
       </Form>
@@ -153,15 +133,30 @@ function FolderLevel({
 
   const create = !busy && !error && (
     <Action
-      title="新建文件夹"
+      title="New Folder"
       icon={Icon.NewFolder}
       shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
       onAction={() => setCreating(true)}
     />
   );
-  const parent = up && <Action title="返回上一级" onAction={up} shortcut={{ modifiers: ["cmd"], key: "arrowUp" }} />;
+  const refresh = (
+    <Action
+      title="Refresh Folder"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={() => void revalidate()}
+    />
+  );
+  const parent = up && (
+    <Action
+      icon={Icon.ArrowUp}
+      title="Go up One Level"
+      onAction={up}
+      shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+    />
+  );
   return (
-    <List navigationTitle={current.path} isLoading={busy} searchBarPlaceholder="筛选已加载的文件夹…">
+    <List navigationTitle={current.path} isLoading={busy} searchBarPlaceholder="Filter loaded folders…">
       <List.Section title={current.path}>
         {error ? (
           <List.Item
@@ -169,62 +164,66 @@ function FolderLevel({
             icon={Icon.ExclamationMark}
             actions={
               <ActionPanel>
-                <Action title="重新读取" onAction={() => load(0)} />
+                <Action icon={Icon.ArrowClockwise} title="Retry" onAction={() => void revalidate()} />
                 {parent}
               </ActionPanel>
             }
           />
         ) : (
           <List.Item
-            title="保存到当前文件夹"
+            title="Save to Current Folder"
             icon={Icon.CheckCircle}
             actions={
               <ActionPanel>
-                <Action title="选择当前文件夹" onAction={() => choose(current)} />
+                <Action icon={Icon.CheckCircle} title="Select Current Folder" onAction={() => choose(current)} />
                 {create}
                 {parent}
+                {refresh}
               </ActionPanel>
             }
           />
         )}
         {create && (
           <List.Item
-            title="新建文件夹"
+            title="New Folder"
             icon={Icon.NewFolder}
             accessories={[{ text: "⇧⌘N" }]}
             actions={
               <ActionPanel>
                 {create}
                 {parent}
+                {refresh}
               </ActionPanel>
             }
           />
         )}
         {up && (
           <List.Item
-            title="返回上一级"
+            title="Go Up One Level"
             icon={Icon.ArrowUp}
             actions={
               <ActionPanel>
                 {parent}
                 {create}
+                {refresh}
               </ActionPanel>
             }
           />
         )}
         <List.Item
-          title="使用 115 默认云下载目录"
+          title="Use Default Download Folder"
           icon={Icon.Cloud}
           actions={
             <ActionPanel>
-              <Action title="恢复默认目录" onAction={() => choose()} />
+              <Action icon={Icon.Cloud} title="Restore Default Folder" onAction={() => choose()} />
               {create}
               {parent}
+              {refresh}
             </ActionPanel>
           }
         />
       </List.Section>
-      <List.Section title="子文件夹">
+      <List.Section title="Subfolders">
         {folders.map((folder) => (
           <List.Item
             key={folder.id}
@@ -232,27 +231,25 @@ function FolderLevel({
             title={folder.name}
             actions={
               <ActionPanel>
-                <Action title="打开文件夹" onAction={() => enter(folder)} />
-                <Action
-                  title="保存到此文件夹"
-                  onAction={() => choose(folder)}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
-                />
+                <Action icon={Icon.Folder} title="Open Folder" onAction={() => enter(folder)} />
+                <Action icon={Icon.CheckCircle} title="Save to This Folder" onAction={() => choose(folder)} />
                 {create}
                 {parent}
+                {refresh}
               </ActionPanel>
             }
           />
         ))}
-        {next !== undefined && !busy && !error && (
+        {pagination?.hasMore && !busy && !error && (
           <List.Item
-            title="加载更多"
+            title="Load More"
             icon={Icon.ArrowDown}
             actions={
               <ActionPanel>
-                <Action title="加载更多" onAction={() => load(next)} />
+                <Action icon={Icon.ArrowDown} title="Load More" onAction={pagination.onLoadMore} />
                 {create}
                 {parent}
+                {refresh}
               </ActionPanel>
             }
           />
