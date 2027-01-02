@@ -133,7 +133,8 @@ Access settings via `Cmd + ,` while in the extension.
 
 **Favorites Only**
 
-- Existing HTTP favorites continue to work for unencrypted transfers. For encrypted Quick Save, enable encryption on the sending device, rediscover it, and add it as a favorite again. An HTTP favorite does not automatically authorize a TLS certificate.
+- HTTP receivers match the sender's discovered fingerprint. If the sender enables encryption and starts advertising its certificate fingerprint, rediscover and re-add it.
+- HTTPS receivers require the sender's TLS certificate to be favorited. An old HTTP fingerprint does not authorize that certificate.
 - Auto-accept from starred devices
 - Reject all others automatically
 - Perfect balance of security and convenience

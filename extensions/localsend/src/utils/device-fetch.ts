@@ -2,7 +2,7 @@ import { environment } from "@raycast/api";
 import { link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generate } from "selfsigned";
-import { Agent } from "undici";
+import { Agent, fetch, type RequestInit } from "undici";
 import { X509Certificate } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
@@ -112,9 +112,9 @@ function getHttpsDeviceDispatcher(): Promise<Agent> {
  * certificates by design) and presents a client certificate for receivers
  * that require one; http:// URLs are passed through unchanged.
  */
-export const deviceFetch = async (url: string, init?: RequestInit): Promise<Response> => {
+export const deviceFetch = async (url: string, init?: RequestInit) => {
   if (!url.startsWith("https:")) {
     return fetch(url, init);
   }
-  return fetch(url, { ...init, dispatcher: await getHttpsDeviceDispatcher() } as RequestInit);
+  return fetch(url, { ...init, dispatcher: await getHttpsDeviceDispatcher() });
 };

@@ -394,14 +394,12 @@ export const sendFiles = async (
   files: Array<{ path: string; name: string; size: number; type: string }>,
   pin?: string,
 ): Promise<void> => {
-  const deviceInfo = await getDeviceInfo();
-  const senderInfo = {
-    ...deviceInfo,
-    fingerprint:
-      device.protocol === "https"
-        ? await getCertificateFingerprint()
-        : (legacyFingerprint ??= getLegacyFingerprint(os.hostname())),
-  };
+  const senderInfo = await getDeviceInfo();
+  // HTTP receivers match the advertised identity. HTTPS receivers instead
+  // authenticate the client certificate, even when our own listener uses HTTP.
+  if (device.protocol === "https" && senderInfo.protocol === "http") {
+    senderInfo.fingerprint = await getCertificateFingerprint();
+  }
   const fileMetadata: Record<string, FileMetadata> = {};
   const fs = await import("node:fs/promises");
   const crypto = await import("node:crypto");
