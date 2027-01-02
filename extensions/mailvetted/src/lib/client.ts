@@ -80,7 +80,19 @@ function friendly(status: number, message: string | undefined): string {
   }
 }
 
-async function request<T>(apiKey: string, path: string, timeoutMs: number): Promise<T> {
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
+const TIMEOUT_MESSAGE = "Mailvetted did not answer in time. Try again in a moment.";
+
+/** `isExpected` checks the fields the extension relies on; a 2xx without them is an error, not a result. */
+async function request<T>(
+  apiKey: string,
+  path: string,
+  timeoutMs: number,
+  isExpected: (body: Partial<T>) => boolean,
+): Promise<T> {
   const key = apiKey.trim();
   if (!key) {
     throw new MailvettedError("Add your Mailvetted API key in the extension preferences.", 401, "missing_key");
@@ -96,31 +108,57 @@ async function request<T>(apiKey: string, path: string, timeoutMs: number): Prom
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    const name = error instanceof Error ? error.name : "";
-    if (name === "TimeoutError" || name === "AbortError") {
-      throw new MailvettedError("Mailvetted did not answer in time. Try again in a moment.");
-    }
+    if (isTimeout(error)) throw new MailvettedError(TIMEOUT_MESSAGE);
     throw new MailvettedError("Could not reach Mailvetted. Check your internet connection.");
   }
   let body: unknown = undefined;
   try {
     body = await response.json();
-  } catch {
-    body = undefined;
+  } catch (error) {
+    if (response.ok && isTimeout(error)) throw new MailvettedError(TIMEOUT_MESSAGE);
   }
   if (!response.ok) {
     const err = (body as { error?: { code?: string; message?: string } } | undefined)?.error;
     throw new MailvettedError(friendly(response.status, err?.message), response.status, err?.code);
   }
+  // Empty, cut off, or not ours (a proxy or a Wi-Fi sign-in page also answers 200).
+  if (typeof body !== "object" || body === null || !isExpected(body as Partial<T>)) {
+    throw new MailvettedError(
+      "Mailvetted sent a response that could not be read. Try again in a moment.",
+      response.status,
+      "invalid_response",
+    );
+  }
   return body as T;
 }
 
+const inFlight = new Map<string, Promise<VerifyResult>>();
+
+/**
+ * Asking for an address that is already being verified returns the running request instead of starting
+ * (and paying for) a second one, whichever view asks.
+ */
 export function verifyEmailWithKey(apiKey: string, email: string): Promise<VerifyResult> {
-  return request<VerifyResult>(apiKey, `/verify?email=${encodeURIComponent(email)}`, VERIFY_TIMEOUT_MS);
+  const id = `${apiKey.trim()} ${email.toLowerCase()}`;
+  const running = inFlight.get(id);
+  if (running) return running;
+  const started = request<VerifyResult>(
+    apiKey,
+    `/verify?email=${encodeURIComponent(email)}`,
+    VERIFY_TIMEOUT_MS,
+    (body) => typeof body.email === "string" && typeof body.state === "string",
+  ).finally(() => inFlight.delete(id));
+  inFlight.set(id, started);
+  return started;
 }
 
 export function fetchAccountWithKey(apiKey: string): Promise<Account> {
-  return request<Account>(apiKey, "/account", ACCOUNT_TIMEOUT_MS);
+  return request<Account>(
+    apiKey,
+    "/account",
+    ACCOUNT_TIMEOUT_MS,
+    (body) => typeof body.available_credits === "number" || body.unlimited === true || body.test_key === true,
+  );
 }
 
 /** ev_test_ keys return fixed sample results and are never charged. */

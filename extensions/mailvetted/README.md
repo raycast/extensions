@@ -12,7 +12,7 @@ This extension needs a Mailvetted account and an API key.
 
 Each verification uses one credit (unknown results are free). When the starter credits run out, buy a credit pack or a monthly plan at [mailvetted.com/pricing](https://mailvetted.com/pricing). Reading your balance is always free.
 
-Want to try the extension first? Use a **test key** (`ev_test_…`). It never spends credits and returns fixed sample results chosen by the part before the `@`: `deliverable@`, `undeliverable@`, `risky@`, `catchall@`, `disposable@`, `role@` and `unknown@` (anything else is deliverable).
+Want to try the extension first? Use a **test key** (`ev_test_…`). It never spends credits and returns fixed sample results chosen by the part before the `@`: `deliverable@`, `undeliverable@`, `risky@`, `catchall@`, `disposable@`, `role@` and `unknown@` (anything else is deliverable). Sample results are never saved to your history.
 
 ## Commands
 

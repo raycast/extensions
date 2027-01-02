@@ -91,7 +91,7 @@
     }
   ],
   "ai": {
-    "instructions": "- Each verify-email call spends one Mailvetted credit, unless the result is unknown (free) or the key is a test key (ev_test_, never charged; test keys return fixed sample results chosen by the part before the @). The creditsSpent field says which. Verify only what the user asked about and never re-verify an address you already have a result for in this conversation.\n- Start an answer about an address with Mailvetted's state label (Deliverable, Risky, Undeliverable or Unknown), then the reason and the score.\n- Report what Mailvetted returned and nothing it did not. Do not invent signals, and do not present the score as a probability.\n- When didYouMean is returned, surface the suggested correction and offer to verify it instead.\n- Unknown means the mail server did not give a definite answer (for example a timeout or greylisting). Say that plainly and that no credit was spent; it can be retried later.\n- If a tool rejects the input as not an email address, say it was not sent to Mailvetted and no credit was spent.\n- If a call fails because the account is out of credits, say so and stop; do not retry.\n- If a call fails because no API key is set or the key was refused, tell the user to add or update it in the Mailvetted extension preferences and stop; do not retry.",
+    "instructions": "- Each verify-email call spends one Mailvetted credit, unless the result is unknown (free) or the key is a test key (ev_test_, never charged; test keys return fixed sample results chosen by the part before the @). The creditsSpent field says which. When testKey is true, say that the result is a sample and not a real verification. Verify only what the user asked about and never re-verify an address you already have a result for in this conversation.\n- Start an answer about an address with Mailvetted's state label (Deliverable, Risky, Undeliverable or Unknown), then the reason and the score.\n- Report what Mailvetted returned and nothing it did not. Do not invent signals, and do not present the score as a probability.\n- When didYouMean is returned, surface the suggested correction and offer to verify it instead.\n- Unknown means the mail server did not give a definite answer (for example a timeout or greylisting). Say that plainly and that no credit was spent; it can be retried later.\n- If a tool rejects the input as not an email address, say it was not sent to Mailvetted and no credit was spent.\n- If a call fails because the account is out of credits, say so and stop; do not retry.\n- If a call fails because no API key is set or the key was refused, tell the user to add or update it in the Mailvetted extension preferences and stop; do not retry.",
     "evals": [
       {
         "input": "@mailvetted is jane@example.com a real address?",
@@ -163,7 +163,7 @@
       "default": true,
       "title": "History",
       "label": "Save verification history",
-      "description": "Keeps your last 50 results on this device so you can reopen them without spending another credit."
+      "description": "Keeps your last 50 results on this device so you can reopen them without spending another credit. Test key samples are never saved."
     }
   ],
   "scripts": {

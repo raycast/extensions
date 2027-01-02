@@ -130,7 +130,7 @@ function SearchView({ history, initialText }: { history: ReturnType<typeof useHi
 
   const testKey = usingTestKey();
   const emptyDescription = testKey
-    ? "Test key: results are samples and free. Try deliverable@example.com, risky@, catchall@, disposable@ or unknown@."
+    ? "Test key: results are free samples and are not saved to history. Try deliverable@example.com, risky@, catchall@, disposable@ or unknown@."
     : `Type or paste an address and press Enter.${credits ? ` ${credits} left.` : ""}`;
 
   return (

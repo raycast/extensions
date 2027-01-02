@@ -11,6 +11,7 @@ import {
   getSelectedText,
   openExtensionPreferences,
   showToast,
+  useNavigation,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
@@ -25,7 +26,7 @@ const MAX_ADDRESSES = 50;
 /** Parallel requests: quick enough for 50 addresses, gentle on the account's rate limit. */
 const CONCURRENCY = 3;
 
-type Row = { email: string; result?: VerifyResult; verifiedAt?: number; error?: string; running?: boolean };
+type Row = { email: string; result?: VerifyResult; error?: string; running?: boolean };
 
 function csv(rows: Row[]): string {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -52,6 +53,10 @@ export default function VerifyClipboardCommand() {
   const [found, setFound] = useState(0);
   const [running, setRunning] = useState(false);
   const stop = useRef(false);
+  // Refs, not state: a key press or a batch worker must see these before the next render does.
+  const batchActive = useRef(false);
+  const verified = useRef(new Map<string, { result: VerifyResult; verifiedAt: number }>());
+  const { push } = useNavigation();
 
   const { isLoading } = usePromise(
     async () => {
@@ -69,25 +74,51 @@ export default function VerifyClipboardCommand() {
     },
   );
 
-  const update = (email: string, patch: Partial<Row>) =>
-    setRows((current) => current.map((r) => (r.email === email ? { ...r, ...patch } : r)));
-
-  /**
-   * A result from a detail view. It only replaces the row for the same address: checking a
-   * "did you mean" suggestion must never mark the original (typo) address as deliverable.
-   */
-  const applyResult = (result: VerifyResult) => {
-    const key = result.email.toLowerCase();
-    setRows((current) =>
-      current.map((r) =>
-        r.email.toLowerCase() === key ? { ...r, result, verifiedAt: Date.now(), error: undefined } : r,
-      ),
-    );
-    saveResult(result).catch(() => undefined);
+  const update = (email: string, patch: Partial<Row>) => {
+    const key = email.toLowerCase();
+    setRows((current) => current.map((r) => (r.email.toLowerCase() === key ? { ...r, ...patch } : r)));
   };
 
-  async function verifyAll(targets: Row[]) {
-    const pending = targets.filter((r) => !r.result);
+  /**
+   * Every check in this command goes through here, from the batch or from a detail view, so the row
+   * shows it even after the detail view is closed. Only the row for the same address changes: checking
+   * a "did you mean" suggestion must never mark the original (typo) address as deliverable.
+   */
+  const check = async (email: string): Promise<VerifyResult> => {
+    update(email, { running: true, error: undefined });
+    try {
+      const result = await verifyEmail(email);
+      verified.current.set(email.toLowerCase(), { result, verifiedAt: Date.now() });
+      update(email, { running: false, result });
+      await saveResult(result).catch(() => undefined);
+      return result;
+    } catch (error) {
+      update(email, { running: false, error: error instanceof Error ? error.message : "Verification failed" });
+      throw error;
+    }
+  };
+
+  function openRow(email: string) {
+    const done = verified.current.get(email.toLowerCase());
+    if (done) {
+      push(<SavedDetail result={done.result} verifiedAt={done.verifiedAt} verify={check} />);
+    } else if (!batchActive.current) {
+      push(<ResultDetail email={email} verify={check} />);
+    }
+  }
+
+  async function verifyAll() {
+    if (batchActive.current) return;
+    batchActive.current = true;
+    try {
+      await runBatch(rows.filter((r) => !verified.current.has(r.email.toLowerCase())));
+    } finally {
+      batchActive.current = false;
+      setRunning(false);
+    }
+  }
+
+  async function runBatch(pending: Row[]) {
     if (pending.length === 0) return;
     if (!usingTestKey() && pending.length > 1) {
       const ok = await confirmAlert({
@@ -100,6 +131,7 @@ export default function VerifyClipboardCommand() {
     stop.current = false;
     setRunning(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: `Verifying 0 of ${pending.length}` });
+    let total = pending.length;
     let done = 0;
     let failed = 0;
     const queue = [...pending];
@@ -107,31 +139,30 @@ export default function VerifyClipboardCommand() {
     const worker = async () => {
       while (queue.length && !stop.current) {
         const row = queue.shift()!;
-        update(row.email, { running: true, error: undefined });
+        // Verified by hand (or as a suggestion) since the batch started: already paid for.
+        if (verified.current.has(row.email.toLowerCase())) {
+          total -= 1;
+          continue;
+        }
         try {
-          const result = await verifyEmail(row.email);
-          update(row.email, { running: false, result, verifiedAt: Date.now() });
-          await saveResult(result).catch(() => undefined);
+          await check(row.email);
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Verification failed";
           failed += 1;
-          update(row.email, { running: false, error: message });
           // Nothing else can succeed without a key or credits: stop instead of failing every row.
           if (error instanceof MailvettedError && (error.needsKey || error.outOfCredits)) {
             stop.current = true;
             toast.style = Toast.Style.Failure;
-            toast.title = message;
+            toast.title = error.message;
             if (error.needsKey) {
               toast.primaryAction = { title: "Open Preferences", onAction: () => openExtensionPreferences() };
             }
           }
         }
         done += 1;
-        if (!stop.current) toast.title = `Verifying ${done} of ${pending.length}`;
+        if (!stop.current) toast.title = `Verifying ${done} of ${total}`;
       }
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, pending.length) }, worker));
-    setRunning(false);
     if (toast.style !== Toast.Style.Failure) {
       const ok = done - failed;
       if (failed > 0) {
@@ -176,7 +207,7 @@ export default function VerifyClipboardCommand() {
           <Action
             title={`Verify All (${rows.filter((r) => !r.result).length})`}
             icon={Icon.CheckList}
-            onAction={() => verifyAll(rows)}
+            onAction={verifyAll}
           />
         ) : null}
         {running ? <Action title="Stop" icon={Icon.Stop} onAction={() => (stop.current = true)} /> : null}
@@ -209,7 +240,10 @@ export default function VerifyClipboardCommand() {
     </>
   );
 
-  const summary = counts.map((c) => `${c.n} ${STATES[c.s].label.toLowerCase()}`).join(" · ");
+  const summary = [
+    ...(usingTestKey() ? ["Test key: sample results"] : []),
+    ...counts.map((c) => `${c.n} ${STATES[c.s].label.toLowerCase()}`),
+  ].join(" · ");
   const sectionTitle =
     found > MAX_ADDRESSES ? `First ${MAX_ADDRESSES} of ${found} addresses` : `${rows.length} addresses`;
 
@@ -254,18 +288,13 @@ export default function VerifyClipboardCommand() {
               actions={
                 <ActionPanel>
                   {row.result ? (
-                    <Action.Push
-                      title="Show Result"
-                      icon={Icon.Eye}
-                      target={
-                        <SavedDetail result={row.result} verifiedAt={row.verifiedAt ?? 0} onVerified={applyResult} />
-                      }
-                    />
-                  ) : (
-                    <Action.Push
+                    <Action title="Show Result" icon={Icon.Eye} onAction={() => openRow(row.email)} />
+                  ) : running || row.running ? null : (
+                    // Hidden while this row or a batch is running, so one address is never checked twice.
+                    <Action
                       title="Verify This Address"
                       icon={Icon.MagnifyingGlass}
-                      target={<ResultDetail email={row.email} onVerified={applyResult} />}
+                      onAction={() => openRow(row.email)}
                     />
                   )}
                   {bulkActions}

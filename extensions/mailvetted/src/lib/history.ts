@@ -1,11 +1,17 @@
 import { LocalStorage, getPreferenceValues } from "@raycast/api";
 import { useCallback, useEffect, useState } from "react";
+import { usingTestKey } from "./api";
 import type { VerifyResult } from "./client";
 
 const STORAGE_KEY = "verification-history";
 const MAX_ENTRIES = 50;
 
 export type HistoryEntry = { email: string; result: VerifyResult; verifiedAt: number };
+
+/** Test keys (ev_test_) return made-up samples, which must never look like real verifications later on. */
+function isSample(result: VerifyResult): boolean {
+  return result.source === "test";
+}
 
 /** Stored data may come from an older build or be hand-edited: drop anything that does not look right. */
 function normalize(raw: unknown): HistoryEntry[] {
@@ -14,7 +20,7 @@ function normalize(raw: unknown): HistoryEntry[] {
     if (typeof item !== "object" || item === null) return [];
     const e = item as Partial<HistoryEntry>;
     if (typeof e.email !== "string" || typeof e.result !== "object" || e.result === null) return [];
-    if (typeof e.result.state !== "string") return [];
+    if (typeof e.result.state !== "string" || isSample(e.result)) return [];
     return [{ email: e.email, result: e.result, verifiedAt: typeof e.verifiedAt === "number" ? e.verifiedAt : 0 }];
   });
 }
@@ -44,9 +50,12 @@ function recording(): boolean {
   return getPreferenceValues<Preferences>().saveHistory !== false;
 }
 
-/** Saves one result (newest first, one row per address). Does nothing when history is switched off. */
+/**
+ * Saves one result (newest first, one row per address). Does nothing when history is switched off or
+ * the result is a test-key sample. Every view and AI tool saves through here.
+ */
 export function saveResult(result: VerifyResult): Promise<HistoryEntry[] | undefined> {
-  if (!recording()) return Promise.resolve(undefined);
+  if (!recording() || usingTestKey() || isSample(result)) return Promise.resolve(undefined);
   return serialize(async () => {
     const key = result.email.toLowerCase();
     const current = await readStored();

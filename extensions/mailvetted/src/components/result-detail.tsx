@@ -6,6 +6,10 @@ import { MailvettedError, type VerifyResult } from "../lib/client";
 import { formatWhen } from "../lib/history";
 import { STATES, reasonText, stateOf, yesNo } from "../lib/labels";
 
+type Verify = (email: string) => Promise<VerifyResult>;
+/** What a parent can hook into: its own way to run a check, and a callback for the result. */
+type Hooks = { verify?: Verify; onVerified?: (r: VerifyResult) => void };
+
 const DOCS_URL = "https://mailvetted.com/docs/api#fields";
 
 function markdown(result: VerifyResult, verifiedAt?: number): string {
@@ -59,11 +63,11 @@ function Metadata({ result, credits }: { result: VerifyResult; credits?: number 
 
 function ResultActions({
   result,
+  verify,
   onVerified,
   onRefresh,
-}: {
+}: Hooks & {
   result: VerifyResult;
-  onVerified?: (r: VerifyResult) => void;
   onRefresh?: () => void;
 }) {
   return (
@@ -75,7 +79,7 @@ function ResultActions({
           <Action.Push
             title={`Verify ${result.did_you_mean}`}
             icon={Icon.Wand}
-            target={<ResultDetail email={result.did_you_mean} onVerified={onVerified} />}
+            target={<ResultDetail email={result.did_you_mean} verify={verify} onVerified={onVerified} />}
           />
         ) : null}
         {result.did_you_mean ? (
@@ -103,12 +107,12 @@ function ResultActions({
 }
 
 /** Verifies `email` when opened and shows the result. */
-export function ResultDetail({ email, onVerified }: { email: string; onVerified?: (r: VerifyResult) => void }) {
+export function ResultDetail({ email, verify = verifyEmail, onVerified }: Hooks & { email: string }) {
   // Keep the latest callback without re-running the request when the parent re-renders.
   const callback = useRef(onVerified);
   callback.current = onVerified;
 
-  const { data, error, isLoading, revalidate } = usePromise(verifyEmail, [email], {
+  const { data, error, isLoading, revalidate } = usePromise(verify, [email], {
     onData: (result) => callback.current?.(result),
     failureToastOptions: { title: "Verification failed" },
   });
@@ -148,7 +152,14 @@ export function ResultDetail({ email, onVerified }: { email: string; onVerified?
       isLoading={isLoading}
       markdown={markdown(data)}
       metadata={<Metadata result={data} credits={spentFor(data)} />}
-      actions={<ResultActions result={data} onVerified={onVerified} onRefresh={isLoading ? undefined : revalidate} />}
+      actions={
+        <ResultActions
+          result={data}
+          verify={verify}
+          onVerified={onVerified}
+          onRefresh={isLoading ? undefined : revalidate}
+        />
+      }
     />
   );
 }
@@ -157,11 +168,11 @@ export function ResultDetail({ email, onVerified }: { email: string; onVerified?
 export function SavedDetail({
   result,
   verifiedAt,
+  verify,
   onVerified,
-}: {
+}: Hooks & {
   result: VerifyResult;
   verifiedAt: number;
-  onVerified?: (r: VerifyResult) => void;
 }) {
   return (
     <Detail
@@ -173,13 +184,13 @@ export function SavedDetail({
           <Action.Push
             title="Verify Again"
             icon={Icon.ArrowClockwise}
-            target={<ResultDetail email={result.email} onVerified={onVerified} />}
+            target={<ResultDetail email={result.email} verify={verify} onVerified={onVerified} />}
           />
           {result.did_you_mean ? (
             <Action.Push
               title={`Verify ${result.did_you_mean}`}
               icon={Icon.Wand}
-              target={<ResultDetail email={result.did_you_mean} onVerified={onVerified} />}
+              target={<ResultDetail email={result.did_you_mean} verify={verify} onVerified={onVerified} />}
             />
           ) : null}
           <Action.CopyToClipboard title="Copy Email" content={result.email} />

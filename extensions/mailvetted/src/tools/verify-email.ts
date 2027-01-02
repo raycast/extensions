@@ -1,4 +1,4 @@
-import { spentFor, verifyEmail } from "../lib/api";
+import { spentFor, usingTestKey, verifyEmail } from "../lib/api";
 import { extractEmail } from "../lib/email";
 import { saveResult } from "../lib/history";
 import { STATES, reasonText, stateOf, yesNo } from "../lib/labels";
@@ -41,5 +41,6 @@ export default async function verifyEmailTool(input: Input) {
       freeProvider: yesNo(result.free),
     },
     creditsSpent: spentFor(result),
+    testKey: usingTestKey(),
   };
 }
