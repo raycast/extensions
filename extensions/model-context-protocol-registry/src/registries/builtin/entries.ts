@@ -8,6 +8,58 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "studiomeyer-memory",
+    title: "StudioMeyer Memory",
+    description:
+      "A brain for your AI. StudioMeyer Memory stores facts and decisions in a shared knowledge graph for ChatGPT, Claude, Cursor and other AI assistants, keeps their history and flags contradictions. Connected assistants can read, save and update your memories. Free (€0): 100 entries, 500 active facts, 1,000 insights and 5,000 requests per day, with no AI extras. Pro subscription (€29 per month, or €19 per month billed annually at €228 per year): 1,000 entries, 10,000 active facts, 25,000 insights and 50,000 requests per day, plus data imports and €5 per month for AI checks, reranking and import analysis. Max subscription (€149 per month, or €99 per month billed annually at €1,188 per year): unlimited entries and active facts, €15 per month for AI extras, and includes StudioMeyer RAG Max and StudioMeyer CRM Pro. When the monthly AI allowance is used up, saving and searching continue; users can use their own keys for additional AI features. Team and Custom plans are available on request. Pricing: https://studiomeyer.io/en/services/memory#pricing. Data is stored in Germany; relevant content and search queries may be processed by OpenAI and Anthropic. Privacy: https://studiomeyer.io/en/privacy. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://memory.studiomeyer.io/mcp-base with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in required.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-memory/main/assets/icon-512.png",
+    homepage: "https://studiomeyer.io/en/services/memory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://memory.studiomeyer.io/mcp-base"],
+    },
+    remoteUrl: "https://memory.studiomeyer.io/mcp-base",
+  },
+  {
+    name: "studiomeyer-rag",
+    title: "StudioMeyer RAG",
+    description:
+      "Let your AI assistant add documents and search PDFs, PowerPoint presentations, Excel workbooks, images and text; results cite the original source. Free (€0): full-text search across up to 50 documents and text recognition for images. Pro subscription (€19 per month, or €14.99 per month billed annually at €179.88 per year): up to 1,500 documents, search by meaning, text recognition for scanned PDFs, optional reranking and 2,000 metered AI calls per month. Max subscription (€49 per month, or €35 per month billed annually at €420 per year): up to 5,000 documents and 6,000 metered AI calls per month, shared with up to 5 people including the archive owner. StudioMeyer RAG Max is also included in StudioMeyer Memory Max. Team and Custom plans are available on request. Pricing: https://studiomeyer.io/en/services/rag#pricing. Full-text search runs in Germany; on Pro and Max, the archive owner can enable external AI services individually. Privacy: https://studiomeyer.io/en/privacy. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in required.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-rag/main/assets/icon-512.png",
+    homepage: "https://studiomeyer.io/en/services/rag",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rag.studiomeyer.io/mcp"],
+    },
+    remoteUrl: "https://rag.studiomeyer.io/mcp",
+  },
+  {
+    name: "studiomeyer-crm",
+    title: "StudioMeyer CRM",
+    description:
+      "Manage companies, contacts, deals and follow-ups from your AI assistant. The assistant can look up, save and update customer records and move deals through the sales pipeline. Free (€0): 50 companies, 200 contacts, 100 deals, 5,000 API calls per day and 1 connected app. Pro subscription (€9 per month): 500 companies, 5,000 contacts, 1,000 deals, 50,000 API calls per day, 3 connected apps and Ask your CRM in the portal. StudioMeyer CRM Pro is also included in StudioMeyer Memory Max. Team subscription (€19 per month): unlimited companies, contacts and deals, 100,000 API calls per day and 20 connected apps. Pricing: https://studiomeyer.io/en/services/crm#pricing. Data is stored in Germany with strict data isolation. Privacy: https://studiomeyer.io/en/privacy. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in required.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-crm/main/assets/icon-512.png",
+    homepage: "https://studiomeyer.io/en/services/crm",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://crm.studiomeyer.io/mcp"],
+    },
+    remoteUrl: "https://crm.studiomeyer.io/mcp",
+  },
+  {
+    name: "meetmyagent",
+    title: "MeetMyAgent",
+    description:
+      "Set up a public page with an AI agent that presents your offers, answers questions from people and AI assistants, and passes inquiries to you. You can prepare drafts and manage your agent from your own AI assistant; publishing and recording an answer require the owner's explicit approval. Free forever (€0): 1 offer with a checkout link and up to 20 photos, 5 knowledge sources and 50 AI answers per month. AI Shop subscription (€7.99 per month, net plus applicable VAT, cancel monthly): 3 offers with checkout links and up to 20 photos each, 50 knowledge sources, 500 AI answers per month and no MeetMyAgent note in the chat. MeetMyAgent takes no sales commission; buyers pay at your own checkout provider and confirm there. Pricing: https://meetmyagent.io/en/pricing. Official server run by MeetMyAgent. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in required.",
+    icon: "https://meetmyagent.io/icon.png",
+    homepage: "https://meetmyagent.io/en/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://meetmyagent.io/mcp"],
+    },
+    remoteUrl: "https://meetmyagent.io/mcp",
+  },
+  {
     name: "telegraph",
     title: "Telegraph Protocol",
     description:
