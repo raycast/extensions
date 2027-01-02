@@ -1,0 +1,240 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "airtouch",
+  "title": "AirTouch",
+  "description": "Control Polyaire AirTouch 2/2+, 4 and 5 ducted air conditioners on your local network.",
+  "icon": "icon.png",
+  "author": "oscartbeaumont",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "status",
+      "title": "View Status",
+      "subtitle": "AirTouch",
+      "description": "View the current AirTouch state and control the AC unit, fan, temperature, zones and dampers.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "air conditioner",
+        "climate",
+        "temperature",
+        "zones"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "temperature",
+      "title": "Set Temperature",
+      "subtitle": "AirTouch",
+      "description": "Change the target temperature of an AirTouch AC unit.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "temp",
+        "heating",
+        "cooling"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "mode",
+      "title": "Set Mode",
+      "subtitle": "AirTouch",
+      "description": "Change the operating mode of an AirTouch AC unit (auto, heat, dry, fan or cool).",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "heat",
+        "cool",
+        "auto"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "fan-speed",
+      "title": "Set Fan Speed",
+      "subtitle": "AirTouch",
+      "description": "Change the fan speed of an AirTouch AC unit.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "fan"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "zones",
+      "title": "Control Zones",
+      "subtitle": "AirTouch",
+      "description": "Open or close AirTouch zones and adjust their dampers.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "rooms",
+        "dampers",
+        "thermostats"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "discover",
+      "title": "Discover Consoles",
+      "subtitle": "AirTouch",
+      "description": "Find AirTouch consoles on the local network and copy their address into the extension preferences.",
+      "keywords": [
+        "airtouch",
+        "discover",
+        "scan",
+        "network",
+        "console",
+        "ip"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "toggle-power",
+      "title": "Toggle Power",
+      "subtitle": "AirTouch",
+      "description": "Turn the configured AirTouch AC unit on or off.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "power",
+        "on",
+        "off"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Status",
+      "subtitle": "AirTouch",
+      "description": "Show AirTouch status and quick controls in the macOS menu bar.",
+      "keywords": [
+        "airtouch",
+        "aircon",
+        "climate",
+        "menu bar"
+      ],
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "airtouch-status",
+      "title": "AirTouch Status",
+      "description": "Show the current AirTouch air conditioner state with quick power and temperature controls.",
+      "interval": "5m"
+    },
+    {
+      "name": "airtouch-rooms",
+      "title": "AirTouch Rooms",
+      "description": "Show every room as a status ring with hover details and quick zone controls.",
+      "interval": "5m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "host",
+      "type": "textfield",
+      "required": false,
+      "title": "Console IP Address",
+      "description": "LAN IP address or hostname of the AirTouch console. Leave blank to discover a console automatically.",
+      "placeholder": "192.168.1.50"
+    },
+    {
+      "name": "port",
+      "type": "textfield",
+      "required": false,
+      "title": "Console Port",
+      "description": "TCP port of the AirTouch console API. Leave blank to use the driver default.",
+      "placeholder": "Auto"
+    },
+    {
+      "name": "driver",
+      "type": "dropdown",
+      "required": false,
+      "title": "Console Driver",
+      "description": "AirTouch console version. Auto Detect probes the default TCP ports.",
+      "default": "auto",
+      "data": [
+        {
+          "title": "Auto Detect",
+          "value": "auto"
+        },
+        {
+          "title": "AirTouch 2 / 2+",
+          "value": "airtouch2plus"
+        },
+        {
+          "title": "AirTouch 4",
+          "value": "airtouch4"
+        },
+        {
+          "title": "AirTouch 5",
+          "value": "airtouch5"
+        }
+      ]
+    },
+    {
+      "name": "acId",
+      "type": "textfield",
+      "required": false,
+      "title": "Default AC Unit ID",
+      "description": "AC unit id used by quick commands and preselected in forms.",
+      "default": "0",
+      "placeholder": "0"
+    },
+    {
+      "name": "timeoutMs",
+      "type": "textfield",
+      "required": false,
+      "title": "Status Timeout (ms)",
+      "description": "How long to wait for status replies from the console.",
+      "default": "2000",
+      "placeholder": "2000"
+    },
+    {
+      "name": "verifyTimeoutMs",
+      "type": "textfield",
+      "required": false,
+      "title": "Verification Timeout (ms)",
+      "description": "How long to poll the console after a change to confirm it took effect.",
+      "default": "1500",
+      "placeholder": "1500"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "@oscartbeaumont/airtouch": "^0.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.9.3"
+  }
+}
