@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 6 Mamba Labs servers on official APIs and open data] - 2027-01-02
+
+- Add 6 Mamba Labs MCP servers to the community registry, each on an official API or public open data source named in its description: Keepa Price History, Meta Ad Library Monitor, New Company Registrations Feed, Remote Job Boards Feed, Ticketmaster Event Prices, Website Traffic Rank Estimator. Each is a local stdio server via `npx` with your own Apify API token, billed per event to your Apify account.
+
 ## [Add Telegraph MCP Server] - 2027-01-02
 
 - Add Telegraph Protocol to the official registry for multi-provider intelligence requests, provider attribution, costs and fulfillment gaps. Discovery is free; intelligence requests debit the Anjoman balance. Local stdio via `npx -y @telegraphprotocol/telegraph-protocol-mcp@latest` with an Anjoman API key. Default network is public testnet.
