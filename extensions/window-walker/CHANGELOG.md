@@ -1,5 +1,17 @@
 # Changelog
 
+## [Faster Window Switching] - {PR_MERGE_DATE}
+
+### Changed
+
+- **Native Window Calls in Rust**: Window listing, switching, minimize, close, move, monitors and icon extraction now use Rust functions (`rust/`, built by `ray build`) instead of starting PowerShell and compiling C# on every call. Listing windows drops from about 0.7–1 s to about 20 ms.
+- **No Blocking Refreshes**: The window list refreshes in the background, monitors are read once per session, and app icons are extracted one at a time in the background, so the list no longer freezes while it updates.
+- **Process Names**: Process names come from the process list, so windows of apps whose path can't be read (for example elevated apps) keep their own name instead of being grouped together.
+
+### Fixed
+
+- **Window Focus**: Switching uses `AttachThreadInput` with a fallback, so the chosen window comes to the front instead of only flashing in the taskbar.
+
 ## [Fixes] - 2026-02-27
 
 ### Fixed
