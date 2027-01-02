@@ -1,27 +1,12 @@
 import { List } from "@raycast/api";
-import { KaomojiActions } from "./KaomojiActions";
+import { ReactNode } from "react";
 import { SearchResult } from "../types";
 
 interface KaomojiListItemProps {
   searchResult: SearchResult;
-  primaryAction: Preferences["primaryAction"];
-  toggleFavorite: (kaomoji: SearchResult) => void;
-  isFavorite: (kaomoji: SearchResult) => boolean;
+  actions: ReactNode;
 }
 
-export function KaomojiListItem({ searchResult, primaryAction, toggleFavorite, isFavorite }: KaomojiListItemProps) {
-  return (
-    <List.Item
-      title={searchResult.name}
-      accessories={[{ text: searchResult.description }]}
-      actions={
-        <KaomojiActions
-          searchResult={searchResult}
-          primaryAction={primaryAction}
-          toggleFavorite={toggleFavorite}
-          isFavorite={isFavorite}
-        />
-      }
-    />
-  );
+export function KaomojiListItem({ searchResult, actions }: KaomojiListItemProps) {
+  return <List.Item title={searchResult.name} accessories={[{ text: searchResult.description }]} actions={actions} />;
 }
