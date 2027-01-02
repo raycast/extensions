@@ -6,7 +6,8 @@
   "icon": "extension-icon.png",
   "author": "vlades",
   "contributors": [
-    "xhaoxu"
+    "xhaoxu",
+    "saforem2"
   ],
   "type": "module",
   "license": "MIT",
@@ -326,9 +327,17 @@
       "placeholder": "~/.local/bin/herdr"
     },
     {
+      "name": "machine",
+      "title": "Saved Machine",
+      "description": "Optional Herdr saved-machine label or ID (for example, devbox). Leave empty for Local. Add machines with `herdr machine add`.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Local"
+    },
+    {
       "name": "sessionName",
       "title": "Default Session",
-      "description": "Named Herdr session to control. Leave empty for the default session.",
+      "description": "Named local Herdr session to control. Saved machines use the session stored in their machine profile.",
       "type": "textfield",
       "required": false,
       "placeholder": "default"

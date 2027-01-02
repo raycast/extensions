@@ -11,7 +11,7 @@ import {
 import { agentName } from "../lib/agent-appearance";
 import { focusResource, getAgentTarget, runHerdr, sendAgentKeys, sendPaneKeys } from "../lib/herdr";
 import { launchHerdrInTerminal, revealFocusedHerdr } from "../lib/terminal";
-import type { AgentInfo, PaneInfo, TabInfo, WorkspaceInfo } from "../lib/types";
+import type { AgentInfo, HerdrTarget, PaneInfo, TabInfo, WorkspaceInfo } from "../lib/types";
 import { ManageSessionsAction, runAction, shortcuts } from "../lib/ui";
 import { PaneOutput } from "./pane-output";
 import { PromptAgentForm } from "./prompt-agent-form";
@@ -19,6 +19,13 @@ import { CreateTabForm, RenameForm, RunCommandForm, SplitPaneForm } from "./reso
 import { CreateWorkspaceForm } from "./create-workspace-form";
 import { CreateWorktreeForm } from "./create-worktree-form";
 import { StartAgentForm } from "./start-agent-form";
+
+type Targeted<T> = T & {
+  target?: HerdrTarget;
+  rawId?: string;
+  rawWorkspaceId?: string;
+  rawTabId?: string;
+};
 
 function displayAgent(agent: AgentInfo): string {
   return agentName(agent);
@@ -37,13 +44,18 @@ function UtilityActions({ onRefresh }: { onRefresh?: () => void | Promise<void> 
   );
 }
 
-async function focus(kind: "workspace" | "tab" | "pane" | "agent", id: string, onDone?: () => void | Promise<void>) {
+async function focus(
+  kind: "workspace" | "tab" | "pane" | "agent",
+  id: string,
+  target?: HerdrTarget,
+  onDone?: () => void | Promise<void>,
+) {
   let shouldCloseRaycast = false;
   const succeeded = await runAction(
     `Focusing ${kind}`,
     async () => {
-      await focusResource(kind, id);
-      shouldCloseRaycast = await revealFocusedHerdr();
+      await focusResource(kind, id, target);
+      shouldCloseRaycast = await revealFocusedHerdr(target, () => focusResource(kind, id, target));
     },
     { success: `${kind[0].toUpperCase()}${kind.slice(1)} Focused` },
   );
@@ -60,6 +72,7 @@ async function closeResource(
   kind: "workspace" | "tab" | "pane",
   id: string,
   label: string,
+  target?: HerdrTarget,
   onDone?: () => void | Promise<void>,
 ) {
   const confirmed = await confirmAlert({
@@ -71,25 +84,31 @@ async function closeResource(
     primaryAction: { title: `Close ${kind[0].toUpperCase()}${kind.slice(1)}`, style: Alert.ActionStyle.Destructive },
   });
   if (!confirmed) return;
-  await runAction(`Closing ${kind}`, () => runHerdr([kind, "close", id]).then(() => undefined), {
-    success: `${kind[0].toUpperCase()}${kind.slice(1)} Closed`,
-    onSuccess: onDone,
-  });
+  await runAction(
+    `Closing ${kind}`,
+    () => runHerdr([kind, "close", id], target ? { target } : {}).then(() => undefined),
+    {
+      success: `${kind[0].toUpperCase()}${kind.slice(1)} Closed`,
+      onSuccess: onDone,
+    },
+  );
 }
 
 export function AgentActions({
   agent,
   agents,
+  target: targetRef,
   onDone,
 }: {
-  agent: AgentInfo;
-  agents: AgentInfo[];
+  agent: AgentInfo & { rawId?: string };
+  agents: Array<AgentInfo & { rawId?: string }>;
+  target?: HerdrTarget;
   onDone?: () => void | Promise<void>;
 }) {
-  const target = getAgentTarget(agent);
+  const target = agent.rawId ?? getAgentTarget(agent);
   return (
     <ActionPanel>
-      <Action title="Focus Agent" icon={Icon.BullsEye} onAction={() => focus("agent", target, onDone)} />
+      <Action title="Focus Agent" icon={Icon.BullsEye} onAction={() => focus("agent", target, targetRef, onDone)} />
       <Action.Push
         title="Prompt Agent"
         icon={Icon.Message}
@@ -100,7 +119,7 @@ export function AgentActions({
         title="View Live Output"
         icon={Icon.Eye}
         shortcut={shortcuts.output}
-        target={<PaneOutput target={target} title={displayAgent(agent)} isAgent />}
+        target={<PaneOutput target={target} targetRef={targetRef} title={displayAgent(agent)} isAgent />}
       />
       <ActionPanel.Section title="Control">
         <Action
@@ -108,7 +127,7 @@ export function AgentActions({
           icon={Icon.Stop}
           shortcut={{ modifiers: ["ctrl"], key: "c" }}
           onAction={() =>
-            runAction("Interrupting agent", () => sendAgentKeys(target, ["ctrl+c"]), {
+            runAction("Interrupting agent", () => sendAgentKeys(target, ["ctrl+c"], targetRef), {
               success: "Interrupt Sent",
               onSuccess: onDone,
             })
@@ -119,7 +138,7 @@ export function AgentActions({
           icon={Icon.XMarkCircle}
           shortcut={{ modifiers: ["cmd"] as const, key: "." }}
           onAction={() =>
-            runAction("Sending Escape", () => sendAgentKeys(target, ["esc"]), {
+            runAction("Sending Escape", () => sendAgentKeys(target, ["esc"], targetRef), {
               success: "Escape Sent",
               onSuccess: onDone,
             })
@@ -139,36 +158,46 @@ export function AgentActions({
               key={key}
               title={`Send ${title}`}
               onAction={() =>
-                runAction(`Sending ${title}`, () => sendAgentKeys(target, [key]), { success: `${title} Sent` })
+                runAction(`Sending ${title}`, () => sendAgentKeys(target, [key], targetRef), {
+                  success: `${title} Sent`,
+                })
               }
             />
           ))}
         </ActionPanel.Submenu>
-        <Action
-          title="Attach in Terminal"
-          icon={Icon.Terminal}
-          shortcut={shortcuts.attach}
-          onAction={async () => {
-            const succeeded = await runAction(
-              "Opening terminal",
-              () => launchHerdrInTerminal(["agent", "attach", target]),
-              {
-                success: "Terminal Opened",
-              },
-            );
-            if (succeeded) await closeMainWindow({ clearRootSearch: true });
-          }}
-        />
+        {targetRef?.kind === "machine" ? null : (
+          <Action
+            title="Attach in Terminal"
+            icon={Icon.Terminal}
+            shortcut={shortcuts.attach}
+            onAction={async () => {
+              const succeeded = await runAction(
+                "Opening terminal",
+                () => launchHerdrInTerminal(["agent", "attach", target], { target: targetRef }),
+                {
+                  success: "Terminal Opened",
+                },
+              );
+              if (succeeded) await closeMainWindow({ clearRootSearch: true });
+            }}
+          />
+        )}
       </ActionPanel.Section>
       <ActionPanel.Section title="Manage">
         <Action.Push
           title="Rename Agent"
           icon={Icon.Pencil}
           shortcut={shortcuts.rename}
-          target={<RenameForm kind="agent" id={target} currentName={agent.name || ""} onDone={onDone} />}
+          target={
+            <RenameForm kind="agent" id={target} currentName={agent.name || ""} target={targetRef} onDone={onDone} />
+          }
         />
-        <Action.CopyToClipboard title="Copy Pane ID" content={agent.pane_id} shortcut={shortcuts.copyId} />
-        {agent.foreground_cwd || agent.cwd ? (
+        <Action.CopyToClipboard
+          title="Copy Pane ID"
+          content={agent.rawId ?? agent.pane_id}
+          shortcut={shortcuts.copyId}
+        />
+        {targetRef?.kind !== "machine" && (agent.foreground_cwd || agent.cwd) ? (
           <Action.ShowInFinder path={agent.foreground_cwd || agent.cwd || ""} shortcut={shortcuts.copyPath} />
         ) : null}
       </ActionPanel.Section>
@@ -182,35 +211,37 @@ export function WorkspaceActions({
   workspacePath,
   onDone,
 }: {
-  workspace: WorkspaceInfo;
+  workspace: Targeted<WorkspaceInfo>;
   workspacePath?: string;
   onDone?: () => void | Promise<void>;
 }) {
+  const targetRef = workspace.target;
+  const rawWorkspaceId = workspace.rawWorkspaceId ?? workspace.workspace_id;
   return (
     <ActionPanel>
       <Action
         title="Focus Workspace"
         icon={Icon.BullsEye}
-        onAction={() => focus("workspace", workspace.workspace_id, onDone)}
+        onAction={() => focus("workspace", rawWorkspaceId, targetRef, onDone)}
       />
       <ActionPanel.Section title="Create">
         <Action.Push
           title="Create Tab"
           icon={Icon.Plus}
           shortcut={shortcuts.create}
-          target={<CreateTabForm workspaceId={workspace.workspace_id} onDone={onDone} />}
+          target={<CreateTabForm workspaceId={rawWorkspaceId} target={targetRef} onDone={onDone} />}
         />
         <Action.Push
           title="Create Workspace"
           icon={Icon.Folder}
           shortcut={shortcuts.createWorkspace}
-          target={<CreateWorkspaceForm onDone={onDone} />}
+          target={<CreateWorkspaceForm target={targetRef} onDone={onDone} />}
         />
         <Action.Push
           title="Create Git Worktree"
           icon={Icon.Hammer}
           shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
-          target={<CreateWorktreeForm initialWorkspaceId={workspace.workspace_id} onDone={onDone} />}
+          target={<CreateWorktreeForm initialWorkspaceId={rawWorkspaceId} target={targetRef} onDone={onDone} />}
         />
       </ActionPanel.Section>
       <ActionPanel.Section title="Manage">
@@ -219,15 +250,17 @@ export function WorkspaceActions({
           icon={Icon.Pencil}
           shortcut={shortcuts.rename}
           target={
-            <RenameForm kind="workspace" id={workspace.workspace_id} currentName={workspace.label} onDone={onDone} />
+            <RenameForm
+              kind="workspace"
+              id={rawWorkspaceId}
+              currentName={workspace.label}
+              target={targetRef}
+              onDone={onDone}
+            />
           }
         />
-        <Action.CopyToClipboard
-          title="Copy Workspace ID"
-          content={workspace.workspace_id}
-          shortcut={shortcuts.copyId}
-        />
-        {workspace.worktree?.checkout_path || workspacePath ? (
+        <Action.CopyToClipboard title="Copy Workspace ID" content={rawWorkspaceId} shortcut={shortcuts.copyId} />
+        {targetRef?.kind !== "machine" && (workspace.worktree?.checkout_path || workspacePath) ? (
           <Action.ShowInFinder
             path={workspace.worktree?.checkout_path || workspacePath || ""}
             shortcut={shortcuts.copyPath}
@@ -238,7 +271,7 @@ export function WorkspaceActions({
           icon={Icon.Trash}
           style={Action.Style.Destructive}
           shortcut={shortcuts.delete}
-          onAction={() => closeResource("workspace", workspace.workspace_id, workspace.label, onDone)}
+          onAction={() => closeResource("workspace", rawWorkspaceId, workspace.label, targetRef, onDone)}
         />
       </ActionPanel.Section>
       <UtilityActions onRefresh={onDone} />
@@ -246,23 +279,25 @@ export function WorkspaceActions({
   );
 }
 
-export function TabActions({ tab, onDone }: { tab: TabInfo; onDone?: () => void | Promise<void> }) {
+export function TabActions({ tab, onDone }: { tab: Targeted<TabInfo>; onDone?: () => void | Promise<void> }) {
+  const targetRef = tab.target;
+  const rawTabId = tab.rawTabId ?? tab.tab_id;
   return (
     <ActionPanel>
-      <Action title="Focus Tab" icon={Icon.BullsEye} onAction={() => focus("tab", tab.tab_id, onDone)} />
+      <Action title="Focus Tab" icon={Icon.BullsEye} onAction={() => focus("tab", rawTabId, targetRef, onDone)} />
       <Action.Push
         title="Rename Tab"
         icon={Icon.Pencil}
         shortcut={shortcuts.rename}
-        target={<RenameForm kind="tab" id={tab.tab_id} currentName={tab.label} onDone={onDone} />}
+        target={<RenameForm kind="tab" id={rawTabId} currentName={tab.label} target={targetRef} onDone={onDone} />}
       />
-      <Action.CopyToClipboard title="Copy Tab ID" content={tab.tab_id} shortcut={shortcuts.copyId} />
+      <Action.CopyToClipboard title="Copy Tab ID" content={rawTabId} shortcut={shortcuts.copyId} />
       <Action
         title="Close Tab"
         icon={Icon.Trash}
         style={Action.Style.Destructive}
         shortcut={shortcuts.delete}
-        onAction={() => closeResource("tab", tab.tab_id, tab.label, onDone)}
+        onAction={() => closeResource("tab", rawTabId, tab.label, targetRef, onDone)}
       />
       <UtilityActions onRefresh={onDone} />
     </ActionPanel>
@@ -274,41 +309,43 @@ export function PaneActions({
   agents,
   onDone,
 }: {
-  pane: PaneInfo;
-  agents: AgentInfo[];
+  pane: Targeted<PaneInfo>;
+  agents: Array<Targeted<AgentInfo>>;
   onDone?: () => void | Promise<void>;
 }) {
-  const label = pane.label || pane.terminal_title_stripped || pane.terminal_title || pane.pane_id;
+  const targetRef = pane.target;
+  const rawPaneId = pane.rawId ?? pane.pane_id;
+  const label = pane.label || pane.terminal_title_stripped || pane.terminal_title || rawPaneId;
   const agent = agents.find((candidate) => candidate.pane_id === pane.pane_id);
-  if (agent) return <AgentActions agent={agent} agents={agents} onDone={onDone} />;
+  if (agent) return <AgentActions agent={agent} agents={agents} target={targetRef} onDone={onDone} />;
 
   return (
     <ActionPanel>
-      <Action title="Focus Pane" icon={Icon.BullsEye} onAction={() => focus("pane", pane.pane_id, onDone)} />
+      <Action title="Focus Pane" icon={Icon.BullsEye} onAction={() => focus("pane", rawPaneId, targetRef, onDone)} />
       <Action.Push
         title="View Live Output"
         icon={Icon.Eye}
         shortcut={shortcuts.output}
-        target={<PaneOutput target={pane.pane_id} title={label} />}
+        target={<PaneOutput target={rawPaneId} targetRef={targetRef} title={label} />}
       />
       <Action.Push
         title="Run Command"
         icon={Icon.Terminal}
         shortcut={Keyboard.Shortcut.Common.Edit}
-        target={<RunCommandForm paneId={pane.pane_id} onDone={onDone} />}
+        target={<RunCommandForm paneId={rawPaneId} target={targetRef} onDone={onDone} />}
       />
       <Action.Push
         title="Start Agent"
         icon={Icon.Person}
         shortcut={shortcuts.startAgent}
-        target={<StartAgentForm initialPaneId={pane.pane_id} onDone={onDone} />}
+        target={<StartAgentForm initialPaneId={rawPaneId} target={targetRef} onDone={onDone} />}
       />
       <ActionPanel.Section title="Layout">
         <Action.Push
           title="Split Pane"
           icon={Icon.Sidebar}
           shortcut={{ modifiers: ["cmd"], key: "d" }}
-          target={<SplitPaneForm paneId={pane.pane_id} onDone={onDone} />}
+          target={<SplitPaneForm paneId={rawPaneId} target={targetRef} onDone={onDone} />}
         />
         <Action
           title="Toggle Zoom"
@@ -317,7 +354,10 @@ export function PaneActions({
           onAction={() =>
             runAction(
               "Toggling pane zoom",
-              () => runHerdr(["pane", "zoom", pane.pane_id, "--toggle"]).then(() => undefined),
+              () =>
+                runHerdr(["pane", "zoom", rawPaneId, "--toggle"], targetRef ? { target: targetRef } : {}).then(
+                  () => undefined,
+                ),
               { success: "Pane Zoom Toggled", onSuccess: onDone },
             )
           }
@@ -328,7 +368,9 @@ export function PaneActions({
               key={key}
               title={`Send ${key}`}
               onAction={() =>
-                runAction(`Sending ${key}`, () => sendPaneKeys(pane.pane_id, [key]), { success: `${key} Sent` })
+                runAction(`Sending ${key}`, () => sendPaneKeys(rawPaneId, [key], targetRef), {
+                  success: `${key} Sent`,
+                })
               }
             />
           ))}
@@ -339,10 +381,12 @@ export function PaneActions({
           title="Rename Pane"
           icon={Icon.Pencil}
           shortcut={shortcuts.rename}
-          target={<RenameForm kind="pane" id={pane.pane_id} currentName={pane.label || ""} onDone={onDone} />}
+          target={
+            <RenameForm kind="pane" id={rawPaneId} currentName={pane.label || ""} target={targetRef} onDone={onDone} />
+          }
         />
-        <Action.CopyToClipboard title="Copy Pane ID" content={pane.pane_id} shortcut={shortcuts.copyId} />
-        {pane.foreground_cwd || pane.cwd ? (
+        <Action.CopyToClipboard title="Copy Pane ID" content={rawPaneId} shortcut={shortcuts.copyId} />
+        {targetRef?.kind !== "machine" && (pane.foreground_cwd || pane.cwd) ? (
           <Action.ShowInFinder path={pane.foreground_cwd || pane.cwd || ""} shortcut={shortcuts.copyPath} />
         ) : null}
         <Action
@@ -350,7 +394,7 @@ export function PaneActions({
           icon={Icon.Trash}
           style={Action.Style.Destructive}
           shortcut={shortcuts.delete}
-          onAction={() => closeResource("pane", pane.pane_id, label, onDone)}
+          onAction={() => closeResource("pane", rawPaneId, label, targetRef, onDone)}
         />
       </ActionPanel.Section>
       <UtilityActions onRefresh={onDone} />

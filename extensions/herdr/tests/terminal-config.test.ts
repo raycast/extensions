@@ -45,9 +45,7 @@ describe("expandCustomLauncher", () => {
   });
 
   it("rejects {args} embedded inside a larger word", () => {
-    expect(() => expandCustomLauncher(`sh -c "{herdr} {args}"`, "/opt/herdr", ["attach"])).toThrow(
-      "standalone word",
-    );
+    expect(() => expandCustomLauncher(`sh -c "{herdr} {args}"`, "/opt/herdr", ["attach"])).toThrow("standalone word");
   });
 
   it("requires a command placeholder", () => {

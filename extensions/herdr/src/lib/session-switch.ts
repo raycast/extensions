@@ -115,7 +115,7 @@ export async function switchToSession(target: string, options: SwitchOptions = {
   const kill = options.kill ?? ((pid, signal) => process.kill(pid, signal));
   const previous = await resolveSession();
 
-  if ((await focusExistingHerdrClient(target)) === "focused") {
+  if ((await focusExistingHerdrClient(target, { local: true })) === "focused") {
     await setSelectedSession(target);
     return { outcome: "revealed", previous, detached: 0 };
   }
@@ -139,6 +139,7 @@ export async function switchToSession(target: string, options: SwitchOptions = {
 
   const launched = await launchHerdrInTerminal(["session", "attach", target], {
     includeSession: false,
+    local: true,
     windowId: location.status === "found" ? location.windowId : undefined,
     wezTermListing: location.status === "found" ? location.listing : undefined,
   });

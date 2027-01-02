@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { markdownCode, parseEnvironment, parseIntegrationStatus, parseShellWords, shellQuote } from "../src/lib/parsers";
+import {
+  markdownCode,
+  parseEnvironment,
+  parseIntegrationStatus,
+  parseShellWords,
+  shellQuote,
+} from "../src/lib/parsers";
 
 describe("parseEnvironment", () => {
   it("accepts lines, comments, and values containing equals", () => {

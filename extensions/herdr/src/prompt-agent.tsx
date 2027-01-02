@@ -1,17 +1,22 @@
 import type { LaunchProps } from "@raycast/api";
 import { PromptAgentForm } from "./components/prompt-agent-form";
-import { useHerdrSnapshot } from "./hooks/use-herdr-snapshot";
+import { useAggregateSnapshot } from "./hooks/use-aggregate-snapshot";
+import { resolvePromptAgent } from "./lib/prompt-target";
 import { ErrorView } from "./lib/ui";
 
-type Props = LaunchProps<{ arguments: Arguments.PromptAgent; launchContext: { paneId?: string } }>;
+type Props = LaunchProps<{ arguments: Arguments.PromptAgent; launchContext: { paneId?: string; targetKey?: string } }>;
 
 export default function Command(props: Props) {
-  const snapshot = useHerdrSnapshot();
+  const snapshot = useAggregateSnapshot();
   if (snapshot.error && !snapshot.data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
+
+  const agents = snapshot.data?.agents || [];
+  const initialAgent = resolvePromptAgent(agents, props.launchContext);
+
   return (
     <PromptAgentForm
-      agents={snapshot.data?.agents || []}
-      initialAgentId={props.launchContext?.paneId}
+      agents={agents}
+      initialAgentId={initialAgent?.pane_id}
       initialPrompt={props.arguments.prompt || ""}
       onSent={snapshot.revalidate}
     />

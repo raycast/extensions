@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useCachedPromise } from "@raycast/utils";
-import { getSnapshot } from "../lib/herdr";
+import { getSnapshot, selectedMachine, targetId } from "../lib/herdr";
 import { getRefreshIntervalMs } from "../lib/preferences";
 import { pinSession, resolveStoredSession } from "../lib/session-selection";
 import type { HerdrSnapshot } from "../lib/types";
@@ -14,35 +14,37 @@ export function useSelectedSession() {
   return useCachedPromise(() => resolveStoredSession(), [], { keepPreviousData: true });
 }
 
-interface SessionSnapshot {
-  session?: string;
+interface TargetSnapshot {
+  targetKey?: string;
   snapshot: HerdrSnapshot;
 }
 
 /**
- * The Snapshot only when it belongs to `session`. The cache keeps the previous
- * Session's data while the next one loads, and rendering that as if it were this
- * Session showed one Session's resources under another Session's name.
+ * The Snapshot only when it belongs to `targetKey`. The cache keeps the previous
+ * target's data while the next one loads, and rendering that as if it were this
+ * target showed one machine/session's resources under another's name.
  */
-export function snapshotOfSession(data: SessionSnapshot | undefined, session?: string): HerdrSnapshot | undefined {
-  return data && data.session === session ? data.snapshot : undefined;
+export function snapshotOfSession(data: TargetSnapshot | undefined, targetKey?: string): HerdrSnapshot | undefined {
+  return data && data.targetKey === targetKey ? data.snapshot : undefined;
 }
 
 export function useHerdrSnapshot() {
   const selected = useSelectedSession();
   const session = selected.data;
+  const machine = selectedMachine();
+  const target = machine ?? session;
+  const key = target === undefined ? undefined : targetId(target);
   // Aborting the in-flight snapshot on revalidate keeps refresh ticks from
   // stacking subprocesses behind a slow server.
   const abortable = useRef<AbortController>(null);
-  // The session is an argument rather than read inside the closure, so the
-  // cache is keyed per session, and the result carries the session it is for.
+  // A machine profile owns a different session namespace from local sessions.
   const result = useCachedPromise(
-    async (target: string | undefined): Promise<SessionSnapshot> => ({
-      session: target,
+    async (targetKey: string | undefined): Promise<TargetSnapshot> => ({
+      targetKey,
       snapshot: await getSnapshot(abortable.current?.signal, target),
     }),
-    [session],
-    { keepPreviousData: true, abortable, execute: session !== undefined },
+    [key],
+    { keepPreviousData: true, abortable, execute: key !== undefined },
   );
   const interval = getRefreshIntervalMs();
 
@@ -63,15 +65,14 @@ export function useHerdrSnapshot() {
     return pinSession(session);
   }, [session]);
 
-  // A hook that is not executing reports itself as not loading, so the session
-  // lookup carries both the loading state and its own failure: without it a
-  // rejected lookup rendered an empty list with no error.
-  const data = snapshotOfSession(result.data, session);
+  // A hook that is not executing reports itself as not loading, so the target
+  // lookup carries both the loading state and its own failure.
+  const data = snapshotOfSession(result.data, key);
   return {
     ...result,
     data,
-    session,
-    isLoading: selected.isLoading || result.isLoading || (session !== undefined && data === undefined && !result.error),
+    session: target,
+    isLoading: selected.isLoading || result.isLoading || (key !== undefined && data === undefined && !result.error),
     error: result.error ?? selected.error,
   };
 }

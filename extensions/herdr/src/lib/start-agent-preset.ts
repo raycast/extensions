@@ -1,5 +1,5 @@
 import type { AgentDestination } from "./agent-destination";
-import { AGENT_KINDS, type AgentKind } from "./types";
+import { AGENT_KINDS, type AgentKind, type HerdrTarget } from "./types";
 
 export interface StartAgentPreset {
   kind?: AgentKind;
@@ -9,6 +9,8 @@ export interface StartAgentPreset {
   arguments?: string;
   prompt?: string;
   focusAfter?: boolean;
+  /** Full target identity. Raw pane/tab IDs only mean something on this server. */
+  target?: HerdrTarget;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,6 +30,15 @@ function isDestination(value: unknown): value is AgentDestination {
   );
 }
 
+function isTarget(value: unknown): value is HerdrTarget {
+  if (!isRecord(value) || typeof value.key !== "string" || typeof value.label !== "string") return false;
+  if (value.kind === "local") return typeof value.session === "string";
+  if (value.kind !== "machine") return false;
+  return (
+    typeof value.session === "string" && typeof value.machineId === "string" && typeof value.machineTarget === "string"
+  );
+}
+
 export function normalizeStartAgentPreset(value: unknown): StartAgentPreset {
   if (!isRecord(value)) return {};
 
@@ -39,6 +50,7 @@ export function normalizeStartAgentPreset(value: unknown): StartAgentPreset {
   if (typeof value.arguments === "string") preset.arguments = value.arguments;
   if (typeof value.prompt === "string") preset.prompt = value.prompt;
   if (typeof value.focusAfter === "boolean") preset.focusAfter = value.focusAfter;
+  if (isTarget(value.target)) preset.target = value.target;
   return preset;
 }
 

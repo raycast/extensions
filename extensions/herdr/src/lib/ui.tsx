@@ -135,7 +135,7 @@ function SessionStoppedView({ session, onRetry }: { session: string; onRetry?: (
               onAction={async () => {
                 const succeeded = await runAction(
                   "Starting session",
-                  () => launchHerdrInTerminal(["session", "attach", session], { includeSession: false }),
+                  () => launchHerdrInTerminal(["session", "attach", session], { includeSession: false, local: true }),
                   { success: "Terminal Opened" },
                 );
                 if (succeeded) await closeMainWindow({ clearRootSearch: true });

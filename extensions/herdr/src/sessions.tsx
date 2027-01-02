@@ -33,7 +33,7 @@ export default function Command() {
       async () => {
         // Selected only once the terminal has the client, so a failed attach
         // never leaves Raycast pointed at a session it cannot show.
-        await launchHerdrInTerminal(["session", "attach", name], { includeSession: false, ...options });
+        await launchHerdrInTerminal(["session", "attach", name], { includeSession: false, local: true, ...options });
         await setSelectedSession(name);
       },
       { success: "Terminal Opened", onSuccess: selected.revalidate },
@@ -67,7 +67,7 @@ export default function Command() {
       return;
     await runAction(
       "Stopping session",
-      () => runHerdr(["session", "stop", name, "--json"], { session: "" }).then(() => undefined),
+      () => runHerdr(["session", "stop", name, "--json"], { session: "", local: true }).then(() => undefined),
       {
         success: "Session Stopped",
         onSuccess: sessions.revalidate,
@@ -87,7 +87,7 @@ export default function Command() {
     await runAction(
       "Deleting session",
       async () => {
-        await runHerdr(["session", "delete", name, "--json"], { session: "" });
+        await runHerdr(["session", "delete", name, "--json"], { session: "", local: true });
         await clearSelectedSessionIf(name);
       },
       {

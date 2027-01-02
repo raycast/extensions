@@ -1,19 +1,30 @@
 import { Action, ActionPanel, Form, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
 import { useState } from "react";
+import { useAggregateSnapshot } from "../hooks/use-aggregate-snapshot";
 import { useHerdrSnapshot } from "../hooks/use-herdr-snapshot";
+import { findTarget } from "../lib/aggregate";
 import { runHerdr } from "../lib/herdr";
+import type { HerdrTarget } from "../lib/types";
 import { ErrorView, runAction } from "../lib/ui";
 
 export function CreateWorktreeForm({
   initialWorkspaceId,
+  target,
   onDone,
 }: {
   initialWorkspaceId?: string;
+  target?: HerdrTarget;
   onDone?: () => void | Promise<void>;
 }) {
-  const snapshot = useHerdrSnapshot();
+  const single = useHerdrSnapshot();
+  const aggregate = useAggregateSnapshot();
+  const effectiveTarget = target && aggregate.data ? findTarget(aggregate.data.targets, target) : target;
+  const snapshot = target ? aggregate : single;
   const { pop } = useNavigation();
   const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId || "");
+  const data = target
+    ? aggregate.data?.snapshots.find((item) => item.target.key === effectiveTarget?.key)?.snapshot
+    : single.data;
   const [branch, setBranch] = useState("");
   const [base, setBase] = useState("");
   const [path, setPath] = useState("");
@@ -21,8 +32,20 @@ export function CreateWorktreeForm({
   const [focus, setFocus] = useState(true);
   const [branchError, setBranchError] = useState<string>();
 
-  if (snapshot.error && !snapshot.data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
-  const workspaces = (snapshot.data?.workspaces || []).filter((workspace) => workspace.worktree);
+  if (target && !data && aggregate.isLoading) return <Form navigationTitle="Create Git Worktree" isLoading />;
+  if (target && !data) {
+    return (
+      <ErrorView
+        error={
+          aggregate.errors.find((item) => item.target.key === effectiveTarget?.key)?.cause ??
+          new Error(`${target.label} is unavailable`)
+        }
+        onRetry={aggregate.revalidate}
+      />
+    );
+  }
+  if (snapshot.error && !data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
+  const workspaces = (data?.workspaces || []).filter((workspace) => workspace.worktree);
   const selectedWorkspace = workspaceId || workspaces[0]?.workspace_id || "";
 
   async function submit() {
@@ -42,7 +65,7 @@ export function CreateWorktreeForm({
         if (path.trim()) args.push("--path", path.trim());
         if (label.trim()) args.push("--label", label.trim());
         args.push(focus ? "--focus" : "--no-focus");
-        await runHerdr(args, { timeout: 120_000 });
+        await runHerdr(args, { timeout: 120_000, ...(target ? { target: effectiveTarget ?? target } : {}) });
       },
       { success: "Worktree Created", onSuccess: onDone },
     );

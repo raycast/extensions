@@ -1,5 +1,12 @@
 # Changelog
 
+## [Saved Machines] - {PR_MERGE_DATE}
+
+- Add a Saved Machine preference for targeting a Herdr SSH machine profile from the dashboard, agent commands, menu bar, and quick actions. Local remains the default.
+- Aggregate Local and all enabled saved machines in Dashboard, Manage Agents, Manage Git Worktrees, Prompt Agent, and the menu bar. Rows carry a machine tag, and actions route to the machine that owns the workspace, tab, pane, or agent. Unavailable targets are shown without hiding healthy ones, and targeted Quicklinks/prompts preserve machine identity.
+- Open Herdr attaches to the saved machine's SSH target and session. Session management, local integrations, and local-only plugin/install actions are guarded while a machine is selected.
+- Use remote path fields instead of local file pickers in machine mode, and keep machine snapshots separate from local session snapshots.
+
 ## [Session Selection and Switching] - 2026-09-13
 
 - Select the session every command controls from Manage Sessions. Attaching a session selects it, Dashboard and Manage Agents name the session in their search bar, and a stopped selected session is shown as stopped with actions to start it or choose another instead of falling back to the default session.

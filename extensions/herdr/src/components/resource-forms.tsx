@@ -2,18 +2,25 @@ import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from
 import { useState } from "react";
 import { runHerdr, runInPane } from "../lib/herdr";
 import { parseEnvironment } from "../lib/parsers";
+import type { HerdrTarget } from "../lib/types";
 import { runAction } from "../lib/ui";
+import { DirectoryField } from "./directory-field";
 
 interface DoneProps {
   onDone?: () => void | Promise<void>;
+}
+
+interface TargetProps {
+  target?: HerdrTarget;
 }
 
 export function RenameForm({
   kind,
   id,
   currentName,
+  target,
   onDone,
-}: DoneProps & { kind: "workspace" | "tab" | "pane" | "agent"; id: string; currentName: string }) {
+}: DoneProps & TargetProps & { kind: "workspace" | "tab" | "pane" | "agent"; id: string; currentName: string }) {
   const { pop } = useNavigation();
   const [name, setName] = useState(currentName);
   const [error, setError] = useState<string>();
@@ -27,7 +34,7 @@ export function RenameForm({
     const success = await runAction(
       `Renaming ${kind}`,
       async () => {
-        await runHerdr([kind, "rename", id, value]);
+        await runHerdr([kind, "rename", id, value], target ? { target } : {});
       },
       { success: `${kind[0].toUpperCase()}${kind.slice(1)} Renamed`, onSuccess: onDone },
     );
@@ -58,7 +65,7 @@ export function RenameForm({
   );
 }
 
-export function CreateTabForm({ workspaceId, onDone }: DoneProps & { workspaceId: string }) {
+export function CreateTabForm({ workspaceId, target, onDone }: DoneProps & TargetProps & { workspaceId: string }) {
   const { pop } = useNavigation();
   const [label, setLabel] = useState("");
   const [cwd, setCwd] = useState<string[]>([]);
@@ -74,7 +81,7 @@ export function CreateTabForm({ workspaceId, onDone }: DoneProps & { workspaceId
         if (cwd[0]) args.push("--cwd", cwd[0]);
         for (const value of parseEnvironment(environment)) args.push("--env", value);
         args.push(focus ? "--focus" : "--no-focus");
-        await runHerdr(args);
+        await runHerdr(args, target ? { target } : {});
       },
       { success: "Tab Created", onSuccess: onDone },
     );
@@ -98,15 +105,7 @@ export function CreateTabForm({ workspaceId, onDone }: DoneProps & { workspaceId
         onChange={setLabel}
         autoFocus
       />
-      <Form.FilePicker
-        id="cwd"
-        title="Working Directory"
-        value={cwd}
-        onChange={setCwd}
-        allowMultipleSelection={false}
-        canChooseDirectories
-        canChooseFiles={false}
-      />
+      <DirectoryField id="cwd" title="Working Directory" value={cwd} onChange={setCwd} target={target} />
       <Form.TextArea
         id="environment"
         title="Environment"
@@ -119,7 +118,7 @@ export function CreateTabForm({ workspaceId, onDone }: DoneProps & { workspaceId
   );
 }
 
-export function SplitPaneForm({ paneId, onDone }: DoneProps & { paneId: string }) {
+export function SplitPaneForm({ paneId, target, onDone }: DoneProps & TargetProps & { paneId: string }) {
   const { pop } = useNavigation();
   const [direction, setDirection] = useState("right");
   const [ratio, setRatio] = useState("0.5");
@@ -140,7 +139,7 @@ export function SplitPaneForm({ paneId, onDone }: DoneProps & { paneId: string }
         if (cwd[0]) args.push("--cwd", cwd[0]);
         for (const value of parseEnvironment(environment)) args.push("--env", value);
         args.push(focus ? "--focus" : "--no-focus");
-        await runHerdr(args);
+        await runHerdr(args, target ? { target } : {});
       },
       { success: "Pane Split", onSuccess: onDone },
     );
@@ -165,15 +164,7 @@ export function SplitPaneForm({ paneId, onDone }: DoneProps & { paneId: string }
         <Form.Dropdown.Item value="0.5" title="One Half" />
         <Form.Dropdown.Item value="0.667" title="Two Thirds" />
       </Form.Dropdown>
-      <Form.FilePicker
-        id="cwd"
-        title="Working Directory"
-        value={cwd}
-        onChange={setCwd}
-        allowMultipleSelection={false}
-        canChooseDirectories
-        canChooseFiles={false}
-      />
+      <DirectoryField id="cwd" title="Working Directory" value={cwd} onChange={setCwd} target={target} />
       <Form.TextArea
         id="environment"
         title="Environment"
@@ -186,7 +177,7 @@ export function SplitPaneForm({ paneId, onDone }: DoneProps & { paneId: string }
   );
 }
 
-export function RunCommandForm({ paneId, onDone }: DoneProps & { paneId: string }) {
+export function RunCommandForm({ paneId, target, onDone }: DoneProps & TargetProps & { paneId: string }) {
   const { pop } = useNavigation();
   const [command, setCommand] = useState("");
   const [error, setError] = useState<string>();
@@ -197,7 +188,7 @@ export function RunCommandForm({ paneId, onDone }: DoneProps & { paneId: string 
       setError("Enter a command.");
       return;
     }
-    const success = await runAction("Running command", () => runInPane(paneId, value), {
+    const success = await runAction("Running command", () => runInPane(paneId, value, target), {
       success: "Command Sent",
       onSuccess: onDone,
     });

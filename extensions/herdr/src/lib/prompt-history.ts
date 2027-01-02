@@ -1,6 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import { agentName } from "./agent-appearance";
-import type { AgentInfo, PromptHistoryItem } from "./types";
+import type { AgentInfo, HerdrTarget, PromptHistoryItem } from "./types";
 
 // Entries under the v1 key may hold a raw display_agent glyph as the stored
 // agent label, so they are abandoned rather than migrated.
@@ -18,7 +18,12 @@ export async function getPromptHistory(): Promise<PromptHistoryItem[]> {
   }
 }
 
-export async function addPromptHistory(agent: AgentInfo, target: string, text: string): Promise<void> {
+export async function addPromptHistory(
+  agent: AgentInfo,
+  target: string,
+  text: string,
+  targetRef?: HerdrTarget,
+): Promise<void> {
   const history = await getPromptHistory();
   const item: PromptHistoryItem = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -26,9 +31,13 @@ export async function addPromptHistory(agent: AgentInfo, target: string, text: s
     target,
     agent: agentName(agent),
     kind: agent.agent,
+    targetKey: targetRef?.key,
+    targetLabel: targetRef?.label,
     createdAt: new Date().toISOString(),
   };
-  const deduplicated = history.filter((entry) => entry.text !== text || entry.target !== target);
+  const deduplicated = history.filter(
+    (entry) => entry.text !== text || entry.target !== target || entry.targetKey !== targetRef?.key,
+  );
   await LocalStorage.setItem(STORAGE_KEY, JSON.stringify([item, ...deduplicated].slice(0, MAX_HISTORY)));
 }
 

@@ -2,9 +2,11 @@ import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { runHerdr } from "../lib/herdr";
 import { parseEnvironment } from "../lib/parsers";
+import type { HerdrTarget } from "../lib/types";
 import { runAction } from "../lib/ui";
+import { DirectoryField } from "./directory-field";
 
-export function CreateWorkspaceForm({ onDone }: { onDone?: () => void | Promise<void> }) {
+export function CreateWorkspaceForm({ target, onDone }: { target?: HerdrTarget; onDone?: () => void | Promise<void> }) {
   const { pop } = useNavigation();
   const [cwd, setCwd] = useState<string[]>([]);
   const [label, setLabel] = useState("");
@@ -20,7 +22,7 @@ export function CreateWorkspaceForm({ onDone }: { onDone?: () => void | Promise<
         if (label.trim()) args.push("--label", label.trim());
         for (const value of parseEnvironment(environment)) args.push("--env", value);
         args.push(focus ? "--focus" : "--no-focus");
-        await runHerdr(args);
+        await runHerdr(args, target ? { target } : {});
       },
       { success: "Workspace Created", onSuccess: onDone },
     );
@@ -36,16 +38,7 @@ export function CreateWorkspaceForm({ onDone }: { onDone?: () => void | Promise<
         </ActionPanel>
       }
     >
-      <Form.FilePicker
-        id="cwd"
-        title="Project Directory"
-        value={cwd}
-        onChange={setCwd}
-        allowMultipleSelection={false}
-        canChooseDirectories
-        canChooseFiles={false}
-        autoFocus
-      />
+      <DirectoryField id="cwd" title="Project Directory" value={cwd} onChange={setCwd} target={target} autoFocus />
       <Form.TextField
         id="label"
         title="Label"

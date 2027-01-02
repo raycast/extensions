@@ -112,10 +112,12 @@ describe("pinSession", () => {
 describe("snapshotOfSession", () => {
   const snapshot = { workspaces: [], tabs: [], panes: [], agents: [] } as never;
 
-  it("returns the snapshot only for the session it was read from", () => {
-    expect(snapshotOfSession({ session: "tmp-a", snapshot }, "tmp-a")).toBe(snapshot);
-    expect(snapshotOfSession({ session: "tmp-a", snapshot }, "tmp-b")).toBeUndefined();
-    expect(snapshotOfSession(undefined, "tmp-a")).toBeUndefined();
+  it("returns the snapshot only for the target it was read from", () => {
+    expect(snapshotOfSession({ targetKey: "session:tmp-a", snapshot }, "session:tmp-a")).toBe(snapshot);
+    expect(snapshotOfSession({ targetKey: "session:tmp-a", snapshot }, "session:tmp-b")).toBeUndefined();
+    expect(snapshotOfSession({ targetKey: "machine:mbpr", snapshot }, "machine:mbpr")).toBe(snapshot);
+    expect(snapshotOfSession({ targetKey: "machine:mbpr", snapshot }, "session:default")).toBeUndefined();
+    expect(snapshotOfSession(undefined, "session:tmp-a")).toBeUndefined();
   });
 });
 

@@ -3,10 +3,10 @@ import { useCachedPromise } from "@raycast/utils";
 import { agentIcon, agentTitle } from "./lib/agent-appearance";
 import { runHerdr } from "./lib/herdr";
 import { parseIntegrationStatus } from "./lib/parsers";
-import { runAction, shortcuts } from "./lib/ui";
+import { ErrorView, runAction, shortcuts } from "./lib/ui";
 
 async function getIntegrations() {
-  const output = await runHerdr(["integration", "status"]);
+  const output = await runHerdr(["integration", "status"], { local: true });
   return parseIntegrationStatus(output);
 }
 
@@ -33,10 +33,18 @@ export default function Command() {
       }))
     )
       return;
-    await runAction(`Uninstalling ${name}`, () => runHerdr(["integration", "uninstall", name]).then(() => undefined), {
-      success: `${name} Integration Removed`,
-      onSuccess: integrations.revalidate,
-    });
+    await runAction(
+      `Uninstalling ${name}`,
+      () => runHerdr(["integration", "uninstall", name], { local: true }).then(() => undefined),
+      {
+        success: `${name} Integration Removed`,
+        onSuccess: integrations.revalidate,
+      },
+    );
+  }
+
+  if (integrations.error && !integrations.data) {
+    return <ErrorView error={integrations.error} onRetry={integrations.revalidate} />;
   }
 
   return (
@@ -65,7 +73,8 @@ export default function Command() {
                   onAction={() =>
                     runAction(
                       `Installing ${integration.name}`,
-                      () => runHerdr(["integration", "install", integration.name]).then(() => undefined),
+                      () =>
+                        runHerdr(["integration", "install", integration.name], { local: true }).then(() => undefined),
                       {
                         success: `${integration.name} Integration Installed`,
                         onSuccess: integrations.revalidate,
@@ -81,7 +90,8 @@ export default function Command() {
                   onAction={() =>
                     runAction(
                       `Reinstalling ${integration.name}`,
-                      () => runHerdr(["integration", "install", integration.name]).then(() => undefined),
+                      () =>
+                        runHerdr(["integration", "install", integration.name], { local: true }).then(() => undefined),
                       {
                         success: `${integration.name} Integration Reinstalled`,
                         onSuccess: integrations.revalidate,
