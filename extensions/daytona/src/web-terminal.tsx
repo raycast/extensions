@@ -1,30 +1,17 @@
 import { Action, ActionPanel, Clipboard, Form, Toast, open, showToast } from "@raycast/api";
-import { getDaytonaErrorMessage } from "./daytona-client";
-import { useDaytonaClient, useSandboxList } from "./use-sandbox-list";
+import { createDaytonaClient } from "./daytona-client";
+import { getWebTerminalUrl } from "./dashboard-url";
+import { setToastFailure } from "./daytona-toast";
+import { startSandbox } from "./sandbox-lifecycle";
+import { useSandboxList } from "./use-sandbox-list";
 
 type FormValues = {
   sandboxId: string;
-  expiresInSeconds?: string;
   autoStart?: boolean;
 };
 
-const WEB_TERMINAL_PORT = 22222;
-
 export default function WebTerminalCommand() {
-  const daytona = useDaytonaClient();
   const { sandboxes, isLoading: isLoadingSandboxes, loadingError, loadSandboxes } = useSandboxList();
-
-  function parseExpiresInSeconds(rawValue: string | undefined): number {
-    const trimmed = rawValue?.trim();
-    if (!trimmed) return 3600;
-
-    const value = Number(trimmed);
-    if (!Number.isInteger(value) || value < 1 || value > 86400) {
-      throw new Error("Expiration must be an integer between 1 and 86400 seconds");
-    }
-
-    return value;
-  }
 
   async function handleSubmit(values: FormValues) {
     if (isLoadingSandboxes) {
@@ -40,7 +27,7 @@ export default function WebTerminalCommand() {
       await showToast({
         style: Toast.Style.Failure,
         title: "No sandboxes available",
-        message: "Create a sandbox first, then try again.",
+        message: "Create a sandbox first, then try again. Daytona v0 sandboxes are not listed.",
       });
       return;
     }
@@ -51,31 +38,31 @@ export default function WebTerminalCommand() {
     });
 
     try {
-      const sandbox = await daytona.get(values.sandboxId);
-      await sandbox.refreshData();
+      const sandbox = await createDaytonaClient().get(values.sandboxId);
 
-      if (values.autoStart && sandbox.state?.toString().toLowerCase() !== "started") {
+      if (values.autoStart && sandbox.state !== "started") {
         toast.title = "Starting sandbox";
-        await sandbox.start();
+
+        if (!(await startSandbox(sandbox))) {
+          toast.style = Toast.Style.Success;
+          toast.title = "Sandbox is waiting to start";
+          toast.message = "Open the web terminal once it has started";
+          return;
+        }
       }
 
-      const signedPreview = await sandbox.getSignedPreviewUrl(
-        WEB_TERMINAL_PORT,
-        parseExpiresInSeconds(values.expiresInSeconds),
-      );
-      await open(signedPreview.url);
+      const url = getWebTerminalUrl(sandbox.id);
+      await open(url);
 
       toast.style = Toast.Style.Success;
       toast.title = "Web terminal opened";
-      toast.message = `${sandbox.name} on port ${WEB_TERMINAL_PORT}`;
+      toast.message = sandbox.name || sandbox.id;
       toast.primaryAction = {
         title: "Copy URL",
-        onAction: () => Clipboard.copy(signedPreview.url),
+        onAction: () => Clipboard.copy(url),
       };
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to open web terminal";
-      toast.message = getDaytonaErrorMessage(error);
+      setToastFailure(toast, "Failed to open web terminal", error);
     }
   }
 
@@ -117,15 +104,9 @@ export default function WebTerminalCommand() {
         label="Start sandbox automatically if it is stopped"
         defaultValue={true}
       />
-      <Form.TextField
-        id="expiresInSeconds"
-        title="Signed URL Expiration (Seconds)"
-        defaultValue="3600"
-        placeholder="1-86400 (default 3600)"
-      />
       <Form.Description
         title="Info"
-        text="Daytona web terminal uses preview port 22222 and is opened with a signed URL for browser access."
+        text="Opens the Terminal tab of the sandbox in the Daytona dashboard. Sign in to Daytona in your browser first."
       />
     </Form>
   );

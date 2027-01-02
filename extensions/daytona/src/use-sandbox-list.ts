@@ -1,22 +1,19 @@
 import { Toast, showToast } from "@raycast/api";
-import { Sandbox } from "@daytona/sdk";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Sandbox } from "@daytona/sdk/v2";
+import { useCallback, useEffect, useState } from "react";
 import { createDaytonaClient, getDaytonaErrorMessage } from "./daytona-client";
-import { getDaytonaPreferences, resolveDaytonaApiUrl, resolveDaytonaTarget } from "./daytona-preferences";
+import { isComingUp } from "./sandbox-lifecycle";
 
 const SANDBOXES_PAGE_SIZE = 100;
 const MAX_SANDBOX_LIST_PAGES = 20;
+const POLL_INTERVAL_MS = 3000;
+const MAX_POLLED_SANDBOXES = 20;
 
-export function useDaytonaClient() {
-  const preferences = getDaytonaPreferences();
-  const apiUrl = resolveDaytonaApiUrl(preferences);
-  const target = resolveDaytonaTarget(preferences);
-
-  return useMemo(() => createDaytonaClient(preferences), [preferences.apiKey, apiUrl, target]);
+function isChanging(sandbox: Sandbox): boolean {
+  return isComingUp(sandbox) || ["stopping", "pausing", "destroying"].includes(sandbox.state);
 }
 
 export function useSandboxList() {
-  const daytona = useDaytonaClient();
   const [sandboxes, setSandboxes] = useState<Sandbox[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadingError, setLoadingError] = useState<string | null>(null);
@@ -29,7 +26,7 @@ export function useSandboxList() {
       const allSandboxes: Sandbox[] = [];
       const maxSandboxes = MAX_SANDBOX_LIST_PAGES * SANDBOXES_PAGE_SIZE;
 
-      for await (const sandbox of daytona.list({ limit: SANDBOXES_PAGE_SIZE })) {
+      for await (const sandbox of createDaytonaClient().iter({ limit: SANDBOXES_PAGE_SIZE })) {
         allSandboxes.push(sandbox);
 
         if (allSandboxes.length >= maxSandboxes) {
@@ -49,11 +46,33 @@ export function useSandboxList() {
     } finally {
       setIsLoading(false);
     }
-  }, [daytona]);
+  }, []);
+
+  // Shows the result of an action at once. The list from Daytona can be a few seconds behind.
+  const updateSandbox = useCallback((updated: Sandbox) => {
+    setSandboxes((current) =>
+      current
+        .map((sandbox) => (sandbox.id === updated.id ? updated : sandbox))
+        .filter((sandbox) => sandbox.state !== "destroyed"),
+    );
+  }, []);
 
   useEffect(() => {
     loadSandboxes();
   }, [loadSandboxes]);
 
-  return { sandboxes, isLoading, loadingError, loadSandboxes };
+  // Follow sandboxes that are changing, such as those waiting for free capacity, until they settle.
+  useEffect(() => {
+    const changing = sandboxes.filter(isChanging).slice(0, MAX_POLLED_SANDBOXES);
+    if (changing.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      await Promise.allSettled(changing.map((sandbox) => sandbox.refreshData()));
+      setSandboxes((current) => current.filter((sandbox) => sandbox.state !== "destroyed"));
+    }, POLL_INTERVAL_MS);
+
+    return () => clearTimeout(timer);
+  }, [sandboxes]);
+
+  return { sandboxes, isLoading, loadingError, loadSandboxes, updateSandbox };
 }
