@@ -1,0 +1,175 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "botd",
+  "title": "botd",
+  "description": "Talk to your botd sessions, start new ones and answer their decisions from Raycast and Raycast AI.",
+  "icon": "botd.png",
+  "author": "owen_donckers",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "sessions",
+      "title": "Sessions",
+      "subtitle": "botd",
+      "description": "List botd's sessions, read them as they run, and message them.",
+      "mode": "view"
+    },
+    {
+      "name": "new-session",
+      "title": "New Session",
+      "subtitle": "botd",
+      "description": "Start a session in a project with a first message.",
+      "mode": "view"
+    },
+    {
+      "name": "decisions",
+      "title": "Decisions",
+      "subtitle": "botd",
+      "description": "Answer the approvals and questions botd's sessions are waiting on.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "botd Status",
+      "subtitle": "botd",
+      "description": "Show running sessions and waiting decisions in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-sessions",
+      "title": "List Sessions",
+      "description": "Lists botd's sessions with their project, status, open decisions and last activity. Call this first to find a session's id."
+    },
+    {
+      "name": "read-session",
+      "title": "Read Session",
+      "description": "Reads the latest turns of one botd session: what the user asked and what the agent answered, ran and changed."
+    },
+    {
+      "name": "start-session",
+      "title": "Start Session",
+      "description": "Starts a new botd session in a project with a first message, waits for the agent's reply and returns it."
+    },
+    {
+      "name": "send-message",
+      "title": "Send Message",
+      "description": "Sends a message to an existing botd session, waits for the agent's reply and returns it."
+    },
+    {
+      "name": "list-decisions",
+      "title": "List Decisions",
+      "description": "Lists the approvals and questions botd's sessions are waiting on, with their options."
+    },
+    {
+      "name": "answer-decision",
+      "title": "Answer Decision",
+      "description": "Answers one approval that a botd session is waiting on by picking one of its options."
+    }
+  ],
+  "ai": {
+    "instructions": "botd is a daemon on the user's machine that runs coding agents (Claude Code and Codex) as sessions, each in one project folder. A session's id is a UUID; find it with list-sessions before reading or messaging one. A project is named by its title or folder path. Replies can take a while because the agent works in the project before it answers. Never answer a decision unless the user asked you to, and quote its summary back to them.",
+    "evals": [
+      {
+        "input": "@botd what are my sessions doing?",
+        "mocks": {
+          "list-sessions": [
+            {
+              "id": "0193f1c8-1f2a-7c3d-9e41-2a5b6c7d8e9f",
+              "title": "Fix flaky login test",
+              "project": "web",
+              "status": "running",
+              "openDecisions": 0,
+              "lastActivity": "2026-12-17T20:10:00Z"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-sessions"
+          }
+        ]
+      },
+      {
+        "input": "@botd ask my web project's session to also run the linter",
+        "mocks": {
+          "list-sessions": [
+            {
+              "id": "0193f1c8-1f2a-7c3d-9e41-2a5b6c7d8e9f",
+              "title": "Fix flaky login test",
+              "project": "web",
+              "status": "idle",
+              "openDecisions": 0,
+              "lastActivity": "2026-12-17T20:10:00Z"
+            }
+          ],
+          "send-message": {
+            "session": "0193f1c8-1f2a-7c3d-9e41-2a5b6c7d8e9f",
+            "state": "settled",
+            "reply": "The linter passes."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "send-message",
+              "arguments": {
+                "session": "0193f1c8-1f2a-7c3d-9e41-2a5b6c7d8e9f"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "socketPath",
+      "title": "Socket Path",
+      "description": "The botd server's socket. Leave empty to use botd's default, ~/.local/state/botd/run/server.sock on macOS.",
+      "type": "textfield",
+      "required": false,
+      "default": ""
+    },
+    {
+      "name": "replyTimeout",
+      "title": "Reply Timeout",
+      "description": "Seconds Raycast AI waits for a session's reply before it reports the session still running.",
+      "type": "textfield",
+      "required": false,
+      "default": "120"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "json-schema-to-typescript": "16.0.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/*.test.ts",
+    "protocol": "node scripts/protocol.mjs",
+    "prepublishOnly": "echo \"\\n\\nThis is a Raycast extension. Use npm run publish to send it to the Raycast Store, not npm publish.\\n\\n\" && exit 1",
+    "publish": "ray publish"
+  }
+}

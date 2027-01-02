@@ -1,0 +1,8 @@
+#!/bin/sh
+# A stand-in for the Claude Code CLI, so botd finds a provider that is
+# installed but signed out. Every turn then fails fast and costs nothing.
+case "$1" in
+  --version) echo "2.1.200 (Claude Code)" ;;
+  auth) echo '{"loggedIn":false}' ;;
+  *) echo "not signed in" >&2; exit 1 ;;
+esac

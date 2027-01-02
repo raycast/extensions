@@ -1,0 +1,3446 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServerFrame",
+  "description": "A frame a server sends.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "hello"
+        }
+      },
+      "$ref": "#/$defs/ServerHello",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "response"
+        }
+      },
+      "$ref": "#/$defs/ResponseFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "error"
+        }
+      },
+      "$ref": "#/$defs/ErrorFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "snapshot"
+        }
+      },
+      "$ref": "#/$defs/SnapshotFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "event"
+        }
+      },
+      "$ref": "#/$defs/EventFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "delta"
+        }
+      },
+      "$ref": "#/$defs/DeltaFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "resync"
+        }
+      },
+      "$ref": "#/$defs/ResyncFrame",
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "description": "Sent when the server has sent nothing else for the hello's\n`heartbeat_ms`. A client that hears nothing for three heartbeat\nintervals reconnects.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "heartbeat"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "$defs": {
+    "ApprovalAction": {
+      "type": "string",
+      "enum": [
+        "command",
+        "file_change",
+        "file_read",
+        "tool",
+        "other"
+      ]
+    },
+    "Attachment": {
+      "description": "A user-attached file, stored by content hash beside the database.",
+      "type": "object",
+      "properties": {
+        "hash": {
+          "$ref": "#/$defs/ContentHash"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hash",
+        "name",
+        "media_type"
+      ]
+    },
+    "CallId": {
+      "description": "The id a request and its response or error share. The client picks it\nand must not reuse one on a connection while its request is open.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "Capability": {
+      "description": "One thing a provider instance may declare, as a command needs it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "$ref": "#/$defs/Feature"
+            },
+            "kind": {
+              "type": "string",
+              "const": "feature"
+            }
+          },
+          "required": [
+            "kind",
+            "feature"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "permission_mode"
+            },
+            "mode": {
+              "$ref": "#/$defs/PermissionMode"
+            }
+          },
+          "required": [
+            "kind",
+            "mode"
+          ]
+        }
+      ]
+    },
+    "ClosedStatus": {
+      "description": "How an item ended. Serialized like the matching [`ItemStatus`].",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed"
+          ]
+        },
+        {
+          "description": "Ended because its turn ended first.",
+          "type": "string",
+          "const": "interrupted"
+        }
+      ]
+    },
+    "CommandId": {
+      "description": "The caller-chosen id that makes a command idempotent.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "CommandOutcome": {
+      "description": "What a command did.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "events": {
+              "description": "How many events the command recorded. Zero when it changed nothing.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "result": {
+              "type": "string",
+              "const": "accepted"
+            },
+            "through": {
+              "description": "The highest committed sequence right after the command, absent\nfor an empty log. A subscription that has applied this sequence\nshows the command's effect.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Sequence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "result",
+            "events"
+          ]
+        },
+        {
+          "description": "The command was refused. The server keeps the refusal, so a retry\nunder the same id gets it again.",
+          "type": "object",
+          "properties": {
+            "rejection": {
+              "$ref": "#/$defs/Rejection"
+            },
+            "result": {
+              "type": "string",
+              "const": "rejected"
+            }
+          },
+          "required": [
+            "result",
+            "rejection"
+          ]
+        }
+      ]
+    },
+    "ContentHash": {
+      "description": "`sha256:` and 64 lowercase hex digits.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "Decision": {
+      "description": "One item of the decision queue: a provider request waiting on the user.",
+      "type": "object",
+      "properties": {
+        "details": {
+          "$ref": "#/$defs/RequestDetails"
+        },
+        "project": {
+          "$ref": "#/$defs/ProjectId"
+        },
+        "request": {
+          "description": "Answered with the thread's `answer_request` command.",
+          "$ref": "#/$defs/RequestId"
+        },
+        "thread": {
+          "$ref": "#/$defs/ThreadId"
+        },
+        "turn": {
+          "$ref": "#/$defs/TurnId"
+        }
+      },
+      "required": [
+        "request",
+        "thread",
+        "project",
+        "turn",
+        "details"
+      ]
+    },
+    "Delta": {
+      "description": "Streaming text or command output for a running turn.\n\nPublished to subscribers and never stored. The settled item in the log\nreplaces whatever was streamed. This type is deliberately not an\n[`Event`](crate::Event), so it cannot be committed.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/DeltaChannel"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "text": {
+          "type": "string"
+        },
+        "thread": {
+          "$ref": "#/$defs/ThreadId"
+        },
+        "turn": {
+          "$ref": "#/$defs/TurnId"
+        }
+      },
+      "required": [
+        "thread",
+        "turn",
+        "item",
+        "channel",
+        "text"
+      ]
+    },
+    "DeltaChannel": {
+      "description": "There is no channel for tool input still being composed: Codex sends a\ncommand or tool call whole, so only Claude could fill one.",
+      "type": "string",
+      "enum": [
+        "assistant_text",
+        "reasoning",
+        "command_output"
+      ]
+    },
+    "DeltaFrame": {
+      "description": "Streaming output for a thread subscription. Best effort: sent only\nagainst credit, never stored, and replaced by the settled item.",
+      "type": "object",
+      "properties": {
+        "delta": {
+          "$ref": "#/$defs/Delta"
+        },
+        "subscription": {
+          "$ref": "#/$defs/SubscriptionId"
+        }
+      },
+      "required": [
+        "subscription",
+        "delta"
+      ]
+    },
+    "Enforcement": {
+      "description": "Who enforces a thread's permission mode.",
+      "oneOf": [
+        {
+          "description": "The provider enforces it in its own sandbox and approval policy.",
+          "type": "string",
+          "const": "native"
+        },
+        {
+          "description": "The provider asks botd before each action, as ACP agents do. botd\nstill never answers for the user.",
+          "type": "string",
+          "const": "client_boundary"
+        }
+      ]
+    },
+    "ErrorCode": {
+      "description": "Why a request or a connection failed.",
+      "oneOf": [
+        {
+          "description": "The two sides speak different protocol versions. The message says\nwhich side must update.",
+          "type": "string",
+          "const": "version_mismatch"
+        },
+        {
+          "description": "The first frame was not a hello.",
+          "type": "string",
+          "const": "hello_required"
+        },
+        {
+          "description": "The server is still starting. Retry shortly.",
+          "type": "string",
+          "const": "not_ready"
+        },
+        {
+          "description": "The connection's role does not allow the request.",
+          "type": "string",
+          "const": "forbidden"
+        },
+        {
+          "description": "A frame that is not valid JSON or does not fit its type.",
+          "type": "string",
+          "const": "malformed"
+        },
+        {
+          "description": "The outcome is unknown. Retry with the same command id.",
+          "type": "string",
+          "const": "unavailable"
+        },
+        {
+          "description": "The command id was already used on another stream. Nothing was\nwritten. Send the command again under a new id.",
+          "type": "string",
+          "const": "command_id_taken"
+        },
+        {
+          "description": "The command id is a version 5 UUID, which the server keeps for ids\nit derives. Use a version 7 UUID.",
+          "type": "string",
+          "const": "reserved_command_id"
+        },
+        {
+          "description": "The thread takes no commands until the server restarts.",
+          "type": "string",
+          "const": "thread_stopped"
+        },
+        {
+          "description": "The subscription id is already in use on this connection.",
+          "type": "string",
+          "const": "subscription_exists"
+        },
+        {
+          "description": "No subscription has this id on this connection.",
+          "type": "string",
+          "const": "unknown_subscription"
+        },
+        {
+          "description": "The server failed in a way the client cannot fix.",
+          "type": "string",
+          "const": "internal"
+        },
+        {
+          "description": "The request's method is one this server does not know. The\nconnection stays open.",
+          "type": "string",
+          "const": "unknown_method"
+        },
+        {
+          "description": "The answer or snapshot does not fit in one frame.",
+          "type": "string",
+          "const": "too_large"
+        },
+        {
+          "description": "The memory server does not offer the call, by its capabilities.",
+          "type": "string",
+          "const": "unsupported"
+        },
+        {
+          "description": "No memory server is configured, or it cannot be reached or did not\nanswer in time.",
+          "type": "string",
+          "const": "memory_unavailable"
+        }
+      ]
+    },
+    "ErrorFrame": {
+      "description": "A request that failed, or, without an id, a connection-level problem.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "id": {
+          "description": "The failed request's id. Absent for a problem with the connection\nitself, after which the server closes it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "description": "A sentence for the user.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "EventBody": {
+      "description": "An event's contents, by the subscription's target.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "shell"
+            }
+          },
+          "$ref": "#/$defs/ShellEvent",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "thread"
+            }
+          },
+          "$ref": "#/$defs/ThreadRecord",
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "EventFrame": {
+      "description": "One change on a subscription, at a log sequence.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/EventBody"
+        },
+        "previous": {
+          "description": "The sequence of the previous event frame on this subscription, or\nof its snapshot, or the `after` it resumed from; absent when that\nsnapshot was of an empty log. A client whose last applied sequence\ndiffers has missed an event and subscribes again.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sequence": {
+          "description": "The log sequence of the event that caused the change.",
+          "$ref": "#/$defs/Sequence"
+        },
+        "subscription": {
+          "$ref": "#/$defs/SubscriptionId"
+        }
+      },
+      "required": [
+        "subscription",
+        "sequence",
+        "body"
+      ]
+    },
+    "Feature": {
+      "description": "An optional call or kind of output.",
+      "oneOf": [
+        {
+          "description": "A new process can resume a thread's native conversation, so a thread\nkeeps its context across a server restart.",
+          "type": "string",
+          "const": "resume"
+        },
+        {
+          "description": "A model or option change applies to the running process. Without it\nthe change applies from the next session.",
+          "type": "string",
+          "const": "live_model_switch"
+        },
+        {
+          "description": "A permission-mode change applies to the running process.",
+          "type": "string",
+          "const": "live_permission_mode_switch"
+        },
+        {
+          "description": "The provider stops a running turn on request.",
+          "type": "string",
+          "const": "interrupt"
+        },
+        {
+          "description": "The conversation can be rolled back to an earlier turn.",
+          "type": "string",
+          "const": "rollback"
+        },
+        {
+          "description": "The conversation can be copied into a new thread.",
+          "type": "string",
+          "const": "fork"
+        },
+        {
+          "description": "The provider compacts the conversation on request.",
+          "type": "string",
+          "const": "compact"
+        },
+        {
+          "description": "The provider asks before it runs a command.",
+          "type": "string",
+          "const": "command_approval"
+        },
+        {
+          "description": "The provider asks structured questions with options.",
+          "type": "string",
+          "const": "structured_questions"
+        },
+        {
+          "description": "The provider has a plan mode that yields a proposed plan.",
+          "type": "string",
+          "const": "proposed_plan"
+        },
+        {
+          "description": "The provider runs subagents and reports them.",
+          "type": "string",
+          "const": "subagents"
+        },
+        {
+          "description": "The provider calls MCP tools botd configures for it.",
+          "type": "string",
+          "const": "mcp_tools"
+        }
+      ]
+    },
+    "FileChange": {
+      "description": "One file touched by a file-change item.",
+      "type": "object",
+      "properties": {
+        "change": {
+          "$ref": "#/$defs/FileChangeKind"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "change"
+      ]
+    },
+    "FileChangeKind": {
+      "type": "string",
+      "enum": [
+        "add",
+        "modify",
+        "delete"
+      ]
+    },
+    "Item": {
+      "description": "Read model of one transcript item.",
+      "type": "object",
+      "properties": {
+        "content": {
+          "$ref": "#/$defs/ItemContent"
+        },
+        "id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "outcome": {
+          "description": "`None` while the item is in progress.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn": {
+          "$ref": "#/$defs/TurnId"
+        }
+      },
+      "required": [
+        "id",
+        "turn",
+        "content"
+      ]
+    },
+    "ItemContent": {
+      "description": "What a transcript item says or did.\n\nUser messages enter only through a client's `SendMessage`, so the engine,\nwhich records [`ProviderContent`], cannot write one.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "user_message": {
+              "$ref": "#/$defs/UserMessage"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "user_message"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "$ref": "#/$defs/ProviderContent"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "provider"
+          ]
+        }
+      ]
+    },
+    "ItemId": {
+      "description": "One transcript item: a message, reasoning, a tool call, a file change or a plan.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "ItemOutcome": {
+      "description": "How an item ended and what it produced. An item recorded already over\ncarries it in [`ItemRecorded`](crate::ThreadEvent::ItemRecorded); one\nrecorded in progress gets it from\n[`ItemClosed`](crate::ThreadEvent::ItemClosed).\n\nA command or tool that completed always has a result, so its output\ncannot be dropped by omission. One that failed or was interrupted may\nhave none, which says the provider reported no output: it was declined,\nnever ran, or its turn ended first. Other kinds never have a result.",
+      "type": "object",
+      "properties": {
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ClosedStatus"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "ItemResult": {
+      "description": "What an item produced, known only when it closes. Stored with the close,\nso the item's input is never stored twice.\n\nHow a failure looks depends on the kind. A tool says so itself: Claude's\n`tool_result` carries `is_error`, an MCP result `isError`, and a Codex MCP\ncall that failed carries an `error` in place of its result; each maps to\n[`Tool`](Self::Tool) with `is_error` set and the provider's error body as\n`output`. A command has no such flag: its exit code says how it ended, and\na killed command has none. The item's [`ClosedStatus`] is the provider's\nown verdict, so a command that exited non-zero is `failed` when the\nprovider says so.",
+      "oneOf": [
+        {
+          "description": "The settled output of a [`ProviderContent::Command`]. Live output is\nstreamed, not stored.",
+          "type": "object",
+          "properties": {
+            "exit_code": {
+              "description": "`None` when the provider reports no exit code, as when the command\nwas killed.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            },
+            "kind": {
+              "type": "string",
+              "const": "command"
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "output"
+          ]
+        },
+        {
+          "description": "The provider's own output of a [`ProviderContent::Tool`], passed\nthrough unchanged.",
+          "type": "object",
+          "properties": {
+            "is_error": {
+              "description": "The provider reported `output` as the tool's error, not its result.",
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "tool"
+            },
+            "output": true
+          },
+          "required": [
+            "kind",
+            "output",
+            "is_error"
+          ]
+        }
+      ]
+    },
+    "LogId": {
+      "description": "A random id stamped into a store's log when it is created. State a\nclient folded from one log is meaningless against a log with another\nid, so a client that sees the id change takes a new snapshot. The\ncaller supplies the random value, from [`from_uuid`](Self::from_uuid).",
+      "type": "string",
+      "format": "uuid"
+    },
+    "Memory": {
+      "description": "One memory, as the memory server holds it.",
+      "type": "object",
+      "properties": {
+        "channel_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        },
+        "content": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/MemoryId"
+        },
+        "kind": {
+          "description": "`episode`, `fact`, `intent`, `trait`, or another the server knows.",
+          "type": "string"
+        },
+        "mind": {
+          "description": "The bot's name, or `person`.",
+          "type": "string"
+        },
+        "payload": {
+          "default": null
+        },
+        "pinned": {
+          "type": "boolean",
+          "default": false
+        },
+        "recorded_at": {
+          "description": "ISO 8601.",
+          "type": "string",
+          "default": ""
+        },
+        "source_type": {
+          "description": "Where it came from, such as `user_stated` or `conversation`.",
+          "type": "string",
+          "default": ""
+        },
+        "subject_ids": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "updated_at": {
+          "description": "ISO 8601. Changes on every edit, pin and unpin.",
+          "type": "string",
+          "default": ""
+        },
+        "valid_to": {
+          "description": "When it stops holding, ISO 8601.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "written_by": {
+          "description": "`agent` or `person`.",
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "mind",
+        "kind",
+        "content"
+      ]
+    },
+    "MemoryAnswer": {
+      "description": "What the memory server answered.",
+      "oneOf": [
+        {
+          "description": "Answers `capabilities`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "capabilities"
+            }
+          },
+          "$ref": "#/$defs/MemoryServerInfo",
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "description": "Answers `list`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "page"
+            }
+          },
+          "$ref": "#/$defs/MemoryPage",
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "description": "Answers `read`, `edit`, `pin` and `unpin`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "memory"
+            },
+            "memory": {
+              "$ref": "#/$defs/Memory"
+            }
+          },
+          "required": [
+            "answer",
+            "memory"
+          ]
+        },
+        {
+          "description": "Answers `forget`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "forgotten"
+            }
+          },
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "description": "Answers `export`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "exported"
+            }
+          },
+          "$ref": "#/$defs/MemoryExport",
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "description": "Answers `import`.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "imported"
+            }
+          },
+          "$ref": "#/$defs/MemoryImport",
+          "required": [
+            "answer"
+          ]
+        },
+        {
+          "description": "The memory server refused the call. `message` is its sentence for a\nperson, to show as it is.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "const": "refused"
+            },
+            "code": {
+              "$ref": "#/$defs/MemoryRefusal"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "answer",
+            "code",
+            "message"
+          ]
+        }
+      ]
+    },
+    "MemoryExport": {
+      "description": "A mind as Markdown files, as `export` answers it.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryFile"
+          }
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "MemoryFile": {
+      "description": "One memory as a Markdown file with TOML front matter, at a relative\npath that uses `/`.",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "MemoryId": {
+      "description": "One memory in a memory server's mind, as the memory server named it.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "MemoryImport": {
+      "description": "What `import` did: how many files it imported, and the files it\nrefused with why.",
+      "type": "object",
+      "properties": {
+        "imported": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "refused": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RefusedFile"
+          }
+        }
+      },
+      "required": [
+        "imported"
+      ]
+    },
+    "MemoryPage": {
+      "description": "A page of memories, as the memory protocol's `list` answers it.",
+      "type": "object",
+      "properties": {
+        "memories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Memory"
+          }
+        },
+        "next": {
+          "description": "The cursor of the next page, absent on the last.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "memories"
+      ]
+    },
+    "MemoryRefusal": {
+      "description": "Why the memory server refused a call, by the memory protocol's error\ncodes.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "bad_request",
+            "forbidden",
+            "not_found"
+          ]
+        },
+        {
+          "description": "Over TCP, no token for the bot, or one the server does not know.",
+          "type": "string",
+          "const": "unauthorized"
+        },
+        {
+          "description": "An import holds two files with one id. Nothing was written.",
+          "type": "string",
+          "const": "conflict"
+        }
+      ]
+    },
+    "MemoryServerInfo": {
+      "description": "What a memory server says of itself.",
+      "type": "object",
+      "properties": {
+        "calls": {
+          "description": "The calls it offers. `pin` covers pin and unpin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "priming": {
+          "description": "The Priming version its `prime` follows.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "The memory protocol version it follows.",
+          "type": "string"
+        },
+        "server": {
+          "description": "Its name and version, for a person to read. Nothing branches on it.",
+          "$ref": "#/$defs/MemoryServerName"
+        }
+      },
+      "required": [
+        "protocol",
+        "priming",
+        "server",
+        "calls"
+      ]
+    },
+    "MemoryServerName": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "ModelId": {
+      "description": "A model name as the provider reports it.",
+      "type": "string"
+    },
+    "ModelSelection": {
+      "description": "A model and its per-model options, such as reasoning effort.\n\nOptions are an open list of the descriptors the provider advertises, so a\nnew provider option needs no new field.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ModelId"
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "model"
+      ]
+    },
+    "NativeBinding": {
+      "description": "A thread's native conversation and the provider instance that issued\nits reference.",
+      "type": "object",
+      "properties": {
+        "native": {
+          "$ref": "#/$defs/NativeThreadRef"
+        },
+        "provider": {
+          "$ref": "#/$defs/ProviderInstanceId"
+        }
+      },
+      "required": [
+        "provider",
+        "native"
+      ]
+    },
+    "NativeThreadRef": {
+      "description": "The provider's own name for a thread's conversation, which the adapter\nneeds to resume it in a new process: a session id, a thread id, or for\nsome providers a file path. Opaque outside the adapter that issued it.",
+      "type": "string"
+    },
+    "PermissionMode": {
+      "description": "How much a provider may do without asking the user.\n\nA provider that lacks a mode declares so in its capabilities. The engine\nnever emulates a mode by answering requests itself.",
+      "oneOf": [
+        {
+          "description": "Every edit and command needs approval.",
+          "type": "string",
+          "const": "approval_required"
+        },
+        {
+          "description": "File edits are accepted, commands still need approval.",
+          "type": "string",
+          "const": "auto_accept_edits"
+        },
+        {
+          "description": "The provider's own automatic mode decides what to ask.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Nothing is asked.",
+          "type": "string",
+          "const": "full_access"
+        }
+      ]
+    },
+    "ProjectId": {
+      "description": "A project: a folder on the server's machine that threads run in.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "ProjectSummary": {
+      "description": "A project as the shell shows it.",
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "id": {
+          "$ref": "#/$defs/ProjectId"
+        },
+        "root": {
+          "description": "The project folder, as a path on the server's machine.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "root",
+        "created_at"
+      ]
+    },
+    "ProviderCapabilities": {
+      "description": "The capabilities of one provider instance.\n\nThe calls every provider has (open a session, start a turn, answer a\nrequest, close) need no flag. Each [`Feature`] is a call or a kind of\noutput that some providers lack.",
+      "type": "object",
+      "properties": {
+        "enforcement": {
+          "description": "Who enforces the permission mode.",
+          "$ref": "#/$defs/Enforcement"
+        },
+        "features": {
+          "description": "The optional calls and outputs the provider has.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feature"
+          },
+          "uniqueItems": true
+        },
+        "permission_modes": {
+          "description": "The permission modes the provider enforces itself. A thread may only\nrun in one of these.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PermissionMode"
+          },
+          "uniqueItems": true
+        },
+        "steering": {
+          "description": "How the provider takes a message while a turn runs.",
+          "$ref": "#/$defs/Steering"
+        },
+        "threads_per_session": {
+          "description": "Whether one provider process can host several threads.",
+          "$ref": "#/$defs/ThreadsPerSession"
+        }
+      },
+      "required": [
+        "permission_modes",
+        "enforcement",
+        "threads_per_session",
+        "steering",
+        "features"
+      ]
+    },
+    "ProviderContent": {
+      "description": "What a provider reports a transcript item says or asks for, as known when\nthe item opens. Stored once, when the item is recorded.\n\nWhat only the end of an item reveals, such as a command's output, is an\n[`ItemResult`] stored when the item ends.\n\nIt has no user-message kind, so the engine cannot record one:\n\n```compile_fail\nlet _ = botd_domain::ProviderContent::UserMessage(botd_domain::UserMessage {\n    text: \"forged\".to_owned(),\n    attachments: vec![],\n});\n```",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "assistant_message"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "reasoning"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "description": "A shell command the agent ran. It ends with [`ItemResult::Command`].",
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "command"
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ]
+        },
+        {
+          "description": "Files the agent changed, named when the change opens. The diff lives in\nthe turn's checkpoints, so the item ends with no result.",
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FileChange"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "file_change"
+            }
+          },
+          "required": [
+            "kind",
+            "files"
+          ]
+        },
+        {
+          "description": "Any other tool call, including MCP tools, with the provider's own\ninput. It ends with [`ItemResult::Tool`].",
+          "type": "object",
+          "properties": {
+            "input": true,
+            "kind": {
+              "type": "string",
+              "const": "tool"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "input"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "plan"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        }
+      ]
+    },
+    "ProviderInfo": {
+      "description": "One provider instance the server can run threads on.",
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/ProviderCapabilities"
+        },
+        "instance": {
+          "$ref": "#/$defs/ProviderInstanceId"
+        }
+      },
+      "required": [
+        "instance",
+        "capabilities"
+      ]
+    },
+    "ProviderInstanceId": {
+      "description": "A configured provider instance, named by its `[providers.<instance>]` table.",
+      "type": "string"
+    },
+    "Question": {
+      "type": "object",
+      "properties": {
+        "free_text": {
+          "type": "boolean",
+          "default": false
+        },
+        "id": {
+          "type": "string"
+        },
+        "multi_select": {
+          "type": "boolean",
+          "default": false
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequestOption"
+          }
+        },
+        "prompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "prompt"
+      ]
+    },
+    "QuestionAnswer": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "RefusedFile": {
+      "description": "A file an import left out.",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "message"
+      ]
+    },
+    "Rejection": {
+      "description": "Why `decide` refused a command. A rejected command writes no events.\n\nThe store keeps a rejection in the command's receipt, so a retry gets the\nsame answer. Its serialized form is therefore stored, and pinned like the\nevents are.",
+      "oneOf": [
+        {
+          "description": "The stream has not been created.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "not_created"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "The stream exists, or the id is taken by something with different content.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "already_exists"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "The project was removed.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "removed"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_not_found"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            },
+            "type": {
+              "type": "string",
+              "const": "request_not_found"
+            }
+          },
+          "required": [
+            "type",
+            "request"
+          ]
+        },
+        {
+          "description": "The command is not allowed while the turn is in this phase.",
+          "type": "object",
+          "properties": {
+            "phase": {
+              "$ref": "#/$defs/TurnPhase"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "wrong_phase"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "phase"
+          ]
+        },
+        {
+          "description": "Another turn of the thread has started and not settled.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "another_turn_unsettled"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "description": "Queued turns start in order, and this one is not first.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "not_next_in_queue"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "description": "The request was already resolved differently.",
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            },
+            "type": {
+              "type": "string",
+              "const": "request_not_open"
+            }
+          },
+          "required": [
+            "type",
+            "request"
+          ]
+        },
+        {
+          "description": "The answer does not fit the request's options or questions.",
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            },
+            "type": {
+              "type": "string",
+              "const": "answer_does_not_fit"
+            }
+          },
+          "required": [
+            "type",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "type": {
+              "type": "string",
+              "const": "item_not_found"
+            }
+          },
+          "required": [
+            "type",
+            "item"
+          ]
+        },
+        {
+          "description": "The item belongs to another turn, changes kind, has a result of\nanother kind, or is already recorded or closed differently.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "type": {
+              "type": "string",
+              "const": "item_conflict"
+            }
+          },
+          "required": [
+            "type",
+            "item"
+          ]
+        },
+        {
+          "description": "A completed command or tool must carry its result. Record or close it\nwith the output the provider reported, or with the status that says\nwhy there is none.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "type": {
+              "type": "string",
+              "const": "result_missing"
+            }
+          },
+          "required": [
+            "type",
+            "item"
+          ]
+        },
+        {
+          "description": "An open item's input is final once recorded. Record an item only when\nits input is complete; input still streaming travels as deltas, if at\nall, and is never stored.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "type": {
+              "type": "string",
+              "const": "progress_not_stored"
+            }
+          },
+          "required": [
+            "type",
+            "item"
+          ]
+        },
+        {
+          "description": "A message must have text or an attachment.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "empty_message"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "No provider instance of this name is configured.",
+          "type": "object",
+          "properties": {
+            "provider": {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            "type": {
+              "type": "string",
+              "const": "provider_not_configured"
+            }
+          },
+          "required": [
+            "type",
+            "provider"
+          ]
+        },
+        {
+          "description": "The thread's provider instance does not declare what the command\nneeds.",
+          "type": "object",
+          "properties": {
+            "capability": {
+              "$ref": "#/$defs/Capability"
+            },
+            "provider": {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            "type": {
+              "type": "string",
+              "const": "provider_lacks"
+            }
+          },
+          "required": [
+            "type",
+            "provider",
+            "capability"
+          ]
+        }
+      ]
+    },
+    "Request": {
+      "description": "Read model of one provider approval or question.",
+      "type": "object",
+      "properties": {
+        "details": {
+          "$ref": "#/$defs/RequestDetails"
+        },
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequestResolution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn": {
+          "$ref": "#/$defs/TurnId"
+        }
+      },
+      "required": [
+        "id",
+        "turn",
+        "details"
+      ]
+    },
+    "RequestAnswer": {
+      "description": "A client's answer to a request.",
+      "oneOf": [
+        {
+          "description": "Picks one of an approval's options.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "choose"
+            },
+            "option": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "option"
+          ]
+        },
+        {
+          "description": "Answers every question of a question request, keyed by question id.",
+          "type": "object",
+          "properties": {
+            "answers": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/QuestionAnswer"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "answers"
+            }
+          },
+          "required": [
+            "kind",
+            "answers"
+          ]
+        }
+      ]
+    },
+    "RequestDetails": {
+      "description": "What a provider approval or question asks.",
+      "oneOf": [
+        {
+          "description": "The provider wants permission. `options` are the provider's own answers,\npassed through unchanged.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/ApprovalAction"
+            },
+            "kind": {
+              "type": "string",
+              "const": "approval"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/RequestOption"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "action",
+            "summary",
+            "options"
+          ]
+        },
+        {
+          "description": "The provider asks the user one or more questions.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "question"
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Question"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "questions"
+          ]
+        }
+      ]
+    },
+    "RequestId": {
+      "description": "One provider approval or question.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "RequestOption": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "RequestResolution": {
+      "description": "How a request stopped being open.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "answer": {
+              "$ref": "#/$defs/RequestAnswer"
+            },
+            "kind": {
+              "type": "string",
+              "const": "answered"
+            }
+          },
+          "required": [
+            "kind",
+            "answer"
+          ]
+        },
+        {
+          "description": "The provider took the request back.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "withdrawn"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "The turn ended while the request was open.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "expired"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "ResponseBody": {
+      "description": "What a request got. Its `kind` matches the request's method.",
+      "oneOf": [
+        {
+          "description": "The subscription started. With `resumed`, the events after the\nrequest's `after` follow; otherwise a snapshot follows.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "subscribed"
+            },
+            "resumed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "resumed"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unsubscribed"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "server"
+            }
+          },
+          "$ref": "#/$defs/ServerInfo",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A thread or project command's outcome.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "outcome"
+            }
+          },
+          "$ref": "#/$defs/CommandOutcome",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "An item's output. Absent when the thread or item is unknown or the\nitem has no result yet.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "item_output"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ItemResult"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "What the memory server answered a `curate_memory` request.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "$ref": "#/$defs/MemoryAnswer"
+            },
+            "kind": {
+              "type": "string",
+              "const": "memory"
+            }
+          },
+          "required": [
+            "kind",
+            "answer"
+          ]
+        }
+      ]
+    },
+    "ResponseFrame": {
+      "description": "A request's answer.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/ResponseBody"
+        },
+        "id": {
+          "$ref": "#/$defs/CallId"
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ]
+    },
+    "ResyncFrame": {
+      "description": "The server ended a subscription the client must take again from a\nsnapshot. No frame for it follows.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/ResyncReason"
+        },
+        "subscription": {
+          "$ref": "#/$defs/SubscriptionId"
+        }
+      },
+      "required": [
+        "subscription",
+        "reason"
+      ]
+    },
+    "ResyncReason": {
+      "description": "Why a subscription must start again.",
+      "oneOf": [
+        {
+          "description": "The client fell too far behind, and the server stopped buffering\nfor it.",
+          "type": "string",
+          "const": "behind"
+        },
+        {
+          "description": "An event did not fit in a frame. A new snapshot leaves out what did\nnot fit, or the subscribe request fails with `too_large`.",
+          "type": "string",
+          "const": "too_large"
+        }
+      ]
+    },
+    "Role": {
+      "description": "What a connection may do.",
+      "oneOf": [
+        {
+          "description": "Everything.",
+          "type": "string",
+          "const": "operator"
+        },
+        {
+          "description": "Read and subscribe. Every request that would change state is\nrefused with `forbidden`.",
+          "type": "string",
+          "const": "observer"
+        },
+        {
+          "description": "A provider agent the server started, connected on the local socket.\nReads like an observer and can never answer a decision.",
+          "type": "string",
+          "const": "agent"
+        }
+      ]
+    },
+    "Sequence": {
+      "description": "Position of an event in the whole log. Assigned by the store, starting at 1, with no gaps.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "ServerHello": {
+      "description": "The server's answer to the client's hello.",
+      "type": "object",
+      "properties": {
+        "heartbeat_ms": {
+          "description": "The heartbeat interval in milliseconds. Each side sends a heartbeat\nwhen it has sent nothing else for this long, and closes the\nconnection when it has heard nothing for three intervals.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "high_water": {
+          "description": "The highest committed sequence, absent for an empty log. A client\nwhose cursor is beyond it discards its state.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "log_id": {
+          "description": "The id of the server's event log. State a client kept from a log\nwith another id is discarded.",
+          "$ref": "#/$defs/LogId"
+        },
+        "protocol": {
+          "description": "The protocol version the server speaks, equal to the client's.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "role": {
+          "description": "What this connection may do.",
+          "$ref": "#/$defs/Role"
+        },
+        "server": {
+          "description": "The name clients show for this server.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "server",
+        "log_id",
+        "role",
+        "heartbeat_ms"
+      ]
+    },
+    "ServerInfo": {
+      "description": "The server, as `describe_server` reports it.",
+      "type": "object",
+      "properties": {
+        "defaults": {
+          "$ref": "#/$defs/ThreadDefaults"
+        },
+        "name": {
+          "type": "string"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProviderInfo"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "providers",
+        "defaults"
+      ]
+    },
+    "ShellChange": {
+      "description": "One change to the shell.",
+      "oneOf": [
+        {
+          "description": "A project was created or changed. Replaces any summary with its id.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "project_upserted"
+            },
+            "project": {
+              "$ref": "#/$defs/ProjectSummary"
+            }
+          },
+          "required": [
+            "kind",
+            "project"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "project_removed"
+            },
+            "project": {
+              "$ref": "#/$defs/ProjectId"
+            }
+          },
+          "required": [
+            "kind",
+            "project"
+          ]
+        },
+        {
+          "description": "A thread was created or changed. Replaces any summary with its id.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "thread_upserted"
+            },
+            "thread": {
+              "$ref": "#/$defs/ThreadSummary"
+            }
+          },
+          "required": [
+            "kind",
+            "thread"
+          ]
+        },
+        {
+          "description": "A decision entered the queue. It joins the end.",
+          "type": "object",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/Decision"
+            },
+            "kind": {
+              "type": "string",
+              "const": "decision_opened"
+            }
+          },
+          "required": [
+            "kind",
+            "decision"
+          ]
+        },
+        {
+          "description": "A decision left the queue: answered, withdrawn or expired.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "decision_closed"
+            },
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            }
+          },
+          "required": [
+            "kind",
+            "request"
+          ]
+        }
+      ]
+    },
+    "ShellEvent": {
+      "description": "The shell changes one log event caused, in order.",
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShellChange"
+          }
+        }
+      },
+      "required": [
+        "changes"
+      ]
+    },
+    "ShellSnapshot": {
+      "description": "Everything the shell subscription shows, at a sequence.",
+      "type": "object",
+      "properties": {
+        "decisions": {
+          "description": "Every open decision, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Decision"
+          }
+        },
+        "projects": {
+          "description": "Projects that are not removed, by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectSummary"
+          }
+        },
+        "threads": {
+          "description": "Every thread, archived ones included, by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThreadSummary"
+          }
+        }
+      },
+      "required": [
+        "projects",
+        "threads",
+        "decisions"
+      ]
+    },
+    "SnapshotBody": {
+      "description": "A snapshot's contents, by the subscription's target.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "shell"
+            }
+          },
+          "$ref": "#/$defs/ShellSnapshot",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "thread"
+            }
+          },
+          "$ref": "#/$defs/ThreadSnapshot",
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "SnapshotFrame": {
+      "description": "A subscription's state at `sequence`. Every event frame that follows\non the subscription comes after it.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/SnapshotBody"
+        },
+        "sequence": {
+          "description": "The log sequence the snapshot reflects, absent for an empty log.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subscription": {
+          "$ref": "#/$defs/SubscriptionId"
+        }
+      },
+      "required": [
+        "subscription",
+        "body"
+      ]
+    },
+    "Steering": {
+      "description": "How a provider takes a message while a turn runs.",
+      "oneOf": [
+        {
+          "description": "Not at all. A message sent while a turn runs waits for the next turn.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "Text only. A message with attachments waits for the next turn.",
+          "type": "string",
+          "const": "text_only"
+        },
+        {
+          "description": "Text and attachments. The provider may still decline one message,\nwhich then waits for the next turn.",
+          "type": "string",
+          "const": "with_attachments"
+        }
+      ]
+    },
+    "StreamVersion": {
+      "description": "Number of events in one stream. The first event of a stream has version 1;\nan empty stream is at version 0.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "SubscriptionId": {
+      "description": "A subscription's id on one connection. The client picks it in the\nsubscribe request, so frames for the subscription can arrive before the\nresponse does.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "Thread": {
+      "description": "A thread's records on the wire.",
+      "type": "object",
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "id": {
+          "$ref": "#/$defs/ThreadId"
+        },
+        "items": {
+          "description": "The items of those turns, in the order they were first recorded.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Item"
+          }
+        },
+        "last_activity_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelSelection"
+        },
+        "native": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NativeBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "permission_mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "project": {
+          "$ref": "#/$defs/ProjectId"
+        },
+        "provider": {
+          "$ref": "#/$defs/ProviderInstanceId"
+        },
+        "requests": {
+          "description": "The requests of those turns, in the order they were opened.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Request"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "turns": {
+          "description": "Turns in order. A snapshot may leave out the oldest; the first\nturn's `ordinal` says how many came before it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Turn"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "project",
+        "title",
+        "provider",
+        "model",
+        "permission_mode",
+        "archived",
+        "created_at",
+        "last_activity_at",
+        "turns",
+        "items",
+        "requests"
+      ]
+    },
+    "ThreadDefaults": {
+      "description": "The settings a new thread takes when the client names none.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ModelSelection"
+        },
+        "permission_mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "provider": {
+          "description": "Absent when the server has no provider instance.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "permission_mode"
+      ]
+    },
+    "ThreadEvent": {
+      "description": "What happened to a thread. Stored forever.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/ModelSelection"
+            },
+            "permission_mode": {
+              "$ref": "#/$defs/PermissionMode"
+            },
+            "project": {
+              "$ref": "#/$defs/ProjectId"
+            },
+            "provider": {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "thread_created"
+            }
+          },
+          "required": [
+            "type",
+            "project",
+            "title",
+            "provider",
+            "model",
+            "permission_mode"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "thread_renamed"
+            }
+          },
+          "required": [
+            "type",
+            "title"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "thread_archived"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "thread_unarchived"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "$ref": "#/$defs/PermissionMode"
+            },
+            "type": {
+              "type": "string",
+              "const": "permission_mode_set"
+            }
+          },
+          "required": [
+            "type",
+            "mode"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/ModelSelection"
+            },
+            "type": {
+              "type": "string",
+              "const": "model_set"
+            }
+          },
+          "required": [
+            "type",
+            "model"
+          ]
+        },
+        {
+          "description": "The provider's name for the thread's conversation, and the provider\ninstance that issued it. A later one replaces it, as when a broken\nnative thread is replaced by a new one. A reference is meaningful\nonly to the instance that issued it.",
+          "type": "object",
+          "properties": {
+            "native": {
+              "$ref": "#/$defs/NativeThreadRef"
+            },
+            "provider": {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            "type": {
+              "type": "string",
+              "const": "native_thread_bound"
+            }
+          },
+          "required": [
+            "type",
+            "provider",
+            "native"
+          ]
+        },
+        {
+          "description": "A user message and the turn it queues.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "message": {
+              "$ref": "#/$defs/UserMessage"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_queued"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "item",
+            "message"
+          ]
+        },
+        {
+          "description": "A client cancelled a queued turn. It never starts, and the turns\nqueued after it move up.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_cancelled"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "description": "The turn left the queue, with the settings it runs with.",
+          "type": "object",
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/ModelSelection"
+            },
+            "permission_mode": {
+              "$ref": "#/$defs/PermissionMode"
+            },
+            "provider": {
+              "$ref": "#/$defs/ProviderInstanceId"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_starting"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "provider",
+            "model",
+            "permission_mode"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_running"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "description": "A client asked to interrupt the turn. Until the turn finishes, the\nengine owes the provider an interrupt.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "interrupt_requested"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "description": "A provider item, recorded once with its input. An item already over\nwhen it is recorded carries its outcome here, result included. One\nwith no outcome is in progress and later closes with\n[`ThreadEvent::ItemClosed`].",
+          "type": "object",
+          "properties": {
+            "content": {
+              "$ref": "#/$defs/ProviderContent"
+            },
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ItemOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "item_recorded"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "item",
+            "content"
+          ]
+        },
+        {
+          "description": "An item recorded in progress ended.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/ItemId"
+            },
+            "outcome": {
+              "$ref": "#/$defs/ItemOutcome"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "item_closed"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "item",
+            "outcome"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "details": {
+              "$ref": "#/$defs/RequestDetails"
+            },
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "request_opened"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "request",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/RequestId"
+            },
+            "resolution": {
+              "$ref": "#/$defs/RequestResolution"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "request_resolved"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "request",
+            "resolution"
+          ]
+        },
+        {
+          "description": "The turn's usage so far. Replaces the previous report.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "usage_recorded"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "usage"
+          ]
+        },
+        {
+          "description": "The provider dropped the turn's prompt without acting on it.",
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "prompt_dropped"
+            }
+          },
+          "required": [
+            "type",
+            "turn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "$ref": "#/$defs/TurnOutcome"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_finishing"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "outcome"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "checkpoint": {
+              "$ref": "#/$defs/TurnCheckpoint"
+            },
+            "turn": {
+              "$ref": "#/$defs/TurnId"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_settled"
+            }
+          },
+          "required": [
+            "type",
+            "turn",
+            "checkpoint"
+          ]
+        }
+      ]
+    },
+    "ThreadId": {
+      "description": "A thread: one durable conversation with one provider instance.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "ThreadRecord": {
+      "description": "One thread event as the log recorded it.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "The command that caused it.",
+          "$ref": "#/$defs/CommandId"
+        },
+        "event": {
+          "description": "`None` when this build cannot read the event, as one of a kind a\nnewer server added. The receiver folds it as an event that changed\nnothing, so it still takes its version.",
+          "$ref": "#/$defs/ThreadEvent",
+          "default": null
+        },
+        "output_elided": {
+          "description": "The event's command or tool output was left out, because the frame\nwould have been too large: a command's output is empty and a tool's\nnull. Fetch it with `item_output`.",
+          "type": "boolean"
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "version": {
+          "description": "The event's position in its thread's stream, from 1.",
+          "$ref": "#/$defs/StreamVersion"
+        }
+      },
+      "required": [
+        "version",
+        "command",
+        "recorded_at"
+      ]
+    },
+    "ThreadSnapshot": {
+      "description": "One thread's transcript window at the snapshot's sequence: the thread\nwith its latest turns, their items and requests, folded the way the\nserver folds them. Every turn that is not over is in it. The first\nturn's `ordinal` says how many earlier turns it leaves out.\n\nIt carries no output bodies: every command result's `output` is empty\nand every tool result's is null. Fetch one with `item_output`. The\nevents that follow fold into `stream` with the same reducer the server\nuses, and carry their bodies unless `output_elided` says otherwise.",
+      "type": "object",
+      "properties": {
+        "stream": {
+          "$ref": "#/$defs/ThreadStream"
+        }
+      },
+      "required": [
+        "stream"
+      ]
+    },
+    "ThreadStatus": {
+      "description": "What a thread is doing.",
+      "oneOf": [
+        {
+          "description": "No turn in flight.",
+          "type": "string",
+          "const": "idle"
+        },
+        {
+          "description": "A turn is starting, running or finishing.",
+          "type": "string",
+          "const": "running"
+        },
+        {
+          "description": "A turn waits on the user's answer to a decision.",
+          "type": "string",
+          "const": "waiting"
+        }
+      ]
+    },
+    "ThreadStream": {
+      "description": "A thread stream on the wire.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ThreadId"
+        },
+        "thread": {
+          "description": "Absent until the thread is created.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Thread"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "version": {
+          "description": "The version of the last event folded in. The next event on the\nthread's stream has the version after it.",
+          "$ref": "#/$defs/StreamVersion"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ]
+    },
+    "ThreadSummary": {
+      "description": "A thread as the shell shows it, without its transcript.",
+      "type": "object",
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "id": {
+          "$ref": "#/$defs/ThreadId"
+        },
+        "last_activity_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelSelection"
+        },
+        "open_decisions": {
+          "description": "Requests of this thread waiting on the user.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "permission_mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "project": {
+          "$ref": "#/$defs/ProjectId"
+        },
+        "provider": {
+          "$ref": "#/$defs/ProviderInstanceId"
+        },
+        "queued_turns": {
+          "description": "Turns waiting for the one in flight.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "status": {
+          "$ref": "#/$defs/ThreadStatus"
+        },
+        "title": {
+          "type": "string"
+        },
+        "turns": {
+          "description": "Turns that ever started or are queued, cancelled ones excluded.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "project",
+        "title",
+        "provider",
+        "model",
+        "permission_mode",
+        "status",
+        "archived",
+        "turns",
+        "queued_turns",
+        "open_decisions",
+        "created_at",
+        "last_activity_at"
+      ]
+    },
+    "ThreadsPerSession": {
+      "description": "Whether one provider process can host several threads.",
+      "oneOf": [
+        {
+          "description": "One process per thread, as Claude Code runs.",
+          "type": "string",
+          "const": "one"
+        },
+        {
+          "description": "One process serves many threads of an instance, as the Codex\napp-server does.",
+          "type": "string",
+          "const": "many"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC. Always supplied by the caller.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "Turn": {
+      "description": "Read model of one turn.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/TurnId"
+        },
+        "interrupt_requested": {
+          "type": "boolean"
+        },
+        "ordinal": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "prompt": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "prompt_dropped": {
+          "description": "The provider dropped the prompt without acting on it.",
+          "type": "boolean"
+        },
+        "ran": {
+          "description": "The provider confirmed it started the turn.",
+          "type": "boolean"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/TurnState"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Usage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "ordinal",
+        "prompt",
+        "state",
+        "interrupt_requested",
+        "ran",
+        "prompt_dropped"
+      ]
+    },
+    "TurnCheckpoint": {
+      "description": "The turn-end checkpoint, recorded when the turn settles.",
+      "oneOf": [
+        {
+          "description": "A commit under `refs/botd/checkpoints/`.",
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "captured"
+            }
+          },
+          "required": [
+            "kind",
+            "commit"
+          ]
+        },
+        {
+          "description": "Capture was attempted and failed. The turn settles anyway.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "failed"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ]
+        },
+        {
+          "description": "No capture was attempted, as after a restart.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "not_captured"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "TurnId": {
+      "description": "One turn of a thread, started by one user message.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "TurnOutcome": {
+      "description": "How a turn ended, as the provider reported it or as recovery decided.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "completed"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "interrupted"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "failed"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ]
+        }
+      ]
+    },
+    "TurnPhase": {
+      "description": "The phases of `state.engine::thread_run`.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "queued",
+            "starting",
+            "running",
+            "waiting_on_user",
+            "finishing",
+            "completed",
+            "interrupted",
+            "failed"
+          ]
+        },
+        {
+          "description": "A client cancelled the turn while it was queued. It never started.",
+          "type": "string",
+          "const": "cancelled"
+        }
+      ]
+    },
+    "TurnSettings": {
+      "description": "The settings a turn started with.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ModelSelection"
+        },
+        "permission_mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "provider": {
+          "$ref": "#/$defs/ProviderInstanceId"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "permission_mode"
+      ]
+    },
+    "TurnState": {
+      "description": "A turn's state on the wire, tagged by `phase`. A running turn with an\nopen request reads as `running`; its open request says it waits.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "queued"
+            }
+          },
+          "required": [
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "starting"
+            }
+          },
+          "required": [
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "running"
+            }
+          },
+          "required": [
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "$ref": "#/$defs/TurnOutcome"
+            },
+            "phase": {
+              "type": "string",
+              "const": "finishing"
+            }
+          },
+          "required": [
+            "phase",
+            "outcome"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "checkpoint": {
+              "$ref": "#/$defs/TurnCheckpoint"
+            },
+            "outcome": {
+              "$ref": "#/$defs/TurnOutcome"
+            },
+            "phase": {
+              "type": "string",
+              "const": "settled"
+            }
+          },
+          "required": [
+            "phase",
+            "outcome",
+            "checkpoint"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "cancelled"
+            }
+          },
+          "required": [
+            "phase"
+          ]
+        }
+      ]
+    },
+    "Usage": {
+      "description": "Token counts for a turn, as a running total over every model call the\nturn made.\n\nEach report replaces the previous one, so an adapter whose provider\nreports per-call counts or a thread-wide total turns them into the turn's\ntotal before reporting.\n\nThe cache counts are parts of `input_tokens`, never added to it. Mapping:\n\n- Claude Code reports `input_tokens`, `cache_read_input_tokens` and\n  `cache_creation_input_tokens` as disjoint counts. `input_tokens` here is\n  their sum, `cache_read_tokens` is `cache_read_input_tokens` and\n  `cache_write_tokens` is `cache_creation_input_tokens`.\n- Codex reports `inputTokens` with `cachedInputTokens` and\n  `cacheWriteInputTokens` already inside it. They map one to one; a missing\n  `cacheWriteInputTokens` is 0.\n- Both providers count reasoning inside their output tokens, which map one\n  to one to `output_tokens`.",
+      "type": "object",
+      "properties": {
+        "cache_read_tokens": {
+          "description": "The part of `input_tokens` read from the provider's prompt cache.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "description": "The part of `input_tokens` written to the provider's prompt cache.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "input_tokens": {
+          "description": "Every input token the model read, cached or not.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "description": "Every token the model generated, reasoning included.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens"
+      ]
+    },
+    "UserMessage": {
+      "description": "A message the user sent, which queues a turn.",
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  }
+}
