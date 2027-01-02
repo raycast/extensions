@@ -1,0 +1,11 @@
+node_modules/
+.npm-cache/
+dist/
+raycast-env.d.ts
+*.rayext
+.DS_Store
+.env*
+.npmrc
+*.log
+*.pem
+*.key
