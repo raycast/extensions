@@ -5,6 +5,10 @@
 - Add Mocksend by Galantis Engine to the official registry: test the email and WhatsApp messages of the app you build on your own computer. Local stdio server (`npx -y mocksend mcp`) with no account and no API key.
 - Add Galantis Engine to the official registry: send email and WhatsApp messages, follow each one and find out why one did not arrive. Hosted Streamable HTTP server at https://mcp.engine.galantis.com/mcp with a Galantis Engine API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. 5,000 messages a month are free; paid plans start at $18 a month.
 
+## [Add Paylane MCP Server] - 2027-01-02
+
+- Add Paylane to the official registry for USDC escrow deals on Base, including deliverable validation, settlement, release and expiry refunds. Uses real funds and unaudited contracts; settlement fees apply. Hosted Streamable HTTP server with no API key.
+
 ## [Add TopVacaturebank MCP Server] - 2027-01-02
 
 - Add TopVacaturebank to the official registry: search current vacancies in the Netherlands, read vacancies, compare average salaries, and look up job descriptions and employers. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
