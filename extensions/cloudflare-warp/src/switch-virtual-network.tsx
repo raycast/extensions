@@ -1,5 +1,6 @@
-import { Action, ActionPanel, List, PopToRootType, Toast, showHUD, showToast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, List, PopToRootType, showHUD } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
+import { LoadError } from "./load-error";
 import { getVirtualNetworks, switchVirtualNetwork } from "./lib";
 import { VirtualNetwork } from "./types";
 
@@ -35,33 +36,26 @@ const ListItem = ({
 };
 
 const onSwitchVirtualNetwork = async (id: string) => {
-  const result = await switchVirtualNetwork(id);
-  await (result
-    ? showHUD("Switched Virtual Network", {
-        clearRootSearch: true,
-        popToRootType: PopToRootType.Immediate,
-      })
-    : showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to switch Virtual Network",
-      }));
+  try {
+    await switchVirtualNetwork(id);
+    await showHUD("Switched Virtual Network", {
+      clearRootSearch: true,
+      popToRootType: PopToRootType.Immediate,
+    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Failed to switch Virtual Network" });
+  }
 };
 
 export default () => {
-  const [isLoading, setIsLoading] = useState(true);
-  const [items, setItems] = useState<VirtualNetwork[]>([]);
-
-  useEffect(() => {
-    setIsLoading(true);
-    getVirtualNetworks()
-      .then((res) => setItems(res))
-      .then(() => setIsLoading(false));
-  }, []);
-
+  const title = "Unable to load Virtual Networks";
+  const { data, error, isLoading, revalidate } = usePromise(getVirtualNetworks, [], { failureToastOptions: { title } });
+  if (error) return <LoadError title={title} error={error} retry={revalidate} />;
+  const items = data ?? [];
   if (!isLoading && items.length === 0) {
     return (
       <List searchBarPlaceholder="Search Virtual Networks" isLoading={isLoading}>
-        <List.EmptyView title="No Virtual Networks found" />;
+        <List.EmptyView title="No Virtual Networks found" />
       </List>
     );
   }
