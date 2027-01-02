@@ -20,6 +20,7 @@ export type RecentConnection = {
   protocol: RemoteProtocol;
   target: string;
   host?: string;
+  sshAlias?: string;
   port?: number;
   username?: string;
   rdpFile?: string;

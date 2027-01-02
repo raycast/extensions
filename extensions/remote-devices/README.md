@@ -103,10 +103,33 @@ All standard actions use Raycast's built-in cross-platform `Common` shortcuts so
 | Refresh Lists    | Raycast `Common.Refresh`                             |
 | Copy SSH Command | `Cmd + Opt + S` (macOS) / `Ctrl + Alt + S` (Windows) |
 
+## Optional Farhop Setup
+
+Remote Devices works on its own by default. To share saved devices and Recents
+with [Farhop](https://github.com/krxshp/farhop) and let it discover and launch
+connections, follow the [Farhop CLI setup instructions](https://github.com/krxshp/farhop/blob/dev/README.md#manage-inventory-and-connections-from-the-command-line).
+The extension requires a recent CLI with Raycast migration support. Farhop
+currently provides the CLI as a source build.
+
+1. Build the CLI from Farhop's `dev` branch. Use `farhop-cli.exe` on Windows.
+2. In Remote Devices preferences, set **Farhop CLI Path** to the absolute path of
+   that binary, then enable **Use Farhop for Devices and Connections**.
+3. Run **Manage Devices**. On first use, Farhop imports the existing saved
+   shortcuts and history. The original Raycast data is kept as a backup. If
+   Farhop skips incompatible entries, the extension reports how many were skipped.
+
+While enabled, Remote Devices uses Farhop's local database. It can match
+Tailscale and mDNS devices that Farhop has already discovered. **Clear Recents**
+clears shared Farhop history. Disabling Farhop returns to Raycast's separate
+local storage. The two stores do not sync.
+
+If you see an unavailable or outdated CLI message, rebuild Farhop from
+`dev` and check **Farhop CLI Path**, or disable Farhop to use standalone mode.
+
 ## Privacy & Security
 
-- Saved nicknames, targets, tags, pins, and recent history stay on this computer. Without the Farhop CLI they stay in local Raycast storage. If `farhop-cli` is installed, the extension imports those saved shortcuts and recents into Farhop and then reads and writes them there. Local Raycast storage is kept as a backup and is used again only if that import fails.
-- Generated `.rdp` files are written only inside the extension's local Raycast support directory (`rdp-cache/`) with `prompt for credentials:i:1`.
+- Saved nicknames, targets, tags, pins, and recent history stay on this computer. Standalone mode stores them in Raycast. Enabling Farhop imports usable entries into Farhop's local database while keeping the original Raycast data as a backup.
+- Generated `.rdp` files use `prompt for credentials:i:1` and are written to the selected backend's local `rdp-cache/` directory.
 - `~/.ssh/config` and **.rdp Files Folder** are strictly read-only.
 - The extension does not request credentials, make network requests, or include analytics. Custom URLs are saved locally with their parameters. Use links without embedded passwords or tokens.
 

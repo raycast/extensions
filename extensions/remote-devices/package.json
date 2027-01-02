@@ -30,6 +30,22 @@
   ],
   "preferences": [
     {
+      "name": "useFarhop",
+      "title": "Farhop Backend",
+      "label": "Use Farhop for Devices and Connections",
+      "description": "Use an installed Farhop CLI for saved devices, discovery, Recents, and connection launches.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "farhopCliPath",
+      "title": "Farhop CLI Path",
+      "description": "Optional absolute path to a Farhop CLI you built or installed. Used when Farhop is enabled.",
+      "type": "textfield",
+      "required": false
+    },
+    {
       "name": "rdpApp",
       "title": "RDP App",
       "description": "App to open .rdp connections (e.g. Windows App on macOS). Leave blank for the system default.",

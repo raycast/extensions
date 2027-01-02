@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
+import { isFarhopEnabled } from "./farhop-backend";
 import { nicknameMaxLength, normalizeNickname, SavedDevice, tagMaxLength, upsertDevice } from "./devices";
 import { isRdpProfilePath } from "./devices-logic";
 import {
@@ -123,6 +124,7 @@ export function DeviceForm({
           customUrl: formValues.customUrl,
           tag: formValues.tag,
           previousNickname: mode === "edit" ? initial?.nickname : undefined,
+          previousFarhopId: mode === "edit" ? initial?.farhopId : undefined,
           pinned: initial?.pinned,
         });
       } catch (caught) {
@@ -248,7 +250,9 @@ export function DeviceForm({
       {protocol !== "rustdesk" && rustdeskField}
       {protocol !== "anydesk" && anydeskField}
       {protocol !== "url" && customUrlField}
-      <Form.Description text="Stored locally in Raycast. Never enter passwords here. RDP opens with credential prompting enabled." />
+      <Form.Description
+        text={`Stored locally in ${isFarhopEnabled() ? "Farhop" : "Raycast"}. Never enter passwords here. RDP opens with credential prompting enabled.`}
+      />
     </Form>
   );
 }

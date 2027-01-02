@@ -1,3 +1,4 @@
+import { getPreferenceValues } from "@raycast/api";
 import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import os from "node:os";
@@ -8,7 +9,7 @@ const maxOutputBytes = 2_000_000;
 
 export type FarhopCliRunner = (command: string, stdin?: string) => Promise<string>;
 
-let cachedCliPath: string | null | undefined;
+let cachedCliPath: string | undefined;
 let runnerOverride: FarhopCliRunner | undefined;
 
 export function setFarhopCliRunnerForTests(runner: FarhopCliRunner | undefined): void {
@@ -25,6 +26,8 @@ function candidateCliPaths(): string[] {
   const candidates: string[] = [];
   const fromEnv = process.env.FARHOP_CLI?.trim();
   if (fromEnv && path.isAbsolute(fromEnv)) candidates.push(fromEnv);
+  const preference = getPreferenceValues<Preferences>()?.farhopCliPath?.trim();
+  if (preference && path.isAbsolute(preference)) candidates.push(preference);
 
   for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
     if (!directory || !path.isAbsolute(directory)) continue;
@@ -54,14 +57,13 @@ async function fileExists(filePath: string): Promise<boolean> {
 }
 
 export async function findFarhopCli(): Promise<string | undefined> {
-  if (cachedCliPath !== undefined) return cachedCliPath ?? undefined;
+  if (cachedCliPath !== undefined) return cachedCliPath;
   for (const candidate of candidateCliPaths()) {
     if (await fileExists(candidate)) {
       cachedCliPath = candidate;
       return candidate;
     }
   }
-  cachedCliPath = null;
   return undefined;
 }
 
@@ -113,18 +115,26 @@ export async function runFarhopCli(command: string, stdin?: string): Promise<str
       else finish(new Error(stderr.trim() || `Farhop CLI exited with code ${code ?? "unknown"}.`));
     });
 
-    if (stdin !== undefined) child.stdin.end(stdin);
-    else child.stdin.end();
+    child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EPIPE") finish(error);
+    });
+    child.stdin.end(stdin);
   });
 }
 
-export async function pingFarhopCli(): Promise<boolean> {
-  if (!runnerOverride && !(await findFarhopCli())) return false;
-  try {
-    const payload = JSON.parse(await runFarhopCli("ping")) as { ok?: unknown };
-    return payload.ok === true;
-  } catch {
-    return false;
+export async function requireFarhopCli(): Promise<void> {
+  const status = await readFarhopJson<{ ok?: boolean; capabilities?: string[] }>("ping").catch(() => null);
+  if (status?.ok !== true) {
+    throw new Error(
+      "Farhop CLI is unavailable. Install farhop-cli and set Farhop CLI Path in the extension preferences.",
+    );
+  }
+  const capabilities = status.capabilities;
+  if (
+    !Array.isArray(capabilities) ||
+    !["connect", "import-raycast-tolerant"].every((command) => capabilities.includes(command))
+  ) {
+    throw new Error("Farhop CLI is out of date. Rebuild it from Farhop's dev branch and update Farhop CLI Path.");
   }
 }
 

@@ -1,6 +1,8 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { isFarhopEnabled } from "./farhop-backend";
+import { readFarhopJson } from "./farhop-cli";
 import { parseSshConfig, SshConfigHost } from "./ssh-config-logic";
 
 export type { SshConfigHost };
@@ -142,6 +144,7 @@ export async function flattenSshConfig(configPath: string, seen: Set<string> = n
 
 export async function readSshConfigHosts(enabled = true): Promise<SshConfigHost[]> {
   if (!enabled) return [];
+  if (isFarhopEnabled()) return readFarhopJson<SshConfigHost[]>("list-ssh-hosts");
 
   const configPath = path.join(os.homedir(), ".ssh", "config");
   try {

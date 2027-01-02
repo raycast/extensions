@@ -20,6 +20,7 @@ export const tagMaxLength = 24;
 
 export type SavedDevice = {
   nickname: string;
+  farhopId?: string;
   protocol: RemoteProtocol;
   host?: string;
   port?: number;
@@ -32,7 +33,7 @@ export type SavedDevice = {
   tag?: string;
 };
 
-export type SavedDeviceRecord = Omit<SavedDevice, "nickname">;
+export type SavedDeviceRecord = Omit<SavedDevice, "nickname" | "farhopId">;
 
 export function normalizeNickname(value: string | undefined): string | undefined {
   const nickname = value?.trim().replace(/\s+/g, " ").toLowerCase();

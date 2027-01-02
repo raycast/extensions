@@ -1,6 +1,8 @@
 import { closeMainWindow, getPreferenceValues, LaunchProps, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { findDeviceByNickname, readDevices } from "./devices";
+import { isFarhopEnabled } from "./farhop-backend";
+import { connectFarhopQuery } from "./farhop-launcher";
 import {
   ConnectionTarget,
   connectToTarget,
@@ -26,6 +28,12 @@ export default async function Command({
     return;
   }
 
+  const prefs = getPreferenceValues<Preferences>();
+  if (isFarhopEnabled(prefs)) {
+    if (await connectFarhopQuery(query, protocolOverride)) await closeMainWindow();
+    return;
+  }
+
   let savedDevices;
   try {
     savedDevices = await readDevices();
@@ -34,7 +42,6 @@ export default async function Command({
     return;
   }
 
-  const prefs = getPreferenceValues<Preferences>();
   let target: ConnectionTarget | undefined;
 
   const saved = findDeviceByNickname(savedDevices, query);

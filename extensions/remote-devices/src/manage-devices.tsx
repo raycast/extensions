@@ -13,6 +13,8 @@ import {
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { DeviceForm } from "./device-form";
+import { isFarhopEnabled } from "./farhop-backend";
+import { copySshCommand } from "./farhop-launcher";
 import {
   deviceAddress,
   deviceSearchHaystack,
@@ -80,7 +82,9 @@ function colorForProtocol(protocol: RemoteProtocol): Color {
 
 export default function Command() {
   const [filter, setFilter] = useState<FilterValue>("all");
-  const { rdpFolder, includeSshConfig } = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<Preferences>();
+  const { rdpFolder, includeSshConfig } = prefs;
+  const farhop = isFarhopEnabled(prefs);
   const sshEnabled = includeSshConfig !== false;
 
   const devicesState = usePromise(readDevices, [], {
@@ -141,7 +145,7 @@ export default function Command() {
   async function launch(target: ConnectionTarget, protocolOverride?: RemoteProtocol) {
     const protocol = protocolOverride ?? target.protocol;
     const resolved =
-      target.protocol === "ssh" || target.sshAlias
+      !farhop && (target.protocol === "ssh" || target.sshAlias)
         ? resolveConnectionTarget(target, protocol, sshEnabled ? sshHosts : [])
         : target;
     if (await connectToTarget(resolved, protocolOverride)) {
@@ -153,7 +157,9 @@ export default function Command() {
   async function confirmClearRecents() {
     const confirmed = await confirmAlert({
       title: "Clear Recents?",
-      message: "Remove every recent connection recorded by this extension.",
+      message: farhop
+        ? "Remove all recent connections from Farhop and this extension."
+        : "Remove every recent connection recorded by this extension.",
       primaryAction: {
         title: "Clear Recents",
         style: Alert.ActionStyle.Destructive,
@@ -173,7 +179,7 @@ export default function Command() {
       },
     });
     if (!confirmed) return;
-    await runUpdate(() => removeDevice(device.nickname), "Could Not Remove Device");
+    await runUpdate(() => removeDevice(device.nickname, device.farhopId), "Could Not Remove Device");
   }
 
   async function confirmRemoveRecent(recent: RecentConnection) {
@@ -210,12 +216,13 @@ export default function Command() {
   function protocolActions(target: ConnectionTarget, primary: RemoteProtocol) {
     const host = target.host;
     const sshDestination = target.sshAlias ?? host;
-    const sshCmd = sshDestination
-      ? buildSshCommand(sshDestination, {
-          username: target.username,
-          port: target.port,
-        })
-      : undefined;
+    const sshCmd =
+      !farhop && sshDestination
+        ? buildSshCommand(sshDestination, {
+            username: target.username,
+            port: target.port,
+          })
+        : undefined;
 
     return (
       <>
@@ -245,6 +252,17 @@ export default function Command() {
         )}
         {primary !== "url" && target.customUrl && (
           <Action title="Open Custom URL" icon={Icon.Link} onAction={() => launch(target, "url")} />
+        )}
+        {farhop && sshDestination && (
+          <Action
+            title="Copy SSH Command"
+            icon={Icon.Clipboard}
+            onAction={() => copySshCommand(target)}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "opt"], key: "s" },
+              Windows: { modifiers: ["ctrl", "alt"], key: "s" },
+            }}
+          />
         )}
         {sshCmd && (
           <Action.CopyToClipboard
@@ -288,7 +306,10 @@ export default function Command() {
             icon={device.pinned ? Icon.PinDisabled : Icon.Pin}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() =>
-              runUpdate(() => setDevicePinned(device.nickname, !device.pinned), "Could Not Update Device")
+              runUpdate(
+                () => setDevicePinned(device.nickname, !device.pinned, device.farhopId),
+                "Could Not Update Device",
+              )
             }
           />
           <Action
@@ -563,8 +584,8 @@ export default function Command() {
 
             return (
               <List.Item
-                key={`device:${device.nickname}`}
-                id={`device:${device.nickname}`}
+                key={`device:${device.farhopId ?? device.nickname}`}
+                id={`device:${device.farhopId ?? device.nickname}`}
                 title={device.nickname}
                 subtitle={deviceSummary(device)}
                 icon={{

@@ -3,6 +3,8 @@ import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { environment, getPreferenceValues, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
+import { isFarhopEnabled } from "./farhop-backend";
+import { connectFarhopTarget } from "./farhop-launcher";
 import { isRdpProfilePath, SavedDevice } from "./devices-logic";
 import {
   buildAnyDeskUrl,
@@ -24,6 +26,8 @@ import { SshConfigHost } from "./ssh-config-logic";
 export type ConnectionTarget = {
   label: string;
   protocol: RemoteProtocol;
+  farhopId?: string;
+  recentId?: string;
   host?: string;
   port?: number;
   username?: string;
@@ -79,6 +83,7 @@ function getRustDeskStyle(prefs: Preferences): RustDeskUriStyle {
 export function savedDeviceToTarget(device: SavedDevice): ConnectionTarget {
   return {
     label: device.nickname,
+    farhopId: device.farhopId,
     protocol: device.protocol,
     host: device.host,
     port: device.port,
@@ -136,6 +141,8 @@ export function resolveConnectionTarget(
 export function recentToTarget(recent: RecentConnection): ConnectionTarget {
   return {
     label: recent.label,
+    recentId: recent.key,
+    sshAlias: recent.sshAlias,
     protocol: recent.protocol,
     host: recent.host,
     port: recent.port,
@@ -172,6 +179,8 @@ function computeRecentKeyTarget(protocol: RemoteProtocol, target: ConnectionTarg
 }
 
 export async function connectToTarget(target: ConnectionTarget, protocolOverride?: RemoteProtocol): Promise<boolean> {
+  if (isFarhopEnabled()) return connectFarhopTarget(target, protocolOverride);
+
   const protocol = protocolOverride ?? target.protocol;
   const prefs = getPreferenceValues<Preferences>();
 

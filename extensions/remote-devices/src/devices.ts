@@ -3,15 +3,15 @@ import {
   collectDevices,
   devicePrefix,
   hasValidPrimaryTarget,
+  parseDeviceValue,
+  serializeDeviceValue,
   normalizeNickname,
   normalizeRdpFilePath,
   normalizeTag,
-  parseDeviceValue,
   SavedDevice,
   SavedDeviceRecord,
-  serializeDeviceValue,
 } from "./devices-logic";
-import { farhopBackendReady } from "./farhop-backend";
+import { ensureFarhopBackend, isFarhopEnabled } from "./farhop-backend";
 import { readFarhopJson } from "./farhop-cli";
 import { FarhopDevice, farhopDeviceId, findFarhopDevice, mapFarhopDevices, toFarhopDeviceInput } from "./farhop-map";
 import {
@@ -37,54 +37,39 @@ export {
   tagMaxLength,
 } from "./devices-logic";
 
-async function readDeviceRecord(nickname: string): Promise<SavedDeviceRecord | undefined> {
-  const value = await LocalStorage.getItem(devicePrefix + nickname);
-  return parseDeviceValue(value);
-}
-
 async function listFarhopDevices(): Promise<FarhopDevice[]> {
   const devices = await readFarhopJson<unknown>("list-devices");
-  return Array.isArray(devices) ? (devices as FarhopDevice[]) : [];
+  if (!Array.isArray(devices)) throw new Error("Farhop returned an invalid device list.");
+  return devices as FarhopDevice[];
 }
 
-async function readFarhopDeviceRecord(
-  nickname: string,
-): Promise<{ id: string; record: SavedDeviceRecord } | undefined> {
-  const match = findFarhopDevice(await listFarhopDevices(), nickname);
-  const mapped = match ? mapFarhopDevices([match])[0] : undefined;
-  const id = match ? farhopDeviceId(match) : undefined;
-  if (!mapped || !id) return undefined;
-  return {
-    id,
-    record: {
-      protocol: mapped.protocol,
-      pinned: mapped.pinned,
-      ...(mapped.host ? { host: mapped.host } : {}),
-      ...(mapped.port ? { port: mapped.port } : {}),
-      ...(mapped.username ? { username: mapped.username } : {}),
-      ...(mapped.rdpFile ? { rdpFile: mapped.rdpFile } : {}),
-      ...(mapped.rustdeskId ? { rustdeskId: mapped.rustdeskId } : {}),
-      ...(mapped.anydeskId ? { anydeskId: mapped.anydeskId } : {}),
-      ...(mapped.customUrl ? { customUrl: mapped.customUrl } : {}),
-      ...(mapped.tag ? { tag: mapped.tag } : {}),
-    },
-  };
+function findSavedDevice(devices: FarhopDevice[], nickname: string, id?: string): FarhopDevice | undefined {
+  if (id)
+    return devices.find(
+      (device) => device && device.saved !== false && device.hidden !== true && farhopDeviceId(device) === id,
+    );
+  const match = findFarhopDevice(devices, nickname);
+  return match?.hidden !== true ? match : undefined;
 }
 
-async function writeDeviceRecord(nickname: string, record: SavedDeviceRecord): Promise<void> {
+async function readLocalDevice(nickname: string): Promise<SavedDeviceRecord | undefined> {
+  return parseDeviceValue(await LocalStorage.getItem(devicePrefix + nickname));
+}
+
+async function writeLocalDevice(nickname: string, record: SavedDeviceRecord): Promise<void> {
   await LocalStorage.setItem(devicePrefix + nickname, serializeDeviceValue(record));
 }
 
-async function readLocalDevices(): Promise<SavedDevice[]> {
-  const items = await LocalStorage.allItems();
-  return collectDevices(items as Record<string, unknown>);
+function useFarhopForDevice(id?: string): boolean {
+  const enabled = isFarhopEnabled();
+  if (id && !enabled) throw new Error("The connection backend changed. Refresh the device list and try again.");
+  return enabled;
 }
 
 export async function readDevices(): Promise<SavedDevice[]> {
-  if (await farhopBackendReady()) {
-    return mapFarhopDevices(await readFarhopJson("list-devices"));
-  }
-  return readLocalDevices();
+  if (!isFarhopEnabled()) return collectDevices((await LocalStorage.allItems()) ?? {});
+  await ensureFarhopBackend();
+  return mapFarhopDevices(await listFarhopDevices());
 }
 
 export async function upsertDevice(input: {
@@ -100,6 +85,7 @@ export async function upsertDevice(input: {
   pinned?: boolean;
   tag?: string;
   previousNickname?: string;
+  previousFarhopId?: string;
 }): Promise<SavedDevice> {
   const nickname = normalizeNickname(input.nickname);
   if (!nickname) {
@@ -107,20 +93,34 @@ export async function upsertDevice(input: {
   }
 
   const previous = normalizeNickname(input.previousNickname);
-  const farhop = await farhopBackendReady();
-  const farhopExisting = farhop && previous ? await readFarhopDeviceRecord(previous) : undefined;
-  const existing = farhop ? farhopExisting?.record : previous ? await readDeviceRecord(previous) : undefined;
-  if (input.previousNickname !== undefined && !existing) {
-    throw new Error("The original nickname no longer exists. Refresh and try again.");
-  }
-  if (previous !== nickname) {
-    const taken = farhop
-      ? Boolean(findFarhopDevice(await listFarhopDevices(), nickname))
-      : (await LocalStorage.getItem(devicePrefix + nickname)) !== undefined;
-    if (taken) {
-      throw new Error("That nickname is already in use. Choose another nickname.");
+  const farhop = useFarhopForDevice(input.previousFarhopId);
+  let previousDevice: FarhopDevice | undefined;
+  let existing: SavedDeviceRecord | undefined;
+  let taken: boolean;
+
+  if (farhop) {
+    await ensureFarhopBackend();
+    const devices = await listFarhopDevices();
+    if (previous || input.previousFarhopId) {
+      previousDevice = findSavedDevice(devices, previous ?? "", input.previousFarhopId);
     }
+    existing = previousDevice ? mapFarhopDevices([previousDevice])[0] : undefined;
+    taken = devices.some(
+      (device) =>
+        device &&
+        device !== previousDevice &&
+        device.saved !== false &&
+        typeof device.nickname === "string" &&
+        normalizeNickname(device.nickname) === nickname,
+    );
+  } else {
+    existing = previous ? await readLocalDevice(previous) : undefined;
+    taken = previous !== nickname && (await LocalStorage.getItem(devicePrefix + nickname)) !== undefined;
   }
+  if ((input.previousNickname !== undefined || input.previousFarhopId !== undefined) && !existing) {
+    throw new Error("The original device no longer exists. Refresh and try again.");
+  }
+  if (taken) throw new Error("That nickname is already in use. Choose another nickname.");
 
   const host = input.protocol === "ssh" ? normalizeSshDestination(input.host) : normalizeHost(input.host);
   const port = normalizePort(input.port);
@@ -149,40 +149,43 @@ export async function upsertDevice(input: {
   }
 
   if (farhop) {
-    await readFarhopJson("upsert-device", JSON.stringify(toFarhopDeviceInput(nickname, record, farhopExisting?.id)));
-    return { nickname, ...record };
+    const id = previousDevice ? farhopDeviceId(previousDevice) : undefined;
+    if (previousDevice && !id) throw new Error("Farhop returned a device without an ID.");
+    await readFarhopJson("upsert-device", JSON.stringify(toFarhopDeviceInput(nickname, record, id, previousDevice)));
+  } else {
+    await writeLocalDevice(nickname, record);
+    if (previous && previous !== nickname) await LocalStorage.removeItem(devicePrefix + previous);
   }
-
-  await writeDeviceRecord(nickname, record);
-  if (previous && previous !== nickname) {
-    await LocalStorage.removeItem(devicePrefix + previous);
-  }
-
   return { nickname, ...record };
 }
 
-export async function setDevicePinned(nickname: string, pinned: boolean): Promise<void> {
+export async function setDevicePinned(nickname: string, pinned: boolean, farhopId?: string): Promise<void> {
   const key = normalizeNickname(nickname);
-  if (!key) return;
-  if (await farhopBackendReady()) {
-    const existing = await readFarhopDeviceRecord(key);
-    if (!existing) return;
-    await readFarhopJson("set-pinned", JSON.stringify({ device_id: existing.id, pinned }));
+  if (!key && !farhopId) return;
+  if (!useFarhopForDevice(farhopId)) {
+    if (!key) return;
+    const existing = await readLocalDevice(key);
+    if (existing) await writeLocalDevice(key, { ...existing, pinned });
     return;
   }
-  const existing = await readDeviceRecord(key);
-  if (!existing) return;
-  await writeDeviceRecord(key, { ...existing, pinned });
+  await ensureFarhopBackend();
+  const existing = findSavedDevice(await listFarhopDevices(), key ?? "", farhopId);
+  if (farhopId && !existing) throw new Error("The original device no longer exists. Refresh and try again.");
+  const id = existing && farhopDeviceId(existing);
+  if (id) await readFarhopJson("set-pinned", JSON.stringify({ device_id: id, pinned }));
 }
 
-export async function removeDevice(nickname: string): Promise<void> {
+export async function removeDevice(nickname: string, farhopId?: string): Promise<void> {
   const key = normalizeNickname(nickname);
-  if (!key) return;
-  if (await farhopBackendReady()) {
-    const existing = await readFarhopDeviceRecord(key);
-    if (!existing) return;
-    await readFarhopJson("delete-device", JSON.stringify({ device_id: existing.id }));
+  if (!key && !farhopId) return;
+  if (!useFarhopForDevice(farhopId)) {
+    if (!key) return;
+    await LocalStorage.removeItem(devicePrefix + key);
     return;
   }
-  await LocalStorage.removeItem(devicePrefix + key);
+  await ensureFarhopBackend();
+  const existing = findSavedDevice(await listFarhopDevices(), key ?? "", farhopId);
+  if (farhopId && !existing) throw new Error("The original device no longer exists. Refresh and try again.");
+  const id = existing && farhopDeviceId(existing);
+  if (id) await readFarhopJson("delete-device", JSON.stringify({ device_id: id }));
 }

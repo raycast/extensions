@@ -1,6 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { isFarhopEnabled } from "./farhop-backend";
+import { readFarhopJson } from "./farhop-cli";
 import { parseRdpFileContent } from "./protocols";
 
 export type RdpProfile = {
@@ -22,6 +24,13 @@ function expandHome(input: string): string {
 export async function readRdpProfiles(folderPreference?: string): Promise<RdpProfile[]> {
   const raw = folderPreference?.trim();
   if (!raw) return [];
+  if (isFarhopEnabled()) {
+    const profiles = await readFarhopJson<(Omit<RdpProfile, "filePath"> & { file_path: string })[]>(
+      "list-rdp-profiles",
+      JSON.stringify({ folder: raw }),
+    );
+    return profiles.map(({ file_path, ...profile }) => ({ ...profile, filePath: file_path }));
+  }
 
   const folderPath = expandHome(raw);
   let entries;

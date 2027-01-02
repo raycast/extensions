@@ -20,6 +20,7 @@ import {
 import { RecentConnection, recentFieldsForProtocol, recentLimit, sortRecents } from "./recents-logic";
 
 export type FarhopEndpoint = {
+  id?: unknown;
   protocol?: unknown;
   host?: unknown;
   port?: unknown;
@@ -30,6 +31,8 @@ export type FarhopEndpoint = {
   custom_url?: unknown;
   ssh_alias?: unknown;
   is_primary?: unknown;
+  source?: unknown;
+  source_key?: unknown;
 };
 
 export type FarhopDevice = {
@@ -42,6 +45,11 @@ export type FarhopDevice = {
   saved?: unknown;
   endpoints?: unknown;
   tags?: unknown;
+  notes?: unknown;
+  os_hint?: unknown;
+  mac_address?: unknown;
+  wol_broadcast?: unknown;
+  created_at?: unknown;
 };
 
 export type FarhopRecent = {
@@ -130,8 +138,10 @@ export function mapFarhopDevice(device: FarhopDevice): SavedDevice | undefined {
   const tags = Array.isArray(device.tags) ? device.tags : [];
   const tag = normalizeTag(typeof tags[0] === "string" ? tags[0] : undefined);
 
+  const id = farhopDeviceId(device);
   const mapped: SavedDevice = {
     nickname,
+    ...(id ? { farhopId: id } : {}),
     protocol,
     pinned: asBoolean(device.pinned),
     ...(host ? { host } : {}),
@@ -197,7 +207,8 @@ export function mapFarhopRecent(recent: FarhopRecent): RecentConnection | undefi
   const target = recentTarget(protocol, payload, asString(recent.target_key));
   if (!target) return undefined;
 
-  const hostValue = asString(payload.ssh_alias) ?? asString(payload.host);
+  const sshAlias = normalizeSshDestination(asString(payload.ssh_alias));
+  const hostValue = asString(payload.host) ?? sshAlias;
   const host = protocol === "ssh" ? normalizeSshDestination(hostValue) : normalizeHost(hostValue);
   const port = normalizePort(
     typeof payload.port === "number" || typeof payload.port === "string" ? payload.port : undefined,
@@ -214,6 +225,7 @@ export function mapFarhopRecent(recent: FarhopRecent): RecentConnection | undefi
     protocol,
     target,
     openedAt,
+    ...(sshAlias ? { sshAlias } : {}),
     ...recentFieldsForProtocol(protocol, {
       host,
       port,
@@ -235,11 +247,29 @@ export function mapFarhopRecents(recents: unknown, limit = recentLimit): RecentC
 
 export function findFarhopDevice(devices: unknown, nickname: string): FarhopDevice | undefined {
   if (!Array.isArray(devices)) return undefined;
-  return devices.find((device) => farhopDeviceNickname(device as FarhopDevice) === nickname) as
-    FarhopDevice | undefined;
+  return (devices as FarhopDevice[]).find(
+    (device) => device && device.saved !== false && farhopDeviceNickname(device) === nickname,
+  );
 }
 
-export function toFarhopDeviceInput(nickname: string, record: SavedDeviceRecord, id?: string): Record<string, unknown> {
+export function toFarhopDeviceInput(
+  nickname: string,
+  record: SavedDeviceRecord,
+  id?: string,
+  existing?: FarhopDevice,
+): Record<string, unknown> {
+  const endpoints = existing ? endpointsOf(existing) : [];
+  const endpoint = endpoints[0];
+  const sourceKey = asString(endpoint?.source_key);
+  if (
+    existing &&
+    (endpoints.length !== 1 ||
+      endpoint.source !== "manual" ||
+      (sourceKey !== undefined && !sourceKey.startsWith("raycast-device:")) ||
+      (Array.isArray(existing.tags) && existing.tags.length > 1))
+  ) {
+    throw new Error("Edit this device in Farhop to keep its endpoints and tags.");
+  }
   const sshAlias = record.protocol === "ssh" && record.host && !normalizeHost(record.host) ? record.host : undefined;
   return {
     id: id ?? "",
@@ -248,8 +278,15 @@ export function toFarhopDeviceInput(nickname: string, record: SavedDeviceRecord,
     default_protocol: record.protocol,
     pinned: record.pinned,
     hidden: false,
+    created_at: existing?.created_at,
+    os_hint: existing?.os_hint,
+    notes: existing?.notes,
+    mac_address: existing?.mac_address,
+    wol_broadcast: existing?.wol_broadcast,
     endpoints: [
       {
+        id: asString(endpoint?.id),
+        source_key: sourceKey,
         protocol: record.protocol,
         host: record.host ?? null,
         port: record.port ?? null,
@@ -264,47 +301,5 @@ export function toFarhopDeviceInput(nickname: string, record: SavedDeviceRecord,
       },
     ],
     tags: record.tag ? [record.tag] : [],
-  };
-}
-
-export function toFarhopRecentInput(entry: {
-  label: string;
-  protocol: RemoteProtocol;
-  target: string;
-  host?: string;
-  port?: number;
-  username?: string;
-  rdpFile?: string;
-  rustdeskId?: string;
-  anydeskId?: string;
-  customUrl?: string;
-}): Record<string, unknown> {
-  const destination =
-    (entry.protocol === "ssh" ? entry.host : undefined) ??
-    entry.host ??
-    entry.rustdeskId ??
-    entry.anydeskId ??
-    entry.customUrl ??
-    entry.rdpFile ??
-    entry.target;
-  const sshAlias = entry.protocol === "ssh" && entry.host && !normalizeHost(entry.host) ? entry.host : undefined;
-  return {
-    label: entry.label,
-    protocol: entry.protocol,
-    target_key: `${entry.protocol}:${destination}`,
-    payload_json: JSON.stringify({
-      label: entry.label,
-      protocol: entry.protocol,
-      host: entry.host,
-      port: entry.port,
-      username: entry.username,
-      rdp_file: entry.rdpFile,
-      rdp_file_path: entry.rdpFile,
-      rustdesk_id: entry.rustdeskId,
-      anydesk_id: entry.anydeskId,
-      custom_url: entry.customUrl,
-      ssh_alias: sshAlias,
-      query: entry.target,
-    }),
   };
 }

@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
-import { farhopBackendReady } from "./farhop-backend";
+import { ensureFarhopBackend, isFarhopEnabled } from "./farhop-backend";
 import { readFarhopJson } from "./farhop-cli";
-import { mapFarhopRecents, toFarhopRecentInput } from "./farhop-map";
+import { mapFarhopRecents } from "./farhop-map";
 import { RemoteProtocol } from "./protocols";
 import {
   collectRecents,
@@ -28,8 +28,11 @@ async function readLocalRecents(): Promise<RecentConnection[]> {
 }
 
 export async function readRecents(): Promise<RecentConnection[]> {
-  if (await farhopBackendReady()) {
-    return mapFarhopRecents(await readFarhopJson("list-recents"));
+  if (isFarhopEnabled()) {
+    await ensureFarhopBackend();
+    const recents = await readFarhopJson<unknown>("list-recents");
+    if (!Array.isArray(recents)) throw new Error("Farhop returned an invalid Recents list.");
+    return mapFarhopRecents(recents);
   }
   return readLocalRecents();
 }
@@ -46,11 +49,6 @@ export async function recordRecent(entry: {
   anydeskId?: string;
   customUrl?: string;
 }): Promise<void> {
-  if (await farhopBackendReady()) {
-    await readFarhopJson("record-recent", JSON.stringify(toFarhopRecentInput(entry)));
-    return;
-  }
-
   const key = recentStorageKey(entry.protocol, entry.target);
   const used = recentFieldsForProtocol(entry.protocol, entry);
   const payload = {
@@ -67,7 +65,8 @@ export async function recordRecent(entry: {
 }
 
 export async function removeRecent(key: string): Promise<void> {
-  if (await farhopBackendReady()) {
+  if (isFarhopEnabled()) {
+    await ensureFarhopBackend();
     await readFarhopJson("remove-recent", JSON.stringify({ recent_id: key }));
     return;
   }
@@ -75,7 +74,8 @@ export async function removeRecent(key: string): Promise<void> {
 }
 
 export async function clearRecents(): Promise<void> {
-  if (await farhopBackendReady()) {
+  if (isFarhopEnabled()) {
+    await ensureFarhopBackend();
     await readFarhopJson("clear-recents", "{}");
     return;
   }
