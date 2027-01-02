@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/banner-dark.png">
-  <img alt="Ludex: launch games and open their save, config and install folders" src="media/banner-light.png" width="720">
-</picture>
+<img alt="Ludex: launch games and open their save, config and install folders" src="media/banner.png" width="720">
 
 <br>
 
@@ -12,7 +9,7 @@
 [![Raycast](https://img.shields.io/badge/Raycast-extension-8B5CF6?style=flat-square&logo=raycast&logoColor=white)](#features)
 [![Source](https://img.shields.io/badge/source-Leocadio94%2Fludex-6366F1?style=flat-square&logo=github&logoColor=white)](https://github.com/Leocadio94/ludex)
 
-**[Features](#features) · [Supported stores](#supported-stores) · [How it works](#how-it-works) · [Credits](#credits)**
+**[Install](#install) · [Features](#features) · [Supported stores](#supported-stores) · [How it works](#how-it-works) · [Credits](#credits)**
 
 </div>
 
@@ -23,6 +20,12 @@ Every PC game hides its saves somewhere different. Ludex puts them one keystroke
 This is the Raycast version of [Ludex](https://github.com/Leocadio94/ludex), which also has a Flow Launcher plugin and a PowerToys Command Palette extension. Those two share a C# core; this one is written in TypeScript and shares no code with them.
 
 Save locations come from the [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest), a community-maintained database covering about 19,000 games.
+
+## Install
+
+Requires Raycast for Windows.
+
+<a href="https://www.raycast.com/Zeocadio/ludex"><img src="https://www.raycast.com/Zeocadio/ludex/install_button@2x.png?v=1.1" alt="Install Ludex from the Raycast Store" height="64"></a>
 
 ## Features
 
@@ -51,15 +54,15 @@ Downloads the Ludusavi Manifest from GitHub again and rebuilds the index. Use it
 | ---------------- | --------------------------------------------- |
 | Steam            | Registry + `libraryfolders.vdf`               |
 | GOG              | Registry                                      |
-| Epic Games       | Launcher manifests (`%ProgramData%\Epic\...`) |
+| Epic Games       | Launcher install log or manifests             |
 | Xbox / Game Pass | `%LOCALAPPDATA%\Packages\...`                 |
 
 ## How it works
 
 1. On first launch, the Ludusavi Manifest (about 16 MB of YAML, roughly 19,000 entries) is streamed straight to disk, so it never sits in memory.
 2. The manifest is parsed line by line into a compact JSON index, filtered to the current OS to keep it small. The index lives in Raycast's support directory and is reused for 7 days. If an update fails, for example offline, the last index keeps working.
-3. Installed games are found by reading each store's own files: `.acf` for Steam, the registry for GOG, JSON manifests for Epic and package folders for Xbox.
-4. Detected games are matched against the index by store ID first, then by normalized name.
+3. Installed games are found by reading each store's own files: `.acf` for Steam, the registry for GOG, the launcher's install log (or the old JSON manifests) for Epic and package folders for Xbox.
+4. Detected games are matched against the index by store ID first, then by normalized name, ignoring a ": … Edition" suffix if the full name is unknown.
 5. Save and config paths are resolved by expanding the Ludusavi path variables (`<home>`, `<winAppData>`, `<winLocalAppData>` and so on) and checking whether they exist on disk.
 
 ## Path variables

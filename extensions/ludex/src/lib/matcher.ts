@@ -24,6 +24,15 @@ function normalizeName(name: string): string {
     .trim();
 }
 
+// Stores sell "Game: Some Edition" where the manifest only knows "Game".
+function withoutEdition(name: string): string | undefined {
+  if (!/ edition$/i.test(name)) return undefined;
+  const separator = Math.max(
+    ...[":", " - ", " \u2013 ", " \u2014 "].map((s) => name.lastIndexOf(s)),
+  );
+  return separator > 0 ? name.slice(0, separator) : undefined;
+}
+
 function deduplicatePaths(paths: ResolvedPath[]): ResolvedPath[] {
   const seen = new Set<string>();
   return paths.filter((p) => {
@@ -65,6 +74,11 @@ export function matchGames(
     // 2. Fallback: normalized name match
     if (!manifestName) {
       manifestName = byNormalizedName.get(normalizeName(game.name));
+    }
+
+    const baseName = withoutEdition(game.name);
+    if (!manifestName && baseName) {
+      manifestName = byNormalizedName.get(normalizeName(baseName));
     }
 
     if (!manifestName) continue;
