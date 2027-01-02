@@ -2,7 +2,7 @@
 
 ## [Add Lumen Money MCP Server] - {PR_MERGE_DATE}
 
-- Add Lumen Money to the official registry: ask about your own bank balances, spending, recurring bills, investments, budgets and goals. Bank access is read only; it saves your own categories, labels, rules, budgets, goals and notes in Lumen. Hosted Streamable HTTP server at https://mcp.lumenmoney.io with OAuth 2.1 sign in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Lumen Money to the official registry: ask about your own bank balances, spending, recurring bills, investments, budgets and goals. Bank access is read only; it saves your own categories, labels, rules, budgets, goals and notes in Lumen, and can delete your rules, goals and notes. Hosted Streamable HTTP server at https://mcp.lumenmoney.io with OAuth 2.1 sign in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
