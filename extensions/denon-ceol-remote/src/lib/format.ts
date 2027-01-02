@@ -98,22 +98,42 @@ export function withCarriageReturn(command: DenonCommand): string {
   return `${command}\r`;
 }
 
-export function parseSetVolumeInput(input: string): number {
-  const normalizedInput = input.trim();
+function parseStepCount(count: string): number {
+  const steps = Number(count);
+  if (!/^\d+$/.test(count) || steps < 1 || steps > 60) {
+    throw new Error("Enter 1 to 60 steps using digits only.");
+  }
+  return steps;
+}
 
+export function parseVolumeSteps(direction: 1 | -1, input?: string): number {
+  const count = input?.trim();
+  return count ? direction * parseStepCount(count) : direction;
+}
+
+// Receiver actions use signed numbers for steps and MV commands for exact levels.
+export function parseSetVolumeInput(
+  input: string,
+  limit: number,
+): DenonCommand | number {
+  const normalizedInput = input.trim().replace(/^−/, "-");
+
+  if (/^[+-]/.test(normalizedInput)) {
+    const direction = normalizedInput.startsWith("-") ? -1 : 1;
+    return direction * parseStepCount(normalizedInput.slice(1).trim());
+  }
   if (!/^\d+$/.test(normalizedInput)) {
     throw new Error("Volume must be a whole number from 0 to 60");
   }
 
-  return Number(normalizedInput);
+  return formatSetVolumeCommand(Number(normalizedInput), limit);
 }
 
 export function parseSleepTimerInput(input: string): DenonSleepTimerValue {
   const normalizedInput = input.trim().toLowerCase();
-  const errorMessage =
-    "Sleep timer must be off or a whole number from 1 to 120";
+  const errorMessage = "Enter 1–120 whole minutes, or off or 0 to cancel.";
 
-  if (normalizedInput === "off") {
+  if (normalizedInput === "off" || normalizedInput === "0") {
     return "off";
   }
 
@@ -143,9 +163,7 @@ export function formatSetVolumeCommand(
   }
 
   if (level > maxSetVolume) {
-    throw new Error(
-      `Volume ${level} is above your safety maximum of ${maxSetVolume}`,
-    );
+    throw new Error(`${level} exceeds your volume limit of ${maxSetVolume}.`);
   }
 
   return `MV${level.toString().padStart(2, "0")}`;

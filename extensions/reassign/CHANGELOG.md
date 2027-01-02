@@ -1,5 +1,19 @@
 # Reassign Changelog
 
+## [One Word for Activities, Plan Screen and Link Fixes] - 2026-12-29
+
+- The extension uses the words of the Reassign web app. A block and an Inbox
+  idea are now an activity. "Add Block" is now "Add Activity", and "Search
+  Blocks" is now "Search Activities". The old words still find the commands.
+- The field "Activity" is now "Activity Type", and "Type" is now "Time Use".
+- An account with no active plan or trial sees the subscription screen again,
+  with "Open Plan Settings". The Reassign API has a new code for this case.
+- "Open Activity in Reassign" opens the editor of a repeating activity, not only
+  its day.
+- "Fill with AI" follows a request to keep an activity out of your calendar. The
+  form then selects Reassign, and Ask Reassign shows "Reassign only".
+- The "Too many requests" message gives the wait one time, not in two languages.
+
 ## [Groups, Ask Reassign, New API and Windows] - 2026-12-07
 
 - The extension needs the new Reassign API. An older extension cannot read

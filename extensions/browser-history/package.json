@@ -2,13 +2,14 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "browser-history",
   "title": "Browser History",
-  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion, Zen and more, and open results in any browser.",
+  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave and more, open results in any browser, or type part of an address to open a site.",
   "icon": "icon.png",
   "author": "crisboarna",
   "contributors": [
     "tkdkid1000",
     "mikugeek",
-    "ridemountainpig"
+    "ridemountainpig",
+    "allnightlong"
   ],
   "categories": [
     "Applications",
@@ -339,7 +340,7 @@
           "type": "textfield",
           "required": false,
           "title": "Chrome Profile Path",
-          "description": "Path to Chrome profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Google/Chrome/Default",
+          "description": "Path to Chrome profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Google/Chrome/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\Google\\Chrome\\User Data",
           "placeholder": "/Users/username/Library/Application Support/Google/Chrome/Default"
         },
         {
@@ -347,7 +348,7 @@
           "type": "textfield",
           "required": false,
           "title": "Firefox Profile Path",
-          "description": "Path to Firefox profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Firefox/Profiles/xxxxxxxx.default-release",
+          "description": "Path to Firefox profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Firefox/Profiles/xxxxxxxx.default-release. On Windows: the default profile in C:\\Users\\username\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles",
           "placeholder": "/Users/username/Library/Application Support/Firefox/Profiles/xxxxxxxx.default-release"
         },
         {
@@ -363,7 +364,7 @@
           "type": "textfield",
           "required": false,
           "title": "Edge Profile Path",
-          "description": "Path to Edge profile folder. Leave empty to use default profile. /Users/username/Library/Application Support/Microsoft Edge/Default",
+          "description": "Path to Edge profile folder. Leave empty to use default profile. /Users/username/Library/Application Support/Microsoft Edge/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\Microsoft\\Edge\\User Data",
           "placeholder": "/Users/username/Library/Application Support/Microsoft Edge/Default"
         },
         {
@@ -371,7 +372,7 @@
           "type": "textfield",
           "required": false,
           "title": "Brave Profile Path",
-          "description": "Path to Brave profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/BraveSoftware/Brave-Browser/Default",
+          "description": "Path to Brave profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/BraveSoftware/Brave-Browser/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data",
           "placeholder": "/Users/username/Library/Application Support/BraveSoftware/Brave-Browser/Default"
         },
         {
@@ -379,7 +380,7 @@
           "type": "textfield",
           "required": false,
           "title": "Vivaldi Profile Path",
-          "description": "Path to Vivaldi profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Vivaldi/Default",
+          "description": "Path to Vivaldi profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Vivaldi/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\Vivaldi\\User Data",
           "placeholder": "/Users/username/Library/Application Support/Vivaldi/Default"
         },
         {
@@ -395,7 +396,7 @@
           "type": "textfield",
           "required": false,
           "title": "Opera Profile Path",
-          "description": "Path to Opera profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/com.operasoftware.Opera",
+          "description": "Path to Opera profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/com.operasoftware.Opera. On Windows: the last used profile in C:\\Users\\username\\AppData\\Roaming\\Opera Software\\Opera Stable",
           "placeholder": "/Users/username/Library/Application Support/com.operasoftware.Opera"
         },
         {
@@ -435,7 +436,7 @@
           "type": "textfield",
           "required": false,
           "title": "Helium Profile Path",
-          "description": "Path to Helium profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Helium/Default",
+          "description": "Path to Helium profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Helium/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\imput\\Helium\\User Data",
           "placeholder": "/Users/username/Library/Application Support/Helium/Default"
         },
         {
@@ -443,7 +444,7 @@
           "type": "textfield",
           "required": false,
           "title": "Comet Profile Path",
-          "description": "Path to Comet profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Comet/Default",
+          "description": "Path to Comet profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/Comet/Default. On Windows: the last used profile in C:\\Users\\username\\AppData\\Local\\Perplexity\\Comet\\User Data",
           "placeholder": "/Users/username/Library/Application Support/Comet/Default"
         },
         {
@@ -459,7 +460,7 @@
           "type": "directory",
           "required": false,
           "title": "Zen Profile Path",
-          "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles"
+          "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles. On Windows: the default profile in C:\\Users\\username\\AppData\\Roaming\\zen\\Profiles"
         },
         {
           "name": "profilePathRoar",
@@ -469,11 +470,41 @@
           "description": "Path to Roar profile folder. Leave empty to use the first space. Default at /Users/username/Library/Application Support/Roar/Default"
         }
       ]
+    },
+    {
+      "name": "open-site",
+      "title": "Open Site",
+      "subtitle": "Browser History",
+      "description": "Type part of a site you visited in a Chromium browser and press Enter; addresses open directly, anything else is searched on the web.",
+      "mode": "view",
+      "keywords": [
+        "omnibox",
+        "address bar",
+        "url",
+        "chrome",
+        "edge",
+        "brave",
+        "yandex",
+        "vivaldi",
+        "opera",
+        "chromium"
+      ],
+      "preferences": [
+        {
+          "name": "searchEngine",
+          "type": "textfield",
+          "required": false,
+          "title": "Search Engine",
+          "description": "Search engine for text that is not an address. Use {{query}} where the search text goes.",
+          "placeholder": "https://www.google.com/search?q={{query}}",
+          "default": "https://www.google.com/search?q={{query}}"
+        }
+      ]
     }
   ],
   "dependencies": {
     "@raycast/api": "^1.94.0",
-    "@raycast/utils": "^1.4.13",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "6.0.0"
   },
   "devDependencies": {
@@ -482,7 +513,6 @@
     "@types/react": "^19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.5.3",
-    "react": "^18.2.0",
     "typescript": "^4.4.3"
   },
   "scripts": {
@@ -493,6 +523,7 @@
     "publish": "ray publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

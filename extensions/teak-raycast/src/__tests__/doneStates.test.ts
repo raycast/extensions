@@ -20,6 +20,7 @@ const link = (overrides: Partial<RaycastCard> = {}): RaycastCard => ({
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: null,
+  title: "Untitled",
   notes: null,
   screenshotUrl: null,
   tags: [],

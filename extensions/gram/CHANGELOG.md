@@ -1,5 +1,14 @@
 # Gram Changelog
 
+## [Open in New Window & Fixes] - 2027-01-01
+
+- Add an "Open in New Window" preference to "Open in Gram" and "Search & Open Recent Projects". From [PR #31439](https://github.com/raycast/extensions/pull/31439)
+- Update pin and remove shortcuts to use Raycast common defaults. From [PR #31439](https://github.com/raycast/extensions/pull/31439)
+- Dismiss Raycast while launching a project and return to root search after launch succeeds. From [PR #31906](https://github.com/raycast/extensions/pull/31906)
+- Fix "Open in Gram" failing to open Finder paths that contain spaces. From [PR #33535](https://github.com/raycast/extensions/pull/33535)
+- Run an interactive login shell for Gram CLI launches so child processes load PATH entries from `~/.zshrc` or `~/.bashrc`. From [PR #30611](https://github.com/raycast/extensions/pull/30611)
+- Remove non-SSH remote workspace support (such as WSL), which Gram does not support on macOS.
+
 ## [Fix Local Project Launch in Raycast v2] - 2026-08-16
 
 - Open projects before closing Raycast so CLI launches complete reliably. From [PR #30174](https://github.com/raycast/extensions/pull/30174)

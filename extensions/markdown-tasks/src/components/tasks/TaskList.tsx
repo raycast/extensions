@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import {
   childNotes,
   closedToday,
+  doingTasks,
   groupOf,
   sortKey,
   compareTasks,
@@ -18,6 +19,7 @@ import {
 } from "../../api/tasks.service";
 
 export type { TaskListName };
+import { areaFromValue, areaValue, groupByArea, groupByPlace, matchesPlace } from "../../api/areas";
 import { AddTaskAction, SearchAllTasksAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
 import { LoadErrorView } from "./LoadErrorView";
@@ -25,7 +27,9 @@ import { TaskListDetail, useDetailToggle } from "./taskDetailContent";
 import {
   deadlineColor,
   displayTitle,
+  areaIcon,
   notesPreview,
+  placeKeywords,
   priorityAccessory,
   projectTag,
   scheduleItems,
@@ -33,6 +37,7 @@ import {
   statusIcons,
   taskKey,
   waitingIcon,
+  doingIcon,
 } from "./taskUi";
 
 const LIST_TITLES: Record<TaskListName, string> = {
@@ -56,6 +61,8 @@ interface Section {
   title?: string;
   tasks: MarkdownTask[];
   completedSection?: boolean;
+  /** Grouped by project or area, so rows don't repeat it */
+  byPlace?: boolean;
 }
 
 function plural(n: number, word: string) {
@@ -92,13 +99,13 @@ function accessories(task: MarkdownTask, now: string, showStart: boolean): List.
 }
 
 /**
- * Things-style task list. With `list` set the dropdown filters by project (like Things' tag filter);
- * without it the dropdown switches lists and projects.
+ * Things-style task list. With `list` set the dropdown filters by area or project (like Things' tag filter);
+ * without it the dropdown switches lists, areas and projects.
  */
 export function TaskList(props: { list?: TaskListName }) {
   const { groupBy, showCompletedToday } = getPreferenceValues<Preferences.ViewTasksCommand>();
   const data = useTaskData();
-  const { root, tasks, projects, settings, loading, error, reload, patch } = data;
+  const { root, tasks, projects, areas, settings, loading, error, reload, patch } = data;
   const [searchText, setSearchText] = useState("");
   const [showingDetail, toggleDetail] = useDetailToggle();
   const [selection, setSelection] = useState<string>(props.list ? ALL_PROJECTS : "today");
@@ -106,24 +113,29 @@ export function TaskList(props: { list?: TaskListName }) {
   const now = today();
   const list: TaskListName =
     props.list ?? ((LIST_TITLES as Record<string, string>)[selection] ? (selection as TaskListName) : "all");
-  const projectFilter = props.list
+  // A project or inbox note path, or an area value.
+  const filter = props.list
     ? selection === ALL_PROJECTS
       ? undefined
       : selection
     : selection.startsWith("note:")
     ? selection.slice(5)
+    : areaFromValue(selection) !== undefined
+    ? selection
     : undefined;
-  const matchesProject = (t: MarkdownTask) => !projectFilter || t.relativePath === projectFilter;
+  const matches = (t: MarkdownTask) => matchesPlace(t, filter);
 
+  // The doing task floats above every list, whatever its dates or project, so it is never out of sight.
+  const doing = doingTasks(tasks);
   const open = tasks
-    .filter((t) => t.status === "open" && matchesProject(t))
-    .filter((t) => (projectFilter && !props.list ? true : inList(t, list, settings.inboxNotePath, now)))
+    .filter((t) => t.status === "open" && !t.doing && matches(t))
+    .filter((t) => (filter && !props.list ? true : inList(t, list, settings.inboxNotePath, now)))
     .sort((a, b) => (sortsByPriority(list) ? comparePriorityFirst(a, b) : compareTasks(a, b)) || a.line - b.line);
 
-  const showClosed = showCompletedToday !== false && (list === "today" || !!projectFilter);
-  const closed = showClosed ? tasks.filter((t) => closedToday(t, now) && matchesProject(t)) : [];
+  const showClosed = showCompletedToday !== false && (list === "today" || !!filter);
+  const closed = showClosed ? tasks.filter((t) => closedToday(t, now) && matches(t)) : [];
 
-  const sections: Section[] = [];
+  const sections: Section[] = doing.length ? [{ key: "doing", title: "Doing", tasks: doing }] : [];
   const byDate = list === "upcoming";
   if (list === "waiting") {
     // Follow-ups due first, then later follow-ups, then ones with no date.
@@ -151,20 +163,14 @@ export function TaskList(props: { list?: TaskListName }) {
       if (items.length) sections.push({ key: bucket, title: BUCKET_TITLES[bucket], tasks: items });
     }
   } else {
-    // Group by project/note, Inbox first, like Things' grouping by project or area.
-    const notes = new Map<string, MarkdownTask[]>();
-    for (const t of open) notes.set(t.relativePath, [...(notes.get(t.relativePath) ?? []), t]);
-    const order = [...notes.keys()].sort((a, b) => {
-      if (a === settings.inboxNotePath) return -1;
-      if (b === settings.inboxNotePath) return 1;
-      return notes.get(a)![0].note.localeCompare(notes.get(b)![0].note);
-    });
-    for (const key of order) {
-      const items = notes.get(key)!;
+    for (const { key, title, isInbox, tasks: items } of groupByPlace(open, settings.inboxNotePath, areas)) {
       sections.push({
         key,
-        title: key === settings.inboxNotePath ? (projectFilter ? items[0].note : undefined) : items[0].note,
+        // The Inbox group goes untitled at the top, unless a Doing section is above it: Raycast would show
+        // untitled rows as part of that section.
+        title: !isInbox || filter ? title : doing.length ? "Inbox" : undefined,
         tasks: items,
+        byPlace: true,
       });
     }
   }
@@ -178,20 +184,38 @@ export function TaskList(props: { list?: TaskListName }) {
         reload,
         patch,
         searchText,
-        project: projectFilter,
+        areas,
+        project: filter,
         detail: { showing: showingDetail, toggle: toggleDetail },
       }
     : undefined;
-  const projectNotes = projects.map((p) => ({ value: p.relativePath, title: p.title }));
+  /** Projects without an area, then each area with its projects, like Things' sidebar; `prefix` keeps projects apart from list names. */
+  const placeSections = (prefix = "") =>
+    groupByArea(projects, areas).map(({ area, items }) => (
+      <List.Dropdown.Section key={area?.key ?? ""} title={area ? undefined : "Projects"}>
+        {area ? <List.Dropdown.Item title={area.name} value={areaValue(area.key)} icon={areaIcon} /> : null}
+        {items.map((p) => (
+          <List.Dropdown.Item
+            key={p.relativePath}
+            title={p.title}
+            value={prefix + p.relativePath}
+            icon={Icon.List}
+            keywords={area ? [area.name] : undefined}
+          />
+        ))}
+      </List.Dropdown.Section>
+    ));
 
   const renderItem = (task: MarkdownTask, section: Section) => {
     const overdue = task.status === "open" && groupOf(task, now) === "overdue";
-    const showProject = section.key !== task.relativePath;
+    const showProject = !section.byPlace;
     return (
       <List.Item
         key={taskKey(task)}
         icon={
-          overdue
+          task.status === "open" && task.doing
+            ? doingIcon
+            : overdue
             ? { source: Icon.Circle, tintColor: Color.Red }
             : task.status === "open" && task.waiting
             ? waitingIcon
@@ -203,7 +227,7 @@ export function TaskList(props: { list?: TaskListName }) {
         // With the panel open, the row is just the title; the panel shows notes, dates and project.
         subtitle={showingDetail ? undefined : notesPreview(task)}
         detail={showingDetail ? <TaskListDetail task={task} /> : undefined}
-        keywords={[task.note, ...childNotes(task).map((l) => l.trim())]}
+        keywords={[...placeKeywords(task), ...childNotes(task).map((l) => l.trim())]}
         accessories={
           showingDetail
             ? undefined
@@ -223,16 +247,12 @@ export function TaskList(props: { list?: TaskListName }) {
       filtering
       searchBarAccessory={
         props.list ? (
-          <List.Dropdown tooltip="Filter by Project" value={selection} onChange={setSelection} storeValue>
+          <List.Dropdown tooltip="Filter by Area or Project" value={selection} onChange={setSelection} storeValue>
             <List.Dropdown.Section>
-              <List.Dropdown.Item title="All Projects" value={ALL_PROJECTS} icon={Icon.Layers} />
+              <List.Dropdown.Item title="All" value={ALL_PROJECTS} icon={Icon.Layers} />
               <List.Dropdown.Item title="Inbox" value={settings.inboxNotePath} icon={Icon.Tray} />
             </List.Dropdown.Section>
-            <List.Dropdown.Section title="Projects">
-              {projectNotes.map((p) => (
-                <List.Dropdown.Item key={p.value} title={p.title} value={p.value} icon={Icon.List} />
-              ))}
-            </List.Dropdown.Section>
+            {placeSections()}
           </List.Dropdown>
         ) : (
           <List.Dropdown tooltip="List" value={selection} onChange={setSelection} storeValue>
@@ -241,11 +261,7 @@ export function TaskList(props: { list?: TaskListName }) {
                 <List.Dropdown.Item key={name} value={name} title={LIST_TITLES[name]} />
               ))}
             </List.Dropdown.Section>
-            <List.Dropdown.Section title="Projects">
-              {projectNotes.map((p) => (
-                <List.Dropdown.Item key={p.value} value={`note:${p.value}`} title={p.title} icon={Icon.List} />
-              ))}
-            </List.Dropdown.Section>
+            {placeSections("note:")}
           </List.Dropdown>
         )
       }
@@ -255,12 +271,18 @@ export function TaskList(props: { list?: TaskListName }) {
       ) : (
         <List.EmptyView
           icon={searchText ? Icon.MagnifyingGlass : Icon.CheckCircle}
-          title={searchText ? "No matching tasks" : `Nothing in ${projectFilter ? "this project" : LIST_TITLES[list]}`}
+          title={
+            searchText
+              ? "No matching tasks"
+              : `Nothing in ${
+                  areaFromValue(filter) !== undefined ? "this area" : filter ? "this project" : LIST_TITLES[list]
+                }`
+          }
           description={searchText ? "Cmd+F searches all tasks" : `Today is ${DateTime.now().toFormat("cccc, LLL d")}`}
           actions={
             <ActionPanel>
               <SearchAllTasksAction searchText={searchText} />
-              <AddTaskAction text={searchText} project={projectFilter} />
+              <AddTaskAction text={searchText} project={filter} />
             </ActionPanel>
           }
         />

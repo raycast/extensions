@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
+import { isolatedRoot } from "./atomRoot";
+import { seedTeakSignIn } from "./raycastApiMock";
 import { mockRaycastUi, shownToasts } from "./raycastUiMock";
 
 const transportGlobals = {
@@ -32,6 +34,7 @@ const card = {
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: "A note worth keeping",
+  title: "A note worth keeping",
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -48,7 +51,7 @@ let calls: string[];
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
   calls = [];
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -106,4 +109,30 @@ test("a favorite still waiting is sent before the card moves to Trash", async ()
   expect(calls[1]).toStartWith("DELETE");
   expect(events.at(-1)).toBe("removed");
   expect(shownToasts.at(-1)?.title).toBe("Moved to Trash");
+});
+
+test("a card of the last account can't be trashed in the next, even on a second try", async () => {
+  await act(async () =>
+    root.render(
+      createElement(CardDetail, {
+        card,
+        onCardDeleted: () => undefined,
+        onCardRestored: () => undefined,
+        onCardUpdated: () => undefined,
+        onNavigateBackAfterDelete: () => undefined,
+      }),
+    ),
+  );
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  await seedTeakSignIn({ accessToken: "second", ownerId: "user_2" });
+  try {
+    for (const title of ["Move to Trash", "Move to Trash"]) {
+      await press(title);
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(shownToasts.at(-1)?.title).toBe("Couldn't move to Trash");
+    }
+    expect(calls).toEqual([]);
+  } finally {
+    await seedTeakSignIn({ accessToken: "test-access-token" });
+  }
 });

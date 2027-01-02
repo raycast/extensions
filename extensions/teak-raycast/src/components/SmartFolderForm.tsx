@@ -5,57 +5,77 @@ import {
   Icon,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
+import { Effect, Result } from "effect";
 import { useState } from "react";
 import {
   createSmartFolder,
   getRecoveryHint,
   getUserFacingErrorMessage,
+  runTeak,
 } from "../lib/api";
+import { usePushedView } from "../lib/usePushedView";
 
 interface SmartFolderFormProps {
   query: string;
 }
 
 export function SmartFolderForm({ query }: SmartFolderFormProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (values: { name: string }) => {
-    const name = values.name.trim();
-    if (!name || isSubmitting) {
-      if (!name) {
-        await showToast({
-          message: "Name the folder to save it.",
-          style: Toast.Style.Failure,
-          title: "Name required",
-        });
-      }
-      return;
-    }
-    setIsSubmitting(true);
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Creating smart folder…",
-    });
-    try {
-      await createSmartFolder({ name, query }, "interactive");
-      toast.style = Toast.Style.Success;
-      toast.title = "Smart folder created";
-      toast.message = name;
-      pop();
-    } catch (error) {
-      const hint = getRecoveryHint(error);
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't create the folder";
-      toast.message = hint
-        ? `${getUserFacingErrorMessage(error)} ${hint}`
-        : getUserFacingErrorMessage(error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const handleSubmit = (values: { name: string }) =>
+    runTeak(
+      Effect.gen(function* () {
+        const name = values.name.trim();
+        if (!name || isSubmitting) {
+          if (!name) {
+            yield* Effect.promise(() =>
+              showToast({
+                message: "Name the folder to save it.",
+                style: Toast.Style.Failure,
+                title: "Name required",
+              }),
+            );
+          }
+          return;
+        }
+        setIsSubmitting(true);
+        yield* Effect.gen(function* () {
+          const toast = yield* Effect.promise(() =>
+            showToast({
+              style: Toast.Style.Animated,
+              title: "Creating smart folder…",
+            }),
+          );
+          const outcome = yield* Effect.result(
+            createSmartFolder({ name, query }),
+          );
+          if (Result.isSuccess(outcome)) {
+            toast.style = Toast.Style.Success;
+            toast.title = "Smart folder created";
+            toast.message = name;
+            pop();
+          } else {
+            const error = outcome.failure;
+            const hint = getRecoveryHint(error);
+            toast.style = Toast.Style.Failure;
+            toast.title = "Couldn't create the folder";
+            toast.message = hint
+              ? `${getUserFacingErrorMessage(error)} ${hint}`
+              : getUserFacingErrorMessage(error);
+          }
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              setIsSubmitting(false);
+            }),
+          ),
+        );
+      }),
+      "interactive",
+      openedIn,
+    );
 
   return (
     <Form
