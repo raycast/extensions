@@ -1,0 +1,167 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tone-shifter",
+  "version": "1.1.0",
+  "title": "Tone Shifter",
+  "description": "Rewrite selected text with a chosen tone or custom instruction",
+  "icon": "extension-icon.png",
+  "platforms": ["macOS", "Windows"],
+  "author": "raycaster.pro",
+  "private": true,
+  "categories": ["Productivity"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "rewrite-text",
+      "title": "Rewrite Text",
+      "description": "Rewrite selected text in a professional tone immediately",
+      "mode": "view"
+    },
+    {
+      "name": "professional",
+      "title": "Change Tone to Professional",
+      "icon": "professional.png",
+      "description": "Make selected text clear and polished",
+      "mode": "view"
+    },
+    {
+      "name": "friendly",
+      "title": "Change Tone to Friendly",
+      "icon": "friendly.png",
+      "description": "Make selected text warm and approachable",
+      "mode": "view"
+    },
+    {
+      "name": "casual",
+      "title": "Change Tone to Casual",
+      "icon": "casual.png",
+      "description": "Make selected text relaxed and conversational",
+      "mode": "view"
+    },
+    {
+      "name": "direct",
+      "title": "Change Tone to Direct",
+      "icon": "direct.png",
+      "description": "Make selected text concise and direct",
+      "mode": "view"
+    },
+    {
+      "name": "polite",
+      "title": "Change Tone to Polite",
+      "icon": "polite.png",
+      "description": "Make selected text courteous and considerate",
+      "mode": "view"
+    },
+    {
+      "name": "academic",
+      "title": "Change Tone to Academic",
+      "icon": "academic.png",
+      "description": "Make selected text precise and formal",
+      "mode": "view"
+    },
+    {
+      "name": "custom",
+      "title": "Rewrite with Custom Instruction",
+      "icon": "custom.png",
+      "description": "Rewrite selected text using your own instruction",
+      "mode": "view",
+      "arguments": [
+        { "name": "instruction", "type": "text", "placeholder": "e.g. Shorten to two sentences", "required": true }
+      ]
+    }
+  ],
+  "preferences": [
+        {
+          "name": "provider",
+          "title": "Provider",
+          "description": "Choose the model backend used to rewrite text",
+          "type": "dropdown",
+          "required": true,
+          "default": { "macOS": "apple-fm", "Windows": "ollama" },
+          "data": [
+            { "title": "Apple Foundation Models (macOS only)", "value": "apple-fm" },
+            { "title": "Ollama", "value": "ollama" },
+            { "title": "OpenAI-compatible API", "value": "openai-compatible" }
+          ]
+        },
+        {
+          "name": "appleFmBinaryPath",
+          "title": "Apple fm Binary Path",
+          "description": "Trusted absolute path to Apple's fm executable. Leave blank for the system binary.",
+          "type": "textfield",
+          "required": false,
+          "default": "/usr/bin/fm"
+        },
+        {
+          "name": "appleFmModel",
+          "title": "Apple fm Model",
+          "description": "Model tier passed to fm respond",
+          "type": "textfield",
+          "required": false,
+          "default": "system"
+        },
+        {
+          "name": "ollamaBaseUrl",
+          "title": "Ollama Base URL",
+          "description": "Ollama server URL",
+          "type": "textfield",
+          "required": false,
+          "default": "http://localhost:11434"
+        },
+        {
+          "name": "ollamaModel",
+          "title": "Ollama Model",
+          "description": "Installed Ollama model name",
+          "type": "textfield",
+          "required": false,
+          "default": "llama3.2"
+        },
+        {
+          "name": "openAIBaseUrl",
+          "title": "OpenAI-compatible Base URL",
+          "description": "API base URL ending in /v1, or another compatible base path",
+          "type": "textfield",
+          "required": false,
+          "default": "https://api.openai.com/v1"
+        },
+        {
+          "name": "openAIModel",
+          "title": "OpenAI-compatible Model",
+          "description": "Model name accepted by the configured endpoint",
+          "type": "textfield",
+          "required": false,
+          "default": "gpt-4o-mini"
+        },
+        {
+          "name": "openAIApiKey",
+          "title": "OpenAI-compatible API Key",
+          "description": "Sent to the approved base URL. Clear before changing endpoints. Remote keys require HTTPS.",
+          "type": "password",
+          "required": false
+        },
+        {
+          "name": "requestTimeoutSeconds",
+          "title": "Request Timeout (seconds)",
+          "description": "Provider request timeout; values are limited to 10-300 seconds",
+          "type": "textfield",
+          "required": false,
+          "default": "90"
+        }
+      ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "build": "node scripts/raycast.cjs build",
+    "dev": "node scripts/raycast.cjs develop",
+    "bundle": "node scripts/raycast.cjs bundle",
+    "publish": "ray publish",
+    "test": "node --test tests/preview.test.mjs",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit"
+  }
+}
