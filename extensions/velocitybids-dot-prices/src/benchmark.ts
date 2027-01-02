@@ -30,28 +30,35 @@ export function filterRows(rows: Benchmark[], kind: string, query: string) {
   const rawWords = query.trim().split(/\s+/).filter(Boolean);
   const states = new Set(rows.map((row) => row.code.toLowerCase()));
   const stateNames = new Set(rows.map((row) => row.state.toLowerCase()));
-  const normalized = ` ${rawWords.join(" ").toLowerCase()} `;
-  const hasExplicitState =
-    rawWords.some((word) => {
-      const code = word.toLowerCase();
-      return code !== "in" && states.has(code);
-    }) || [...stateNames].some((name) => normalized.includes(` ${name} `));
+  const words = rawWords.map((word) => word.toLowerCase());
+  const startsState = (i: number) =>
+    states.has(words[i]) ||
+    stateNames.has(words[i]) ||
+    stateNames.has(`${words[i]} ${words[i + 1]}`);
+
+  const hasOtherState = words.some(
+    (word, i) => word !== "in" && startsState(i),
+  );
 
   const tokens = rawWords.map((raw, index) => {
     const lower = raw.toLowerCase();
     const prev = rawWords[index - 1] ?? "";
     const followsDimension = /^\d{1,3}(?:\.\d+)?$/.test(prev);
-    // Keep the dimension in "6 in" but skip the preposition in "pipe in Texas".
+    // Distinguish "pipe in Texas", "TX concrete in", "6 in" and "IN pipe".
     const isPreposition =
-      lower === "in" && raw !== "IN" && !followsDimension && hasExplicitState;
-    const isStateCode =
-      states.has(lower) && !(lower === "in" && followsDimension);
+      lower === "in" &&
+      raw !== "IN" &&
+      !followsDimension &&
+      startsState(index + 1);
+    const isInch = lower === "in" && (followsDimension || hasOtherState);
+    const isStateCode = states.has(lower) && !isInch;
     const unit = raw.toUpperCase();
     const isNumber = /^\d+$/.test(lower);
     const isYear = /^(19|20)\d{2}$/.test(lower);
     return {
       lower,
       isPreposition,
+      isInch,
       isStateCode,
       unit: Object.hasOwn(units, unit) ? unit : null,
       isYear,
@@ -79,6 +86,7 @@ export function filterRows(rows: Benchmark[], kind: string, query: string) {
 
     return tokens.every((token) => {
       if (token.isPreposition) return true;
+      if (token.isInch) return /\bin\b/i.test(row.item);
       if (token.unit) return row.unit === token.unit;
       if (token.isStateCode) {
         return row.code.toLowerCase() === token.lower;
