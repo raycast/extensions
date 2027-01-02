@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Telegraph MCP Server] - 2027-01-02
+
+- Add Telegraph Protocol to the official registry for multi-provider intelligence requests, provider attribution, costs and fulfillment gaps. Discovery is free; intelligence requests debit the Anjoman balance. Local stdio via `npx -y @telegraphprotocol/telegraph-protocol-mcp@latest` with an Anjoman API key. Default network is public testnet.
+
 ## [Add Studio Router MCP Server] - 2027-01-02
 
 - Add Studio Router to the official registry: create and edit videos, images and audio with models from multiple providers through one account. Hosted Streamable HTTP server at https://api.studiorouter.com/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

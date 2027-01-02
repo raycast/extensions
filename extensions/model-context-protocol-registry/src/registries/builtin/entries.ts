@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "telegraph",
+    title: "Telegraph Protocol",
+    description:
+      "Connect your AI assistant to a marketplace of specialist intelligence. The telegraph_ask tool routes requests to independently operated providers ranked by task-specific performance and can combine their results. Queries are shared with selected providers; available capabilities and data sources vary, and the listing does not establish their licenses or permissions. Answers include provider attribution, fulfillment status, costs and gaps. Discovery and rankings are free; intelligence requests debit your Anjoman balance. The documented default limits are $0.26 per ask budget, $0.50 per ask cap and $5 per UTC day per local server home; the account has no global daily cap. Review costs before requesting paid intelligence. Official MCP server maintained by Telegraph Protocol, running locally via npx with Node.js 20 or later and an Anjoman API key. Default network is public testnet. See https://github.com/telegraphprotocol/telegraph-mcp for configuration and payment details.",
+    icon: "https://avatars.githubusercontent.com/u/191927346?v=4",
+    homepage: "https://github.com/telegraphprotocol/telegraph-mcp",
+    apiKeyUrl: "https://anjoman.ai/dashboard/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@telegraphprotocol/telegraph-protocol-mcp@latest"],
+      env: {
+        TELEGRAPH_API_KEY: "YOUR_ANJOMAN_API_KEY",
+      },
+    },
+  },
+  {
     name: "seltz",
     title: "Seltz",
     description:
