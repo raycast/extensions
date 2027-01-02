@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "team-time",
   "title": "Team Time",
-  "description": "See the current time across your team's cities and time zones, with labels, and show team flags and times in the menu bar.",
+  "description": "See current times for your team's cities, with labels, menu bar times, and a Root Search widget.",
   "preferences": [
     {
       "name": "timeFormat",
@@ -36,7 +36,8 @@
   "author": "david_nakhapetian",
   "contributors": [
     "0xdhrv",
-    "dylan_penney"
+    "dylan_penney",
+    "heytommy"
   ],
   "platforms": [
     "macOS",
@@ -58,7 +59,7 @@
       "name": "editTimeZoneLabel",
       "title": "Edit Label",
       "subtitle": "Modify Team Time Label",
-      "description": "Update how time zones are displayed in the list.",
+      "description": "Set city nicknames and customize how time zones appear in labels.",
       "mode": "view"
     },
     {
@@ -77,9 +78,17 @@
       "interval": "1m"
     }
   ],
+  "widgets": [
+    {
+      "name": "team-time",
+      "title": "Team Time",
+      "description": "Current times for your team's saved cities.",
+      "interval": "1m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.17",
-    "@raycast/utils": "^2.2.5",
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.2.1",
     "date-fns-tz": "^3.2.0",
     "nanoid": "^5.1.11"

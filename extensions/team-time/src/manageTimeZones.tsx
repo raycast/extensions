@@ -3,7 +3,7 @@ import { useLocalStorage } from "@raycast/utils";
 import { nanoid } from "nanoid";
 import { useState, useMemo, useCallback } from "react";
 import { CountryData, TimeEntry } from "./types";
-import { formatLocalTime, formatLocation, getFlagEmoji } from "./utils";
+import { formatLocalTime, formatLocation, getCityDisplayName, getFlagEmoji } from "./utils";
 import worldCitiesTimezones from "./world_cities_timezones.json";
 
 type ViewOption = "all" | "saved" | "available";
@@ -155,7 +155,11 @@ const EditTeamTime = () => {
           {(savedCities ?? []).map((entry, index) => (
             <List.Item
               key={entry.id}
-              title={formatLocation(entry)}
+              title={
+                entry.nickname?.trim()
+                  ? `${getCityDisplayName(entry)} · ${formatLocation(entry)}`
+                  : formatLocation(entry)
+              }
               subtitle={formatLocalTime(entry.timeZone)}
               icon={getFlagEmoji(entry.isoCode)}
               actions={

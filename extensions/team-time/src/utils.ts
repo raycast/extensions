@@ -19,16 +19,29 @@ export function formatLocalTime(timeZone: string): string {
   }
 }
 
+export async function loadSavedCities(): Promise<TimeEntry[]> {
+  const raw = await LocalStorage.getItem<string>("team_time_cities");
+  if (!raw) {
+    return [];
+  }
+
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    throw new Error("Saved cities are invalid");
+  }
+
+  return parsed as TimeEntry[];
+}
+
 /**
  * Return an array of TimeGroups, each representing a set of cities that
  * share the same local time *at this moment*. The "signature" is a stable
  * key that won't change minute-by-minute, even though "time" will.
  */
 export async function computeTimeGroups(): Promise<TimeGroup[]> {
-  const raw = await LocalStorage.getItem<string>("team_time_cities");
   let savedCities: TimeEntry[] = [];
   try {
-    savedCities = raw ? JSON.parse(raw) : [];
+    savedCities = await loadSavedCities();
   } catch (e) {
     console.error("Failed to parse saved cities:", e);
   }
@@ -67,7 +80,7 @@ export async function computeTimeGroups(): Promise<TimeGroup[]> {
 
     // Accumulate city names and ISO codes
     for (const c of cities) {
-      stableGroups[signature].cityNames.push(c.city);
+      stableGroups[signature].cityNames.push(getCityDisplayName(c));
       stableGroups[signature].isoCodes.push(c.isoCode);
     }
   }
@@ -123,3 +136,8 @@ export const formatLocation = (entry: LocationEntry) => {
   parts.push(entry.country);
   return parts.join(", ");
 };
+
+export function getCityDisplayName(entry: Pick<TimeEntry, "city" | "nickname">): string {
+  const nickname = entry.nickname?.trim();
+  return nickname ? nickname : entry.city;
+}
