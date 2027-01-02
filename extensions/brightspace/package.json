@@ -1,0 +1,142 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "brightspace",
+  "title": "Brightspace",
+  "description": "Search courses and browse assignment due dates with your Brightspace account and institution-approved OAuth access.",
+  "icon": "extension-icon.png",
+  "author": "itsdanielsultan",
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "courses",
+      "title": "Search Courses",
+      "subtitle": "Brightspace",
+      "description": "Find courses and browse their assignments",
+      "mode": "view"
+    },
+    {
+      "name": "assignments",
+      "title": "Browse Assignments",
+      "subtitle": "Brightspace",
+      "description": "Browse due dates across your active courses",
+      "mode": "view"
+    },
+    {
+      "name": "connect",
+      "title": "Connect Brightspace",
+      "description": "Sign in and verify access to your courses",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "siteUrl",
+      "type": "textfield",
+      "title": "Brightspace Site URL",
+      "placeholder": "https://school.brightspace.com",
+      "description": "Your school’s HTTPS Brightspace origin, for example https://school.brightspace.com",
+      "required": false
+    },
+    {
+      "name": "authMode",
+      "type": "dropdown",
+      "title": "Connection",
+      "description": "OAuth uses an institution-approved app and Raycast PKCE proxy. Access Token is for API testing.",
+      "required": false,
+      "default": "oauth",
+      "data": [
+        {
+          "title": "OAuth with Raycast PKCE Proxy",
+          "value": "oauth"
+        },
+        {
+          "title": "OAuth Access Token",
+          "value": "token"
+        }
+      ]
+    },
+    {
+      "name": "clientId",
+      "type": "textfield",
+      "title": "Brightspace OAuth Client ID",
+      "placeholder": "Your institution’s OAuth client ID",
+      "description": "Client ID of your institution-approved OAuth application.",
+      "required": false
+    },
+    {
+      "name": "authorizationUrl",
+      "type": "password",
+      "title": "Raycast Proxy Authorization URL",
+      "placeholder": "https://oauth.raycast.com/v1/authorize/...",
+      "description": "Authorization URL generated at oauth.raycast.com using your approved Brightspace application.",
+      "required": false
+    },
+    {
+      "name": "tokenUrl",
+      "type": "password",
+      "title": "Raycast Proxy Token URL",
+      "placeholder": "https://oauth.raycast.com/v1/token/...",
+      "description": "Token URL generated at oauth.raycast.com. Keep the encoded URL private.",
+      "required": false
+    },
+    {
+      "name": "refreshUrl",
+      "type": "password",
+      "title": "Raycast Proxy Refresh URL",
+      "placeholder": "https://oauth.raycast.com/v1/refresh-token/...",
+      "description": "Refresh-token URL generated at oauth.raycast.com using the same approved Brightspace app.",
+      "required": false
+    },
+    {
+      "name": "accessToken",
+      "type": "password",
+      "title": "OAuth Access Token",
+      "placeholder": "Your user-authorized OAuth access token",
+      "description": "For Access Token mode: a user-authorized token with enrollment:own_enrollment:read and dropbox:folders:read. Never paste browser cookies.",
+      "required": false
+    },
+    {
+      "name": "lpVersion",
+      "type": "textfield",
+      "title": "Learning Platform API Version",
+      "placeholder": "1.49",
+      "description": "A supported LP API version for your Brightspace site.",
+      "required": false,
+      "default": "1.49"
+    },
+    {
+      "name": "leVersion",
+      "type": "textfield",
+      "title": "Learning Environment API Version",
+      "placeholder": "1.82",
+      "description": "A supported LE API version for your Brightspace site.",
+      "required": false,
+      "default": "1.82"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "22.13.10",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}
