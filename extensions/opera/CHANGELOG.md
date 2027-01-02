@@ -1,6 +1,6 @@
 # Opera Changelog
 
-## [Fix Opening Tabs With No Open Window] - {PR_MERGE_DATE}
+## [Fix Opening Tabs With No Open Window] - 2027-01-02
 
 - Fix: opening a new tab, search, history entry or bookmark failed when Opera was running with no window open
 - Fix: searches containing characters such as `"`, `&` or `#` failed or were cut short
