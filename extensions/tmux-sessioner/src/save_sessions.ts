@@ -1,11 +1,11 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { execFile } from "node:child_process";
-import { env } from "./config";
+import { basePath, env, nixPath } from "./config";
 
 // The resurrect save script has a `#!/usr/bin/env bash` shebang; env resolves
 // bash from PATH, and bash lives in /bin, which the extension's restricted PATH
 // omits — so add the system bin dirs for that subprocess.
-const scriptEnv = { ...env, PATH: `${env.PATH}:/bin:/usr/bin:/usr/sbin:/sbin` };
+const scriptEnv = { ...env, PATH: `${basePath}:/bin:/usr/bin:/usr/sbin:/sbin:${nixPath}` };
 
 const SAVE_TIMEOUT_MS = 600000;
 const CONTINUUM_TIMESTAMP_OPTION = "@continuum-save-last-timestamp";
