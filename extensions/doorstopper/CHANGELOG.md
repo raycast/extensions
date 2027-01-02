@@ -3,6 +3,7 @@
 ## [Fix Passwordless Mode Detection] - {PR_MERGE_DATE}
 
 - Fixed Set up Passwordless Doorstopper showing the rule as installed when only an unrelated `NOPASSWD` sudoers rule exists. This hid the Install action and made Enable fail with "a password is required".
+- If you wrote your own sudoers rule for `pmset`, run Set up Passwordless Doorstopper once to keep timers, the Low Battery Cutoff and disabling after a restart.
 
 ## [Fix Doorstopper Disabling Itself After a Clock Correction] - 2026-12-28
 
