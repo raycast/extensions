@@ -7,7 +7,8 @@ import { Persona } from "../types";
 export function getPersonaIcon(persona: Persona) {
   // Sanitize initials - only allow alphanumeric characters
   const rawInitials = persona.name
-    .split(" ")
+    .split(/\s+/)
+    .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase())
     .slice(0, 2)
     .join("");

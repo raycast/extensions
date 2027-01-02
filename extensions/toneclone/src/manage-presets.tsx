@@ -1,3 +1,4 @@
+import { withAuthentication } from "./components/AuthenticationGate";
 import {
   Action,
   ActionPanel,
@@ -10,13 +11,14 @@ import {
   Icon,
   confirmAlert,
   Alert,
+  Keyboard,
 } from "@raycast/api";
+import { primaryShortcut, presetShortcutLabel } from "./utils/shortcuts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { QueryPreset } from "./types";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-
-const RAYCAST_URL = `${process.env.RAYCAST_SCHEME ?? "raycast"}://extensions/jfox/toneclone/manage-presets`;
+import { PRESET_MATCH_URL as RAYCAST_URL } from "./utils/deeplink";
 
 function PresetList() {
   const [presets, setPresets] = useState<QueryPreset[]>([]);
@@ -137,7 +139,6 @@ function PresetList() {
 
   return (
     <List
-      navigationTitle="Manage Presets"
       searchBarPlaceholder="Search presets..."
       actions={
         <ActionPanel>
@@ -145,13 +146,13 @@ function PresetList() {
             title="Create New Preset"
             onAction={() => push(<PresetForm onSave={loadPresets} />)}
             icon={Icon.Plus}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
           />
           <Action
             title="Refresh"
             onAction={loadPresets}
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
           />
         </ActionPanel>
       }
@@ -181,7 +182,7 @@ function PresetList() {
               subtitle={preset.prompt.length > 100 ? `${preset.prompt.substring(0, 100)}...` : preset.prompt}
               accessories={[
                 { text: `#${index + 1}`, icon: Icon.Hashtag },
-                { icon: Icon.Keyboard, text: `⌘${index + 1}` },
+                ...(index < 5 ? [{ icon: Icon.Keyboard, text: presetShortcutLabel(index + 1) }] : []),
                 ...(isStaticPreset ? [{ icon: Icon.Lock, text: "Built-in" }] : []),
               ]}
               actions={
@@ -191,7 +192,7 @@ function PresetList() {
                       title={isStaticPreset ? "Customize Preset" : "Edit Preset"}
                       onAction={() => push(<PresetForm preset={preset} onSave={loadPresets} />)}
                       icon={Icon.Pencil}
-                      shortcut={{ modifiers: ["cmd"], key: "e" }}
+                      shortcut={Keyboard.Shortcut.Common.Edit}
                     />
                     {!isStaticPreset && (
                       <Action
@@ -199,7 +200,7 @@ function PresetList() {
                         onAction={() => handleDeletePreset(preset)}
                         icon={Icon.Trash}
                         style={Action.Style.Destructive}
-                        shortcut={{ modifiers: ["cmd"], key: "delete" }}
+                        shortcut={Keyboard.Shortcut.Common.Remove}
                       />
                     )}
                   </ActionPanel.Section>
@@ -209,7 +210,7 @@ function PresetList() {
                         title="Move up"
                         onAction={() => handleReorderPresets(index, index - 1)}
                         icon={Icon.ArrowUp}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "arrowUp" }}
+                        shortcut={Keyboard.Shortcut.Common.MoveUp}
                       />
                     )}
                     {index < presets.length - 1 && (
@@ -217,7 +218,7 @@ function PresetList() {
                         title="Move Down"
                         onAction={() => handleReorderPresets(index, index + 1)}
                         icon={Icon.ArrowDown}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "arrowDown" }}
+                        shortcut={Keyboard.Shortcut.Common.MoveDown}
                       />
                     )}
                   </ActionPanel.Section>
@@ -226,13 +227,13 @@ function PresetList() {
                       title="Create New Preset"
                       onAction={() => push(<PresetForm onSave={loadPresets} />)}
                       icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                     />
                     <Action
                       title="Refresh"
                       onAction={loadPresets}
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                     />
                   </ActionPanel.Section>
                 </ActionPanel>
@@ -311,14 +312,9 @@ function PresetForm({ preset, onSave }: { preset?: QueryPreset; onSave: () => vo
             title={preset ? (preset.presetId ? "Update Preset" : "Create Custom Preset") : "Create Preset"}
             onSubmit={handleSubmit}
             icon={Icon.Check}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
+            shortcut={primaryShortcut("return")}
           />
-          <Action
-            title="Cancel"
-            onAction={pop}
-            icon={Icon.XMarkCircle}
-            shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-          />
+          <Action title="Cancel" onAction={pop} icon={Icon.XMarkCircle} shortcut={primaryShortcut("backspace")} />
         </ActionPanel>
       }
       isLoading={isSubmitting}
@@ -343,7 +339,7 @@ function PresetForm({ preset, onSave }: { preset?: QueryPreset; onSave: () => vo
         text={
           preset && !preset.presetId
             ? "This will create a custom version of the built-in preset. The original built-in preset will remain unchanged."
-            : "This preset will be available in the 'Write with ToneClone' command with the keyboard shortcut ⌘1, ⌘2, etc., based on its position in the list."
+            : `In Write with ToneClone, the first five presets use ${presetShortcutLabel(1)} through ${presetShortcutLabel(5)} in list order.`
         }
       />
     </Form>
@@ -358,4 +354,4 @@ function Command() {
   );
 }
 
-export default Command;
+export default withAuthentication(Command);

@@ -1,3 +1,6 @@
+import { useInitialLoad } from "./utils/use-initial-load";
+import { signOut } from "./auth";
+import { withAuthentication } from "./components/AuthenticationGate";
 import {
   Action,
   ActionPanel,
@@ -5,30 +8,17 @@ import {
   Form,
   showToast,
   Toast,
-  LocalStorage,
   openExtensionPreferences,
   showHUD,
   closeMainWindow,
 } from "@raycast/api";
-import { promises as fs } from "fs";
-import { useCallback, useEffect, useState } from "react";
+import { primaryShortcut } from "./utils/shortcuts";
+import { useCallback, useState } from "react";
 import { api } from "./api";
-import { Persona, TextUploadRequest, MAX_FILE_SIZE, FILE_SOURCE_RAYCAST, ALLOWED_FILE_TYPES } from "./types";
+import { Persona, TextUploadRequest, FILE_SOURCE_RAYCAST } from "./types";
 import { getLastPersona, getLastInputType, saveLastPersona, saveLastInputType } from "./preferences";
-
-// Helper function to get MIME type from file extension
-function getMimeType(fileName: string): string {
-  const extension = fileName.toLowerCase().substring(fileName.lastIndexOf("."));
-  const mimeTypes: Record<string, string> = {
-    ".txt": "text/plain",
-    ".md": "text/markdown",
-    ".doc": "application/msword",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ".pdf": "application/pdf",
-    ".rtf": "application/rtf",
-  };
-  return mimeTypes[extension] || "application/octet-stream";
-}
+import { readTrainingFile } from "./utils/training-file";
+import { isPersonaTrained } from "./utils/training-status";
 
 interface TrainingFormValues {
   personaId: string;
@@ -38,20 +28,17 @@ interface TrainingFormValues {
   file?: string[];
 }
 
-function TrainingForm() {
+export function TrainingForm({ sample }: { sample?: string }) {
   const [personas, setPersonas] = useState<Persona[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [defaultPersona, setDefaultPersona] = useState<string>("");
-  const [defaultInputType, setDefaultInputType] = useState<"text" | "file">("text");
   const [inputType, setInputType] = useState<"text" | "file">("text");
 
   const handleSignOut = useCallback(async () => {
     try {
-      // Clear stored API key
-      await LocalStorage.removeItem("toneclone-api-key");
-
-      // No additional cleanup needed for simple API key auth
+      // Clear OAuth credentials and remembered account choices
+      await signOut();
 
       // Clear API key cache
       api.clearApiKeyCache();
@@ -71,42 +58,28 @@ function TrainingForm() {
   }, []);
 
   const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const [personasData, lastPersona, lastInputType] = await Promise.all([
-        api.getPersonas(),
-        getLastPersona("train"),
-        getLastInputType(),
-      ]);
+    const [personasData, lastPersona, lastInputType] = await Promise.all([
+      api.getPersonas(),
+      getLastPersona("train"),
+      getLastInputType(),
+    ]);
 
-      setPersonas(personasData);
+    setPersonas(personasData);
 
-      // Set default persona
-      if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
-        setDefaultPersona(lastPersona);
-      } else if (personasData.length > 0) {
-        setDefaultPersona(personasData[0].personaId);
-      }
-
-      // Set default input type
-      if (lastInputType) {
-        setDefaultInputType(lastInputType);
-        setInputType(lastInputType);
-      }
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to load personas",
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    } finally {
-      setIsLoading(false);
+    // Set default persona
+    if (lastPersona && personasData.some((p) => p.personaId === lastPersona)) {
+      setDefaultPersona(lastPersona);
+    } else if (personasData.length > 0) {
+      setDefaultPersona(personasData[0].personaId);
     }
-  }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    // Set default input type
+    if (sample === undefined && lastInputType) {
+      setInputType(lastInputType);
+    }
+  }, [sample]);
+
+  const { isLoading } = useInitialLoad(loadData);
 
   const handleSubmit = useCallback(
     async (values: TrainingFormValues) => {
@@ -160,38 +133,7 @@ function TrainingForm() {
           // Handle file upload
           const filePath = values.file![0];
 
-          try {
-            // Read the file using Node.js fs (async)
-            const fileBuffer = await fs.readFile(filePath);
-            const fileName = filePath.split("/").pop() || "unknown-file";
-
-            // Check file type
-            const fileExtension = fileName.toLowerCase().substring(fileName.lastIndexOf("."));
-            if (!ALLOWED_FILE_TYPES.includes(fileExtension)) {
-              throw new Error(
-                `File type ${fileExtension} is not supported. Allowed types: ${ALLOWED_FILE_TYPES.join(", ")}`,
-              );
-            }
-
-            // Check file size
-            if (fileBuffer.length > MAX_FILE_SIZE) {
-              throw new Error(
-                `File size (${Math.round(fileBuffer.length / 1024 / 1024)}MB) exceeds maximum allowed size (${MAX_FILE_SIZE / 1024 / 1024}MB)`,
-              );
-            }
-
-            // Create a File object for upload with proper MIME type
-            const fileBytes = new Uint8Array(fileBuffer.length);
-            fileBytes.set(fileBuffer);
-
-            const file = new File([fileBytes], fileName, {
-              type: getMimeType(fileName),
-            });
-
-            uploadResponse = await api.uploadFile(file);
-          } catch (fileError) {
-            throw new Error(`Failed to read file: ${fileError instanceof Error ? fileError.message : "Unknown error"}`);
-          }
+          uploadResponse = await api.uploadFile(await readTrainingFile(filePath));
         }
 
         // Associate with persona
@@ -239,17 +181,12 @@ Visit [ToneClone](https://app.toneclone.ai) to create your first persona."
         <ActionPanel>
           <Action.SubmitForm title="Upload Training Content" onSubmit={handleSubmit} icon="📚" />
           <ActionPanel.Section title="Account">
-            <Action
-              title="Sign out"
-              onAction={handleSignOut}
-              icon="🚪"
-              shortcut={{ modifiers: ["cmd", "shift"], key: "q" }}
-            />
+            <Action title="Sign out" onAction={handleSignOut} icon="🚪" shortcut={primaryShortcut("q", "shift")} />
             <Action
               title="Extension Preferences"
               onAction={openExtensionPreferences}
               icon="⚙️"
-              shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
+              shortcut={primaryShortcut(",", "shift")}
             />
           </ActionPanel.Section>
         </ActionPanel>
@@ -267,15 +204,18 @@ Visit [ToneClone](https://app.toneclone.ai) to create your first persona."
             key={persona.personaId}
             value={persona.personaId}
             title={persona.name}
-            icon={persona.trainingStatus === "completed" ? "✅" : "⏳"}
+            icon={isPersonaTrained(persona) ? "✅" : "⏳"}
           />
         ))}
       </Form.Dropdown>
 
+      {sample !== undefined && (
+        <Form.Description text="Review your sample and remove anything private before uploading." />
+      )}
       <Form.Dropdown
         id="inputType"
         title="Input Type"
-        defaultValue={defaultInputType}
+        value={inputType}
         onChange={(value) => setInputType(value as "text" | "file")}
         info="Choose whether to upload text content or a file"
       >
@@ -288,6 +228,7 @@ Visit [ToneClone](https://app.toneclone.ai) to create your first persona."
           <Form.TextField
             id="filename"
             title="Filename"
+            defaultValue={sample === undefined ? undefined : "Writing sample " + new Date().toISOString().slice(0, 10)}
             placeholder="training-content"
             info="Name for the uploaded content (without extension)"
           />
@@ -295,6 +236,7 @@ Visit [ToneClone](https://app.toneclone.ai) to create your first persona."
           <Form.TextArea
             id="content"
             title="Content"
+            defaultValue={sample}
             placeholder="Enter the text content you want to use for training your persona..."
             info="The text that will be used to train your writing style"
           />
@@ -307,7 +249,7 @@ Visit [ToneClone](https://app.toneclone.ai) to create your first persona."
           title="Training File"
           allowMultipleSelection={false}
           canChooseDirectories={false}
-          info="Select a file to upload for training (supports .txt, .doc, .docx, .pdf, .md, .rtf)"
+          info="Select a file to upload for training (supports .txt, .doc, .docx, .pdf, .md, .markdown; up to 10 MB)"
         />
       )}
     </Form>
@@ -318,4 +260,4 @@ function Command() {
   return <TrainingForm />;
 }
 
-export default Command;
+export default withAuthentication(Command);

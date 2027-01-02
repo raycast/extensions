@@ -1,7 +1,9 @@
-import { getFrontmostApplication } from "@raycast/api";
+import { choosePersona } from "./rewrite";
+import { getFrontmostApplication, getPreferenceValues } from "@raycast/api";
 import { api } from "../api";
 import { Persona, KnowledgeCard, QueryPreset } from "../types";
 import { getLastPersona, getAppPersona, getDomainPersona, getPersonaKnowledgeCards } from "../preferences";
+import { PRESET_MATCH_URL } from "./deeplink";
 
 export interface LoadDataResult {
   personas: Persona[];
@@ -10,6 +12,7 @@ export interface LoadDataResult {
   selectedPersonaId?: string;
   knowledgeCards: KnowledgeCard[];
   defaultKnowledgeCards: string[];
+  cardsFailed?: boolean;
 }
 
 /**
@@ -22,85 +25,35 @@ export async function loadInitialData(options: {
 }): Promise<LoadDataResult> {
   const { command, url, loadKnowledgeCards = true } = options;
 
-  // Load user personas (required)
-  const personasData = await api.getPersonas();
-
-  // Load built-in personas (optional - continue if fails)
-  let builtInPersonasData: Persona[] = [];
-  try {
-    builtInPersonasData = await api.getBuiltInPersonas();
-  } catch (error) {
-    console.warn("Failed to load built-in personas, continuing with user personas only:", error);
-  }
-
-  // Load remaining data in parallel
-  const [presetsData, frontmostApp] = await Promise.all([
-    api.getQueryPresets(`${process.env.RAYCAST_SCHEME ?? "raycast"}://extensions/jfox/toneclone/generate-text`),
-    getFrontmostApplication().catch((error) => {
-      console.warn("Could not get frontmost application:", error);
-      return undefined;
-    }),
+  // Start independent reads together. Only the user's personas are required.
+  const [personasData, builtIns, presetsData, frontmostApp] = await Promise.all([
+    api.getPersonas(),
+    api.getBuiltInPersonas().catch(() => []),
+    api.getQueryPresets(PRESET_MATCH_URL).catch(() => []),
+    getFrontmostApplication().catch(() => undefined),
   ]);
+  const allPersonas = [...personasData, ...builtIns.map((p) => ({ ...p, isBuiltIn: true }))];
 
-  // Mark built-in personas and combine lists (user personas first)
-  const markedBuiltInPersonas = builtInPersonasData.map((persona) => ({
-    ...persona,
-    isBuiltIn: true,
-  }));
-  const allPersonas = [...personasData, ...markedBuiltInPersonas];
+  // Match selection commands: specific context, configured default, then history.
+  const [domain, app, last] = await Promise.all([
+    url ? getDomainPersona(command, url) : undefined,
+    frontmostApp?.name ? getAppPersona(command, frontmostApp.name) : undefined,
+    getLastPersona(command),
+  ]);
+  const { defaultPersona } = getPreferenceValues<Preferences>();
+  const selectedPersonaId = choosePersona(allPersonas, [domain, app, defaultPersona, last])?.personaId;
 
-  // Determine selected persona using preference hierarchy
-  let selectedPersonaId: string | undefined;
-
-  if (allPersonas.length > 0) {
-    // Try domain-specific persona first (for browser commands)
-    if (url) {
-      selectedPersonaId = await getDomainPersona(command, url);
-    }
-
-    // Fall back to app-specific persona
-    if (!selectedPersonaId && frontmostApp?.name) {
-      selectedPersonaId = await getAppPersona(command, frontmostApp.name);
-    }
-
-    // Fall back to last used persona for this command
-    if (!selectedPersonaId) {
-      selectedPersonaId = await getLastPersona(command);
-    }
-
-    // Final fallback to first user persona (not built-in)
-    if (!selectedPersonaId) {
-      selectedPersonaId = personasData.length > 0 ? personasData[0].personaId : allPersonas[0].personaId;
-    }
-  }
-
-  // Load knowledge cards for selected persona (skip for built-in personas)
-  let knowledgeCards: KnowledgeCard[] = [];
-  let defaultKnowledgeCards: string[] = [];
-
-  if (loadKnowledgeCards && selectedPersonaId) {
-    // Check if the selected persona is built-in
-    const selectedPersona = allPersonas.find((p) => p.personaId === selectedPersonaId);
-    if (!selectedPersona?.isBuiltIn) {
-      try {
-        knowledgeCards = await api.getPersonaKnowledgeCards(selectedPersonaId);
-
-        if (knowledgeCards.length > 0) {
-          const allKnowledgeCardIds = knowledgeCards.map((kc) => kc.knowledgeCardId);
-          defaultKnowledgeCards = await getPersonaKnowledgeCards(selectedPersonaId, allKnowledgeCardIds);
-        }
-      } catch (error) {
-        console.error("Failed to load persona knowledge:", error);
-        // Continue with empty knowledge cards
-      }
-    }
-  }
+  const { knowledgeCards, defaultKnowledgeCards, cardsFailed } =
+    loadKnowledgeCards && selectedPersonaId
+      ? await loadPersonaKnowledgeCards(selectedPersonaId, allPersonas)
+      : { knowledgeCards: [], defaultKnowledgeCards: [] };
 
   return {
     personas: allPersonas,
     presets: presetsData,
     frontmostApp,
     selectedPersonaId,
+    cardsFailed,
     knowledgeCards,
     defaultKnowledgeCards,
   };
@@ -115,6 +68,7 @@ export async function loadPersonaKnowledgeCards(
 ): Promise<{
   knowledgeCards: KnowledgeCard[];
   defaultKnowledgeCards: string[];
+  cardsFailed?: boolean;
 }> {
   try {
     // Check if this is a built-in persona
@@ -135,8 +89,7 @@ export async function loadPersonaKnowledgeCards(
     }
 
     return { knowledgeCards: [], defaultKnowledgeCards: [] };
-  } catch (error) {
-    console.error("Failed to load persona knowledge:", error);
-    return { knowledgeCards: [], defaultKnowledgeCards: [] };
+  } catch {
+    return { knowledgeCards: [], defaultKnowledgeCards: [], cardsFailed: true };
   }
 }

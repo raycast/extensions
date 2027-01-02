@@ -11,7 +11,9 @@ import {
   showHUD,
   closeMainWindow,
   Icon,
+  Keyboard,
 } from "@raycast/api";
+import { primaryShortcut } from "./utils/shortcuts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { KnowledgeCard } from "./types";
@@ -87,14 +89,9 @@ function NewKnowledgeCardForm({
             title="Create Knowledge Card"
             onSubmit={handleSubmit}
             icon={Icon.Check}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
+            shortcut={primaryShortcut("return")}
           />
-          <Action
-            title="Cancel"
-            onAction={pop}
-            icon={Icon.XMarkCircle}
-            shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-          />
+          <Action title="Cancel" onAction={pop} icon={Icon.XMarkCircle} shortcut={primaryShortcut("backspace")} />
         </ActionPanel>
       }
       isLoading={isSubmitting}
@@ -268,16 +265,16 @@ function KnowledgeManager() {
       <Detail
         markdown="# No Knowledge Found
 
-You haven't created any knowledge cards yet.
+You haven't created any Knowledge Cards yet.
 
-Knowledge cards define specific writing styles and instructions that can be used with your personas."
+Knowledge Cards store reusable context like your bio, product details, and links so you can include them with your personas without repeating yourself."
         actions={
           <ActionPanel>
             <Action
               title="Add New Knowledge Card"
               onAction={handleAddNewKnowledgeCard}
               icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd"], key: "n" }}
+              shortcut={Keyboard.Shortcut.Common.New}
             />
           </ActionPanel>
         }
@@ -293,21 +290,21 @@ Knowledge cards define specific writing styles and instructions that can be used
             title="Save Knowledge Card"
             onSubmit={handleSubmit}
             icon={Icon.SaveDocument}
-            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            shortcut={primaryShortcut("s")}
           />
           <ActionPanel.Section title="Knowledge Management">
             <Action
               title="Add New Knowledge Card"
               onAction={handleAddNewKnowledgeCard}
               icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd"], key: "n" }}
+              shortcut={Keyboard.Shortcut.Common.New}
             />
             <Action
               title="Delete Knowledge Card"
               onAction={handleDeleteKnowledgeCard}
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              shortcut={Keyboard.Shortcut.Common.Remove}
             />
           </ActionPanel.Section>
         </ActionPanel>

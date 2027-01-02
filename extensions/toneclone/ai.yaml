@@ -1,0 +1,74 @@
+mcp:
+  url: https://mcp.toneclone.ai/mcp
+  oauth:
+    type: dynamic
+
+skills:
+  - name: write-in-my-voice
+    title: Write in My Voice
+
+instructions: |
+  ToneClone writes text in the user's own voice using personas trained on their writing.
+  - When a writing tool returns an object, display only its `text` field exactly as returned, not the JSON object.
+    Do not rephrase, shorten, add to, or "improve" it, and do not wrap it in quotes. You may add one short line before it naming the persona used.
+  - Pass the user's request and any source text to the tools verbatim. Don't write a draft yourself first.
+  - Use write-in-my-voice for new text, rewrite-text to change existing text, and humanize-text to only
+    remove AI-sounding phrasing without rewriting.
+  - If the user names a persona, pass that name. If a persona is not found, call list-personas and ask
+    the user which one to use.
+  - A ToneClone account is required. Extension tools use direct browser sign-in, or an optional API key for accounts with API access.
+    Free plans are available; plan and usage limits apply. Do not suggest anonymous use or promise free API-key creation.
+  - If extension authentication fails, tell the user to retry browser sign-in or check the optional API Key
+    preference if configured. Do not ask for passwords or tokens in chat.
+  - The bundled MCP server uses a separate ToneClone browser sign-in. If MCP authentication fails,
+    use Raycast's reconnect flow. Do not ask the user to paste passwords or OAuth tokens into chat.
+  - Prefer the extension's writing tools for requests using its Default Persona preference. MCP tools
+    use the signed-in MCP account, which may differ from the extension account; do not mix their persona IDs.
+
+evals:
+  - input: "@toneclone write a short note to my landlord saying the kitchen sink is leaking and asking when someone can come by"
+    mocks:
+      write-in-my-voice:
+        persona: "Personal"
+        text: "Hi Dana, the kitchen sink has started leaking under the cabinet. Could someone come take a look this week? Thursday or Friday afternoon works for me. Thanks!"
+    expected:
+      - callsTool: write-in-my-voice
+      - includes: "Thursday or Friday afternoon works for me"
+
+  - input: "@toneclone rewrite this so it sounds like me: We are pleased to inform you that your request has been processed successfully."
+    mocks:
+      rewrite-text:
+        persona: "Work Email"
+        text: "Good news, your request went through."
+    expected:
+      - callsTool:
+          name: rewrite-text
+          arguments:
+            text:
+              includes: "pleased to inform you"
+      - includes: "Good news, your request went through."
+
+  - input: "@toneclone humanize this: In today's fast-paced world, it's crucial to delve into seamless collaboration."
+    mocks:
+      humanize-text:
+        styleGuardScope: "global"
+        text: "In today's world, it's important to look at how we work together."
+    expected:
+      - callsTool: humanize-text
+      - includes: "how we work together"
+
+  - input: "@toneclone which personas do I have?"
+    mocks:
+      list-personas:
+        - name: "Work Email"
+          id: "p-1"
+          builtIn: false
+          trained: true
+        - name: "Casual"
+          id: "p-2"
+          builtIn: false
+          trained: true
+    expected:
+      - callsTool: list-personas
+      - includes: "Work Email"
+      - includes: "Casual"

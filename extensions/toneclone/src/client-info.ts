@@ -11,7 +11,12 @@ function getClientVersion(): string {
 
 // Get client environment based on API URL
 function getClientEnv(apiUrl: string): string {
-  if (apiUrl.includes("localhost") || apiUrl.includes("127.0.0.1")) {
+  if (
+    apiUrl.includes("localhost") ||
+    apiUrl.includes("127.0.0.1") ||
+    apiUrl.includes("api-dev.toneclone.ai") ||
+    apiUrl.includes("dev-api.toneclone.ai")
+  ) {
     return "dev";
   } else if (apiUrl.includes("staging") || apiUrl.includes("test")) {
     return "staging";
@@ -22,10 +27,8 @@ function getClientEnv(apiUrl: string): string {
   return "unknown";
 }
 
-// Get client channel (Raycast)
-function getClientChannel(): string {
-  return "raycast";
-}
+// "raycast" for commands; "raycast-ai" when Raycast AI calls a tool, so the two can be told apart in analytics.
+export type ClientChannel = "raycast" | "raycast-ai";
 
 export interface ClientInfo {
   name: string;
@@ -37,11 +40,11 @@ export interface ClientInfo {
 /**
  * Get current client information for Raycast
  */
-export function getClientInfo(apiUrl: string): ClientInfo {
+export function getClientInfo(apiUrl: string, channel: ClientChannel = "raycast"): ClientInfo {
   return {
     name: "raycast",
     version: getClientVersion(),
-    channel: getClientChannel(),
+    channel,
     env: getClientEnv(apiUrl),
   };
 }
