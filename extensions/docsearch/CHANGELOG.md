@@ -1,5 +1,9 @@
 # DocSearch Changelog
 
+## [Clearer Documentation Icons] - {PR_MERGE_DATE}
+
+- The NextJS, Taro and React Bootstrap commands now use separate icons for light and dark themes.
+
 ## [Fix command icons and version crash] - 2026-12-10
 
 - 🐛 Show the documentation logo on each command
