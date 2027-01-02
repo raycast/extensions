@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm, withAccessToken } from "@raycast/utils";
 import { useRef, useState } from "react";
-import { api, Ask, money, oversia } from "./oversia";
+import { Ask, createAsk, money, oversia } from "./oversia";
 
 type Values = { what: string; amount: string; currency: string; merchant: string; kind: string };
 
@@ -49,17 +49,14 @@ function AskForm() {
       setIsLoading(true);
       const toast = await showToast({ style: Toast.Style.Animated, title: "Checking with Oversia" });
       try {
-        const ask = await api<Ask>("/v1/asks", {
-          method: "POST",
-          body: {
-            what: v.what.trim(),
-            description: v.what.trim(),
-            amount: v.amount ? Number(v.amount) : 0,
-            currency: v.currency ? v.currency.toUpperCase() : undefined,
-            merchant: v.merchant || "Not given",
-            kind: v.kind,
-            system: "raycast",
-          },
+        const ask = await createAsk({
+          what: v.what.trim(),
+          description: v.what.trim(),
+          amount: v.amount ? Number(v.amount) : 0,
+          currency: v.currency ? v.currency.toUpperCase() : undefined,
+          merchant: v.merchant || "Not given",
+          kind: v.kind,
+          system: "raycast",
         });
         toast.style = Toast.Style.Success;
         toast.title = ask.answer === "go_ahead" ? "Go ahead" : ask.answer === "no" ? "No" : "Asked you on your phone";

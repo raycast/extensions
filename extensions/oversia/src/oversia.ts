@@ -41,8 +41,16 @@ export type Ask = {
   receipt_url?: string | null;
 };
 
+const ANSWERS = ["go_ahead", "wait", "no"];
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** An ask only counts when Oversia sent its id and a known answer. */
+const isAsk = (v: unknown): v is Ask =>
+  isRecord(v) && typeof v.id === "string" && v.id !== "" && ANSWERS.includes(v.answer as string);
+
 /** Calls Oversia with the signed-in token and turns its errors into plain words. */
-export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+async function api(path: string, init?: { method?: string; body?: unknown }): Promise<unknown> {
   const { token } = getAccessToken();
   const r = await fetch(`${BASE}${path}`, {
     method: init?.method ?? "GET",
@@ -53,14 +61,36 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
     },
     body: init?.body ? JSON.stringify(init.body) : undefined,
   });
-  const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  const text = await r.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = undefined;
+  }
   if (r.status === 423) throw new Error("Stop all is on in Oversia. Nothing can go ahead until you turn it off.");
-  if (!r.ok) throw new Error(String(data.message ?? data.say ?? data.error ?? `Oversia answered ${r.status}.`));
-  return data as T;
+  if (!r.ok) {
+    const e = isRecord(data) ? data : {};
+    throw new Error(String(e.message ?? e.say ?? e.error ?? `Oversia answered ${r.status}.`));
+  }
+  if (data === undefined) throw new Error("Oversia's answer could not be read. Nothing is confirmed.");
+  return data;
 }
 
-export const listAsks = async (status: "waiting" | "answered") =>
-  (await api<{ data: Ask[] }>(`/v1/asks?status=${status}&limit=50`)).data ?? [];
+/** Sends one ask. Throws unless Oversia confirms it. */
+export async function createAsk(body: Record<string, unknown>): Promise<Ask> {
+  const data = await api("/v1/asks", { method: "POST", body });
+  if (!isAsk(data)) throw new Error("Oversia did not confirm this ask. Check Oversia before you go on.");
+  return data;
+}
+
+export async function listAsks(status: "waiting" | "answered"): Promise<Ask[]> {
+  const data = await api(`/v1/asks?status=${status}&limit=50`);
+  if (!isRecord(data) || !Array.isArray(data.data) || !data.data.every(isAsk)) {
+    throw new Error("Oversia sent a list that could not be read. Try again.");
+  }
+  return data.data;
+}
 
 export function money(a: Ask) {
   if (!a.amount) return undefined;
