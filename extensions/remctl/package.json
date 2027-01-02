@@ -395,10 +395,10 @@
     {
       "name": "remctlPath",
       "title": "RemCTL Path",
-      "description": "The remctl command. Leave empty for ~/bin/remctl.",
+      "description": "The remctl command. Leave empty to use ~/.local/bin/remctl, or ~/bin/remctl from an older install.",
       "type": "textfield",
       "required": false,
-      "placeholder": "~/bin/remctl"
+      "placeholder": "~/.local/bin/remctl"
     },
     {
       "name": "pythonPath",

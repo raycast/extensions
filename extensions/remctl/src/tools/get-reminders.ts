@@ -35,7 +35,12 @@ export default async function tool(input: Input) {
   // How many match in all; the completed view reads one page, so it can be more than it returns.
   let matching: number | undefined;
   if (input.view === "completed") {
-    const page = await workspace<WorkspacePage>({ view: "completed", limit: 100, listId: list?.id });
+    const page = await workspace<WorkspacePage>({
+      view: "completed",
+      sort: "completed",
+      limit: 100,
+      listId: list?.id,
+    });
     items = page.items;
     matching =
       page.nextOffset !== null && page.nextOffset !== undefined ? Math.max(page.total, items.length + 1) : page.total;
