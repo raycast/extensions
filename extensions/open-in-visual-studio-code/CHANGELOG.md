@@ -1,6 +1,6 @@
 # Open in Visual Studio Code Changelog
 
-## [Open the Right Folder on Windows] - {PR_MERGE_DATE}
+## [Open the Right Folder on Windows] - 2027-01-02
 
 - Folders and files with letters such as ż, é or ü in their name now open correctly
 - VS Code opens files and folders from the active tab of the frontmost File Explorer window on your current desktop
