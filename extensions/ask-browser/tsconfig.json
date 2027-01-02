@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"commonjs","jsx":"react-jsx","strict":true,"esModuleInterop":true,"skipLibCheck":true},"include":["src","raycast-env.d.ts"]}
