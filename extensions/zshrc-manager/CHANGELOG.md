@@ -1,5 +1,14 @@
 # Changelog
 
+## [Protect writes, symlinked configs, and backup restore] - {PR_MERGE_DATE}
+
+### Fixed
+
+- **Failed reads no longer overwrite your config:** adding aliases or a collection now creates a new file only when your config is confirmed missing, and aborts without writing on permission, file-size, or read errors
+- **Transactional, non-destructive backup restore:** restore now stages both the restored config and a disk-backed copy of your current config before committing, preserves `.bak` on failed writes, rotates your previous config into `.bak` and History when eligible, refreshes the diff view after restore, handles validation cancellation quietly, and still recovers if your live config was deleted or grew oversized
+- **Symlinked configs now work end-to-end with backups:** backup info, diff, restore, and deletion all follow in-home symlinked configs consistently, preserve exact file bytes and permissions, and clean up temporary files on failed writes
+- **Clearer errors and stricter home-directory write safety:** broken symlinks, symlinked or directory `.bak` files, and read-only config files are refused with actionable messages. Configs symlinked outside `$HOME` (such as Nix `home-manager` or external volumes) remain view-only so you can browse and run Health Check, while edits and backups now require files inside your home directory (writable external-volume symlinks are view-only here)
+
 ## [Fix Health Check false alarms] - {PR_MERGE_DATE}
 
 ### Fixed

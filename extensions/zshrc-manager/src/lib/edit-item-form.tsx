@@ -7,7 +7,7 @@ import { toLogicalSections } from "./parse-zshrc";
 import { saveToHistory } from "./history";
 import { log } from "../utils/logger";
 import { validateStructure } from "../utils/validation";
-import { SaveCancelledError } from "../utils/errors";
+import { SaveCancelledError, getUserFriendlyErrorMessage } from "../utils/errors";
 import { computeDeletedContent, computeUpdatedContent, type EditItemConfig } from "./edit-item-write";
 import { DiffPreviewView } from "./edit-item-preview";
 
@@ -83,6 +83,23 @@ export default function EditItemForm({
   // Initialize sections with sectionLabel if it exists to avoid dropdown value mismatch
   const [sections, setSections] = useState<string[]>(sectionLabel ? [sectionLabel] : []);
   const [isLoadingSections, setIsLoadingSections] = useState(true);
+  const [readOnlyReason, setReadOnlyReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    checkZshrcAccess()
+      .then((info) => {
+        if (!cancelled) {
+          setReadOnlyReason(!info.writable && info.reason ? info.reason : null);
+        }
+      })
+      .catch(() => {
+        // Ignore diagnostic failure on mount; save path still enforces access checks
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load sections for dropdown
   useEffect(() => {
@@ -234,7 +251,7 @@ export default function EditItemForm({
         await showToast({
           style: Toast.Style.Failure,
           title: "Error",
-          message: error instanceof Error ? error.message : `Failed to save ${config.itemType}`,
+          message: getUserFriendlyErrorMessage(error),
         });
       }
     },
@@ -290,7 +307,7 @@ export default function EditItemForm({
       await showToast({
         style: Toast.Style.Failure,
         title: "Error",
-        message: error instanceof Error ? error.message : `Failed to delete ${config.itemType}`,
+        message: getUserFriendlyErrorMessage(error),
       });
     }
   };
@@ -338,10 +355,11 @@ export default function EditItemForm({
             icon={Icon.Terminal}
             onAction={async () => {
               const info = await checkZshrcAccess();
+              const statusLine = `exists: ${info.exists} | readable: ${info.readable} | writable: ${info.writable}`;
               await showToast({
                 style: info.writable ? Toast.Style.Success : Toast.Style.Failure,
                 title: "Zshrc File Access",
-                message: `${info.path}\nexists: ${info.exists} | readable: ${info.readable} | writable: ${info.writable}`,
+                message: info.reason ? `${info.path}\n${statusLine}\n${info.reason}` : `${info.path}\n${statusLine}`,
               });
             }}
           />
@@ -349,6 +367,8 @@ export default function EditItemForm({
         </ActionPanel>
       }
     >
+      {readOnlyReason && <Form.Description title="Read-Only Config" text={readOnlyReason} />}
+
       <Form.TextField {...itemProps.key} title={config.keyLabel} placeholder={config.keyPlaceholder} />
 
       <Form.TextField {...itemProps.value} title={config.valueLabel} placeholder={config.valuePlaceholder} />

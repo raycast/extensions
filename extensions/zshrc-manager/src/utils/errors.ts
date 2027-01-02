@@ -34,14 +34,24 @@ export class FileNotFoundError extends ZshManagerError {
 }
 
 /**
- * Error thrown when there are insufficient permissions to read the zshrc file
+ * Error thrown when there are insufficient permissions to read or write the zshrc file
  */
 export class PermissionError extends ZshManagerError {
   readonly code = "PERMISSION_DENIED";
-  readonly userMessage = "Permission denied reading ~/.zshrc. Please check file permissions.";
+  readonly userMessage: string;
 
-  constructor(filePath: string) {
-    super(`Permission denied reading file: ${filePath}`, { filePath });
+  constructor(filePath: string, operation: "read" | "write" = "read", customUserMessage?: string) {
+    super(
+      operation === "write"
+        ? `Permission denied writing file: ${filePath}`
+        : `Permission denied reading file: ${filePath}`,
+      operation === "write" ? { filePath, operation } : { filePath },
+    );
+    this.userMessage =
+      customUserMessage ??
+      (operation === "write"
+        ? "Permission denied writing to ~/.zshrc. Please check file permissions."
+        : "Permission denied reading ~/.zshrc. Please check file permissions.");
   }
 }
 
@@ -50,14 +60,15 @@ export class PermissionError extends ZshManagerError {
  */
 export class FileTooLargeError extends ZshManagerError {
   readonly code = "FILE_TOO_LARGE";
-  readonly userMessage = "~/.zshrc file is too large to process. Please reduce file size.";
+  readonly userMessage: string;
 
-  constructor(filePath: string, fileSize: number, maxSize: number) {
+  constructor(filePath: string, fileSize: number, maxSize: number, customUserMessage?: string) {
     super(`File too large: ${filePath} (${fileSize} bytes, max: ${maxSize})`, {
       filePath,
       fileSize,
       maxSize,
     });
+    this.userMessage = customUserMessage ?? "~/.zshrc file is too large to process. Please reduce file size.";
   }
 }
 
@@ -78,13 +89,14 @@ export class ParseError extends ZshManagerError {
  */
 export class ReadError extends ZshManagerError {
   readonly code = "READ_ERROR";
-  readonly userMessage = "Failed to read ~/.zshrc file. Please try again.";
+  readonly userMessage: string;
 
-  constructor(filePath: string, originalError: Error) {
+  constructor(filePath: string, originalError: Error, customUserMessage?: string) {
     super(`Read error for ${filePath}: ${originalError.message}`, {
       filePath,
       originalError: originalError.message,
     });
+    this.userMessage = customUserMessage ?? "Failed to read ~/.zshrc file. Please try again.";
   }
 }
 
@@ -93,13 +105,14 @@ export class ReadError extends ZshManagerError {
  */
 export class WriteError extends ZshManagerError {
   readonly code = "WRITE_ERROR";
-  readonly userMessage = "Failed to write to ~/.zshrc file. Please try again.";
+  readonly userMessage: string;
 
-  constructor(filePath: string, originalError?: Error) {
+  constructor(filePath: string, originalError?: Error, customUserMessage?: string) {
     super(`Write error for ${filePath}: ${originalError?.message || "Unknown error"}`, {
       filePath,
       originalError: originalError?.message,
     });
+    this.userMessage = customUserMessage ?? "Failed to write to ~/.zshrc file. Please try again.";
   }
 }
 

@@ -2,12 +2,21 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SharedActionsSection } from "../lib/shared-actions";
-import { Clipboard } from "@raycast/api";
+import { Clipboard, confirmAlert, showToast } from "@raycast/api";
+import * as zshLib from "../lib/zsh";
+import { SaveCancelledError } from "../utils/errors";
 
 vi.mock("../lib/zsh", () => ({
   getZshrcPath: vi.fn(() => "/test/.zshrc"),
-  getBackupPath: vi.fn(() => "/test/.zshrc.backup"),
-  restoreFromBackup: vi.fn(),
+  getBackupPath: vi.fn(() => "/test/.zshrc.bak"),
+  resolveBackupPath: vi.fn(async () => "/test/dotfiles/.zshrc.bak"),
+  restoreFromBackup: vi.fn(async () => ({
+    backupPath: "/test/dotfiles/.zshrc.bak",
+    hadPreviousConfig: true,
+    backupRotated: true,
+    historySaved: true,
+    liveTooLargeForHistory: false,
+  })),
 }));
 
 vi.mock("../lib/history", () => ({
@@ -133,5 +142,32 @@ describe("SharedActionsSection", () => {
     expect(screen.queryByText("Delete")).not.toBeInTheDocument();
     expect(screen.getByText("Copy Value")).toBeInTheDocument();
     expect(screen.getByText("Copy Name")).toBeInTheDocument();
+  });
+
+  it("Restore from Backup shows the resolved symlink backup path, swap copy, and ignores SaveCancelledError", async () => {
+    vi.mocked(confirmAlert).mockResolvedValue(true);
+    vi.mocked(zshLib.restoreFromBackup).mockRejectedValueOnce(new SaveCancelledError("/test/.zshrc"));
+
+    render(<SharedActionsSection onRefresh={() => {}} showBackupRestore />);
+
+    fireEvent.click(screen.getByText("Restore from Backup"));
+    await waitFor(() => {
+      expect(confirmAlert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining("/test/dotfiles/.zshrc.bak"),
+        }),
+      );
+    });
+    expect(confirmAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("moved into the backup file and saved to History"),
+      }),
+    );
+    await waitFor(() => {
+      expect(zshLib.restoreFromBackup).toHaveBeenCalledWith({
+        expectedBackupPath: "/test/dotfiles/.zshrc.bak",
+      });
+    });
+    expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Restore Failed" }));
   });
 });

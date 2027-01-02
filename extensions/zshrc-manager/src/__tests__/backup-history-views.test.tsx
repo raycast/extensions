@@ -13,10 +13,17 @@ import { confirmAlert, showToast } from "@raycast/api";
 vi.mock("../lib/zsh", () => ({
   getBackupInfo: vi.fn(),
   getBackupPath: vi.fn(() => "/t/.zshrc.backup"),
+  resolveBackupPath: vi.fn().mockResolvedValue("/t/.zshrc.backup"),
   getZshrcPath: vi.fn(() => "/t/.zshrc"),
   readBackupFile: vi.fn(),
   readZshrcFile: vi.fn(),
-  restoreFromBackup: vi.fn().mockResolvedValue(undefined),
+  restoreFromBackup: vi.fn().mockResolvedValue({
+    backupPath: "/t/.zshrc.backup",
+    hadPreviousConfig: true,
+    backupRotated: true,
+    historySaved: true,
+    liveTooLargeForHistory: false,
+  }),
   deleteBackup: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../lib/cache", () => ({ clearCache: vi.fn() }));
@@ -104,6 +111,67 @@ describe("BackupManager", () => {
       expect(zshMocks.deleteBackup).toHaveBeenCalled();
     });
     expect(vi.mocked(confirmAlert)).toHaveBeenCalled();
+  });
+
+  it("shows Backups Unavailable when config resolves outside home directory", async () => {
+    zshMocks.getBackupInfo.mockResolvedValue({
+      ...BACKUP_INFO,
+      exists: false,
+      error:
+        "Read-only: this config is stored outside your home directory. Edit it at its source (target: /nix/store/zshrc).",
+    });
+    render(<BackupManager />);
+    await waitFor(() => {
+      expect(screen.getByText("Backups Unavailable")).toBeTruthy();
+      expect(screen.getByText(/outside your home directory/i)).toBeTruthy();
+    });
+  });
+
+  it("shows an actionable error empty view when backup path cannot be accessed (e.g. broken symlink)", async () => {
+    zshMocks.getBackupInfo.mockResolvedValue({
+      ...BACKUP_INFO,
+      exists: false,
+      error: 'Broken symlink: "/t/.zshrc" points to a missing target.',
+    });
+    render(<BackupManager />);
+    await waitFor(() => {
+      expect(screen.getByText("Cannot Access Backup")).toBeTruthy();
+      expect(screen.getByText(/Broken symlink/i)).toBeTruthy();
+    });
+  });
+
+  it("handles SaveCancelledError quietly without showing Restore Failed", async () => {
+    const { SaveCancelledError } = await import("../utils/errors");
+    zshMocks.restoreFromBackup.mockRejectedValueOnce(new SaveCancelledError("/t/.zshrc"));
+    render(<BackupManager />);
+    await waitFor(() => expect(screen.getByText("Current Backup")).toBeTruthy());
+
+    const restore = screen.getAllByText(/Restore from Backup/i)[0];
+    fireEvent.click(restore!);
+
+    await waitFor(() => expect(zshMocks.restoreFromBackup).toHaveBeenCalled());
+    expect(vi.mocked(showToast)).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Restore Failed" }));
+  });
+
+  it("surfaces a warning toast when restore succeeds but History save failed", async () => {
+    zshMocks.restoreFromBackup.mockResolvedValueOnce({
+      backupPath: "/t/.zshrc.backup",
+      hadPreviousConfig: true,
+      backupRotated: true,
+      historySaved: false,
+      liveTooLargeForHistory: false,
+    });
+    render(<BackupManager />);
+    await waitFor(() => expect(screen.getByText("Current Backup")).toBeTruthy());
+
+    const restore = screen.getAllByText(/Restore from Backup/i)[0];
+    fireEvent.click(restore!);
+
+    await waitFor(() => {
+      expect(vi.mocked(showToast)).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Backup Restored (History Not Saved)" }),
+      );
+    });
   });
 
   it("cancelled delete never removes the backup", async () => {
