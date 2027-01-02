@@ -10,12 +10,16 @@
 
 This extension answers the quick questions from Raycast. _What did I leave uncommitted? Is everything pushed? Where is that repository on this Mac?_
 
+## Watch it in 42 seconds
+
+[![FinderGit for Raycast, in 42 seconds](media/video-promo.jpg)](https://www.youtube.com/watch?v=wf0_Ieoo5n8)
+
 ## Get started
 
 1. **[Download FinderGit](https://findergit.app/download)**, open it, and add the folder that holds your repositories: [Getting started](https://findergit.app/docs/getting-started).
 2. Run **Repositories** in Raycast.
 
-**Requires FinderGit 0.84 or later.** There is nothing else to install: the extension asks the app through its own [`findergit` command](https://findergit.app/docs/command-line), whether or not you have put it on your `PATH`. When FinderGit is missing or too old, each command says so, with the way out.
+**Requires FinderGit 0.84 or later, and Raycast 2**, which runs on macOS Tahoe with Apple silicon. There is nothing else to install: the extension asks the app through its own [`findergit` command](https://findergit.app/docs/command-line), whether or not you have put it on your `PATH`. When FinderGit is missing or too old, each command says so, with the way out.
 
 ## Commands
 
@@ -51,7 +55,7 @@ FinderGit follows your repositories while one of its windows is open. With none 
 
 ## Ask `@findergit`
 
-In Raycast AI:
+In Raycast AI, which is part of Raycast Pro:
 
 - "Which repositories have uncommitted work?"
 - "Is there anything I have not pushed?"

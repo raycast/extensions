@@ -6,9 +6,13 @@
   "icon": "command-icon.png",
   "author": "muhammetakay",
   "contributors": [
-    "ViGeng"
+    "ViGeng",
+    "0xdhrv"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Web"
   ],

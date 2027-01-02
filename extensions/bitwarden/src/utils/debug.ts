@@ -1,9 +1,9 @@
-import { ExecaError } from "execa";
+import type { ExecaError } from "execa";
 import { isObject } from "~/utils/objects";
 
 export function treatError(error: unknown, options?: { omitSensitiveValue: string }) {
   try {
-    const execaError = error as ExecaError;
+    const execaError = error as ExecaError<{ encoding: "utf8" }>;
     let errorString: string | undefined;
     if (execaError?.stderr) {
       errorString = execaError.stderr;
@@ -25,5 +25,5 @@ export function treatError(error: unknown, options?: { omitSensitiveValue: strin
 }
 
 export function omitSensitiveValueFromString(value: string, sensitiveValue: string) {
-  return value.replace(new RegExp(sensitiveValue, "i"), "[REDACTED]");
+  return sensitiveValue ? value.replaceAll(sensitiveValue, "[REDACTED]") : value;
 }

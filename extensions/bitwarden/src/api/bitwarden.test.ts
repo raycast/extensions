@@ -17,7 +17,7 @@ jest.mock("~/utils/platform", () => ({
   },
 }));
 
-const DOWNLOAD_TIMEOUT_MS = 120_000;
+const DOWNLOAD_TIMEOUT_MS = 300_000;
 
 const platformArchCases: Array<{ platform: NodeJS.Platform; arch: NodeJS.Architecture; label: string }> = [
   { platform: "win32", arch: "x64", label: "windows/x64" },

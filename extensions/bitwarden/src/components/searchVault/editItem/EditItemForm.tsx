@@ -155,7 +155,7 @@ function EditItemFormContent({ item }: { item: Item }) {
       await Clipboard.copy(generated, { concealed: true });
       toast.style = Toast.Style.Success;
       toast.title = "Password generated and copied";
-    } catch (error) {
+    } catch {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to generate password";
     }
