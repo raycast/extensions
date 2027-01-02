@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/lib/protocol.ts",
+    "src/lib/socket-client.ts",
+    "src/lib/config.ts",
+    "src/lib/lokii-handoff.ts",
+    "src/lib/recent-search-store.ts",
+    "src/lib/search-session.ts",
+    "src/lib/format.ts",
+    "tests/**/*"
+  ],
+  "compilerOptions": {
+    "outDir": ".test-dist",
+    "rootDir": ".",
+    "noEmit": false,
+    "sourceMap": false
+  }
+}

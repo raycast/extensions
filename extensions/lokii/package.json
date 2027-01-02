@@ -1,0 +1,131 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lokii",
+  "title": "Lokii",
+  "description": "Sub-millisecond file search across local, external, and network volumes powered by Lokii.",
+  "icon": "icon.png",
+  "author": "huangy7",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-files",
+      "title": "Search Files",
+      "description": "Search local, external, and network files instantly using Lokii's memory index.",
+      "mode": "view"
+    },
+    {
+      "name": "open-in-lokii",
+      "title": "Open in Lokii",
+      "description": "Open Lokii directly with an optional search query or fallback text.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "Search query (optional)",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultSort",
+      "type": "dropdown",
+      "required": false,
+      "default": "relevance",
+      "title": "Default Sort",
+      "description": "Default sort order for search results.",
+      "data": [
+        {
+          "title": "Relevance",
+          "value": "relevance"
+        },
+        {
+          "title": "Modified (Newest)",
+          "value": "modified_desc"
+        },
+        {
+          "title": "Size (Largest)",
+          "value": "size_desc"
+        },
+        {
+          "title": "Path (A-Z)",
+          "value": "path_asc"
+        }
+      ]
+    },
+    {
+      "name": "defaultWindow",
+      "type": "dropdown",
+      "required": false,
+      "default": "standard",
+      "title": "Default Lokii Window",
+      "description": "Window style to open when handing off searches to Lokii.",
+      "data": [
+        {
+          "title": "Standard Window",
+          "value": "standard"
+        },
+        {
+          "title": "Floating Search Bar",
+          "value": "floating"
+        }
+      ]
+    },
+    {
+      "name": "includeOffline",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Offline Volumes",
+      "label": "Include cached files from disconnected external and network volumes",
+      "description": "Show cached results from offline external disks and NAS shares."
+    },
+    {
+      "name": "showDetailByDefault",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Detail Panel",
+      "label": "Show metadata detail panel by default",
+      "description": "Display file metadata alongside search results without reading file contents."
+    },
+    {
+      "name": "socketPath",
+      "type": "textfield",
+      "required": false,
+      "default": "",
+      "title": "Custom Query Socket Path",
+      "placeholder": "~/.config/lokii/query.sock",
+      "description": "Optional override for Lokii's Unix domain socket path. Leave blank to auto-detect."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "rm -rf .test-dist && tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js"
+  }
+}

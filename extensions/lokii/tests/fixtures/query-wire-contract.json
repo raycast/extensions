@@ -1,0 +1,93 @@
+{
+  "requests": [
+    {
+      "q": "safari",
+      "limit": 50,
+      "sort": "relevance",
+      "include_offline": true
+    },
+    {
+      "q": "ext:rs",
+      "limit": 50,
+      "sort": "path_asc",
+      "include_offline": false,
+      "cursor": "cursor-token-1"
+    }
+  ],
+  "responses": {
+    "paginated_with_offline_and_display_name": {
+      "results": [
+        {
+          "name": "WeChat.app",
+          "path": "/Applications/WeChat.app",
+          "isDir": true,
+          "size": 0,
+          "modified": 1798860000,
+          "createdAt": 1798850000,
+          "extension": ""
+        },
+        {
+          "name": "archive.tar.gz",
+          "path": "/Volumes/NAS/archive.tar.gz",
+          "isDir": false,
+          "size": 2048000,
+          "modified": 1798860100,
+          "createdAt": 1798860050,
+          "extension": "gz"
+        },
+        {
+          "name": "notes.md",
+          "path": "/Users/me/notes.md",
+          "isDir": false,
+          "size": 512,
+          "modified": 1798860200,
+          "createdAt": 1798860150,
+          "extension": "md"
+        }
+      ],
+      "error": null,
+      "is_case_sensitive": false,
+      "offline_indices": [1],
+      "display_names": {
+        "0": "微信",
+        "2": "notes.md"
+      },
+      "effective_mode": "auto",
+      "effective_sort": "size_desc",
+      "has_more": true,
+      "truncated": false,
+      "next_cursor": "cursor-token-2"
+    },
+    "excluded_hint": {
+      "results": [],
+      "error": null,
+      "is_case_sensitive": false,
+      "hint": "/System",
+      "effective_mode": "auto",
+      "effective_sort": "relevance",
+      "has_more": false,
+      "truncated": false
+    },
+    "protocol_error": {
+      "results": [],
+      "error": "invalid regex syntax",
+      "is_case_sensitive": false,
+      "effective_mode": "regex",
+      "effective_sort": "relevance"
+    }
+  },
+  "deep_link_sorts": {
+    "supported": [
+      "size_desc",
+      "size_asc",
+      "modified_desc",
+      "modified_asc",
+      "created_desc",
+      "created_asc"
+    ],
+    "omitted": [
+      "relevance",
+      "path_asc"
+    ]
+  }
+}
