@@ -10,7 +10,11 @@ interface WebhookFormValues {
 }
 
 export function composeMessage(url: string, name = "Send Message") {
+  let isSending = false;
+
   const handleSubmit = async (values: WebhookFormValues) => {
+    if (isSending) return;
+
     if (values.message.length < 1) {
       showToast({ title: "Error", message: "Message cannot be empty", style: Toast.Style.Failure });
       return;
@@ -25,6 +29,7 @@ export function composeMessage(url: string, name = "Send Message") {
       return;
     }
 
+    isSending = true;
     const toast = await showToast({ title: "Sending Message", style: Toast.Style.Animated });
 
     try {
@@ -58,6 +63,8 @@ export function composeMessage(url: string, name = "Send Message") {
         // Connection errors contain the webhook URL, which is a secret
         toast.message = "Could not reach Discord";
       }
+    } finally {
+      isSending = false;
     }
   };
 
