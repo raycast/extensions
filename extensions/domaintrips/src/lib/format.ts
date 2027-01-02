@@ -88,7 +88,9 @@ function objectLines(value: JsonObject): string[] {
 function dnsRecordLines(records: JsonObject[]): string[] {
   const answer = (side: unknown) => {
     if (!isObject(side)) return "—";
-    const values = Array.isArray(side.records) ? side.records.filter(isObject).map((r) => code(String(r.data ?? ""))) : [];
+    const values = Array.isArray(side.records)
+      ? side.records.filter(isObject).map((r) => code(String(r.data ?? "")))
+      : [];
     return values.length ? values.join("<br>") : escapeMarkdown(String(side.status ?? "—"));
   };
   const plain = (value: unknown) => (value === undefined || value === null ? "—" : escapeMarkdown(String(value)));
@@ -154,10 +156,7 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
       } else if (objects.length) {
         body = table(objects);
       } else {
-        body = value
-          .filter(isScalar)
-          .slice(0, MAX_ROWS * 2)
-          .map((v) => `- ${text(formatScalar(v))}`);
+        body = value.filter(isScalar).slice(0, MAX_ROWS * 2).map((v) => `- ${text(formatScalar(v))}`);
       }
       if (body.length) lines.push(`## ${label(key)}`, "", ...body, "");
       continue;
