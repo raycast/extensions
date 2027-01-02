@@ -11,9 +11,13 @@
   ],
   "contributors": [
     "nametake",
-    "daniel-stoneuk"
+    "daniel-stoneuk",
+    "ViGeng"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "index",

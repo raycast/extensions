@@ -1,8 +1,23 @@
-import { Detail, showToast, Toast } from "@raycast/api";
-import { DEFAULT_ERROR_TITLE, UnknownErrorText } from "../../constants";
+import { Detail } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect } from "react";
+import { DEFAULT_ERROR_TITLE } from "../../constants";
 
-export function UnknownError() {
-  showToast(Toast.Style.Failure, DEFAULT_ERROR_TITLE, "Something happened while trying to run your command");
+export function UnknownError({ error }: { error: Error }) {
+  const message = error.message || "Something happened while trying to run your command";
 
-  return <Detail markdown={UnknownErrorText} />;
+  useEffect(() => {
+    console.error(error);
+    showFailureToast(error, { title: DEFAULT_ERROR_TITLE, message });
+  }, [error, message]);
+
+  const markdown = `
+# 🚨 ${DEFAULT_ERROR_TITLE}
+
+${message.replace(/^/gm, "    ")}
+
+[![Google Chrome](https://www.google.com/chrome/static/images/chrome-logo-m100.svg)]()
+`;
+
+  return <Detail markdown={markdown} />;
 }

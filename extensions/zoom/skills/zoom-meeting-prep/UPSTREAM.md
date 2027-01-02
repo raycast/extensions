@@ -22,7 +22,7 @@ No upstream scripts or installation commands were executed. Only the selected so
 
 ## Mapping to the extension
 
-The manifest and every file in `src/tools/` were read before editing. [TOOLS.md](TOOLS.md) lists all six registered tools and their 13 top-level inputs, plus the imported timezone alias. Existing manifest instructions and eight evals were reviewed along with the meeting API, response merge, authentication, and URL helpers.
+The manifest and every file in `src/tools/` were read before editing. [TOOLS.md](TOOLS.md) lists all six registered tools and their 14 top-level inputs, plus the imported timezone alias. Existing manifest instructions and eight evals were reviewed along with the meeting API, response merge, authentication, and URL helpers.
 
 - Call `get-upcoming-meetings` without invented filters or pagination arguments. Select and sort returned rows locally. Keep recurring/no-time/all-day rows separate and avoid claiming live meeting status from scheduled times.
 - Respect the reader's coverage: hosted meetings plus supplementary invitations limited to the next 24 hours, no paging, possible silent hosted-only fallback, and counts that can describe only merged rows. The [official Meetings API documentation](https://developers.zoom.us/docs/api/meetings/) confirms the invited-feed window and calendar-integration prerequisite. A missing event or gap is not a complete calendar finding.

@@ -1,7 +1,7 @@
 import { getPreferenceValues, List } from "@raycast/api";
 import { useState } from "react";
 import { Preferences } from "./interfaces";
-import { ChromeListItems } from "./components";
+import { ChromeListItems, FullDiskAccessItem } from "./components";
 import { useTabSearch } from "./hooks/useTabSearch";
 import { CHROME_PROFILE_KEY, DEFAULT_CHROME_PROFILE_ID } from "./constants";
 import { useHistorySearch } from "./hooks/useHistorySearch";
@@ -19,12 +19,14 @@ export default function Command() {
 
   const {
     data: historyData = [],
+    needsFullDiskAccess: historyNeedsAccess,
     isLoading: isLoadingHistory,
     revalidate: revalidateHistory,
   } = useHistorySearch(profile, searchText);
 
   const {
     data: bookmarkData,
+    needsFullDiskAccess: bookmarksNeedAccess,
     isLoading: isLoadingBookmark,
     revalidate: revalidateBookmark,
     visitItem: visitBookmark,
@@ -64,7 +66,11 @@ export default function Command() {
 
       {historyData.length === 0 ? (
         <List.Section title="History">
-          <List.Item title="No history found" />
+          {historyNeedsAccess ? (
+            <FullDiskAccessItem subtitle="To search your history" />
+          ) : (
+            <List.Item title="No history found" />
+          )}
         </List.Section>
       ) : (
         Array.from(groupEntriesByDate(historyData).entries(), ([groupDate, group]) => (
@@ -77,7 +83,9 @@ export default function Command() {
       )}
 
       <List.Section title="Bookmarks">
-        {bookmarkData.length === 0 ? (
+        {bookmarksNeedAccess ? (
+          <FullDiskAccessItem subtitle="To search your bookmarks" />
+        ) : bookmarkData.length === 0 ? (
           <List.Item title="No bookmarks found" key={"empty bookmark list item"} />
         ) : (
           bookmarkData.map((e) => (

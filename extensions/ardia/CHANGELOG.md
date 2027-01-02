@@ -1,5 +1,19 @@
 # Ardia Changelog
 
+## [Filter Search Tabs] - 2027-01-01
+
+- Search Tabs: filter by top apps, pinned or unpinned tabs, with a total for each across all profiles; your last choice is remembered
+- Search Tabs: hide the blank tab Ardia keeps in an empty space
+
+## [Tab Mentions, Recently Closed and Containers] - 2026-12-28
+
+- AI: mention an open tab in AI Chat (`@` → Ardia → Tabs) to send its title, URL and page text with your message; a sleeping tab is woken in the background
+- New Recently Closed command: search and reopen closed tabs, tab groups and windows
+- Search Tabs: send a tab to another synced device
+- Profiles and New Window in Profile: open a new window in a container
+- Close the Raycast window after activating a tab in Tab Groups, focusing a window in Windows and opening a history entry in Search Tabs and History
+- Update `@raycast/api` to 2.x
+
 ## [Close Raycast After Activating a Tab] - 2026-12-27
 
 - Search Tabs and Search Tabs and History now close the Raycast window after activating a tab, also when Ardia is already the frontmost app

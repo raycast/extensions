@@ -1,5 +1,5 @@
 import { environment, getPreferenceValues, LocalStorage, open, showToast, Toast } from "@raycast/api";
-import { execa, ExecaChildProcess, ExecaError, ExecaReturnValue } from "execa";
+import { execa, type ExecaError } from "execa";
 import { existsSync, unlinkSync, writeFileSync, accessSync, constants, chmodSync } from "fs";
 import { LOCAL_STORAGE_KEY, DEFAULT_SERVER_URL, CACHE_KEYS } from "~/constants/general";
 import { VaultState, VaultStatus } from "~/types/general";
@@ -18,6 +18,7 @@ import {
   SendNeedsPasswordError,
   tryExec,
   VaultIsLockedError,
+  CLILaunchError,
 } from "~/utils/errors";
 import { join, dirname } from "path";
 import { chmod, rename, rm } from "fs/promises";
@@ -29,10 +30,10 @@ import { encodePayload, prepareSendPayload } from "~/api/bitwarden.helpers";
 import { Cache } from "~/utils/cache";
 import { platform } from "~/utils/platform";
 
+type CliError = ExecaError<{ encoding: "utf8" }>;
+
 type Env = {
   BITWARDENCLI_APPDATA_DIR: string;
-  BW_CLIENTSECRET: string;
-  BW_CLIENTID: string;
   PATH: string;
   NODE_EXTRA_CA_CERTS?: string;
   BW_SESSION?: string;
@@ -60,7 +61,8 @@ type ExecProps = {
 type LockOptions = {
   /** The reason for locking the vault */
   reason?: string;
-  checkVaultStatus?: boolean;
+  /** Skip the CLI call if the last saved status says there is nothing to lock */
+  skipIfLocked?: boolean;
   /** The callbacks are called before the operation is finished (optimistic) */
   immediate?: boolean;
 };
@@ -150,15 +152,13 @@ export class Bitwarden {
   wasCliUpdated = false;
 
   constructor(toastInstance?: Toast) {
-    const { cliPath: cliPathPreference, clientId, clientSecret, serverCertsPath } = this.preferences;
+    const { cliPath: cliPathPreference, serverCertsPath } = this.preferences;
     const serverUrl = getServerUrlPreference();
 
     this.toastInstance = toastInstance;
     this.cliPath = cliPathPreference || cliInfo.path.bin;
     this.env = {
       BITWARDENCLI_APPDATA_DIR: supportPath,
-      BW_CLIENTSECRET: clientSecret.trim(),
-      BW_CLIENTID: clientId.trim(),
       PATH: dirname(process.execPath),
       ...(serverUrl && serverCertsPath ? { NODE_EXTRA_CA_CERTS: serverCertsPath } : {}),
     };
@@ -322,7 +322,7 @@ export class Bitwarden {
     }
   }
 
-  private async exec(args: string[], options: ExecProps): Promise<ExecaChildProcess> {
+  private async exec(args: string[], options: ExecProps) {
     const { abortController, input = "", resetVaultTimeout, env: envOverrides } = options ?? {};
 
     let env = this.env;
@@ -332,9 +332,9 @@ export class Bitwarden {
     }
     if (envOverrides) env = { ...env, ...envOverrides };
 
-    const result = await execa(this.cliPath, args, { input, env, signal: abortController?.signal });
+    const result = await execa(this.cliPath, args, { input, env, cancelSignal: abortController?.signal });
 
-    if (this.isPromptWaitingForMasterPassword(result)) {
+    if (result.stderr.includes("Master password")) {
       /* since we have the session token in the env, the password 
       should not be requested, unless the vault is locked */
       await this.lock();
@@ -362,7 +362,11 @@ export class Bitwarden {
 
   async login(): Promise<MaybeError> {
     try {
-      await this.exec(["login", "--apikey"], { resetVaultTimeout: true });
+      const { clientId, clientSecret } = this.preferences;
+      await this.exec(["login", "--apikey"], {
+        resetVaultTimeout: true,
+        env: { BW_CLIENTID: clientId.trim(), BW_CLIENTSECRET: clientSecret.trim() },
+      });
       await this.saveLastVaultStatus("login", "locked");
       await this.callActionListeners("login");
       return { result: undefined };
@@ -392,13 +396,15 @@ export class Bitwarden {
   }
 
   async lock(options?: LockOptions): Promise<MaybeError> {
-    const { reason, checkVaultStatus = false, immediate = false } = options ?? {};
+    const { reason, skipIfLocked = false, immediate = false } = options ?? {};
     try {
       if (immediate) await this.callActionListeners("lock", reason);
-      if (checkVaultStatus) {
-        const { error, result } = await this.status();
-        if (error) throw error;
-        if (result.status === "unauthenticated") return { error: new NotLoggedInError("Not logged in") };
+      if (skipIfLocked && !this.env.BW_SESSION && !this.tempSessionToken) {
+        const lastStatus = await LocalStorage.getItem<VaultStatus>(LOCAL_STORAGE_KEY.VAULT_LAST_STATUS);
+        if (lastStatus === "locked" || lastStatus === "unauthenticated") {
+          this.clearSessionToken();
+          return { result: undefined };
+        }
       }
 
       await this.exec(["lock"], { resetVaultTimeout: false });
@@ -495,7 +501,7 @@ export class Bitwarden {
         },
       };
 
-      const { stdout } = await this.exec(["create", "item", encodePayload(item)], { resetVaultTimeout: true });
+      const { stdout } = await this.exec(["create", "item"], { input: encodePayload(item), resetVaultTimeout: true });
       return { result: JSON.parse<Item>(stdout) };
     } catch (execError) {
       captureException("Failed to create login item", execError);
@@ -550,7 +556,7 @@ export class Bitwarden {
 
   async createFolder(name: string): Promise<MaybeError> {
     try {
-      await this.exec(["create", "folder", encodePayload({ name })], { resetVaultTimeout: true });
+      await this.exec(["create", "folder"], { input: encodePayload({ name }), resetVaultTimeout: true });
       return { result: undefined };
     } catch (execError) {
       captureException("Failed to create folder", execError);
@@ -592,7 +598,7 @@ export class Bitwarden {
       return "unlocked";
     } catch (error) {
       captureException("Failed to check lock status", error);
-      const errorMessage = (error as ExecaError).stderr;
+      const errorMessage = (error as CliError).stderr;
       if (errorMessage === "Vault is locked.") {
         await this.saveLastVaultStatus("checkLockStatus", "locked");
         return "locked";
@@ -640,7 +646,7 @@ export class Bitwarden {
       if (templateError) throw templateError;
 
       const encodedPayload = encodePayload(prepareSendPayload(template, values));
-      const { stdout } = await this.exec(["send", "create", encodedPayload], { resetVaultTimeout: true });
+      const { stdout } = await this.exec(["send", "create"], { input: encodedPayload, resetVaultTimeout: true });
 
       return { result: JSON.parse<Send>(stdout) };
     } catch (execError) {
@@ -653,7 +659,7 @@ export class Bitwarden {
 
   async editSend(values: SendCreatePayload): Promise<MaybeError<Send>> {
     try {
-      const { stdout } = await this.exec(["send", "edit", encodePayload(values)], { resetVaultTimeout: true });
+      const { stdout } = await this.exec(["send", "edit"], { input: encodePayload(values), resetVaultTimeout: true });
       return { result: JSON.parse<Send>(stdout) };
     } catch (execError) {
       captureException("Failed to delete send", execError);
@@ -698,7 +704,7 @@ export class Bitwarden {
 
       return { result: JSON.parse<ReceivedSend>(stdout) };
     } catch (execError) {
-      const errorMessage = (execError as ExecaError).stderr;
+      const errorMessage = (execError as CliError).stderr ?? "";
       if (/Invalid password/gi.test(errorMessage)) return { error: new SendInvalidPasswordError() };
       if (/Send password/gi.test(errorMessage)) return { error: new SendNeedsPasswordError() };
 
@@ -739,26 +745,32 @@ export class Bitwarden {
     return lastSavedStatus;
   }
 
-  private isPromptWaitingForMasterPassword(result: ExecaReturnValue): boolean {
-    return !!(result.stderr && result.stderr.includes("Master password"));
-  }
-
   private async handlePostLogout(reason?: string): Promise<void> {
     this.clearSessionToken();
     await this.callActionListeners("logout", reason);
   }
 
   private async handleCommonErrors(
-    error: any,
+    error: unknown,
     options?: { skipInvalidSessionTokenLogout?: boolean }
   ): Promise<{ error?: ManuallyThrownError }> {
     if (!(error instanceof Error)) return {};
 
-    const stderr = (error as ExecaError).stderr;
+    const stderr = (error as CliError).stderr;
     const message = error.message;
     if (!stderr && !message) return {};
 
     const errorContent = [stderr, message].filter(Boolean).join(",");
+
+    // Already translated, e.g. rethrown by lock() after a failed status check
+    if (error instanceof CLILaunchError) return { error };
+    // macOS dynamic loader failure, typically a broken Homebrew installation of Node
+    if (/Library not loaded/i.test(errorContent)) {
+      const advice = this.preferences.cliPath
+        ? "Reinstall it, or clear the Bitwarden CLI Path preference."
+        : "Please reinstall it.";
+      return { error: new CLILaunchError(`Bitwarden CLI can't start. ${advice}`, stderr, error.stack) };
+    }
 
     const { skipInvalidSessionTokenLogout = false } = options ?? {};
 

@@ -1,13 +1,13 @@
 # Existing Zoom AI tools
 
-Reviewed against `package.json` and all six files in `src/tools/` on September 24, 2026. There are six registered tools with 13 top-level inputs. `?` means optional. The meeting API, response-merging, OAuth, and URL helpers were also read to verify behavior.
+Reviewed against `package.json` and all six files in `src/tools/` on September 24, 2026. There are six registered tools with 14 top-level inputs. `?` means optional. The meeting API, response-merging, OAuth, and URL helpers were also read to verify behavior.
 
 | Tool | Inputs |
 | --- | --- |
 | [get-upcoming-meetings](../../src/tools/get-upcoming-meetings.ts) | None |
 | [create-meeting-link](../../src/tools/create-meeting-link.ts) | None |
 | [schedule-meeting](../../src/tools/schedule-meeting.ts) | `start_time: string`; `duration: number`; `agenda?: string`; `topic?: string`; `timezone?: timezone` |
-| [delete-meeting](../../src/tools/delete-meeting.ts) | `meetingId: string` |
+| [delete-meeting](../../src/tools/delete-meeting.ts) | `meetingId: string`; `start_time?: string` |
 | [join-meeting](../../src/tools/join-meeting.ts) | `meetingId: string` |
 | [edit-meeting](../../src/tools/edit-meeting.ts) | `meetingId: string`; `start_time?: string`; `duration?: number`; `agenda?: string`; `topic?: string`; `timezone?: timezone` |
 
@@ -29,7 +29,7 @@ The `timezone` alias is the existing [134-value union](../../src/api/timezones.t
 - `create-meeting-link` creates a new instant meeting with `type: 1` and returns the raw meeting response. It does not look up an existing link, reuse the Start Meeting command's Personal Meeting ID preference, or join the meeting. It is a write even though it has no inputs or tool confirmation.
 - `schedule-meeting` requires start time and duration in minutes. Optional agenda and topic are documented with 2,000- and 200-character limits. It forwards supplied fields to the create endpoint and returns the raw meeting response. It has a Raycast confirmation; it has no attendee, invitation, calendar, recording, recurrence, or idempotency input.
 - `edit-meeting` sends a PATCH containing the supplied optional fields for a meeting ID. Its confirmation reads the existing meeting and displays field differences. The tool returns no updated meeting object. There is no occurrence ID or recurrence payload, so occurrence-specific rescheduling cannot be expressed through this tool.
-- `delete-meeting` deletes by meeting ID after a Raycast confirmation that reads its details. It has no occurrence-specific input and returns no meeting object. Neither this nor edit is part of the preparation workflow.
+- `delete-meeting` deletes by meeting ID after a Raycast confirmation that reads its details. For a recurring meeting, `start_time` selects the single session to delete; without it the whole series is deleted. If that session cannot be found, or the meeting is not recurring, nothing is deleted. It returns no meeting object. Neither this nor edit is part of the preparation workflow.
 - `join-meeting` opens an HTTPS join URL on macOS or the Zoom protocol on Windows. It accepts only a meeting ID, does not preserve an existing join URL's passcode parameters, and returns no proof that the user entered the meeting. It does not retrieve context. The skill displays the original returned `join_url` and does not join automatically.
 - Creation/edit/deletion requests do not use the list helper's retry loop. No action tool accepts an idempotency key. An uncertain write should not be repeated blindly; a preparation request does not authorize any write in the first place.
 - Existing manifest instructions require meeting links when possible and interpret an explicit request to block time as scheduling a meeting titled `Blocked`. Those instructions and all eight existing evals are preserved. Suggested preparation time or a gap between returned meetings is not an implicit request to schedule a block.

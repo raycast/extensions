@@ -2,6 +2,8 @@
 
 A Raycast Extension for sending messages to Slack channels using customizable templates.
 
+The Slack icon uses a light or charcoal background to match the Raycast theme.
+
 ## Features
 
 - 📝 Create and manage message templates

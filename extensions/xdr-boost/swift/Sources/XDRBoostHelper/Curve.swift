@@ -10,7 +10,7 @@ import Foundation
 ///
 /// Two strategies (the extension's "Boost Strategy" preference):
 /// - adaptive ("Follow Brightness"): the maximum follows the panel's current EDR headroom H, which rises as the
-///   brightness slider goes down: min(0.6·H, builtInMaxGain, nitsCap·H/peak). The 0.6·H share and the per-model
+///   brightness slider goes down: min(0.625·H, builtInMaxGain, nitsCap·H/peak). The adaptive formula and per-model
 ///   peaks follow Illuminate's BoostCurve.swift and DisplayProfile.swift (MIT,
 ///   https://github.com/fackelmeyer/illuminate). The nits cap is XDR Boost's own, from a Pro Display XDR that
 ///   held about 565 nits and blanked at about 750 (estimates under the f^2.2 model and a 1600-nit peak; see
@@ -22,8 +22,8 @@ enum Curve {
     static let encodingGamma = 2.2
     /// Max on a built-in display: 1.75 in the table (1.75^2.2 ≈ 3.43 in light). Equal to BUILT_IN_MAX_GAIN in TypeScript.
     static let builtInMaxGain = pow(1.75, encodingGamma)
-    /// Illuminate's sustainedFraction: the share of headroom used at full boost.
-    static let headroomShare = 0.6
+    /// At full boost, target 1000 of a nominal 1600 nits before other caps apply.
+    static let headroomShare = 0.625
     /// xdr-lift's cap: light never above this share of the live headroom.
     static let headroomSafety = 0.95
 

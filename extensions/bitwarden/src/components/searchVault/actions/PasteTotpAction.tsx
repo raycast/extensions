@@ -42,10 +42,10 @@ function PasteTotpAction({ skipReprompt, shortcut }: PasteTotpActionProps) {
     shortcut:
       shortcut === null
         ? undefined
-        : shortcut ?? {
+        : (shortcut ?? {
             macOS: { key: "t", modifiers: ["opt", "shift"] },
             Windows: { key: "t", modifiers: ["alt", "shift"] },
-          },
+          }),
   };
 
   return skipReprompt ? (

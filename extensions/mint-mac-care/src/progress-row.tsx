@@ -1,4 +1,4 @@
-import { environment } from "@raycast/api";
+import { appearanceNow } from "./appearance";
 import { PANE_WIDTH, markdownImage, scanProgressSVG } from "./mint-visuals";
 import { Progress } from "./use-progress";
 
@@ -7,7 +7,7 @@ import { Progress } from "./use-progress";
  * own phase and count of files read underneath.
  */
 export function progressMarkdown(title: string, progress: Progress | undefined): string {
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const picture = scanProgressSVG({
     appearance,
     title,

@@ -1,5 +1,10 @@
 # Image Modification Changelog
 
+## [Consistent image quality] - 2026-12-30
+
+- Optimize Images now uses Quality from 0 to 100, with 50 as the default. Higher values preserve more detail. For the previous JPEG Power setting, use 100 minus the old value. Leave Quality blank for lossless formats and SVG. TIFF now uses lossless LZW compression.
+- The Optimize Images AI tool now accepts optional `quality` in place of `power`.
+
 ## [JXL Conversion Support] - 2026-12-20
 
 - Added JPEG XL (`JXL`) format support to the Convert Images command and AI tool using Homebrew's `jpeg-xl` (`cjxl`/`djxl`), including lossless conversion support ([#32913](https://github.com/raycast/extensions/issues/32913)).

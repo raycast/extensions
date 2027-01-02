@@ -14,7 +14,7 @@ export const ListLoadingView = (props: ListLoadingViewProps) => {
     const progress = () => {
       timeout = setTimeout(() => {
         clearTimeout(timeout);
-        setProgressIconIndex((prev) => ++prev % ProgressIcons.length);
+        setProgressIconIndex((prev) => (prev + 1) % ProgressIcons.length);
 
         progress();
       }, 500);

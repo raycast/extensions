@@ -5,6 +5,9 @@
   "description": "Search Biome linter rules by category, browse Biome releases with their notes, and search the Biome documentation.",
   "icon": "extension-icon.png",
   "author": "degouville",
+  "contributors": [
+    "ViGeng"
+  ],
   "platforms": [
     "macOS",
     "Windows"

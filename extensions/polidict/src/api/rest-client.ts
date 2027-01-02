@@ -63,6 +63,8 @@ export class RestClient {
     return {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      // Without it the server hides languages newer than released versions know.
+      "X-Polidict-Languages": "any",
     };
   }
 

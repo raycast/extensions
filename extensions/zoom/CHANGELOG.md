@@ -1,5 +1,9 @@
 # Zoom Changelog
 
+## [Delete a single recurring session] - 2027-01-02
+
+- Deleting one session of a recurring meeting, from the upcoming list or with the AI tool, no longer deletes the whole series.
+
 ## [Fixed duplicate recurring meetings] - 2026-10-03
 
 - Fixed recurring Zoom meetings with no fixed time appearing twice in the upcoming list.

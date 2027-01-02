@@ -41,6 +41,24 @@ export const cover = (
   mask,
 });
 
+// An icon of Raycast would fill a tile of a grid up to its edges.
+const tile = (shape: string) => {
+  const draw = (color: string) =>
+    `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 104 104" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round">${shape}</svg>`).toString("base64")}`;
+  return { light: draw("#6e6e73"), dark: draw("#98989d") };
+};
+const PLAY_TILE = tile('<path d="M6 3.5v17L20 12Z"/>');
+const ALBUM_TILE = tile('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>');
+
+// Sharp in a window with five covers side by side.
+const TILE_SIZE = 300;
+
+/** What a list of albums shows as large covers. */
+export const tileFor = (item: BrowseItem, imageUrl: (key: string, size: number) => string): Image.ImageLike =>
+  item.image_key
+    ? { source: imageUrl(item.image_key, TILE_SIZE), fallback: ALBUM_TILE }
+    : { source: item.hint === "list" ? ALBUM_TILE : PLAY_TILE };
+
 export function iconFor(
   item: BrowseItem,
   list: BrowseList | undefined,

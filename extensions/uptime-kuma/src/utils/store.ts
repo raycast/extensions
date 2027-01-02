@@ -57,7 +57,8 @@ export const useAppStore = create<AppState>()(
             return {
               ...monitor,
               heartbeats: heartbeatList.heartbeatList,
-              heartbeat: heartbeatList.heartbeatList[0],
+              // Uptime Kuma sends the list oldest first, so the current status is the last entry.
+              heartbeat: heartbeatList.heartbeatList[heartbeatList.heartbeatList.length - 1],
             };
           }
 

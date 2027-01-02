@@ -12,10 +12,10 @@ import { defaultPeriod, getReport } from "../rtk";
 import {
   compact,
   exact,
-  percent,
+  outputChange,
   periods,
-  ratio,
   selectPeriod,
+  tokenCount,
 } from "../stats";
 
 export default function SavingsWidget() {
@@ -24,6 +24,7 @@ export default function SavingsWidget() {
   });
   const period = defaultPeriod();
   const total = data && !error ? selectPeriod(data, period).total : undefined;
+  const change = total && outputChange(total);
   const label = {
     "1": "Today",
     "7": "7d",
@@ -65,28 +66,28 @@ export default function SavingsWidget() {
           error ? "Open Token Savings for setup." : periods[period] + " · UTC"
         }
       />
-      {total && total.commands > 0 ? (
+      {total && change && total.commands > 0 ? (
         <>
           <Widget.Stats.Item
             title={"Tokens Saved · " + label}
             value={compact.format(total.saved)}
             tooltip={
-              exact.format(total.saved) +
-              " estimated tokens saved across " +
+              tokenCount(total.saved) +
+              " saved (estimate) across " +
               exact.format(total.commands) +
-              " commands · UTC"
+              (total.commands === 1 ? " command · UTC" : " commands · UTC")
             }
           />
           <Widget.Stats.Item
-            title="Reduction"
-            value={percent(total)}
-            fraction={ratio(total)}
-            color={Color.Green}
+            title={change.increased ? "Increase" : "Reduction"}
+            value={change.value}
+            fraction={change.fraction}
+            color={change.increased ? Color.Orange : Color.Green}
             tooltip={
-              exact.format(total.input) +
-              " input tokens → " +
-              exact.format(total.output) +
-              " output tokens"
+              tokenCount(total.input) +
+              " before → " +
+              tokenCount(total.output) +
+              " after"
             }
           />
         </>

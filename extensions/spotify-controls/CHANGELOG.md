@@ -1,5 +1,9 @@
 # Spotify Controls Changelog
 
+## [Light and Dark Playback Icons] - 2027-01-02
+
+- The green Spotify mark appears on a white or black tile to match the Raycast theme.
+
 ## [Fix] - 2026-10-09
 
 - Fix "Previous Track" requiring multiple presses: check the player position and run the command twice when the current track has been playing for more than 3 seconds.

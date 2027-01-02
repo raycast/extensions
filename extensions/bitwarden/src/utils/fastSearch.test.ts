@@ -66,3 +66,12 @@ test("keeps hits across index blocks and edits at chunk boundaries", () => {
     expect(search(query)).toEqual(reference.search(query));
   }
 });
+
+test("keeps late substring matches with transpositions when pruning distant fields", () => {
+  const values = ["unrelated words", "prefix bitwarden", "prefix bitwadr en", "prefix bitwadren", "bitwardne"];
+  const search = createVaultSearch(values, (value) => [value]);
+  const reference = new Searcher(values, { ignoreSymbols: false, threshold: 0.7 });
+  for (const query of ["bitwarden", "bitwadren", "completely different"]) {
+    expect(search(query)).toEqual(reference.search(query));
+  }
+});

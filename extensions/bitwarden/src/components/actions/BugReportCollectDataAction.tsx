@@ -73,7 +73,7 @@ const getBwBinInfo = () => {
       return { type: "downloaded", path: cliInfo.path.downloadedBin };
     }
     return { type: "installed", path: cliInfo.path.installedBin };
-  } catch (error) {
+  } catch {
     return { type: NA, path: NA };
   }
 };
@@ -92,7 +92,7 @@ const getHomebrewInfo = async () => {
     const arch = archValue !== NA ? (archValue.includes("/opt/homebrew") ? "arm64" : "x86_64") : NA;
 
     return { arch, version };
-  } catch (error) {
+  } catch {
     return { arch: NA, version: NA };
   }
 };
@@ -142,7 +142,7 @@ function BugReportCollectDataAction() {
         };
       }
 
-      await Clipboard.copy(JSON.stringify(data, null, 2));
+      await Clipboard.copy(JSON.stringify(data, null, 2), { concealed: true });
       toast.style = Toast.Style.Success;
       toast.title = "Data copied to clipboard";
     } catch (error) {

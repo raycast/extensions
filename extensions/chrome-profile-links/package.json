@@ -5,6 +5,9 @@
   "description": "Save links that open in a specific Google Chrome profile, and search saved links and Chrome bookmarks to open them in the right profile.",
   "icon": "icon.png",
   "author": "h-tadashi",
+  "contributors": [
+    "ViGeng"
+  ],
   "categories": [
     "Productivity",
     "Web"

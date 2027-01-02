@@ -19,6 +19,9 @@ export interface Agent {
   updated_at: number | null;
   resume_command: string | null;
   origin: Origin;
+  /** What the agent says it is doing, when its terminal reports it. Set for
+   * agents on a remote Rex host. */
+  activity?: string;
 }
 
 export interface Row {
@@ -30,6 +33,8 @@ export interface Row {
   window: number;
   index: number;
   agent: Agent | null;
+  /** The remote host the tab runs on; absent for a tab on this Mac. */
+  host?: string;
 }
 
 /** A session whose tab is closed, that csx can resume. */
@@ -116,6 +121,7 @@ function parseAgent(v: unknown): Agent | null {
     updated_at: num(v.updated_at),
     resume_command: str(v.resume_command),
     origin: parseOrigin(v.origin),
+    ...(typeof v.activity === "string" ? { activity: v.activity } : {}),
   };
 }
 
@@ -130,6 +136,7 @@ function parseRow(v: unknown): Row | null {
     window: num(v.window) ?? 0,
     index: num(v.index) ?? 0,
     agent: parseAgent(v.agent),
+    ...(typeof v.host === "string" ? { host: v.host } : {}),
   };
 }
 
@@ -195,6 +202,12 @@ export function terminalName(id: string): string {
   return TERMINAL_NAMES[id] ?? id;
 }
 
+/** The terminal's name, with ` · <host>` for a tab on a remote host. */
+export function rowTerminal(r: Row): string {
+  const name = terminalName(r.terminal);
+  return r.host ? `${name} · ${r.host}` : name;
+}
+
 export function toolName(id: string): string {
   return TOOL_NAMES[id] ?? id;
 }
@@ -205,14 +218,26 @@ export function rowPrompt(r: Row): string | null {
   return p ? cut(p, PROMPT_MAX) : null;
 }
 
+/** What the agent says it is doing, on one line and cut to fit, or null. */
+export function rowActivity(r: Row): string | null {
+  const a = r.agent?.activity ? oneLine(r.agent.activity) : "";
+  return a ? cut(a, PROMPT_MAX) : null;
+}
+
 /** Words Raycast matches the search text against, besides the title.
  * Raycast matches a keyword from its start, so the cwd also goes in as its
  * folder names. */
 export function rowKeywords(r: Row): string[] {
   const cwd = rowCwd(r) ?? "";
-  const words = [r.terminal, terminalName(r.terminal), r.title, cwd, ...cwd.split("/")];
+  const words = [r.terminal, terminalName(r.terminal), r.host ?? "", r.title, cwd, ...cwd.split("/")];
   if (r.agent) {
-    words.push(r.agent.tool, toolName(r.agent.tool), r.agent.session_id ?? "", r.agent.last_prompt ?? "");
+    words.push(
+      r.agent.tool,
+      toolName(r.agent.tool),
+      r.agent.session_id ?? "",
+      r.agent.last_prompt ?? "",
+      r.agent.activity ?? "",
+    );
   }
   return [...new Set(words.flatMap((w) => oneLine(w).split(" ")).filter(Boolean))];
 }

@@ -1,19 +1,9 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  Toast,
-  environment,
-  open,
-  showToast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, Toast, open, showToast, useNavigation } from "@raycast/api";
 import { statfsSync } from "node:fs";
 import { homedir } from "node:os";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo } from "react";
+import { appearanceNow } from "./appearance";
 import { formatBytes, openMint, openMintSignIn, runMintSurface } from "./mint-cli";
 import type { MintCLIVersion } from "./mint-cli";
 import { hasCapability } from "./mint-parity";
@@ -90,9 +80,8 @@ function diskCapacityBytes(): number | undefined {
 
 /**
  * The plan wall: what Mint has done here and what that is worth, what is
- * ready now, and the two plans: ↵ Buy One-Time, ⌘↵ Subscribe (Monthly) or, with a Mint
- * that sells it, Start Rent-to-Own, ⌘O Open
- * Mint. With Mint 1.2.1+ every figure is Mint's (`plan.value`) and a press
+ * ready now, and the plans on sale: ↵ Buy One-Time (⌘↵ a second plan, while the website
+ * lists one), ⌘O Open Mint. With Mint 1.2.1+ every figure is Mint's (`plan.value`) and a press
  * opens Mint's own checkout (`plan.checkout`). With Mint 1.2.0 the left side
  * comes from the shared value model (no "so far"), the right from Mint's saved
  * groups, and a press opens the website's checkout, labelled Raycast.
@@ -107,6 +96,7 @@ export function PlanWall({
   /** What the week just held back, when a run opened the wall; none when opened by choice. */
   refusedBytes?: number;
 }) {
+  const { pop } = useNavigation();
   // The caller's answer, else this Mint's own (what its mint-cli says it can do).
   const { resolution } = useMintCLI();
   const own = hasCapability(
@@ -163,10 +153,9 @@ export function PlanWall({
   let markdown = "";
   if (!loading) {
     const { svg, width, height } = planWallSVG({
-      // Read once, as every picture in this extension is: Raycast offers no theme-aware image for
-      // markdown and no appearance-change event, so a wall left open across an Auto appearance change
-      // keeps its colours until it is opened again (View Mac Status's cards do the same).
-      appearance: environment.appearance === "light" ? "light" : "dark",
+      // Decided once per opening, as for every picture here (appearance.ts): a wall left open while macOS
+      // switches keeps its colours until it is opened again.
+      appearance: appearanceNow(),
       format: formatBytes,
       title: WORDS.title,
       // The week's line, in the page's words, whenever Mint says what is left (also when opened by choice).
@@ -194,10 +183,7 @@ export function PlanWall({
     markdown = markdownImage(svg, width, height, WORDS.title);
   }
 
-  const checkoutTitle = (tile: PlanTile) => {
-    if (tile.mode === "monthly") return WORDS.subscribe;
-    return tile.mode === "one_time" ? WORDS.buyOneTime : WORDS.startRentToOwn;
-  };
+  const checkoutTitle = (tile: PlanTile) => (tile.mode === "monthly" ? WORDS.subscribe : WORDS.buyOneTime);
 
   const buy = async (tile: PlanTile) => {
     const title = checkoutTitle(tile);
@@ -221,7 +207,10 @@ export function PlanWall({
     try {
       const result = await runMintSurface<Checkout>(cli, { action: "plan.checkout", mode: tile.mode }, 60_000);
       if (result.planActive) {
+        // Bought since this page was drawn: nothing is for sale here, so back to the command (2026-12-22; the page
+        // stayed and the press did nothing).
         await toast.hide();
+        pop();
         return;
       }
       if (result.opened) {
@@ -248,7 +237,7 @@ export function PlanWall({
       markdown={loading ? PLAN_WAIT : markdown}
       actions={
         <ActionPanel>
-          {/* ↵ and ⌘↵ buy, in the page's order; ⌘O opens Mint, the extension's own Open shortcut. */}
+          {/* ↵ (and ⌘↵ for a second plan) buys, in the page's order; ⌘O opens Mint, the extension's own Open shortcut. */}
           {loading ? null : (
             <ActionPanel.Section>
               {tiles.map((tile) => (
