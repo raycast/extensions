@@ -3,7 +3,7 @@
   "name": "raycast-115-browser",
   "title": "115 Drive",
   "description": "Browse and preview files in 115 Drive, save magnet links to cloud folders, and check download progress in a Chinese interface.",
-  "icon": "drive.png",
+  "icon": "drive-store.png",
   "author": "DavidWilde",
   "platforms": [
     "macOS"
