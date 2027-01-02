@@ -1,292 +1,154 @@
 import {
-  MenuBarExtra,
   Icon,
-  Color,
-  showToast,
-  Toast,
-  launchCommand,
+  Keyboard,
   LaunchType,
+  MenuBarExtra,
+  launchCommand,
   open,
+  showHUD,
 } from '@raycast/api';
-import { showFailureToast } from '@raycast/utils';
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { checkVpnStatus, runCommand } from './utils/vpnService';
+import { useCachedPromise } from '@raycast/utils';
+import { useState } from 'react';
+import { fetchCurrentIPInfo, formatIPInfo } from './utils/fetchCurrentIP';
+import { STATE_ICONS } from './utils/stateIcon';
 import {
-  fetchCurrentIPInfo,
-  formatIPInfo,
-  IPInfo,
-} from './utils/fetchCurrentIP';
-import {
-  notifyVpnStatusChange,
-  subscribeToVpnStatusChange,
-} from './utils/vpnCache';
+  MOZILLA_VPN_APP,
+  describeLocation,
+  describeState,
+  vpn,
+} from './utils/vpnCli';
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 export default function Command() {
-  const [vpnStatus, setVpnStatus] = useState<boolean | null>(null);
-  const [serverCity, setServerCity] = useState<string>('Unknown');
-  const [serverCountry, setServerCountry] = useState<string>('Unknown');
-  const [currentIPInfo, setCurrentIPInfo] = useState<IPInfo | null>(null);
-  const [ipLoading, setIpLoading] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const lastFetchedServerRef = useRef<string>('');
-  const ipRequestIdRef = useRef(0);
-  const ipAbortControllerRef = useRef<AbortController | null>(null);
+  const [isChanging, setIsChanging] = useState(false);
 
-  // Refresh VPN status
-  const refreshStatus = useCallback(
-    async (silent = false, shouldFetchIP = true, forceFetchIP = false) => {
-      try {
-        if (!silent) console.log('Refreshing VPN status...');
+  // The cached status shows immediately while a fresh one loads
+  const status = useCachedPromise(() => vpn.getStatus(), [], {
+    keepPreviousData: true,
+    onError: (error) => console.error('VPN status failed:', error),
+  });
+  const isActive = !status.error && status.data?.isActive === true;
+  const location = status.data ? describeLocation(status.data) : 'Unknown';
 
-        const status = await checkVpnStatus();
-
-        setVpnStatus(status.isActive);
-        setServerCity(status.serverCity);
-        setServerCountry(status.serverCountry);
-
-        // Fetch IP if connected and (force requested, server changed, or prior attempt failed/missing)
-        if (status.isActive) {
-          const serverKey = `${status.serverCity}|${status.serverCountry}`;
-          const isMissingOrFailedIP = !currentIPInfo;
-
-          if (
-            shouldFetchIP &&
-            (forceFetchIP ||
-              serverKey !== lastFetchedServerRef.current ||
-              isMissingOrFailedIP)
-          ) {
-            ipAbortControllerRef.current?.abort();
-            const controller = new AbortController();
-            ipAbortControllerRef.current = controller;
-            const requestId = ++ipRequestIdRef.current;
-
-            try {
-              setIpLoading(true);
-              const ipInfo = await fetchCurrentIPInfo(controller.signal);
-              // Discard the result if a newer IP lookup has superseded this one
-              if (ipRequestIdRef.current === requestId) {
-                setCurrentIPInfo(ipInfo);
-                lastFetchedServerRef.current = ipInfo ? serverKey : '';
-              }
-            } catch (error) {
-              if (ipRequestIdRef.current === requestId) {
-                console.error('Error fetching IP:', error);
-                setCurrentIPInfo(null);
-                lastFetchedServerRef.current = '';
-              }
-            } finally {
-              if (ipRequestIdRef.current === requestId) {
-                setIpLoading(false);
-              }
-            }
-          }
-        } else {
-          lastFetchedServerRef.current = '';
-          setCurrentIPInfo(null);
-        }
-
-        return status;
-      } catch (error) {
-        console.error('Error fetching VPN status:', error);
-        return null;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [currentIPInfo]
+  const ip = useCachedPromise(
+    // The arguments only tell the hook when to look the IP up again
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    async (_location: string) => fetchCurrentIPInfo(),
+    [location],
+    {
+      execute: isActive && !status.isLoading && !isChanging,
+      onError: (error) => console.error('IP lookup failed:', error),
+    }
   );
 
-  // Toggle VPN connection
-  const toggleVPN = async () => {
+  const { kind, label } = status.error
+    ? { kind: 'problem' as const, label: 'Status Unavailable' }
+    : describeState(status.data?.state ?? 'unknown');
+  const needsLogin = status.data?.isAuthenticated === false;
+
+  async function toggle() {
+    setIsChanging(true);
     try {
-      setIsLoading(true);
-      const action = vpnStatus ? 'deactivate' : 'activate';
-      const expectedStatus = action === 'activate';
-      const actionText = action === 'activate' ? 'Connecting' : 'Disconnecting';
-
-      console.log(`Starting VPN ${action}...`);
-
-      await showToast({
-        style: Toast.Style.Animated,
-        title: `${actionText} VPN...`,
-      });
-
-      await runCommand(action);
-
-      // Wait for the command to execute
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      // Poll for status change
-      let attempts = 0;
-      const maxAttempts = 15;
-
-      while (attempts < maxAttempts) {
-        // Poll status without querying external IP service on every attempt
-        const status = await refreshStatus(true, false);
-
-        if (status && status.isActive === expectedStatus) {
-          console.log('Status matched!');
-
-          // If connected, fetch the external IP once for the new connection
-          if (expectedStatus) {
-            refreshStatus(true, true, true);
-          }
-
-          // Notify other components (main extension) about the change
-          notifyVpnStatusChange();
-
-          await showToast({
-            style: Toast.Style.Success,
-            title: `VPN ${action === 'activate' ? 'connected' : 'disconnected'}`,
-          });
-
-          return;
-        }
-
-        attempts++;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-
-      // Timeout
-      await showToast({
-        style: Toast.Style.Failure,
-        title: 'VPN status change timeout',
-      });
-
-      await refreshStatus();
+      // Check first: the menu may have been open for a while
+      const current = await vpn.getStatus();
+      const next = await vpn.setActive(!current.isActive);
+      await showHUD(
+        next.isActive
+          ? `VPN connected to ${describeLocation(next)}`
+          : 'VPN disconnected'
+      );
     } catch (error) {
-      console.error('Error toggling VPN:', error);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: 'Failed to toggle VPN',
-      });
-      await refreshStatus();
+      await showHUD(`VPN change failed: ${errorText(error)}`);
     } finally {
-      setIsLoading(false);
+      await status.revalidate();
+      setIsChanging(false);
     }
-  };
+  }
 
-  // Open Mozilla VPN app
-  const openMozillaVPN = useCallback(async () => {
+  async function openMainCommand(view: 'main' | 'serverSelector') {
     try {
-      await open('/Applications/Mozilla VPN.app');
+      await launchCommand({
+        name: 'index',
+        type: LaunchType.UserInitiated,
+        context: { view },
+      });
     } catch (error) {
-      console.error('Error opening Mozilla VPN:', error);
-      await showFailureToast(error, { title: 'Failed to open Mozilla VPN' });
+      await showHUD(`Could not open Mozilla VPN: ${errorText(error)}`);
     }
-  }, []);
-
-  // Initial load and cache subscription
-  useEffect(() => {
-    refreshStatus();
-    const unsubscribe = subscribeToVpnStatusChange(() => {
-      refreshStatus(true, true, true);
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [refreshStatus]);
-
-  // Menubar icon based on status
-  const icon = vpnStatus
-    ? { source: Icon.Lock, tintColor: Color.Green }
-    : { source: Icon.LockUnlocked, tintColor: Color.Red };
-
-  const title = vpnStatus ? '🟢 VPN On' : '🔴 VPN Off';
-
-  const subtitle = vpnStatus
-    ? `${serverCity}, ${serverCountry}`
-    : 'Disconnected';
-
-  const ipSubtitle = !vpnStatus
-    ? 'Not connected'
-    : ipLoading
-      ? 'Loading...'
-      : currentIPInfo
-        ? formatIPInfo(currentIPInfo)
-        : 'IP unavailable';
+  }
 
   return (
     <MenuBarExtra
-      icon={icon}
-      tooltip={vpnStatus ? `VPN Connected: ${serverCity}` : 'VPN Disconnected'}
-      isLoading={isLoading}
+      icon={STATE_ICONS[kind]}
+      tooltip={kind === 'on' ? `VPN: ${location}` : `VPN: ${label}`}
+      isLoading={status.isLoading || ip.isLoading || isChanging}
     >
-      <MenuBarExtra.Item title={title} subtitle={subtitle} />
-
-      <MenuBarExtra.Separator />
-
-      {vpnStatus && (
-        <>
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item title={label} icon={STATE_ICONS[kind]} />
+        {status.data && !needsLogin && (
           <MenuBarExtra.Item
-            title="Server Location"
-            subtitle={`${serverCity}, ${serverCountry}`}
+            title="Server"
+            subtitle={location}
             icon={Icon.Globe}
           />
+        )}
+        {isActive && (
           <MenuBarExtra.Item
             title="IP Address"
-            subtitle={ipSubtitle}
+            subtitle={
+              ip.isLoading && !ip.data ? 'Loading…' : formatIPInfo(ip.data)
+            }
             icon={Icon.Network}
           />
-          <MenuBarExtra.Separator />
-        </>
-      )}
+        )}
+      </MenuBarExtra.Section>
 
-      <MenuBarExtra.Item
-        title={vpnStatus ? 'Disconnect VPN' : 'Connect VPN'}
-        icon={vpnStatus ? Icon.Stop : Icon.Play}
-        onAction={toggleVPN}
-        shortcut={{ modifiers: ['cmd'], key: 't' }}
-      />
+      <MenuBarExtra.Section>
+        {needsLogin ? (
+          <MenuBarExtra.Item
+            title="Log in to Mozilla VPN"
+            icon={Icon.Person}
+            onAction={() => open(MOZILLA_VPN_APP)}
+          />
+        ) : (
+          <>
+            <MenuBarExtra.Item
+              title={isActive ? 'Disconnect VPN' : 'Connect VPN'}
+              icon={isActive ? Icon.Stop : Icon.Play}
+              shortcut={{ modifiers: ['cmd'], key: 't' }}
+              onAction={toggle}
+            />
+            <MenuBarExtra.Item
+              title="Change Server"
+              icon={Icon.Globe}
+              onAction={() => openMainCommand('serverSelector')}
+            />
+          </>
+        )}
+      </MenuBarExtra.Section>
 
-      <MenuBarExtra.Item
-        title="Change Server"
-        icon={Icon.Globe}
-        onAction={async () => {
-          try {
-            await launchCommand({
-              name: 'index',
-              type: LaunchType.UserInitiated,
-              context: { view: 'serverSelector' },
-            });
-          } catch (error) {
-            console.error('Failed to launch server selector:', error);
-            await showFailureToast(error, { title: 'Failed to open command' });
-          }
-        }}
-      />
-
-      <MenuBarExtra.Separator />
-
-      <MenuBarExtra.Item
-        title="Refresh Status"
-        icon={Icon.RotateClockwise}
-        onAction={() => refreshStatus(false, true, true)}
-        shortcut={{ modifiers: ['cmd'], key: 'r' }}
-      />
-
-      <MenuBarExtra.Item
-        title="Open Main Extension"
-        icon={Icon.Window}
-        onAction={async () => {
-          try {
-            await launchCommand({
-              name: 'index',
-              type: LaunchType.UserInitiated,
-              context: { view: 'main' },
-            });
-          } catch (error) {
-            console.error('Failed to launch main extension:', error);
-            await showFailureToast(error, { title: 'Failed to open command' });
-          }
-        }}
-      />
-
-      <MenuBarExtra.Item
-        title="Open Mozilla VPN App"
-        icon={Icon.AppWindow}
-        onAction={openMozillaVPN}
-      />
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item
+          title="Refresh Status"
+          icon={Icon.RotateClockwise}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
+          onAction={async () => {
+            await status.revalidate();
+          }}
+        />
+        <MenuBarExtra.Item
+          title="Open Main Extension"
+          icon={Icon.Window}
+          onAction={() => openMainCommand('main')}
+        />
+        <MenuBarExtra.Item
+          title="Open Mozilla VPN App"
+          icon={Icon.AppWindow}
+          onAction={() => open(MOZILLA_VPN_APP)}
+        />
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   );
 }

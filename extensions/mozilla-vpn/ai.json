@@ -1,10 +1,10 @@
 {
-  "instructions": "Use explicit action parameters when controlling Mozilla VPN:\n\n• action='connect' - Connect to VPN (optionally with country/city)\n• action='disconnect' - Disconnect VPN\n• action='status' - Show VPN status and IP\n• action='list' - List all available countries\n• action='list_cities' - List cities in a country (requires country parameter)\n• action='list_servers' - List servers (requires country, optionally city)\n• action='change_server' - Change server without connecting\n• action='open_account' - Open Mozilla account portal (use for 'Open Account', 'Open My Account', 'Account', 'Manage subscription')\n\nWhen users specify country and/or city with connect, pass those parameters to connect to that location.",
+  "instructions": "Use explicit action parameters when controlling Mozilla VPN:\n\n• action='connect' - Connect to VPN (optionally with country/city)\n• action='disconnect' - Disconnect VPN\n• action='status' - Show VPN status and IP\n• action='list' - List all available countries\n• action='list_cities' - List cities in a country (requires country parameter)\n• action='list_servers' - List servers (requires country, optionally city)\n• action='change_server' - Change server without connecting\n• action='open_account' - Open Mozilla account portal (use for 'Open Account', 'Open My Account', 'Account', 'Manage subscription')\n\nWhen users specify country and/or city with connect, pass those parameters to connect to that location.\n\nMulti-hop: when users ask to connect to one place 'via' or 'through' another, country/city are the exit location and entry_country/entry_city are the place after 'via'. To turn multi-hop off, use action='change_server' with multi_hop=false.",
   "evals": [
     {
       "input": "@mozilla-vpn Connect to VPN",
       "mocks": {
-        "mozilla-vpn-control": "VPN connected using your last configuration.\nServer: Seattle, WA, USA\nNew IP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN connected using your last configuration.\nServer: Seattle, WA, USA\nNew IP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "connect" } } }
@@ -24,7 +24,7 @@
     {
       "input": "@mozilla-vpn VPN status",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -63,12 +63,31 @@
     {
       "input": "@mozilla-vpn Connect to Seattle, USA",
       "mocks": {
-        "mozilla-vpn-control": "VPN server switched to Seattle, WA, USA.\nVPN connected successfully.\nServer: Seattle, WA, USA\nNew IP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN server switched to Seattle, WA, USA.\nVPN connected successfully.\nServer: Seattle, WA, USA\nNew IP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "connect", "country": "USA", "city": "Seattle" } } }
       ],
       "usedAsExample": true
+    },
+    {
+      "input": "@mozilla-vpn Connect to London, UK via Seattle, USA",
+      "mocks": {
+        "mozilla-vpn-control": "VPN server switched to London, UK via Seattle, WA.\nVPN connected successfully.\nNew IP address: 203.0.113.10"
+      },
+      "expected": [
+        { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "connect", "country": "UK", "city": "London", "entry_country": "USA", "entry_city": "Seattle" } } }
+      ],
+      "usedAsExample": true
+    },
+    {
+      "input": "@mozilla-vpn Turn off multi-hop",
+      "mocks": {
+        "mozilla-vpn-control": "VPN server switched to London, UK."
+      },
+      "expected": [
+        { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "change_server", "multi_hop": false } } }
+      ]
     },
     {
       "input": "@mozilla-vpn Change server to Germany",
@@ -100,7 +119,7 @@
     {
       "input": "@mozilla-vpn What is my IP?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently disconnected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently disconnected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -163,7 +182,7 @@
     {
       "input": "@mozilla-vpn What's my IP address?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
@@ -172,7 +191,7 @@
     {
       "input": "@mozilla-vpn Is VPN connected?",
       "mocks": {
-        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 24.113.186.164"
+        "mozilla-vpn-control": "VPN is currently connected.\nServer: Seattle, WA, USA\nIP address: 203.0.113.10"
       },
       "expected": [
         { "callsTool": { "name": "mozilla-vpn-control", "arguments": { "action": "status" } } }
