@@ -50,7 +50,7 @@ export default function EditEnv({ env, refreshEnvs }: { env: EnvironmentVariable
 
           const errorMessages = (resp.data as ErrorResponse).errors.map((error) => error.message).join(", ");
           showToast({
-            title: "Failed to update enviroment variable",
+            title: "Failed to update environment variable",
             message: errorMessages,
             style: Toast.Style.Failure,
           });
@@ -80,7 +80,7 @@ export default function EditEnv({ env, refreshEnvs }: { env: EnvironmentVariable
           <Action.SubmitForm title="Submit" onSubmit={handleSubmit} />
         </ActionPanel>
       }
-      navigationTitle="Edit Enviroment Variable"
+      navigationTitle="Edit Environment Variable"
     >
       <Form.TextField id="name" title="Name" placeholder="" defaultValue={env.name} />
 
@@ -88,12 +88,12 @@ export default function EditEnv({ env, refreshEnvs }: { env: EnvironmentVariable
 
       <Form.Dropdown id="visibility" title="Visibility" defaultValue={env.visibility}>
         <Form.Dropdown.Item value="PUBLIC" title="Public" icon={Icon.Text} />
-        <Form.Dropdown.Item value="SENSITIVE" title="Senstive" icon={Icon.EyeDisabled} />
+        <Form.Dropdown.Item value="SENSITIVE" title="Sensitive" icon={Icon.EyeDisabled} />
         <Form.Dropdown.Item value="SECRET" title="Secret" icon={Icon.Key} />
       </Form.Dropdown>
 
-      <Form.TagPicker id="environments" title="Enviroment" defaultValue={env.environments}>
-        {/* TODO: Confirm the source of enviroment options */}
+      <Form.TagPicker id="environments" title="Environment" defaultValue={env.environments}>
+        {/* TODO: Confirm the source of environment options */}
         <Form.TagPicker.Item value="PREVIEW" title="Preview" />
         <Form.TagPicker.Item value="PRODUCTION" title="Production" />
         <Form.TagPicker.Item value="DEVELOPMENT" title="Development" />
