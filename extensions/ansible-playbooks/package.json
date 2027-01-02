@@ -1,0 +1,101 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ansible-playbooks",
+  "title": "Ansible Playbooks",
+  "description": "Find, dry-run and run your own Ansible playbooks with a local Ansible install.",
+  "icon": "icon.png",
+  "author": "dominicpratt",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "playbooks",
+      "title": "Ansible Playbooks",
+      "description": "Run or dry-run playbooks, or copy the command",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "repo",
+      "title": "Ansible Repository",
+      "description": "Folder of your Ansible project",
+      "type": "directory",
+      "required": true
+    },
+    {
+      "name": "playbookDir",
+      "title": "Playbook Folder",
+      "description": "Folder with your playbooks, relative to the repository. Use . for the repository root.",
+      "type": "textfield",
+      "required": false,
+      "default": "playbooks",
+      "placeholder": "playbooks"
+    },
+    {
+      "name": "inventory",
+      "title": "Inventory",
+      "description": "Inventory relative to the repository. Leave empty to use hosts if present, otherwise ansible.cfg.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "hosts"
+    },
+    {
+      "name": "terminal",
+      "title": "Terminal",
+      "description": "Used for runs that need input",
+      "type": "dropdown",
+      "required": false,
+      "default": "Terminal",
+      "data": [
+        {
+          "title": "Terminal",
+          "value": "Terminal"
+        },
+        {
+          "title": "iTerm",
+          "value": "iTerm"
+        }
+      ]
+    },
+    {
+      "name": "editor",
+      "title": "Editor",
+      "description": "Opens playbooks and logs. Uses the default app if empty.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "environment",
+      "title": "Environment Variables",
+      "description": "Extra variables for runs started in Raycast, separated by semicolons",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "ANSIBLE_STDOUT_CALLBACK=yaml; KEY=value"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
