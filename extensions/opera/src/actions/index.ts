@@ -37,23 +37,31 @@ export async function getOpenTabs(useOriginalFavicon: boolean): Promise<Tab[]> {
     .map((line) => Tab.parse(line));
 }
 
-export async function openNewTab(queryText: string | null | undefined) {
-  try {
-    const script =
-      `
+const openTab = (url?: string) =>
+  runAppleScript(
+    `
+    on run argv
       tell application "Opera"
         activate
-        tell window 1
-            set newTab to make new tab ` +
-      (queryText ? 'with properties {URL:"https://www.google.com/search?q=' + queryText + '"}' : "") +
-      ` 
-        end tell
+        if (count of windows) is 0 then
+          set targetWindow to make new window
+          ${url ? "set URL of active tab of targetWindow to (item 1 of argv)" : ""}
+        else
+          tell window 1
+            set newTab to make new tab ${url ? "with properties {URL:(item 1 of argv)}" : ""}
+          end tell
+        end if
       end tell
       return true
-    `;
+    end run
+    `,
+    url ? [url] : [],
+  );
 
+export async function openNewTab(queryText: string | null | undefined) {
+  try {
     await checkAppInstalled();
-    await runAppleScript(script);
+    await openTab(queryText ? `https://www.google.com/search?q=${encodeURIComponent(queryText)}` : undefined);
     await popToRoot({ clearSearchBar: true });
   } catch (error) {
     await showFailureToast(error);
@@ -62,17 +70,7 @@ export async function openNewTab(queryText: string | null | undefined) {
 
 export async function openNewHistoryTab(url: string) {
   try {
-    const script = `
-      tell application "Opera"
-        activate
-        tell window 1
-            set newTab to make new tab with properties {URL:"${url}"}
-        end tell
-      end tell
-      return true
-    `;
-
-    await runAppleScript(script);
+    await openTab(url);
     await popToRoot({ clearSearchBar: true });
   } catch (error) {
     await showFailureToast(error);

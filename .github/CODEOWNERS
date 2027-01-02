@@ -319,7 +319,7 @@
 /extensions/bing-wallpaper                                          @koinzhang
 /extensions/binge-clock                                             @Aayush9029 @muhammadrizo-y
 /extensions/bintools                                                @Frostplexx @bestemic
-/extensions/biome                                                   @degouville
+/extensions/biome                                                   @degouville @ViGeng
 /extensions/bird                                                    @mrmartineau
 /extensions/birdcom                                                 @michsk
 /extensions/bit-parser                                              @TwoMental
@@ -385,7 +385,7 @@
 /extensions/brix-signage                                            @BenLoveitt
 /extensions/broadcasts                                              @dgmulf
 /extensions/browser-ai                                              @aeither
-/extensions/browser-bookmarks                                       @thomaslombart @Chahine-tech @sasivarnan @ahpatel @chupi33 @tleo19 @jum8ys @selfish @theherk @zhsks311 @daniel-nagy @gewoonseba @ridemountainpig @sayuthisobri @0xdhrv @pernielsentikaer @haneul486 @Just-Me-22 @mguellsegarra @teziovsky @noisysocks @demaya @radouane-tamouss @chupi33
+/extensions/browser-bookmarks                                       @thomaslombart @Chahine-tech @sasivarnan @ahpatel @chupi33 @tleo19 @jum8ys @selfish @theherk @zhsks311 @daniel-nagy @gewoonseba @ridemountainpig @sayuthisobri @0xdhrv @pernielsentikaer @haneul486 @Just-Me-22 @teziovsky @noisysocks @demaya @radouane-tamouss @chupi33
 /extensions/browser-history                                         @crisboarna @TKDKid1000 @MikuGeek @ridemountainpig @allnightlong
 /extensions/browser-router                                          @raghavg02
 /extensions/browser-tabs                                            @koinzhang @ridemountainpig @artistro08
@@ -494,7 +494,7 @@
 /extensions/choco                                                   @gri-i
 /extensions/choose-a-license                                        @sandypockets @Aayush9029 @muhammadrizo-y
 /extensions/chords-and-tabs                                         @BossElijah
-/extensions/chrome-profile-links                                    @H-Tadashi
+/extensions/chrome-profile-links                                    @H-Tadashi @ViGeng
 /extensions/chromium-extension-audit                                @0xdhrv
 /extensions/chronometer                                             @mandrade2
 /extensions/chuck-norris-facts                                      @jorgecortesdev
@@ -1336,11 +1336,11 @@
 /extensions/google-calendar-quickadd                                @Baguirre03 @ridemountainpig
 /extensions/google-chat                                             @SMRehan
 /extensions/google-chrome                                           @rgomezcasas @bromanko @crisboarna @rtyke @karolre @Aiee @nagauta @a-laughlin @tleo19 @Tarocch1 @rsperezn @drewbabel @haydencbarnes @pernielsentikaer @0xdhrv @xmok @hayk94 @alexi-build @os-moussao @kirill-markin @dsem @krantboy @tofrankie @dibas-np
-/extensions/google-chrome-profiles                                  @frouo @jschmidtcordeiro @NirRosh @joshcarty @smpeotn @radekcabaj @0xdhrv @masamallow @danlane @alexi-build
+/extensions/google-chrome-profiles                                  @frouo @jschmidtcordeiro @NirRosh @joshcarty @smpeotn @radekcabaj @0xdhrv @masamallow @danlane @alexi-build @ViGeng
 /extensions/google-cloud-platform-search                            @klaa97 @edomora97 @hisomura @m-gentil @0xdhrv
 /extensions/google-cloud-run                                        @BhavyaMuni
 /extensions/google-contacts                                         @aicayzer
-/extensions/google-drive                                            @vishaltelangre @nametake @daniel-stoneuk
+/extensions/google-drive                                            @vishaltelangre @nametake @daniel-stoneuk @ViGeng
 /extensions/google-finance                                          @kylesamani @0xdhrv
 /extensions/google-find-hub                                         @JonahTweed
 /extensions/google-fonts                                            @GastroGeek @pernielsentikaer @xmok @chrismessina
@@ -1776,7 +1776,7 @@
 /extensions/lavinprognoser                                          @samuelkraft
 /extensions/layauto-any-window                                      @antscript
 /extensions/layoutlock                                              @Brkgng
-/extensions/lazygit-keybindings                                     @NoamEfergan
+/extensions/lazygit-keybindings                                     @NoamEfergan @ViGeng
 /extensions/ldap-contacts                                           @frdmn
 /extensions/leader-key                                              @alexi-build
 /extensions/leaf-calendar                                           @artistro08
@@ -1841,7 +1841,7 @@
 /extensions/litellm                                                 @Lp-Francois
 /extensions/literal                                                 @OkanBilal
 /extensions/litterbox                                               @0xdhrv
-/extensions/little-chrome                                           @TomPenguin
+/extensions/little-chrome                                           @TomPenguin @ViGeng
 /extensions/little-monk                                             @sebinthomas92
 /extensions/live-face-swap                                          @aloow
 /extensions/liveblocks                                              @andreaselia
@@ -3171,10 +3171,10 @@
 /extensions/skills-re                                               @escwxyz
 /extensions/skyfrom                                                 @0xdhrv
 /extensions/skyscanner-flights                                      @ayushtom
-/extensions/slack                                                   @momme-rtf @jfkisafk @RobErskine @y0ngha @erayack @clins1994 @sleicht @artistro08 @0xdhrv @Naoya-Otani
-/extensions/slack-status                                            @PitNikola @johnhampton @thomaspaulmann @pernielsentikaer @ramsaysewell @henrik @marcusthiele
+/extensions/slack                                                   @momme-rtf @jfkisafk @RobErskine @y0ngha @erayack @clins1994 @sleicht @artistro08 @0xdhrv @Naoya-Otani @ViGeng
+/extensions/slack-status                                            @PitNikola @johnhampton @thomaspaulmann @pernielsentikaer @ramsaysewell @henrik @marcusthiele @ViGeng
 /extensions/slack-summarizer                                        @zahassanyum
-/extensions/slack-templated-message                                 @koh-sh
+/extensions/slack-templated-message                                 @koh-sh @ViGeng
 /extensions/slackmojis                                              @timoransky
 /extensions/slashtype                                               @founden-bot
 /extensions/sleep-timer                                             @dtmzr @ThatNerdSquared @pernielsentikaer @ridemountainpig
@@ -3270,7 +3270,7 @@
 /extensions/sportssync                                              @daniyalmaster693
 /extensions/spotifast                                               @Seigiard
 /extensions/spotify-beta                                            @mattisssa @peduarte @dillionverma @stuart @tonka3000
-/extensions/spotify-controls                                        @thomaspaulmann @altrdev @ron-myers @sandypockets @Kenan7 @dmacdermott @pernielsentikaer @yansq @amureki @builtbybengt @Caffeine19
+/extensions/spotify-controls                                        @thomaspaulmann @altrdev @ron-myers @sandypockets @Kenan7 @dmacdermott @pernielsentikaer @yansq @amureki @builtbybengt @Caffeine19 @ViGeng
 /extensions/spotify-player                                          @mattisssa @peduarte @dillionverma @stuart @tonka3000 @pernielsentikaer @stevensd2m @hjoelh @hobhouse @jatindotdev @the-devbear @rfaccio @badta5te @andyburris @rhesamu @themitpatel @LitoMore @EnneEmme @lineville @tsibog @viethung0823 @eyalevy23 @vmrjnvc @Karthikxp @kartheesan05 @joshkat @Caffeine19 @AdrianKokot @validatedev @xmok @hugodemenez @alexi-build @shivraj-roy @ridemountainpig @clemenzi @0xdhrv @stefanbd @Vedant817 @ryanmadsenn @ShadowPaint-SP
 /extensions/spring-initializr                                       @danvega
 /extensions/spryker-docs                                            @DinisEsteves
@@ -3534,7 +3534,7 @@
 /extensions/tldv                                                    @keito4
 /extensions/tmdb                                                    @Aayush9029 @joeynotjoe @VBenny42
 /extensions/tmux-cheatsheet                                         @alikhatibak @spencer-michaels @alexi-build
-/extensions/tmux-sessioner                                          @louishuyng @jasonshanks @guidefari @janwvjaarsveld @05bmckay
+/extensions/tmux-sessioner                                          @louishuyng @jasonshanks @guidefari @janwvjaarsveld @05bmckay @ViGeng
 /extensions/tny                                                     @stayallive @stayallive
 /extensions/to-streamshare                                          @0PandaDEV @bkuzmanoski
 /extensions/todo-list                                               @maggie-j-liu @joshkorol @madza91 @pernielsentikaer @ridemountainpig @dedalusj @xmok @hadihassan04 @NikolaiDokken @CBRPLX @0xdhrv

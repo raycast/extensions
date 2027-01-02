@@ -1,5 +1,9 @@
 # Slack Changelog
 
+## [Light and Dark Slack Icons] - 2027-01-02
+
+- The Slack icon now uses a light or charcoal background to match the Raycast theme.
+
 ## [Choose the emoji sort order in Search Emojis] - 2026-11-17
 
 - Search Emojis now shows the emojis you paste or copy most often first, both when the command opens and while you search, like the frequently used section in Slack's own emoji picker. The ranking is kept per workspace on your machine.
