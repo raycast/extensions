@@ -5,7 +5,7 @@ import { isIsoDate, TaskUpdate } from "./aiTools.service";
 import { Project } from "./captureTask.service";
 import { findProject } from "./drafts.service";
 import { isPriority } from "./priority";
-import { childNotes, MarkdownTask, whenOf, withoutStatusTags } from "./tasks.service";
+import { childNotes, MarkdownTask, notesToChildren, stripMarkers, whenOf, withoutStatusTags } from "./tasks.service";
 
 export type TaskEdit = Omit<TaskUpdate, "id">;
 
@@ -116,9 +116,8 @@ export function parseEdit(
   };
 
   const edit: TaskEdit = {};
-  const title = text("title")
-    ?.trim()
-    .replace(/\s*\r?\n\s*/g, " ");
+  // Dates and the waiting and doing tags have their own fields, so they can't be changed through the title.
+  const title = withoutStatusTags(stripMarkers((text("title") ?? "").replace(/\s*\r?\n\s*/g, " "))).trim();
   if (title && title !== withoutStatusTags(task.title)) edit.title = title;
 
   const currentNotes = childNotes(task).join("\n");
@@ -180,19 +179,46 @@ export function parseEdit(
   return edit;
 }
 
-/** Current notes and subtasks an edit would delete or reword, to confirm before saving. */
-export function removedNotes(task: MarkdownTask, edit: TaskEdit): string[] {
-  if (!edit.clearNotes && !edit.notes) return [];
-  const clean = (line: string) => line.trim().replace(/^[-*+]\s+/, "");
-  const kept = edit.clearNotes ? [] : (edit.notes ?? "").split(/\r?\n/).map(clean);
+/** Note lines with the index of the line each is nested under, or -1 at the top level. */
+function outline(task: Pick<MarkdownTask, "children" | "indent">): { text: string; parent: number; listed: boolean }[] {
+  const open: { indent: number; index: number }[] = [];
   return childNotes(task)
-    .map(clean)
-    .filter((line) => {
-      if (!line) return false;
-      const at = kept.indexOf(line);
-      if (at >= 0) kept.splice(at, 1);
-      return at < 0;
+    .map((line, i) => ({ line, listed: /^\s*([-*+]|\d+[.)])\s/.test(task.children[i]) }))
+    .filter(({ line }) => line.trim())
+    .map(({ line, listed }, index) => {
+      const indent = line.length - line.trimStart().length;
+      while (open.length && open[open.length - 1].indent >= indent) open.pop();
+      const parent = open.length ? open[open.length - 1].index : -1;
+      open.push({ indent, index });
+      return { text: line.trim(), parent, listed };
     });
+}
+
+/**
+ * Current notes and subtasks an edit would delete, reword, reorder or nest differently, to confirm before saving.
+ * Compares with the lines as they would be written, so order and nesting count; added lines don't.
+ */
+export function changedNotes(task: MarkdownTask, edit: TaskEdit): string[] {
+  if (!edit.clearNotes && !edit.notes) return [];
+  const children = edit.clearNotes ? [] : notesToChildren(edit.notes ?? "", task.raw);
+  const after = outline({ children, indent: task.indent });
+  const keptAt = new Map<number, number>();
+  let next = 0;
+  return outline(task)
+    .filter((line, index) => {
+      // Paragraphs and code blocks are written back as list items, so replacing notes always changes them.
+      if (!line.listed) return true;
+      // A line under a changed parent is judged on its own; the parent is already listed.
+      const parent = line.parent < 0 ? -1 : keptAt.get(line.parent);
+      const at = after.findIndex(
+        (l, i) => i >= next && l.text === line.text && (parent === undefined || l.parent === parent)
+      );
+      if (at < 0) return true;
+      keptAt.set(index, at);
+      next = at + 1;
+      return false;
+    })
+    .map((line) => line.text);
 }
 
 /** What an edit changed, for the toast: "when 2026-12-18, high priority, note added". */

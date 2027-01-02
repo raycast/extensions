@@ -33,6 +33,7 @@ import {
   MarkdownTask,
   moveTask,
   notesToChildren,
+  PlacedBlock,
   parseTasks,
   compareTasks,
   TaskStatus,
@@ -620,6 +621,18 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
   return applyTaskUpdate(ctx, await findTaskById(ctx, u.id), u);
 }
 
+/**
+ * The task just written: the one at its line, or the only one with its exact block if the note changed since.
+ * Never goes by the task's text alone, since another task can share it.
+ */
+function findPlaced(tasks: MarkdownTask[], { line, block }: PlacedBlock): MarkdownTask | undefined {
+  const same = tasks.filter((t) => {
+    const lines = [t.raw, ...t.children];
+    return lines.length === block.length && lines.every((l, i) => l === block[i]);
+  });
+  return same.find((t) => t.line === line) ?? (same.length === 1 ? same[0] : undefined);
+}
+
 /** Updates a task already in hand. Refuses if its line or notes changed on disk since it was read. */
 export async function applyTaskUpdate(ctx: ToolContext, task: MarkdownTask, u: Partial<TaskUpdate>) {
   const s = ctx.settings;
@@ -639,23 +652,30 @@ export async function applyTaskUpdate(ctx: ToolContext, task: MarkdownTask, u: P
   const block = [task.raw, ...task.children];
   const edited = editBlock(block, u, defaultFollowUp(s));
   const changed = edited.length !== block.length || edited.some((l, i) => l !== block[i]);
-  if (changed) await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && edited);
+  // A move alone is checked too: if the note shifted, another task with the same text could be moved instead.
+  if (changed || target) await editTaskBlock(ctx.root.path, task, (fresh) => unchanged(fresh, block) && edited);
 
   let finalPath = task.relativePath;
+  let placed: PlacedBlock = { line: task.line, block: edited };
   if (target) {
     const moved = { ...task, raw: edited[0], children: edited.slice(1) };
-    await moveTask(ctx.root.path, moved, target, s.heading, s.position);
+    placed = await moveTask(ctx.root.path, moved, target, s.heading, s.position);
     finalPath = target;
   }
 
-  const wanted = edited[0].trimStart();
   const [result] = parseTasks(edited[0], finalPath, false);
   if (u.doing && result?.status === "open" && result.doing) {
     // One doing task at a time: starting this one stops any other.
     const here = path.normalize(finalPath);
-    const others = doingTasks(await loadTasks(ctx.root, s)).filter(
-      (t) => !(path.normalize(t.relativePath) === here && t.raw.trimStart() === wanted)
+    const all = await loadTasks(ctx.root, s);
+    const started = findPlaced(
+      all.filter((t) => path.normalize(t.relativePath) === here),
+      placed
     );
+    // If it can't be told apart, leave every task with its text alone rather than stop the one just started.
+    const isStarted = (t: MarkdownTask) =>
+      started ? t === started : path.normalize(t.relativePath) === here && t.raw === placed.block[0];
+    const others = doingTasks(all).filter((t) => !isStarted(t));
     for (const t of others) await editTaskLine(ctx.root.path, t, (l) => lineEdits.setDoing(l, false));
   }
 
@@ -667,11 +687,9 @@ export async function applyTaskUpdate(ctx: ToolContext, task: MarkdownTask, u: P
     }
   }
 
-  // Find the task again for a fresh id: same line when it stayed, matching line text after a move.
+  // Find the task again for a fresh id.
   const tasks = await readNoteTasks(ctx, finalPath);
-  const after =
-    (finalPath === task.relativePath ? tasks.find((t) => t.line === task.line && t.raw === edited[0]) : undefined) ??
-    tasks.find((t) => t.raw.trimStart() === wanted);
+  const after = findPlaced(tasks, placed);
   return {
     ...(after ? toToolTask(after, taskId(after, tasks), ctx) : { updated: true, path: finalPath }),
     warnings: warnings.length ? warnings : undefined,

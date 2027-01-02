@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { buildEditPrompt, describeEdit, parseEdit, removedNotes, TaskEdit } from "../../api/aiEdit";
+import { buildEditPrompt, describeEdit, changedNotes, parseEdit, TaskEdit } from "../../api/aiEdit";
 import { applyTaskUpdate, TASK_CHANGED } from "../../api/aiTools.service";
 import { Area } from "../../api/areas";
 import { Project } from "../../api/captureTask.service";
@@ -25,14 +25,16 @@ import { runUndoable } from "./undoUi";
 
 const MAX_LINES_SHOWN = 8;
 
-/** Asks before an edit deletes or rewords existing notes or subtasks. */
+/** Asks before an edit deletes, rewords or restructures existing notes or subtasks. */
 async function confirmNotes(task: MarkdownTask, edit: TaskEdit): Promise<boolean> {
-  const removed = removedNotes(task, edit);
-  if (removed.length === 0) return true;
-  const more = removed.length - MAX_LINES_SHOWN;
+  const changed = changedNotes(task, edit);
+  if (changed.length === 0) return true;
+  const more = changed.length - MAX_LINES_SHOWN;
   return confirmAlert({
     title: edit.clearNotes ? "Delete all notes and subtasks?" : "Replace notes and subtasks?",
-    message: `Removes:\n${removed.slice(0, MAX_LINES_SHOWN).join("\n")}${more > 0 ? `\nand ${more} more` : ""}`,
+    message: `${edit.clearNotes ? "Deletes" : "Removes or changes"}:\n${changed.slice(0, MAX_LINES_SHOWN).join("\n")}${
+      more > 0 ? `\nand ${more} more` : ""
+    }`,
     primaryAction: { title: edit.clearNotes ? "Delete" : "Replace", style: Alert.ActionStyle.Destructive },
   });
 }
