@@ -1,10 +1,10 @@
 # Google Drive Changelog
 
-## [Consistent Google Drive Icon] - {PR_MERGE_DATE}
+## [Consistent Google Drive Icon] - 2027-01-02
 
 - File Search now uses the same Drive icon as the Google Workspace commands.
 
-## [Improve README] - {PR_MERGE_DATE}
+## [Improve README] - 2027-01-02
 
 - Rewrite the README to explain what each command does.
 
