@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Xanguard MCP Server] - {PR_MERGE_DATE}
+
+- Add Xanguard to the official registry: real-time Twitter/X WebSocket and REST API server for live post monitoring, deleted tweet recovery, follow and profile alerts, configurable image OCR, and live latency telemetry. Local stdio server via `npx -y github:xanguard-tech/xanguard-mcp-server` (requires Node.js 18+). `xanguard_live_latency` works without credentials; authenticated tools require `XANGUARD_API_KEY` (paid B2B plans from $49/month).
+
 ## [Add RaiseKit: Find Investors MCP Server] - 2027-01-01
 
 - Add RaiseKit: Find Investors to the official registry: find and match investors, maintain fundraising pipelines, log interactions, and prepare follow-up drafts for approval. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Limited free usage; term-sheet review requires a paid plan.
