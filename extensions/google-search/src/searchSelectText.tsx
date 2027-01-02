@@ -1,15 +1,33 @@
-import { Clipboard, closeMainWindow, getPreferenceValues, getSelectedText, open, popToRoot } from "@raycast/api";
+import {
+  launchCommand,
+  LaunchType,
+  Clipboard,
+  closeMainWindow,
+  getPreferenceValues,
+  getSelectedText,
+  open,
+  popToRoot,
+} from "@raycast/api";
 import { addToHistory } from "./utils/history";
 import { getSearchRow } from "./utils/resultUtils";
 import { showErrorToast } from "./utils/showErrorToast";
 import { DEFAULT_MODE } from "./utils/types";
 
 export default async function Command() {
-  const { useClipboardFallback } = getPreferenceValues<Preferences.SearchSelectText>();
+  const { useClipboardFallback, openSearchWhenEmpty } = getPreferenceValues<Preferences.SearchSelectText>();
 
   let row;
   try {
-    row = getSearchRow(await readSearchText(useClipboardFallback));
+    const text = await readSearchText(useClipboardFallback, openSearchWhenEmpty);
+    if (!text) {
+      try {
+        await launchCommand({ name: "index", type: LaunchType.UserInitiated });
+      } catch (error) {
+        await showErrorToast("Could not open Google Search", error);
+      }
+      return;
+    }
+    row = getSearchRow(text);
   } catch (error) {
     await showErrorToast("No text available", error);
     return;
@@ -34,7 +52,7 @@ export default async function Command() {
   }
 }
 
-async function readSearchText(useClipboardFallback: boolean): Promise<string> {
+async function readSearchText(useClipboardFallback: boolean, openSearchWhenEmpty: boolean): Promise<string> {
   let text = "";
   let selectionError: unknown;
   try {
@@ -45,12 +63,12 @@ async function readSearchText(useClipboardFallback: boolean): Promise<string> {
 
   if (!text && useClipboardFallback) {
     text = (await Clipboard.readText())?.trim() ?? "";
-    if (!text) {
+    if (!text && !openSearchWhenEmpty) {
       throw new Error("No text selected, and the clipboard has no text");
     }
   }
 
-  if (!text) {
+  if (!text && !openSearchWhenEmpty) {
     throw new Error(
       selectionError instanceof Error ? `No text selected: ${selectionError.message}` : "No text selected",
     );

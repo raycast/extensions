@@ -56,7 +56,7 @@ in the app. Your data always stays readable.
 
 | Preference | Default | |
 |---|---|---|
-| Helper Path | empty | Only needed when Folnaro lives somewhere unusual: the full path of `folnaro-mcp` inside `Folnaro.app/Contents/MacOS`. |
+| Folnaro App | empty | Only needed when Raycast does not find Folnaro by itself: choose `Folnaro.app`. |
 | Hide when no timer runs (Running Timer) | off | Shows the menu bar item only while a timer runs. |
 
 ## Privacy
@@ -67,8 +67,8 @@ in the app. Your data always stays readable.
 - It never opens Folnaro's database; every read and write goes through the helper with the same checks,
   permission switches and audit log as the app. Writes show up in Folnaro's log as the agent "raycast".
 - Stored locally by Raycast: the last timer targets you started (project and customer ids, for the Recent
-  section), the last search scope and the PDFs you open with Quick Look (in the extension's support folder,
-  overwritten on the next preview).
+  section), the last search scope and the PDFs you opened or previewed (in the extension's support folder;
+  the next PDF removes those older than a minute).
 
 ## How it works
 

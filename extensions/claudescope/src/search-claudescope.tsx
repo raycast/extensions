@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { SearchHit, searchTranscripts } from "./lib/claudescope";
-import { ErrorView, clip, openWithFeedback } from "./lib/ui";
+import { ErrorView, clip, machineAccessory, openWithFeedback } from "./lib/ui";
 
 const MINIMUM_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 350;
@@ -71,7 +71,14 @@ export default function Command() {
             icon={Icon.Message}
             title={hit.title || "Untitled Session"}
             subtitle={clip(hit.snippet)}
-            accessories={[{ text: hit.projectDisplayName }, { tag: hit.role }]}
+            accessories={[
+              ...(hit.matchCount === undefined
+                ? []
+                : [{ text: `${hit.matchCount} ${hit.matchCount === 1 ? "match" : "matches"}` }]),
+              ...machineAccessory(hit.syncedFrom),
+              { text: hit.projectDisplayName },
+              { tag: hit.role },
+            ]}
             actions={
               <ActionPanel>
                 <Action

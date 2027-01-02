@@ -35,6 +35,9 @@ export function UsageLimits() {
   const rateLimitRetryIn =
     rateLimitedUntil && rateLimitedUntil > Date.now() ? formatDuration(rateLimitedUntil - Date.now()) : null;
 
+  const rateLimitText = rateLimitRetryIn ? `Rate limited · retry in ${rateLimitRetryIn}` : "Rate limited";
+  const staleReason = isRateLimited ? rateLimitText : (error?.message ?? "Data may be stale");
+
   if (!isUsageLimitsAvailable) {
     return null;
   }
@@ -49,13 +52,13 @@ export function UsageLimits() {
         ? [
             {
               icon: Icon.Clock,
-              text: rateLimitRetryIn ? `Rate limited · retry in ${rateLimitRetryIn}` : "Rate limited",
+              text: rateLimitText,
             },
           ]
         : !data
           ? STANDARD_ACCESSORIES.LOADING
           : isStale && !isLoading
-            ? [{ icon: Icon.Warning, tooltip: `Stale data (last updated ${formatRelativeTime(lastFetched)})` }]
+            ? [{ icon: Icon.Warning, tooltip: `${staleReason} (last updated ${formatRelativeTime(lastFetched)})` }]
             : !primaryRow
               ? STANDARD_ACCESSORIES.NO_DATA
               : [
@@ -149,7 +152,7 @@ export function UsageLimits() {
             <List.Item.Detail.Metadata.Separator />
             <List.Item.Detail.Metadata.Label
               title="Warning"
-              text="Data may be stale"
+              text={staleReason}
               icon={{ source: Icon.Warning, tintColor: Color.Yellow }}
             />
             <List.Item.Detail.Metadata.Label title="Last Updated" text={formatRelativeTime(lastFetched)} />

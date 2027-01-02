@@ -22,7 +22,8 @@
     "meganpearson",
     "alastairsounds",
     "dangkhoipro",
-    "cblokkeel"
+    "cblokkeel",
+    "0xdhrv"
   ],
   "pastContributors": [
     "j3lte"
@@ -287,6 +288,14 @@
       "label": "Do Not Disturb while focused",
       "required": false,
       "description": "Uses the do-not-disturb extension to enable Do Not Disturb mode when starting a focus interval. Disables Do Not Disturb mode when the focus interval ends."
+    },
+    {
+      "name": "additionalFocusDurations",
+      "type": "textfield",
+      "required": false,
+      "title": "Additional Focus Durations",
+      "description": "Extra focus options in whole minutes (1–1440), separated by commas. Your usual focus duration stays first.",
+      "placeholder": "15, 50, 90"
     },
     {
       "name": "focusIntervalDuration",
@@ -661,7 +670,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
     "@types/node": "^22.10.1",
-    "@types/react": "^18.3.12",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.1",
     "prettier": "^3.4.1",
     "react": "^18.3.1",

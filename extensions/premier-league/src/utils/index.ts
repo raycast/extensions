@@ -142,13 +142,13 @@ export const positions = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 export const getMatchStatusIcon = (match: Fixture) => {
   let icon: Image.ImageLike;
   if (!match.kickoff) {
-    icon = { source: Icon.Clock };
+    icon = { source: Icon.Clock, tintColor: Color.SecondaryText };
   } else if (livePeriods.includes(match.period)) {
     icon = { source: Icon.Livestream, tintColor: Color.Red };
   } else if (match.period === "FullTime") {
     icon = { source: Icon.CheckCircle, tintColor: Color.Green };
   } else {
-    icon = Icon.Calendar;
+    icon = { source: Icon.Calendar, tintColor: Color.SecondaryText };
   }
 
   return icon;

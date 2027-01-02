@@ -152,6 +152,23 @@ function buildAttendees(
   return [...attendees.values()];
 }
 
+/** Google only lists the organizer as a participant when they are in the guest list, so add them like its own app does. */
+export async function addOrganizer(
+  calendar: calendar_v3.Calendar,
+  calendarId: string,
+  guests: calendar_v3.Schema$EventAttendee[] | undefined,
+) {
+  if (!guests?.length) return guests;
+
+  const { data: primary } = await calendar.calendars.get({ calendarId: "primary" });
+  const email = primary.id;
+  // Events on any other calendar are organized by that calendar, not by the user.
+  if (!email || (calendarId !== "primary" && calendarId !== email)) return guests;
+
+  const organizer = guests.find((guest) => guest.email?.toLowerCase() === email.toLowerCase());
+  return [{ responseStatus: "accepted", ...organizer, email }, ...guests.filter((guest) => guest !== organizer)];
+}
+
 function addUtcDays(date: string, days: number) {
   const result = new Date(`${date}T00:00:00Z`);
   result.setUTCDate(result.getUTCDate() + days);

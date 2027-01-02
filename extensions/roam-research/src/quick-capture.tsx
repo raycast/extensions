@@ -233,6 +233,7 @@ export default function Command() {
   const { graphsConfig, isGraphsConfigLoading, orderedGraphNames } = useGraphsConfig();
   const { templatesConfig, isTemplatesConfigLoading } = useTemplatesConfig();
   const { push } = useNavigation();
+  const [content, setContent] = useState("");
 
   if (!isGraphsConfigLoading && keys(graphsConfig).length === 0) {
     return (
@@ -259,7 +260,6 @@ export default function Command() {
   }
 
   const isLoading = isGraphsConfigLoading || isTemplatesConfigLoading;
-  const [content, setContent] = useState("");
 
   const effectiveTemplates =
     !isLoading && templatesConfig.templates.length > 0

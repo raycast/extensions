@@ -1,5 +1,9 @@
 # YouTube Companion Changelog
 
+## [Light and Dark YouTube Icons] - 2027-01-02
+
+- The red play button keeps its white triangle while the surrounding tile follows the Raycast theme.
+
 ## [Fix: Update debug dependency] - 2025-09-15
 
 - Upgraded `debug` from 4.4.2 (contained obfuscated code) to 4.4.3.

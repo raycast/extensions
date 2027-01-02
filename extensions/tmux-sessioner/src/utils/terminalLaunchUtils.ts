@@ -18,12 +18,12 @@ export interface TerminalCapabilities {
 interface TerminalLauncher {
   name: string;
   openTab?: (shellCommand: string) => Promise<void>;
-  openWindow?: (shellCommand: string) => Promise<void>;
+  openWindow?: (shellCommand: string, signal?: AbortSignal) => Promise<void>;
 }
 
-function run(file: string, args: string[]): Promise<void> {
+function run(file: string, args: string[], signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { env }, (error, _stdout, stderr) => {
+    execFile(file, args, { env, signal }, (error, _stdout, stderr) => {
       if (error) {
         reject(new Error(stderr || error.message));
         return;
@@ -40,12 +40,12 @@ function resolveBinary(name: string, appBundlePath: string): string {
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? name;
 }
 
-function runAppleScript(lines: string[]): Promise<void> {
+function runAppleScript(lines: string[], signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile(
       "osascript",
       lines.flatMap((line) => ["-e", line]),
-      { env },
+      { env, signal },
       (error, _stdout, stderr) => {
         if (error) {
           const message = stderr || error.message;
@@ -134,14 +134,15 @@ function openKittyTab(shellCommand: string): Promise<void> {
   return run(kitten, ["@", "--to", `unix:/tmp/${socket}`, "launch", "--type=tab", "/bin/sh", "-lc", shellCommand]);
 }
 
-async function openWezTermWindow(shellCommand: string): Promise<void> {
+async function openWezTermWindow(shellCommand: string, signal?: AbortSignal): Promise<void> {
   const wezterm = resolveBinary("wezterm", "/Applications/WezTerm.app/Contents/MacOS/wezterm");
 
   try {
-    await run(wezterm, ["cli", "spawn", "--new-window", "--", "/bin/sh", "-lc", shellCommand]);
+    await run(wezterm, ["cli", "spawn", "--new-window", "--", "/bin/sh", "-lc", shellCommand], signal);
   } catch (e) {
-    // The cli needs a running GUI instance; fall back to launching one
-    await run("open", ["-na", "WezTerm", "--args", "start", "--", "/bin/sh", "-lc", shellCommand]);
+    signal?.throwIfAborted();
+    // The CLI needs a running GUI instance, so we fall back to launching one.
+    await run("open", ["-na", "WezTerm", "--args", "start", "--", "/bin/sh", "-lc", shellCommand], signal);
   }
 }
 
@@ -149,16 +150,16 @@ const LAUNCHERS: Record<string, TerminalLauncher> = {
   "com.googlecode.iterm2": {
     name: "iTerm2",
     openTab: (shellCommand) => runAppleScript(iTermScript("tab", shellCommand)),
-    openWindow: (shellCommand) => runAppleScript(iTermScript("window", shellCommand)),
+    openWindow: (shellCommand, signal) => runAppleScript(iTermScript("window", shellCommand), signal),
   },
   "com.apple.Terminal": {
     name: "Terminal",
-    openWindow: (shellCommand) => runAppleScript(terminalAppScript(shellCommand)),
+    openWindow: (shellCommand, signal) => runAppleScript(terminalAppScript(shellCommand), signal),
   },
   "com.mitchellh.ghostty": {
     name: "Ghostty",
     openTab: (shellCommand) => runAppleScript(ghosttyScript("tab", shellCommand)),
-    openWindow: (shellCommand) => runAppleScript(ghosttyScript("window", shellCommand)),
+    openWindow: (shellCommand, signal) => runAppleScript(ghosttyScript("window", shellCommand), signal),
   },
   "com.github.wez.wezterm": {
     name: "WezTerm",
@@ -171,11 +172,13 @@ const LAUNCHERS: Record<string, TerminalLauncher> = {
   "net.kovidgoyal.kitty": {
     name: "kitty",
     openTab: openKittyTab,
-    openWindow: (shellCommand) => run("open", ["-na", "kitty", "--args", "/bin/sh", "-lc", shellCommand]),
+    openWindow: (shellCommand, signal) =>
+      run("open", ["-na", "kitty", "--args", "/bin/sh", "-lc", shellCommand], signal),
   },
   "org.alacritty": {
     name: "Alacritty",
-    openWindow: (shellCommand) => run("open", ["-na", "Alacritty", "--args", "-e", "/bin/sh", "-lc", shellCommand]),
+    openWindow: (shellCommand, signal) =>
+      run("open", ["-na", "Alacritty", "--args", "-e", "/bin/sh", "-lc", shellCommand], signal),
   },
   "dev.warp.Warp-Stable": {
     name: "Warp",
@@ -199,8 +202,12 @@ export async function getTerminalCapabilities(): Promise<TerminalCapabilities | 
   };
 }
 
-export async function openCommandInTerminal(target: OpenTarget, shellCommand: string): Promise<void> {
-  const capabilities = await getTerminalCapabilities();
+export async function openCommandInTerminal(
+  target: OpenTarget,
+  shellCommand: string,
+  options?: { terminal: TerminalCapabilities; signal: AbortSignal },
+): Promise<void> {
+  const capabilities = options?.terminal ?? (await getTerminalCapabilities());
 
   if (!capabilities) {
     throw new Error("No terminal app configured");
@@ -213,5 +220,5 @@ export async function openCommandInTerminal(target: OpenTarget, shellCommand: st
     throw new UnsupportedTerminalError(`Opening a new ${target} is not supported for ${capabilities.name}`);
   }
 
-  await launch(shellCommand);
+  await launch(shellCommand, options?.signal);
 }

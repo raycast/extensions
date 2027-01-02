@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "winc",
   "title": "Winc",
-  "description": "Open recent Winc projects by alias, folder name, or path and check the Git branch and working tree before switching projects.",
+  "description": "Open files and folders in Winc from Finder or Path Finder, or search recent projects by alias, name, or path and check their Git status.",
   "icon": "winc.png",
   "author": "loveyu233",
+  "contributors": [
+    "ViGeng"
+  ],
   "platforms": [
     "macOS"
   ],
@@ -24,6 +27,18 @@
         "workspace"
       ],
       "mode": "view"
+    },
+    {
+      "name": "open-with-winc",
+      "title": "Open with Winc",
+      "description": "Open selected files and folders from Finder or Path Finder in Winc, or open the current Finder folder.",
+      "keywords": [
+        "finder",
+        "path finder",
+        "files",
+        "folders"
+      ],
+      "mode": "no-view"
     }
   ],
   "scripts": {

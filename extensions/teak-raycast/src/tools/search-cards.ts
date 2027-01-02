@@ -1,4 +1,6 @@
-import { searchCards } from "../lib/api";
+import { Effect, Schema } from "effect";
+import { runTeak, searchCards } from "../lib/api";
+import { decodeToolInput } from "../lib/apiSchemas";
 import { toToolSearch } from "../lib/toolSearch";
 
 type Input = {
@@ -38,12 +40,38 @@ type Input = {
     | "video";
 };
 
-export default async function tool(input: Input = {}) {
-  const result = await searchCards(
-    toToolSearch(input, Math.max(1, Math.min(input.limit ?? 10, 50))),
-    "silent",
-  );
+const InputSchema: Schema.Codec<Input> = Schema.Struct({
+  archived: Schema.optionalKey(Schema.Boolean),
+  createdAfter: Schema.optionalKey(Schema.Finite),
+  createdBefore: Schema.optionalKey(Schema.Finite),
+  done: Schema.optionalKey(Schema.Literals(["done", "todo"])),
+  favorited: Schema.optionalKey(Schema.Boolean),
+  folder: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.Finite),
+  mood: Schema.optionalKey(Schema.String),
+  query: Schema.optionalKey(Schema.String),
+  similarTo: Schema.optionalKey(Schema.String),
+  sort: Schema.optionalKey(Schema.Literals(["newest", "oldest", "shuffle"])),
+  tag: Schema.optionalKey(Schema.String),
+  type: Schema.optionalKey(
+    Schema.Literals([
+      "audio",
+      "document",
+      "image",
+      "link",
+      "palette",
+      "quote",
+      "text",
+      "video",
+    ]),
+  ),
+});
 
+const search = Effect.fn("tools.searchCards")(function* (raw: unknown) {
+  const input = yield* decodeToolInput(InputSchema)(raw);
+  const result = yield* searchCards(
+    toToolSearch(input, Math.max(1, Math.min(input.limit ?? 10, 50))),
+  );
   return result.items.map((card) => ({
     aiSummary: card.aiSummary,
     appUrl: card.appUrl,
@@ -54,8 +82,12 @@ export default async function tool(input: Input = {}) {
     isFavorited: card.isFavorited,
     notes: card.notes,
     tags: card.tags,
-    title: card.metadataTitle ?? (card.content.slice(0, 80) || "Untitled"),
+    title: card.title,
     type: card.type,
     url: card.url,
   }));
+});
+
+export default function tool(input: Input = {}) {
+  return runTeak(search(input), "silent");
 }

@@ -7,7 +7,7 @@ export const formatTimeRemaining = (resetTimeStr: string): string => {
     const diffMs = resetTime.getTime() - now.getTime();
 
     if (diffMs <= 0) {
-      return "Resetting...";
+      return "already reset";
     }
 
     const totalSeconds = Math.floor(diffMs / 1000);
@@ -26,6 +26,9 @@ export const formatTimeRemaining = (resetTimeStr: string): string => {
     return "Unknown";
   }
 };
+
+export const formatResetsIn = (resetTimeStr: string): string =>
+  new Date(resetTimeStr).getTime() <= Date.now() ? "already reset" : `resets in ${formatTimeRemaining(resetTimeStr)}`;
 
 /**
  * Time until reset in two fixed-width parts ("1h 02m", "4d 00h"), so rows stacked in a widget

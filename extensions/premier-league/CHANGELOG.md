@@ -1,5 +1,9 @@
 # Premier League Changelog
 
+## [Improve UX] - 2027-01-02
+
+- Optimize the icon color of Fixtures to reduce its attention
+
 ## [Matchday Widgets] - 2026-12-11
 
 - Add the Next Match widget: it counts down to the next Premier League match, of every club or the one you choose, and shows the score live while it's played.

@@ -20,7 +20,7 @@ const {
 } = await import("../lib/cardDetailModel");
 
 const baseCard: RaycastCard = {
-  appUrl: "https://app.teakvault.com/?card=card_123456",
+  appUrl: "https://teakvault.com/app/?card=card_123456",
   id: "card_123456",
   type: "link",
   content: "Line one\nLine two",
@@ -37,30 +37,16 @@ const baseCard: RaycastCard = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "Teak Vault",
+  title: "Teak Vault",
   metadataDescription: "Knowledge hub",
 };
 
 describe("card detail model", () => {
-  test("resolves title from metadata, then content, then typed fallback", () => {
-    expect(getCardTitle(baseCard)).toBe("Teak Vault");
-
-    const withoutMetadata = { ...baseCard, metadataTitle: null };
-    expect(getCardTitle(withoutMetadata)).toBe("Line one");
-
-    const fallbackCard = {
-      ...withoutMetadata,
-      content: "   \n ",
-      id: "card_abcdef",
-      type: "text",
-    };
-    expect(getCardTitle(fallbackCard)).toBe("Untitled text");
-    expect(
-      getCardTitle({
-        ...fallbackCard,
-        fileName: "moodboard.jpg",
-        type: "image",
-      }),
-    ).toBe("moodboard.jpg");
+  test("shows the server's title on one line, cut to fit", () => {
+    expect(getCardTitle({ ...baseCard, title: "A  title\nin two" })).toBe(
+      "A title in two",
+    );
+    expect(getCardTitle({ ...baseCard, title: "Teak Vault" }, 6)).toBe("Teak…");
   });
 
   test("chooses hero media with deterministic global priority", () => {
@@ -158,6 +144,7 @@ describe("card detail markdown", () => {
       ...baseCard,
       content: "Citrus",
       metadataTitle: null,
+      title: "Citrus",
       type: "palette",
       url: null,
     });
@@ -269,20 +256,10 @@ describe("card detail facts", () => {
       type: "text",
     });
     expect(markdown).toContain(
-      `[New](https://app.teakvault.com/?card=${target})`,
+      `[New](https://teakvault.com/app/?card=${target})`,
     );
     expect(markdown).not.toContain("teak:");
     expect(markdown).toContain("## Linked from");
     expect(markdown).toContain("[Plan]");
-  });
-
-  test("titles a card by the text of a [[ link at the start of its content", () => {
-    expect(
-      getCardTitle({
-        ...baseCard,
-        content: "[[Roadmap|teak:k17abcdefghij1234567890abcdefghij]] notes",
-        metadataTitle: null,
-      }),
-    ).toBe("Roadmap notes");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { formatCredits, formatTimeRemainingFixed } from "./usage-limits-formatter";
+import { formatCredits, formatTimeRemaining, formatTimeRemainingFixed } from "./usage-limits-formatter";
 
 jest.mock("@raycast/api", () => ({ Color: {} }), { virtual: true });
 
@@ -24,6 +24,12 @@ describe("formatTimeRemainingFixed", () => {
   it("handles a passed or invalid reset", () => {
     expect(formatTimeRemainingFixed(inMinutes(-1), now)).toBe("now");
     expect(formatTimeRemainingFixed("not a date", now)).toBe("Unknown");
+  });
+});
+
+describe("formatTimeRemaining", () => {
+  it("does not say a passed reset is still happening", () => {
+    expect(formatTimeRemaining(new Date(Date.now() - 60000).toISOString())).toBe("already reset");
   });
 });
 

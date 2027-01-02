@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ActionPanel, Detail } from "@raycast/api";
 import { getMemberAvatar, getStoryColor } from "../helpers/storyHelpers";
 import { Story } from "@useshortcut/client";
-import { useGroupsMap, useIterationMap, useMemberMap, useProject, useStory, useStoryWorkflow } from "../hooks";
+import { useProject, useStory, useWorkspace, Workspace } from "../hooks";
 import { capitalize } from "../utils/string";
 import StoryActions from "./StoryActions";
 
@@ -27,13 +27,12 @@ ${tasklist}
 
 export default function StoryDetail({ storyId, mutate }: { storyId: number; mutate?: () => void }) {
   const { data: story, isLoading, mutate: mutateStory } = useStory(storyId);
-  const storyMarkdown = useStoryMarkdown(story);
-  const groupMap = useGroupsMap();
+  const workspace = useWorkspace();
+  const { groups, iterations, memberMap, workflowMap } = workspace;
+  const storyMarkdown = useStoryMarkdown(story, memberMap);
   const { data: project } = useProject(story?.project_id as number);
-  const iterationMap = useIterationMap();
-  const memberMap = useMemberMap();
 
-  const workflow = useStoryWorkflow(story);
+  const workflow = story && workflowMap[story.workflow_id];
 
   const storyState = useMemo(() => {
     if (!workflow || !story) {
@@ -44,20 +43,20 @@ export default function StoryDetail({ storyId, mutate }: { storyId: number; muta
   }, [workflow, story]);
 
   const storyTeam = useMemo(() => {
-    if (!groupMap || !story?.group_id) {
+    if (!groups || !story?.group_id) {
       return;
     }
 
-    return groupMap[story.group_id];
-  }, [story, groupMap]);
+    return groups.find((group) => group.id === story.group_id);
+  }, [story, groups]);
 
   const storyIteration = useMemo(() => {
-    if (!iterationMap || !story?.iteration_id) {
+    if (!iterations || !story?.iteration_id) {
       return;
     }
 
-    return iterationMap[story.iteration_id];
-  }, [story, iterationMap]);
+    return iterations.find((iteration) => iteration.id === story.iteration_id);
+  }, [story, iterations]);
 
   const requester = useMemo(() => {
     if (!memberMap || !story) {
@@ -90,6 +89,7 @@ export default function StoryDetail({ storyId, mutate }: { storyId: number; muta
               }
             }}
             story={story}
+            workspace={workspace}
           />
         </ActionPanel>
       }
@@ -167,9 +167,7 @@ export default function StoryDetail({ storyId, mutate }: { storyId: number; muta
   );
 }
 
-function useStoryMarkdown(story?: Story) {
-  const memberMap = useMemberMap();
-
+function useStoryMarkdown(story: Story | undefined, memberMap: Workspace["memberMap"]) {
   const storyCommentsMarkdown = (story: Story) => {
     if (story.comments.length === 0) {
       return "";

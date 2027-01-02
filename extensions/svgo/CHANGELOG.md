@@ -1,5 +1,11 @@
 # SVGO Changelog
 
+## [Windows Support] - 2027-01-02
+
+- On Windows, optimize SVG code from the clipboard or files selected in the active File Explorer tab. Selections in other windows and tabs stay untouched.
+- If File Explorer isn't in front, you can review the output paths before any files are created or replaced.
+- `Optimize SVG Files` now tells you when no SVG file is selected instead of reporting success
+
 ## [OXVG provider & SVGO v4] - 2026-06-29
 
 - Add **Optimization Provider** preference to choose between SVGO (default) and OXVG (experimental, faster on large SVGs)

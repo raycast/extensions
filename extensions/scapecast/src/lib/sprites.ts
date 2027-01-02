@@ -2,6 +2,7 @@ import { environment } from "@raycast/api";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PNG } from "pngjs";
 import { apiFetch } from "./http";
 import { Item, itemIconUrl } from "./prices";
@@ -85,5 +86,5 @@ async function prune(): Promise<void> {
 }
 
 function fileUrl(path: string): string {
-  return `file://${encodeURI(path)}`;
+  return pathToFileURL(path).href;
 }

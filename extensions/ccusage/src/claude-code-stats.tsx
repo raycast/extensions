@@ -83,7 +83,7 @@ const fetchMonthlyData = async () => {
 };
 
 const fetchUsageLimit = async () => {
-  const token = await getClaudeAccessToken();
+  const token = await getClaudeAccessToken().catch(() => null);
   if (!token) return null;
 
   const result = await fetchClaudeUsageLimits(token);

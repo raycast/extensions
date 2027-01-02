@@ -1,5 +1,5 @@
 import BeeperDesktop from "@beeper/desktop-api";
-import { closeMainWindow, getPreferenceValues, LocalStorage, OAuth, showHUD } from "@raycast/api";
+import { closeMainWindow, environment, getPreferenceValues, LocalStorage, OAuth, showHUD } from "@raycast/api";
 import {
   MOCK_ACCOUNTS,
   MOCK_CHATS,
@@ -9,6 +9,7 @@ import {
   mockMessageToBeeperMessage,
 } from "./utils/mock-data";
 import { OAuthService, usePromise, getAccessToken } from "@raycast/utils";
+import { getErrorMessage } from "./utils/helpers";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,13 @@ let clientInstance: BeeperDesktop | null = null;
 let lastBaseURL: string | null = null;
 let lastAccessToken: string | null = null;
 export const TOKEN_STORAGE_KEY = "beeper-oauth-token";
+const isMenuBar = environment.commandMode === "menu-bar";
+const SIGN_IN_EXPIRED_MESSAGE = isMenuBar
+  ? "Beeper sign-in expired. Open Awaiting Reply to sign in again."
+  : "Beeper sign-in expired. Close and reopen this command to sign in again.";
+
+export const signInExpiredOr = (error: unknown, fallback: string) =>
+  getErrorMessage(error).includes(SIGN_IN_EXPIRED_MESSAGE) ? SIGN_IN_EXPIRED_MESSAGE : fallback;
 
 const getPreferences = () => getPreferenceValues<Preferences>();
 
@@ -72,6 +80,30 @@ export function createBeeperOAuth() {
   });
 }
 
+const beeperFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  if (response.status !== 401) return response;
+
+  const signInExpired = new Response(SIGN_IN_EXPIRED_MESSAGE, { status: 401 });
+  // The menu bar also runs in the background. Without a saved login, its next run would start a sign-in by itself.
+  if (isMenuBar) return signInExpired;
+
+  try {
+    const client = createOAuthClient();
+    const storedToken = (await client.getTokens())?.accessToken;
+    // Another command may have signed in again since this request was sent, so only drop the rejected token.
+    if (storedToken && new Headers(init?.headers).get("Authorization") === `Bearer ${storedToken}`) {
+      await client.removeTokens();
+      await LocalStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch (error) {
+    console.error("Failed to clear the expired Beeper sign-in:", error);
+    return response;
+  }
+
+  return signInExpired;
+};
+
 export function getBeeperDesktop(): BeeperDesktop {
   const baseURL = getBaseURL();
   const { token: accessToken } = getAccessToken();
@@ -83,6 +115,7 @@ export function getBeeperDesktop(): BeeperDesktop {
       logLevel: "info",
       timeout: 10000,
       maxRetries: 2,
+      fetch: beeperFetch,
     });
     lastBaseURL = baseURL;
     lastAccessToken = accessToken;
@@ -143,7 +176,7 @@ export const focusApp = async (
     await showHUD("Beeper Desktop focused");
   } catch (error) {
     console.error("Failed to focus Beeper Desktop:", error);
-    await showHUD("Failed to focus Beeper Desktop");
+    await showHUD(signInExpiredOr(error, "Failed to focus Beeper Desktop"));
   }
 };
 
@@ -259,7 +292,7 @@ const getAccessTokenValue = () => getAccessToken().token;
 const getAuthHeaders = () => ({ Authorization: `Bearer ${getAccessTokenValue()}` });
 
 const requestJSON = async <T>(input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<T> => {
-  const response = await fetch(input, init);
+  const response = await beeperFetch(input, init);
   if (!response.ok) {
     const text = await response.text();
     throw new Error(text || response.statusText);

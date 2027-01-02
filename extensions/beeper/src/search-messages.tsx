@@ -18,6 +18,7 @@ import {
   retrieveChat,
   getRaycastFocusLink,
   searchMessages,
+  signInExpiredOr,
   useBeeperDesktop,
 } from "./api";
 import { ChatThread, ComposeMessageForm, MessageDetail } from "./chat";
@@ -203,7 +204,7 @@ function SearchMessagesCommand(props: LaunchProps<{ launchContext?: SearchMessag
           title={error ? "Failed to Search Messages" : shouldSearch ? "No Results" : "Type to Search"}
           description={
             error
-              ? "Make sure Beeper Desktop is running and the API is enabled."
+              ? signInExpiredOr(error, "Make sure Beeper Desktop is running and the API is enabled.")
               : shouldSearch
                 ? "Try adjusting filters or using different words."
                 : "Use the search bar or filters to find messages."
@@ -358,7 +359,7 @@ function ChatThreadById({ chatID, fallbackTitle }: { chatID: string; fallbackTit
   }
 
   if (!chat || error) {
-    return <Detail markdown="Failed to load chat details." />;
+    return <Detail markdown={signInExpiredOr(error, "Failed to load chat details.")} />;
   }
 
   return <ChatThread chat={chat} />;
@@ -378,7 +379,7 @@ function ComposeMessageById({ chatID, replyToMessageID }: { chatID: string; repl
   }
 
   if (!chat || error) {
-    return <Detail markdown="Failed to load chat details." />;
+    return <Detail markdown={signInExpiredOr(error, "Failed to load chat details.")} />;
   }
 
   return <ComposeMessageForm chat={chat} replyToMessageID={replyToMessageID} />;
