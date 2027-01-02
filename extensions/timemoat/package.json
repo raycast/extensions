@@ -1,0 +1,59 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "timemoat",
+  "title": "TimeMoat",
+  "description": "Search live supply-chain anomalies, real-world market & cloud prices, and OEM PDF warranty cliffs from TimeMoat's open longitudinal index.",
+  "icon": "command-icon.png",
+  "author": "bearcatty",
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-anomalies",
+      "title": "Search Supply-Chain Anomalies",
+      "subtitle": "TimeMoat",
+      "description": "Search live diffs and security audits across 15 developer and AI registries",
+      "mode": "view"
+    },
+    {
+      "name": "search-market-prices",
+      "title": "Search Market & Cloud Prices",
+      "subtitle": "TimeMoat",
+      "description": "Search 2,750+ tracked machinery, energy, storage, cloud, and travel prices",
+      "mode": "view"
+    },
+    {
+      "name": "check-warranty-cliffs",
+      "title": "Check OEM Warranty Cliffs",
+      "subtitle": "TimeMoat",
+      "description": "Inspect 8 official OEM warranty and tariff PDF vaults with SHA-256 provenance",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.10.2",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
