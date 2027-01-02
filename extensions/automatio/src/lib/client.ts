@@ -67,7 +67,9 @@ export function toWebAddress(text: string | undefined): string | undefined {
   if (!URL.canParse(address)) return undefined;
   const url = new URL(address);
   const isWeb = url.protocol === "https:" || url.protocol === "http:";
-  return isWeb && url.hostname.includes(".") ? url.href : undefined;
+  // An email address, or an address that carries a login, must never leave this computer.
+  const hasLogin = url.username !== "" || url.password !== "";
+  return isWeb && !hasLogin && url.hostname.includes(".") ? url.href : undefined;
 }
 
 type ClientOptions = {
@@ -214,9 +216,10 @@ export function createClient({ apiKey, fetch: send = fetch, sleep = pause }: Cli
 
     searchWeb: async (options: { query: string; country?: string; language?: string }, signal?: AbortSignal) => {
       const data = await tool<{ results?: SearchResult[] }>("web_search", options, signal);
-      return (data.results ?? [])
-        .filter((result) => toWebAddress(result.url))
-        .map(({ title, url, description, date }) => ({ title, url, description, date }));
+      return (data.results ?? []).flatMap(({ title, url: found, description, date }) => {
+        const url = toWebAddress(found);
+        return url ? [{ title, url, description, date }] : [];
+      });
     },
 
     readPage: (url: string, signal?: AbortSignal) => tool<WebPage>("web_read_url", { url }, signal),

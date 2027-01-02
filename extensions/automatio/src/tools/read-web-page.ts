@@ -11,7 +11,7 @@ type Input = {
 
 export default async function (input: Input) {
   const url = toWebAddress(input.url);
-  if (!url) throw new Error(`"${input.url}" is not a web address.`);
+  if (!url) throw new Error("This needs the address of a public web page, without an email address or a login in it.");
   const { title, content } = await getClient().readPage(url);
   return { url, title, content: content.slice(0, MAX_CHARACTERS), truncated: content.length > MAX_CHARACTERS };
 }
