@@ -5,6 +5,7 @@
   "description": "Count tokens in selected text or clipboard content with OpenAI encodings like o200k_base (GPT-4o) and cl100k_base (GPT-4).",
   "icon": "extension-icon.png",
   "author": "ashleymavericks",
+  "contributors": ["0xdhrv"],
   "license": "MIT",
   "categories": [
     "Developer Tools"

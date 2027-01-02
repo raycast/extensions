@@ -5,14 +5,15 @@ import {
   Icon,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
+import { Effect, Result } from "effect";
 import { useMemo, useState } from "react";
 import { parseTags } from "teak-sdk";
-import type { RaycastCard } from "../lib/api";
+import type { RaycastCard, UpdateCardInput } from "../lib/api";
 import {
   getRecoveryHint,
   getUserFacingErrorMessage,
+  runTeak,
   updateCard,
 } from "../lib/api";
 import { hiddenAfterTaggingMessage, newlyHiddenTag } from "../lib/hiddenTags";
@@ -22,6 +23,7 @@ import {
   paletteHexes,
   parsePaletteHexList,
 } from "../lib/paletteColors";
+import { usePushedView } from "../lib/usePushedView";
 
 interface EditCardFormProps {
   card: RaycastCard;
@@ -40,7 +42,7 @@ interface EditCardFormValues {
 const EDITABLE_CONTENT_TYPES = new Set(["text", "quote"]);
 
 export function EditCardForm({ card, onCardUpdated }: EditCardFormProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [colorsError, setColorsError] = useState<string | undefined>();
 
@@ -57,75 +59,98 @@ export function EditCardForm({ card, onCardUpdated }: EditCardFormProps) {
     [card.aiTags, card.content, card.notes, card.tags],
   );
 
-  const handleSubmit = async (values: EditCardFormValues) => {
-    if (isSubmitting) {
-      return;
-    }
+  const handleSubmit = (values: EditCardFormValues) =>
+    runTeak(
+      Effect.gen(function* () {
+        if (isSubmitting) {
+          return;
+        }
 
-    const added = parsePaletteHexList(values.addColors);
-    const removeColors = isPalette
-      ? currentHexes.filter((hex) => !(values.colors ?? []).includes(hex))
-      : [];
-    const addColors = added.hexes.filter(
-      (hex) => !currentHexes.includes(hex) || removeColors.includes(hex),
+        const added = parsePaletteHexList(values.addColors);
+        const removeColors = isPalette
+          ? currentHexes.filter((hex) => !(values.colors ?? []).includes(hex))
+          : [];
+        const addColors = added.hexes.filter(
+          (hex) => !currentHexes.includes(hex) || removeColors.includes(hex),
+        );
+        if (isPalette) {
+          const problem = explainPaletteEdit(currentHexes, {
+            add: addColors,
+            invalid: added.invalid,
+            remove: removeColors,
+          });
+          setColorsError(problem ?? undefined);
+          if (problem) {
+            return;
+          }
+        }
+
+        // Only what changed here is sent: the card may have new tags or a new
+        // note from somewhere else since this form opened.
+        const removeAiTags = card.aiTags.filter(
+          (tag) => !values.aiTags.includes(tag),
+        );
+        const notes = values.notes.trim();
+        const tags = parseTags(values.tags) ?? [];
+        const changes: UpdateCardInput = {
+          ...(canEditContent && values.content !== card.content
+            ? { content: values.content }
+            : {}),
+          ...(notes === initialValues.notes.trim()
+            ? {}
+            : { notes: notes || null }),
+          ...(tags.join() === (parseTags(initialValues.tags) ?? []).join()
+            ? {}
+            : { tags }),
+          ...(removeAiTags.length > 0 ? { removeAiTags } : {}),
+          ...(removeColors.length > 0 ? { removeColors } : {}),
+          ...(addColors.length > 0 ? { addColors } : {}),
+        };
+        if (Object.keys(changes).length === 0) {
+          pop();
+          return;
+        }
+
+        setIsSubmitting(true);
+        yield* Effect.gen(function* () {
+          const toast = yield* Effect.promise(() =>
+            showToast({
+              style: Toast.Style.Animated,
+              title: "Saving card changes...",
+            }),
+          );
+
+          const outcome = yield* Effect.result(updateCard(card.id, changes));
+          if (Result.isSuccess(outcome)) {
+            const updated = outcome.success;
+            onCardUpdated(updated);
+            toast.style = Toast.Style.Success;
+            toast.title = "Card updated";
+            const hiddenTag = newlyHiddenTag(card.tags, updated.tags);
+            if (hiddenTag) {
+              toast.message = hiddenAfterTaggingMessage(hiddenTag);
+            }
+            pop();
+          } else {
+            const error = outcome.failure;
+            toast.style = Toast.Style.Failure;
+            toast.title = "Update failed";
+            const hint = getRecoveryHint(error);
+            toast.message = hint
+              ? `${getUserFacingErrorMessage(error)} ${hint}`
+              : getUserFacingErrorMessage(error);
+          }
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              setIsSubmitting(false);
+            }),
+          ),
+        );
+      }),
+      "interactive",
+      openedIn,
     );
-    if (isPalette) {
-      const problem = explainPaletteEdit(currentHexes, {
-        add: addColors,
-        invalid: added.invalid,
-        remove: removeColors,
-      });
-      setColorsError(problem ?? undefined);
-      if (problem) {
-        return;
-      }
-    }
-
-    setIsSubmitting(true);
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Saving card changes...",
-    });
-
-    try {
-      const removeAiTags = card.aiTags.filter(
-        (tag) => !values.aiTags.includes(tag),
-      );
-      const content =
-        canEditContent && values.content !== card.content
-          ? values.content
-          : undefined;
-      const updated = await updateCard(
-        card.id,
-        {
-          content,
-          notes: values.notes.trim() ? values.notes.trim() : null,
-          removeAiTags: removeAiTags.length > 0 ? removeAiTags : undefined,
-          removeColors: removeColors.length > 0 ? removeColors : undefined,
-          addColors: addColors.length > 0 ? addColors : undefined,
-          tags: parseTags(values.tags) ?? [],
-        },
-        "interactive",
-      );
-      onCardUpdated(updated);
-      toast.style = Toast.Style.Success;
-      toast.title = "Card updated";
-      const hiddenTag = newlyHiddenTag(card.tags, updated.tags);
-      if (hiddenTag) {
-        toast.message = hiddenAfterTaggingMessage(hiddenTag);
-      }
-      pop();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Update failed";
-      const hint = getRecoveryHint(error);
-      toast.message = hint
-        ? `${getUserFacingErrorMessage(error)} ${hint}`
-        : getUserFacingErrorMessage(error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <Form
