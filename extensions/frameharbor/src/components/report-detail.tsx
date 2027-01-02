@@ -1,7 +1,8 @@
-import { List } from "@raycast/api";
+import { Color, Icon, List } from "@raycast/api";
 import type { Layout, ReportSummary } from "../cli/documents";
 import {
   escapeMarkdown,
+  formatCount,
   formatDateTime,
   formatDuration,
   formatFiles,
@@ -10,15 +11,17 @@ import {
   shortPath,
 } from "../lib/format";
 import { layoutLabel } from "../lib/layouts";
-import { OUTCOMES, outcomeSentence } from "../lib/outcomes";
+import { hasAddedFiles, outcomeSentence, reportOutcome } from "../lib/outcomes";
 
 const { Label, TagList, Separator } = List.Item.Detail.Metadata;
 
 export function ReportDetail({ report, presets }: { report: ReportSummary; presets: Layout[] }) {
-  const outcome = OUTCOMES[report.outcome];
+  const outcome = reportOutcome(report);
+  const added = report.added_files ?? 0;
+  const showDetailBanner = report.outcome !== "verified" || hasAddedFiles(report);
   return (
     <List.Item.Detail
-      markdown={report.outcome === "verified" ? undefined : escapeMarkdown(outcomeSentence(report))}
+      markdown={showDetailBanner ? escapeMarkdown(outcomeSentence(report)) : undefined}
       metadata={
         <List.Item.Detail.Metadata>
           <TagList title="Outcome">
@@ -28,6 +31,13 @@ export function ReportDetail({ report, presets }: { report: ReportSummary; prese
           <Label title="Camera" text={oneLine(report.source.camera ?? "Unknown")} />
           {report.name && <Label title="Shoot Name" text={oneLine(report.name)} />}
           <Label title="Files" text={formatFiles(report.totals)} />
+          {added > 0 && (
+            <Label
+              title="Added During Copy"
+              icon={{ source: Icon.Warning, tintColor: Color.Orange }}
+              text={`${formatCount(added, "file")} not copied`}
+            />
+          )}
           <Separator />
           {report.destinations.map((destination) => (
             <Label key={destination.path} title={shortPath(destination.path)} text={destinationText(destination)} />

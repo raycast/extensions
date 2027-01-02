@@ -95,6 +95,7 @@ const summaryFields = {
   totals: object({ files: number, bytes: number, verified: number, existing: number, failed: number }),
   bytes_per_sec: nullable(number),
   ejected: boolean,
+  added_files: nullable(number),
 };
 
 export const historyDocument = object({ reports: array(object(summaryFields)) });

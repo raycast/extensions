@@ -18,24 +18,39 @@ export function groupByDay(reports: ReportSummary[], now: Date): HistoryDay[] {
   return days;
 }
 
-export type FileStatus = "failed" | "verified" | "existing";
+export type FileStatus = "failed" | "incomplete" | "verified" | "existing";
 
-/** A file is only as good as its worst copy. */
-export function fileStatus({ copies }: ReportFile): FileStatus {
-  if (copies.length === 0 || copies.some(({ status }) => status === "failed")) return "failed";
-  return copies.some(({ status }) => status === "verified") ? "verified" : "existing";
+export function coveredDestinations({ copies }: ReportFile): number {
+  return new Set(copies.filter(({ status }) => status !== "failed").map(({ destination }) => destination)).size;
 }
 
-export function failuresFirst(files: ReportFile[]): ReportFile[] {
-  const isFailed = (file: ReportFile) => fileStatus(file) === "failed";
-  return [...files.filter(isFailed), ...files.filter((file) => !isFailed(file))];
+/** A file is only as good as its worst copy, and only complete when every destination has it. */
+export function fileStatus(file: ReportFile, expectedDestinations: number): FileStatus {
+  if (file.copies.some(({ status }) => status === "failed")) return "failed";
+  if (file.copies.length === 0 || coveredDestinations(file) < expectedDestinations) return "incomplete";
+  return file.copies.some(({ status }) => status === "verified") ? "verified" : "existing";
 }
 
-export function searchFiles(files: ReportFile[], query: string): ReportFile[] {
+const STATUS_ORDER: Record<FileStatus, number> = {
+  failed: 0,
+  incomplete: 1,
+  verified: 2,
+  existing: 2,
+};
+
+export function failuresFirst(files: ReportFile[], expectedDestinations: number): ReportFile[] {
+  return [...files].sort(
+    (a, b) => STATUS_ORDER[fileStatus(a, expectedDestinations)] - STATUS_ORDER[fileStatus(b, expectedDestinations)],
+  );
+}
+
+export function searchFiles(files: ReportFile[], query: string, expectedDestinations: number): ReportFile[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return files;
   return files.filter((file) => {
-    const text = `${file.path} ${file.kind} ${fileStatus(file)}`.toLowerCase();
+    const status = fileStatus(file, expectedDestinations);
+    const extra = status === "incomplete" ? (coveredDestinations(file) > 0 ? "partial" : "not copied") : "";
+    const text = `${file.path} ${file.kind} ${status} ${extra}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }

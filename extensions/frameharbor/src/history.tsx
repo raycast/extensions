@@ -10,7 +10,7 @@ import { reportUrl, useAppInstalled } from "./lib/app";
 import { showError } from "./lib/feedback";
 import { formatCount, formatDateTime, oneLine, placeName } from "./lib/format";
 import { groupByDay } from "./lib/history";
-import { OUTCOMES, summaryText } from "./lib/outcomes";
+import { reportOutcome, summaryText } from "./lib/outcomes";
 import { useVerify } from "./lib/use-verify";
 import { openFolder } from "./lib/volumes";
 
@@ -43,14 +43,14 @@ function HistoryList({ cli }: { cli: Cli }) {
   );
 
   const renderReport = (report: ReportSummary) => {
-    const { label, icon, color } = OUTCOMES[report.outcome];
+    const { label, icon, color } = reportOutcome(report);
     return (
       <List.Item
         key={report.job_id}
         id={report.job_id}
         icon={{ source: icon, tintColor: color }}
         title={oneLine(report.name ?? report.source.name)}
-        keywords={[label, report.source.name, ...(report.source.camera?.split(" ") ?? [])]}
+        keywords={[label, report.outcome, report.source.name, ...(report.source.camera?.split(" ") ?? [])]}
         accessories={[{ date: report.finished_at, tooltip: `${label}, ${formatDateTime(report.finished_at)}` }]}
         detail={<ReportDetail report={report} presets={presets} />}
         actions={

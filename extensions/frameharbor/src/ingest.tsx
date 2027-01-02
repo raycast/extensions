@@ -15,7 +15,7 @@ import { WithCli } from "./components/with-cli";
 import { sourceUrl, useAppInstalled } from "./lib/app";
 import { showError, showIngestStarted, withToast } from "./lib/feedback";
 import { formatBytes, formatDateTime, oneLine } from "./lib/format";
-import { OUTCOMES, outcomeSentence } from "./lib/outcomes";
+import { endedJobToast, OUTCOMES } from "./lib/outcomes";
 import { buildSections, progressParts } from "./lib/rows";
 import type { SourceRow, TrackedJob } from "./lib/rows";
 import { useLiveSources } from "./lib/use-live-sources";
@@ -71,18 +71,9 @@ function IngestList({ cli, initialPath }: { cli: Cli; initialPath?: string }) {
       await showToast({ style: Toast.Style.Failure, title: `The ingest of ${name} stopped without a report` });
       return;
     }
-    const { outcome, totals } = report;
-    const isExpected = outcome === "verified" || outcome === "cancelled";
-    const nothingCopied = totals.files > 0 && totals.existing === totals.files;
+    const toast = endedJobToast(report, sourceName);
     await showToast({
-      style: isExpected ? Toast.Style.Success : Toast.Style.Failure,
-      title:
-        outcome !== "verified"
-          ? `Ingest of ${name}: ${outcome}`
-          : nothingCopied
-            ? `${name} was already copied`
-            : `${name} is copied and verified`,
-      message: outcomeSentence(report),
+      ...toast,
       primaryAction: { title: "Show Files", onAction: () => push(<ReportFiles cli={cli} jobId={jobId} />) },
     });
   }
