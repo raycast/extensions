@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AI2ROOT MCP Server] - 2027-01-02
+## [Add AI2ROOT MCP Server] - {PR_MERGE_DATE}
 
 - Add AI2ROOT to the official registry: read-only CVE, CISA KEV, EPSS and patch-state lookup for AI-stack components, MCP tooling and host-compromise CVEs. Local stdio server, MIT, no account or API key for catalog lookups; three component scans are free per install, then AI2ROOT Pro. No filesystem, shell or write tools, and no exploit code hosted.
 
