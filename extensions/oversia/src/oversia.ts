@@ -26,6 +26,7 @@ export type Ask = {
   id: string;
   answer: "go_ahead" | "wait" | "no";
   answered_by: "yes" | "no" | null;
+  expired?: boolean;
   asked_person?: boolean;
   answered_at?: string | null;
   what?: string;

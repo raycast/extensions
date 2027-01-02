@@ -5,6 +5,7 @@ import { Ask, listAsks, money, when } from "./oversia";
 function badge(a: Ask): List.Item.Accessory {
   if (a.answered_by === "yes") return { tag: { value: "Yes", color: Color.Green } };
   if (a.answered_by === "no") return { tag: { value: "No", color: Color.Red } };
+  if (a.expired) return { tag: { value: "No Answer in Time", color: Color.SecondaryText } };
   return { tag: { value: "Waiting", color: Color.Orange } };
 }
 

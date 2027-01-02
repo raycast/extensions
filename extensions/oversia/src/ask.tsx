@@ -15,7 +15,9 @@ function Result({ ask }: { ask: Ask }) {
     head,
     "",
     `**${ask.what ?? ""}**`,
+    "",
     money(ask) ? `Amount: ${money(ask)}` : "",
+    "",
     ...(ask.reasons ?? []).map((r) => `- ${r}`),
   ];
   return (
