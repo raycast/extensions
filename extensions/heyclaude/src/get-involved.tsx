@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, Color } from "@raycast/api";
 import { buildPostJobUrl } from "./jobs-feed";
 import {
   DISCORD_URL,
@@ -24,9 +24,9 @@ type LinkItem = {
 const items: LinkItem[] = [
   {
     id: "newsletter",
-    section: "Stay Updated",
-    title: "Subscribe to Newsletter",
-    subtitle: "Occasional launch notes and curated AI workflow drops.",
+    section: "Community",
+    title: "Subscribe to the Weekly Brief",
+    subtitle: "Get the Weekly Brief by email.",
     url: `${HEYCLAUDE_URL}/?newsletter=1`,
     icon: Icon.Envelope,
     quicklinkName: "HeyClaude Newsletter",
@@ -48,6 +48,14 @@ const items: LinkItem[] = [
     url: RAYCAST_STORE_URL,
     icon: Icon.AppWindow,
     quicklinkName: "HeyClaude Raycast",
+  },
+  {
+    id: "advertise",
+    section: "Support the Project",
+    title: "Sponsor HeyClaude",
+    subtitle: "Explore labeled placements and contact the team.",
+    url: `${HEYCLAUDE_URL}/advertise`,
+    icon: Icon.Megaphone,
   },
   {
     id: "submit",
@@ -78,7 +86,7 @@ const items: LinkItem[] = [
   },
   {
     id: "jobs",
-    section: "Jobs",
+    section: "Contribute",
     title: "Post a Job",
     subtitle: "Submit an AI, Claude, MCP, or agent role for review.",
     url: buildPostJobUrl(),
@@ -132,7 +140,7 @@ const items: LinkItem[] = [
   },
   {
     id: "creator",
-    section: "Creator",
+    section: "Community",
     title: "Follow JSONbored",
     subtitle: "Follow the creator for project updates.",
     url: X_URL,
@@ -145,7 +153,7 @@ export default function Command() {
   const sections = [...new Set(items.map((item) => item.section))];
 
   return (
-    <List searchBarPlaceholder="Search HeyClaude links, contribution paths, and support options...">
+    <List searchBarPlaceholder="Find a HeyClaude link…">
       {sections.map((section) => (
         <List.Section key={section} title={section}>
           {items
@@ -156,8 +164,18 @@ export default function Command() {
                 <List.Item
                   key={item.id}
                   title={item.title}
-                  subtitle={item.subtitle}
-                  icon={item.icon}
+                  keywords={[item.subtitle, item.section]}
+                  accessories={[
+                    {
+                      text: new URL(item.url).hostname.replace(/^www\./, ""),
+                      tooltip: item.subtitle,
+                    },
+                  ]}
+                  icon={{
+                    source: item.icon,
+                    tintColor:
+                      item.section === "Contribute" ? Color.Green : Color.Blue,
+                  }}
                   actions={
                     <ActionPanel>
                       <Action.OpenInBrowser

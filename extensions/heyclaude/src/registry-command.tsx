@@ -1,17 +1,19 @@
+import SubmitContent from "./submit-content";
+import GetInvolved from "./get-involved";
+import { previewTitle, entryOverview } from "./preview";
+import { InstallActions } from "./install-actions";
 import {
   Action,
   ActionPanel,
-  Alert,
   Cache,
   Clipboard,
-  Color,
   Icon,
   Keyboard,
   List,
   LocalStorage,
+  type LaunchProps,
   PopToRootType,
   Toast,
-  confirmAlert,
   getPreferenceValues,
   showHUD,
   showToast,
@@ -23,14 +25,13 @@ import {
   FAVORITES_KEY,
   absoluteDataUrl,
   buildEntrySummary,
-  buildInstallNotesSummary,
-  normalizeNotes,
   buildContributeEntryUrl,
   buildSuggestChangeUrl,
   categoryLabel,
   entryHasConfigSnippet,
   entryHasInstallCommand,
   entryKey,
+  appendSearchPage,
   filterEntriesBySearchText,
   parseFavoriteKeys,
   resolveConfiguredFeedUrl,
@@ -50,13 +51,16 @@ import {
   loadEntrySnippet,
 } from "./runtime";
 import { markdownLink, withRaycastUtm } from "./links";
-import { entryDetailMetadata } from "./raycast-ui";
+import {
+  entryDetailMetadata,
+  resourceAccessories,
+  raycastEntryIcon,
+  categoryIcon,
+  useListLayout,
+} from "./raycast-ui";
 import {
   MCP_INSTALL_TARGETS,
   buildMcpInstallPlan,
-  installMcpServer,
-  mcpServerExists,
-  resolveMcpCli,
   type McpInstallTargetId,
 } from "./mcp-installer";
 
@@ -64,17 +68,6 @@ const cache = new Cache();
 const SEARCH_PAGE_SIZE = 20;
 const SERVER_SEARCH_UNAVAILABLE_MESSAGE =
   "Search is temporarily unavailable. Try again shortly.";
-type CliMcpInstallTargetId = Extract<
-  McpInstallTargetId,
-  "claude-code" | "codex"
->;
-
-function isCliMcpInstallTargetId(
-  targetId: McpInstallTargetId,
-): targetId is CliMcpInstallTargetId {
-  return targetId === "claude-code" || targetId === "codex";
-}
-
 type RegistryCommandOptions = {
   fixedCategory?: string;
   searchPlaceholder?: string;
@@ -90,19 +83,6 @@ type ServerSearchState = {
   nextOffset: number | null;
   isLoading: boolean;
   error?: string;
-};
-
-const categoryIcons: Record<string, Icon> = {
-  agents: Icon.Person,
-  mcp: Icon.Network,
-  tools: Icon.AppWindow,
-  skills: Icon.Hammer,
-  rules: Icon.TextDocument,
-  commands: Icon.Terminal,
-  hooks: Icon.Bolt,
-  guides: Icon.Book,
-  collections: Icon.Folder,
-  statuslines: Icon.BarChart,
 };
 
 type RegistrySearchFilters = {
@@ -131,45 +111,6 @@ const advancedFilterOptions = [
   { value: "privacy:true", title: "Has Privacy Notes" },
 ];
 
-function hostFromUrl(value?: string) {
-  const trimmed = String(value || "").trim();
-  if (!trimmed) return "";
-  try {
-    return new URL(trimmed).hostname.replace(/^www\./, "").toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
-function raycastEntryIcon(entry: RaycastEntry, feedUrl: string) {
-  const brandIconUrl = String(entry.brandIconUrl || "").trim();
-  if (brandIconUrl) return { source: absoluteDataUrl(brandIconUrl, feedUrl) };
-
-  const fallbackDomain =
-    entry.brandDomain ||
-    hostFromUrl(entry.repoUrl) ||
-    hostFromUrl(entry.documentationUrl);
-  if (fallbackDomain) {
-    return {
-      source: absoluteDataUrl(
-        `/api/brand-assets/icon/${fallbackDomain}`,
-        feedUrl,
-      ),
-    };
-  }
-
-  const fallbackIcon = categoryIcons[entry.category] ?? Icon.Document;
-  const fallbackColor =
-    entry.category === "mcp"
-      ? Color.Blue
-      : entry.category === "skills"
-        ? Color.Green
-        : entry.category === "hooks"
-          ? Color.Orange
-          : Color.SecondaryText;
-  return { source: fallbackIcon, tintColor: fallbackColor };
-}
-
 function getConfiguredFeed() {
   return {
     feedUrl: resolveConfiguredFeedUrl(getPreferenceValues<Preferences>()),
@@ -196,53 +137,10 @@ async function persistFavorites(favorites: Set<string>) {
   await LocalStorage.setItem(FAVORITES_KEY, serializeFavoriteKeys(favorites));
 }
 
-function metadataAccessories(entry: RaycastEntry, isFavorite: boolean) {
-  const accessories: List.Item.Accessory[] = [];
-
-  if (isFavorite) {
-    accessories.push({
-      icon: { source: Icon.Star, tintColor: Color.Yellow },
-      tooltip: "Favorite",
-    });
-  }
-  if (entry.downloadTrust === "first-party") {
-    accessories.push({
-      icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-      tooltip: "First-party package",
-    });
-  }
-  if (entry.installable || entry.hasConfigSnippet || entry.hasInstallCommand) {
-    accessories.push({
-      icon: { source: Icon.Download, tintColor: Color.Blue },
-      tooltip: "Installable — has an install command or config snippet",
-    });
-  }
-  if (entry.trustSignals?.sourceStatus === "available" || entry.repoUrl) {
-    accessories.push({
-      icon: { source: Icon.Shield, tintColor: Color.Green },
-      tooltip: "Source-backed",
-    });
-  }
-  if (
-    entry.trustSignals?.hasSafetyNotes ||
-    entry.trustSignals?.hasPrivacyNotes ||
-    entry.safetyNotes?.length ||
-    entry.privacyNotes?.length
-  ) {
-    accessories.push({
-      icon: { source: Icon.ExclamationMark, tintColor: Color.Orange },
-      tooltip: "Has safety / privacy notes — review before installing",
-    });
-  }
-
-  return accessories;
-}
-
 function fixedCategoryOptions(category: string) {
   return [
     { value: "all", title: `All ${categoryLabel(category)}` },
     { value: "favorites", title: "Favorites" },
-    ...advancedFilterOptions,
   ];
 }
 
@@ -368,13 +266,22 @@ function createEmptyServerSearchState(): ServerSearchState {
 }
 
 export function createRegistryCommand(options: RegistryCommandOptions = {}) {
-  return function RegistryCommand() {
-    const configuredFeed = getConfiguredFeed();
-    const cachedFeed = loadCachedFeed(configuredFeed.feedUrl);
-    const [entries, setEntries] = useState<RaycastEntry[]>(cachedFeed.entries);
-    const [generatedAt, setGeneratedAt] = useState(cachedFeed.generatedAt);
+  return function RegistryCommand({
+    launchContext,
+  }: LaunchProps<{ launchContext: { key?: string; category?: string } }>) {
+    const [selected, setSelected] = useState(launchContext?.key);
+    const paging = useRef<AbortController | null>(null);
+    const { details, toggle } = useListLayout();
+    const [configuredFeed] = useState(getConfiguredFeed);
+    const [{ entries }, setFeed] = useState(() =>
+      loadCachedFeed(configuredFeed.feedUrl),
+    );
     const [isLoading, setIsLoading] = useState(entries.length === 0);
-    const [filter, setFilter] = useState("all");
+    const [filter, setFilter] = useState(
+      !options.fixedCategory && launchContext?.category === "mcp"
+        ? "mcp"
+        : "all",
+    );
     const [favorites, setFavorites] = useState<Set<string>>(new Set());
     const [searchText, setSearchText] = useState("");
     const [serverSearch, setServerSearch] = useState<ServerSearchState>(
@@ -394,8 +301,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
           feedUrl: configuredFeed.feedUrl,
         });
         entriesCountRef.current = nextFeed.entries.length;
-        setEntries(nextFeed.entries);
-        setGeneratedAt(nextFeed.generatedAt);
+        setFeed(nextFeed);
         if (showSuccess) {
           const isCurrent = nextFeed.refreshStatus === "unchanged";
           const isStale = nextFeed.refreshStatus === "stale";
@@ -462,11 +368,14 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       normalizedSearchText.length > 0 && filter !== "favorites";
 
     useEffect(() => {
+      paging.current?.abort();
+      paging.current = null;
       if (!canUseServerSearch) {
         setServerSearch(createEmptyServerSearchState());
         return;
       }
 
+      const request = new AbortController();
       let cancelled = false;
       const timeout = setTimeout(() => {
         setServerSearch((previous) => ({
@@ -484,6 +393,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
 
         fetchRegistrySearch({
           query: normalizedSearchText,
+          signal: request.signal,
           ...resolvedFilter.search,
           limit: SEARCH_PAGE_SIZE,
         })
@@ -519,6 +429,8 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       return () => {
         cancelled = true;
         clearTimeout(timeout);
+        request.abort();
+        paging.current?.abort();
       };
     }, [
       canUseServerSearch,
@@ -532,11 +444,15 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       if (
         !canUseServerSearch ||
         serverSearch.isLoading ||
+        paging.current ||
+        serverSearch.status !== "ready" ||
         serverSearch.nextOffset === null
       ) {
         return;
       }
 
+      const controller = new AbortController();
+      paging.current = controller;
       const requestQuery = normalizedSearchText;
       const requestCategory = searchCategory;
       const requestFilterKey = searchFilterKey;
@@ -554,23 +470,28 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       try {
         const result = await fetchRegistrySearch({
           query: requestQuery,
+          signal: controller.signal,
           ...resolvedFilter.search,
           limit: SEARCH_PAGE_SIZE,
           offset: requestOffset,
         });
+        if (result.nextOffset !== null && result.nextOffset <= requestOffset)
+          throw new Error("Invalid search page.");
+        if (controller.signal.aborted) return;
         setServerSearch((previous) =>
           isStaleResponse(previous)
             ? previous
             : {
                 ...previous,
                 status: "ready",
-                entries: [...previous.entries, ...result.entries],
+                entries: appendSearchPage(previous.entries, result.entries),
                 total: result.total,
                 nextOffset: result.nextOffset,
                 isLoading: false,
               },
         );
       } catch (error) {
+        if (controller.signal.aborted) return;
         setServerSearch((previous) =>
           isStaleResponse(previous)
             ? previous
@@ -581,17 +502,37 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                 error: error instanceof Error ? error.message : String(error),
               },
         );
+        await showFailureToast(error, {
+          title: "Could not load more results",
+          message: "Retry from the action panel.",
+        });
+      } finally {
+        if (paging.current === controller) paging.current = null;
       }
     }
 
-    const categoryOptions = useMemo(() => {
-      if (options.fixedCategory)
-        return fixedCategoryOptions(options.fixedCategory);
-      const categories = sortedCategoryOptions(entries);
+    const categoryGroups = useMemo(() => {
+      const categories = options.fixedCategory
+        ? fixedCategoryOptions(options.fixedCategory)
+        : sortedCategoryOptions(entries);
       const [all, favorites, ...rest] = categories;
-      return [all, favorites, ...advancedFilterOptions, ...rest].filter(
-        Boolean,
-      );
+      const group = (title: string, keys: string[]) => ({
+        title,
+        items: keys.flatMap((key) => rest.filter((item) => item.value === key)),
+      });
+      return [
+        { title: "Library", items: [all, favorites] },
+        group("Core resources", [
+          "mcp",
+          "skills",
+          "hooks",
+          "agents",
+          "commands",
+        ]),
+        group("Claude Code", ["rules", "statuslines"]),
+        group("Learn and explore", ["guides", "collections", "tools"]),
+        { title: "Filters", items: advancedFilterOptions },
+      ].filter((g) => g.items.length);
     }, [entries, options.fixedCategory]);
     const localEntries = useMemo(
       () =>
@@ -612,8 +553,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       serverSearch.query === normalizedSearchText &&
       serverSearch.category === searchCategory &&
       serverSearch.filterKey === searchFilterKey &&
-      serverSearch.status === "ready" &&
-      !serverSearch.error;
+      serverSearch.status === "ready";
     const displayedEntries = isCurrentServerSearch
       ? serverSearch.entries
       : localSearchEntries;
@@ -779,99 +719,6 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
       }
     }
 
-    async function installMcp(
-      entry: RaycastEntry,
-      targetId: McpInstallTargetId,
-    ) {
-      const target = MCP_INSTALL_TARGETS.find(({ id }) => id === targetId);
-      if (!target) return;
-      const toast = await showToast({
-        style: Toast.Style.Animated,
-        title: `Preparing ${target.label} install`,
-        message: entry.title,
-      });
-      try {
-        const detail = await loadEntryDetail({
-          entry,
-          cache,
-          feedUrl: configuredFeed.feedUrl,
-        });
-        const plan = buildMcpInstallPlan(targetId, entry, detail);
-        const warningSummary = plan.envPlaceholders.length
-          ? `\n\nEnvironment placeholders: ${plan.envPlaceholders
-              .slice(0, 4)
-              .join(", ")}${plan.envPlaceholders.length > 4 ? ", ..." : ""}`
-          : "";
-        // Surface the entry's disclosed safety/privacy notes before the user
-        // commits to writing config or running a server process. Prefer the
-        // richer detail payload, but only when it has meaningful (non-blank)
-        // notes — otherwise fall back to the compact list entry.
-        const pickNotes = (primary?: string[], fallback?: string[]) =>
-          normalizeNotes(primary).length ? primary : fallback;
-        const notesSummary = buildInstallNotesSummary(
-          pickNotes(detail.safetyNotes, entry.safetyNotes),
-          pickNotes(detail.privacyNotes, entry.privacyNotes),
-        );
-        const configPreview = `\n\nServer to install:\n${plan.serverPreview}`;
-        const installSummary =
-          plan.installKind === "cli"
-            ? `This will add a ${plan.scopeLabel}-scoped MCP server through the ${target.label} CLI.`
-            : `This will update your ${plan.scopeLabel} ${target.label} MCP config and create a backup before replacing an existing server.`;
-        const confirmed = await confirmAlert({
-          title: `Install ${plan.name} in ${target.label}?`,
-          message: `${installSummary}${configPreview}${notesSummary}${warningSummary}`,
-          primaryAction: { title: "Install" },
-          dismissAction: { title: "Cancel" },
-        });
-        if (!confirmed) {
-          toast.style = Toast.Style.Success;
-          toast.title = "Install cancelled";
-          toast.message = entry.title;
-          return;
-        }
-
-        const cliPath =
-          plan.installKind === "cli" && isCliMcpInstallTargetId(targetId)
-            ? await resolveMcpCli(targetId)
-            : undefined;
-        const exists = await mcpServerExists(plan, { cliPath });
-        let replaceExisting = false;
-        if (exists && plan.installKind === "cli") {
-          throw new Error(
-            `${target.label} already has an MCP server with this name. Manage it in ${target.label}.`,
-          );
-        }
-        if (exists) {
-          replaceExisting = await confirmAlert({
-            title: `Replace existing ${plan.name}?`,
-            message: `${target.label} already has an MCP server with this name. Replace it with the HeyClaude config?`,
-            primaryAction: {
-              title: "Replace",
-              style: Alert.ActionStyle.Destructive,
-            },
-            dismissAction: { title: "Cancel" },
-          });
-          if (!replaceExisting) {
-            toast.style = Toast.Style.Success;
-            toast.title = "Install cancelled";
-            toast.message = `${plan.name} already exists`;
-            return;
-          }
-        }
-
-        await installMcpServer(plan, { replaceExisting, cliPath });
-        await visitItem(entry);
-        toast.style = Toast.Style.Success;
-        toast.title = `Installed in ${target.label}`;
-        toast.message = plan.name;
-      } catch (error) {
-        toast.style = Toast.Style.Failure;
-        toast.title = `${target.label} install failed`;
-        toast.message =
-          error instanceof Error ? error.message : "Unknown install error";
-      }
-    }
-
     async function toggleFavorite(entry: RaycastEntry) {
       const key = entryKey(entry);
       const next = new Set(favorites);
@@ -911,8 +758,24 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
     return (
       <List
         isLoading={isLoading || serverSearch.isLoading}
-        isShowingDetail
-        filtering={!canUseServerSearch}
+        isShowingDetail={details}
+        selectedItemId={selected}
+        onSelectionChange={(id) => {
+          if (id) setSelected(id);
+        }}
+        pagination={
+          isCurrentServerSearch
+            ? {
+                pageSize: SEARCH_PAGE_SIZE,
+                hasMore:
+                  serverSearch.nextOffset !== null &&
+                  !serverSearch.isLoading &&
+                  !serverSearch.error,
+                onLoadMore: () => void loadMoreSearchResults(),
+              }
+            : undefined
+        }
+        filtering={false}
         throttle
         searchText={searchText}
         onSearchTextChange={setSearchText}
@@ -926,18 +789,39 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
             value={filter}
             onChange={setFilter}
           >
-            {categoryOptions.map((option) => (
-              <List.Dropdown.Item
-                key={option.value}
-                value={option.value}
-                title={option.title}
-              />
+            {categoryGroups.map((group) => (
+              <List.Dropdown.Section key={group.title} title={group.title}>
+                {group.items.map((option) => (
+                  <List.Dropdown.Item
+                    key={option.value}
+                    icon={
+                      group.title === "Filters" || group.title === "Library"
+                        ? undefined
+                        : categoryIcon(option.value)
+                    }
+                    value={option.value}
+                    title={option.title}
+                  />
+                ))}
+              </List.Dropdown.Section>
             ))}
           </List.Dropdown>
         }
       >
         {visibleSections.map((section) => (
-          <List.Section key={section.title} title={section.title}>
+          <List.Section
+            key={section.title}
+            title={section.title}
+            subtitle={
+              section === visibleSections[0]
+                ? String(
+                    isCurrentServerSearch
+                      ? serverSearch.total
+                      : visibleEntries.length,
+                  )
+                : undefined
+            }
+          >
             {section.entries.map((entry) => {
               const isFavorite = favorites.has(entryKey(entry));
               const hasInstallCommand = entryHasInstallCommand(entry);
@@ -949,15 +833,17 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                     )
                   : [];
               const canInstallMcp = installTargets.length > 0;
-              const sourceUrl = entry.repoUrl || entry.documentationUrl;
+              const sourceUrl = entry.repoUrl;
               const webUrl = withRaycastUtm(entry.webUrl, "registry-entry");
 
               return (
                 <List.Item
+                  id={entryKey(entry)}
                   key={entryKey(entry)}
-                  title={entry.title}
-                  subtitle={categoryLabel(entry.category)}
+                  title={{ value: previewTitle(entry), tooltip: entry.title }}
+                  subtitle={details ? undefined : categoryLabel(entry.category)}
                   keywords={[
+                    entry.title,
                     entry.category,
                     categoryLabel(entry.category),
                     entry.brandName || "",
@@ -966,16 +852,26 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                     ...entry.tags,
                   ].filter(Boolean)}
                   icon={raycastEntryIcon(entry, configuredFeed.feedUrl)}
-                  accessories={metadataAccessories(entry, isFavorite)}
+                  accessories={
+                    details ? undefined : resourceAccessories(entry, isFavorite)
+                  }
                   detail={
-                    <List.Item.Detail
-                      markdown={entry.detailMarkdown}
-                      metadata={entryDetailMetadata(entry, generatedAt)}
-                    />
+                    details && (
+                      <List.Item.Detail
+                        markdown={entryOverview(entry)}
+                        metadata={entryDetailMetadata(entry, isFavorite)}
+                      />
+                    )
                   }
                   actions={
                     <ActionPanel>
                       <ActionPanel.Section title="Use">
+                        <InstallActions
+                          entry={entry}
+                          cache={cache}
+                          feedUrl={configuredFeed.feedUrl}
+                          onVisit={() => visitItem(entry)}
+                        />
                         <Action
                           title="Copy Full Asset"
                           icon={Icon.Clipboard}
@@ -988,18 +884,6 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                           shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
                           onAction={() => void pasteFullAsset(entry)}
                         />
-                        {canInstallMcp
-                          ? installTargets.map((target) => (
-                              <Action
-                                key={target.id}
-                                title={target.actionTitle}
-                                icon={Icon.Download}
-                                onAction={() =>
-                                  void installMcp(entry, target.id)
-                                }
-                              />
-                            ))
-                          : null}
                         {hasInstallCommand ? (
                           <Action
                             title="Copy Install Command"
@@ -1053,7 +937,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                           />
                         ) : null}
                       </ActionPanel.Section>
-                      <ActionPanel.Section title="Share">
+                      <ActionPanel.Submenu title="Share…" icon={Icon.Link}>
                         <Action.CopyToClipboard
                           title="Copy Canonical URL"
                           content={entry.webUrl}
@@ -1081,8 +965,8 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                             onCopy={() => void visitItem(entry)}
                           />
                         ) : null}
-                      </ActionPanel.Section>
-                      <ActionPanel.Section title="Create">
+                      </ActionPanel.Submenu>
+                      <ActionPanel.Submenu title="Create…" icon={Icon.Plus}>
                         <Action.CreateQuicklink
                           title="Create Entry Quicklink"
                           quicklink={{
@@ -1099,7 +983,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                               `https://heyclau.de/${entry.category}`,
                               "category-quicklink",
                             ),
-                            icon: categoryIcons[entry.category] ?? Icon.Link,
+                            icon: categoryIcon(entry.category).source,
                           }}
                         />
                         {hasInstallCommand ? (
@@ -1118,8 +1002,9 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                             onVisit={() => visitItem(entry)}
                           />
                         ) : null}
-                      </ActionPanel.Section>
+                      </ActionPanel.Submenu>
                       <ActionPanel.Section title="Save">
+                        {toggle}
                         <Action
                           title={
                             isFavorite ? "Remove Favorite" : "Add Favorite"
@@ -1134,7 +1019,20 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                           onAction={() => void resetRanking(entry)}
                         />
                       </ActionPanel.Section>
-                      <ActionPanel.Section title="Contribute">
+                      <ActionPanel.Submenu
+                        title="Contribute…"
+                        icon={Icon.Pencil}
+                      >
+                        <Action.Push
+                          title="Submit New Content"
+                          icon={Icon.Plus}
+                          target={<SubmitContent />}
+                        />
+                        <Action.Push
+                          title="Get Involved with HeyClaude"
+                          icon={Icon.Person}
+                          target={<GetInvolved />}
+                        />
                         <Action.OpenInBrowser
                           title="Submit Similar Entry"
                           url={buildContributeEntryUrl({
@@ -1158,12 +1056,16 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                           )}
                           icon={Icon.Person}
                         />
-                      </ActionPanel.Section>
+                      </ActionPanel.Submenu>
                       <ActionPanel.Section title="Refresh">
                         {isCurrentServerSearch &&
                         serverSearch.nextOffset !== null ? (
                           <Action
-                            title="Load More Search Results"
+                            title={
+                              serverSearch.error
+                                ? "Retry Loading Results"
+                                : "Load More Search Results"
+                            }
                             icon={Icon.Plus}
                             onAction={() => void loadMoreSearchResults()}
                           />
@@ -1196,12 +1098,15 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                   icon={Icon.ArrowClockwise}
                   onAction={() => void refreshEntries(true)}
                 />
-                <Action.OpenInBrowser
-                  title="Contribute Entry"
-                  url={buildContributeEntryUrl({
-                    category: options.fixedCategory,
-                  })}
+                <Action.Push
+                  title="Submit New Content"
                   icon={Icon.Plus}
+                  target={<SubmitContent />}
+                />
+                <Action.Push
+                  title="Get Involved with HeyClaude"
+                  icon={Icon.Person}
+                  target={<GetInvolved />}
                 />
               </ActionPanel>
             }

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "title": "HeyClaude",
-  "description": "Search, copy, and install Claude agents, MCP servers, skills, hooks, rules, commands, guides, and statuslines from HeyClaude.",
+  "description": "Search HeyClaude, install MCP servers and skills, and review Claude Code resources.",
   "icon": "icon.png",
   "author": "jsonbored",
   "platforms": [
@@ -19,7 +19,7 @@
     {
       "name": "search",
       "title": "Search HeyClaude",
-      "description": "Browse HeyClaude entries, install MCP servers in Claude Code, Codex, Cursor, or Antigravity, and copy configs or full usable assets.",
+      "description": "Find resources, review files, and install compatible MCP servers, skills and Claude Code assets.",
       "mode": "view",
       "keywords": [
         "claude",
@@ -27,7 +27,13 @@
         "agents",
         "skills",
         "hooks",
-        "commands"
+        "commands",
+        "guides",
+        "tools",
+        "rules",
+        "collections",
+        "statuslines",
+        "favorites"
       ]
     },
     {
@@ -39,7 +45,8 @@
         "agents",
         "claude",
         "ai"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-mcp",
@@ -50,7 +57,8 @@
         "mcp",
         "servers",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-tools",
@@ -61,18 +69,20 @@
         "tools",
         "ai",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-skills",
       "title": "Search Skills",
-      "description": "Browse HeyClaude agent skills and copy package guidance.",
+      "description": "Review packaged skills and install them in Claude Code or Codex.",
       "mode": "view",
       "keywords": [
         "skills",
         "agents",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-rules",
@@ -83,7 +93,8 @@
         "rules",
         "cursor",
         "agents"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-commands",
@@ -94,7 +105,8 @@
         "commands",
         "slash",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-hooks",
@@ -105,7 +117,8 @@
         "hooks",
         "claude",
         "automation"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-guides",
@@ -116,7 +129,8 @@
         "guides",
         "docs",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-collections",
@@ -127,7 +141,8 @@
         "collections",
         "curated",
         "ai"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "search-statuslines",
@@ -138,18 +153,21 @@
         "statuslines",
         "claude",
         "terminal"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "trending",
-      "title": "Trending Resources",
-      "description": "Browse trending HeyClaude resources from public registry signals.",
+      "title": "Discover HeyClaude",
+      "description": "Browse trending resources and recent updates in one place.",
       "mode": "view",
       "keywords": [
         "trending",
         "popular",
         "claude",
-        "discovery"
+        "discovery",
+        "recent",
+        "updates"
       ]
     },
     {
@@ -162,7 +180,8 @@
         "updates",
         "changelog",
         "claude"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "jobs",
@@ -188,7 +207,8 @@
         "pr",
         "github",
         "registry"
-      ]
+      ],
+      "disabledByDefault": true
     },
     {
       "name": "get-involved",
@@ -201,7 +221,8 @@
         "github",
         "jobs",
         "support"
-      ]
+      ],
+      "disabledByDefault": true
     }
   ],
   "tools": [
@@ -223,6 +244,101 @@
   },
   "preferences": [
     {
+      "name": "preferredApp",
+      "title": "Preferred App",
+      "type": "dropdown",
+      "description": "Show this app first when a compatible installer is available. You can still choose another app.",
+      "required": false,
+      "default": "choose",
+      "data": [
+        {
+          "title": "Choose Each Time",
+          "value": "choose"
+        },
+        {
+          "title": "Claude Code",
+          "value": "claude-code"
+        },
+        {
+          "title": "Codex",
+          "value": "codex"
+        },
+        {
+          "title": "Cursor",
+          "value": "cursor"
+        },
+        {
+          "title": "Antigravity",
+          "value": "antigravity"
+        }
+      ]
+    },
+    {
+      "name": "showDetails",
+      "title": "List Layout",
+      "label": "Show previews by default",
+      "description": "Toggle details at any time using the action panel.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "claudeProject",
+      "title": "Claude Code Project",
+      "description": "Project folder for agents, commands, rules, hooks and statuslines. Leave blank for personal text resources. Scripts require a project.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "claudeSkills",
+      "title": "Claude Code Skills Folder",
+      "description": "Destination for verified skills. Use a project skills folder for project scope.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "codexSkills",
+      "title": "Codex Skills Folder",
+      "description": "Destination for verified skills. Use a project skills folder for project scope.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "claudeCli",
+      "title": "Claude Code Executable",
+      "description": "Optional absolute path to the Claude Code CLI for MCP installs.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "codexCli",
+      "title": "Codex Executable",
+      "description": "Optional absolute path to the Codex CLI for MCP installs.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "cursorConfig",
+      "title": "Cursor MCP File",
+      "description": "Optional JSON file for Cursor MCP installs.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "antigravityConfig",
+      "title": "Antigravity MCP File",
+      "description": "Optional JSON file for Antigravity MCP installs.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "libraryPath",
+      "title": "Saved Resources Folder",
+      "description": "Save full references here for offline reading.",
+      "type": "directory",
+      "required": false
+    },
+    {
       "name": "feedUrlOverride",
       "title": "Feed URL Override",
       "description": "Optional advanced feed URL for preview deployments or local ray develop smoke tests. Must end with /data/raycast-index.json.",
@@ -240,13 +356,45 @@
     "publish": "ray publish"
   },
   "dependencies": {
-    "@raycast/api": "2.14.1",
+    "@raycast/api": "2.17.1",
     "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",
-    "@types/node": "22.19.20",
+    "@types/node": "26.6.11",
     "tsx": "4.23.15",
     "typescript": "6.0.3"
-  }
+  },
+  "widgets": [
+    {
+      "name": "discover",
+      "title": "HeyClaude Updates",
+      "description": "See the newest MCP server and its listing date, or switch to trending resources or recent updates.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "source",
+          "title": "Show",
+          "type": "dropdown",
+          "required": false,
+          "default": "mcp",
+          "description": "Choose the resources shown in Root Search.",
+          "data": [
+            {
+              "title": "Newest MCP Server",
+              "value": "mcp"
+            },
+            {
+              "title": "Trending",
+              "value": "trending"
+            },
+            {
+              "title": "Recent Updates",
+              "value": "recent"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

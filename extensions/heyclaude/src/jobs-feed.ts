@@ -52,6 +52,7 @@ export type ParsedJobsFeed = {
   entries: RaycastJob[];
   generatedAt: string;
   count: number;
+  nextOffset?: number;
 };
 
 export type JobFilterOption = {
@@ -176,22 +177,35 @@ export function isValidRaycastJob(value: unknown) {
   return normalizeRaycastJob(value) !== null;
 }
 
-export function parseJobsFeed(value: string): ParsedJobsFeed {
+export function parseJobsFeed(
+  value: string,
+  { requireEntries = false } = {},
+): ParsedJobsFeed {
   const parsed = JSON.parse(value) as unknown;
   const envelope = parsed as {
     generatedAt?: unknown;
     count?: unknown;
     entries?: unknown;
+    nextOffset?: unknown;
   };
   if (!Array.isArray(envelope.entries)) {
+    if (requireEntries) throw new Error("Incomplete jobs page");
     return { entries: [], generatedAt: "", count: 0 };
   }
 
   const entries = envelope.entries
     .map(normalizeRaycastJob)
     .filter((entry): entry is RaycastJob => entry !== null);
+  const next = envelope.nextOffset;
+  if (
+    next != null &&
+    (typeof next !== "number" || !Number.isSafeInteger(next))
+  ) {
+    throw new Error("Invalid jobs page offset");
+  }
   return {
     entries,
+    ...(typeof next === "number" ? { nextOffset: next } : {}),
     generatedAt:
       typeof envelope.generatedAt === "string" ? envelope.generatedAt : "",
     count: typeof envelope.count === "number" ? envelope.count : entries.length,

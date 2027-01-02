@@ -1,9 +1,10 @@
+import { previewTitle, entryOverview } from "./preview";
+import { InstallActions } from "./install-actions";
 import {
   Action,
   ActionPanel,
   Cache,
   Clipboard,
-  Color,
   Icon,
   Keyboard,
   List,
@@ -18,7 +19,6 @@ import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FAVORITES_KEY,
-  absoluteDataUrl,
   attachDiscoveryEntries,
   buildContributeEntryUrl,
   buildEntrySummary,
@@ -33,7 +33,6 @@ import {
   serializeFavoriteKeys,
   sortedCategoryOptions,
   type RaycastDiscoveryEntry,
-  type RaycastEntry,
 } from "./feed";
 import {
   CreateConfigSnippetAction,
@@ -50,7 +49,12 @@ import {
   loadEntrySnippet,
 } from "./runtime";
 import { markdownLink, withRaycastUtm } from "./links";
-import { entryDetailMetadata } from "./raycast-ui";
+import {
+  entryDetailMetadata,
+  resourceAccessories,
+  raycastEntryIcon,
+  useListLayout,
+} from "./raycast-ui";
 
 const cache = new Cache();
 
@@ -60,19 +64,6 @@ type DiscoveryCommandOptions = {
   emptyTitle: string;
   emptyDescription: string;
   searchPlaceholder: string;
-};
-
-const categoryIcons: Record<string, Icon> = {
-  agents: Icon.Person,
-  mcp: Icon.Network,
-  tools: Icon.AppWindow,
-  skills: Icon.Hammer,
-  rules: Icon.TextDocument,
-  commands: Icon.Terminal,
-  hooks: Icon.Bolt,
-  guides: Icon.Book,
-  collections: Icon.Folder,
-  statuslines: Icon.BarChart,
 };
 
 function getConfiguredFeed() {
@@ -119,13 +110,6 @@ async function persistFavorites(favorites: Set<string>) {
   await LocalStorage.setItem(FAVORITES_KEY, serializeFavoriteKeys(favorites));
 }
 
-function raycastEntryIcon(entry: RaycastEntry, feedUrl: string) {
-  const brandIconUrl = String(entry.brandIconUrl || "").trim();
-  return brandIconUrl
-    ? { source: absoluteDataUrl(brandIconUrl, feedUrl) }
-    : (categoryIcons[entry.category] ?? Icon.Document);
-}
-
 function updateKindLabel(value?: string) {
   switch (value) {
     case "added":
@@ -148,34 +132,6 @@ function reasonLabel(value: string) {
     .join(" ");
 }
 
-function discoveryBadge(entry: RaycastDiscoveryEntry) {
-  if (typeof entry.discovery.score === "number") {
-    return `Score ${Math.round(entry.discovery.score)}`;
-  }
-  return updateKindLabel(entry.discovery.updateKind);
-}
-
-function discoveryAccessories(
-  entry: RaycastDiscoveryEntry,
-  isFavorite: boolean,
-): List.Item.Accessory[] {
-  const accessories: List.Item.Accessory[] = [];
-
-  if (isFavorite) {
-    accessories.push({
-      icon: { source: Icon.Star, tintColor: Color.Yellow },
-    });
-  }
-  accessories.push({ text: discoveryBadge(entry) });
-  if (entry.downloadTrust === "first-party") {
-    accessories.push({
-      icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-    });
-  }
-
-  return accessories;
-}
-
 function buildDiscoverySummary(entry: RaycastDiscoveryEntry) {
   const reasons = entry.discovery.reasons.map(reasonLabel).join(", ");
   return [
@@ -187,37 +143,27 @@ function buildDiscoverySummary(entry: RaycastDiscoveryEntry) {
     .join("\n");
 }
 
-function discoveryMarkdown(entry: RaycastDiscoveryEntry, kind: string) {
-  const lines = [
-    kind === "trending" ? "## Trending signal" : "## Recent update",
-    `- ${discoveryBadge(entry)}`,
-    entry.discovery.updatedAt ? `- Updated: ${entry.discovery.updatedAt}` : "",
-    entry.discovery.reasons.length
-      ? `- Reasons: ${entry.discovery.reasons.map(reasonLabel).join(", ")}`
-      : "",
-    "",
-    entry.detailMarkdown,
-  ];
-  return lines.filter((line) => line !== "").join("\n");
-}
-
 function favoriteFilterOptions(entries: RaycastDiscoveryEntry[]) {
   return sortedCategoryOptions(entries);
 }
 
 export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
-  return function DiscoveryCommand() {
-    const configuredFeed = getConfiguredFeed();
-    const cachedFeed = loadCachedFeed(configuredFeed.feedUrl);
-    const cachedDiscovery = loadCachedDiscovery(
-      options.kind,
-      configuredFeed.feedUrl,
+  return function DiscoveryCommand({
+    onSourceChange,
+  }: {
+    onSourceChange?: (source: DiscoveryCommandOptions["kind"]) => void;
+  } = {}) {
+    const { details, toggle } = useListLayout();
+    const [configuredFeed] = useState(getConfiguredFeed);
+    const [feed, setFeed] = useState(() =>
+      loadCachedFeed(configuredFeed.feedUrl),
     );
-    const [entries, setEntries] = useState<RaycastEntry[]>(cachedFeed.entries);
-    const [references, setReferences] = useState(cachedDiscovery.entries);
-    const [generatedAt, setGeneratedAt] = useState(
-      cachedDiscovery.generatedAt || cachedFeed.generatedAt,
+    const [discovery, setDiscovery] = useState(() =>
+      loadCachedDiscovery(options.kind, configuredFeed.feedUrl),
     );
+    const { entries } = feed;
+    const references = discovery.entries;
+
     const [isLoading, setIsLoading] = useState(
       entries.length === 0 || references.length === 0,
     );
@@ -237,9 +183,8 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
           fetchFreshDiscovery(options.kind, configuredFeed.feedUrl),
         ]);
         entriesCountRef.current = nextFeed.entries.length;
-        setEntries(nextFeed.entries);
-        setReferences(nextDiscovery.entries);
-        setGeneratedAt(nextDiscovery.generatedAt || nextFeed.generatedAt);
+        setFeed(nextFeed);
+        setDiscovery(nextDiscovery);
 
         if (showSuccess) {
           const stale =
@@ -411,21 +356,46 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
     return (
       <List
         isLoading={isLoading}
-        isShowingDetail
+        isShowingDetail={details}
         searchBarPlaceholder={options.searchPlaceholder}
         searchBarAccessory={
           <List.Dropdown
             tooltip="Filter entries"
             value={filter}
-            onChange={setFilter}
+            onChange={(value) => {
+              if (value === "source:recent" || value === "source:trending") {
+                onSourceChange?.(
+                  value === "source:recent" ? "recent" : "trending",
+                );
+              } else setFilter(value);
+            }}
           >
-            {categoryOptions.map((option) => (
-              <List.Dropdown.Item
-                key={option.value}
-                value={option.value}
-                title={option.title}
-              />
-            ))}
+            {onSourceChange ? (
+              <List.Dropdown.Section title="Discover">
+                <List.Dropdown.Item
+                  value={
+                    options.kind === "recent"
+                      ? "source:trending"
+                      : "source:recent"
+                  }
+                  title={
+                    options.kind === "recent"
+                      ? "Show Trending"
+                      : "Show Recent Updates"
+                  }
+                  icon={options.kind === "recent" ? Icon.BarChart : Icon.Clock}
+                />
+              </List.Dropdown.Section>
+            ) : null}
+            <List.Dropdown.Section title={options.title}>
+              {categoryOptions.map((option) => (
+                <List.Dropdown.Item
+                  key={option.value}
+                  value={option.value}
+                  title={option.value === "all" ? options.title : option.title}
+                />
+              ))}
+            </List.Dropdown.Section>
           </List.Dropdown>
         }
       >
@@ -438,9 +408,10 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
           return (
             <List.Item
               key={`${options.kind}:${entryKey(entry)}`}
-              title={entry.title}
-              subtitle={categoryLabel(entry.category)}
+              title={{ value: previewTitle(entry), tooltip: entry.title }}
+              subtitle={details ? undefined : categoryLabel(entry.category)}
               keywords={[
+                entry.title,
                 entry.category,
                 categoryLabel(entry.category),
                 entry.brandName || "",
@@ -450,16 +421,37 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                 ...entry.tags,
               ].filter(Boolean)}
               icon={raycastEntryIcon(entry, configuredFeed.feedUrl)}
-              accessories={discoveryAccessories(entry, isFavorite)}
+              accessories={
+                details ? undefined : resourceAccessories(entry, isFavorite)
+              }
               detail={
-                <List.Item.Detail
-                  markdown={discoveryMarkdown(entry, options.kind)}
-                  metadata={entryDetailMetadata(entry, generatedAt)}
-                />
+                details && (
+                  <List.Item.Detail
+                    markdown={entryOverview(entry)}
+                    metadata={entryDetailMetadata(
+                      entry,
+                      isFavorite,
+                      options.kind === "trending"
+                        ? reasonLabel(entry.discovery.reasons[0] || "trending")
+                        : [
+                            updateKindLabel(entry.discovery.updateKind),
+                            entry.discovery.updatedAt?.slice(0, 10),
+                          ]
+                            .filter(Boolean)
+                            .join(" · "),
+                    )}
+                  />
+                )
               }
               actions={
                 <ActionPanel>
                   <ActionPanel.Section title="Use">
+                    <InstallActions
+                      entry={entry}
+                      cache={cache}
+                      feedUrl={configuredFeed.feedUrl}
+                      onVisit={() => undefined}
+                    />
                     <Action
                       title="Copy Full Asset"
                       icon={Icon.Clipboard}
@@ -506,7 +498,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                       />
                     ) : null}
                   </ActionPanel.Section>
-                  <ActionPanel.Section title="Share">
+                  <ActionPanel.Submenu title="Share…" icon={Icon.Link}>
                     <Action.CopyToClipboard
                       title="Copy Discovery Summary"
                       content={buildDiscoverySummary(entry)}
@@ -525,8 +517,8 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                         content={entry.brandDomain}
                       />
                     ) : null}
-                  </ActionPanel.Section>
-                  <ActionPanel.Section title="Create">
+                  </ActionPanel.Submenu>
+                  <ActionPanel.Submenu title="Create…" icon={Icon.Plus}>
                     <Action.CreateQuicklink
                       title="Create Entry Quicklink"
                       quicklink={{
@@ -549,8 +541,9 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                         feedUrl={configuredFeed.feedUrl}
                       />
                     ) : null}
-                  </ActionPanel.Section>
+                  </ActionPanel.Submenu>
                   <ActionPanel.Section title="Save">
+                    {toggle}
                     <Action
                       title={isFavorite ? "Remove Favorite" : "Add Favorite"}
                       icon={isFavorite ? Icon.StarDisabled : Icon.Star}
@@ -558,7 +551,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                       onAction={() => void toggleFavorite(entry)}
                     />
                   </ActionPanel.Section>
-                  <ActionPanel.Section title="Contribute">
+                  <ActionPanel.Submenu title="Contribute…" icon={Icon.Pencil}>
                     <Action.OpenInBrowser
                       title="Submit Similar Entry"
                       url={buildContributeEntryUrl({
@@ -574,7 +567,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                       url={buildSuggestChangeUrl(entry)}
                       icon={Icon.Pencil}
                     />
-                  </ActionPanel.Section>
+                  </ActionPanel.Submenu>
                   <ActionPanel.Section title="Refresh">
                     <Action
                       title={`Refresh ${options.title}`}

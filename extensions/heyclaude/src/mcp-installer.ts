@@ -671,7 +671,7 @@ function backupTimestamp(now: Date) {
     .replace(/\.\d{3}Z$/, "Z");
 }
 
-async function acquireMcpConfigLock(lockPath: string) {
+export async function acquireMcpConfigLock(lockPath: string) {
   // Keep the sidecar inode in place so every command uses the same lock.
   // SQLite releases its write transaction when the connection or process exits.
   const { DatabaseSync } = await import("node:sqlite");

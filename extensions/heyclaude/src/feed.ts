@@ -893,6 +893,42 @@ export function parseRecentUpdatesFeed(value: string): ParsedRecentUpdatesFeed {
   };
 }
 
+// Use the listing date, never the last edit or repository activity.
+// The changelog mixes categories and keeps its stable order for same-day ties.
+export function newestMcp(
+  value: string,
+  today = new Date().toISOString().slice(0, 10),
+) {
+  return parseRecentUpdatesFeed(value)
+    .entries.filter((entry) => {
+      const date = entry.dateAdded;
+      if (
+        entry.category !== "mcp" ||
+        !entry.title ||
+        entry.updateKind !== "added" ||
+        !date ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        date > today
+      )
+        return false;
+      const time = Date.parse(date);
+      return (
+        Number.isFinite(time) &&
+        new Date(time).toISOString().slice(0, 10) === date
+      );
+    })
+    .sort((a, b) => b.dateAdded!.localeCompare(a.dateAdded!))
+    .slice(0, 1);
+}
+
+export function mcpWidgetDate(date: string) {
+  return new Date(date).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function hasValidDiscoveryEntries(value: string) {
   const envelope = discoveryEnvelope(value);
   if (!Array.isArray(envelope.entries)) return false;
@@ -1182,4 +1218,19 @@ export function parseFavoriteKeys(raw: string | null | undefined) {
 
 export function serializeFavoriteKeys(favorites: Iterable<string>) {
   return JSON.stringify([...new Set(favorites)].sort());
+}
+
+export function appendSearchPage(
+  current: RaycastEntry[],
+  more: RaycastEntry[],
+) {
+  const seen = new Set(current.map(entryKey));
+  return current.concat(
+    more.filter((entry) => {
+      const key = entryKey(entry);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }),
+  );
 }

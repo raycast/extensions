@@ -2,6 +2,8 @@
 
 Search [HeyClaude](https://heyclau.de) from Raycast and turn Claude agents, MCP servers, skills, hooks, rules, commands, guides, collections, statuslines, and AI jobs into usable actions.
 
+Install the published extension from the [Raycast Store](https://www.raycast.com/jsonbored/heyclaude). This README describes the source in this repository. Extension updates reach the Store after Raycast review.
+
 HeyClaude is a curated, GitHub-native registry for Claude and AI workflow content. The extension brings the registry into Raycast so you can find useful entries, inspect the details, copy the right asset, and open canonical sources without leaving your keyboard.
 
 ## What You Can Do
@@ -21,20 +23,11 @@ HeyClaude is a curated, GitHub-native registry for Claude and AI workflow conten
 
 ## Commands
 
-- `Search HeyClaude`: unified search across the registry.
-- `Search Agents`: Claude agent entries.
-- `Search MCP Servers`: MCP servers and config-oriented entries.
-- `Search Tools`: AI tools and supporting services.
-- `Search Skills`: reusable Agent Skill packages and guidance.
-- `Search Rules`: reusable AI coding rules.
-- `Search Commands`: slash-command style assets.
-- `Search Hooks`: Claude Code hook assets.
-- `Search Guides`: practical guides and reference content.
-- `Search Collections`: curated bundles and workflows.
-- `Search Statuslines`: Claude Code statusline configurations.
-- `Browse HeyClaude Jobs`: active AI, Claude, MCP, and agent roles.
-- `Submit New Content`: guided contribution form that opens reviewed submission URLs.
-- `Get Involved with HeyClaude`: newsletter, GitHub, contribution, jobs, API, feeds, and support links.
+- **Search HeyClaude** searches every category. Use the filter to narrow results or show favorites. Open **Contribute** in the action panel to submit a resource or get involved.
+- **Discover HeyClaude** opens Trending. Switch to Recent Updates from the filter menu.
+- **Browse HeyClaude Jobs** shows open roles and employer application links.
+
+Raycast keeps your existing command settings. In Raycast Settings → Extensions → HeyClaude, you can enable individual category shortcuts, Recent Updates, Submit New Content and Get Involved, or turn off any you rarely use.
 
 ## Raycast AI
 
@@ -43,19 +36,23 @@ HeyClaude is a curated, GitHub-native registry for Claude and AI workflow conten
 
 Raycast AI features need a Raycast plan that includes AI.
 
-## Read-Only by Default
+## Install from Raycast
 
-The extension reads the public registry and writes nothing outside Raycast's own cache and storage unless you confirm an action.
+Open **Search HeyClaude**, select a result and press **⌘ K**. Choose **Configure HeyClaude** to set a preferred app, CLI paths, MCP config files, skill folders or a Claude Code project. Press **⌘ D** to switch between previews and a compact list. Add **HeyClaude Updates** in **Manage Widgets** to see the newest MCP server and its listing date. Open the card to review the server in Raycast. You can also choose Trending or Recent Updates.
 
-It does not request accounts, OAuth, GitHub tokens, API keys, or local project-file access. The one local write is an MCP install you confirm: it runs the harness's own CLI (`claude mcp add-json`, `codex mcp add`) or adds the server to the harness's user config file (`~/.cursor/mcp.json`, Antigravity's `mcp_config.json`), backing up an existing file first. Contribution actions open browser URLs for reviewed HeyClaude submission flows. They do not create pull requests, forks, branches, or registry entries from Raycast.
+Browsing needs no account. Review each destination and confirm before installing.
 
-The extension can create Raycast-native Quicklinks and Snippets only when you explicitly trigger those Raycast actions.
+- **MCP servers** use the Claude Code or Codex CLI, or update the selected Cursor or Antigravity JSON config. Existing nonempty config files are backed up. Some integrations need separate credentials or setup.
+- **Skills** use verified HeyClaude packages. The extension checks SHA-256 and previews the Markdown files. The defaults are `~/.claude/skills` and `~/.agents/skills`. Existing skill folders are preserved.
+- **Agents, commands and rules** install compatible instructions into the selected project's `.claude` directory or your personal `~/.claude` folder. Rules can load automatically. Agents inherit the parent’s tools.
+- **Hooks and statuslines** require an existing project. Review the script and the proposed change to `.claude/settings.local.json`. Claude Code can run the script automatically with your permissions. Existing settings are backed up and existing statuslines are preserved.
+- **Read Notes and Full Entry** previews an article and lets you save a Markdown copy. External packages and custom setups can require manual installation.
 
-For config-file installs, HeyClaude uses an empty sidecar file to serialize writes. The lock is released if Raycast exits before the install completes.
+Configuration updates use a local sidecar lock. The extension never runs copied install commands. Contribution actions open the submission page for your review.
 
 ## Submission Safety
 
-Raycast submission actions remain source-first. They help draft reviewed PR-first submissions with canonical source/docs URLs and do not upload, host, or publish community ZIP/MCPB artifacts. Eligible submissions move through the same content validation, Superagent, and private maintainer-agent review used by website and GitHub submissions.
+Raycast submission actions remain source-first. They help draft reviewed PR-first submissions with canonical source/docs URLs and do not upload, host, or publish community ZIP/MCPB artifacts. Maintainers review submissions before publication.
 
 ## Data and Privacy
 
@@ -67,7 +64,7 @@ The extension reads public HeyClaude data:
 - [HeyClaude MCP server](https://heyclau.de/api/mcp), used only by Raycast AI when you ask HeyClaude
 - [Jobs API](https://heyclau.de/api/jobs?limit=100)
 
-Raycast `Cache` stores the latest successful registry feed, entry details, and jobs feed so the extension remains usable after a temporary network failure. Raycast `LocalStorage` stores your local favorites and local ranking signals. No analytics, accounts, tokens, or project-file data are used by the extension.
+Raycast `Cache` stores the latest successful registry feed, entry details, and jobs feed so the extension remains usable after a temporary network failure. Raycast `LocalStorage` stores your local favorites and local ranking signals. Installation paths and project settings stay on your Mac. Previews fetch public entry data and, for hosted skills, the package from HeyClaude.
 
 ## Links
 
