@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Zipline MCP Server] - {PR_MERGE_DATE}
+## [Add Zipline MCP Server] - 2027-01-02
 
 - Add Zipline to the official registry: inspect CI runs, logs and costs, rerun or cancel jobs, and manage caches and disks. Hosted Streamable HTTP server with GitHub OAuth; reruns and storage may incur charges. Additional organization management tools are opt-in.
 
