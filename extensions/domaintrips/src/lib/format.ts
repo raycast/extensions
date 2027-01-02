@@ -156,7 +156,10 @@ export function toMarkdown(title: string, target: string, data: JsonObject): str
       } else if (objects.length) {
         body = table(objects);
       } else {
-        body = value.filter(isScalar).slice(0, MAX_ROWS * 2).map((v) => `- ${text(formatScalar(v))}`);
+        body = value
+          .filter(isScalar)
+          .slice(0, MAX_ROWS * 2)
+          .map((v) => `- ${text(formatScalar(v))}`);
       }
       if (body.length) lines.push(`## ${label(key)}`, "", ...body, "");
       continue;
