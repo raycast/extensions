@@ -30,6 +30,23 @@ const linear = OFFICIAL_ENTRIES.find((entry) => entry.name === "linear");
 const elevenlabs = OFFICIAL_ENTRIES.find((entry) => entry.name === "elevenlabs");
 const kilobat = OFFICIAL_ENTRIES.find((entry) => entry.name === "kilobat-cli");
 
+test("Tomako is searchable and uses its public OAuth client through mcp-remote", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "tomako");
+  assert.ok(entry);
+  assert.ok(matchesRegistrySearch(entry, "marketing"));
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "stdio");
+  assert.equal(server.command, "npx");
+  assert.equal(server.args[2], "https://tomako.ai/api/mcp");
+  assert.equal(server.args[3], "37642");
+  assert.ok(server.args.includes("--client-metadata-url"));
+  assert.equal(
+    server.args[server.args.indexOf("--client-metadata-url") + 1],
+    "https://raw.githubusercontent.com/TomakoAI/tomako-agent-plugin/main/oauth/mcp-remote.json",
+  );
+  assert.equal(server.env, undefined);
+});
+
 test("AI/ML API connects directly in Raycast and uses mcp-remote in other clients", () => {
   const entry = OFFICIAL_ENTRIES.find((item) => item.name === "aimlapi");
   assert.ok(entry);
