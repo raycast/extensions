@@ -13,7 +13,12 @@ import {
   multilineArrayInteriorLines,
   type RegistryEntries,
 } from "./pattern-registry";
-import { detectSectionMarker, updateSectionContext, type SectionContext } from "./section-detector";
+import {
+  detectSectionMarker,
+  functionBodyInteriorLines,
+  updateSectionContext,
+  type SectionContext,
+} from "./section-detector";
 
 import { EntryType } from "../types/enums";
 
@@ -187,6 +192,8 @@ export interface LogicalSection {
   readonly keybindingCount: number;
   /** Number of other entries in this section */
   readonly otherCount: number;
+  /** Exact 1-based file line numbers skipped in this section for exceeding MAX_LINE_LENGTH */
+  readonly skippedLongLines?: ReadonlyArray<number> | undefined;
 }
 
 /**
@@ -343,7 +350,8 @@ function buildEntriesByLine(extracted: RegistryEntries): Map<number, Array<(base
  * - "# [Name]" (bracketed sections)
  * - "# ## Name" (hash sections)
  * - Custom patterns from user preferences
- * - Function-style sections: function_name() { ... }
+ * (Shell function definitions `foo() { ... }` are parsed as function entries
+ * rather than section dividers.)
  *
  * @param content The raw zshrc file content to parse
  * @returns Array of parsed entries with metadata including line numbers,
@@ -363,6 +371,7 @@ export function parseZshrc(content: string): ReadonlyArray<ZshEntry> {
   const detailed = extractDetailed(content);
   const entriesByLine = buildEntriesByLine(detailed.entries);
   const arrayInterior = multilineArrayInteriorLines(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
@@ -388,7 +397,12 @@ export function parseZshrc(content: string): ReadonlyArray<ZshEntry> {
     // Check for section markers using enhanced detection. Lines inside a
     // multi-line array are never markers — a comment in an array body
     // that happens to look like a section header must not shift context.
-    const marker = arrayInterior.has(index + 1) ? null : detectSectionMarker(rawLine, index + 1);
+    // Function definitions (`foo() {`, `}`) are parsed as function entries,
+    // not section dividers.
+    const rawMarker =
+      arrayInterior.has(index + 1) || fnInterior.has(index + 1) ? null : detectSectionMarker(rawLine, index + 1);
+    const marker =
+      rawMarker && rawMarker.type !== "function_start" && rawMarker.type !== "function_end" ? rawMarker : null;
     if (marker) {
       context = updateSectionContext(marker, context);
       continue;
@@ -432,6 +446,10 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
     functionLevel: 0,
   };
 
+  // Extract skipped overlong lines once over the whole file so here-document
+  // bodies are excluded consistently with `extractDetailed`.
+  const allSkippedLongLines = extractDetailed(content).skippedLongLines;
+
   const pushSection = (start: number, end: number, label: string | undefined) => {
     if (end < start) return;
     const slice = lines.slice(start - 1, end);
@@ -445,6 +463,7 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
     // (a multi-line plugins array is one recognized construct spanning
     // several lines yielding several entries).
     const otherCount = countUnrecognizedLines(joined);
+    const skippedLongLines = allSkippedLongLines.filter((lineNum) => lineNum >= start && lineNum <= end);
 
     sections.push({
       label: label?.trim() || "Unlabeled",
@@ -466,21 +485,28 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
       historyCount: counts.history,
       keybindingCount: counts.keybindings,
       otherCount,
+      ...(skippedLongLines.length > 0 ? { skippedLongLines } : {}),
     });
   };
 
   const arrayInterior = multilineArrayInteriorLines(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let index = 0; index < lines.length; index += 1) {
     const raw = lines[index];
     if (!raw) continue;
 
-    // Use enhanced section detection; lines inside a multi-line array
-    // are never markers (see parseZshrc).
-    const marker = arrayInterior.has(index + 1) ? null : detectSectionMarker(raw, index + 1);
+    // Use enhanced section detection; lines inside a multi-line array or
+    // function body are never markers (see parseZshrc). Function definitions
+    // (`foo() {`, `}`) stay inside their enclosing section so Functions view
+    // and counts see them.
+    const rawMarker =
+      arrayInterior.has(index + 1) || fnInterior.has(index + 1) ? null : detectSectionMarker(raw, index + 1);
+    const marker =
+      rawMarker && rawMarker.type !== "function_start" && rawMarker.type !== "function_end" ? rawMarker : null;
     if (marker) {
       // Handle end markers
-      if (["custom_end", "dashed_end", "function_end"].includes(marker.type)) {
+      if (["custom_end", "dashed_end"].includes(marker.type)) {
         pushSection(currentStart, index, currentLabel);
         currentLabel = undefined;
         currentStart = index + 2;
@@ -489,7 +515,7 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
       }
 
       // Handle start markers
-      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled", "function_start"].includes(marker.type)) {
+      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled"].includes(marker.type)) {
         pushSection(currentStart, index, currentLabel);
         currentLabel = marker.name;
         currentStart = index + 2;
@@ -525,6 +551,9 @@ export function toLogicalSections(content: string): ReadonlyArray<LogicalSection
         historyCount: last.historyCount + s.historyCount,
         keybindingCount: last.keybindingCount + s.keybindingCount,
         otherCount: last.otherCount + s.otherCount,
+        ...(last.skippedLongLines || s.skippedLongLines
+          ? { skippedLongLines: [...(last.skippedLongLines ?? []), ...(s.skippedLongLines ?? [])] }
+          : {}),
       };
     } else {
       merged.push(s);

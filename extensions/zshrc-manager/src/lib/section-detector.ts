@@ -6,7 +6,7 @@
  */
 
 import { PARSING_CONSTANTS, getSectionFormatsInOrder } from "../constants";
-import { multilineArrayInteriorLines } from "./pattern-registry";
+import { createConditionalState, detectHeredocOpeners, multilineArrayInteriorLines } from "./pattern-registry";
 
 import type { SectionMarkerType } from "../types/enums";
 
@@ -158,13 +158,14 @@ export function analyzeSectionMarkers(content: string): SectionMarker[] {
     functionLevel: 0,
   };
 
-  // Lines inside a multi-line array are never markers — a comment in an
-  // array body that matches a section-header format must not register.
+  // Lines inside a multi-line array or function body are never section markers
+  // — comments like `## Inner` inside a function must not register as headers.
   const arrayInterior = multilineArrayInteriorLines(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line && !arrayInterior.has(i + 1)) {
+    if (line && !arrayInterior.has(i + 1) && !fnInterior.has(i + 1)) {
       const marker = detectSectionMarker(line, i + 1);
 
       if (marker) {
@@ -305,6 +306,219 @@ export function suggestSectionImprovements(content: string): Array<{
   return suggestions;
 }
 
+interface BraceScanState {
+  quote: '"' | "'" | "$'" | null;
+  /** True while inside a `[[ ... ]]` conditional expression where pattern `{` / `}` are literal, not block braces. */
+  inDoubleBracket: boolean;
+  /** Stack of nested `$(...)` contexts opened inside double quotes, each tracking its own quote and paren depth. */
+  subshells: Array<{ quote: '"' | "'" | "$'" | null; parenDepth: number }>;
+}
+
+/**
+ * Counts net unquoted structural brace delta (`{` minus `}`) on a single shell
+ * line while carrying quote state (`"`, `'`, `$'...'`), `[[ ... ]]` conditional
+ * expressions (where `{` in globs like `[[ $x == *{* ]]` is literal), and
+ * nested `"$(...)"` quote contexts across physical lines.
+ */
+function countUnquotedBraces(line: string, state: BraceScanState): { opens: number; closes: number } {
+  let opens = 0;
+  let closes = 0;
+  let quote = state.quote;
+  let inDoubleBracket = state.inDoubleBracket;
+  const { subshells } = state;
+  let atWordStart = quote === null && subshells.length === 0;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (subshells.length > 0) {
+      const frame = subshells[subshells.length - 1]!;
+      if (frame.quote === "'") {
+        if (ch === "'") frame.quote = null;
+        continue;
+      }
+      if (frame.quote === "$'") {
+        if (ch === "\\") {
+          i += 1;
+          continue;
+        }
+        if (ch === "'") frame.quote = null;
+        continue;
+      }
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (frame.quote === '"') {
+        if (ch === "$" && line[i + 1] === "(") {
+          subshells.push({ quote: null, parenDepth: 1 });
+          i += 1;
+          continue;
+        }
+        if (ch === '"') frame.quote = null;
+        continue;
+      }
+      if (ch === "$" && line[i + 1] === "'") {
+        frame.quote = "$'";
+        i += 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        frame.quote = ch;
+        continue;
+      }
+      if (ch === "(") {
+        frame.parenDepth += 1;
+        continue;
+      }
+      if (ch === ")") {
+        frame.parenDepth -= 1;
+        if (frame.parenDepth === 0) {
+          subshells.pop();
+        }
+        continue;
+      }
+      continue;
+    }
+
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      atWordStart = false;
+      continue;
+    }
+    if (quote === "$'") {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === "'") quote = null;
+      atWordStart = false;
+      continue;
+    }
+    if (ch === "\\") {
+      i += 1;
+      atWordStart = false;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "$" && line[i + 1] === "(") {
+        subshells.push({ quote: null, parenDepth: 1 });
+        i += 1;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      atWordStart = false;
+      continue;
+    }
+    if (ch === "#" && atWordStart) {
+      break;
+    }
+    if (ch === "$" && line[i + 1] === "'") {
+      quote = "$'";
+      i += 1;
+      atWordStart = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      atWordStart = false;
+      continue;
+    }
+    if (
+      !inDoubleBracket &&
+      atWordStart &&
+      ch === "[" &&
+      line[i + 1] === "[" &&
+      (i + 2 === line.length || /\s/.test(line[i + 2]!))
+    ) {
+      inDoubleBracket = true;
+      i += 1;
+      atWordStart = false;
+      continue;
+    }
+    if (
+      inDoubleBracket &&
+      atWordStart &&
+      ch === "]" &&
+      line[i + 1] === "]" &&
+      (i + 2 === line.length || /[\s;&|]/.test(line[i + 2]!))
+    ) {
+      inDoubleBracket = false;
+      i += 1;
+      atWordStart = false;
+      continue;
+    }
+    if (!inDoubleBracket) {
+      if (ch === "{") opens += 1;
+      else if (ch === "}") closes += 1;
+    }
+    atWordStart = /[\s;&|]/.test(ch);
+  }
+  state.quote = quote;
+  state.inDoubleBracket = inDoubleBracket;
+  return { opens, closes };
+}
+
+/**
+ * Returns the set of 1-based line numbers that lie inside balanced shell
+ * function bodies so comment lines inside a function (e.g. `## Inner`) never
+ * register as top-level section headers across parsing, viewing, or writing.
+ *
+ * Lines belonging to an unterminated function (e.g. unbalanced `{` inside a
+ * glob pattern like `[[ $x == *{* ]]`) are discarded at EOF so later top-level
+ * sections remain visible.
+ */
+export function functionBodyInteriorLines(lines: readonly string[], arrayInterior: ReadonlySet<number>): Set<number> {
+  const interior = new Set<number>();
+  let pendingLines: number[] = [];
+  let depth = 0;
+  const quoteState: BraceScanState = { quote: null, inDoubleBracket: false, subshells: [] };
+  const heredocState = createConditionalState();
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    const lineNum = i + 1;
+    // Skip here-document bodies (including chained `cat <<A <<B`) so apostrophes
+    // or `}` inside heredocs never corrupt quote or brace depth tracking before or inside functions.
+    if (heredocState.heredocs.length > 0) {
+      if (depth > 0) pendingLines.push(lineNum);
+      const active = heredocState.heredocs[0]!;
+      const candidate = active.stripTabs ? line.replace(/^\t+/, "") : line;
+      if (candidate === active.delimiter) {
+        heredocState.heredocs.shift();
+      }
+      continue;
+    }
+    if (arrayInterior.has(lineNum)) {
+      if (depth > 0) pendingLines.push(lineNum);
+      continue;
+    }
+    const startedInQuote = quoteState.quote !== null || quoteState.subshells.length > 0;
+    if (depth === 0) {
+      if (!startedInQuote && PARSING_CONSTANTS.PATTERNS.FUNCTION.test(line)) {
+        const { opens, closes } = countUnquotedBraces(line, quoteState);
+        depth = Math.max(0, opens - closes);
+        pendingLines = [];
+      } else {
+        countUnquotedBraces(line, quoteState);
+      }
+    } else {
+      pendingLines.push(lineNum);
+      const { opens, closes } = countUnquotedBraces(line, quoteState);
+      depth = Math.max(0, depth + opens - closes);
+      if (depth === 0) {
+        for (const fnLine of pendingLines) {
+          interior.add(fnLine);
+        }
+        pendingLines = [];
+      }
+    }
+    if (!startedInQuote && quoteState.quote === null && quoteState.subshells.length === 0) {
+      const opened = detectHeredocOpeners(line.trim(), heredocState);
+      if (opened.length > 0) heredocState.heredocs.push(...opened);
+    }
+  }
+  return interior;
+}
+
 /**
  * Finds the end line of a section by its label
  *
@@ -327,16 +541,18 @@ export function findSectionBounds(
   let sectionStartLine: number | null = null;
   let sectionEndLine: number | null = null;
   const arrayInterior = multilineArrayInteriorLines(content);
+  const fnInterior = functionBodyInteriorLines(lines, arrayInterior);
 
   // Find the section start
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!line || arrayInterior.has(i + 1)) continue;
+    if (!line || arrayInterior.has(i + 1) || fnInterior.has(i + 1)) continue;
     const marker = detectSectionMarker(line, i + 1);
 
     if (marker && marker.name === sectionLabel) {
-      // Found the section start
-      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled", "function_start"].includes(marker.type)) {
+      // Found the section start (ignore function_start so a shell function
+      // sharing a section name never redirects insertion into its body).
+      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled"].includes(marker.type)) {
         sectionStartLine = i + 1;
         break;
       }
@@ -350,7 +566,7 @@ export function findSectionBounds(
   // Find the section end (next section start or end marker)
   for (let i = sectionStartLine; i < lines.length; i++) {
     const line = lines[i];
-    if (!line || arrayInterior.has(i + 1)) continue;
+    if (!line || arrayInterior.has(i + 1) || fnInterior.has(i + 1)) continue;
     const marker = detectSectionMarker(line, i + 1);
 
     if (marker) {
@@ -360,11 +576,9 @@ export function findSectionBounds(
         break;
       }
 
-      // Check if it's a new section start (but not the same section)
-      if (
-        ["custom_start", "dashed_start", "bracketed", "hash", "labeled", "function_start"].includes(marker.type) &&
-        marker.name !== sectionLabel
-      ) {
+      // End the first matching section at any subsequent section start,
+      // including a duplicate section with the same label.
+      if (["custom_start", "dashed_start", "bracketed", "hash", "labeled"].includes(marker.type)) {
         sectionEndLine = i; // End before the next section
         break;
       }

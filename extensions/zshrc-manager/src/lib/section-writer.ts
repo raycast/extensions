@@ -11,6 +11,7 @@ import { analyzeSectionMarkers, type SectionMarker } from "./section-detector";
 import { normalizeSectionName } from "./icons/section-normalizer";
 import type { ParsedAlias } from "./parse-alias-file";
 import { saveToHistory } from "./history";
+import { FileNotFoundError } from "../utils/errors";
 
 /**
  * Section format templates for generating headers.
@@ -258,8 +259,14 @@ export async function addAliasesToZshrc(
 
   try {
     content = await readZshrcFileRaw();
-  } catch {
-    content = "";
+  } catch (error) {
+    // Only start from empty content when the file genuinely does not exist;
+    // permission, size, or I/O errors must abort rather than overwrite the config.
+    if (error instanceof FileNotFoundError) {
+      content = "";
+    } else {
+      throw error;
+    }
   }
 
   // Check user preferences for format preference
@@ -352,8 +359,14 @@ export async function addSingleAliasToZshrc(
 
   try {
     content = await readZshrcFileRaw();
-  } catch {
-    content = "";
+  } catch (error) {
+    // Only start from empty content when the file genuinely does not exist;
+    // permission, size, or I/O errors must abort rather than overwrite the config.
+    if (error instanceof FileNotFoundError) {
+      content = "";
+    } else {
+      throw error;
+    }
   }
 
   // If collection name provided, try to find matching section

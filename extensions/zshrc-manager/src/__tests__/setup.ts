@@ -70,6 +70,7 @@ vi.mock("@raycast/utils", () => ({
     setValue: vi.fn(),
     reset: vi.fn(),
   })),
+  showFailureToast: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Global type declarations

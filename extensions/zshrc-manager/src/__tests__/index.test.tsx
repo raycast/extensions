@@ -196,5 +196,15 @@ describe("ZshrcManager home surface", () => {
       expect(screen.getByText("Health")).toBeInTheDocument();
       expect(screen.getAllByText("Health Check").length).toBeGreaterThan(0);
     });
+
+    it("shows Check failed instead of All clear when loading zshrc fails", async () => {
+      mockUseZshrcLoader.mockReturnValue({
+        ...loaderResult([]),
+        lastError: new Error("Permission denied"),
+      });
+      render(<ZshrcManager />);
+      await waitFor(() => expect(screen.getByText("Check failed")).toBeInTheDocument());
+      expect(screen.queryByText("All clear")).not.toBeInTheDocument();
+    });
   });
 });

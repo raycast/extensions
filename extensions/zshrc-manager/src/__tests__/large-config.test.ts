@@ -10,7 +10,7 @@
  * the Raycast API are mocked).
  */
 
-import { readFile, writeFile, stat, rename, lstat, access } from "fs/promises";
+import { open, readFile, stat, rename, lstat, realpath, access } from "fs/promises";
 import { vi } from "vitest";
 import { confirmAlert } from "@raycast/api";
 import { readZshrcFile, writeZshrcFile } from "../lib/zsh";
@@ -19,13 +19,20 @@ import { computeDiff } from "../utils/diff";
 
 vi.mock("fs/promises");
 
+const mockOpen = vi.mocked(open);
 const mockReadFile = vi.mocked(readFile);
-const mockWriteFile = vi.mocked(writeFile);
 const mockStat = vi.mocked(stat);
 const mockRename = vi.mocked(rename);
 const mockLstat = vi.mocked(lstat);
+const mockRealpath = vi.mocked(realpath);
 const mockAccess = vi.mocked(access);
 const mockConfirmAlert = vi.mocked(confirmAlert);
+
+function enoent(msg = "ENOENT"): Error & { code: string } {
+  const err = new Error(msg) as Error & { code: string };
+  err.code = "ENOENT";
+  return err;
+}
 
 const ALIAS_COUNT = 60;
 const EXPORT_COUNT = 60;
@@ -48,6 +55,7 @@ describe("large config handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockConfirmAlert.mockResolvedValue(true);
+    mockRealpath.mockImplementation(async (p) => String(p));
   });
 
   it("readZshrcFile returns a >20 KB config in full and all items parse", async () => {
@@ -55,7 +63,8 @@ describe("large config handling", () => {
     expect(content.length).toBeGreaterThan(20000);
 
     mockAccess.mockResolvedValue(undefined);
-    mockStat.mockResolvedValue({ size: content.length } as never);
+    mockLstat.mockResolvedValue({ isSymbolicLink: () => false, isDirectory: () => false, isFile: () => true } as never);
+    mockStat.mockResolvedValue({ size: content.length, isDirectory: () => false, isFile: () => true } as never);
     mockReadFile.mockResolvedValue(content);
 
     const result = await readZshrcFile();
@@ -69,7 +78,8 @@ describe("large config handling", () => {
     const content = buildLargeConfig();
 
     mockAccess.mockResolvedValue(undefined);
-    mockStat.mockResolvedValue({ size: content.length } as never);
+    mockLstat.mockResolvedValue({ isSymbolicLink: () => false, isDirectory: () => false, isFile: () => true } as never);
+    mockStat.mockResolvedValue({ size: content.length, isDirectory: () => false, isFile: () => true } as never);
     mockReadFile.mockResolvedValue(content);
 
     const current = await readZshrcFile();
@@ -84,10 +94,22 @@ describe("large config handling", () => {
     const content = `export PATH=${"/some/long/dir:".repeat(90)}$PATH\nalias ll='ls -la'`;
     expect(content.split("\n")[0]!.length).toBeGreaterThan(1000);
 
+    const handleWriteFile = vi.fn().mockResolvedValue(undefined);
+    const handleChmod = vi.fn().mockResolvedValue(undefined);
+    const handleClose = vi.fn().mockResolvedValue(undefined);
+    mockOpen.mockResolvedValue({
+      writeFile: handleWriteFile,
+      chmod: handleChmod,
+      close: handleClose,
+    } as never);
+
     mockAccess.mockResolvedValue(undefined);
-    mockLstat.mockRejectedValue(new Error("no file"));
-    mockStat.mockRejectedValue(new Error("no file"));
-    mockWriteFile.mockResolvedValue(undefined);
+    mockLstat.mockRejectedValue(enoent());
+    mockStat.mockImplementation(async (p) => {
+      if (String(p).endsWith(".zshrc")) throw enoent();
+      return { isDirectory: () => true, isFile: () => false } as never;
+    });
+    mockReadFile.mockRejectedValue(enoent());
     mockRename.mockResolvedValue(undefined as never);
 
     await expect(writeZshrcFile(content)).resolves.toBeUndefined();
@@ -95,7 +117,8 @@ describe("large config handling", () => {
     expect(mockConfirmAlert).toHaveBeenCalledWith(
       expect.objectContaining({ message: expect.stringContaining("too long") }),
     );
-    expect(mockWriteFile).toHaveBeenCalled();
+    expect(mockOpen).toHaveBeenCalled();
+    expect(handleWriteFile).toHaveBeenCalledWith(content, { encoding: "utf8" });
     expect(mockRename).toHaveBeenCalled();
   });
 });

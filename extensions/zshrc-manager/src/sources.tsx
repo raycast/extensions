@@ -11,6 +11,7 @@ import { sourceFileExists } from "./lib/resolve";
  */
 interface SourceItem extends FilterableItem {
   path: string;
+  guarded?: boolean | undefined;
 }
 
 interface SourcesProps {
@@ -22,6 +23,9 @@ interface SourcesProps {
  * Flags source lines whose file does not exist (unknown stays silent)
  */
 export function generateSourceWarning(source: SourceItem): ItemWarning | null {
+  if (source.guarded) {
+    return null;
+  }
   if (sourceFileExists(source.path) === "no") {
     return {
       type: "broken",
@@ -88,12 +92,22 @@ Too many source commands can slow down shell startup. Consider using conditional
             />
             <List.Item.Detail.Metadata.Label
               title="Source Exists"
-              text={exists === "yes" ? "Yes" : exists === "no" ? "Missing" : "Unknown"}
+              text={
+                exists === "yes"
+                  ? "Yes"
+                  : exists === "no"
+                    ? source.guarded
+                      ? "Missing (optional)"
+                      : "Missing"
+                    : "Unknown"
+              }
               icon={
                 exists === "yes"
                   ? { source: Icon.CheckCircle, tintColor: MODERN_COLORS.success }
                   : exists === "no"
-                    ? { source: Icon.XMarkCircle, tintColor: MODERN_COLORS.error }
+                    ? source.guarded
+                      ? { source: Icon.MinusCircle, tintColor: MODERN_COLORS.neutral }
+                      : { source: Icon.XMarkCircle, tintColor: MODERN_COLORS.error }
                     : { source: Icon.QuestionMarkCircle, tintColor: MODERN_COLORS.neutral }
               }
             />

@@ -31,19 +31,25 @@ export const exportConfig: EditItemConfig = {
   // `\s` would cross the newline and swallow the next line when the value is
   // empty.
   // Groups: (1) leading whitespace, (2) value, (3) inline comment.
+  // Quote- and substitution-aware rewrite guard: allows double quotes (with
+  // nested `$(...)`), single quotes, ANSI-C `$'...'`, backslash escapes,
+  // command substitutions `$(...)` (with inner quoted strings tokenized so
+  // `'('` cannot swallow a sibling variable) / `` `...` ``, arithmetic
+  // `$((...))`, parameter expansions `${...}`, and an optional trailing
+  // whitespace-separated `# comment` (group 3), while refusing unquoted
+  // whitespace (`export FOO=1 BAR=2`) and unquoted command separators
+  // (`;`, `&`, `|`, covering `export A=1;B=2`, `export A=1&&B=2`, `;;`,
+  // `; fi`). Disjoint first-character alternatives keep matching linear-time.
   generatePattern: (variable) =>
     new RegExp(
-      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=[ \\t]*([^\\n#]*?)([ \\t]*#.*)?$`,
+      `^([ \\t]*)(?:export|typeset[ \\t]+-x)[ \\t]+${escapeRegExp(variable)}[ \\t]*=((?:"(?:[^"\\\\#$]|\\\\.|\\$\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\]|\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\])*\\))*\\)|\\$(?!\\())*"|\\$'(?:[^'\\\\#]|\\\\.)*'|\\$\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\]|\\((?:\\\\[^#\\n]|'[^'#\\n]*'|"(?:[^"\\\\#\\n]|\\\\.)*"|[^"'()#\\\\])*\\))*\\)|\\$\\{(?:[^{}#]|\\{[^{}#]*\\})*\\}|'[^'#]*'|\`[^\`#\\n]*\`|\\\\[^#\\n]|\\$(?![('({])|[^"'#;&|\\\\$\\s\`])*)(?:([ \\t]+#.*)|[ \\t]*)$`,
       "gm",
     ),
   generateReplacement: (variable, value) => `export ${variable}=${value}`,
-  // The same parser that rendered the item in the UI decides which lines are
-  // its definitions, so the write path can never target a line the user
-  // never saw (e.g. an empty export the display parser skips). Values
-  // containing `#` are excluded: the write pattern splits the line at `#`,
-  // so rewriting such a line would corrupt it — refusing is safer.
-  matchesDisplayLine: (line, variable) =>
-    parseExports(line).some((exp) => exp.variable === variable && !exp.value.includes("#")),
+  // Match every definition the display parser renders so `replaceFirstScoped`
+  // sees all visible duplicates (including `;;` or `#` lines) and fails closed
+  // as ambiguous/unsupported rather than silently rewriting a sibling definition.
+  matchesDisplayLine: (line, variable) => parseExports(line).some((exp) => exp.variable === variable),
   itemType: "export",
   itemTypeCapitalized: "Export",
 };

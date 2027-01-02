@@ -8,8 +8,8 @@
  * functions, so the preview always shows exactly what a save would write.
  */
 
-import { findSectionBounds } from "./section-detector";
-import { replaceFirstScoped, type ScopedReplaceFailure } from "./scoped-replace";
+import { detectSectionMarker, findSectionBounds } from "./section-detector";
+import { replaceFirstScoped, splitLinesPreservingEol, type ScopedReplaceFailure } from "./scoped-replace";
 
 /**
  * Configuration for EditItemForm component
@@ -77,29 +77,50 @@ export function preservingReplacer(pattern: RegExp, replacement: string): (match
 
 /**
  * Inserts a line at the end of a named section (after its last non-empty
- * line). When the section does not exist, it is created at the end of the
- * file. The section dropdown offers labels, not instances, so when the
- * target label is duplicated the first instance receives the line by design.
+ * line, strictly before any dashed/custom end marker). Preserves each
+ * existing line's original EOL separator (`\r\n` vs `\n`) and trailing
+ * newline. When the section does not exist, it is created at the end of the
+ * file. The section dropdown offers labels, not instances, so when the target
+ * label is duplicated the first instance receives the line by design.
  */
 export function insertIntoSection(content: string, targetSection: string, itemLine: string): string {
+  const defaultEol: "\r\n" | "\n" = content.includes("\r\n") ? "\r\n" : "\n";
+  const trailingEol = content.endsWith("\r\n") ? "\r\n" : content.endsWith("\n") ? "\n" : "";
   const bounds = findSectionBounds(content, targetSection);
   if (!bounds) {
-    return `${content}\n\n# --- ${targetSection} --- #\n${itemLine}`;
+    // Preserve the file's actual trailing line ending on the final existing line
+    // (never rewrite an existing LF line to CRLF in mixed-EOL files).
+    const newSectionEol: "\r\n" | "\n" = trailingEol || defaultEol;
+    const trimmedEnd = trailingEol ? content.slice(0, -trailingEol.length) : content;
+    return `${trimmedEnd}${newSectionEol}${newSectionEol}# --- ${targetSection} --- #${newSectionEol}${itemLine}${trailingEol}`;
   }
 
-  const lines = content.split(/\r?\n/);
-  let insertLineIndex = bounds.endLine - 1;
-  for (let i = bounds.endLine - 1; i >= bounds.startLine - 1; i--) {
+  const lines = splitLinesPreservingEol(content);
+
+  // If bounds.endLine points to an explicit end marker (`# --- End ... --- #`
+  // or `# @end ...`), keep the insertion strictly BEFORE that end marker so
+  // the new entry stays inside the section rather than leaking into Unlabeled.
+  const endLineIdx = Math.min(bounds.endLine - 1, lines.length - 1);
+  const endMarker = endLineIdx >= 0 ? detectSectionMarker(lines[endLineIdx]?.text ?? "", endLineIdx + 1) : null;
+  const isEndMarkerLine = endMarker !== null && (endMarker.type === "dashed_end" || endMarker.type === "custom_end");
+  const searchEnd = isEndMarkerLine ? Math.max(bounds.startLine - 1, endLineIdx - 1) : endLineIdx;
+
+  let insertLineIndex = bounds.startLine - 1;
+  for (let i = searchEnd; i >= bounds.startLine - 1; i--) {
     const line = lines[i];
-    if (line && line.trim().length > 0) {
+    if (line && line.text.trim().length > 0) {
       insertLineIndex = i;
       break;
     }
   }
 
-  const before = lines.slice(0, insertLineIndex + 1).join("\n");
-  const after = lines.slice(insertLineIndex + 1).join("\n");
-  return after ? `${before}\n${itemLine}\n${after}` : `${before}\n${itemLine}`;
+  const anchor = lines[insertLineIndex]!;
+  const localEol: "\r\n" | "\n" = anchor.sep || defaultEol;
+  const insertedSep = anchor.sep;
+  const out = [...lines];
+  out[insertLineIndex] = { text: anchor.text, sep: localEol };
+  out.splice(insertLineIndex + 1, 0, { text: itemLine, sep: insertedSep });
+  return out.map((entry) => `${entry.text}${entry.sep}`).join("");
 }
 
 /** Parameters for computing the content a save would produce. */
@@ -150,8 +171,7 @@ export function computeUpdatedContent(zshrcContent: string, params: ComputeUpdat
       if (!removal.found) {
         throw new Error(scopedFailureMessage(removal.reason, config.itemTypeCapitalized, existingKey));
       }
-      const cleaned = removal.content.replace(/\n\n\n+/g, "\n\n");
-      return insertIntoSection(cleaned, targetSection, config.generateLine(key, value));
+      return insertIntoSection(removal.content, targetSection, config.generateLine(key, value));
     }
 
     // Same section — update the line in place

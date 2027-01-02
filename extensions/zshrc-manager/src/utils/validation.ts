@@ -7,6 +7,7 @@
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
+import { expandUserPath } from "../lib/resolve";
 
 /**
  * Result of duplicate detection
@@ -37,34 +38,194 @@ export interface BrokenSourceResult {
 }
 
 /**
- * Detects duplicate aliases or exports in the zshrc content
+ * Returns true when two conditional branch paths (e.g. `"s0:if-1:0"` and
+ * `"s0:if-1:1"`, or nested `"s0:if-1:0/if-2:0"` and `"s0:if-1:1"`) share a
+ * conditional ancestor with different branch indices — proving the two lines
+ * cannot both execute in the same shell run.
+ */
+export function areMutuallyExclusiveBranches(branchA?: string, branchB?: string): boolean {
+  if (!branchA || !branchB) {
+    return false;
+  }
+  const framesA = branchA.split("/");
+  const framesB = branchB.split("/");
+  const sharedDepth = Math.min(framesA.length, framesB.length);
+  for (let i = 0; i < sharedDepth; i += 1) {
+    const segA = framesA[i]!;
+    const segB = framesB[i]!;
+    const lastColonA = segA.lastIndexOf(":");
+    const lastColonB = segB.lastIndexOf(":");
+    if (lastColonA === -1 || lastColonB === -1) {
+      return false;
+    }
+    const idA = segA.slice(0, lastColonA);
+    const idB = segB.slice(0, lastColonB);
+    if (idA !== idB) {
+      return false;
+    }
+    if (segA.slice(lastColonA + 1) !== segB.slice(lastColonB + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true when an export's right-hand side references its own variable
+ * (e.g. `export PATH="$HOME/bin:$PATH"` or `export PATH="${PATH}:/opt/bin"`),
+ * indicating an additive update rather than an unconditional overwrite.
+ *
+ * Single-quoted values (e.g. `'$PATH:/foo'`) do not expand variables in zsh
+ * and therefore return false.
+ */
+export function isSelfReferentialExport(variable: string, value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+
+  const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Match value-preserving self-references (`$VAR`, `${VAR}`, `${VAR:-...}`,
+  // `${VAR-...}`, `${VAR:=...}`, `${VAR:?...}`, `${VAR#...}`, `${VAR%...}`,
+  // `${VAR/...}`) while excluding `${VAR:+alt}` / `${VAR+alt}` which replace
+  // the previous value instead of retaining it.
+  const selfRefAt = new RegExp(`^\\$(?:${escaped}(?![A-Za-z0-9_])|\\{${escaped}(?:\\}|:[-?=][^}]*|[-?=#/%][^}]*))`);
+
+  let quote: '"' | "'" | "$'" | null = null;
+  let subParenDepth = 0;
+  let subBraceDepth = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i]!;
+    if (quote === "'") {
+      if (ch === "'") {
+        quote = null;
+      }
+      continue;
+    }
+    if (quote === "$'") {
+      // ANSI-C quoting `$'...'`: backslash escapes the next character (e.g. `\'`)
+      // and never expands variables.
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === "'") {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "\\") {
+      // Escaped character (e.g. `\$PATH`) is literal, never an expansion
+      i += 1;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '"') {
+        quote = null;
+        continue;
+      }
+      if (ch === "$" && selfRefAt.test(trimmed.slice(i))) {
+        return true;
+      }
+      continue;
+    }
+    if (ch === "$" && trimmed[i + 1] === "'") {
+      quote = "$'";
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    // Unquoted `#` after whitespace (or at start) begins a comment — ignore rest of line
+    if (ch === "#" && (i === 0 || /\s/.test(trimmed[i - 1]!))) {
+      break;
+    }
+    // Stop at unquoted command separators outside `$(...)` / `${...}` so a
+    // subsequent command on the same line (e.g. `export EDITOR=nvim; export VISUAL="$EDITOR"`)
+    // is not misread as part of this export's value.
+    if (subParenDepth === 0 && subBraceDepth === 0 && (ch === ";" || ch === "&" || ch === "|")) {
+      break;
+    }
+    if (ch === "$" && trimmed[i + 1] === "(") {
+      subParenDepth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === "(" && subParenDepth > 0) {
+      subParenDepth += 1;
+      continue;
+    }
+    if (ch === ")" && subParenDepth > 0) {
+      subParenDepth -= 1;
+      continue;
+    }
+    if (ch === "$" && selfRefAt.test(trimmed.slice(i))) {
+      return true;
+    }
+    if (ch === "$" && trimmed[i + 1] === "{") {
+      subBraceDepth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === "}" && subBraceDepth > 0) {
+      subBraceDepth -= 1;
+      continue;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Detects duplicate aliases or exports in the zshrc content.
+ *
+ * When entries carry `conditionalBranch`, pairs that live in proven mutually
+ * exclusive branches of the same conditional (`if`/`elif`/`else`/`case`) are
+ * not treated as conflicts, while duplicates within the same branch or across
+ * independent conditionals are still flagged.
  *
  * @param items Array of items with name/variable and section properties
  * @param keyField The field to check for duplicates ('name' for aliases, 'variable' for exports)
  * @returns DuplicateResult with information about duplicates found
  */
-export function detectDuplicates<T extends { section?: string }>(items: T[], keyField: keyof T): DuplicateResult {
-  const countMap = new Map<string, { count: number; sections: Set<string> }>();
+export function detectDuplicates<T extends { section?: string; conditionalBranch?: string | undefined }>(
+  items: T[],
+  keyField: keyof T,
+): DuplicateResult {
+  const groupMap = new Map<string, T[]>();
 
   for (const item of items) {
     const key = String(item[keyField]);
-    const section = item.section || "Unknown";
-
-    if (!countMap.has(key)) {
-      countMap.set(key, { count: 0, sections: new Set() });
-    }
-    const entry = countMap.get(key)!;
-    entry.count++;
-    entry.sections.add(section);
+    const list = groupMap.get(key) ?? [];
+    list.push(item);
+    groupMap.set(key, list);
   }
 
-  const duplicates = Array.from(countMap.entries())
-    .filter(([, value]) => value.count > 1)
-    .map(([name, value]) => ({
-      name,
-      count: value.count,
-      sections: Array.from(value.sections),
-    }));
+  const duplicates: DuplicateResult["duplicates"] = [];
+
+  for (const [name, group] of groupMap.entries()) {
+    if (group.length <= 1) continue;
+
+    // Collect every entry that conflicts with at least one other entry in the
+    // group (i.e. NOT mutually exclusive with it).
+    const conflicting = group.filter((item, idx) =>
+      group.some(
+        (other, otherIdx) =>
+          idx !== otherIdx && !areMutuallyExclusiveBranches(item.conditionalBranch, other.conditionalBranch),
+      ),
+    );
+
+    if (conflicting.length > 1) {
+      const sections = Array.from(new Set(conflicting.map((item) => item.section || "Unknown")));
+      duplicates.push({
+        name,
+        count: conflicting.length,
+        sections,
+      });
+    }
+  }
 
   return {
     duplicates,
@@ -73,60 +234,126 @@ export function detectDuplicates<T extends { section?: string }>(items: T[], key
 }
 
 /**
- * Expands environment variables and ~ in a path
+ * Identifies the exact export entries that participate in an overwrite conflict.
  *
- * @param sourcePath The path to expand
- * @returns The expanded path
+ * Additive self-referential updates (such as repeated `export PATH="...:$PATH"`
+ * or `export FPATH="...:$FPATH"`) after an initial definition do not overwrite
+ * prior values, while an unconditional reset (e.g. `export PATH="/only/this"`)
+ * conflicts with reachable prior entries. Entries in mutually exclusive
+ * conditional branches never conflict with each other.
  */
-function expandPath(sourcePath: string): string {
-  let expanded = sourcePath;
+export function findConflictingExports<
+  T extends { variable: string; value: string; section?: string; conditionalBranch?: string | undefined },
+>(items: readonly T[]): Set<T> {
+  const groupMap = new Map<string, T[]>();
 
-  // Expand ~
-  if (expanded.startsWith("~")) {
-    expanded = expanded.replace(/^~/, homedir());
+  for (const item of items) {
+    const list = groupMap.get(item.variable) ?? [];
+    list.push(item);
+    groupMap.set(item.variable, list);
   }
 
-  // Expand common environment variables
-  expanded = expanded.replace(/\$HOME\b/g, homedir());
-  expanded = expanded.replace(/\$\{HOME\}/g, homedir());
+  const allConflicting = new Set<T>();
 
-  // Expand $ZSH if it's a common Oh-My-Zsh path
-  if (expanded.includes("$ZSH") || expanded.includes("${ZSH}")) {
-    const zshPath = `${homedir()}/.oh-my-zsh`;
-    expanded = expanded.replace(/\$ZSH\b/g, zshPath);
-    expanded = expanded.replace(/\$\{ZSH\}/g, zshPath);
+  for (const group of groupMap.values()) {
+    if (group.length <= 1) continue;
+
+    const activePrior: T[] = [];
+    for (const item of group) {
+      const reachablePriors = activePrior.filter(
+        (prior) => !areMutuallyExclusiveBranches(prior.conditionalBranch, item.conditionalBranch),
+      );
+      if (reachablePriors.length > 0 && !isSelfReferentialExport(item.variable, item.value)) {
+        for (const prior of reachablePriors) {
+          allConflicting.add(prior);
+        }
+        allConflicting.add(item);
+      }
+      activePrior.push(item);
+    }
   }
 
-  return expanded;
+  return allConflicting;
 }
 
 /**
- * Checks if a source path exists and is accessible
+ * Detects duplicate exports that overwrite an earlier value.
+ */
+export function detectDuplicateExports<
+  T extends { variable: string; value: string; section?: string; conditionalBranch?: string | undefined },
+>(items: readonly T[]): DuplicateResult {
+  const conflictingSet = findConflictingExports(items);
+  const byVar = new Map<string, T[]>();
+
+  for (const item of conflictingSet) {
+    const list = byVar.get(item.variable) ?? [];
+    list.push(item);
+    byVar.set(item.variable, list);
+  }
+
+  const duplicates: DuplicateResult["duplicates"] = [];
+  for (const [name, list] of byVar.entries()) {
+    if (list.length > 1) {
+      const sections = Array.from(new Set(list.map((item) => item.section || "Unknown")));
+      duplicates.push({
+        name,
+        count: list.length,
+        sections,
+      });
+    }
+  }
+
+  return {
+    duplicates,
+    totalDuplicates: duplicates.reduce((sum, d) => sum + d.count - 1, 0),
+  };
+}
+
+/**
+ * Checks if a source path exists and is accessible using the shared
+ * quote-aware zsh path expander (`expandUserPath`).
+ *
+ * Paths that cannot be statically expanded (unresolved variables, command
+ * substitutions) or fail with non-absence errors (e.g. EACCES) are skipped
+ * rather than reported as missing.
  *
  * @param sources Array of source entries with path and section properties
+ * @param home Optional home directory override (defaults to os.homedir())
  * @returns Promise resolving to BrokenSourceResult
  */
 export async function detectBrokenSources(
-  sources: Array<{ path: string; section?: string }>,
+  sources: Array<{ path: string; section?: string; guarded?: boolean | undefined }>,
+  home: string = homedir(),
 ): Promise<BrokenSourceResult> {
   const brokenSources: BrokenSourceResult["brokenSources"] = [];
 
   for (const source of sources) {
-    const expandedPath = expandPath(source.path);
+    // Guarded sources (e.g. `[ -f x ] && source x`, `if [ -f x ]; then source x; fi`)
+    // intentionally skip missing files and will not error when the shell starts.
+    if (source.guarded) {
+      continue;
+    }
 
-    // Skip paths with unresolved variables (contain $ after expansion)
-    if (expandedPath.includes("$")) {
+    const expandedPath = expandUserPath(source.path, home);
+
+    // Skip paths that cannot be resolved without a shell
+    if (expandedPath === null) {
       continue;
     }
 
     try {
       await access(expandedPath, constants.R_OK);
-    } catch {
-      brokenSources.push({
-        path: source.path,
-        section: source.section || "Unknown",
-        expandedPath,
-      });
+    } catch (error) {
+      // Only definitive absence (ENOENT / ENOTDIR) counts as missing — matching
+      // sourceFileExists() so Sources and Health Check never disagree.
+      const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        brokenSources.push({
+          path: source.path,
+          section: source.section || "Unknown",
+          expandedPath,
+        });
+      }
     }
   }
 

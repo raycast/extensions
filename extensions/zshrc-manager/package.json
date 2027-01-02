@@ -170,7 +170,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "typecheck": "tsc --noEmit",
-    "validate": "npm run lint && npm run typecheck && npm run test:coverage"
+    "validate": "npm run lint && npm run build && npm run typecheck && npm run test:coverage"
   },
   "bugs": {
     "url": "https://github.com/raycast/extensions/issues"
